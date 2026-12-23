@@ -120,6 +120,12 @@ class BridgeViewController: CAPBridgeViewController {
         #endif
         startTrial()
         let center = NotificationCenter.default
+        // Whether VoiceOver runs, kept on the page, whose toasts with an action then stay until they're answered (Toast.tsx).
+        let voiceOver = { "window.multiscaleScreenReader = \(UIAccessibility.isVoiceOverRunning);" }
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: voiceOver(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript(voiceOver())
+        }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.backgroundAt = Date() }
         // Back after half an hour away, nobody is mid-task: the moment to switch to a downloaded update.
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in

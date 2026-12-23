@@ -9,9 +9,9 @@
 // grows with its words. The day's menu at 200% text fits the screen, each item's words inside it. In Settings, a reminder
 // slider's value stays inside its card.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { arrived, expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -19,7 +19,7 @@ import { openBlock, openStrip, todayRead } from './today';
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
 
-// Days of Monday, Nov 2, 2026's week, in Chicago, six hours behind UTC.
+// Days of Monday Nov 2, 2026's week, in Chicago, six hours behind UTC.
 const at = (day: number, time: string) => {
   const [h, m] = time.split(':').map(Number);
   return new Date(Date.UTC(2026, 10, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');
@@ -105,7 +105,7 @@ for (const width of [390, 375]) {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('button');
-    await expect(tabs).toHaveText(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    await expect(tabs).toHaveText(['Today', 'Inbox', 'Plan', 'Goals', 'More']);
     for (const body of [28, 53]) {
       await textSize(page, body);
       expect(await spills(tabs), `at ${body}pt`).toEqual([]);
@@ -258,9 +258,9 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   await expect(steps).toBeVisible();
   await textSize(page, 53);
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    const tab = steps.getByRole('button', { name: new RegExp(`^${step}`) });
+    const tab = steps.getByRole('tab', { name: new RegExp(`^${step}`) });
     await tab.click();
-    await expect(tab).toHaveAttribute('aria-current', 'step');
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
     await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
     await inReach(page.locator('[data-continue]'));
@@ -277,7 +277,7 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   );
   expect(lines.filter((l) => !l.endsWith(' 1'))).toEqual([]);
   // Does it fit's sheet keeps to the screen's width, each figure inside its row.
-  await page.locator('.flowtop .fitline').click();
+  await page.locator('.framepin .fitline').click();
   const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
   await expect(sheet.getByRole('term')).toHaveCount(6);
   expect(await spills(sheet.locator('.fitrows > div'))).toEqual([]);
@@ -301,9 +301,9 @@ test('at the largest text, each step of stretch planning keeps at least half the
   await expect(steps).toBeVisible();
   await textSize(page, 53);
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
-    const tab = steps.getByRole('button', { name: new RegExp(`^${step}`) });
+    const tab = steps.getByRole('tab', { name: new RegExp(`^${step}`) });
     await tab.click();
-    await expect(tab).toHaveAttribute('aria-current', 'step');
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
     await page.screenshot({ path: info.outputPath(`stretch-${step}-53.png`) });
     for (const button of await page.locator('.framebar').getByRole('button').all()) await inReach(button);
@@ -332,7 +332,7 @@ for (const size of [0, 53]) {
     await startPlanningOnToday(page);
     await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
     if (size) await textSize(page, size);
-    const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Edit task Write chapter two', exact: true }) });
+    const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Write chapter two', exact: true }) });
     await expect(row).toBeVisible();
     const name = (await row.locator('.tt').boundingBox())!;
     const time = (await row.locator('.tp').boundingBox())!;
@@ -421,7 +421,7 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await startPlanningOnToday(page);
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Pick', exact: true }).click();
   await textSize(page, 53);
-  await page.getByRole('button', { name: /^Edit task Write chapter two/ }).click();
+  await page.getByRole('button', { name: /^Write chapter two/ }).click();
   const task = page.getByRole('dialog', { name: 'Write chapter two' });
   expect(await scrollingShareIn(task), "the task popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(task, 'the task popup');
@@ -462,9 +462,6 @@ const scrollingShareIn = (popup: Locator) =>
 test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
   await open(page);
   await textSize(page, 53);
-  // Today answers the size a moment later by drawing the day as a list. The block is opened once it has: opened as the
-  // list comes in, the tap is aimed at the calendar's card and lands on the list's row over it.
-  await expect(page.locator('.tdlist.big')).toBeVisible();
   await openBlock(page, page.getByRole('button', { name: /^(Now, )?Write chapter two, 1:30pm to 4:45pm/ }), true);
   const popup = page.getByRole('dialog', { name: 'Write chapter two' });
   await expect(popup.locator('.blocksec')).toBeVisible();
@@ -533,7 +530,10 @@ test('at an accessibility text size the root takes the large-text layout, and a 
   await page.getByRole('button', { name: 'View and week' }).click();
   const menu = page.getByRole('menu', { name: 'View and week' });
   await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  const panel = (await menu.boundingBox())!;
+  // Its head, Close included, stays over the choices, which scroll under it.
+  await arrived(page.locator('.imenu'));
+  const panel = (await page.locator('.imenu').boundingBox())!;
+  expect(panel.y).toBeGreaterThanOrEqual(0);
   expect(panel.x).toBe(0);
   expect(panel.width).toBe(390);
   expect(Math.round(panel.y + panel.height)).toBe(844);
@@ -567,8 +567,8 @@ test("at the largest text, Pick's time popover keeps its week pills inside it, e
   const sheet = page.getByRole('dialog', { name: 'Write chapter two' });
   const pills = sheet.getByRole('group', { name: 'Add to a week' });
   await expect(pills.getByRole('button')).toHaveCount(2);
-  // Read in one go, so a sheet still sliding up moves them all alike.
-  const [box, group, ...rest] = await sheet.evaluate((el) =>
+  await arrived(sheet);
+  const [box, , ...rest] = await sheet.evaluate((el) =>
     [el, el.querySelector('.weekpills')!, ...el.querySelectorAll('.weekpill'), ...[...el.querySelectorAll('button')].filter((b) => /^(Save|Cancel)$/.test(b.textContent!.trim()))].map(
       (e) => e.getBoundingClientRect().toJSON() as DOMRect,
     ),
@@ -579,7 +579,8 @@ test("at the largest text, Pick's time popover keeps its week pills inside it, e
     expect(pill.x, 'a pill starts inside the popover').toBeGreaterThanOrEqual(box!.x - 0.5);
     expect(pill.x + pill.width, 'a pill ends inside the popover').toBeLessThanOrEqual(box!.x + box!.width + 0.5);
   }
-  for (const button of buttons) expect(group!.y + group!.height, 'the pills end above Save and Cancel').toBeLessThanOrEqual(button.y + 0.5);
+  // Save and Cancel stay at the sheet's foot, in reach, while the pills scroll clear above them (below).
+  for (const button of buttons) expect(button.y + button.height, 'Save and Cancel in the window').toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(await spills(pills.getByRole('button')), 'words outside a pill').toEqual([]);
   for (const pill of await pills.getByRole('button').all()) await inReach(pill);
   await page.screenshot({ path: info.outputPath('pick-time-pills-53.png') });
@@ -619,6 +620,42 @@ test("at the largest text, Pick's project names keep their words inside them and
   expect(await spills(names), 'words outside a project name, scrolled').toEqual([]);
   expect(await over(), 'a project name over a task, scrolled').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-53-scrolled.png') });
+});
+
+test('at the largest text, the close dialog takes the screen and scrolls as one, its rows whole and its buttons in reach', async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [
+    { type: 'objective', id: 'home', fields: { title: 'Home', state: 'active' } },
+    { type: 'project', id: 'k', fields: { objective_id: 'home', title: 'Kitchen renovation', state: 'active', start: '2026-09-01', end: '2026-12-31' } },
+    { type: 'task', id: 'k1', fields: { kind: 'project', project_id: 'k', title: 'Ask neighbours for fitter recommendations', estimate_min: 30 } },
+    { type: 'task', id: 'k2', fields: { kind: 'project', project_id: 'k', title: 'Measure the walls', estimate_min: 60 } },
+    // A word no hyphenation can break, as a long word is wherever the system has no hyphenation for its language.
+    { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get quotes for the 3000x600x38mm worktop', estimate_min: 90 } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: /^Home/ }).first().click();
+  await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  await textSize(page, 53);
+  await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: 'Mark done', exact: true }).click();
+  // Named by its heading, which the follow-up changes.
+  const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 3 tasks go)\?$/ });
+  await expect(dialog).toBeVisible();
+  // The screen's height, less the status bar's room.
+  const height = (await dialog.boundingBox())!.height;
+  expect(height).toBeGreaterThan(844 * 0.9);
+  const rows = dialog.locator('.clrow');
+  expect(await spills(rows)).toEqual([]);
+  for (const row of await rows.all()) await inReach(row);
+  await inReach(dialog.getByRole('button', { name: 'Cancel' }));
+  await inReach(dialog.getByRole('button', { name: 'Yes, mark done' }));
+  await page.screenshot({ path: info.outputPath('close-dialog-53.png') });
+  await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
+  // The follow-up's buttons stack, each whole and in reach.
+  await expect(dialog.getByRole('heading', { name: 'Where do these 3 tasks go?' })).toBeVisible();
+  const buttons = dialog.locator('.clfoot').getByRole('button');
+  expect(await spills(buttons)).toEqual([]);
+  for (const button of await buttons.all()) await inReach(button);
 });
 
 test("at the largest text, the Inbox's last row scrolls clear of the Process button docked over the list", async ({ page }, info) => {

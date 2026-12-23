@@ -4,7 +4,7 @@
 // to the whole week at the top. Playwright's WebKit can't move a real finger, so a swipe here is the touch pointer
 // events one makes; the iPhone test swipes and scrolls the app itself.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { openSeeded, planCard, seed } from './seed';
 import type { Seed } from './seed';
@@ -511,5 +511,5 @@ test("Plan has no week cards, Today's menu changes the week's plan in planning, 
   await nav.getByRole('button', { name: 'Today' }).tap();
   await page.getByRole('button', { name: 'View and week' }).tap();
   await page.getByRole('menuitem', { name: "Change this week's plan" }).tap();
-  await expect(page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' })).toHaveAttribute('aria-selected', 'true');
 });

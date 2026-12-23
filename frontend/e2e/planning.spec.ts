@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
 import { processTo } from './journeys/journey';
@@ -44,18 +44,18 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   // Pick: one list, each project's tasks under its name. A task's title opens its popup, and a rename shows at once,
   // with focus back on the title.
-  await page.getByRole('button', { name: /^Edit task Write chapter one/ }).click();
+  await page.getByRole('button', { name: /^Write chapter one/ }).click();
   const editor = page.getByRole('dialog', { name: 'Write chapter one' });
   await editor.getByRole('button', { name: 'Rename Write chapter one' }).click();
   await editor.getByRole('textbox', { name: 'Name' }).fill('Write the first chapter');
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
-  const renamed = page.getByRole('button', { name: /^Edit task Write the first chapter/ });
+  const renamed = page.getByRole('button', { name: /^Write the first chapter/ });
   await expect(renamed).toBeFocused();
   if (phone) expect((await renamed.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   // Its time button adds it; then it opens This week and the estimate, which wait for Save.
-  const fit = phone ? page.locator('.flowtop .fitline') : page.getByRole('region', { name: 'Does it fit?' });
+  const fit = page.locator('.framepin .fitline');
   const add = page.getByRole('button', { name: 'Add 4h to this week: Write the first chapter' });
   if (phone) await expectTapTarget(add.locator('xpath=..'));
   await add.click();
@@ -79,16 +79,16 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const done = page.getByRole('checkbox', { name: 'Mark done: Write the first chapter' });
   if (phone) await expectTapTarget(done.locator('xpath=..'));
   await done.click();
-  await expect(page.getByText('Write the first chapter done. 4h freed.')).toBeVisible();
+  await expect(page.getByText('Marked Write the first chapter done.')).toBeVisible();
   await expect(done).toBeChecked();
-  await expect(fit.locator('.fdelta')).toHaveText('4h freed');
+  await expect(fit.locator('.fdelta')).toHaveText('-4h');
   await page.screenshot({ path: info.outputPath(`pick-done-${info.project.name}.png`) });
   await done.click();
   await expect(done).not.toBeChecked();
 
   const report = page.getByRole('region', { name: 'Write the report' });
   // Overdue is asked on its milestone's line, where on phone Answer opens it in place.
-  const ask = report.getByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
+  const ask = report.getByRole('group', { name: 'Milestone: Gather notes, Overdue' });
   await expect(ask).toBeVisible();
   if (phone) {
     const answer = ask.getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' });
@@ -105,7 +105,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   if (phone) {
     // Does it fit opens what it's worked out from, the same words as its line.
-    await page.getByRole('button', { name: /^Does it fit\? .* planned, .*free of / }).click();
+    await page.getByRole('button', { name: /^Fits, .* planned of .* Does it fit\?$/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
     await expect(sheet.getByRole('term')).toHaveText(['Available', 'Events', 'Free', 'Projects', 'Practices', 'One offs']);
     await page.screenshot({ path: info.outputPath(`fit-sheet-${info.project.name}.png`) });
@@ -154,7 +154,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
-  await expect(page.getByText('Week planned.')).toBeVisible();
+  await expect(page.getByText(/^Planned the week/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -272,7 +272,7 @@ test('on phone, Open the day from a time in Add suggested draws that time dashed
   await page.getByRole('button', { name: /^Add suggested/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Add suggested' });
   const time = sheet.getByRole('button', { name: /^Time for Bake a test loaf: / });
-  // Its name ends with the time's words, such as 'Tue 5pm'.
+  // Its name ends with the time's words, such as 'Tue, 5pm'.
   const at = (await time.getAttribute('aria-label'))!.split(' ').at(-1)!;
   await time.click();
   await sheet.getByRole('button', { name: /^Open the day: / }).click();
@@ -294,10 +294,10 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
 
   const past = page.locator('.card', { has: page.getByRole('heading', { name: 'Mend the fence' }) });
-  const mark = past.getByRole('heading', { name: 'Mend the fence' }).locator('.projmark');
+  const mark = past.getByRole('heading', { name: 'Mend the fence' }).locator('.kindmark');
   await expect(mark).toBeVisible();
   // The same blue as the project headings below it.
-  const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .projmark').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .kindmark').evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(mark).toHaveCSS('background-color', blue);
   for (const name of ['Mark project done', 'Update end date', 'Drop project']) {
     const button = past.getByRole('button', { name, exact: true });
@@ -305,7 +305,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
     if (phone) await expectTapTarget(button);
   }
 
-  const ask = page.getByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
+  const ask = page.getByRole('group', { name: 'Milestone: Gather notes, Overdue' });
   if (phone) await ask.getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' }).click();
   const update = ask.getByRole('button', { name: 'Update date: Gather notes' });
   await expect(update).toHaveText('Update date');
@@ -318,7 +318,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Set date' }));
   await page.screenshot({ path: info.outputPath(`pick-update-date-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByText('Kept Gather notes, due Nov 12. Added 2h.')).toBeVisible();
+  await expect(page.getByText('Kept Gather notes, due Nov 12 and added 2h.')).toBeVisible();
   await expect(ask).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^2h this week: Collect the sources/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -340,11 +340,11 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await expect(menu.getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
     await menu.getByRole('button', { name: 'Task in Write the report' }).click();
   } else {
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Project' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
-  const form = page.getByRole('form', { name: 'New task in Write the report' });
+  const form = page.getByRole('form', { name: 'Add task to Write the report' });
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
@@ -460,13 +460,44 @@ function countCommits(ids: readonly string[]) {
     }
   };
 }
-const commits = (page: Page) => page.evaluate(() => (window as unknown as { commits: number }).commits);
+
+/**
+ * The same count in the Mac app, whose main process runs the app's SQL through better-sqlite3 (electron/sqlite-driver.ts),
+ * so it counts there, from when it's called.
+ */
+async function countCommitsOnMac(page: Page, ids: readonly string[]) {
+  await macApp(page)!.evaluate(({ app }, counting) => {
+    const g = globalThis as unknown as { commits: number };
+    g.commits = 0;
+    let writes = false;
+    // The module the main process loaded, so its classes are the ones the app's database uses.
+    const Database = process.getBuiltinModule('node:module').createRequire(`${app.getAppPath()}/`)('better-sqlite3') as typeof import('better-sqlite3');
+    const scratch = new Database(':memory:');
+    const statement = Object.getPrototypeOf(scratch.prepare('SELECT 1')) as { run(...values: unknown[]): unknown };
+    scratch.close();
+    const run = statement.run;
+    statement.run = function (...values) {
+      const said = values.flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : [v]));
+      if (said.some((v) => counting.includes(v as string))) writes = true;
+      return run.apply(this, values);
+    };
+    const exec = Database.prototype.exec;
+    Database.prototype.exec = function (sql: string) {
+      if (sql.startsWith('BEGIN')) writes = false;
+      if (sql === 'COMMIT' && writes) g.commits++;
+      return exec.call(this, sql);
+    };
+  }, ids);
+}
+const commits = (page: Page) =>
+  macApp(page)?.evaluate(() => (globalThis as unknown as { commits: number }).commits) ?? page.evaluate(() => (window as unknown as { commits: number }).commits);
 
 // The owner's report: dragging an estimate was laggy. Every step saved, and the thumb jumped back until it read back.
 test('dragging an estimate in Pick follows the mouse and saves once, where it was let go, with Undo', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', "Playwright's touchscreen only taps, and touch pointer events don't move a native range");
   // The task's estimate and its pick for this week.
-  await page.addInitScript(countCommits, ['t1', 'pick:2026-11-02:t1']);
+  const ids = ['t1', 'pick:2026-11-02:t1'];
+  await (onMac ? countCommitsOnMac(page, ids) : page.addInitScript(countCommits, ids));
   await startPlanning(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();
@@ -492,7 +523,7 @@ test('dragging an estimate in Pick follows the mouse and saves once, where it wa
   // Letting go sets the popover's draft; Save writes it, once.
   expect(await commits(page)).toBe(before);
   await page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Collect the sources, 6h this week, 6h estimate.')).toBeVisible();
+  await expect(page.getByText('Changed Collect the sources to 6h this week, 6h estimate.')).toBeVisible();
   expect(await commits(page)).toBe(before + 1);
   await page.screenshot({ path: info.outputPath('pick-estimate-drag.png') });
 

@@ -1,0 +1,377 @@
+/* Mark done or Drop on a project with open tasks (CloseProject.tsx): a dialog, a sheet on phone, with its question at
+   the top, the tasks in the middle and the buttons at the foot. The middle scrolls when there are more than six tasks. */
+
+[data-layout] .sheet.cldlg {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-layout='desktop'] .sheet.cldlg {
+  max-height: calc(100vh - 2 * var(--space-12));
+  box-shadow: var(--shadow-3);
+}
+
+/* Centred, rather than hung from the top as a form is. */
+[data-layout='desktop'] .overlay:has(> .sheet.cldlg) {
+  align-items: center;
+  padding: var(--space-6);
+}
+
+[data-layout] .cldlg > .cltop {
+  flex: none;
+  padding: var(--space-6) var(--space-6) var(--space-4);
+}
+
+[data-layout] .cldlg > .clbody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-6);
+}
+
+[data-layout] .cldlg > .clfoot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6) var(--space-6);
+}
+
+[data-layout] .cldlg h2 {
+  margin: 0;
+}
+
+[data-layout='desktop'] .cldlg h2 {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+[data-layout] .cldlg .clsub {
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* On phone: a sheet with Capture's grabber, its buttons stacked at the foot, Back last. Its top drags it down to close. */
+[data-layout='phone'] .cldlg > .cltop {
+  padding: var(--space-4) var(--space-4) var(--space-4);
+  touch-action: none;
+}
+
+[data-layout='phone'] .cldlg > .clbody {
+  padding: 0 var(--space-4);
+}
+
+[data-layout='phone'] .cldlg > .clfoot {
+  flex-direction: column;
+  padding: var(--space-3) var(--space-4) max(var(--space-8), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout='phone'] .clgrab {
+  width: 36px;
+  height: 5px;
+  margin: calc(-1 * var(--space-2)) auto var(--space-3);
+  border-radius: var(--radius-block);
+  background: var(--line);
+}
+
+/* All N tasks: its words, then the outlined button showing Choose, the place every row shares, or Mixed. */
+[data-layout] .clall {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+[data-layout] .clalln {
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .clbulk.btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  gap: var(--space-1);
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .clbulk.btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-layout] .clbulk .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .cllist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-layout] .cllist > li {
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout] .cllist > li:first-child {
+  border-top: 0;
+}
+
+/* A task's row: one button, its name and time, then its place and a chevron. */
+[data-layout] .clrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: calc(100% + 2 * var(--space-3));
+  min-height: var(--tap);
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+[data-layout] button.clrow {
+  cursor: pointer;
+}
+
+[data-layout='desktop'] button.clrow:hover {
+  background: var(--wash);
+}
+
+[data-layout] .clmain {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A word too long for the row breaks, and the name's own width never passes the row's in the phone's column. */
+[data-layout] .clname {
+  min-width: 0;
+  font-size: var(--fs-body);
+  max-width: 100%;
+  line-height: var(--lh-body);
+  overflow-wrap: break-word;
+}
+
+[data-layout] .clmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+[data-layout] .clend {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 50%;
+}
+
+[data-layout] .clend .clval {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+[data-layout] .clrow .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .clval {
+  color: var(--ink-2);
+}
+
+/* Choose waits for a place, in the accent's words; Delete is red and says Delete, so colour never carries it alone. */
+[data-layout] .clval.empty {
+  color: var(--accent-text);
+}
+
+[data-layout] .clval.del {
+  color: var(--danger);
+}
+
+/* On phone the place is the row's second line, after the time, and the row ends in a chevron that grows with the text. */
+[data-layout='phone'] .clrow {
+  width: calc(100% + 2 * var(--space-4));
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-2) var(--space-4);
+  border-radius: 0;
+}
+
+[data-layout='phone'] .clmain {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+[data-layout='phone'] .clrow .ico,
+[data-layout='phone'] .clbulk .ico {
+  width: calc(20 * var(--pt));
+  height: calc(20 * var(--pt));
+}
+
+[data-layout] .clvline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Past six tasks the rows scroll between All N tasks, which stays at the top, and the buttons. */
+[data-layout] .clscroll .clall {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-raised);
+  background: var(--raised);
+}
+
+[data-layout] .clscroll > .clfoot {
+  border-top: 1px solid var(--hairline);
+}
+
+/* The follow-up: its tasks are read, not chosen one by one. */
+[data-layout='desktop'] .cldlg .clfoot .clback {
+  margin-right: auto;
+  padding-inline: 0 var(--space-3);
+}
+
+[data-layout='phone'] .cldlg .clfoot .clback {
+  align-self: center;
+  padding-inline: var(--space-3);
+}
+
+/* Yes before every task has a place: drawn as planning draws a button that can't act yet. */
+[data-layout] .cldlg .btn[aria-disabled='true']:not([aria-busy='true'], [data-saving]) {
+  border-color: var(--hairline);
+  background: var(--wash);
+  color: var(--ink-3);
+  cursor: default;
+}
+
+/* The largest text sizes: the sheet takes the screen's height and scrolls as one, the buttons last; All N tasks' button
+   drops under its words, and the time and place stack, the chevron after the place. */
+[data-layout='phone'] .sheet.cldlg.clbig {
+  height: var(--sheet-room);
+  max-height: var(--sheet-room);
+  border-radius: 0;
+  overflow-y: auto;
+}
+
+[data-layout='phone'] .cldlg.clbig > .clbody {
+  flex: none;
+  overflow: visible;
+}
+
+[data-layout='phone'] .cldlg.clbig > .clfoot {
+  border-top: 0;
+}
+
+[data-layout] .clbig .clall {
+  flex-wrap: wrap;
+}
+
+[data-layout] .clbig .clbulk.btn {
+  max-width: 100%;
+}
+
+[data-layout] .clbig .clmeta {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* The list of places (PlacePicker.tsx): fixed under its row on desktop, the places scrolling over Mark done and
+   Delete. */
+[data-layout='desktop'] .plpop {
+  position: fixed;
+  z-index: calc(var(--z-overlay) + 1);
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  padding: var(--space-2) 0 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+[data-layout='desktop'] .plpop .pkopts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Typed, with nothing pinned left to show, the matches scroll on their own. */
+[data-layout='desktop'] .plpop .pkopts:not(.haspinned) {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .plpop .pkscroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+[data-layout] .plsearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+[data-layout='desktop'] .plpop .plsearch {
+  margin: 0 var(--space-2) var(--space-1);
+}
+
+[data-layout] .plsearch .ico {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+[data-layout] .plsearch .field {
+  width: 100%;
+  padding-left: calc(var(--space-3) + var(--icon-md) + var(--space-2));
+}
+
+/* Above the close dialog's sheet on phone, its scrim with it. */
+[data-layout='phone'] .sheet.plsheet {
+  z-index: calc(var(--z-overlay) + 3);
+}
+
+[data-layout='phone'] .scrim:has(+ .sheet.plsheet) {
+  z-index: calc(var(--z-overlay) + 2);
+}

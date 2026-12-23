@@ -61,7 +61,7 @@ describe('the practice editor', () => {
     expect(within(e.editor).getByText('30m every weekday, around 7am')).toBeVisible();
     await e.save();
     // Monday's 7am has passed, so Tuesday to Friday land at it.
-    expect(await screen.findByText('Saved Morning run: 30m every weekday, around 7am. Placed 4 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Changed Morning run to 30m every weekday, around 7am and placed 4 sessions at their set times.')).toBeVisible();
     expect(await e.read()).toMatchObject({ per: 'day', days: [0, 1, 2, 3, 4], target_min: 30, preferred_times: [420] });
   });
 
@@ -75,7 +75,7 @@ describe('the practice editor', () => {
     expect(within(rows).getByRole('button', { name: 'Use the usual time, 7 AM, on Friday' })).toHaveTextContent('Use 7am');
     expect(within(e.editor).getByText('30m on Mon and Tue around 7am, Fri around 9:30am')).toBeVisible();
     await e.save();
-    expect(await screen.findByText('Saved Morning run: 30m on Mon and Tue around 7am, Fri around 9:30am. Placed 2 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Changed Morning run to 30m on Mon and Tue around 7am, Fri around 9:30am and placed 2 sessions at their set times.')).toBeVisible();
     expect(await e.read()).toMatchObject({ per: 'day', days: [0, 1, 4], day_times: FRI_930, preferred_times: [420] });
     expect((await getRecord(e.t.db, 'time_block', 'session:pr1:2026-11-06'))?.start).toBe('2026-11-06T15:30:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -98,7 +98,7 @@ describe('the practice editor', () => {
     expect(within(rows()).getByLabelText('Friday')).toHaveValue('07:00');
     await userEvent.click(sw);
     await e.save();
-    await screen.findByText('Saved Morning run: 30m on Mon, Tue and Fri, around 7am. Placed 2 sessions at their set times.');
+    await screen.findByText('Changed Morning run to 30m on Mon, Tue and Fri, around 7am and placed 2 sessions at their set times.');
     expect((await e.read())?.day_times).toBeNull();
   });
 
@@ -136,8 +136,8 @@ describe('the practice editor', () => {
     expect(fewer).toHaveFocus();
     expect(within(e.editor).getByText('1 time a week is the least.')).toBeInTheDocument();
     await userEvent.click(within(e.editor).getByRole('button', { name: 'One more time a week' }));
-    expect(within(e.editor).getByText('2 times a week', { selector: '[aria-live]' })).toBeInTheDocument();
-    expect(fewer).toHaveAttribute('aria-disabled', 'false');
+    expect(within(e.editor).getByText('2 times a week', { selector: '[role="status"]' })).toBeInTheDocument();
+    expect(fewer).not.toHaveAttribute('aria-disabled');
   });
 
   it('Save with no days keeps it open, says so under the chips, and puts focus on Monday', async () => {
@@ -160,7 +160,7 @@ describe('the practice editor', () => {
     await userEvent.clear(name);
     await userEvent.type(name, 'Long run');
     await e.save();
-    expect(await screen.findByText('Saved Long run.')).toBeVisible();
+    expect(await screen.findByText('Changed Long run.')).toBeVisible();
     const p = await e.read();
     expect(p).toMatchObject({ title: 'Long run', target_min: 130, preferred_times: [420, 600] });
     expect(p?.sessions).toBeUndefined();
@@ -172,14 +172,14 @@ describe('the practice editor', () => {
     fireEvent.change(within(e.editor).getByLabelText('Usual time'), { target: { value: '06:30' } });
     await e.save();
     // 6:30am is outside the default hours, so each day lands at the time to try after it.
-    await screen.findByText('Saved Morning run: 30m every day, around 6:30am. Placed 6 sessions at their set times.');
+    await screen.findByText('Changed Morning run to 30m every day, around 6:30am and placed 6 sessions at their set times.');
     expect((await getRecord(e.t.db, 'time_block', 'session:pr1:2026-11-03'))?.start).toBe('2026-11-03T16:00:00Z');
     expect((await e.read())?.preferred_times).toEqual([390, 600]);
   });
 
   it.each([
-    ['at its set time comes off with its day', '13:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Removed 1 session from the calendar.", true],
-    ['moved by hand stays, and says so', '15:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Thursday's placed session stays.", undefined],
+    ['at its set time comes off with its day', '13:00', "Changed Morning run to 30m on Mon and Fri, around 7am and removed 1 session from the calendar.", true],
+    ['moved by hand stays, and says so', '15:00', "Changed Morning run to 30m on Mon and Fri, around 7am and kept Thursday's placed session.", undefined],
   ])('a placed session on a day no longer in it %s', async (_, time, said, cancelled) => {
     const t = await renderScreen('goals', {
       seed: async (w) => {
@@ -210,7 +210,7 @@ describe('the practice editor', () => {
     const editor = await screen.findByRole('dialog', { name: 'Morning run' });
     fireEvent.change(within(editor).getByLabelText('Usual time'), { target: { value: '07:30' } });
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Morning run: 30m on Tue and Wed, around 7:30am. Moved 2 sessions to 7:30am.')).toBeVisible();
+    expect(await screen.findByText('Changed Morning run to 30m on Tue and Wed, around 7:30am and moved 2 sessions to 7:30am.')).toBeVisible();
     expect((await getRecord(t.db, 'time_block', 'session:pr1:2026-11-03'))?.start).toBe('2026-11-03T13:30:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'session:pr1:2026-11-03'))?.start).toBe('2026-11-03T13:00:00Z'));
@@ -228,14 +228,14 @@ describe('the practice editor', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
     const popup = await screen.findByRole('dialog', { name: 'Morning run' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
-    expect(await screen.findByText('Paused Morning run. Removed 2 sessions from the calendar.')).toBeVisible();
+    expect(await screen.findByText('Paused Morning run and removed 2 sessions from the calendar.')).toBeVisible();
     expect(await live()).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await live()).toBe(2));
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
-    await screen.findByText('Paused Morning run. Removed 2 sessions from the calendar.');
+    await screen.findByText('Paused Morning run and removed 2 sessions from the calendar.');
     await userEvent.click(await within(popup).findByRole('button', { name: 'Resume practice' }));
-    expect(await screen.findByText('Resumed Morning run. 2 sessions are back on the calendar.')).toBeVisible();
+    expect(await screen.findByText('Resumed Morning run and put 2 sessions back on the calendar.')).toBeVisible();
     expect(await live()).toBe(2);
   });
 
@@ -245,7 +245,7 @@ describe('the practice editor', () => {
     expect(within(e.editor).queryByLabelText('Usual time')).toBeNull();
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Weekends' }));
     await e.save();
-    expect(await screen.findByText('Saved Morning run: 30m on weekends, any time.')).toBeVisible();
+    expect(await screen.findByText('Changed Morning run to 30m on weekends, any time.')).toBeVisible();
     expect(await e.read()).toMatchObject({ days: [5, 6], preferred_times: [] });
   });
 });
@@ -264,7 +264,7 @@ describe('Add practice', () => {
     const added = (await t.db.all<{ data: string }>("SELECT data FROM records WHERE type = 'practice'")).map((r) => JSON.parse(r.data) as Practice);
     expect(added[0]).toMatchObject({ title: 'Stretching', objective_id: 'g1', per: 'week', sessions: 3, target_min: 90, preferred_times: [420], state: 'active' });
     // A count waits to be placed.
-    expect(await screen.findByText('Practice added. It waits in To schedule on Week until you give it a time.')).toBeVisible();
+    expect(await screen.findByText('Added Stretching to To schedule.')).toBeVisible();
   });
 
   it('places one at set times on the days still ahead, with Undo', async () => {
@@ -275,7 +275,7 @@ describe('Add practice', () => {
     await userEvent.type(within(form).getByLabelText('Name'), 'Stretching');
     await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
     // Monday's 7am has passed: Tuesday to Sunday.
-    expect(await screen.findByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Added Stretching and placed 6 sessions at their set times.')).toBeVisible();
     expect((await listRecords(t.db, 'time_block')).filter((b) => !b.cancelled)).toHaveLength(6);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await listRecords(t.db, 'time_block')).filter((b) => !b.cancelled)).toHaveLength(0));

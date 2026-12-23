@@ -257,7 +257,7 @@ export function useReminders(): void {
         const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
         const later = answered.freed.length;
         const finished: Finished = {
-          finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
+          finished: `Answered ${title} with Done${later ? ` and removed ${later} later ${later === 1 ? 'block' : 'blocks'}` : ''}.`,
           task: block.task_id,
           done: await recorded(w.sql, answered),
         };

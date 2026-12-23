@@ -170,7 +170,7 @@ describe('a note open', () => {
     await userEvent.clear(within(popup()).getByRole('textbox', { name: 'Name' }));
     await userEvent.type(within(popup()).getByRole('textbox', { name: 'Name' }), 'Road bike tyres');
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Road bike tyres.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Road bike tyres.')).toBeInTheDocument();
     expect((await getRecord(t.db, 'memo', noteId('tyres')))?.title).toBe('Road bike tyres');
     await waitFor(() => expect(screen.getByRole('button', { name: /^Road bike tyres/ })).toHaveFocus());
 
@@ -190,7 +190,7 @@ describe('a note open', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Inbox, Make it a task' }));
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
     const undo = await screen.findByRole('button', { name: /^Undo/ });
-    expect(screen.getByText('Moved Paint for the hall: Pale Oat, eggshell to your Inbox.')).toBeInTheDocument();
+    expect(screen.getByText('Moved Paint for the hall: Pale Oat, eggshell to Inbox.')).toBeInTheDocument();
     await waitFor(() => expect(undo).toHaveFocus());
     const inbox = await inboxTasks(t.db);
     const made = inbox.find((i) => i.title === 'Paint for the hall: Pale Oat, eggshell')!;
@@ -220,7 +220,7 @@ describe('a note open', () => {
     await waitFor(() => expect(within(popup()).getByRole('button', { name: 'Belongs to Kitchen redo · Project · Home' })).toHaveFocus());
     fireEvent.change(within(popup()).getByLabelText(/Show it on Today on/), { target: { value: '2026-11-20' } });
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Bike tyres.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Bike tyres.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('tyres'))).toMatchObject({ home: { type: 'project', id: 'p1' }, show_on: '2026-11-20' });
     expect(screen.getByRole('button', { name: /^Bike tyres/ })).toHaveAccessibleDescription('700x28c, 85 psi Saved Dec 1 · Kitchen redo · On Today Nov 20');
   });

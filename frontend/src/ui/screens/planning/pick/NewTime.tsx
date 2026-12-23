@@ -29,13 +29,13 @@ function NewTimeRow(props: ListProps & { row: PickTask }) {
           className="tt"
           type="button"
           aria-haspopup="dialog"
-          aria-label={`${r.title}${dropped ? ', dropped' : ''}`}
+          aria-label={`${r.title}${done ? ', done' : dropped ? ', dropped' : ''}`}
           onClick={() => openTask(r.c.task.id, r.note)}
         >
           {r.title}
         </button>
         <span className="tm">
-          {r.where !== 'One offs' && <KindMark kind="project" />}
+          <KindMark kind={r.where === 'One offs' ? 'oneoff' : 'project'} />
           {r.where} · {r.missed}
         </span>
       </span>

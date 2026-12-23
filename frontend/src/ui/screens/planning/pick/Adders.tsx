@@ -101,7 +101,7 @@ export function CardAdder(
         ctx={model.ctx}
         milestoneId={start}
         inPlace
-        label={`New task in ${project.title}`}
+        label={`Add task to ${project.title}`}
         week={props.weekNames}
         write={(fields, week) => {
           landed.current = !week && !!props.folded?.(fields.milestone_id ?? null);
@@ -165,9 +165,9 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
     if (id) props.onAdded(id);
   };
   return (
-    <SheetOnPhone label={`New milestone in ${plan.project.title}`} onClose={props.onClose}>
-      <form className="addform stack8" aria-label={`New milestone in ${plan.project.title}`} noValidate onSubmit={submit}>
-        <span className="small strong">New milestone in {plan.project.title}</span>
+    <SheetOnPhone label={`Add milestone to ${plan.project.title}`} onClose={props.onClose}>
+      <form className="addform stack8" aria-label={`Add milestone to ${plan.project.title}`} noValidate onSubmit={submit}>
+        <span className="small strong">Add milestone to {plan.project.title}</span>
         <div className={props.phone ? 'stack8' : 'row'}>
           <input
             maxLength={MAX_TITLE}

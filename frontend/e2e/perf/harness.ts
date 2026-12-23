@@ -104,11 +104,13 @@ export async function slowCpu(page: Page, rate: number) {
 
 /**
  * Empties the OS file cache before a cold start, with PERF_PURGE=1 as the nightly sets it on runners that allow sudo:
- * purge on macOS, which covers the iPhone Simulator too, and drop_caches on Linux.
+ * purge on macOS, which covers the iPhone Simulator too, and drop_caches on Linux. Playwright's image, where the
+ * browser's rows run, is root already and has no sudo.
  */
 export function purgeFileCache() {
   if (process.env.PERF_PURGE !== '1') return;
-  execSync(process.platform === 'darwin' ? 'sudo purge' : 'sync && echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null');
+  const sudo = process.getuid?.() === 0 ? '' : 'sudo ';
+  execSync(process.platform === 'darwin' ? `${sudo}purge` : `sync && echo 3 | ${sudo}tee /proc/sys/vm/drop_caches >/dev/null`);
 }
 
 /** The page's JavaScript heap in MB, as Chromium counts it (JSHeapUsedSize). */

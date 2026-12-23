@@ -16,8 +16,8 @@ import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
 import type { Fields, PlanProgress, Practice } from '../../../core/types';
-import { useNav, useOverlay } from '../../app/nav';
-import type { Layout } from '../../app/registry';
+import { useLeaveFlow, useNav, useOverlay } from '../../app/nav';
+import type { Layout, RouteParams } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { PracticeAdd, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
@@ -52,10 +52,10 @@ import {
 import type { StepKey } from './flowState';
 import { NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
-import { InboxStep, itemCount } from './InboxStep';
+import { InboxStep } from './InboxStep';
 import { FitBlock, standing, stretchFitLine } from './FitBlock';
 import { FitLine } from '../../components/planning/FitLine';
-import { PlanFrame } from '../../components/planning/PlanFrame';
+import { FrameSteps, PlanFrame } from '../../components/planning/PlanFrame';
 import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
@@ -63,9 +63,12 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { Button } from '../../components/ds/Button';
+import { Meter } from '../../components/ds/Parts';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { useTitle } from '../../app/title';
+import { oneSentence } from '../../../core/sentence';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -260,7 +263,7 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
                   onChange={(weekly_aim) =>
                     void act(
                       `aim-${project.id}`,
-                      `Weekly aim changed: ${project.title}`,
+                      `Changed ${project.title}'s weekly aim.`,
                       (w) => applyPlanChange(w, { writes: [{ type: 'project', id: project.id, fields: { weekly_aim } }] }),
                       true,
                     )
@@ -323,7 +326,6 @@ function FinishStep(props: {
       <div className="card stack8">
         <FitBlock
           fit={fit}
-          whole
           onOver={
             <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
@@ -365,7 +367,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
-              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{line.title}:</span> {line.items}
+              <span className="strong">{line.title}:</span> {line.items}
             </div>
           ))}
         </div>
@@ -446,26 +448,17 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const planning = { stretch: first && cur ? cur : st, first };
   const time = usePlanningTime((w, minutes, began) => addStretchMinutes(w, planning.stretch.start, minutes, began));
   const stop = useMutation((w) => stopPlanning(w, planning, clock));
-  const exit = () => void time.flush().then(() => stop.run()).then(close);
-  // A project's page is outside planning, so going there saves planning as Save and exit does, to continue later.
-  const openGoal = (id: string) =>
-    void time
-      .flush()
-      .then(() => stop.run())
-      .then(() => {
-        close();
-        nav.go('goals', { show: id });
-        toast.show('Planning saved.');
-      });
-  const openProject = (id: string) =>
-    void time
-      .flush()
-      .then(() => stop.run())
-      .then(() => {
-        close();
-        nav.go('goals', { project: id });
-        toast.show('Planning saved.');
-      });
+  const leave = () => time.flush().then(() => stop.run());
+  const exit = () => void leave().then(close);
+  // Every other way out saves planning as Save and exit does.
+  useLeaveFlow(() => void leave());
+  // A project's page is outside planning, so going there says planning is saved, to continue later.
+  const openGoals = (params: RouteParams) => {
+    nav.go('goals', params);
+    toast.show('Saved your planning.');
+  };
+  const openGoal = (id: string) => openGoals({ show: id });
+  const openProject = (id: string) => openGoals({ project: id });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
     const pinned = held ? await applyPlanChange(w, held.change) : { writes: [] };
@@ -550,6 +543,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (shared) shareNow();
   }, [shared]);
 
+  useTitle(`Plan ahead, ${NAMES[step]}`);
   // Each step starts at its top, with focus on its heading. Opening it writes its key, which also maps a released
   // app's step number once, and notes it as looked at.
   useEffect(() => {
@@ -559,7 +553,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     root.current?.querySelector('.scroll')?.scrollTo?.({ top: 0 });
     head.current?.focus({ preventScroll: true });
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    root.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    root.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }, [step]);
 
   // Once Process closes, focus goes to the line saying what it sorted, since the button that opened it may have gone.
@@ -596,7 +590,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       const i = s.lastIndexOf(key);
       return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)];
     });
-    setSaid(`Undone: ${entry.text}`);
+    setSaid(`Undid: ${entry.text}`);
   };
   // The newest change made since opening that can still be undone.
   const pinned = [...session].reverse().map((key) => flow.changes.find((c) => c.key === key && c.reverse)).find(Boolean);
@@ -619,9 +613,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const sorted = flow.inbox !== null && data.inbox.every((i) => flow.inbox!.includes(i.id));
     resetFlow();
     const zone = clock.zone();
-    const freed = done.closed.freed && ` ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} is free again.`;
-    const words = `Your plan for ${range(st)} is set.`;
-    toast.show(`${words}${freed || ''}`, {
+    const freed = done.closed.freed && `Removed its ${formatWeekday(localDate(done.closed.freed, zone))}, ${formatTime(done.closed.freed, zone)} block.`;
+    const words = `Planned ${range(st)}.`;
+    toast.show(oneSentence(words, freed), {
       step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
     });
     close();
@@ -641,12 +635,14 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const stretch = { stretchStart: st.start, stretchEnd: st.end };
     nav.openOverlay('process', item ? { ...stretch, item } : stretch);
   };
-  const summary = ran && !overlay ? (inbox.length ? `${inbox.length} to sort in the Inbox` : 'Inbox clear') : null;
+  const sortedCount = ran && ran.filter((id) => !inbox.some((i) => i.id === id)).length;
+  const summary = ran && !overlay ? `${sortedCount} sorted. ${inbox.length ? `${inbox.length} to sort in Inbox.` : 'Inbox clear.'}` : null;
   const inboxNext = (sorted: boolean) => {
     writeFlow({ inbox: sorted ? inbox.map((i) => i.id) : null });
     next();
   };
-  const mainProcesses = step === 'inbox' && shownInbox.length > 0 && !ran && !flow.done.includes('inbox');
+  // While the Inbox step shows items, Process them is its primary, with Continue beside it.
+  const mainProcesses = step === 'inbox' && shownInbox.length > 0;
 
   const pick = (kind: AddKind) => {
     setMenu(false);
@@ -663,9 +659,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const continueLabel = `Continue with ${count || 'no'} ${count === 1 ? 'milestone' : 'milestones'}`;
   const title = where.first || first ? 'Plan your first stretch' : 'Plan the next stretch';
   const stepHead: Head = { ref: head, where: `Step ${at + 1} of ${steps.length}, ${NAMES[step]}.` };
-  const counts: Partial<Record<StepKey, { short: string; long: string }>> = {
-    ...(overdue.length ? { projects: { short: `${overdue.length} overdue`, long: `${overdue.length} overdue` } } : {}),
-    ...(inbox.length ? { inbox: { short: String(inbox.length), long: itemCount(inbox.length) } } : {}),
+  const counts: Partial<Record<StepKey, string>> = {
+    ...(overdue.length ? { projects: `${overdue.length} overdue` } : {}),
+    ...(inbox.length ? { inbox: `${inbox.length} to sort` } : {}),
   };
   const goalsLabel = shownGoals(data.objectives, on).length ? 'Goals look right' : 'Continue without goals';
   const unseen = steps.filter((s) => s !== 'start' && s !== 'finish' && !flow.seen.includes(s));
@@ -719,10 +715,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         head={stepHead}
         summary={summary}
         summaryRef={summaryRef}
-        mainProcesses={mainProcesses}
         onProcess={process}
-        onSkip={() => inboxNext(false)}
-        onNext={() => inboxNext(true)}
       />
     ),
     finish: (
@@ -758,25 +751,35 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
                 ? startWords.text
                 : 'Continue to Finish'
               : 'Continue';
-  const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
+  // Continuing past items never opened in Process leaves them for weekly planning's own Inbox step.
+  const pastInbox = () => inboxNext(!inbox.length || !!ran || flow.done.includes('inbox'));
+  const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? pastInbox : next;
 
-  const frameSteps = steps.map((key) => ({ key, label: NAMES[key], count: counts[key]?.long, done: flow.done.includes(key), note: flow.done.includes(key) ? 'done' : undefined }));
+  const frameSteps = steps.map((key) => ({ key, label: NAMES[key], count: counts[key], done: flow.done.includes(key) }));
 
-  const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
-    <button className="framedates" type="button" aria-expanded={changing} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChanging(!changing)}>
-      <span className="sr">{datesLabel}:</span> {range(st)}
+    <Button variant="quiet" className="datesbtn" type="button" label={`${range(st)}, change dates`} aria-expanded={changing} aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChanging(!changing)}>
+      {range(st)}
       <Icon name="chevron-down" size="text" />
-    </button>
+    </Button>
   );
   const nextDates = changing && (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
-  // Does it fit, one line, once something is planned; Finish shows all of it.
-  const line = step !== 'finish' ? stretchFitLine(fit) : null;
-  const fitBar = line && (
-    <FitLine text={line.text} said={line.said} over={line.over} now={fit.planned} max={fit.capacity ?? 0} meterSaid={line.said}>
-      <FitBlock fit={fit} whole />
+  // Does it fit, one line on every step but Start, which has nothing planned to fit yet, and Finish, which shows all of it.
+  const words = stretchFitLine(fit);
+  const fitBar = words && step !== 'start' && step !== 'finish' && (
+    <FitLine
+      words={words}
+      bar={
+        fit.capacity != null && (
+          <span className={`fitmeter ${words.state}`}>
+            <Meter now={fit.planned} max={Math.max(fit.planned, fit.capacity)} parts={{ project: fit.planned }} apart />
+          </span>
+        )
+      }
+    >
+      <FitBlock fit={fit} sheet />
     </FitLine>
   );
   const status = (
@@ -793,7 +796,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     adding === 'goal' ? (
       <SheetOnPhone label="Add goal" onClose={doneAdding}>
         <NewGoalForm
-          label="New goal"
+          label="Goal name"
           submit="Add goal"
           onCancel={doneAdding}
           onAdd={async (name) => {
@@ -809,21 +812,22 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;
 
-  const actions =
+  const primary = (
+    <Button type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
+      {mainLabel}
+    </Button>
+  );
+  // Finish's two ways to end sit side by side.
+  const secondary =
     step === 'finish' ? (
-      <>
-        <Button type="button" onClick={() => finish(false)}>
-          Finish
-        </Button>
-        <Button variant="primary" type="button" onClick={() => finish(true)}>
-          Finish and plan the week
-        </Button>
-      </>
-    ) : (
-      <Button variant="primary" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
-        {mainLabel}
+      <Button type="button" onClick={() => finish(false)}>
+        Finish
       </Button>
-    );
+    ) : mainProcesses ? (
+      <Button type="button" onClick={pastInbox}>
+        Continue
+      </Button>
+    ) : null;
   const frame = (content: ReactNode) => (
     <PlanFrame
       phone={phone}
@@ -832,15 +836,20 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       onExit={exit}
       add={{ label: 'Add a goal, practice, project or Inbox task', ref: addRef, expanded: menu, onClick: () => setMenu(!menu), menu: menuEl }}
       under={!phone && nextDates}
-      fit={fitBar}
-      steps={frameSteps}
-      step={step}
-      onStep={(key) => go(key as StepKey)}
-      onBack={at > 0 ? () => go(steps[at - 1]!) : null}
-      actions={actions}
-      held={showPinned ? { text: pinned.text, onUndo: () => void undo(pinned.key) } : null}
     >
-      {content}
+      <FrameSteps
+        phone={phone}
+        fit={fitBar}
+        steps={frameSteps}
+        step={step}
+        onStep={go}
+        onBack={at > 0 ? () => go(steps[at - 1]!) : null}
+        primary={primary}
+        secondary={secondary}
+        held={showPinned ? { text: pinned.text, onUndo: () => void undo(pinned.key) } : null}
+      >
+        {content}
+      </FrameSteps>
     </PlanFrame>
   );
 

@@ -1,0 +1,1 @@
+On phone, the Pick tasks heading in planning no longer looks greyed out or indented.

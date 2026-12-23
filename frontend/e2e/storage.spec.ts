@@ -4,13 +4,14 @@
 // Playwright's WebKit keeps OPFS outside the profile, shared by every profile, so these run one at a time, each from an
 // empty OPFS.
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestInfo } from '@playwright/test';
 import { FILE, STORE } from '../src/platform/web-file';
 import { openSeeded, pane, saved } from './seed';
 import type { Seed } from './seed';
 
 test.describe.configure({ mode: 'default' });
+test.skip(onMac, "The browser build's storage: the Mac app keeps its data in SQLite through its main process, which electron/e2e/desktop.spec.ts checks across a restart.");
 
 const phone = (info: TestInfo) => info.project.name === 'phone';
 

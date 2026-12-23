@@ -1,18 +1,19 @@
-// Does it fit: the week's time against its open time, one line under the steps on every step (FitLine), leading with
-// how it stands in the words every screen uses (core/weekNumbers.ts), with Nearly full here only. A tap opens the
-// figures it's worked out from. Each change shows beside it for a few seconds, "+1h" or "2h freed", which screen
-// readers skip: the step that made the change says it. A step can preview a change before it's made, such as what a
-// selection would add.
+// Does it fit: the week's time against its open time, one line under the steps on every step (FitLine), answering first in
+// the words every screen uses (core/weekNumbers.ts), with Nearly full in planning only. A press opens the figures it's
+// worked out from. Each change shows beside it for a few seconds, "+1h" or "-2h", which screen readers skip: the step
+// that made the change says it. A step can preview a change before it's made, such as what a selection would add, drawn
+// pale after the bar's fill.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import type { LocalDate, Minutes } from '../../../core/types';
-import { fitLine, fitState, numbersWords } from '../../../core/weekNumbers';
+import { fitLine } from '../../../core/weekNumbers';
 import type { WeekNumbers } from '../../../core/weekNumbers';
 import { useApp, useQuery } from '../../app/store';
 import type { AddItem } from '../../components/AddMenu';
-import { weekSegments } from '../../components/week/TimeUse';
 import { FitLine } from '../../components/planning/FitLine';
+import { FitBar } from '../../components/week/FitBar';
+import { weekSegments } from '../../components/week/TimeUse';
 import { loadFit, weekFit } from './model';
 
 const DELTA_MS = 3000;
@@ -23,7 +24,7 @@ export interface FitPreview {
   text: string;
 }
 
-interface FitHooks {
+export interface FitHooks {
   preview(p: FitPreview | null): void;
   /** What Add offers on this step, if anything; without it Add captures to the Inbox. */
   add(items: readonly AddItem[] | null): void;
@@ -39,8 +40,6 @@ export interface NextName {
   describedBy?: string;
   /** A primary of the step's own, such as Process 2 items, with Continue beside it as secondary. */
   own?: { text: string; label?: string; run(): void };
-  /** Continue steps down to secondary while the step's own control takes the fill, as Place here does on Schedule. */
-  secondary?: boolean;
 }
 
 export const FitContext = createContext<FitHooks>({ preview: () => {}, add: () => {}, newTask: () => {}, next: () => {} });
@@ -55,13 +54,7 @@ export function useNextName(name: NextName) {
     hooks.next({ ...latest.current, ...(own ? { own: { ...own, run: () => latest.current.own?.run() } } : {}) });
     return () => hooks.next(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name.label, name.describedBy, name.own?.text, name.own?.label, name.secondary]);
-}
-
-/** For a step: Continue steps down to secondary while `on`, as the step's own control takes the fill. */
-export function ContinueSecondary(props: { on: boolean }) {
-  useNextName(props.on ? { secondary: true } : {});
-  return null;
+  }, [name.label, name.describedBy, name.own?.text, name.own?.label]);
 }
 
 /** For a step: what + Add offers while it's showing. Each item's action is read when it's picked. */
@@ -121,23 +114,17 @@ export function WeekFit(props: { week: LocalDate; preview: FitPreview | null }) 
   }, [delta]);
   if (!fit || used === undefined) return null;
 
-  const { open, numbers } = fit;
+  const { numbers } = fit;
   const { preview } = props;
-  // Nothing to fit yet: no line, until something is planned or a step previews a change.
-  if (numbers.planned.total === 0 && !preview) return null;
-  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
-  const line = fitLine(numbers);
-  const words = numbersWords(numbers);
+  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `-${formatMinutes(-delta)}`) : null);
+  const words = fitLine(numbers);
+  const bar = (extra: Minutes) => <FitBar numbers={numbers} state={words.state} extra={extra} apart />;
   return (
-    <FitLine
-      text={line.text}
-      said={line.said}
-      over={fitState(numbers, true) === 'over'}
-      now={numbers.planned.total + (preview?.minutes ?? 0)}
-      max={open}
-      meterSaid={`${words.planned}, ${words.rest}`}
-      note={note}
-    >
+    <FitLine words={words} bar={bar(preview?.minutes ?? 0)} note={note}>
+      <p>
+        {words.lead} · {words.line}
+      </p>
+      {bar(0)}
       <FitRows numbers={numbers} />
     </FitLine>
   );
@@ -148,31 +135,31 @@ function FitRows(props: { numbers: WeekNumbers }) {
   const n = props.numbers;
   const kinds = weekSegments(n).filter((g) => g.cls !== 'seg-events');
   return (
-      <dl className="fitrows">
-        <div>
-          <dt>Available</dt>
-          <dd>{formatMinutes(n.available)}</dd>
-        </div>
-        <div>
+    <dl className="fitrows">
+      <div>
+        <dt>Available</dt>
+        <dd>{formatMinutes(n.available)}</dd>
+      </div>
+      <div>
+        <dt>
+          <i className="seg-events" />
+          Events
+        </dt>
+        <dd>{formatMinutes(n.events)}</dd>
+      </div>
+      <div className="strong">
+        <dt>{n.free < 0 ? 'Over' : 'Free'}</dt>
+        <dd className={n.free < 0 ? 'weekover' : undefined}>{formatMinutes(Math.abs(n.free))}</dd>
+      </div>
+      {kinds.map((g) => (
+        <div key={g.cls}>
           <dt>
-            <i className="seg-events" />
-            Events
+            <i className={g.cls} />
+            {g.label}
           </dt>
-          <dd>{formatMinutes(n.events)}</dd>
+          <dd>{formatMinutes(g.min)}</dd>
         </div>
-        <div className="strong">
-          <dt>{n.free < 0 ? 'Over' : 'Free'}</dt>
-          <dd className={n.free < 0 ? 'weekover' : undefined}>{formatMinutes(Math.abs(n.free))}</dd>
-        </div>
-        {kinds.map((g) => (
-          <div key={g.cls}>
-            <dt>
-              <i className={g.cls} />
-              {g.label}
-            </dt>
-            <dd>{formatMinutes(g.min)}</dd>
-          </div>
-        ))}
-      </dl>
+      ))}
+    </dl>
   );
 }

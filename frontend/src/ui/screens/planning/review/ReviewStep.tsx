@@ -80,6 +80,7 @@ export function ReviewStep(props: {
   const days = <WeekByDay numbers={m.numbers} phone={phone} onDay={props.onSchedule} />;
   return (
     <div className={phone ? 'scroll' : 'wrap stack'}>
+      <h2>Review</h2>
       {!phone && days}
       {aims.length > 0 && (
         <section className="card stack8 rvcard" aria-labelledby="rv-aims">

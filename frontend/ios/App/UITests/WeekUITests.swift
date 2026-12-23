@@ -40,7 +40,7 @@ final class WeekUITests: ShellTestCase {
         // Move… opens a menu, so iOS can type it as a pop-up button.
         let remove = app.webButton("Remove from calendar")
         openPopup(of: block, until: remove, in: app)
-        exists(app.webElement("Move…"))
+        exists(app.webElement("Move to…"))
         // Move…'s menu opens outside the popup, at the page's root, and the popup's sheet hides what's outside it from the
         // tree, as it does a toast. So the move is made from the block's own card, which has the same choices, once the
         // popup is closed.
@@ -51,7 +51,7 @@ final class WeekUITests: ShellTestCase {
         // Moved to Thursday at the same time, which is free there, by Choose a time and the strip.
         app.tapLabeled("Choose a time…", until: app.labeled("Moving Shape the dough, 1h, from Tue 9am"))
         app.tap(stripDay(thursday, in: app), until: app.labeled("\(written(thursday, "EEE MMM d")), 9am to 10am"))
-        app.tapLabeled("Move here", until: app.labeled("Moved Shape the dough to \(written(thursday, "EEE MMM d")), 9am"))
+        app.tapLabeled("Move here", until: app.labeled("Moved Shape the dough to \(written(thursday, "EEE MMM d")), 9am."))
         exists(block)
         app.tap(stripDay(tuesday, in: app), until: app.labeled(written(tuesday, "EEEE")))
         gone(block)
@@ -72,7 +72,8 @@ final class WeekUITests: ShellTestCase {
         let app = launchApp(seed: "Seed week", toastsStay: true)
         // The week's picked work with no time waits in the sheet behind the count at the foot of the week's strip, which
         // goes up with the week as Today opens scrolled down its day. The count says first which week it counts. It opens
-        // a sheet, so iOS can type it as a pop-up button: matched by its label alone.
+        // a sheet, so iOS can type it as a pop-up button: matched by its label alone. On today it opens Plan today, whose
+        // link leads to the week's sheet.
         let waiting = app.page.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' to schedule'")).firstMatch
         exists(waiting)
@@ -80,7 +81,7 @@ final class WeekUITests: ShellTestCase {
         // The card's own label, since the block it becomes is a button too.
         let card = app.page.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tap(waiting, until: card)
+        app.openToSchedule(waiting, until: card)
 
         // The card's sheet lists suggested times, as "Wed 5pm to 5:30pm", and one places it at once: the card goes from
         // the sheet. The sheets hide the toast from the tree, so its Undo is read on the drawer's placing below.
@@ -98,7 +99,7 @@ final class WeekUITests: ShellTestCase {
             .matching(NSPredicate(format: "label MATCHES %@", "(?s)\(offerPattern).*")).firstMatch
         app.tapLabeled(startingWith: "Clean the banneton", until: offer)
         let at = String(offer.label[offer.label.range(of: offerPattern, options: .regularExpression)!])
-        app.tap(offer, until: app.labeled("Placed Clean the banneton, \(at)"))
+        app.tap(offer, until: app.labeled("Placed Clean the banneton on \(at)."))
         gone(app.labeled("Add to this week"))
         let banneton = app.labeled(startingWith: "Clean the banneton, ")
         exists(banneton)
@@ -136,11 +137,11 @@ private func stripDay(_ date: Date, in app: XCUIApplication, file: StaticString 
 }
 
 /**
- * Opens a block's popup from the day: the first tap selects it, raised as a card over it with Move and Details, and
- * Details opens the popup.
+ * Opens a block's popup from the day: the first tap selects it, raised as a card over it with Move and Open, and
+ * Open opens the popup.
  */
 private func openPopup(of block: XCUIElement, until effect: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-    let details = app.webButton("Details")
+    let details = app.webButton("Open")
     app.tap(block, until: details, file: file, line: line)
     app.tap(details, until: effect, file: file, line: line)
 }

@@ -95,7 +95,7 @@ export function PickPhone(props: PickProps) {
               Add suggested {formatMinutes(view.hintMin)}
             </Button>
           )}
-          <Button ref={moreRef} variant="chrome" icon="more" label="More" className="pkmore" type="button" aria-haspopup="dialog" onClick={() => setSheet('menu')} />
+          <Button ref={moreRef} variant="icon" icon="more" label="More" className="pkmore" type="button" aria-haspopup="dialog" onClick={() => setSheet('menu')} />
         </div>
         {props.tags.slot}
         <div className="seg" role="group" aria-label="Show">

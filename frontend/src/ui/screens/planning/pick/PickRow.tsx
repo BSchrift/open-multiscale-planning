@@ -166,7 +166,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       </span>
       )}
       <span className="tkw">
-        <button className="tt" type="button" aria-haspopup="dialog" aria-label={`${r.title}${done && selecting ? ', done' : ''}`} onClick={() => openTask(r.c.task.id, r.note)}>
+        <button className="tt" type="button" aria-haspopup="dialog" aria-label={`${r.title}${done ? ', done' : ''}`} onClick={() => openTask(r.c.task.id, r.note)}>
           {r.title}
           {r.c.task.notes && <NoteMark />}
         </button>

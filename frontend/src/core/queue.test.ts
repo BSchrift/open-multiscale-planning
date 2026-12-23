@@ -123,7 +123,7 @@ describe('Still want this?', () => {
   it('asks once a plan was finished without adding it', () => {
     const item = stale([plan('2026-11-09', '2026-11-08T20:00:00Z')], []);
     expect(item.stale).toBe(true);
-    expect(item.reason).toBe('Ignored at last planning');
+    expect(item.reason).toBe('Not picked at last planning');
   });
 
   it('stays fresh when that plan added it', () => {

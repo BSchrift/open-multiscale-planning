@@ -595,7 +595,7 @@ describe('placePractices', () => {
   });
 
   it('suggests a time the clocks skip at the first time that exists', () => {
-    // America/New_York goes from 2am to 3am on Sunday, Mar 14 2027.
+    // America/New_York goes from 2am to 3am on Sunday Mar 14 2027.
     const spring = ctx({ week: '2027-03-08', availability: [], earliest: { date: '2027-03-01', minutes: 0 }, zone: 'America/New_York' });
     expect(placePractices([practice({ days: [6], preferred_times: [150] })], spring)).toEqual([{ practice_id: 'p1', date: '2027-03-14', start: 180, end: 210 }]);
   });

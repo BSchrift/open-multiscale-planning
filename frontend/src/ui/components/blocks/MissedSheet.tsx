@@ -9,7 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
-import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
+import { formatMinutes, formatTime, formatWeekday, localDate, spokenMinutes } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Minutes } from '../../../core/types';
@@ -23,6 +23,8 @@ import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { answeredCount, answeredWords } from './answerWords';
+import { Stepper } from '../ds/Parts';
 
 type Choice = BlockAnswer['result'];
 export const CHOICES: readonly Choice[] = ['done', 'partly', 'not'];
@@ -37,8 +39,6 @@ export const WORDS: Record<'task' | 'practice', Record<Choice, string>> = {
 const SWIPE_AWAY_PX = 72;
 
 const nameOf = (b: BlockRow) => b.title ?? 'Time block';
-const blocks = (n: number) => `${n} ${n === 1 ? 'block' : 'blocks'}`;
-const andLater = (freed: number) => (freed ? `, and ${freed} later ${freed === 1 ? 'block' : 'blocks'}` : '');
 
 /** Time left moves through the estimate's steps; a practice's minutes done move in 5s up to its length. */
 function stepsFor(b: BlockRow): readonly Minutes[] {
@@ -54,39 +54,29 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
 }
 
-/** The toast for one row: 'Draft chapter five: done.' */
-export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
-  const name = nameOf(b);
-  if (b.practice_id) return { done: `${name}: did it.`, partly: `${name}: logged ${formatMinutes(minutes)}.`, not: `${name}: skipped.` }[choice];
-  if (choice === 'done') return `${name}: done${andLater(freed)}.`;
-  return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in To schedule.`;
-}
-
-export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
-  const { block, value } = props;
-  const steps = stepsFor(block);
-  const less = steps.filter((m) => m < value).at(-1);
-  const more = steps.find((m) => m > value);
-  const what = block.practice_id ? 'done' : 'left';
+/** A block's minutes, left or worked, in the one Stepper. */
+export function BlockStepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {
+  const { block, value, onChange } = props;
+  const what = block.practice_id ? 'worked' : 'left';
   return (
-    <div className="missstepper">
-      <button type="button" aria-label={`Less time ${what}: ${nameOf(block)}`} disabled={less == null} onClick={() => less != null && props.onChange(less)}>
-        <Icon name="minus" />
-      </button>
-      <span aria-live="polite">
-        {formatMinutes(value)} {what}
-      </span>
-      <button type="button" aria-label={`More time ${what}: ${nameOf(block)}`} disabled={more == null} onClick={() => more != null && props.onChange(more)}>
-        <Icon name="plus" />
-      </button>
-    </div>
+    <Stepper
+      label={`Time ${what}: ${nameOf(block)}`}
+      value={value}
+      steps={stepsFor(block)}
+      onChange={onChange}
+      shown={(m) => `${formatMinutes(m)} ${what}`}
+      said={(m) => `${spokenMinutes(m)} ${what}`}
+      less={`Less time ${what}`}
+      more={`More time ${what}`}
+      row={nameOf(block)}
+    />
   );
 }
 
 export function MissedSheet(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   const count = props.blocks.length;
   return (
-    <PromptFrame label={`${count} missed ${count === 1 ? 'block' : 'blocks'}`} onClose={props.onClose} sheet="missed">
+    <PromptFrame label={`${count} ${count === 1 ? 'block' : 'blocks'} to answer`} onClose={props.onClose} sheet="missed">
       <MissedRows {...props} />
     </PromptFrame>
   );
@@ -176,7 +166,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     if (actions.pending) return;
     if (choice === 'partly') return openStep([b.id], 'row');
     landAfter([b.id], part);
-    void actions.answerAll([{ blockId: b.id, answer: answerFor(b, choice, 0) }], (freed) => saidOf(b, choice, 0, freed));
+    void actions.answerAll([{ blockId: b.id, answer: answerFor(b, choice, 0) }], (later) => answeredWords(b, answerFor(b, choice, 0), later));
   };
   const answerSelected = (choice: Choice) => {
     if (actions.pending || selected.length === 0) return;
@@ -186,7 +176,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     void actions
       .answerAll(
         answering.map((b) => ({ blockId: b.id, answer: answerFor(b, choice, 0) })),
-        (freed) => `Answered ${blocks(answering.length)}${andLater(freed)}.`,
+        (later) => answeredCount(answering.length, later),
       )
       .then((saved) => saved && leaveSelect());
   };
@@ -198,7 +188,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     void actions
       .answerAll(
         answering.map((b) => ({ blockId: b.id, answer: answerFor(b, 'partly', valueOf(b)) })),
-        (freed) => (only ? saidOf(only, 'partly', valueOf(only), freed) : `Answered ${blocks(answering.length)}${andLater(freed)}.`),
+        (later) => (only ? answeredWords(only, answerFor(only, 'partly', valueOf(only)), later) : answeredCount(answering.length, later)),
       )
       .then((saved) => {
         if (!saved) return;
@@ -291,7 +281,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     ? stepRows.every((b) => b.practice_id)
       ? 'How much did you do?'
       : 'How much is left?'
-    : `${rows.length} missed ${rows.length === 1 ? 'block' : 'blocks'}`;
+    : `${rows.length} ${rows.length === 1 ? 'block' : 'blocks'} to answer`;
 
   return (
     <>
@@ -357,7 +347,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                 <div className="missname">
                   <BlockName block={{ ...b, title: nameOf(b) }} className="rowname" />
                 </div>
-                <Stepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
+                <BlockStepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
               </div>
             ))}
             {stepRows.length > 1 && stepRows.some((b) => !b.practice_id) && <p className="small quiet">Each starts at what was left before.</p>}
@@ -393,7 +383,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                       className={i === 0 && c === 'done' ? 'missans pri' : 'missans'}
                       data-answer={c}
                       aria-label={`${WORDS[b.practice_id ? 'practice' : 'task'][c]}: ${nameOf(b)}`}
-                      title={WORDS[b.practice_id ? 'practice' : 'task'][c]}
+                      data-tip={WORDS[b.practice_id ? 'practice' : 'task'][c]}
                       disabled={actions.pending}
                       onClick={() => answerRow(b, c, `[data-answer="${c}"]`)}
                     >
@@ -413,7 +403,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
             <Button key="back" type="button" onClick={back}>
               Back
             </Button>
-            <Button key="save" type="button" variant="primary" className="grow" disabled={actions.pending} onClick={save}>
+            <Button key="save" type="button" variant="primary" className="grow" pending={actions.pending} onClick={save}>
               {stepRows.length > 1 ? `Save ${stepRows.length} answers` : 'Save'}
             </Button>
           </>
@@ -426,7 +416,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                 type="button"
                 className="grow"
                 data-answer={c}
-                disabled={selected.length === 0 || actions.pending}
+                disabled={selected.length === 0} pending={actions.pending}
                 onClick={() => answerSelected(c)}
               >
                 <Icon name={c === 'not' ? 'not-done' : c} size={16} />

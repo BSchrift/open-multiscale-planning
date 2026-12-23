@@ -375,7 +375,7 @@
   /* Title follows Apple's Title 1 within a point: 28 at the default size, 34 at 23pt Body, 58 at AX5. Display is Title
      and 12; Heading is Body. */
   --fs-title: min(calc(17 * var(--pt) + 11px), calc(13.6 * var(--pt) + 15.6px));
-  --lh-title: calc(var(--fs-title) + 6px);
+  --lh-title: calc(var(--fs-title) * 1.2);
   --fs-display: calc(var(--fs-title) + 12px);
   --lh-display: calc(var(--fs-display) + 4px);
   --fs-heading: var(--fs-body);
@@ -393,10 +393,10 @@
   --meter-h: 8px;
 }
 
-/* Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at the
+/* Bars of fixed columns, the tab bar, a flow's steps and the days of Today's week strip, take Caption only as far as its size at the
    largest of the usual text sizes (23pt Body), as iOS's own bars do: at the accessibility sizes their words would run
    into each other. Each control's name says its words in full. */
-[data-layout='phone'] :is(.tabs, .sfdays, .fixedcols, .wstrip, .frametabs) {
+[data-layout='phone'] :is(.tabs, .sfdays, .fixedcols, .wstrip, .flowsteps) {
   --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
 }
@@ -407,44 +407,54 @@
   --pt: calc(1rem / 17);
 }
 
-/* Desktop's Text size (Settings): Large and Larger multiply every desktop text style by one factor, about 1.35 and 1.65,
-   rounded to whole pixels. Large's Body is the phone's largest usual size and Larger's its first accessibility size, so
-   Larger takes the large-text layout too (data-text, set by the shell). Bars of fixed columns keep Caption capped. */
+/* Desktop's Text size (Settings): Large and Larger, Body 19 and 23. Body's family (Body, Label, Meta, Heading, Caption)
+   grows by Body's ratio, and Title and Display by Apple's Title 1 at that Body, rounded to whole pixels, so a title never
+   outgrows its window. Larger takes the large-text layout too (data-text, set by the shell). In a window narrow enough
+   for the phone layout, the same choice sizes the phone's text. Bars of fixed columns keep Caption capped at its size at
+   23pt Body. */
 :root[data-textsize='large'] [data-layout='desktop'] {
-  --fs-display: 54px;
-  --lh-display: 59px;
-  --fs-title: 32px;
-  --lh-title: 41px;
-  --fs-heading: 23px;
-  --lh-heading: 32px;
-  --fs-body: 20px;
-  --lh-body: 30px;
-  --fs-label: 19px;
-  --lh-label: 27px;
-  --fs-meta: 18px;
-  --lh-meta: 24px;
-  --fs-caption: 16px;
-  --lh-caption: 22px;
+  --fs-display: 43px;
+  --lh-display: 47px;
+  --fs-title: 26px;
+  --lh-title: 32px;
+  --fs-heading: 22px;
+  --lh-heading: 30px;
+  --fs-body: 19px;
+  --lh-body: 28px;
+  --fs-label: 18px;
+  --lh-label: 25px;
+  --fs-meta: 16px;
+  --lh-meta: 23px;
+  --fs-caption: 15px;
+  --lh-caption: 20px;
 }
 
 :root[data-textsize='larger'] [data-layout='desktop'] {
-  --fs-display: 66px;
-  --lh-display: 73px;
-  --fs-title: 40px;
-  --lh-title: 50px;
-  --fs-heading: 28px;
-  --lh-heading: 40px;
-  --fs-body: 25px;
-  --lh-body: 36px;
-  --fs-label: 23px;
-  --lh-label: 33px;
-  --fs-meta: 21px;
-  --lh-meta: 30px;
-  --fs-caption: 20px;
-  --lh-caption: 26px;
+  --fs-display: 49px;
+  --lh-display: 53px;
+  --fs-title: 29px;
+  --lh-title: 36px;
+  --fs-heading: 26px;
+  --lh-heading: 37px;
+  --fs-body: 23px;
+  --lh-body: 34px;
+  --fs-label: 21px;
+  --lh-label: 31px;
+  --fs-meta: 20px;
+  --lh-meta: 28px;
+  --fs-caption: 18px;
+  --lh-caption: 25px;
 }
 
-:root[data-textsize] [data-layout='desktop'] .fixedcols {
+:root[data-textsize='large'] {
+  --pt: calc(19px / 15);
+}
+
+:root[data-textsize='larger'] {
+  --pt: calc(23px / 15);
+}
+
+:root[data-textsize='larger'] [data-layout='desktop'] .fixedcols {
   --fs-caption: 16px;
   --lh-caption: 22px;
 }

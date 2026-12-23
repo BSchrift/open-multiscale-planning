@@ -333,7 +333,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
     ['Inbox', /^Step \d of \d, Inbox\. Give each item a home$/],
   ];
   for (const [step, heading] of shown) {
-    await steps.getByRole('button', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
+    await steps.getByRole('tab', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible(NETWORK);
     await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
   }
@@ -341,7 +341,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await steps.getByRole('button', { name: /^(\d\. )?Finish/ }).click();
+  await steps.getByRole('tab', { name: /^(\d\. )?Finish/ }).click();
   await expect(page.getByRole('heading', { name: /^Step \d of \d, Finish\. Ready for / })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What changed' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();

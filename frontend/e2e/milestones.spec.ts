@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { belongsTo, expectTapTarget, openSeeded, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -57,14 +57,14 @@ test("a milestone's popover renames and re-dates it with the project's status pr
   await expect(editor.getByText('This puts it after Bake for friends.')).toBeVisible();
   // Esc keeps what was typed and says so, with focus on Save.
   await page.keyboard.press('Escape');
-  await expect(editor.getByRole('alert')).toHaveText("Your changes aren't saved. Save them, or Cancel to drop them.");
+  await expect(editor.getByRole('alert')).toHaveText("Your changes aren't saved.");
   await expect(editor.getByRole('button', { name: 'Save' })).toBeFocused();
   await expect(editor.getByLabel('Name')).toHaveValue('First two loaves');
   if (phone) for (const name of ['Save', 'Cancel', 'Drop milestone']) await expectTapTarget(editor.getByRole('button', { name, exact: true }));
   await page.screenshot({ path: info.outputPath(`milestone-edit-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);
-  await expect(page.getByText('Saved First two loaves.')).toBeVisible();
+  await expect(page.getByText('Changed First two loaves.')).toBeVisible();
   await expect(milestone(page, 'First two loaves')).toHaveAccessibleName('Edit milestone First two loaves, 0 of 2 done, due Dec 10, was Nov 20');
   await expect(changeLine(page)).toContainText('Nov 2: Moved First loaf from Nov 20 to Dec 10.');
 
@@ -140,11 +140,11 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   await expect(milestone(page, 'First loaf')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Bake for friends tasks' })).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('button', { name: 'Bake for friends tasks' }).click();
-  await expect(group(page, 'Bake for friends').getByRole('button', { name: /^Edit task / })).toHaveText([/Shape the dough.*4h, from First loaf/, /Proof the dough.*1h, from First loaf/]);
+  await expect(group(page, 'Bake for friends').getByRole('button', { name: /^(Shape|Proof) the dough/ })).toHaveText([/Shape the dough.*4h, from First loaf/, /Proof the dough.*1h, from First loaf/]);
   await expect(changeLine(page)).toContainText('Nov 2: Dropped First loaf.');
   await changeLine(page).getByRole('button', { name: 'Undo' }).click();
   await expect(milestone(page, 'First loaf')).toHaveAccessibleName('Edit milestone First loaf, 0 of 2 done, due Nov 20');
-  await expect(group(page, 'Bake for friends').getByRole('button', { name: /^Edit task / })).toHaveCount(0);
+  await expect(group(page, 'Bake for friends').getByRole('button', { name: /^(Shape|Proof) the dough/ })).toHaveCount(0);
 
   // Cancelling instead leaves them under the dropped milestone, cancelled.
   await milestone(page, 'First loaf').click();
@@ -157,7 +157,7 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   await expect(dropped.getByRole('checkbox', { name: 'Shape the dough done' })).toBeDisabled();
   await expect(dropped).toContainText('Dropped');
   await changeLine(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Shape the dough, 4h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Shape the dough, 4h' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -196,7 +196,7 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
   await expect(page.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
   await changeLine(page).getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit task Feed the starter, 2h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Feed the starter, 2h' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -204,7 +204,7 @@ test("a task's popup moves it to another milestone with Undo, and on phone a hel
   const phone = info.project.name === 'phone';
   const errors = await openProject(page, phone);
   await page.getByRole('button', { name: 'First loaf tasks' }).click();
-  await page.getByRole('button', { name: 'Edit task Shape the dough, 4h' }).click();
+  await page.getByRole('button', { name: 'Shape the dough, 4h' }).click();
   const popup = page.locator('.sheet.taskpop[aria-label="Shape the dough"]');
   await belongsTo(page, popup, 'Bake a sourdough loaf, Bake for friends');
   await popup.getByRole('button', { name: 'Save' }).click();
@@ -212,11 +212,11 @@ test("a task's popup moves it to another milestone with Undo, and on phone a hel
   await expect(group(page, 'First loaf')).not.toContainText('Shape the dough');
   await expect(milestone(page, 'Bake for friends')).toHaveAccessibleName('Edit milestone Bake for friends, 0 of 1 done, due Dec 5');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(group(page, 'First loaf').getByRole('button', { name: 'Edit task Shape the dough, 4h' })).toBeVisible();
+  await expect(group(page, 'First loaf').getByRole('button', { name: 'Shape the dough, 4h' })).toBeVisible();
 
   if (!phone) return expect(errors).toEqual([]);
   // Held, the row lifts and drops on another milestone's group.
-  const row = page.getByRole('button', { name: 'Edit task Proof the dough, 1h' });
+  const row = page.getByRole('button', { name: 'Proof the dough, 1h' });
   const to = (await milestone(page, 'Bake for friends').boundingBox())!;
   await touchDrag(page, row, { x: to.x + to.width / 2, y: to.y + to.height / 2 });
   await expect(page.getByText('Moved Proof the dough to Bake for friends.')).toBeVisible();

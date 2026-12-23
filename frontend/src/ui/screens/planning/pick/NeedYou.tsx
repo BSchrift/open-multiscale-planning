@@ -55,7 +55,7 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
     goToNeed(item, answer);
   };
   const show = n > 0 && (
-    <Button ref={showRef} variant="link" className="small" type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
+    <Button ref={showRef} variant={phone ? 'quiet' : 'link'} className={phone ? undefined : 'small'} type="button" aria-haspopup="dialog" aria-label={phone ? words.link : `Show the ${n} that need you`} onClick={() => setOpen(true)}>
       {phone ? 'Show' : `Show the ${n}`}
     </Button>
   );

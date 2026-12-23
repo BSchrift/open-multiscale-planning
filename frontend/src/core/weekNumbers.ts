@@ -6,9 +6,8 @@
 
 import { aimBucket, tickedMinutes } from './capacity';
 import type { Clock } from './clock';
-import { formatMinutes, weekDates } from './dates';
+import { formatMinutes, spokenMinutes, weekDates } from './dates';
 import { bandRows } from './dayList';
-import { minutesSaid } from './dayWords';
 import type { DayBlock } from './dayList';
 import { minutesLeft } from './plan';
 import { dayAvail, dayBaseAhead, practicesLeft, spansAhead } from './slots';
@@ -154,24 +153,40 @@ export function aimMinutes(input: {
   return got;
 }
 
-/** The week's numbers in words, as every screen says them: "15h 45m planned" and "74h 15m free of 98h", or "2h over". */
-export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; available: Minutes }): { planned: string; rest: string } {
+/**
+ * The week's numbers in words, as every screen says them: the pair "13h 45m planned" and "53h 15m free", or "2h over"; and
+ * the fit bar's line, "13h 45m planned of 67h", against the same total: the open time, its events taken off, which what's
+ * planned and what's free add up to. `said` is the line in full words.
+ */
+export function numbersWords(n: { planned: { total: Minutes }; free: Minutes }): { planned: string; rest: string; line: string; said: string } {
+  const planned = n.planned.total;
+  const open = Math.max(0, planned + n.free);
   return {
-    planned: `${formatMinutes(n.planned.total)} planned`,
-    rest: n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free of ${formatMinutes(n.available)}`,
+    planned: `${formatMinutes(planned)} planned`,
+    rest: n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free`,
+    line: `${formatMinutes(planned)} planned of ${formatMinutes(open)}`,
+    said: `${spokenMinutes(planned)} planned of ${spokenMinutes(open)}`,
   };
 }
 
-/**
- * Does it fit's one line, state first, as both planning flows pin it: 'Fits · 9h 50m planned · 88h 10m free', 'Over by
- * 3h · 40h planned', with Nearly full from NEARLY_FULL; and the same in full words, for the button that opens it.
- */
-export function fitLine(n: Pick<WeekNumbers, 'free' | 'share'> & { planned: { total: Minutes } }): { text: string; said: string } {
+/** Does it fit's one line, as both planning flows pin it: how it stands first, then planned against the whole. */
+export interface FitLineWords {
+  state: FitState;
+  /** 'Fits', 'Nearly full' or 'Over by 3h'. */
+  lead: string;
+  /** '9h 50m planned of 98h'. */
+  line: string;
+  /** Both in full words, for the button that opens the whole fit. */
+  said: string;
+}
+
+/** The week's, with Nearly full from NEARLY_FULL. */
+export function fitLine(n: Pick<WeekNumbers, 'free' | 'share'> & { planned: { total: Minutes } }): FitLineWords {
   const state = fitState(n, true);
-  const planned = n.planned.total;
-  if (state === 'over') return { text: `Over by ${formatMinutes(-n.free)} · ${formatMinutes(planned)} planned`, said: `Over by ${minutesSaid(-n.free)}, ${minutesSaid(planned)} planned` };
-  const lead = state === 'nearly' ? 'Nearly full' : 'Fits';
-  return { text: `${lead} · ${formatMinutes(planned)} planned · ${formatMinutes(n.free)} free`, said: `${lead}, ${minutesSaid(planned)} planned, ${minutesSaid(n.free)} free` };
+  const { line, said } = numbersWords(n);
+  const over = state === 'over';
+  const calm = state === 'nearly' ? 'Nearly full' : 'Fits';
+  return { state, lead: over ? `Over by ${formatMinutes(-n.free)}` : calm, line, said: `${over ? `Over by ${spokenMinutes(-n.free)}` : calm}, ${said}` };
 }
 
 /** From this share of the week's open time used, planning's meter reads Nearly full. */
@@ -179,7 +194,7 @@ export const NEARLY_FULL = 0.85;
 
 export type FitState = 'calm' | 'nearly' | 'over';
 
-/** How the week-fit meter reads: over past full everywhere; nearly full from NEARLY_FULL only where `nearly` asks. */
+/** How the fit bar reads: over past full everywhere; nearly full from NEARLY_FULL only where `nearly` asks. */
 export function fitState(n: Pick<WeekNumbers, 'free' | 'share'>, nearly: boolean): FitState {
   if (n.free < 0) return 'over';
   return nearly && n.share >= NEARLY_FULL ? 'nearly' : 'calm';

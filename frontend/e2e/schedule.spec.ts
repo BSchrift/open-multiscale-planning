@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo } from './seed';
+import { arrived, expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -31,7 +31,7 @@ async function openSchedule(page: Page, phone: boolean, seeded: readonly Seed[] 
   await page.clock.install({ time: NOW });
   await openSeeded(page, seeded);
   await startPlanningThenUndo(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
   // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
   await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
@@ -80,9 +80,9 @@ test('desktop: moving a practice session asks whether to use the new time in fut
   await session.focus();
   await page.keyboard.press('ArrowDown');
   const ask = page.getByRole('group', { name: 'Use 7:15am in future weeks too?' });
-  await expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue 7:15am.');
+  await expect(ask).toHaveAccessibleDescription('Morning stretch moved to Tue, 7:15am.');
   // Announced rather than focused, so the arrow keys go on moving the session; from inside it, Escape is No.
-  await expect(ask.getByRole('status')).toHaveText('Morning stretch moved to Tue 7:15am. Use 7:15am in future weeks too?');
+  await expect(ask.getByRole('status')).toHaveText('Morning stretch moved to Tue, 7:15am. Use 7:15am in future weeks too?');
   await ask.getByRole('button', { name: 'No, just this week' }).focus();
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
@@ -115,7 +115,7 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
   await page.screenshot({ path: info.outputPath(`schedule-both-ask-${info.project.name}.png`) });
   await ask.getByRole('button', { name: 'Replace' }).click();
   await expect(session).toHaveCount(0);
-  await expect(page.getByText('Removed Morning stretch from the calendar to place again')).toBeVisible();
+  await expect(page.getByText('Moved Morning stretch to To schedule')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Morning stretch/ }).locator('.schedmark [data-icon="done"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(session).toBeVisible();
@@ -150,7 +150,7 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
   await page.screenshot({ path: info.outputPath(`schedule-both-ask-${info.project.name}.png`) });
   await ask.getByRole('button', { name: 'Replace' }).click();
   await expect(session).toHaveCount(0);
-  const said = page.locator('.pktoast', { hasText: 'Removed Morning stretch from the calendar to place again' });
+  const said = page.locator('.pktoast', { hasText: 'Moved Morning stretch to To schedule' });
   await said.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3,/ }).click();
   await expect(session).toBeVisible();
@@ -220,9 +220,9 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
   await expect(page.getByText('Placed 2 practice sessions at their set times this week.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await startPlanningThenUndo(page);
-  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: 'Schedule' }).click();
   await expect(page.getByText('Practice, 30m on Tue around 7am, Wed around 9am').first()).toBeVisible();
-  await expect(page.getByText('Also this week: Wed 9am.')).toBeVisible();
+  await expect(page.getByText('Also this week: Wed, 9am.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`schedule-practice-${info.project.name}.png`) });
   if (phone) return expect(errors).toEqual([]);
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
@@ -339,6 +339,7 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
   await page.screenshot({ path: info.outputPath('schedule-long-phone.png') });
   await page.getByRole('button', { name: 'All picked tasks, 19 to place · 2 at their set times' }).click();
   const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
+  await arrived(sheet);
   const practices = sheet.getByRole('list', { name: 'Practices' });
   await expect(practices.getByRole('button', { name: /^Evening walk/ })).toHaveAttribute('aria-current', 'step');
   expect((await practices.boundingBox())!.y).toBeLessThan((await sheet.getByRole('list', { name: 'Tasks' }).boundingBox())!.y);
@@ -490,7 +491,7 @@ test('with nothing left to place in the Schedule step, a press held on empty tim
   const errors = await openSchedule(page, phone, records.filter((r) => r.type !== 'week_pick' && r.id !== 'o1'));
   const draft = page.locator('.holddraft');
   const at = await pressOn(holdTarget(page, phone), 17 * 60 + 50, phone, { from: 360, to: 1380 });
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await release(page, at, phone);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByText(phone ? 'Today, 5:45pm to 6:45pm' : 'Wed Nov 4, 5:45pm to 6:45pm')).toBeVisible();
@@ -523,7 +524,7 @@ test("Mark done on a placed task's card finishes the task and takes its block of
   const markDone = page.getByRole('button', { name: 'Mark done', exact: true });
   if (phone) await expectTapTarget(markDone);
   await markDone.click();
-  const said = page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: 'Marked Paint the fence done. Its 11:15am block came off the calendar, so that time is free.' });
+  const said = page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: 'Marked Paint the fence done and removed its 11:15am block.' });
   await expectOnTop(said);
   if (!phone) await expect(said.getByRole('button', { name: 'Undo' })).toBeFocused();
   await expect(phone ? page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }) : page.getByText('2 to place · 2 at their set times')).toBeVisible();
@@ -533,7 +534,7 @@ test("Mark done on a placed task's card finishes the task and takes its block of
   expect(errors).toEqual([]);
 });
 
-test('desktop: a right-click on empty time offers New task here while a task waits, and Capture saves it there', async ({ page }, info) => {
+test('desktop: a right-click on empty time offers Add task here while a task waits, and Capture saves it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout; phone has New task');
   const errors = await openSchedule(page, false);
   const now = page.getByRole('region', { name: 'Placing' });
@@ -541,9 +542,9 @@ test('desktop: a right-click on empty time offers New task here while a task wai
   // Wednesday on the editing grid, 4pm: ten hours after 6am at 40px an hour.
   await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 401 } });
   const menu = page.getByRole('menu', { name: 'Wed Nov 4, 4pm' });
-  await expectOnTop(menu.getByRole('menuitem', { name: 'New task here' }));
+  await expectOnTop(menu.getByRole('menuitem', { name: 'Add task here' }));
   await page.screenshot({ path: info.outputPath('schedule-new-task-menu.png') });
-  await menu.getByRole('menuitem', { name: 'New task here' }).click();
+  await menu.getByRole('menuitem', { name: 'Add task here' }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByText('Wed Nov 4, 4pm to 5pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
@@ -558,7 +559,7 @@ test('desktop: a right-click on empty time offers New task here while a task wai
   const thursday = page.getByRole('group', { name: /^Thu Nov 5\./ });
   await thursday.focus();
   await page.keyboard.press('Shift+F10');
-  await expect(page.getByRole('menu', { name: 'Thu Nov 5' }).getByRole('menuitem', { name: 'New task here' })).toBeFocused();
+  await expect(page.getByRole('menu', { name: 'Thu Nov 5' }).getByRole('menuitem', { name: 'Add task here' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(thursday).toBeFocused();
@@ -568,7 +569,7 @@ test('desktop: a right-click on empty time offers New task here while a task wai
 test("phone: + in the step's bar is New task, opening Capture at the first free hour of the day shown while a task waits", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Desktop has the right-click');
   const errors = await openSchedule(page, true);
-  const button = page.getByRole('button', { name: 'New task', exact: true });
+  const button = page.getByRole('button', { name: 'Add task', exact: true });
   await expectTapTarget(button);
   await page.screenshot({ path: info.outputPath('schedule-new-task-button.png') });
   await button.click();

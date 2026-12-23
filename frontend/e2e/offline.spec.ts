@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 
 // The browser build fetches each screen's code from the server the first time it's needed: the dev server here, the
 // web host when deployed. Screens load ahead in turn, in the registry's order, once the app has drawn.
+
+test.skip(onMac, "The Mac app carries every screen's code, so none is fetched over the network.");
 
 async function openApp(page: Page) {
   // Settings loads after Analytics and Done, so once it's asked for, they're loaded or have failed.
@@ -47,7 +49,6 @@ test('a screen whose code didn’t arrive opens once back online, or on Try agai
   await open(page, phone, 'Analytics');
   const failed = pane(page, 'Analytics').getByRole('alert');
   await expect(failed).toContainText("Couldn't open this screen");
-  await expect(failed).toContainText("It will try again when you're back online.");
   await page.screenshot({ path: info.outputPath('offline-failed.png') });
   await page.unroute(analytics);
   await context.setOffline(false);

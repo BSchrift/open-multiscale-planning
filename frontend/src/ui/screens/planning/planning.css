@@ -7,7 +7,6 @@
 :where([data-layout='phone']) .flowpane.big .pflow .scroll{flex:none;overflow:visible}
 :where([data-layout='phone']) .flowpane.big .planning .weektop{position:static}
 :where([data-layout='phone']) .wkarrows{gap:0}
-:where([data-layout='phone']) .wkarrows .icon{min-width:44px;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-body);color:var(--ink-2)}
 :where([data-layout='phone']) .planning .capnum{font-size:var(--fs-body);font-weight:var(--fw-strong)}
 /* Each step's groups are cards on the ground; its heading, the steps and Continue stay on the ground. A first row's line would double the card's edge. */
 :where([data-layout]) .planning h3{color:var(--ink-2)}

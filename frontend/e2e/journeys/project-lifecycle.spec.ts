@@ -55,15 +55,19 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).not.toContainText('Overdue');
 
-  // Finish asks first, and cancels the open work.
+  // Mark done asks where its open task goes, in a dialog that takes the settings' place; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
   await project.getByRole('button', { name: 'Project settings' }).click();
   // The sheet draws from the layout's root, outside the project that opened it.
   const settings = page.getByRole('dialog', { name: 'Project settings' });
   await settings.getByRole('button', { name: 'Mark done', exact: true }).click();
-  await expect(settings.getByText('Mark Paint the garden fence done?')).toBeVisible();
-  await settings.getByRole('button', { name: 'Yes, mark done' }).click();
-  await expect(page.getByText('Marked Paint the garden fence done. Open tasks dropped.')).toBeVisible();
+  // Named by its heading, which the follow-up changes.
+  const ask = page.getByRole('dialog', { name: /^(Mark Paint the garden fence done|Where does this task go)\?$/ });
+  await expect(ask.getByRole('button', { name: 'Buy the paint, 1 hour, Choose' })).toBeVisible();
+  await ask.getByRole('button', { name: 'Yes, mark done' }).click();
+  await expect(ask.getByRole('heading', { name: 'Where does this task go?' })).toBeVisible();
+  await ask.getByRole('button', { name: 'Drop task' }).click();
+  await expect(page.getByText('Marked Paint the garden fence done and dropped 1 task.')).toBeVisible();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
@@ -88,7 +92,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
 
   // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await expect(project.getByRole('button', { name: 'Edit task Buy the paint, 1h' })).toBeVisible();
+  await expect(project.getByRole('button', { name: 'Buy the paint, 1h' })).toBeVisible();
   await project.getByRole('button', { name: /^Done, 1: / }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 

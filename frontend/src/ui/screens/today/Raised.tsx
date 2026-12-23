@@ -146,7 +146,7 @@ export function CardBody(props: CardProps) {
   );
   const details = (
     <Button type="button" className="grow" onClick={props.onDetails}>
-      Details
+      Open
     </Button>
   );
   if (raise === 'now') return block.task_kind === 'planning' ? <PlanningBody {...props} range={range} title={title} details={details} /> : <NowBody {...props} range={range} title={title} details={details} />;
@@ -163,7 +163,7 @@ export function CardBody(props: CardProps) {
           How did it go?
         </div>
         <div className="rcans">
-          <Button variant="primary" type="button" disabled={asked.pending} onClick={() => answer('done')}>
+          <Button variant="primary" type="button" pending={asked.pending} onClick={() => answer('done')}>
             <Icon name="done" size={16} />
             {words.done}
           </Button>
@@ -172,7 +172,7 @@ export function CardBody(props: CardProps) {
             <Icon name="partly" size={16} />
             {words.partly}
           </Button>
-          <Button type="button" disabled={asked.pending} onClick={() => answer('not')}>
+          <Button type="button" pending={asked.pending} onClick={() => answer('not')}>
             <Icon name="not-done" size={16} />
             {words.not}
           </Button>
@@ -190,7 +190,7 @@ export function CardBody(props: CardProps) {
         </div>
         {title}
         <div className="rcacts">
-          <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
+          <Button variant="primary" type="button" className="grow" pending={actions.pending} onClick={() => void actions.startEarly(block)}>
             Start early
           </Button>
           {details}
@@ -229,14 +229,14 @@ function Carry(props: CardProps) {
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   if (resumable) {
     return (
-      <Button variant="quiet" type="button" className="rclink" disabled={actions.pending} onClick={() => void actions.resume(block)}>
+      <Button variant="quiet" type="button" className="rclink" pending={actions.pending} onClick={() => void actions.resume(block)}>
         Resume, {formatMinutes(Math.round(timeLeftMs(block, now) / 60_000))} left
       </Button>
     );
   }
   if (paused || block.ended_at) return null;
   return (
-    <Button variant="quiet" type="button" className="rclink" disabled={actions.pending} onClick={() => void actions.stillGoing(block)}>
+    <Button variant="quiet" type="button" className="rclink" pending={actions.pending} onClick={() => void actions.stillGoing(block)}>
       Still going, add {formatMinutes(STILL_GOING_MIN)}
     </Button>
   );
@@ -322,11 +322,11 @@ function NowBody(props: Parts) {
       <div className="rcacts">
         {started ? (
           <>
-            <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next)}>
+            <Button type="button" className="grow" pending={actions.pending} onClick={() => void actions.markDoneNow(block, next)}>
               Mark done now
             </Button>
             {block.task_id ? (
-              <Button type="button" className="grow" disabled={actions.pending} onClick={() => requestPrompt(block.id, true)}>
+              <Button type="button" className="grow" pending={actions.pending} onClick={() => requestPrompt(block.id, true)}>
                 Stop for now
               </Button>
             ) : (
@@ -335,11 +335,11 @@ function NowBody(props: Parts) {
           </>
         ) : (
           <>
-            <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.start(block)}>
+            <Button variant="primary" type="button" className="grow" pending={actions.pending} onClick={() => void actions.start(block)}>
               Start
             </Button>
             {next ? (
-              <Button type="button" className="grow" disabled={actions.pending} onClick={() => void actions.swap(block, next)}>
+              <Button type="button" className="grow" pending={actions.pending} onClick={() => void actions.swap(block, next)}>
                 Do next block instead
               </Button>
             ) : (
@@ -360,12 +360,12 @@ function PlanningBody(props: Parts) {
       <div className="rcmeta" aria-hidden="true">
         <BlockMarks state="now" look={props.look} />
         {props.range}
-        {now.inbox ? `, ${now.inbox} in your Inbox` : ''}
+        {now.inbox ? `, ${now.inbox} to sort in Inbox` : ''}
       </div>
       {props.title}
       {now.planned && <div className="rcmeta">This week is already planned.</div>}
       <div className="rcacts">
-        <Button variant={now.action.primary ? 'primary' : 'secondary'} type="button" className="grow" disabled={now.action.pending} onClick={now.action.run}>
+        <Button variant={now.action.primary ? 'primary' : 'secondary'} type="button" className="grow" pending={now.action.pending} onClick={now.action.run}>
           {now.action.label}
         </Button>
         {props.details}

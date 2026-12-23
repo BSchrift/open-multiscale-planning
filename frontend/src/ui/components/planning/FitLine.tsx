@@ -1,28 +1,23 @@
-// Does it fit, as both planning flows pin it (wp-12): one line that leads with how it stands, 'Fits · 9h 50m planned ·
-// 88h 10m free', with a bar beside it for the eye. It's a button named by its words in full that opens the whole fit in
-// a sheet, which holds the Meter and the figures it's worked out from. A change shows beside it for a moment ('+1h'),
-// which screen readers skip: the step that made the change says it.
+// Does it fit, as both planning flows pin it (PF3): one line that answers first, 'Fits · 9h 50m planned of 98h', with the
+// kinds' bar beside it for the eye. It's a button, named by its words in full, that opens the whole fit in a sheet. A
+// change shows beside it for a moment ('+1h'), which screen readers skip: the step that made the change says it.
 
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { FitLineWords } from '../../../core/weekNumbers';
 import { Sheet } from '../Sheet';
 import { Icon } from '../ds/Icon';
-import { Meter } from '../ds/Parts';
 
 export function FitLine(props: {
-  text: string;
-  said: string;
-  over?: boolean;
-  /** The meter's fill and whole: planned against what's open, or against your pace; with no whole, no meter. */
-  now: number;
-  max: number;
-  /** The meter's line in full words, in the sheet. */
-  meterSaid: string;
+  words: FitLineWords;
+  /** The bar beside the line, hidden from screen readers. */
+  bar?: ReactNode;
   /** Beside the line for a moment, hidden from screen readers. */
   note?: string | null;
-  /** The figures under the meter, in the sheet. */
-  children?: ReactNode;
+  /** The whole fit, in the sheet. */
+  children: ReactNode;
 }) {
+  const { words } = props;
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -31,10 +26,12 @@ export function FitLine(props: {
   };
   return (
     <>
-      <button ref={opener} className={`fitline${props.over ? ' isover' : ''}`} type="button" aria-haspopup="dialog" aria-label={props.said} onClick={() => setOpen(true)}>
-        {props.over && <Icon name="warning" size="text" className="fwarn" />}
-        <span className="fittext">{props.text}</span>
-        {props.max > 0 && <Meter now={props.over ? props.now : Math.min(props.now, props.max)} max={props.over ? props.now : props.max} apart />}
+      <button ref={opener} className={`fitline ${words.state}`} type="button" aria-haspopup="dialog" aria-label={`${words.said}. Does it fit?`} onClick={() => setOpen(true)}>
+        <span className="fittext">
+          {words.state === 'over' && <Icon name="warning" size="text" className="fwarn" />}
+          <span className="fitlead">{words.lead}</span> · {words.line}
+        </span>
+        {props.bar}
         {props.note && (
           <span key={props.note} className="fdelta" aria-hidden="true">
             {props.note}
@@ -43,14 +40,7 @@ export function FitLine(props: {
       </button>
       {open && (
         <Sheet title="Does it fit?" onClose={close}>
-          {props.max > 0 ? (
-            <Meter label="Planned" now={props.now} max={props.over ? props.now : props.max} said={props.meterSaid}>
-              {props.text}
-            </Meter>
-          ) : (
-            <p>{props.text}</p>
-          )}
-          {props.children}
+          <div className="fitwhole stack8">{props.children}</div>
         </Sheet>
       )}
     </>

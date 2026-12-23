@@ -1,7 +1,7 @@
 // What waits on Today besides the day's blocks: one offs dated today, work that didn't get done, the week's count of what's to
 // schedule, and after time away the card to plan's count of what was missed.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planCard, readRecord } from './seed';
 import { openStrip, waitingSheet } from './today';
@@ -46,7 +46,7 @@ test("a one off dated today is on the day's list, and its popup's Schedule… pl
   await page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(pane(page, 'Week')).toBeVisible();
   await page.getByRole('button', { name: 'Place here' }).click();
-  await expect(page.getByText(/^Placed Paint the fence, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Paint the fence on /)).toBeVisible();
   // Placed, it's on the calendar, so no longer on the day's list.
   await tab(page, 'Today');
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
@@ -94,7 +94,7 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   const offer = actions('Write the report').getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first();
   if (phone) await expectTapTarget(offer);
   await offer.click();
-  await expect(page.getByText(/^Placed Write the report, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Write the report on /)).toBeVisible();
   await expect(reportCard).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(reportCard).toBeVisible();
@@ -132,7 +132,7 @@ test("on a planned week, what changed since it was planned leads the phone's To 
   ]);
   if (phone) {
     const group = (await waitingSheet(page)).getByRole('region', { name: 'Since you planned, Mon Nov 2' });
-    await expect(group.getByText('Check in on 1 missed block')).toBeVisible();
+    await expect(group.getByText('1 block to answer')).toBeVisible();
     await expect(group.getByText('1 new in the Inbox')).toBeVisible();
     const process = group.getByRole('button', { name: 'Process 1 new' });
     await expectTapTarget(process);
@@ -140,15 +140,15 @@ test("on a planned week, what changed since it was planned leads the phone's To 
     await expect(page.getByText('Call the plumber')).toBeVisible();
   } else {
     // Two missed blocks ask together by themselves, once Today has read them; put off, the line keeps a way back.
-    const asking = page.getByRole('dialog', { name: '2 missed blocks' });
+    const asking = page.getByRole('dialog', { name: '2 blocks to answer' });
     await expect(asking).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(asking).toHaveCount(0);
     await tab(page, 'Week');
     const used = page.getByRole('region', { name: "How this week's time is used" });
-    await expect(used.getByText('Since you planned, Mon Nov 2: 1 missed block, 1 new in the Inbox')).toBeVisible();
-    await used.getByRole('button', { name: 'Check in on 1 missed block' }).click();
-    await expect(page.getByRole('dialog', { name: '1 missed block' })).toBeVisible();
+    await expect(used.getByText('Since you planned, Mon Nov 2: 1 block to answer, 1 new in the Inbox')).toBeVisible();
+    await used.getByRole('button', { name: 'Answer 1 block' }).click();
+    await expect(page.getByRole('dialog', { name: '1 block to answer' })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -189,9 +189,9 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   await expect(sheet.getByText('2 · 2h')).toBeVisible();
   await expect
     .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
-    .toEqual(['Waiting for Wednesday, Nov 4']);
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
+    .toEqual(['Waiting for Wednesday Nov 4']);
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday Nov 4' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday Nov 4' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank), / })).toHaveCount(0);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -209,7 +209,7 @@ test('after a week away the card to plan counts what was missed, and Start plann
   const errors = await open(page, [project, report, fence, block('b1', 't1', october(20, '09:00'), october(20, '10:00'))]);
   const card = planCard(page);
   await expect(card).toHaveAccessibleName('Plan Nov 2 to 8');
-  await expect(card.getByText('1 missed', { exact: true })).toBeVisible();
+  await expect(card.getByText('1 to answer', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toHaveCount(0);
   const start = card.getByRole('button', { name: 'Start planning' });
   if (phone) await expectTapTarget(start);
@@ -217,12 +217,12 @@ test('after a week away the card to plan counts what was missed, and Start plann
   await start.click();
 
   await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
-  await expect(page.getByText('Marked 1 missed.')).toBeVisible();
+  await expect(page.getByText('Marked 1 task not done.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'not' });
   // The block stays on the calendar, as missed, and its work needs a new time.
   expect((await readRecord(page, 'time_block', 'b1'))?.cancelled ?? false).toBe(false);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Marked 1 missed.')).toHaveCount(0);
+  await expect(page.getByText('Marked 1 task not done.')).toHaveCount(0);
   expect((await readRecord(page, 'block_outcome', 'outcome:b1'))?.deleted_at).toEqual(expect.any(String));
   expect(errors).toEqual([]);
 });

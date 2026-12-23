@@ -284,6 +284,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     onAppLink: appLinks.on,
     setAppearance: (appearance) => NativeAppearance.set({ appearance }),
     // iPhones ignore the browser's vibrate, so this is the only way the phone taps back.
+    screenReader: () => window.multiscaleScreenReader === true,
     haptic: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined),
     // An app installed before the wheel has no plugin for it, though its page may be newer, sent over the air.
     ...(Capacitor.isPluginAvailable('MultiscaleDurationPicker')

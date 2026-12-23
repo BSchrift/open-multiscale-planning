@@ -24,7 +24,7 @@ struct LockInboxWidget: Widget {
             LockEntry(state: entry.state, family: .inbox)
         }
         .configurationDisplayName("Inbox")
-        .description("How many items are waiting in your Inbox.")
+        .description("How many items there are to sort in Inbox.")
         .supportedFamilies([.accessoryCircular])
     }
 }

@@ -53,7 +53,7 @@ import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/week
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
-import { ContinueSecondary, useNewTask } from '../WeekFit';
+import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -62,6 +62,7 @@ import './schedule.css';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
 import { CalendarKey } from '../../../components/ds/Parts';
+import { oneSentence } from '../../../../core/sentence';
 
 interface ScheduleStepProps {
   /** The Monday being planned. */
@@ -279,11 +280,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
       for (const x of off) writes.unshift(...(await unscheduleBlock(w, x.id, week, clock)).writes);
       return { writes: [...placed.writes, ...writes] };
     });
-    if (refused) return notify(`${cur.title} is already on ${DAY_NAMES[weekday(draftSlot.date)]}.`);
+    if (refused) return notify(`Couldn't place ${cur.title}: it's already on ${DAY_NAMES[weekday(draftSlot.date)]}.`);
     if (!done) return;
     // Placed, it waits nowhere: after Undo, or taken off the calendar again, it starts from its suggested time.
     setDrafts((d) => ({ ...d, [draftKey]: undefined }));
-    if (off.length) notify(`Removed ${offNames} from the calendar to place again`, { name: 'Place here', subject: ofRow(cur), ...done });
+    if (off.length) notify(`Moved ${offNames} to To schedule.`, { name: 'Place here', subject: ofRow(cur), ...done });
     reset();
     setEditId(null);
     setSelected(cur.toPlace - len > 0 ? cur.id : null);
@@ -303,13 +304,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
     reset();
   };
   /** A practice's session waits in To schedule for its day, so it says where it was. */
-  const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
-  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in To schedule.`;
+  const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}.`;
+  const tookOff = (x: PlacedBlock) => oneSentence(tookOffWords(x), 'Moved it to To schedule.');
   const remove = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (!done) return;
     if (x.practice_id) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done });
-    else notify(`Removed ${x.title}`, { name: 'Remove from calendar', subject: ofBlock(x), ...done });
+    else notify(`Removed ${x.title} from the calendar.`, { name: 'Remove from calendar', subject: ofBlock(x), ...done });
     setEditId(null);
     if (rowId(x)) setSelected(rowId(x));
     reset();
@@ -327,7 +328,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
         return notify(`${x.title} is already on ${DAY_NAMES[weekday(slot.date)]}.`);
       }
       const day = sessionDay(x.id, x.practice_id) ?? x.date;
-      const text = `Moved ${DAY_NAMES[weekday(day)]}'s ${x.title} to ${formatWeekday(slot.date)} ${formatTimeOfDay(slot.start)}, this week only.`;
+      const text = `Moved ${DAY_NAMES[weekday(day)]}'s ${x.title} to ${formatWeekday(slot.date)}, ${formatTimeOfDay(slot.start)}, this week only.`;
       return run((w) => moveBlock(w, x.id, slotInstants(slot, zone))).then((done) => done && notify(text, { name: 'Move', subject: ofBlock(x), ...done }));
     }
     // A failed save resolves to nothing, so the block goes back, and nothing asks about a change that didn't happen.
@@ -354,7 +355,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     if (!done) return;
     const followed = followMessage(done.reverse as FollowChange);
     const words = choice.done && followed ? { words: choice.done } : {};
-    notify([choice.done, followed].filter(Boolean).join(' '), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
+    notify(oneSentence(choice.done, followed), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
   };
   const togglePractice = (id: string, off: boolean) => void run((w) => skipPractice(w, week, id, off, clock));
   /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
@@ -412,14 +413,14 @@ export function ScheduleStep(props: ScheduleStepProps) {
       return { writes };
     });
     if (!done) return;
-    if (!count) return notify('No open time is left for the rest.');
+    if (!count) return notify("Couldn't find an open time for the rest.");
     landOnCurrent();
     setSelected(null);
     setEditId(null);
     reset();
     // Named by a block it placed, so a refusal names that block's task or practice.
     const first = done.reverse.writes.find((x) => x.type === 'time_block');
-    notify(`Placed ${count} ${count === 1 ? 'block' : 'blocks'}`, first ? { name: 'Place the rest', subject: { type: 'time_block', id: first.id }, ...done } : undefined);
+    notify(`Placed ${count} ${count === 1 ? 'block' : 'blocks'}.`, first ? { name: 'Place the rest', subject: { type: 'time_block', id: first.id }, ...done } : undefined);
   };
 
   // What the current task or block says about itself.
@@ -466,18 +467,28 @@ export function ScheduleStep(props: ScheduleStepProps) {
   );
   // A practice's other sessions this week, as Place the rest would put them.
   const also = cur?.practice && !editB && usual && usual.length > 1 ? usual.filter((x) => !same(x, usual[0]!)) : [];
-  const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`))}.` : '';
-  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'mhead' : '';
+  const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}`))}.` : '';
+  // The step's one key, folded on both layouts: the kinds, and on phone the strip's states too.
+  const key = (
+    <div className="schkey">
+      <Button variant="quiet" size="compact" type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
+        Key
+        <Icon name={keyOpen ? 'chevron-up' : 'chevron-down'} size="text" />
+      </Button>
+      {keyOpen && <CalendarKey strip={phone} />}
+    </div>
+  );
+  const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'schoneoff' : '';
   const curKind = cur?.practice ? 'practice' : cur?.oneOff ? 'one_off' : 'project';
 
   const rowParts = (r: SchedRow, i: number) => {
     const on = r === cur;
     const last = r.blocks[r.blocks.length - 1];
     const isSkipped = skipped.includes(r.id);
-    const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)} ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
+    const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)}, ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    return { on, sub: on ? '' : sub, mark: r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
+    return { on, sub: on ? '' : sub, mark: r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="not-done" size={16} /> : r.practice ? null : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -535,7 +546,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       </div>
       <ul className={phone ? 'schsheet' : 'schedlist'} aria-labelledby={`${groupId}set`}>
         {s.setTimes.map((g) => (
-          <li key={g.id} className="schedrow setrow">
+          <li key={g.id} className="schedrow setrow is-practice">
             <span className={phone ? 'small schmark setmark' : 'schedmark setmark'} aria-hidden="true">
               <Icon name="done" size={16} />
             </span>
@@ -553,7 +564,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         <Button
                           variant="link" className="small"
                           type="button"
-                          aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
+                          aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)}, ${formatTimeOfDay(x.start)}`}
                           onClick={() => void takeOff(x)}
                         >
                           Remove from calendar
@@ -633,10 +644,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
       <>
-        {/* While a task waits, or a placed block is open, its bar's button is the one filled. */}
-        <ContinueSecondary on={!!b} />
         {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
-        {slot}
+        <div className="tagtitle">
+          <h2>Schedule</h2>
+          {slot}
+        </div>
         <div className="planlay">
           <div className="planleft stack">
             {keepAsk}
@@ -644,9 +656,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
             {none && (
               <div className="stack8">
-                <h2 ref={noneRef} tabIndex={-1}>
+                <h3 ref={noneRef} tabIndex={-1}>
                   {noneTitle}
-                </h2>
+                </h3>
                 {noneText && <p className="small quiet">{noneText}</p>}
               </div>
             )}
@@ -738,7 +750,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
           </div>
           <div className="planright card">
-            <CalendarKey />
+            {key}
             <HoldWeekGrid
               ctx={ctx}
               blocks={gridBlocks}
@@ -805,19 +817,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   return (
     <>
-      <ContinueSecondary on={!!b} />
       <div className="scroll">
         <div className="stack8">
+          <h2>Schedule</h2>
           {slot}
           <div className="weektop">
             <div className="card stack8">
-              <div className="schkey">
-                <Button variant="quiet" size="compact" type="button" aria-expanded={keyOpen} onClick={() => setKeyOpen(!keyOpen)}>
-                  Key
-                  <Icon name={keyOpen ? 'chevron-up' : 'chevron-down'} size="text" />
-                </Button>
-                {keyOpen && <CalendarKey strip />}
-              </div>
+              {key}
               <DayStrip
                 week={week}
                 label="Compare days"
@@ -966,7 +972,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                           <span className="small schmark" aria-hidden="true">
                             {mark}
                           </span>
-                          <span className={`schname${r.oneOff ? ' mhead' : ''}`}>
+                          <span className={`schname${r.oneOff ? ' schoneoff' : ''}`}>
                             <span className={`block${on ? ' strong' : ''}`}>{r.title}</span>
                             {sub && <span className="small quiet block">{sub}</span>}
                           </span>

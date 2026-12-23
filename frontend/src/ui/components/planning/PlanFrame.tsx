@@ -1,27 +1,28 @@
-// The one frame both planning flows draw in, weekly and stretch (wp-05): a top row with Save and exit at the start, the
-// title with its dates, which open where they change, and Add as an outlined icon; the steps as tabs; Does it fit as one
-// line under them; and the step's buttons, Back and its one primary. On phone those sit in a bar at the foot; on desktop at the end
-// of the tab row, which stays pinned with the fit line. A held Undo line takes the toast's look: on phone it floats
-// above the bottom bar, on desktop under the fit line. At the accessibility text sizes only the bottom bar stays
-// pinned (the flow pane scrolls the rest, shell.css), and the held line moves to the end of the step.
-//
-// The steps follow the tabs pattern with manual activation: a step swaps the whole panel and the primary, so Left and
-// Right (Home, End) only move focus along the tabs, and Enter or Space opens the focused one.
+// The one frame both planning flows draw in, weekly and stretch (PF1): a top row with Save and exit at the start, the
+// title with its dates, and Add as an outlined icon; then, from FrameSteps, the steps as tabs, Does it fit as one line
+// under them, the step, and the step's one primary. On phone the primary sits after Back in a bar at the foot; on desktop
+// at the end of the tab row, which stays pinned with the fit line. The top row is its own part so it can stay mounted
+// while the steps under it are drawn again, as weekly planning's are when its week changes, and focus stays on the arrow
+// that changed it. A held Undo line takes the toast's look: on phone it floats above the bar, on desktop under the fit
+// line. At the accessibility text sizes only the bar stays pinned (the flow pane scrolls the rest, shell.css), and the
+// held line moves to the end of the step.
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 import { useLargeText } from '../../app/largeText';
+import { ActionBar } from '../ds/ActionBar';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { StepTabs, stepTabId } from '../ds/StepTabs';
 import './frame.css';
 
-export interface FrameStep {
-  key: string;
+export interface FrameStep<K> {
+  key: K;
   label: string;
-  /** What waits on the step, in words, shown after its name: '1 overdue', '2 items', '6 to place'. */
-  count?: string;
-  /** Read after its name only, for a state the look carries: 'done', 'nothing to decide'. */
-  note?: string;
+  /** What waits on the step, in words, shown after its name: '1 overdue', '2 to sort', '6 to place'. */
+  count?: string | undefined;
+  /** Read after its name only, for a state the look carries: 'nothing to decide'. */
+  note?: string | undefined;
   done?: boolean;
   /** Nothing to decide on it: drawn quieter. */
   muted?: boolean;
@@ -32,33 +33,103 @@ export interface Held {
   onUndo(): void;
 }
 
+/** Add's name in full, and what it does; its menu, drawn beside it. */
+export interface FrameAdd {
+  label: string;
+  onClick(): void;
+  ref?: Ref<HTMLButtonElement>;
+  expanded?: boolean;
+  popup?: boolean;
+  menu?: ReactNode;
+}
+
 export function PlanFrame(props: {
   phone: boolean;
   title: string;
-  /** After the title: the dates, a button that opens where they change. */
+  /** After the title: the dates, with what changes them. */
   dates?: ReactNode;
   onExit(): void;
-  /** Add's name in full, and what it does; its menu or form, drawn beside it. */
-  add?: { label: string; onClick(): void; ref?: Ref<HTMLButtonElement>; expanded?: boolean; popup?: boolean; menu?: ReactNode };
+  add: FrameAdd;
   /** Under the top row, such as the dates' editor on desktop. */
   under?: ReactNode;
+  /** FrameSteps. */
+  children: ReactNode;
+}) {
+  const { phone, add } = props;
+  const big = useLargeText();
+  const title = <h1>{props.title}</h1>;
+  const adds = (
+    <span className="frameadd">
+      <Button
+        ref={add.ref}
+        icon="plus"
+        type="button"
+        label={add.label}
+        aria-haspopup={add.popup === false ? undefined : 'dialog'}
+        aria-expanded={add.expanded}
+        onClick={add.onClick}
+      />
+      {add.menu}
+    </span>
+  );
+  // The rows wrap by the width on phone, so the parts come in the order they're drawn there, and focus follows it.
+  return (
+    <div className={`planframe${phone ? ' phone' : ''}`}>
+      <div className="framerow">
+        <Button type="button" className="frameexit" onClick={props.onExit}>
+          Save and exit
+        </Button>
+        {phone && big && adds}
+        {title}
+        {phone && !big && adds}
+        {props.dates && <div className="framedates">{props.dates}</div>}
+        {!phone && adds}
+      </div>
+      {props.under}
+      {props.children}
+    </div>
+  );
+}
+
+/**
+ * Whether the step holds a filled button of its own: a form's Save, a question's Yes, Place here. The frame's primary
+ * steps down to secondary while it does, so a view never shows two.
+ */
+function useFilledStep(panel: Ref<HTMLElement> & { current: HTMLElement | null }): boolean {
+  const [filled, setFilled] = useState(false);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const read = () => setFilled(!!el.querySelector('.btn.pri'));
+    read();
+    const changed = new MutationObserver(read);
+    changed.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    return () => changed.disconnect();
+  }, [panel]);
+  return filled;
+}
+
+export function FrameSteps<K extends string | number>(props: {
+  phone: boolean;
+  steps: readonly FrameStep<K>[];
+  step: K;
+  onStep(key: K): void;
   fit?: ReactNode;
-  steps: readonly FrameStep[];
-  step: string;
-  onStep(key: string): void;
-  /** Back a step; none on the first. */
+  /** Back a step, on phone, where the tabs scroll; none on the first. */
   onBack?: (() => void) | null;
-  /** The step's buttons, its one primary last. */
-  actions?: ReactNode;
+  /** The step's one filled button, secondary while a form or a question in the step holds the fill. */
+  primary: ReactElement<ComponentProps<typeof Button>>;
+  /** Beside it, such as Continue while the Inbox has items. */
+  secondary?: ReactNode;
   held?: Held | null;
   children: ReactNode;
 }) {
-  const { phone, steps, step } = props;
+  const { phone, steps, step, held } = props;
   const big = useLargeText();
-  const id = useId();
-  const tabId = (key: string) => `${id}tab-${key}`;
-  const panelId = `${id}panel`;
-  const list = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const filled = useFilledStep(panel);
+  const primary = cloneElement(props.primary, { variant: filled ? 'secondary' : 'primary' });
   // How tall the pinned tabs are on desktop, so what a step pins itself, as Schedule's placing bar, sits under them.
   const pin = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -71,124 +142,80 @@ export function PlanFrame(props: {
     sized?.observe(el);
     return () => sized?.disconnect();
   }, [phone]);
-  // The tab that holds the Tab stop: the open step's, until the arrows move focus along.
-  const [roving, setRoving] = useState<string | null>(null);
-  const stop = roving && steps.some((s) => s.key === roving) ? roving : step;
-  const keys = (event: KeyboardEvent) => {
-    const at = steps.findIndex((s) => s.key === stop);
-    const last = steps.length - 1;
-    const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    const key = steps[to]!.key;
-    setRoving(key);
-    document.getElementById(tabId(key))?.focus();
-  };
   const tabs = (
-    <div ref={list} className="frametabs" role="tablist" aria-label="Planning steps" onKeyDown={keys} onBlur={(e) => !list.current?.contains(e.relatedTarget as Node | null) && setRoving(null)}>
-      {steps.map((s) => (
-        <button
-          key={s.key}
-          id={tabId(s.key)}
-          type="button"
-          role="tab"
-          className={`frametab${s.key === step ? ' on' : ''}${s.muted ? ' none' : ''}`}
-          aria-selected={s.key === step}
-          aria-controls={panelId}
-          tabIndex={s.key === stop ? 0 : -1}
-          aria-label={[s.label, s.note, s.count].filter(Boolean).join(', ')}
-          onClick={() => {
-            setRoving(null);
-            props.onStep(s.key);
-          }}
-        >
-          <span className="tabname">{s.label}</span>
-          {s.count && (
-            <>
-              <span className="tabdot"> · </span>
-              <span className="tabcount">{s.count}</span>
-            </>
-          )}
-          {s.done && <Icon name="done" size="text" className="tabdone" />}
-        </button>
-      ))}
-    </div>
+    <StepTabs
+      label="Planning steps"
+      phone={phone}
+      value={step}
+      onChange={props.onStep}
+      panel={panelId}
+      tabs={steps.map((s) => ({
+        key: s.key,
+        name: [s.label, s.count, s.done && 'done', s.note].filter(Boolean).join(', '),
+        ...(s.muted ? { className: 'none' } : {}),
+        children: (
+          <>
+            <span className="tabname">{s.label}</span>
+            {s.count && (
+              <>
+                <span className="tabdot"> · </span>
+                <span className="tabcount">{s.count}</span>
+              </>
+            )}
+            {s.done && <Icon name="done" size="text" className="tabdone" />}
+          </>
+        ),
+      }))}
+    />
   );
+  // It's the toast's look with no timer. Floating, it carries data-dock so a toast docks above it, until the text is
+  // large enough that it would crowd the step, when it sits at the step's end instead.
   const back = props.onBack && (
     <Button type="button" onClick={props.onBack}>
       Back
     </Button>
   );
-  // Held, it's the toast's look with no timer; it floats, carrying data-dock so a toast docks above it, until the text
-  // is large enough that it would crowd the step, when it sits at the step's end instead.
-  const held = (floating: boolean) =>
-    props.held && (
+  const heldLine = (floating: boolean) =>
+    held && (
       <div className={`frameheld${floating ? ' floating' : ''}`} data-dock={floating || undefined}>
-        <span className="grow">{props.held.text}</span>
-        <button className="toastact" type="button" aria-label={`Undo: ${props.held.text}`} onClick={props.held.onUndo}>
+        <span className="grow">{held.text}</span>
+        <button className="toastact" type="button" aria-label={`Undo: ${held.text}`} onClick={held.onUndo}>
           Undo
         </button>
       </div>
     );
-  const add = props.add && (
-    <span className="frameadd">
-      <Button
-        ref={props.add.ref}
-        variant="icon"
-        icon="plus"
-        type="button"
-        label={props.add.label}
-        aria-haspopup={props.add.popup === false ? undefined : 'dialog'}
-        aria-expanded={props.add.expanded}
-        onClick={props.add.onClick}
-      />
-      {props.add.menu}
-    </span>
-  );
-  const panel = (
-    <div className="framepanel" role="tabpanel" id={panelId} aria-labelledby={tabId(step)}>
-      {props.children}
-      {big && held(false)}
-    </div>
-  );
   return (
-    <div className={`planframe${phone ? ' phone' : ''}${big ? ' big' : ''}`}>
-      <div className="frametop">
-        <div className="framerow">
-          <Button type="button" className="frameexit" onClick={props.onExit}>
-            Save and exit
-          </Button>
-          <div className="frametitle">
-            <h1>{props.title}</h1>
-            {props.dates}
-          </div>
-          {add}
+    <>
+      <div ref={pin} className="framepin">
+        <div className="frametabrow">
+          {tabs}
+          {!phone && (
+            <ActionBar primary={primary} className="frameacts">
+              {props.secondary}
+            </ActionBar>
+          )}
         </div>
-        {props.under}
-        <div ref={pin} className="framepin">
-          <div className="frametabrow">
-            {tabs}
-            {!phone && (back || props.actions) && (
-              <div className="frameacts">
-                {back}
-                {props.actions}
-              </div>
-            )}
-          </div>
-          {props.fit}
-          {!phone && !big && held(false)}
-        </div>
+        {props.fit}
+        {!phone && !big && heldLine(false)}
       </div>
-      {panel}
+      <div ref={panel} className="framepanel" role="tabpanel" id={panelId} aria-labelledby={stepTabId(panelId, step)}>
+        {props.children}
+        {big && heldLine(false)}
+      </div>
       {phone && (
         <div className="framebar" data-dock>
-          {!big && held(true)}
-          {/* Stacked at the large sizes, the primary comes first, in the DOM's order, so focus follows the screen. */}
-          {!big && back}
-          {props.actions}
-          {big && back}
+          {!big && heldLine(true)}
+          {/* The primary takes the room beside Back, or the next line where it needs one. Stacked at the large sizes it
+              comes first, in the DOM's order, so focus follows the screen. */}
+          <div className="btnrow framebtns">
+            {big && primary}
+            {!big && back}
+            {props.secondary}
+            {!big && primary}
+            {big && back}
+          </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

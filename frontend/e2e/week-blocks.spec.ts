@@ -2,7 +2,7 @@
 // layouts, Remove on phone, and a past week, which can be read but not changed. week.spec.ts has moving blocks, To
 // schedule and the week arrows.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, pane, pressOn, release, withClockStill } from './seed';
 import type { Seed } from './seed';
@@ -52,7 +52,7 @@ async function openWeek(page: Page, list = records) {
  */
 async function moveByHand(page: Page, block: ReturnType<Page['getByRole']>, title: string) {
   await block.click();
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
   await expect(moving).toBeFocused();
@@ -147,7 +147,7 @@ test("a task's block made shorter asks what about the rest, and Change the estim
   await expect(ask.getByRole('button', { name: 'Split it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-split-ask-${info.project.name}.png`) });
   await ask.getByRole('button', { name: 'Change the estimate' }).click();
-  await expect(page.getByText('Draft the summary is now 1h 45m. Its estimate was 2h.')).toBeVisible();
+  await expect(page.getByText('Changed Draft the summary from 2h to 1h 45m.')).toBeVisible();
   await expect(ask).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -164,7 +164,7 @@ test("phone: a task's block on another day of Today's week changes its length on
   const section = popup.getByRole('region', { name: 'Time block' });
   const length = section.getByRole('slider', { name: 'Length' });
   await expect(length).toHaveAttribute('aria-valuetext', '1h');
-  for (const name of ['Move…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
+  for (const name of ['Move to…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
   await expectTapTarget(length);
   await length.focus();
   await page.keyboard.press('ArrowRight');
@@ -257,7 +257,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   const draft = page.locator('.holddraft');
   const hold = async () => {
     const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
-    await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+    await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     await release(page, at, phone);
   };
   const capture = page.getByRole('dialog', { name: 'Capture' });
@@ -268,7 +268,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   // Esc takes the draft away, with nothing made or placed.
   await hold();
   await expect(field).toBeFocused();
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(option).toBeVisible();
   await page.keyboard.press('Escape');
@@ -279,7 +279,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   await expect(field).toBeFocused();
   // Typing narrows To schedule to what matches, under the new task, which stays first and lit.
   await page.keyboard.type('draft');
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: draft');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox: draft');
   await expect(list.getByRole('option')).toHaveCount(2);
   await expect(option).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
@@ -296,7 +296,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
     await page.keyboard.press('Enter');
   }
 
-  await expect(page.locator('.toast')).toContainText(/Placed Draft the summary, .*5:45pm/);
+  await expect(page.locator('.toast')).toContainText(/Placed Draft the summary on .*5:45pm/);
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);
   const placed = phone ? page.getByRole('slider', { name: 'Draft the summary, 5:45pm to 6:45pm, Project.' }) : page.getByRole('button', { name: 'Draft the summary, Wed Nov 4, 5:45pm to 6:45pm, Project.' });
@@ -312,7 +312,7 @@ test("Capture on Week's draft lists practices after everything else, so a task n
   const errors = await openWeek(page, [...records, named]);
   const target = phone ? todayDay(page) : page.locator('.colbody[data-drop-date="2026-11-04"]');
   const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
-  await expect(page.locator('.holddraft')).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(page.locator('.holddraft')).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await release(page, at, phone);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
@@ -323,7 +323,7 @@ test("Capture on Week's draft lists practices after everything else, so a task n
   await expect.poll(() => labels('group')).toEqual([expect.stringMatching(/^Inbox · .* free here$/), 'Practices']);
   // The new task, the Inbox item, then the practice, once, though it has sessions still to place on other days.
   const options = await labels('option');
-  expect(options.slice(0, 2)).toEqual(['New Inbox task: piano', 'Piano practice, Inbox, No estimate, so 30m, Fits']);
+  expect(options.slice(0, 2)).toEqual(['Add task to Inbox: piano', 'Piano practice, Inbox, No estimate, so 30m, Fits']);
   expect(options).toHaveLength(3);
   expect(options[2]).toMatch(/^Piano practice, Practice, /);
   for (const scheme of ['light', 'dark'] as const) {
@@ -340,7 +340,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
   const target = phone ? todayDay(page) : page.locator('.colbody[data-drop-date="2026-11-04"]');
   const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
   const draft = page.locator('.holddraft');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await page.screenshot({ path: info.outputPath('week-hold-draft.png') });
   await release(page, at, phone);
@@ -371,7 +371,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
   await page.screenshot({ path: info.outputPath('week-hold-capture.png') });
   await page.keyboard.press('Enter');
 
-  await expect(page.locator('.toast')).toContainText(phone ? 'Saved to Inbox, 5:45pm to 6:45pm' : 'Saved to Inbox, Wed Nov 4, 5:45pm to 6:45pm');
+  await expect(page.locator('.toast')).toContainText(phone ? /^Saved .+ to Inbox, 5:45pm to 6:45pm\./ : /^Saved .+ to Inbox, Wed Nov 4, 5:45pm to 6:45pm\./);
   await expect(draft).toHaveCount(0);
   const saved = phone ? page.getByRole('slider', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
@@ -401,7 +401,7 @@ test("desktop: a new task's draft on Week moves with the mouse to another day an
   const wednesday = page.locator('.colbody[data-drop-date="2026-11-04"]');
   const pressed = await pressOn(wednesday, 17 * 60 + 50, false, { from: 360, to: 1380 });
   const draft = page.locator('.holddraft');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await release(page, pressed, false);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await expect(capture.getByText('Wed Nov 4, 5:45pm to 6:45pm')).toBeVisible();
@@ -421,7 +421,7 @@ test("desktop: a new task's draft on Week moves with the mouse to another day an
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
   await expect(page.locator('.colbody[data-drop-date="2026-11-05"] .holddraft')).toContainText('Book dentist');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Nov 5, 6:45pm to 7:45pm');
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox, Thu Nov 5, 6:45pm to 7:45pm\./);
   await expect(page.getByRole('button', { name: 'Book dentist, Thu Nov 5, 6:45pm to 7:45pm, Inbox.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -443,11 +443,11 @@ test('desktop: a mouse pressed on empty time on Week and dragged draws the draft
   await page.mouse.down();
   const down = await point(18 * 60 + 50);
   await page.mouse.move(down.x, down.y, { steps: 4 });
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   // Over Thursday's column it stays on Wednesday.
   const over = await point(18 * 60 + 50, 150);
   await page.mouse.move(over.x, over.y, { steps: 2 });
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   await expect(wed.locator('.holddraft')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('week-drag-draft.png') });
   await page.mouse.up();
@@ -462,12 +462,12 @@ test('desktop: a mouse pressed on empty time on Week and dragged draws the draft
   await page.mouse.down();
   const up = await point(18 * 60 + 10);
   await page.mouse.move(up.x, up.y, { steps: 4 });
-  await expect(draft).toHaveAttribute('title', '6pm to 7:30pm');
+  await expect(draft).toHaveAttribute('data-tip', '6pm to 7:30pm');
   await page.mouse.up();
   await expect(capture.getByText('Wed Nov 4, 6pm to 7:30pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Wed Nov 4, 6pm to 7:30pm');
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox, Wed Nov 4, 6pm to 7:30pm\./);
   await expect(page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 6pm to 7:30pm, Inbox.' })).toHaveClass(/\bk-inbox\b/);
   expect(errors).toEqual([]);
 });

@@ -11,7 +11,7 @@
 
 import type { AimRow } from '../../../../core/capacity';
 import type { Clock } from '../../../../core/clock';
-import { addDays, formatDate, formatMinutes, formatWeekday, localDate, today } from '../../../../core/dates';
+import { addDays, formatDate, formatDay, formatMinutes, localDate, today } from '../../../../core/dates';
 import type { QueueItem } from '../../../../core/queue';
 import {
   effectiveDue,
@@ -100,12 +100,12 @@ export interface PickGroup {
   counts: string;
 }
 
-/** Why a project outside this stretch shows: a tag on its heading, shorter on phone, and the words a screen reader hears. */
+/** Why a project outside this stretch shows: a pill on its heading, a state's own where it's one, and the words a screen reader hears. */
 export interface PickReason {
-  long: string;
-  short: string;
+  word: string;
+  /** Says it's outside this stretch too, in a pill of its own where there's room. */
+  outside: boolean;
   sr: string;
-  tone: 'red' | 'blue' | 'new' | '';
 }
 
 export interface PickProject {
@@ -217,7 +217,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
   const from = stretches[0]?.start ?? '';
   const counts = filter ? stretches : [st];
   // A missed block says how it went; a task left from before the week says the day it had.
-  const leftReason = (r: DayListRow) => `${r.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatWeekday(r.day)} ${formatDate(r.day)}`;
+  const leftReason = (r: DayListRow) => `${r.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatDay(r.day)}`;
   const leftOf = new Map(m.left.map((r) => [r.task.id, leftReason(r)] as const));
   const reasonOf = new Map([...leftOf, ...queue.map((q) => [q.id, q.reason] as const)]);
   const queued = new Map(queue.map((q, i) => [q.id, { q, i }]));
@@ -362,19 +362,19 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
 
   /** The first reason that applies, most pressing first. */
   function reasonFor(s: ProjectStatus, whole: boolean, rows: PickTask[], groups: PickGroup[]): PickReason {
-    const tag = (short: string, tone: PickReason['tone'] = '', sr = short.toLowerCase()) => ({ long: `${short}, outside this stretch`, short, sr: `${sr}, outside this stretch`, tone });
+    const tag = (word: string, sr = word.toLowerCase()) => ({ word, outside: true, sr: `${sr}, outside this stretch` });
     const inWeek = rows.filter((r) => r.c.picked || r.c.placed).length;
     const after = addDays(input.weekStart, 7);
-    if (s.late) return { long: 'Overdue, from last stretch', short: 'Overdue, last stretch', sr: 'overdue from the last stretch, outside this stretch', tone: 'red' };
-    if (whole) return { long: 'New since you planned this stretch', short: 'New', sr: 'new since you planned this stretch', tone: 'new' };
-    if (rows.some((r) => r.dueDay != null)) return tag(`Due by ${formatWeekday(after)}, ${formatDate(after)}`, 'red', `due by ${formatWeekday(after)}, ${formatDate(after)}`);
-    if (inWeek) return tag('In this week', 'blue', `${plural(inWeek, 'task')} in this week`);
-    if (rows.some((r) => r.hint)) return tag('Suggested', 'blue');
-    if (s.pill === 'Past end date') return tag('Past end date', 'red');
+    if (s.late) return tag('Overdue', 'overdue from the last stretch');
+    if (whole) return { word: 'New', outside: false, sr: 'new since you planned this stretch' };
+    if (rows.some((r) => r.dueDay != null)) return tag(`Due by ${formatDay(after)}`, `due by ${formatDay(after)}`);
+    if (inWeek) return tag('In this week', `${plural(inWeek, 'task')} in this week`);
+    if (rows.some((r) => r.hint)) return tag('Suggested');
+    if (s.pill === 'Past end date') return tag('Past end date');
     if (s.pill === 'No tasks') return tag('No tasks');
-    if (s.pill === 'Behind') return tag('Behind pace');
-    if (groups.some((g) => fresh(g.milestone))) return tag('New milestone', 'new');
-    return { long: 'Outside this stretch', short: 'Outside this stretch', sr: 'outside this stretch', tone: '' };
+    if (s.pill === 'Behind') return tag('Behind');
+    if (groups.some((g) => fresh(g.milestone))) return tag('New milestone');
+    return { word: 'Outside this stretch', outside: false, sr: 'outside this stretch' };
   }
 
   // Those due this week come first, as oneOffCandidates puts them, each part in the tasks' own order.
@@ -467,7 +467,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     newTime: newTime.filter((row) => !row.done && !row.c.picked).map((row) => item({ row, where: row.where! }, row.missed ? row.missed.charAt(0).toLowerCase() + row.missed.slice(1) : 'needs a new time')),
     due: allRows
       .filter(({ row }) => row.dueDay != null && !row.c.carried && !row.c.picked && !row.c.placed)
-      .map((x) => item(x, x.row.dueDay! < 0 ? 'overdue' : `due ${formatWeekday(dueOn(x.row.dueDay!))}, ${formatDate(dueOn(x.row.dueDay!))}`)),
+      .map((x) => item(x, x.row.dueDay! < 0 ? 'overdue' : `due ${formatDay(dueOn(x.row.dueDay!))}`)),
   };
 
   // Planned milestones with nothing to do under them yet, as stretch planning counts them.
@@ -528,9 +528,9 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
  */
 function missedWords(q: QueueItem, clock: Clock): string {
   const on = localDate(q.block_start, clock.zone());
-  const day = on === today(clock) ? 'today' : `${formatWeekday(on)} ${formatDate(on)}`;
-  if (q.stale) return `Ignored at last planning · ${formatMinutes(q.minutes)}`;
-  return q.result === 'partly' ? `Partly ${day} · ${formatMinutes(q.minutes)} left` : `Missed ${day} · ${formatMinutes(q.minutes)}`;
+  const day = on === today(clock) ? 'today' : formatDay(on);
+  if (q.stale) return `Not picked at last planning · ${formatMinutes(q.minutes)}`;
+  return q.result === 'partly' ? `Partly ${day} · ${formatMinutes(q.minutes)} left` : `Not done ${day} · ${formatMinutes(q.minutes)}`;
 }
 
 /** Things in the order they had, by key, with anything new after what comes before it now. */

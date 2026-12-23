@@ -96,6 +96,7 @@ const TAG_NAME = 6.5;
 const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
   ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-2', bg, BODY]),
+  ['ink-2', 'accent-tint', BODY],
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
   ...['ground', 'card', 'raised', 'accent-tint'].map((bg): [string, string, number] => ['accent-text', bg, BODY]),
   ['on-accent', 'accent', BODY],
@@ -130,7 +131,11 @@ const PAIRS: [string, string, number][] = [
   ['card', 'ink', BODY],
   // The Overdue pill, and a Delete in danger ink on a menu or sheet.
   ['danger', 'danger-tint', BODY],
-  ['danger', 'raised', BODY],
+  ['danger', 'raised', 5.7],
+  // The chosen look's edge on Segmented's track, and the edges the stretch's band and the this-week column draw on a
+  // timeline's track.
+  ['accent-text', 'wash', PART],
+  ['line', 'wash', PART],
   // Control boundaries, focus rings, kind edges, bars and meters: 3:1 against what's beside them.
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['line', bg, PART]),
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['focus', bg, PART]),
@@ -170,6 +175,8 @@ const OVER: [string, string, string, number][] = [
   ['warn', 'warn-tint', 'raised', BODY],
   ['warn', 'warn-tint', 'ground', BODY],
   ['ink-3', 'wash', 'ground', BODY],
+  // The current place, on a page's own ground: the sidebar, and a strip.
+  ['ink', 'wash', 'ground', BODY],
 ];
 
 describe('the colour tokens', () => {
@@ -270,7 +277,7 @@ describe('the colour tokens', () => {
     });
 
     // The focus ring around a toast's button sits on the toast, which is ink, so the usual ring won't do.
-    it.each(['.toastact', '.pktoast button', '.plundo button', '.planundo button'])('ring a focused %s at 3:1 on its toast', (button) => {
+    it.each(['.toastact', '.toastclose', '.pktoast button', '.planundo button'])('ring a focused %s at 3:1 on its toast', (button) => {
       const rules = readFileSync(join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('}');
       const rule = rules.find((r) => r.split('{')[0]!.split(',').some((s) => s.trim() === `${button}:focus-visible`));
       const ring = /outline-color: var\(--([\w-]+)\)/.exec(rule ?? '')?.[1] ?? 'focus';
@@ -389,24 +396,26 @@ describe('the scales', () => {
     const phone = block("[data-layout='phone']");
     const title = (pt: number) => Math.min(...[...phone.get('--fs-title')!.matchAll(/calc\(([\d.]+) \* var\(--pt\) \+ ([\d.]+)px\)/g)].map((m) => Number(m[1]) * pt + Number(m[2])));
     for (const [body, want] of [[17, 28], [23, 34], [53, 58]] as const) expect(Math.abs(title(body / 17) - want)).toBeLessThanOrEqual(1);
+    expect(phone.get('--lh-title')).toBe('calc(var(--fs-title) * 1.2)');
     expect(phone.get('--fs-display')).toBe('calc(var(--fs-title) + 12px)');
+    expect(phone.get('--lh-display')).toBe('calc(var(--fs-display) + 4px)');
     expect(phone.get('--fs-heading')).toBe('var(--fs-body)');
   });
 
-  // Settings' Text size on desktop: one factor per step over every style, in whole pixels. Larger's Body passes the
-  // largest usual size (23), so it takes the large-text layout; Large's doesn't.
+  // Settings' Text size on desktop, Body 15, 19 and 23: Body's family grows by Body's own ratio, and Title and Display by
+  // Apple's Title 1 at the same Body (28, 30 and 34), so a page's title doesn't outgrow its window.
   it.each([
-    ['large', 1.35],
-    ['larger', 1.65],
-  ] as const)("scale desktop's text at %s by about %s, in whole pixels", (step, factor) => {
+    ['large', 19 / 15, 30 / 28],
+    ['larger', 23 / 15, 34 / 28],
+  ] as const)("scale desktop's text at %s, Body's family by Body and titles by Title 1, in whole pixels", (step, body, title) => {
     const sized = block(`:root[data-textsize='${step}'] [data-layout='desktop']`);
     for (const style of ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption']) {
-      const base = px(`--fs-${style}`);
-      expect(sized.get(`--fs-${style}`), style).toMatch(/^\d+px$/);
-      expect(Math.abs(parseInt(sized.get(`--fs-${style}`)!) - base * factor), style).toBeLessThanOrEqual(1);
-      expect(parseInt(sized.get(`--lh-${style}`)!), style).toBeGreaterThan(parseInt(sized.get(`--fs-${style}`)!));
+      const factor = style === 'title' || style === 'display' ? title : body;
+      expect(sized.get(`--fs-${style}`), style).toBe(`${Math.round(px(`--fs-${style}`) * factor)}px`);
+      expect(sized.get(`--lh-${style}`), style).toBe(`${Math.round(px(`--lh-${style}`) * factor)}px`);
     }
-    expect(parseInt(sized.get('--fs-body')!) > 23).toBe(step === 'larger');
+    // In a window narrow enough for the phone layout, the same choice sizes the phone's text.
+    expect(css).toContain(`:root[data-textsize='${step}'] {\n  --pt: calc(${step === 'large' ? 19 : 23}px / 15);`);
   });
 
   it('give phone text its larger sizes, following the iPhone text-size setting in the app', () => {

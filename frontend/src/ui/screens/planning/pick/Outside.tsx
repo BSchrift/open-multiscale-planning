@@ -163,7 +163,7 @@ export function StretchLine(props: { view: PickView }) {
           type="button"
           onClick={() => {
             nav.go('plan');
-            toast.show('Planning saved.');
+            toast.show('Saved your planning.');
           }}
         >
           Plan this stretch

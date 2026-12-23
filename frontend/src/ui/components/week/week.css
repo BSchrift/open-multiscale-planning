@@ -37,12 +37,9 @@
 
 [data-layout] .wwait {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-circle);
-  background: var(--practice);
+  top: 2px;
+  right: 2px;
+  color: var(--ink-2);
 }
 
 /* How many tasks are on a day's list with no time, under its date. */
@@ -188,12 +185,16 @@
   padding-inline: var(--space-1);
 }
 
-[data-layout='phone'] .sfslide[data-from='next'] .wstrip {
-  animation: sf-slide-next var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfslide[data-from='next'] .wstrip {
+    animation: sf-slide-next var(--dur-slow) var(--ease);
+  }
 }
 
-[data-layout='phone'] .sfslide[data-from='previous'] .wstrip {
-  animation: sf-slide-previous var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfslide[data-from='previous'] .wstrip {
+    animation: sf-slide-previous var(--dur-slow) var(--ease);
+  }
 }
 
 @keyframes sf-slide-next {
@@ -212,6 +213,13 @@
 [data-layout='phone'] .sfdays .wday {
   height: 96px;
   line-height: var(--lh-caption);
+}
+
+/* Today's disc is no wider than fits beside the day's letter on a 375pt phone, where a wider one wrapped under it. */
+[data-layout='phone'] .sfdays .todayfig {
+  min-width: 1.5em;
+  height: 1.5em;
+  margin-block: -0.08em;
 }
 
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
@@ -260,12 +268,16 @@
   margin-left: auto;
 }
 
-[data-layout='phone'] .sfdots[data-from='next'] {
-  animation: sf-dots-next var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfdots[data-from='next'] {
+    animation: sf-dots-next var(--dur-slow) var(--ease);
+  }
 }
 
-[data-layout='phone'] .sfdots[data-from='previous'] {
-  animation: sf-dots-previous var(--dur-slow) var(--ease);
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout='phone'] .sfdots[data-from='previous'] {
+    animation: sf-dots-previous var(--dur-slow) var(--ease);
+  }
 }
 
 @keyframes sf-dots-next {
@@ -333,10 +345,10 @@
   line-height: var(--lh-meta);
 }
 
-/* The week's figures, after the week-fit ring. */
-[data-layout='phone'] .sfsum .fitring {
+/* The week's figures, after the fit bar. */
+[data-layout='phone'] .sfsum .fitmeter {
   margin-right: var(--space-2);
-  vertical-align: text-bottom;
+  vertical-align: middle;
 }
 
 [data-layout='phone'] .sfwait {
@@ -357,63 +369,15 @@
   }
 }
 
-/* The week-fit meter (FitRing.tsx): an arc on a track, from 12 o'clock, at the size of an icon beside its words. */
-[data-layout] .fitring {
+/* The fit bar (FitBar.tsx): beside its words it's a short bar on their line; on its own, the width of its card. */
+[data-layout] .fitmeter:has(> .meter) {
   flex: none;
-  width: var(--icon-md);
-  height: var(--icon-md);
-  transform: rotate(-90deg);
+  display: inline-flex;
+  width: 5em;
 }
 
-[data-layout] .fitring.large {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
-}
-
-[data-layout] .fitring circle {
-  fill: none;
-  stroke-width: 6;
-}
-
-[data-layout] .fitring .ftrack {
-  stroke: var(--wash);
-}
-
-[data-layout] .fitring .ffill {
-  stroke: var(--accent);
-  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow);
-}
-
-[data-layout] .fitring .fnew {
-  stroke: var(--accent);
-  opacity: 0.45;
-}
-
-[data-layout] .fitring.nearly .ffill {
-  stroke: var(--warn);
-}
-
-[data-layout] .fitring.over .ffill {
-  stroke: var(--danger);
-}
-
-/* How far over, as a thin line inside the red ring. */
-[data-layout] .fitring .flap {
-  stroke: var(--card);
-  stroke-width: 1.5;
-  transition: stroke-dasharray var(--dur-slow) var(--ease);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .fitring circle {
-    transition: none;
-  }
-}
-
-/* Nearly full's words, only in planning. */
-[data-layout] .weeknearly {
-  color: var(--warn);
-  font-weight: var(--fw-strong);
+[data-layout] .fitmeter:has(> .meterwrap) {
+  display: block;
 }
 
 /* A day's free time, its hours over its minutes. */

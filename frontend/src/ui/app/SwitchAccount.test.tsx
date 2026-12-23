@@ -30,8 +30,8 @@ const remember = (t: Harness) =>
 // No planning cadence, so Today saves no planning task among the changes these tests count.
 const seed = (w: Writer) => updateSettings(w, { plan_cadence: null });
 
-const QUESTION = 'This device has data from another account. Signing in as reader@example.com erases it from this device; it stays in the other account.';
-const ask = () => screen.findByRole('dialog', { name: 'Switch accounts' });
+const QUESTION = "It's from another account, and you're signing in as reader@example.com.";
+const ask = () => screen.findByRole('dialog', { name: "Delete this device's data?" });
 
 describe('switching accounts', () => {
   describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
@@ -46,7 +46,7 @@ describe('switching accounts', () => {
       // The dialog itself has focus, so Enter can't erase by accident, and the warning is read out with its name.
       expect(dialog).toHaveFocus();
       expect(dialog).toHaveAccessibleDescription(`${QUESTION} 2 changes haven't synced and will be lost.`);
-      expect(within(dialog).getByRole('button', { name: 'Erase and sign in' })).toBeVisible();
+      expect(within(dialog).getByRole('button', { name: 'Yes, delete and sign in' })).toBeVisible();
       expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeVisible();
       expect(within(dialog).queryByRole('button', { name: 'Erase' })).toBeNull();
     });
@@ -83,13 +83,13 @@ describe('switching accounts', () => {
       expect(sync.eraseAndSignIn).not.toHaveBeenCalled();
     });
 
-    it("Erase and sign in erases, and forgets what screens kept on this device for the other account", async () => {
+    it("Yes, delete and sign in erases, and forgets what screens kept on this device for the other account", async () => {
       const sync = fakeSync({ email: 'reader@example.com' });
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true, note: 'Bake on Sundays' }));
       await signedInAsAnother(t, 1);
       remember(t);
-      await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
+      await userEvent.click(within(await ask()).getByRole('button', { name: 'Yes, delete and sign in' }));
       expect(sync.eraseAndSignIn).toHaveBeenCalledOnce();
       await waitFor(() => expect(t.history.next().undo).toBeNull());
       expect(sync.signOut).not.toHaveBeenCalled();
@@ -106,8 +106,8 @@ describe('switching accounts', () => {
         t.db.notifyChanged({ source: 'remote' });
       });
       await signedInAsAnother(t, 1);
-      await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Switch accounts' })).toBeNull());
+      await userEvent.click(within(await ask()).getByRole('button', { name: 'Yes, delete and sign in' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: "Delete this device's data?" })).toBeNull());
       if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'More' }));
       await userEvent.click(await screen.findByRole('button', { name: /^Settings/ }));
       const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('group', { name: 'Appearance' });
@@ -124,7 +124,7 @@ describe('switching accounts', () => {
       localStorage.setItem('multiscale.processKeys', 'true');
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true }));
       await signedInAsAnother(t, 1);
-      await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
+      await userEvent.click(within(await ask()).getByRole('button', { name: 'Yes, delete and sign in' }));
       await waitFor(() => expect(localStorage.getItem('multiscale.plan.flow')).toBeNull());
       expect(localStorage.getItem('multiscale.showCompleted')).toBe('true');
       expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
@@ -137,8 +137,8 @@ describe('switching accounts', () => {
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true }));
       await signedInAsAnother(t, 1);
-      await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
-      expect(await screen.findByText("That didn't work. Try again.")).toBeVisible();
+      await userEvent.click(within(await ask()).getByRole('button', { name: 'Yes, delete and sign in' }));
+      expect(await screen.findByText("Couldn't switch accounts.")).toBeVisible();
       expect(await ask()).toBeVisible();
       expect(localStorage.getItem('multiscale.plan.flow')).not.toBeNull();
       log.mockRestore();
@@ -158,6 +158,6 @@ describe('switching accounts', () => {
       t.db.notifyChanged({ source: 'remote' });
     });
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
-    expect(screen.queryByRole('dialog', { name: 'Switch accounts' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: "Delete this device's data?" })).toBeNull();
   });
 });

@@ -410,6 +410,65 @@
   }
 }
 
+/* The ring larger for a moment, as someone adds to the week in planning (FitPop.tsx), over everything but a toast. */
+[data-layout] .fitpop {
+  position: fixed;
+  z-index: var(--z-dialog);
+  width: calc(1.5 * var(--mark));
+  height: calc(1.5 * var(--mark));
+  margin: calc(-0.75 * var(--mark));
+  border-radius: var(--radius-circle);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-layout] .fitpop .fitring {
+  width: 100%;
+  height: 100%;
+}
+
+[data-layout] .fitpop .fitring circle {
+  stroke-width: 4.5;
+  /* Once it has appeared, so the sweep is seen. */
+  transition-delay: var(--dur-fast);
+}
+
+[data-layout] .fitpop .ffill {
+  opacity: 0.45;
+}
+
+[data-layout] .fitpop .fitring .fadd {
+  stroke: var(--accent);
+  stroke-width: 6;
+  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke-dashoffset var(--dur-slow) var(--ease), stroke var(--dur-slow);
+  transition-delay: var(--dur-fast);
+}
+
+[data-layout] .fitpop .fitring.nearly .fadd {
+  stroke: var(--warn);
+}
+
+[data-layout] .fitpop .fitring.over .ffill {
+  opacity: 1;
+}
+
+[data-layout] .fitpop .fitring .flap {
+  stroke-width: 1;
+}
+
+[data-layout] .fitpop .fitring.over .fadd {
+  stroke: var(--card);
+  stroke-width: 2.25;
+}
+
+/* In the drawing, so it grows with the ring and always fits in it. */
+[data-layout] .fitpop text {
+  fill: var(--ink);
+  font-weight: var(--fw-strong);
+}
+
 /* Nearly full's words, only in planning. */
 [data-layout] .weeknearly {
   color: var(--warn);

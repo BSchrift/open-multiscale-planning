@@ -78,6 +78,7 @@ import './process.css';
 import { Button } from '../../components/ds/Button';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
+import { addedToWeek } from '../../components/week/ownAdd';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
@@ -487,6 +488,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     busy.current = false;
     if (done === undefined) return false;
     const reverse = done?.reverse ?? null;
+    if (planning && item && reverse?.writes.some((x) => x.id === weekPickId(planning, item.id))) addedToWeek(planning);
     const { change } = options;
     const changes: UndoStep[] =
       done && change && item ? [{ name: change.name, words: change.words?.() ?? says(), subject: change.subject?.() ?? { type: 'task', id: item.id }, ...done }] : [];

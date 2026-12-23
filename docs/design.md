@@ -162,6 +162,17 @@ controls' names says its words in full.
       gone back to turns around, and a page still leaving keeps leaving with the next change.
   - With `prefers-reduced-motion` a section opens and closes at once, rows show at once, and the screen changes at
     once.
+- **The week-fit ring as you add in planning** (`FitRing`, `FitPop`): the small ring beside Does it fit? sweeps to every
+  change. When the person here adds to the week planned, a larger one, 1.5 times `--mark` across on a `--raised` disc
+  with `--shadow-2`, also grows out of it in `--dur-fast`, sweeps in `--dur-slow`, holds a moment, and fades as it
+  shrinks back in `--dur-medium`: 650ms in all.
+  - The part added is thicker, over what was there before drawn paler, and never shorter than a twentieth of the circle,
+    since half an hour is about half a percent of a week. Past full, it's on the line for how far over. In the middle is
+    only what was added, as "+30m". Its colours are the small ring's.
+  - Another add while it shows carries on from what's drawn and starts its time again. Several added at once show once.
+  - It's under a toast and over everything else, stays off the row just added, and takes no taps or focus. Screen readers
+    skip it, since the toast and Does it fit's words say the same.
+  - It never shows for a sync, an Undo, time taken out or a change of week, nor with `prefers-reduced-motion`.
 
 ## Focus
 

@@ -8,7 +8,7 @@
 // runs at all. No fixed waits: each waits on the motion's own end, or holds it where the test looks.
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, pane, textSize } from './seed';
+import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -55,6 +55,8 @@ declare global {
       screens: { page: string | null; way: string | undefined; focus: string | null; drawn: boolean; coming: Moving; leaving: Moving[]; sideways: boolean }[];
     };
     moved: Moved[];
+    /** Lets the larger week-fit ring a test holds run on. */
+    goRing(): void;
   }
 }
 
@@ -678,4 +680,108 @@ test('on phone a tapped block on Today grows into its card for as long as the to
   const medium = await token(page, '--dur-medium');
   expect(grown!.ms.every((ms) => ms === medium), `${grown!.ms} are all ${medium}`).toBe(true);
   expect(grown!.travels).toBeGreaterThan(8);
+});
+
+/** Opens planning on Pick tasks, with two one offs to add. */
+async function openPick(page: Page) {
+  await page.clock.install({ time: NOW });
+  const oneOff = (id: string, title: string, estimate_min: number): Seed => ({ type: 'task', id, fields: { kind: 'one_off', title, estimate_min, schedule: { type: 'once' } } });
+  await openSeeded(page, [...records, oneOff('o1', 'Buy flour', 30), oneOff('o2', 'Wash the bowls', 60)]);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+}
+
+/** Holds the larger week-fit ring `ms` into its time from its first frame, now and each time it starts again; `go` lets it run on. */
+async function holdRing(page: Page, ms: number) {
+  await page.evaluate((at) => {
+    const watch = new MutationObserver(() => {
+      const ring = document.querySelector('.fitpop');
+      for (const a of ring?.getAnimations({ subtree: true }) ?? []) {
+        if (a.playState !== 'running') continue;
+        a.pause();
+        a.currentTime = Math.min(at, Number(a.effect!.getComputedTiming().endTime));
+      }
+    });
+    watch.observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['stroke-dasharray'] });
+    window.goRing = () => {
+      watch.disconnect();
+      document.querySelector('.fitpop')?.getAnimations({ subtree: true }).forEach((a) => a.play());
+    };
+  }, ms);
+  return { go: () => page.evaluate(() => window.goRing()) };
+}
+
+test('a task added in planning shows the week-fit ring larger for between half and three quarters of a second, taking no taps or focus and moving nothing', async ({ page }) => {
+  await openPick(page);
+  const small = page.locator('.planning .fitring').first();
+  const was = await small.boundingBox();
+  const add = page.getByRole('button', { name: 'Add 30m to this week: Buy flour' });
+  const held = await holdRing(page, 300);
+  await add.click();
+  const ring = page.locator('.fitpop');
+  await expect(ring).toHaveText('+30m');
+  const shown = await ring.evaluate((el) => {
+    const [own, r] = [el.getAnimations(), el.getBoundingClientRect()];
+    return {
+      // By its own timing, which a slow machine can't stretch: it's drawn only while this runs.
+      life: own.map((a) => Number(a.effect!.getComputedTiming().endTime)),
+      sweeps: el.getAnimations({ subtree: true }).filter((a) => !own.includes(a)).map((a) => Number(a.effect!.getComputedTiming().endTime)),
+      width: r.width,
+      inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+      hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+      focus: el.contains(document.activeElement),
+    };
+  });
+  expect(shown.life).toHaveLength(1);
+  expect(shown.life[0]).toBeGreaterThanOrEqual(500);
+  expect(shown.life[0]).toBeLessThanOrEqual(750);
+  // The arcs sweep, and have before it fades.
+  expect(shown.sweeps.length).toBeGreaterThan(0);
+  expect(Math.max(...shown.sweeps)).toBeLessThan(shown.life[0]! - (await token(page, '--dur-medium')));
+  expect(shown.width).toBeGreaterThan(3 * was!.width);
+  expect(shown).toMatchObject({ inside: true, hit: false, focus: false });
+  expect(await small.boundingBox()).toEqual(was);
+
+  // Another add while it shows goes on from there: the same ring, at full strength, with its time started again.
+  await ring.evaluate((el) => (el.id = 'first'));
+  await page.getByRole('button', { name: 'Add 1h to this week: Wash the bowls' }).click();
+  await expect(ring).toHaveText('+1h');
+  await expect(ring).toHaveCount(1);
+  expect(await ring.evaluate((el) => ({ id: el.id, runs: el.getAnimations().length, opacity: getComputedStyle(el).opacity }))).toEqual({ id: 'first', runs: 1, opacity: '1' });
+  await held.go();
+  await expect(ring).toHaveCount(0);
+  expect(await stillRunning(page)).toBe(0);
+});
+
+test('on phone at the largest text, with the small week-fit ring scrolled away, the larger one for a task added in planning keeps off its row', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "The phone's text sizes");
+  await openPick(page);
+  await textSize(page, 53);
+  const add = page.getByRole('button', { name: 'Add 30m to this week: Buy flour' });
+  const row = page.locator('li', { has: page.getByRole('button', { name: 'Edit task Buy flour', exact: true }) });
+  await row.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('.planning .fitring').first()).not.toBeInViewport();
+  const held = await holdRing(page, 300);
+  await add.click();
+  await expect(page.locator('.fitpop')).toHaveText('+30m');
+  const [ring, its] = [(await page.locator('.fitpop').boundingBox())!, (await row.boundingBox())!];
+  expect(ring.y >= its.y + its.height || ring.y + ring.height <= its.y, `the ring at ${ring.y} is off the row at ${its.y}, ${its.height} tall`).toBe(true);
+  expect(ring.x).toBeGreaterThanOrEqual(0);
+  expect(ring.x + ring.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await held.go();
+  await expect(page.locator('.fitpop')).toHaveCount(0);
+});
+
+test('with reduced motion a task added in planning shows no larger ring', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPick(page);
+  await page.evaluate(() => {
+    window.moved = [];
+    new MutationObserver(() => document.querySelector('.fitpop') && window.moved.push({ ms: [], travels: 0 })).observe(document, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Add 30m to this week: Buy flour' }).click();
+  await expect(page.locator('.planning .fdelta')).toHaveText('+30m');
+  expect(await page.evaluate(() => window.moved)).toEqual([]);
 });

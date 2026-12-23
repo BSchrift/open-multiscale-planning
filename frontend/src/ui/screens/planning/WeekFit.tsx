@@ -8,12 +8,16 @@ import { formatMinutes } from '../../../core/dates';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { fitState, numbersWords } from '../../../core/weekNumbers';
 import type { WeekNumbers } from '../../../core/weekNumbers';
+import { still } from '../../app/motion';
 import { useApp, useQuery } from '../../app/store';
 import type { AddItem } from '../../components/AddMenu';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { FitPop } from '../../components/week/FitPop';
+import type { FitAdd } from '../../components/week/FitPop';
 import { FitRing } from '../../components/week/FitRing';
+import { onAddedToWeek } from '../../components/week/ownAdd';
 import { WeekBar, weekSegments } from '../../components/week/TimeUse';
 import { loadFit, weekFit } from './model';
 
@@ -98,12 +102,32 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   const used = fit?.use.used;
   // The last change, until it's had its few seconds.
   const [delta, setDelta] = useState<Minutes | null>(null);
-  const before = useRef<Minutes | undefined>(undefined);
+  const before = useRef<WeekNumbers | undefined>(undefined);
+  // What someone just added here, on the larger ring until it has gone. An add is said once it's saved, before the read
+  // it starts has come, so the next figures are that add's.
+  const [pop, setPop] = useState<FitAdd | null>(null);
+  const mine = useRef(false);
+  const bar = useRef<HTMLElement>(null);
+  // What was last pressed, whose row is the one an add added.
+  const pressed = useRef<Element | null>(null);
   useEffect(() => {
-    if (used === undefined) return;
-    if (before.current !== undefined && used !== before.current) setDelta(used - before.current);
-    before.current = used;
-  }, [used]);
+    const press = (event: MouseEvent) => void (pressed.current = event.target as Element);
+    document.addEventListener('click', press, true);
+    return () => document.removeEventListener('click', press, true);
+  }, []);
+  useEffect(() => onAddedToWeek((week) => void (mine.current ||= week === props.week)), [props.week]);
+  useEffect(() => {
+    if (!fit) return;
+    const [was, now] = [before.current, fit.numbers];
+    const change = was ? now.planned.total - was.planned.total : 0;
+    if (change) setDelta(change);
+    if (was && change > 0 && mine.current && !still()) {
+      const as = (n: WeekNumbers) => ({ share: n.share, state: fitState(n, true) });
+      setPop((p) => ({ n: (p?.n ?? 0) + 1, minutes: change, from: as(was), to: as(now) }));
+    }
+    mine.current = false;
+    before.current = now;
+  }, [fit]);
   useEffect(() => {
     if (delta === null) return;
     const timer = setTimeout(() => setDelta(null), DELTA_MS);
@@ -138,6 +162,8 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
     </>
   );
 
+  const larger = pop && <FitPop add={pop} ring={() => (opener.current ?? bar.current)!.querySelector('.fitring')} row={() => pressed.current?.closest('li') ?? null} onGone={() => setPop(null)} />;
+
   if (props.phone) {
     const close = () => {
       setSheet(false);
@@ -150,12 +176,14 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
           <Icon name="chevron-right" size={16} className="fend" />
         </button>
         {sheet && <FitSheet numbers={numbers} onClose={close} />}
+        {larger}
       </>
     );
   }
   return (
-    <section className="fitbar" aria-label="Does it fit?">
+    <section ref={bar} className="fitbar" aria-label="Does it fit?">
       {body}
+      {larger}
     </section>
   );
 }

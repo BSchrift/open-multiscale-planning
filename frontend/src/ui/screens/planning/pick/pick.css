@@ -72,6 +72,7 @@
 :where([data-layout]) .planning .msl .msub{padding-left:calc(var(--space-8) + var(--space-1));color:var(--ink-2)}
 :where([data-layout]) :is(.msl,.ovrow) .acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 :where([data-layout='phone']) :is(.msl,.ovrow) .acts{flex-direction:column;align-items:flex-start}
+:where([data-layout]) .ovrow .acts{padding-top:var(--space-1)}
 :where([data-layout]) :is(.msl,.ovrow) .confirmq{flex:1 1 100%}
 :where([data-layout]) .planning .msl > .planform{flex:1 1 100%}
 :where([data-layout]) .planning .tk .tm.late{color:var(--danger)}

@@ -7,7 +7,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { still } from '../../app/motion';
 
-/** Opening starts shut and hidden for one layout, unpainted, so the browser has a height to ease from. */
+/**
+ * Opening starts shut for one layout, unpainted, so the browser has a height to ease from. It's out of hiding by then,
+ * since a field drawn with autoFocus takes focus as it's drawn, and a hidden one can't; on an iPhone the keyboard comes
+ * up only for focus taken then, as the tap is handled.
+ */
 type Phase = 'closed' | 'start' | 'opening' | 'open' | 'closing';
 
 /**
@@ -65,8 +69,7 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
     if (still()) return setPhase(end);
     if (phase === 'start' || phase === 'closing') el.style.setProperty('--fold-gap', `${gapBeside(el)}px`);
     if (phase === 'start') {
-      // Shown only now, shut with its gap taken back, and its style read, so that's where the browser eases it from.
-      el.hidden = false;
+      // Shut with its gap taken back, and its style read, so that's where the browser eases it from.
       void getComputedStyle(el).transitionProperty;
       return setPhase('opening');
     }
@@ -87,8 +90,8 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
       className="foldbox"
       id={props.id}
       data-shut={phase === 'opening' || phase === 'open' ? undefined : ''}
-      data-moving={phase === 'start' || phase === 'opening' || phase === 'closing' ? '' : undefined}
-      hidden={phase === 'closed' || phase === 'start'}
+      data-moving={phase === 'start' ? 'start' : phase === 'opening' || phase === 'closing' ? '' : undefined}
+      hidden={!drawn}
       inert={!drawn || phase === 'closing'}
     >
       <Box className={props.className ? `foldin ${props.className}` : 'foldin'}>{drawn && (phase === 'closing' ? kept.current : props.children)}</Box>

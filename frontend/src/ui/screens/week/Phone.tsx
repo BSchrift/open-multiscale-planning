@@ -29,14 +29,15 @@ import { Sheet } from '../../components/Sheet';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
-import { isTaskBlock } from '../../components/blocks/describe';
+import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { dayName, finishedCount, slotRange } from '../../components/weekgrid';
 import type { PlacedBlock } from '../../components/weekgrid';
 import { landOn, loadWeek, rowItem, weekModel } from './data';
 import type { AddRow, LaneItem, Placeable, WeekData, WeekModel } from './data';
 import { weekTitle } from './index';
 import type { PlacingPlanning, WeekProps } from './index';
-import { PracticeAsk } from './parts';
+import { placeOf, PracticeAsk } from './parts';
+import { PlaceBar } from '../../components/weekgrid/PlaceBar';
 import { ResetWeek, resetShown } from './reset';
 import { useLanding } from './landing';
 import { DragDay } from './DragDay';
@@ -177,6 +178,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const kindOf = (p: Placing): Work['kind'] => workOf(p).kind;
   /** What the block being placed is called, and the colour it's drawn in. */
   const drawnOf = (p: Placing) => (p.mode === 'move' ? p.block : p.mode === 'planning' ? { title: p.plan.title, kind: 'planning' as const } : p.item);
+  /** Its project, One off or other kind, as the placing bar says it. */
+  const placingKind = (p: Placing) => (p.mode === 'planning' ? KIND_WORD.planning : p.mode === 'move' ? placeOf(data.records, p.block.task_id, p.block.kind) : placeOf(data.records, p.item.task?.id, p.item.kind));
   // While moving, the block's own time is free.
   const ctx: SlotContext = placing?.mode === 'move' ? { ...model.ctx, placed: model.ctx.placed.filter((s) => s.id !== placing.block.id) } : model.ctx;
   /** Time already gone is locked: all of a past day, and up to now today. */
@@ -329,11 +332,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     if (weekStart(date) !== data.week) props.goWeek(weekStart(date), undefined, { date, time });
   };
 
-  const placingText = placing && at
-    ? `${placing.mode === 'move' ? 'Moving' : 'Placing'} ${drawnOf(placing).title}, ${formatMinutes(at.end - at.start)}${
-        placing.mode === 'move' ? `, from ${formatWeekday(placing.block.date)}, ${formatTimeOfDay(placing.block.start)}` : ''
-      }`
-    : '';
   const placingNote =
     !placing || !at
       ? ''
@@ -376,24 +374,17 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       </div>
     </div>
   );
-  // The placing bar on phone: the full-width tray at the foot on the floating recipe, the + hidden while it's up, and the
-  // toast docked above it (data-dock).
   const placingTray = placing && at && (
-    <div className="tray dragbar" role="group" aria-label={`${placing.mode === 'move' ? 'Moving' : 'Placing'} ${drawnOf(placing).title}`} data-dock>
-      <div role="status">
-        <div className="strong">{`${dayName(at.date)}, ${slotRange(at)}`}</div>
-        <div className="small">{placingText}</div>
-        {placingNote && <div className="small">{placingNote}</div>}
-      </div>
-      <div className="row">
-        <Button variant="primary" size="compact" className="grow" type="button" disabled={locked} onClick={() => void finishPlacing()}>
-          {placing.mode === 'move' ? 'Move here' : 'Place here'}
-        </Button>
-        <Button size="compact" type="button" onClick={cancelPlacing}>
-          Cancel
-        </Button>
-      </div>
-    </div>
+    <PlaceBar
+      docked
+      name={drawnOf(placing).title}
+      meta={`${placingKind(placing)} · ${dayName(at.date)}, ${slotRange(at)} (${formatMinutes(at.end - at.start)})`}
+      notes={placingNote ? [placingNote] : []}
+      verb={placing.mode === 'move' ? 'Move here' : 'Place here'}
+      blocked={locked}
+      onPlace={() => void finishPlacing()}
+      cancel={{ run: cancelPlacing }}
+    />
   );
   const sheets = (
     <>

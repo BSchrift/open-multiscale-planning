@@ -15,6 +15,8 @@ import { formatTime, instantMs, spokenMinutes } from '../../../core/dates';
 import { notesLines } from '../../../core/notes';
 import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
+import { freeOrBusy } from '../../../core/dayWords';
+import type { CalendarEvent } from '../../../core/types';
 import { getRecord } from '../../../core/records';
 import type { Layout } from '../../app/registry';
 import { useProcessKeys } from '../../app/processKeys';
@@ -166,7 +168,8 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
   );
 }
 
-export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) {
+/** events: the day's calendar events, which the time free from now stops at. */
+export function NowCard(props: { blocks: readonly BlockRow[]; events: readonly CalendarEvent[]; layout: Layout }) {
   const { blocks, layout } = props;
   const { clock } = useApp();
   const now = useNow(1000);
@@ -290,7 +293,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   }
 
   if (next) {
-    const free = `Free until ${formatTime(next.start, zone)}`;
+    const free = freeOrBusy(props.events, next.start, clock.now(), zone).shown;
     return (
       <section className="now stack" aria-label="Current block">
         <div className="small quiet">{phone ? `${free}. Next:` : free}</div>

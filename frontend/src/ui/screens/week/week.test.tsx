@@ -278,9 +278,9 @@ describe('Week on desktop', () => {
     await open({ seed: planned });
     const zoom = await screen.findByRole('group', { name: 'Calendar zoom' });
     expect(within(zoom).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom out', 'Zoom in']);
-    // In the kind bar's row directly above the grid, and never over a day.
-    expect(zoom.closest('.wkbar')).not.toBeNull();
-    expect(screen.getByRole('region', { name: 'Week calendar' })).not.toContainElement(zoom);
+    // In the hour gutter's corner, beside the days' headings and never over a day.
+    expect(zoom.closest('.gridcorner')).not.toBeNull();
+    expect(zoom.closest('.colhead, .colbody')).toBeNull();
     const [zoomOut, zoomIn] = [within(zoom).getByRole('button', { name: 'Zoom out' }), within(zoom).getByRole('button', { name: 'Zoom in' })];
     // The drawn day is 17 hours, 32px an hour at rest.
     const day = () => document.querySelector<HTMLElement>('.colbody')!.style.height;
@@ -350,10 +350,10 @@ describe('Week on desktop', () => {
       await w.create('task', { kind: 'one_off', title: 'Renew passport photos', done_at: at('11:00', TUE) }, 't4');
       await w.create('task_completion', { task_id: 't4', done_at: at('11:00', TUE) }, 'c4');
     });
-    // The one Done line, named by what it shows; nothing at 0.
-    const tuesday = await screen.findByRole('button', { name: 'Tue Nov 3 2 done' });
-    expect(screen.queryByRole('button', { name: /^Wed Nov 4/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Thu Nov 5/ })).toBeNull();
+    // The one Done line; nothing at 0.
+    const tuesday = await screen.findByRole('button', { name: 'Done on Tue Nov 3: 2 done' });
+    expect(screen.queryByRole('button', { name: /^Done on Wed Nov 4/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Done on Thu Nov 5/ })).toBeNull();
     await userEvent.click(tuesday);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });

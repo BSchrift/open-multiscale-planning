@@ -57,7 +57,7 @@ const moveByHand = async (block: RegExp, title: string) => {
   await openFromDay(await screen.findByRole('slider', { name: block }, FIRST));
   await userEvent.click(within(await screen.findByRole('dialog', { name: title })).getByRole('button', { name: 'Move to…' }));
   await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
-  expect(await screen.findByText(new RegExp(`^Moving ${title}`))).toBeVisible();
+  expect(await screen.findByRole('group', { name: `Moving ${title}` })).toBeVisible();
   return screen.getByRole('slider', { name: new RegExp(`^Time for ${title}`) });
 };
 
@@ -343,7 +343,7 @@ describe("To schedule, from Today's strip footer", () => {
   it("Choose a time from a card places a set day's session by hand, for its own day", async () => {
     const close = vi.fn();
     const t = await open({ seed: picks, params: { place: 'pr:2026-11-05' }, close });
-    expect(await screen.findByText('Placing Piano practice, 30m')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Placing Piano practice' })).toHaveTextContent('(30m)');
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await block('session:pr:2026-11-05')(t)).toBeTruthy());
     expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2);
@@ -619,7 +619,7 @@ describe("the week's blocks on Today's day", () => {
     await userEvent.click(within(await within(popup).findByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move to…' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Choose a time…' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Moving Draft the summary' })).toHaveTextContent('Tue Nov 3, 6pm to 7pm (1h)');
     await userEvent.click((await strip())[5]!);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:00', '2026-11-07')));
@@ -781,7 +781,7 @@ describe('placing on Today from a link', () => {
   it('Place on calendar opens the day with the block to drag; arrows move it, Place here saves, Cancel goes back', async () => {
     const close = vi.fn();
     const t = await open({ params: { place: 't2' }, close });
-    expect(await screen.findByText('Placing Paint the fence, 1h', {}, FIRST)).toBeVisible();
+    expect(await screen.findByRole('group', { name: 'Placing Paint the fence' }, FIRST)).toHaveTextContent('One off');
     const handle = screen.getByRole('slider', { name: /^Time for Paint the fence/ });
     // It is a vertical slider whose value rises as the block goes up the day, so VoiceOver's swipe up moves it up.
     expect(handle).toHaveAttribute('aria-orientation', 'vertical');
@@ -829,7 +829,7 @@ describe('placing planning from Choose another time, on Today', () => {
     const close = vi.fn();
     const t = await placing(later, close);
     expect(await handle()).toHaveFocus();
-    expect(screen.getByText('Placing Plan the week of Nov 9, 45m')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Placing Plan the week of Nov 9' })).toHaveTextContent('Planning');
     // Nothing else changes while it's placed.
     expect(await menuItems()).not.toContain("Change this week's plan");
     (await handle()).focus();

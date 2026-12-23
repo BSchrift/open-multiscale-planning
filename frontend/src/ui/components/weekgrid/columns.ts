@@ -9,6 +9,8 @@ import type { CSSProperties } from 'react';
 
 /** The narrowest column a block's name and kind stay readable in: two fit on a 320pt phone's day, not three. */
 export const MIN_COLUMN_PX = 96;
+/** No block on desktop is drawn shorter than a target; one that then meets the next goes beside it (`drawnEnd`). */
+export const BLOCK_MIN_PX = 24;
 /** The strip +N more takes beside a group on a drawn day, a tap target wide. */
 export const MORE_PX = 48;
 const GAP = 4;

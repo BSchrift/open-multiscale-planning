@@ -176,7 +176,7 @@ describe('what Shift days says it did', () => {
   it.each([
     [{ moved: 2, toSchedule: 1, nextWeek: 0, dropped: 0, skipped: 0 }, 3, 'Moved 3 blocks: 2 to other days, 1 to To schedule.'],
     [{ moved: 2, toSchedule: 0, nextWeek: 0, dropped: 0, skipped: 0 }, 1, 'Moved 2 blocks to other days.'],
-    [{ moved: 0, toSchedule: 0, nextWeek: 1, dropped: 1, skipped: 0 }, 2, 'Kept 2 days free: 1 block to next week, 1 dropped.'],
+    [{ moved: 0, toSchedule: 0, nextWeek: 1, dropped: 1, skipped: 0 }, 2, 'Kept 2 days free: 1 block to next week, 1 block dropped.'],
     [{ moved: 0, toSchedule: 0, nextWeek: 0, dropped: 0, skipped: 0 }, 2, 'Kept 2 days free.'],
   ])('in one colon form: %o over %i days', (counts, days, said) => {
     expect(shiftMessage(counts, days)).toBe(said);

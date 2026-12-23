@@ -11,7 +11,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { addDays, addWeeks, diffDays, formatMinutes, formatTimeOfDay, localMinutes, today, weekStart } from '../../../core/dates';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { defaultSlot, DRAWN_DAY, GRID, otherOffers, slotNotes } from '../../../core/slots';
-import type { Slot, Work } from '../../../core/slots';
+import type { Slot } from '../../../core/slots';
 import { onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -23,7 +23,6 @@ import { BlockSection } from '../../components/blocks/BlockSection';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
 import { planningWeekOf } from '../../../core/planning';
 import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
-import type { BlockKind } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { SinceLine } from '../../components/planning/SincePlanned';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
@@ -38,7 +37,7 @@ import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
 import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
 import { WeekArrows } from '../../components/WeekArrows';
-import { PracticeAsk } from './parts';
+import { placeOf, PracticeAsk } from './parts';
 import { ResetWeek, resetShown } from './reset';
 import { KeptFree, ShiftDays } from './shift';
 import type { ShiftShown } from './shift';
@@ -47,7 +46,8 @@ import { useBlockMenu } from '../today/blockMenu';
 import type { MenuEntry } from '../../components/Menu';
 import { Icon } from '../../components/ds/Icon';
 import { plannedFree } from '../../../core/weekNumbers';
-import { KindBar, PlaceBar, WeekKey } from './head';
+import { KindBar, WeekKey } from './head';
+import { PlaceBar } from '../../components/weekgrid/PlaceBar';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
@@ -459,12 +459,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   if (moreEntries[0] === 'separator') moreEntries.shift();
   const summary = !placing && offset >= 0;
   const n = model.numbers;
-  // Its project, or One off, as the placing bar's Meta.
-  const placeOf = (taskId: string | null | undefined, kind: BlockKind) => {
-    if (kind !== 'project') return KIND_WORD[kind];
-    const projectId = data.records.tasks.find((t) => t.id === taskId)?.project_id;
-    return data.records.projects.find((p) => p.id === projectId)?.title ?? KIND_WORD.project;
-  };
   const when = (at: Slot) => `${dayName(at.date)}, ${slotRange(at)} (${formatMinutes(at.end - at.start)})`;
   // While moving, the block's own time is free, so the bar never says it overlaps itself.
   const movingCtx: SlotContext | null = movingBlock ? { ...model.ctx, placed: model.ctx.placed.filter((x) => x.id !== movingBlock.id) } : null;
@@ -548,46 +542,45 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {checking && missed.length > 0 && <MissedSheet blocks={missed} onClose={() => setChecking(false)} />}
 
-      {/* The kind bar, with the zoom and Key at its end, directly above the grid; the hour gutter's corner holds nothing. */}
+      {/* The kind bar, with Key at its end, directly above the grid; the zoom sits in the hour gutter's corner. */}
       <div className="wkbar">
         {summary && !shiftOpen ? <KindBar numbers={n} /> : <span />}
         <div className="row wktools">
-          <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
           <WeekKey placing={placing} />
         </div>
       </div>
 
       {plan && planAt && (
         <PlaceBar
-          title={plan.title}
+          name={plan.title}
           meta={`${KIND_WORD.planning} · ${when(planAt)}`}
-          notes={late ? [`Too late: plan it by ${dayName(plan.last)}.`] : slotNotes({ ...planAt, id: 'draft' }, { kind: 'project' }, model.ctx)}
+          notes={late ? [`Plan it by ${dayName(plan.last)}.`] : slotNotes({ ...planAt, id: 'draft' }, { kind: 'project' }, model.ctx)}
           verb="Place here"
           blocked={late}
           onPlace={() => void placePlanning()}
-          onCancel={cancelPlanning}
+          cancel={{ run: cancelPlanning }}
         />
       )}
       {drafted && draft && (
         <PlaceBar
-          title={drafted.title}
-          meta={`${cur ? cur.context : placeOf(drafted.task?.id, drafted.kind)} · ${when(draft)}`}
+          name={drafted.title}
+          meta={`${cur ? cur.context : placeOf(data.records, drafted.task?.id, drafted.kind)} · ${when(draft)}`}
           notes={slotNotes({ ...draft, id: 'draft' }, drafted.work, model.ctx)}
           verb="Place here"
           onPlace={() => void place(drafted, draft)}
-          onCancel={cancelPlacing}
+          cancel={{ run: cancelPlacing }}
         >
           {cur && draft.end - draft.start < cur.left && <div className="small">{formatMinutes(cur.left - (draft.end - draft.start))} more of this task stays to place</div>}
         </PlaceBar>
       )}
       {movingBlock && moving && movingCtx && (
         <PlaceBar
-          title={movingBlock.title}
-          meta={`${placeOf(movingBlock.task_id, movingBlock.kind)} · ${when(moving.at)}`}
+          name={movingBlock.title}
+          meta={`${placeOf(data.records, movingBlock.task_id, movingBlock.kind)} · ${when(moving.at)}`}
           notes={slotNotes({ ...moving.at, id: movingBlock.id }, { kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }, movingCtx)}
           verb="Move here"
           onPlace={() => void moveHere()}
-          onCancel={cancelMoving}
+          cancel={{ run: cancelMoving }}
         />
       )}
 
@@ -652,7 +645,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 {/* Schedule places the week's picks and practices, not work that didn't get done. */}
                 {model.cards.some((x) => !x.carried) && (
                   <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                    Schedule one at a time
+                    Schedule…
                   </Button>
                 )}
               </section>
@@ -660,6 +653,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             <HoldWeekGrid
               ctx={model.ctx}
               zoom={props.zoom}
+              corner={<ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />}
               blocks={gridBlocks}
               info={model.info}
               done={{ finished: props.finished, open: props.openDone }}
@@ -757,51 +751,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-/**
- * A task, planning or a block being placed: where its block sits, what's off about that spot, and Place here, or Move
- * here for a block already on the calendar. left: a task's minutes still to place. problem: why it can't go there, in
- * place of the notes.
- */
-export function Placing(props: {
-  context: string;
-  draft: Slot;
-  work: Work;
-  model: WeekProps['model'];
-  left?: Minutes;
-  problem?: string | undefined;
-  verb?: 'Place here' | 'Move here';
-  hint: string;
-  onPlace(): void;
-  onCancel(): void;
-}) {
-  const { draft, model, left } = props;
-  const len = draft.end - draft.start;
-  const notes = props.problem ? [props.problem] : slotNotes({ ...draft, id: 'draft' }, props.work, model.ctx);
-  return (
-    <div className="scheddetail stack8">
-      <div className="small quiet">{props.context}</div>
-      <div className="strong">
-        {dayName(draft.date)}, {slotRange(draft)} ({formatMinutes(len)})
-      </div>
-      {left !== undefined && len < left && <div className="small">{formatMinutes(left - len)} more of this task stays to place</div>}
-      {notes.map((n) => (
-        <div key={n} className="small wknote">
-          {n}
-        </div>
-      ))}
-      <div className="row">
-        <Button variant="primary" size="compact" type="button" disabled={!!props.problem} onClick={props.onPlace}>
-          {props.verb ?? 'Place here'}
-        </Button>
-        <Button size="compact" type="button" onClick={props.onCancel}>
-          Cancel
-        </Button>
-      </div>
-      <p className="small quiet holdhint">{props.hint}</p>
     </div>
   );
 }

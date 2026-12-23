@@ -49,7 +49,11 @@ const blocks = async (t: { db: Parameters<typeof listRecords>[0] }, task: string
 const row = (title: string) => screen.getAllByText(title, { selector: '.subline' })[0]!.closest('li')!;
 /** A row's button in the list, rather than the same task's name under Now, which opens its popup. */
 const rowButton = (name: RegExp) => within(screen.getByRole('list', { name: 'Tasks' })).getByRole('button', { name });
-/** On desktop, the task or practice being placed, pinned at the top of the list. */
+/** On desktop, the bar over the week with the task or practice being placed. */
+const placing = (title?: string) => screen.getByRole('group', { name: title ? `Placing ${title}` : /^Placing / });
+/** Its name, where focus lands on it. */
+const placingName = (title: string) => within(placing(title)).getByText(title).closest('.strong');
+/** On desktop, the placed block being changed, pinned at the top of the list. */
 const now = () => screen.getByRole('region', { name: 'Now' });
 /** Esc out of the task popup a task opens. */
 async function closePopup() {
@@ -63,12 +67,14 @@ describe('Schedule on desktop', () => {
     await open();
     expect(await screen.findByText('0 of 3 placed')).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Tasks' });
-    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect([...list.querySelectorAll('.schedbtn')].map((b) => b.querySelector('.subline')!.textContent)).toEqual(['Collect the sources', 'Write chapter one', 'Paint the fence']);
     expect(within(list).getByRole('button', { name: /^Collect the sources/ })).toHaveAttribute('aria-current', 'step');
     expect(row('Paint the fence')).toHaveClass('is-maint');
-    const cur = now();
-    expect(within(cur).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
-    expect(within(cur).getByText('Write the report, Gather notes, overdue since Oct 18')).toBeInTheDocument();
+    const cur = placing();
+    expect(cur).toBe(placing('Collect the sources'));
+    expect(within(cur).getByText('Write the report')).toBeInTheDocument();
+    // Its row says what it's for.
+    expect(within(list).getByText('Write the report, Gather notes, overdue since Oct 18')).toBeInTheDocument();
     expect(within(cur).getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. .*Enter places it\.$/ })).toHaveClass('evdraft');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -81,7 +87,7 @@ describe('Schedule on desktop', () => {
 
   it("the current task's name opens the task's popup, and Esc brings focus back to it", async () => {
     await open();
-    const name = within(await screen.findByRole('region', { name: 'Now' })).getByRole('button', { name: 'Collect the sources' });
+    const name = within(await screen.findByRole('group', { name: 'Placing Collect the sources' })).getByRole('button', { name: 'Collect the sources' });
     await userEvent.click(name);
     const popup = await screen.findByRole('dialog', { name: 'Collect the sources' });
     expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -107,13 +113,13 @@ describe('Schedule on desktop', () => {
     expect(row('Collect the sources').querySelector('.schedmark [data-icon="done"]')).not.toBeNull();
     expect(within(row('Collect the sources')).getByText('Mon, 2pm')).toBeInTheDocument();
 
-    const next = now();
-    expect(within(next).getByRole('heading', { name: 'Write chapter one' })).toBeInTheDocument();
+    const next = placing();
+    expect(next).toBe(placing('Write chapter one'));
     expect(within(next).getByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeInTheDocument();
     expect(within(next).getByText('2h more of this task stays to place')).toBeInTheDocument();
     expect(within(next).getByRole('button', { name: 'Skip for now' })).toBeInTheDocument();
     await userEvent.click(within(next).getByRole('button', { name: 'Place here' }));
-    expect(await within(now()).findByRole('button', { name: 'Skip for now' })).toBeInTheDocument();
+    expect(await within(placing()).findByRole('button', { name: 'Skip for now' })).toBeInTheDocument();
     expect(screen.getByText('1 of 3 placed')).toBeInTheDocument();
     expect(await blocks(t, 't2')).toHaveLength(1);
   });
@@ -121,7 +127,7 @@ describe('Schedule on desktop', () => {
   it('a suggested time moves the block, arrow keys move it, and a spot outside open hours gets a note', async () => {
     await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Suggested Tue Nov 3, 7am: use this time' }));
-    const cur = now();
+    const cur = placing();
     expect(within(cur).getByText('Tue Nov 3, 7am to 9am (2h)')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('group', { name: /^Collect the sources, Tue Nov 3/ }), { key: 'ArrowUp' });
     expect(within(cur).getByText('Tue Nov 3, 6:45am to 8:45am (2h)')).toBeInTheDocument();
@@ -138,20 +144,20 @@ describe('Schedule on desktop', () => {
     expect(row('Collect the sources').querySelector('.schedmark [data-icon="minus"]')).not.toBeNull();
     expect(rowButton(/^Write chapter one/)).toHaveAttribute('aria-current', 'step');
     await userEvent.click(rowButton(/^Collect the sources/));
-    expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(placing('Collect the sources')).toBeInTheDocument();
+    expect(within(placing()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
   });
 
-  it('keeps keyboard focus at the top, on the next task under Now, after Place here, Skip for now, Enter on the block and Done editing', async () => {
+  it("keeps keyboard focus on the next task's name in the placing bar after Place here, Skip for now, Enter on the block and Done editing", async () => {
     await open();
     (await screen.findByRole('button', { name: 'Place here' })).focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
-    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toHaveFocus());
+    await waitFor(() => expect(placingName('Write chapter one')).toHaveFocus());
 
-    within(now()).getByRole('button', { name: 'Skip for now' }).focus();
+    within(placing()).getByRole('button', { name: 'Skip for now' }).focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toHaveFocus());
+    await waitFor(() => expect(placingName('Paint the fence')).toHaveFocus());
 
     screen.getByRole('group', { name: /^Paint the fence, .*Enter places it\.$/ }).focus();
     await userEvent.keyboard('{Enter}');
@@ -178,7 +184,7 @@ describe('Schedule on desktop', () => {
     expect(within(cur).getByRole('button', { name: 'Done editing' })).toBeInTheDocument();
     await userEvent.click(within(cur).getByRole('button', { name: 'Remove from calendar' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
-    expect(await within(now()).findByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(await within(placing()).findByRole('button', { name: 'Place here' })).toBeInTheDocument();
     expect(screen.getByText('Removed Collect the sources from the calendar.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy());
@@ -199,7 +205,7 @@ describe('Schedule on desktop', () => {
     expect(within(cur).getByText('Fri Nov 6, 11:15am to 12:45pm (1h 30m)')).toBeInTheDocument();
     expect(within(cur).queryByRole('button', { name: 'Done' })).toBeNull();
     await userEvent.click(within(cur).getByRole('button', { name: 'Done editing' }));
-    expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
+    expect(placing('Collect the sources')).toBeInTheDocument();
     expect((await getRecord(t.db, 'task', 'o1'))?.done_at).toBeFalsy();
     expect(await blocks(t, 'o1')).toEqual([[at('2026-11-06', 11, 15), at('2026-11-06', 12, 45)]]);
   });
@@ -227,20 +233,21 @@ describe('Schedule on desktop', () => {
     const practices = screen.getByRole('list', { name: 'Practices' });
     const tasks = screen.getByRole('list', { name: 'Tasks' });
     expect(practices.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([...practices.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['Morning stretch']);
+    expect([...practices.querySelectorAll('.schedbtn .subline:first-child')].map((b) => b.textContent)).toEqual(['Morning stretch']);
     expect([...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent)).toEqual(['1Collect the sources', '2Write chapter one', '3Paint the fence']);
     // Drawn as Week draws a practice: teal, with a double edge, not by colour alone.
     expect(row('Morning stretch')).toHaveClass('is-practice');
     // Practices are up first, so the first one is being placed without a click.
-    const cur = now();
-    expect(within(cur).getByRole('heading', { name: 'Morning stretch' })).toBeInTheDocument();
-    expect(within(cur).getByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
+    const cur = placing();
+    expect(cur).toBe(placing('Morning stretch'));
+    expect(within(cur).getByText('Practice')).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Practices' })).getByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
     expect(within(cur).getByText('Tue Nov 3, 7am to 7:30am (30m)')).toBeInTheDocument();
     expect(within(cur).getByText('Also this week: Wed, 7am.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Suggested Wed Nov 4, 7am: use this time']);
     await userEvent.click(within(cur).getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await sessions()).toEqual([at('2026-11-03', 7)]));
-    expect(await within(now()).findByText('Wed Nov 4, 7am to 7:30am (30m)')).toBeInTheDocument();
+    expect(await within(placing()).findByText('Wed Nov 4, 7am to 7:30am (30m)')).toBeInTheDocument();
     // Waiting while another is placed, a practice's row keeps its own mark rather than a number.
     await userEvent.click(rowButton(/^Collect the sources/));
     // A practice's row is marked by its double edge alone.
@@ -274,7 +281,7 @@ describe('Schedule on desktop', () => {
     const practices = screen.getByRole('list', { name: 'Practices' });
     expect(within(practices).getByText('Wed Nov 4 · 7am is taken')).toBeInTheDocument();
     expect(within(practices).getByRole('button', { name: /^Morning stretch/ }).querySelector('[data-icon="warning"]')).not.toBeNull();
-    const cur = now();
+    const cur = placing();
     expect(within(cur).getByText('Wed Nov 4, 8am to 8:30am (30m)')).toBeInTheDocument();
     expect(within(cur).getByText('7am is taken by Dentist, so 8am')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'At their set times · 1' })).getByText('Tue at 7am')).toBeInTheDocument();
@@ -365,7 +372,7 @@ describe('Schedule on desktop', () => {
     const under = () => screen.getByRole('group', { name: /^Paint the fence, Tue Nov 3, 3pm to 4:30pm, One off\./ });
     const was = under().getAttribute('style');
     fireEvent.keyDown(screen.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm/ }), { key: 'ArrowRight' });
-    const cur = now();
+    const cur = placing();
     expect(within(cur).getByText('Tue Nov 3, 2pm to 4pm (2h)')).toBeInTheDocument();
     expect(within(cur).getByText('Overlaps Paint the fence, 3pm to 4:30pm.')).toBeInTheDocument();
     expect(within(cur).queryByText('That overlaps Paint the fence.')).toBeNull();
@@ -397,12 +404,12 @@ describe('Schedule on desktop', () => {
       },
     });
     fireEvent.keyDown(await screen.findByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm/ }), { key: 'ArrowRight' });
-    await userEvent.click(within(now()).getByRole('button', { name: 'Place here' }));
+    await userEvent.click(within(placing()).getByRole('button', { name: 'Place here' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Schedule both at the same time?' })).getByRole('button', { name: 'Cancel' }));
     expect(await blocks(t, 't1')).toEqual([]);
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(within(placing()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
 
-    await userEvent.click(within(now()).getByRole('button', { name: 'Place here' }));
+    await userEvent.click(within(placing()).getByRole('button', { name: 'Place here' }));
     await screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
     await userEvent.keyboard('{Enter}');
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at('2026-11-03', 14), at('2026-11-03', 16)]]));
@@ -417,7 +424,7 @@ describe('Schedule on desktop', () => {
       },
     });
     fireEvent.keyDown(await screen.findByRole('group', { name: /^Collect the sources, Mon Nov 2, 2:30pm to 4:30pm/ }), { key: 'ArrowUp' });
-    const cur = now();
+    const cur = placing();
     expect(within(cur).getByText('Mon Nov 2, 2:15pm to 4:15pm (2h)')).toBeInTheDocument();
     expect(within(cur).getByText('That overlaps Write chapter one.')).toBeInTheDocument();
     await userEvent.click(within(cur).getByRole('button', { name: 'Place here' }));
@@ -460,7 +467,7 @@ describe('Schedule on desktop', () => {
       },
     });
     fireEvent.keyDown(await screen.findByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm/ }), { key: 'ArrowDown' });
-    expect(within(now()).getByText('Mon Nov 2, 2:15pm to 4:15pm (2h)')).toBeInTheDocument();
+    expect(within(placing()).getByText('Mon Nov 2, 2:15pm to 4:15pm (2h)')).toBeInTheDocument();
     await userEvent.click(rowButton(/^Write chapter one/));
     expect(rowButton(/^Write chapter one/)).toHaveAttribute('aria-current', 'step');
     const placed = screen.getByRole('group', { name: /^Paint the fence, Tue Nov 3, 3pm to 4:30pm/ });
@@ -471,7 +478,7 @@ describe('Schedule on desktop', () => {
     expect(await blocks(t, 't2')).toEqual([]);
     expect(screen.getByText('1 of 3 placed')).toBeInTheDocument();
     await userEvent.click(rowButton(/^Collect the sources/));
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(within(placing()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
   });
 
   it('a block moved by hand stays where it was put when its task, another task or a placed block is clicked', async () => {
@@ -485,7 +492,7 @@ describe('Schedule on desktop', () => {
     fireEvent.keyDown(screen.getByRole('group', { name: /^Collect the sources, Thu Nov 5, 7am/ }), { key: 'ArrowDown' });
     const moved = () => {
       expect(screen.getByRole('group', { name: /^Collect the sources, Thu Nov 5, 7:15am to 9:15am, .*Enter places it\.$/ })).toHaveClass('evdraft');
-      expect(within(now()).getByText('Thu Nov 5, 7:15am to 9:15am (2h)')).toBeInTheDocument();
+      expect(within(placing()).getByText('Thu Nov 5, 7:15am to 9:15am (2h)')).toBeInTheDocument();
     };
     moved();
     await userEvent.click(rowButton(/^Collect the sources/));
@@ -504,7 +511,7 @@ describe('Schedule on desktop', () => {
     moved();
 
     // Placed there, a click on its block or its row leaves it there.
-    await userEvent.click(within(now()).getByRole('button', { name: 'Place here' }));
+    await userEvent.click(within(placing()).getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at('2026-11-05', 7, 15), at('2026-11-05', 9, 15)]]));
     const block = screen.getByRole('group', { name: /^Collect the sources, Thu Nov 5, 7:15am to 9:15am, Project\./ });
     fireEvent.pointerDown(block, { clientX: 100, clientY: 100, button: 0 });
@@ -534,7 +541,7 @@ describe('Schedule on desktop', () => {
     // Chosen as the one to place, and focus is back on the row.
     expect(chapter).toHaveFocus();
     expect(chapter).toHaveAttribute('aria-current', 'step');
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(within(placing()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
 
     rowButton(/^Collect the sources/).focus();
     await userEvent.keyboard('{Enter}');
@@ -577,7 +584,7 @@ describe('Schedule on desktop', () => {
     expect(screen.queryByRole('group', { name: /^Write chapter one/ })).toBeNull();
     expect(within(screen.getByRole('list', { name: 'Tasks' })).queryByRole('button', { name: /^Write chapter one/ })).toBeNull();
     expect(screen.getByText('0 of 2 placed')).toBeInTheDocument();
-    expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
+    expect(placing('Collect the sources')).toBeInTheDocument();
   });
 
   it("counts what's left to place as Week's To schedule does: a block running into next week counts only its hour in this one", async () => {
@@ -589,22 +596,23 @@ describe('Schedule on desktop', () => {
     });
     await userEvent.click(within(await screen.findByRole('list', { name: 'Tasks' })).getByRole('button', { name: /^Write chapter one/ }));
     // 4h picked, less the hour this week: 3h, so a 2h block leaves 1h to place, as Week shows "3h of 4h left".
-    expect(within(now()).getByText('1h more of this task stays to place')).toBeInTheDocument();
+    expect(within(placing()).getByText('1h more of this task stays to place')).toBeInTheDocument();
   });
 
-  it('pins the task being placed at the top under Now; the list below keeps its order, and a clicked row keeps focus', async () => {
+  it('holds the task being placed in the bar over the week; the list keeps its order, and a clicked row keeps focus', async () => {
     await open();
     const tasks = await screen.findByRole('list', { name: 'Tasks' });
-    expect(now().compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.textContent);
-    expect(order()).toEqual(['Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect(placing('Collect the sources').closest('.planright')).toContainElement(screen.getByRole('region', { name: 'Week calendar' }));
+    expect(screen.queryByRole('region', { name: 'Now' })).toBeNull();
+    const order = () => [...tasks.querySelectorAll('.schedbtn')].map((b) => b.querySelector('.subline')!.textContent);
+    expect(order()).toEqual(['Collect the sources', 'Write chapter one', 'Paint the fence']);
     const fence = rowButton(/^Paint the fence/);
     await userEvent.click(fence);
     await closePopup();
-    expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(placing('Paint the fence')).toBeInTheDocument();
+    expect(within(placing()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
     // Nothing in the list moved, so the row clicked is still there, with focus.
-    expect(order()).toEqual(['1Collect the sources', '2Write chapter one', 'Paint the fence']);
+    expect(order()).toEqual(['Collect the sources', 'Write chapter one', 'Paint the fence']);
     expect(fence).toBeInTheDocument();
     expect(fence).toHaveFocus();
     expect(fence).toHaveAttribute('aria-current', 'step');
@@ -663,7 +671,7 @@ describe('Schedule on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Collect the sources from this week' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
     expect(await screen.findByText('Removed Collect the sources from this week.')).toBeInTheDocument();
-    expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toBeInTheDocument();
+    expect(placing('Write chapter one')).toBeInTheDocument();
     expect(screen.getByText('0 of 2 placed')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
@@ -1180,7 +1188,7 @@ describe.each(['desktop', 'phone'] as const)("Mark done on a placed task's card 
     // The app's toast sits under the phone's flow, so phone says it above the dock, as the step's other messages do.
     if (layout === 'phone') expect(said.closest('.pktoast')).not.toBeNull();
     expect(await screen.findByText(layout === 'phone' ? 'Collect the sources' : '0 of 2 placed', layout === 'phone' ? { selector: '.strong, .strong .taskname' } : {})).toBeInTheDocument();
-    if (layout === 'desktop') expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
+    if (layout === 'desktop') expect(placing('Collect the sources')).toBeInTheDocument();
 
     await userEvent.click(within((said.closest('.pktoast, .toast') as HTMLElement)!).getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'o1'))?.done_at).toBeFalsy());
@@ -1206,14 +1214,16 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     const t = await open();
     await ready();
     fireEvent.contextMenu(thursday(), { clientX: 20, clientY: y(16 * 60) });
-    const menu = await screen.findByRole('menu', { name: 'Thu Nov 5, 4pm' });
-    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Add task here' }));
+    // One thing to choose, so it's a button, not a menu of one.
+    const add = await screen.findByRole('button', { name: 'Add task here, Thu Nov 5, 4pm' });
     expect(screen.queryByRole('menu')).toBeNull();
+    await userEvent.click(add);
+    expect(add).not.toBeInTheDocument();
     expect(document.querySelector('.holddraft')).toHaveAttribute('data-tip', '4pm to 5pm');
     const item = await save(t, 'Thu Nov 5, 4pm to 5pm');
     expect(await blocks(t, item.id as string)).toEqual([[at('2026-11-05', 16), at('2026-11-05', 17)]]);
-    expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(placing('Collect the sources')).toBeInTheDocument();
+    expect(within(placing()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
   });
 
   it('Shift-F10 or the menu key on a day offers Add task here at its first free hour, and Esc puts focus back on the day', async () => {
@@ -1222,14 +1232,14 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     const day = screen.getByRole('group', { name: /^Thu Nov 5\./ });
     day.focus();
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
-    const menu = await screen.findByRole('menu', { name: 'Thu Nov 5' });
-    await waitFor(() => expect(within(menu).getByRole('menuitem', { name: 'Add task here' })).toHaveFocus());
+    const add = await screen.findByRole('button', { name: 'Add task here, Thu Nov 5' });
+    await waitFor(() => expect(add).toHaveFocus());
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(add).not.toBeInTheDocument();
     expect(day).toHaveFocus();
 
     fireEvent.keyDown(day, { key: 'ContextMenu' });
-    await userEvent.click(within(await screen.findByRole('menu', { name: 'Thu Nov 5' })).getByRole('menuitem', { name: 'Add task here' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add task here, Thu Nov 5' }));
     // The default hours open at 7am, and nothing is on Thursday yet.
     const item = await save(t, 'Thu Nov 5, 7am to 8am');
     expect(await blocks(t, item.id as string)).toEqual([[at('2026-11-05', 7), at('2026-11-05', 8)]]);
@@ -1239,7 +1249,7 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     await open();
     await ready();
     fireEvent.contextMenu(document.querySelector<HTMLElement>('.colbody[data-drop-date="2026-11-02"]')!, { clientX: 20, clientY: y(9 * 60) });
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Add task here/ })).toBeNull();
   });
 });
 

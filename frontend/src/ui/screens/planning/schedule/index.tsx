@@ -49,9 +49,11 @@ import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, slotRange } from '../../../components/weekgrid';
 import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
+import { PlaceBar } from '../../../components/weekgrid/PlaceBar';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
+import { placeOf } from '../../week/parts';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
@@ -124,7 +126,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const lenId = useId();
   const groupId = useId();
   const land = useFocusLanding();
-  const nowRef = useRef<HTMLHeadingElement>(null);
+  /** The name of what's being placed or changed, in the bar over the week or under Now. */
+  const nowRef = useRef<HTMLHeadingElement & HTMLDivElement>(null);
   const noneRef = useRef<HTMLHeadingElement>(null);
   const nowBox = useRef<HTMLElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
@@ -476,7 +479,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)}, ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    return { on, sub: on ? '' : sub, mark: on ? <Icon name="chevron-right" size={16} /> : r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
+    // The one being placed says what it's for: the bar over the week has its name and time.
+    return { on, sub: on ? r.context : sub, mark: on ? <Icon name="chevron-right" size={16} /> : r.toPlace <= 0 ? <Icon name="done" size={16} /> : isSkipped ? <Icon name="minus" size={16} /> : r.practice ? null : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -652,9 +656,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
             <div className="stack8">
               <div className="small quiet">{progress}</div>
-              {/* A copy of the current row, pinned at the top so its controls are in reach however long the list. The list
-                  below never reorders, so nothing moves under the pointer and a row clicked keeps focus. */}
-              {cur && (
+              {/* The placed block being changed, pinned at the top so its controls are in reach however long the list. The
+                  list below never reorders, so nothing moves under the pointer and a row clicked keeps focus. What's being
+                  placed is in the bar over the week instead. */}
+              {cur && editB && (
                 <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
                   <h3 id={`${groupId}now`} className="schedgh">
                     Now
@@ -667,7 +672,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     {b && <div className="strong">{when}</div>}
                     {said}
                     {buttons('sm')}
-                    <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                   </div>
                 </section>
               )}
@@ -737,34 +741,61 @@ export function ScheduleStep(props: ScheduleStepProps) {
               </div>
             )}
           </div>
-          <div className="planright card">
-            <HoldWeekGrid
-              ctx={ctx}
-              blocks={gridBlocks}
-              // The context's earliest time is now, read on each of the screen's ticks.
-              now={ctx.earliest}
-              ghosts={ghosts}
-              editing
-              lockPast
-              // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
-              holdOff={!!b}
-              newTaskMenu
-              onChange={(id, slot) => {
-                const x = blockOf(id);
-                if (id === 'draft') setDraft(slot);
-                else if (x) return changeBlock(x, slot);
-              }}
-              onRemove={(id) => {
-                const x = blockOf(id);
-                if (x) void remove(x);
-              }}
-              onOpen={(id) => {
-                const x = blockOf(id);
-                if (id === 'draft') void place();
-                else if (x) selectBlock(x);
-              }}
-            />
-          </div>
+          <UnderPinned>
+            {cur && !editB && (
+              <PlaceBar
+                key={cur.id}
+                name={cur.title}
+                title={name}
+                titleRef={nowRef}
+                meta={
+                  <>
+                    <span>{placeOf(data.records, cur.task?.id, curKind)}</span>
+                    {b && (
+                      <>
+                        {' '}
+                        · <span>{when}</span>
+                      </>
+                    )}
+                  </>
+                }
+                verb="Place here"
+                blocked={!draftSlot}
+                onPlace={() => void place()}
+                cancel={skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip }}
+              >
+                {said}
+              </PlaceBar>
+            )}
+            <div className="card schedgrid">
+              <HoldWeekGrid
+                ctx={ctx}
+                blocks={gridBlocks}
+                // The context's earliest time is now, read on each of the screen's ticks.
+                now={ctx.earliest}
+                ghosts={ghosts}
+                editing
+                lockPast
+                // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
+                holdOff={!!b}
+                newTaskMenu
+                onChange={(id, slot) => {
+                  const x = blockOf(id);
+                  if (id === 'draft') setDraft(slot);
+                  else if (x) return changeBlock(x, slot);
+                }}
+                onRemove={(id) => {
+                  const x = blockOf(id);
+                  if (x) void remove(x);
+                }}
+                onOpen={(id) => {
+                  const x = blockOf(id);
+                  if (id === 'draft') void place();
+                  else if (x) selectBlock(x);
+                }}
+              />
+            </div>
+          </UnderPinned>
         </div>
       </>
     );
@@ -1022,6 +1053,29 @@ export function ScheduleStep(props: ScheduleStepProps) {
       )}
       {phone && split && <SplitAsk ask={split} sheet onDone={() => setSplit(null)} />}
     </>
+  );
+}
+
+/** The week beside the list on desktop: what sticks over it, the placing bar and the days' headings, stays under the pinned Does it fit bar. */
+function UnderPinned(props: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pane = ref.current?.closest<HTMLElement>('.flowpane');
+    const pin = pane?.querySelector<HTMLElement>('.planpin');
+    if (!pane || !pin) return;
+    const measure = () => pane.style.setProperty('--pin-top', `${pin.offsetHeight - parseFloat(getComputedStyle(pane).paddingTop || '0')}px`);
+    measure();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    sized?.observe(pin);
+    return () => {
+      sized?.disconnect();
+      pane.style.removeProperty('--pin-top');
+    };
+  }, []);
+  return (
+    <div ref={ref} className="planright stack16">
+      {props.children}
+    </div>
   );
 }
 

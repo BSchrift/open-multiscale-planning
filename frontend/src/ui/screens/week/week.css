@@ -167,12 +167,6 @@
 [data-layout] .kinddot.k-oneoff { background: var(--oneoff); }
 [data-layout='desktop'] .wktools { flex: none; margin-left: auto; gap: var(--space-2); }
 [data-layout] .wkkey { position: relative; }
-/* week-02 A: the placing bar sticks to the top of the pane, opaque, a hairline only while stuck. */
-[data-layout='desktop'] .wkplacebar { position: sticky; top: calc(-1 * var(--space-6)); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-card); background: var(--card); box-shadow: var(--shadow-1); }
-[data-layout='desktop'] .wkplacebar.stuck { border-color: var(--hairline); border-top-color: transparent; border-radius: 0 0 var(--radius-card) var(--radius-card); box-shadow: none; }
-[data-layout] .wkplacewords { flex: 1 1 260px; min-width: 0; }
-[data-layout] .wkplacebtns { flex: none; }
-[data-layout='desktop'] .pane:has(.wkplacebar) { scroll-padding-top: calc(var(--placebar-h, 0px) + var(--space-2)); }
 /* The corner card or its pill takes its height off the foot of the scroll, so a focused block never sits under it. */
 [data-layout='desktop'] .pane:has(.week) { scroll-padding-bottom: calc(var(--prompt, 0px) + var(--space-6)); }
 /* To schedule takes one row: what changed since planning, its count, its cards scrolling sideways, then Schedule. */

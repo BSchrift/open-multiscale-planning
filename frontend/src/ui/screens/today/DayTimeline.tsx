@@ -38,7 +38,7 @@ import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine } from '../../components/NowLine';
-import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
+import { BLOCK_MIN_PX, columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
 import { edgeScroll, swallowClick } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -49,6 +49,7 @@ import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { freeOrBusy } from '../../../core/dayWords';
 import { rangesOn } from '../../../core/dayList';
 import { RangeRail } from '../../components/day/RangeRail';
 import { useDayTick } from '../../components/day/useDayTick';
@@ -66,6 +67,8 @@ export const PHONE_ZOOM = 72;
 const HOUR_PX = 30;
 /** An hour's height at each of the zoom buttons' steps: 30, 48, 72 and 96px. */
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
+/** Desktop opens at 48px an hour, a label every hour and a half-hour block a target's height, until a zoom is chosen. */
+const OPEN_ZOOM = ZOOM[1]!;
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
  * changes it, where today opens, and Start something.
@@ -108,6 +111,8 @@ const DAY_TO = 22 * 60;
 const RAISE_PX = 6;
 /** A block in its lane shorter than this has no room for a button on its line, so the button is a chip. */
 const MINI_PX = 32;
+/** The height kept for the words beside the now line's dot. */
+const NOW_SLOT_PX = 20;
 /** A time range's row at the top of its rail: a check circle's height. */
 const RAIL_ROW_PX = 28;
 
@@ -140,7 +145,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const phone = layout === 'phone';
   const pd = phone ? props.phoneDay : undefined;
   const [stickyView, setView] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
-  const [localPh, setLocalPh] = useState(ZOOM[0]!);
+  // Kept on this device, so Today opens at the zoom last chosen. Its own key: the phone's pinch keeps 'today.zoom' as a
+  // share of its own hour.
+  const [localPh, setLocalPh] = useStickyState('today.desktopZoom', OPEN_ZOOM);
   const view = pd?.view ?? stickyView;
   const ph = pd?.ph ?? localPh;
   const setPh = pd?.setPh ?? setLocalPh;
@@ -246,7 +253,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     };
   });
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
-  const lanes = overlapGroups(blockItems.map((i) => ({ id: i.id, title: i.title, kind: i.kind!, start: minutesOf(i.block!.start, 0), end: minutesOf(i.block!.end, 1440) })));
+  // Each is laid out as far as it's drawn, at least a target tall, so short ones that would then meet go side by side.
+  const drawnMin = ((BLOCK_MIN_PX + 1) * 60) / ph;
+  const lanes = overlapGroups(
+    blockItems.map((i) => ({ id: i.id, title: i.title, kind: i.kind!, start: minutesOf(i.block!.start, 0), end: minutesOf(i.block!.end, 1440) })),
+    (i) => Math.max(i.end, i.start + drawnMin),
+  );
   const laneOf = new Map(lanes.flatMap((group) => group.items.map((c) => [c.item.id, { col: c.col, with: c.with, group }] as const)));
   // By start, an event before a block, and blocks at the same time by column: the order they're read in.
   const items: Item[] = [
@@ -521,6 +533,18 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     wasInLane.current = raisedInLane;
   }, [shownRaised, raisedInLane]);
 
+  // What the time from now holds, said on the now line with nothing under way: busy until an event on now ends, else
+  // free until the next block or event. The words keep a slot beside the line's dot, which events at now start clear of.
+  // Only the line's name says them where a block or a time range's row is about to start there, or free time drawn from
+  // now says them already.
+  const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
+  const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
+  const slotMin = (NOW_SLOT_PX * 60) / ph / 2;
+  const inSlot = (i: { from: number; to: number }) => i.from < nowMin + slotMin && nowMin - slotMin < i.to;
+  const nowShown =
+    !!nowWords && !gaps.some((g) => g.now) && !blockItems.some((i) => inSlot({ from: i.from, to: Math.max(i.to, i.from + drawnMin) })) && !rails.some((r) => inSlot({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }));
+  // As wide as the words can be, in the caption's size they're drawn in.
+  const nowSlot = nowShown ? `calc(var(--fs-caption) * ${(nowWords.length * 0.55).toFixed(1)} + var(--space-4))` : undefined;
   const calendar = (
     <div
       className="daywrap"
@@ -561,12 +585,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
-        {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
-          <span className="nowfree" style={{ top: y(nowMin) }}>
-            {`Free until ${formatTime(nextUp.start, zone)}`}
-          </span>
-        )}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={nowShown} />}
         {gaps.map((g) =>
           g.now ? (
             <div key={g.start} className="tdgap now blk k-info" style={{ top: y(g.start), height: y(g.end) - y(g.start) - 1 }}>
@@ -616,8 +635,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {items.map((i) => {
           const top = i.from;
-          const height = Math.max(13, y(i.to) - y(top) - 1);
-          const compact = height < 24 ? ' compact' : '';
+          const own = y(i.to) - y(top) - 1;
+          const height = Math.max(BLOCK_MIN_PX, own);
+          // Read from its own times, not the floor: one line, and too short for an edge to drag.
+          const compact = own < 24 ? ' compact' : '';
           const apart = overlaps(i);
           const lane = laneOf.get(i.id);
           const shape = lane && shapes.get(lane.group);
@@ -637,12 +658,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const side =
             lane && shape
               ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
-              : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' };
+              : { left: apart && !i.block ? '62%' : nowSlot && !i.block && inSlot(i) ? nowSlot : '4px', right: apart && i.block ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} data-tip={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} data-tip={`${i.title}, ${i.time}`} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -663,7 +684,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
+              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}${pd && view === 'calendar' && pd.selected === i.id && drag?.id !== i.id ? ' underraised' : ''}`}
               {...(slider
                 ? {
                     role: 'slider',
@@ -678,7 +699,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 : { type: 'button' as const })}
               {...opens}
               data-block={i.block.id}
-              title={i.time}
+              {...(phone ? {} : { 'data-tip': `${i.title}, ${i.time}${i.note ? `. ${i.note}` : ''}` })}
               style={style}
               aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
               aria-describedby={helpOf(move, resize, !!compact)}
@@ -966,9 +987,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         <div className="between tlhead">
           <h3>Timeline</h3>
           <div className="row">
-            {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
-            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
             <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+            {/* At the head's end, apart from the view's track and out of the calendar, so they never cover a block. */}
+            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
           </div>
         </div>
       )}

@@ -48,7 +48,7 @@
   justify-self: start;
 }
 
-:root[data-text='large'] [data-layout] :is(.weektop, .pph, .dlband.pinned, .taxis, .pkaxis, .planpin, .planleft, .pickside, .cright, .wkshiftcol, .dlcol, .schednow) {
+:root[data-text='large'] [data-layout] :is(.weektop, .pph, .dlband.pinned, .taxis, .pkaxis, .planpin, .planleft, .pickside, .cright, .wkshiftcol, .dlcol, .schednow, .placebar, .gridbox .colhead, .gridcorner) {
   position: static;
 }
 

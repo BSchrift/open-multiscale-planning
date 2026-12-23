@@ -379,7 +379,8 @@ test("desktop: what waits above the week shares rows across days, so the strip i
   expect(cleaning[0]).toBeGreaterThan(piano[0]!);
   // Three rows, for Thursday's three, rather than one for each of the 14 items.
   const heights = await lane.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-  expect(Math.max(...heights)).toBe(3 * 28 + 4);
+  // Three rows of 40px, each with room for a name on two lines.
+  expect(Math.max(...heights)).toBe(3 * 40 + 4);
   await page.screenshot({ path: info.outputPath('week-lane-rows.png') });
   expect(errors).toEqual([]);
 });

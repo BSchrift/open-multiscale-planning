@@ -272,9 +272,25 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Information only | No fill, a dashed line-coloured outline. |
 | Free time, in the phone's list | Information only's dashed outline, with a plus at the end: a tap adds a task in that time. |
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
-| Selected, on the phone's Today | Its state's look, raised out of its lane as a card: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
+| Selected, on the phone's Today | Its state's look, raised out of its lane as a card, which carries the kind's edge while the block in the lane hides: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
+
+**On every calendar:**
+
+- No block is drawn under 24px (`BLOCK_MIN_PX`). One whose box then meets the next goes beside it, as two at the same time do.
+- Desktop Today opens at 48px an hour. Week rests at 32px and edits at 40px, as the Schedule step does. Today and Week keep
+  the zoom chosen on the device: its buttons are at the end of the Timeline head, and in the corner of Week's hour gutter.
+- A block and an event have a tooltip with the whole name, the time and what's off about it. A chip over Week's days takes
+  two lines before it's cut.
+- A day on Week is at least 110px wide. With less room the grid scrolls sideways, and its hours and headings stay in view.
+- With nothing under way, words beside the now line's dot say Busy until 1:30pm, or Free until 3pm. They have a slot of
+  their own, which events at now start clear of.
+- `PlaceBar` holds the one thing being placed or moved: its name, its project or One off with the time, Place here or Move
+  here as the only fill, and Cancel (Skip for now in the Schedule step). It sticks to the top of the calendar on desktop and
+  is docked at the foot on phone.
+- A right-click, Shift-F10 or the menu key on a block opens its quick menu. On the Schedule step's empty time it shows one
+  button, Add task here.
 
 ## Icons
 

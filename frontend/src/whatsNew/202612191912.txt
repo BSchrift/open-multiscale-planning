@@ -1,1 +1,1 @@
-On Week, the placing bar stays at the top, and the corner card shrinks to one line meanwhile.
+Placing or moving a block shows its name, its time and Place here in one bar on every calendar.

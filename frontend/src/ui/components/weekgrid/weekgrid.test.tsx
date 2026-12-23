@@ -408,6 +408,9 @@ describe('the week grid', () => {
     expect(chip).toHaveAttribute('aria-expanded', 'false');
     // Across the grid's two 4px gaps between the three days.
     expect(chip.style.width).toBe('calc(300% + 8px)');
+    // Each row has room for a name on two lines.
+    expect(chip).toHaveStyle({ top: '2px', height: '36px' });
+    expect(chip.closest('.collane')).toHaveStyle({ height: '44px' });
     await userEvent.click(chip);
     expect(toggle).toHaveBeenCalled();
   });
@@ -426,16 +429,12 @@ describe('the week grid', () => {
       expect(first).toHaveAccessibleName(/Practice\.$/);
     });
 
-    it("shows a block's full name in a tooltip on hover and keyboard focus, never in a title attribute", async () => {
+    it("gives a block and an event a tooltip of its full name, its time and what's off about it, never a title attribute", () => {
       draw();
       const piano = screen.getByRole('button', { name: /^Piano practice/ });
       expect(piano).not.toHaveAttribute('title');
-      // jsdom draws nothing: the name is made to run past its box.
-      Object.defineProperty(piano.querySelector('.blktitle')!, 'scrollWidth', { value: 200 });
-      await userEvent.hover(piano);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Piano practice');
-      await userEvent.keyboard('{Escape}');
-      expect(screen.queryByRole('tooltip')).toBeNull();
+      expect(piano.dataset.tip).toMatch(/^Piano practice, \d.* to \d/);
+      expect(screen.getByText('Quiz night').closest<HTMLElement>('.ev')!.dataset.tip).toMatch(/^Quiz night, \d.* to \d/);
     });
 
     it('scrolls sideways inside a named region that takes focus, keeping the hour gutter in view', () => {
@@ -448,11 +447,10 @@ describe('the week grid', () => {
     it('heads each day gone by with the one Done line, its count, which opens Done on that day; nothing at 0', async () => {
       const open = vi.fn();
       draw({ done: { finished: { '2026-11-02': 3, '2026-11-03': 0 }, open } });
-      // Named by what it shows (WCAG 2.5.3).
-      const mon = screen.getByRole('button', { name: 'Mon Nov 2 3 done' });
+      const mon = screen.getByRole('button', { name: 'Done on Mon Nov 2: 3 done' });
       await userEvent.click(mon);
       expect(open).toHaveBeenCalledWith('2026-11-02');
-      expect(screen.queryByRole('button', { name: /^Tue Nov 3/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Done on Tue Nov 3/ })).toBeNull();
       expect(screen.queryByText(/Nothing done/)).toBeNull();
     });
   });

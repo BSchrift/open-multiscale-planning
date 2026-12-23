@@ -61,7 +61,7 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
-  await expect(oneOffRow(page, 'Return the drill').locator('.itemmeta')).toContainText('Done today');
+  await expect(oneOffRow(page, 'Return the drill').locator('.dlmeta')).toContainText('Done today');
   const plants = pane(page, 'One offs').getByRole('checkbox', { name: 'Feed the fish done' });
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Done today, next Mon Nov 16')).toBeVisible();
@@ -72,7 +72,7 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   const finished = pane(page, 'One offs').getByRole('region', { name: 'Done tasks' });
   await expect(pane(page, 'One offs').getByRole('button', { name: 'Done tasks, 1' })).toBeVisible();
   await expect(finished.getByRole('heading', { name: 'November' })).toBeVisible();
-  await expect(finished.locator('.itemmeta')).toContainText('Done today');
+  await expect(finished.locator('.dlmeta')).toContainText('Done today');
 
   await page.clock.fastForward('24:00:00');
   // Only its entry under Done tasks is left.

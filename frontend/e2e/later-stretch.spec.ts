@@ -47,9 +47,9 @@ test('the Goals step counts Later one offs on a block, whose sheet offers Keep, 
   await block.click();
   const sheet = page.getByRole('dialog', { name: 'One offs, Later' });
   const untouched = sheet.getByRole('group', { name: 'Untouched since Apr 2' });
-  const undated = sheet.getByRole('group', { name: 'No date' });
+  const undated = sheet.getByRole('group', { name: 'No day' });
   await expect(untouched.getByText('Learn to juggle')).toBeVisible();
-  await expect(undated.getByText('No date, 1h 30m')).toBeVisible();
+  await expect(undated.getByText('No day, 1h 30m')).toBeVisible();
   // It comes back on its day, so it isn't asked about.
   await expect(sheet.getByText('Fix the fence')).toHaveCount(0);
   if (phone) {

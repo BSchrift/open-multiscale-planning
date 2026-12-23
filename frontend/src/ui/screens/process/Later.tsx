@@ -1,7 +1,7 @@
 // Later from Process (core/later.ts): the item goes to One offs set to Later, back on the day chosen or with no date. On
 // desktop, L or Later swaps the picker for the choices, numbered for their keys, as B does for a goal's backlog; the
-// first, No date, has focus, so Enter takes it, and Back or Esc puts the picker back. On phone they're a sheet whose rows
-// each add the item. Until a date asks for the day it comes back.
+// first, No day, has focus, so Enter takes it, and Back or Esc puts the picker back. On phone they're a sheet whose rows
+// each add the item. Until a day asks for the day it comes back.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -34,7 +34,7 @@ function choicesOf(settings: CadenceSettings, today: LocalDate): Choice[] {
           },
         ]
       : []),
-    { until: 'date', title: 'Until a date…' },
+    { until: 'date', title: 'Until a day…' },
   ];
 }
 
@@ -49,7 +49,7 @@ interface Props {
   onLater(until: LocalDate | null): void;
 }
 
-/** Until a date: the day it comes back, from tomorrow on, then Add to Later. */
+/** Until a day: the day it comes back, from tomorrow on, then Add to Later. */
 function UntilDate(props: { today: LocalDate; onLater(until: LocalDate): void }) {
   const id = useId();
   const [day, setDay] = useState('');

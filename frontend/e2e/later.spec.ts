@@ -46,12 +46,12 @@ test('Later until a date from the popup folds a one off away, and on that day it
   await popup.getByRole('button', { name: 'Later' }).click();
   if (phone) {
     const sheet = page.getByRole('dialog', { name: 'Later' });
-    await expectTapTarget(sheet.getByRole('button', { name: 'Until a date…' }));
-    await sheet.getByRole('button', { name: 'Until a date…' }).click();
+    await expectTapTarget(sheet.getByRole('button', { name: 'Until a day…' }));
+    await sheet.getByRole('button', { name: 'Until a day…' }).click();
   } else {
-    await page.getByRole('menu', { name: 'Later' }).getByRole('menuitem', { name: 'Until a date…' }).click();
+    await page.getByRole('menu', { name: 'Later' }).getByRole('menuitem', { name: 'Until a day…' }).click();
   }
-  const form = popup.getByRole('group', { name: 'Later until a date, Tidy the shed' });
+  const form = popup.getByRole('group', { name: 'Later until a day, Tidy the shed' });
   await form.getByLabel('Until').fill('2026-11-05');
   await form.getByRole('button', { name: 'Later' }).click();
   await expect(page.locator('.toast')).toContainText('Moved Tidy the shed to Later.');

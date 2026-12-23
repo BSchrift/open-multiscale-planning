@@ -292,7 +292,7 @@ export default function SearchScreen(props: ScreenProps) {
               {none && <p className="srnone">{`No matches for “${typed.trim()}”.`}</p>}
             </div>
           )}
-          <div className="capfoot">
+          <div className="capfoot" data-dock>
             <span className="srstatus" aria-hidden="true">
               {!empty && choices.length > 0 ? status : ''}
             </span>

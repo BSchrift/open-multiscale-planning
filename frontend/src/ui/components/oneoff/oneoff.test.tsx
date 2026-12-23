@@ -363,6 +363,8 @@ describe('OneOffDateForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("This day isn't set yet.");
     expect(screen.getByRole('button', { name: 'Update day' })).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
+    // Its foot is the add form's: Cancel, then what saves. Clear day is above them, by Add end day.
+    expect([...document.querySelectorAll('.oodate .btnrow > button')].map((b) => b.textContent)).toEqual(['Cancel', 'Update day']);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(commit).not.toHaveBeenCalled();

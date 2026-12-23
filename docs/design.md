@@ -33,7 +33,7 @@ never by how it looks, and never add a colour for one screen.
 | `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
 | `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
 | `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
-| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, outlined buttons, the slider's track. |
+| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
 | `--accent-text` | `#1f5f8b` | `#72b3e3` | Links, quiet buttons and selected labels. |
@@ -332,6 +332,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`DoneCheck`**: the clear check, a ring and a tick at `--mark`, larger than the icon sizes. Green on the Inbox clear
   card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, which the
   card lands on and fades onto. Hidden from screen readers; the words beside it say it.
+- **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
+  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
+  once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on
+  `--radius-block`, 20px and growing with the text to the circle's 28px, filled the same way, with its label or its row as the target:
+  `<Checkbox checked={on} onChange={...} />`. The system's own square is neither, and never shows, except with forced
+  colours, where the system draws both. A tick that's off for good, as a dropped task's is, is faint.
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
@@ -443,6 +449,21 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
+- **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
+  offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
+  edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
+  known), then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
+  then `has details` with the notes mark and `done` once ticked; the meta beside it is read on its own, its times in full
+  words where it's `Said`. A long
+  name wraps in its own column and the circle, the meta and the end stay on its first line; meta that would take more than
+  two fifths of the row goes under the name. `children` go under those, such as the editor a one off's day opens, and `end` ends the
+  row. **`SelectRow`** is the same row while selecting, with a `Checkbox` in the circle's place and the whole row its
+  label, tinted when picked.
+  - The handle that reorders, a goal's own tasks' `end`, is the `drag` icon in `--ink-3` with no box, 44pt to press on
+    phone. Moving it lifts the row, whose copy follows the pointer. A press on it opens Move up and Move down, which a
+    right-click on the row has too, and the arrow keys move the row.
+  - The list's head is the card's first line: its count and hours on the left, Select at its end. Add task is its last
+    line, on phone with the plus under the circles and its words under the names, with the Done fold at that line's end.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** (Toasts) were built before the
   folder and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
@@ -555,8 +576,8 @@ bar, a sheet, a flow or a block's question is up.
 
 - **Do** take every colour, size, space, radius, shadow, layer and duration from a token. **Don't** type a raw value
   outside `tokens.css`.
-- **Do** use the shared components for buttons, icons and blocks. **Don't** build a button from the `btn` class or
-  draw an icon with a character.
+- **Do** use the shared components for buttons, icons, ticks and blocks. **Don't** build a button from the `btn` class,
+  draw an icon with a character, or show the system's checkbox.
 - **Do** give each view one filled button. **Don't** fill a second one to make it stand out; make it secondary.
 - **Do** keep a control there at rest. **Don't** hide one until the pointer finds it.
 - **Do** let long words break where they must (`overflow-wrap: break-word` with `min-width: 0`). **Don't** break them
@@ -579,6 +600,7 @@ bar, a sheet, a flow or a block's question is up.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`;
   no text glyph used as an icon; no button built by hand from the `btn` or `link` class outside `components/ds`; no
+  plain `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no
   `overflow-wrap: anywhere` outside addresses and descriptions, and no `hyphens: auto`; no sticky or fixed surface on a
   see-through background, other than the scrims and the cleared Inbox's veil; no control hidden until hovered; no
   layer's slide that ignores `--motion-distance`; nothing that moves or grows outside `prefers-reduced-motion:

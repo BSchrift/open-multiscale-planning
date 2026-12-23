@@ -82,7 +82,6 @@ export function OneOffRow(props: {
       {day}
       {(props.line || words.rest.shown) && <span aria-hidden="true">, </span>}
       {props.line ?? (words.rest.shown && <Said {...words.rest} />)}
-      {words.overdue && <Pill tone="red">Overdue</Pill>}
     </>
   ) : (
     (props.line ?? <Said shown={words.shown} said={words.said} />)
@@ -90,9 +89,16 @@ export function OneOffRow(props: {
   return (
     <TaskRow
       title={row.task.title}
+      kind="one_off"
+      data-task={row.task.id}
       checked={row.checked}
       line={line}
-      pills={props.pills}
+      pills={
+        <>
+          {day && words.overdue && <Pill>Overdue</Pill>}
+          {props.pills}
+        </>
+      }
       details={!!row.task.notes}
       onOpen={() => openTask(row.task.id)}
       onToggle={(_, box) => props.onToggle(row, box)}

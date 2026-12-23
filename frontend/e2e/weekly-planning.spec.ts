@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { expectTapTarget, openSeeded, planPrompt, readRecord, seed, startPlanningThenUndo } from './seed';
@@ -88,9 +88,11 @@ test('the Inbox step processes into the plan for the week being planned, then mo
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeVisible();
-  // The week planned and the one after, on the pill line every week choice uses, by their dates.
-  const toggle = card.getByRole('button', { name: 'Add to Nov 2 to 8', exact: true });
-  await expect(card.getByRole('button', { name: 'Add to Nov 9 to 15', exact: true })).toBeVisible();
+  // The week planned and the one after, on the pill line every week choice uses: This week and Next week, each saying
+  // its dates.
+  const toggle = card.getByRole('button', { name: 'Add to this week, Nov 2 to 8', exact: true });
+  await expect(toggle).toHaveText('This week');
+  await expect(card.getByRole('button', { name: 'Add to next week, Nov 9 to 15', exact: true })).toHaveText('Next week');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -159,7 +161,7 @@ test("desktop: Yes on Schedule's practice question keeps the new time on that da
   expect(errors).toEqual([]);
 });
 
-test('Review names each aim not reached, the weekly one offs aim among them, then says Ready to finish, and Undo takes the finish back', async ({ page }, info) => {
+test('Review says whether each aim is reached, the weekly one offs aim among them, and Undo takes the finish back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [
     // Write the report's 2h is placed on Tuesday, 9 to 11am in Chicago, so its aim is reached.
@@ -167,15 +169,13 @@ test('Review names each aim not reached, the weekly one offs aim among them, the
     { type: 'settings', id: 'settings', fields: { one_offs_weekly_aim: 60 } },
   ]);
   await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
-  await expect(page.getByRole('heading', { name: '1 aim not reached' })).toBeVisible();
-  await expect(page.getByText('One offs: 0m of 1h aim')).toBeVisible();
-  await expect(page.getByText('You can still finish short of an aim.')).toHaveCount(0);
-  await expect(page.getByText(/^Write the report:/)).toHaveCount(0);
+  const aims = page.getByRole('region', { name: 'Aims' }).getByRole('listitem');
+  await expect(aims.filter({ hasText: 'Write the report' })).toContainText('2h of 2hReached');
+  await expect(aims.filter({ hasText: 'One offs' })).toContainText('0m of 1hNot reached');
 
   // The aim taken off in Settings, on this device or another, Review follows.
   await seed(page, [{ type: 'settings', id: 'settings', fields: { one_offs_weekly_aim: null } }]);
-  await expect(page.getByRole('heading', { name: 'Ready to finish' })).toBeVisible();
-  await expect(page.getByText('All weekly aims are reached.')).toBeVisible();
+  await expect(aims.filter({ hasText: 'One offs' })).toHaveCount(0);
   await (phone ? page.locator('.flowbot').getByRole('button', { name: 'Finish plan' }) : page.getByRole('button', { name: 'Finish plan' })).click();
   await expect(steps(page)).toHaveCount(0);
   const toast = page.locator('.toast');

@@ -60,6 +60,9 @@ const MENU_GAP = 8;
  */
 export const LeavePopup = createContext<(() => boolean) | null>(null);
 
+/** Whether the popup around the section has a filled Save, so the section's own buttons are outlined beside it. */
+export const PopupSaves = createContext(false);
+
 export function BlockSection(props: {
   block: BlockRow;
   /** Where the calendar it opened from can move it: the week's time, for the next free time, and Choose a time…. */
@@ -72,6 +75,8 @@ export function BlockSection(props: {
   const actions = useBlockCommands();
   const nav = useNav();
   const leave = useContext(LeavePopup);
+  // One filled button per view (docs/design.md, principle 2): beside the popup's Save, Start and Done are outlined.
+  const loud = useContext(PopupSaves) ? 'secondary' : 'primary';
   // A control that answers or starts goes once it's pressed, so focus lands on the section rather than the page.
   const land = useFocusLanding();
   const ref = useRef<HTMLElement>(null);
@@ -159,7 +164,7 @@ export function BlockSection(props: {
               {CHOICES.map((c) => (
                 <Button
                   key={c}
-                  variant={c === 'done' ? 'primary' : 'secondary'} size="compact"
+                  variant={c === 'done' ? loud : 'secondary'} size="compact"
                   type="button"
                   disabled={actions.pending}
                   onClick={() => (c === 'partly' ? setLeft(practice ? halfOfPractice(block) : task ? partlyLeft(task, block) : workMinutes(block)) : answer(c))}
@@ -172,7 +177,7 @@ export function BlockSection(props: {
           ) : (
             <div className="row blocksecacts">
               <Stepper block={block} value={left} onChange={setLeft} />
-              <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
+              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
                 {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
               </Button>
               <Button size="compact" type="button" onClick={() => setLeft(null)}>
@@ -185,12 +190,12 @@ export function BlockSection(props: {
       {(doable || startable || (underWay && block.started_at) || moves.length > 0 || props.onRemove) && (
         <div className="row blocksecacts">
           {planning && (startable || (underWay && block.started_at)) ? (
-            <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={() => void openPlanning()}>
+            <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => void openPlanning()}>
               {block.started_at ? 'Keep going' : 'Start planning'}
             </Button>
           ) : (
             startable && (
-              <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={start}>
+              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={start}>
                 {early ? 'Start now' : 'Start'}
               </Button>
             )

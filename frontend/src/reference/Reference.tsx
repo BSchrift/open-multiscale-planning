@@ -12,14 +12,27 @@ import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { TimeFields } from '../ui/components/TimeFields';
+import type { TimeChoice } from '../ui/components/TimeFields';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
   'danger', 'warn', 'ok', 'ink-action', 'hairline', 'wash', 'pressed', 'danger-tint', 'warn-tint', 'ok-tint', 'placing-tint'];
 const STYLES = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
+const MOTION = ['dur-fast', 'dur-medium', 'dur-slow', 'ease', 'motion-distance'];
 const KINDS: BlockLook[] = ['project', 'practice', 'oneoff', 'planning', 'inbox', 'event', 'info'];
 const STATES: BlockState[] = ['planned', 'now', 'done', 'partly', 'notdone', 'goneby', 'placing', 'drop', 'suggested'];
 const RESULT = { done: 'done', partly: 'partly', notdone: 'not' } as const;
+
+/** The motion tokens as the stylesheet sets them: three durations, the one curve, and what every slide multiplies by. */
+function Motion() {
+  const root = getComputedStyle(document.documentElement);
+  return MOTION.map((name) => (
+    <div key={name}>
+      {name}: {root.getPropertyValue(`--${name}`).trim()}
+    </div>
+  ));
+}
 
 function Part(props: { title: string; children: ReactNode }) {
   return (
@@ -122,6 +135,32 @@ function Tags(props: { phone: boolean }) {
   );
 }
 
+/** A task's day and time as Capture, the task popup and One offs' add form show it: Day, then Time as a set time, and a range. */
+function DayAndTime() {
+  const [kind, setKind] = useState<TimeChoice>('at');
+  const none = { onChange: () => {} };
+  return (
+    <Part title="A task's day and time">
+      <div className="stack8 whenfield">
+        <label className="small quiet" htmlFor="refday">
+          Day
+        </label>
+        <div className="whenline">
+          <input id="refday" className="field" type="date" value="2026-12-17" {...none} />
+          <Button variant="icon" icon="close" label="Clear day" />
+        </div>
+        <div className="whenadd">
+          <Button variant="quiet" size="compact" icon="plus">
+            Add end date
+          </Button>
+        </div>
+      </div>
+      <TimeFields kind={kind} onKind={setKind} fields={{ start: { value: '18:00', ...none }, from: { value: '09:00', ...none }, to: { value: '17:00', ...none } }} end="18:30" onEnd={() => {}} onClear={() => {}} />
+      <TimeFields kind="between" fields={{ start: none, from: { value: '09:00', ...none }, to: { value: '17:00', ...none } }} end="" onEnd={() => {}} onClear={() => {}} />
+    </Part>
+  );
+}
+
 function Block(props: { kind: BlockLook; state: BlockState; short?: boolean }) {
   const { kind, state, short } = props;
   const result = RESULT[state as keyof typeof RESULT] ?? null;
@@ -160,6 +199,10 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
             {s}: Revise chapter three
           </div>
         ))}
+      </Part>
+
+      <Part title="Motion">
+        <Motion />
       </Part>
 
       <Part title="Buttons">
@@ -237,6 +280,8 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Pill tone="grey">Paused</Pill>
         </div>
       </Part>
+
+      <DayAndTime />
 
       <Tags phone={props.layout === 'phone'} />
 

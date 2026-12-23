@@ -16,6 +16,8 @@ import type { InboxRow } from '../../../core/queries';
 import { getSettings, listRecords } from '../../../core/records';
 import { isOpenTask } from '../../../core/tasks';
 import type { AwayPeriod, Objective, Practice, Settings, Task } from '../../../core/types';
+import { practiceWeekTime } from '../goals/data';
+import { loadWeek } from '../week/data';
 
 export interface PlanData {
   settings: Settings;
@@ -43,7 +45,8 @@ export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<Pl
     listRecords(sql, 'objective'),
     listRecords(sql, 'project'),
     listRecords(sql, 'milestone'),
-    projectTasks(sql),
+    // Read for Later, as One offs are, so a backlog task picked or dated since its mark reads as live (core/later.ts).
+    projectTasks(sql, { this_week: thisWeek(clock), now: nowInstant(clock) }),
     oneOffTasks(sql, { since: dayRange(today(clock), clock.zone()).from_utc, this_week: thisWeek(clock), now: nowInstant(clock) }),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
@@ -66,6 +69,14 @@ export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<Pl
     known: tags.map((t) => t.tag),
   };
 }
+
+/** This week as Plan shows it: Week's records for it, and each practice's time against its target. */
+export async function loadPlanWeek(sql: Sql, clock: Clock) {
+  const week = await loadWeek(sql, clock, thisWeek(clock));
+  return { week, practiceWeek: await practiceWeekTime(sql, clock, week.records) };
+}
+
+export type PlanWeek = Awaited<ReturnType<typeof loadPlanWeek>>;
 
 export interface LookBack {
   /** Project work done lately, or null with none. */

@@ -7,13 +7,14 @@
 // Input.dispatchTouchEvent sends touches the page sees as a person's. Playwright's WebKit can't move a finger, so there
 // it's the pointer events. The iPhone Simulator test swipes the app itself.
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { CDPSession, Page } from '@playwright/test';
 import { openSeeded, settled } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.skip(onMac, "Phone size with a finger, which only Chromium's own pages take: the Mac app draws the desktop layout, in a window at least 900 wide.");
 
 const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm in Chicago.
 const at = (day: number, time: string) => {
@@ -257,7 +258,7 @@ test('a task captured from a hold on another day leaves that day showing, saved 
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(page.getByText('Saved to Inbox, Thu Nov 5, 7pm to 8pm')).toBeVisible();
   await expect(capture).toHaveCount(0);
-  await expect(page.getByRole('slider', { name: /^Book dentist, 7pm to 8pm/ })).toBeVisible();
+  await expect(page.getByRole('slider', { name: /^Book dentist, Inbox, 7pm to 8pm/ })).toBeVisible();
   await expect(heading(page)).toHaveText('Thursday');
   await expect(marked(page)).toHaveAttribute('aria-label', /^Thu Nov 5/);
 

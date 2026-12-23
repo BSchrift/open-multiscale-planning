@@ -294,11 +294,11 @@
 }
 
 /* Its rows sit edge to edge like a goal card's, not inside a stacked card's padding. */
-[data-layout='phone'] .nogoal > .card {
+[data-layout='phone'] .nogoal > .foldbox > .card {
   padding: 0;
 }
 
-[data-layout='desktop'] .nogoal > .card {
+[data-layout='desktop'] .nogoal > .foldbox > .card {
   padding: 0 var(--space-4) var(--space-4);
 }
 
@@ -485,4 +485,14 @@
 
 [data-layout='desktop'] .draghandle:hover {
   background: var(--wash);
+}
+
+/* A milestone's name is a heading that looks like the row it holds. */
+[data-layout] .msname {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
 }

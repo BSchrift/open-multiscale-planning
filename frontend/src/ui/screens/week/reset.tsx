@@ -3,6 +3,7 @@
 // fresh: the week asks to be planned again, and planning on this device opens on its first step, which Undo puts back.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import type { PlanChange } from '../../../core/plan';
 import { hasReset, weekReset } from '../../../core/weekReset';
 import type { WeekReset } from '../../../core/weekReset';
@@ -47,9 +48,15 @@ export function resetShown(data: WeekData, offset: number, now: number) {
 
 /**
  * Reset this week's or next week's plan, with a confirm and Undo. With `asking` given, there's no button: a menu item
- * elsewhere opens the confirm, as on the phone's Today.
+ * elsewhere opens the confirm, as Week's ⋯ and the phone's Today do, and Undo puts focus on `menu`, the menu's button.
  */
-export function ResetWeek(props: { data: WeekData; offset: number; className?: string; asking?: { open: boolean; set(open: boolean): void } }) {
+export function ResetWeek(props: {
+  data: WeekData;
+  offset: number;
+  className?: string;
+  asking?: { open: boolean; set(open: boolean): void };
+  menu?: RefObject<HTMLButtonElement | null>;
+}) {
   const { data, offset } = props;
   const { clock, layout } = useApp();
   const act = useWeekActions();
@@ -66,8 +73,8 @@ export function ResetWeek(props: { data: WeekData; offset: number; className?: s
   useEffect(() => {
     if (!shown || !refocus.current) return;
     refocus.current = false;
-    button.current?.focus();
-  }, [shown]);
+    (props.menu ?? button).current?.focus();
+  }, [shown, props.menu]);
   if (!shown) return null;
 
   const name = offset === 0 ? 'this week' : 'next week';

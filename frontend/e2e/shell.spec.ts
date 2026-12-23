@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { actMidSlide, expect, test } from './platform';
 import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
-import { openSeeded, pane, settled, textSize } from './seed';
+import { openSeeded, pane, screenStill, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
@@ -61,8 +61,9 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
 
   await tabButton(page, 'Today').click();
   await expect(pane(page, 'Today')).toBeVisible();
+  // Out of the layout once Today has come in over it.
   const hidden = page.locator(".pane[aria-label='Inbox']");
-  expect(await hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  await expect.poll(() => hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
 
   await tabButton(page, 'Inbox').click();
   await expect(inbox).toBeVisible();
@@ -100,6 +101,7 @@ test('desktop: the first Tab shows Skip to content, which takes focus past the n
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.
 test('screens whose code is slow to arrive, tapped through quickly, each end drawn', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's tabs");
+  await actMidSlide(page);
   const held: Route[] = [];
   let holding = true;
   await page.route(/\/src\/ui\/(screens\/(plan|inbox|goals)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
@@ -127,7 +129,7 @@ const busy: Seed[] = [
 /** The controls and words of the page shown that lie under the + button, its page scrolled to the end. */
 const underCapture = (page: Page) =>
   page.evaluate(() => {
-    const visible = document.querySelector<HTMLElement>('.pane:not([hidden])')!;
+    const visible = document.querySelector<HTMLElement>('.pane[aria-hidden="false"]')!;
     for (const el of [visible, ...visible.querySelectorAll<HTMLElement>('*')]) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
     const fab = document.querySelector('.fab')!.getBoundingClientRect();
     return [...visible.querySelectorAll<HTMLElement>('button, a, input, select, textarea, h1, h2, h3, p, li, [role="button"]')]
@@ -149,6 +151,7 @@ test('phone: each tab scrolled to the end leaves nothing under the + button, at 
       await tabButton(page, tab).click();
       await expect(pane(page, tab)).toBeVisible();
       await settled(page);
+      await screenStill(page);
       expect(await underCapture(page), `${tab} at ${body}pt`).toEqual([]);
       await page.screenshot({ path: info.outputPath(`end-${tab}-${body}.png`) });
     }
@@ -161,6 +164,7 @@ test("phone: the page doesn't show beside or under the floating tab bar as it sc
   await tabButton(page, 'Inbox').click();
   const inbox = pane(page, 'Inbox');
   await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
+  await screenStill(page);
   const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
   const view = page.viewportSize()!;
   // Beside the bar, clear of its rounded corners, and under it to the foot of the screen.

@@ -738,13 +738,9 @@ describe('Schedule on phone', () => {
   it('compares days in the strip, shows the current task in the dock, and places it', async () => {
     const t = await phone();
     const strip = await screen.findByRole('group', { name: 'Compare days' });
-    expect(within(strip).getByRole('button', { name: /^Mon Nov 2, .* free, suggested 2pm$/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(strip).getByRole('button', { name: /^Tue Nov 3, .* free, suggested 7am$/ })).toHaveTextContent('7am');
+    expect(within(strip).getByRole('button', { name: /^Mon Nov 2, M 2, .*, 2pm suggested, .* free$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(strip).getByRole('button', { name: /^Tue Nov 3, T 3, .*, 7am suggested, .* free$/ })).toHaveTextContent('7am');
     expect(screen.getByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
-    // The week's free time above the strip: each part one text.
-    expect(screen.getByText(/ free$/, { selector: '.weektop .strong' }).childNodes).toHaveLength(1);
-    expect(screen.getByText(/ available,$/, { selector: '.weektop .quiet' }).childNodes).toHaveLength(1);
-    expect([...screen.getByText(/ planned$/, { selector: '.weektop .small' }).childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(1);
     expect(screen.getByText('Collect the sources', { selector: '.strong, .strong .taskname' })).toBeInTheDocument();
     expect(screen.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mon Nov 2' })).toBeInTheDocument();
@@ -814,7 +810,7 @@ describe('Schedule on phone', () => {
       },
     });
     const days = within(await screen.findByRole('group', { name: 'Compare days' })).getAllByRole('button');
-    expect(days[0]).toHaveAccessibleName(/^Mon Nov 2, 30m free, packed/);
+    expect(days[0]).toHaveAccessibleName(/^Mon Nov 2, M 2, .*, 30m free, packed/);
     expect(days[0]).toHaveClass('tight');
     await userEvent.click(days[0]!);
     expect(await screen.findByText('Mon Nov 2 is packed')).toBeVisible();
@@ -1051,6 +1047,27 @@ describe('Schedule on phone', () => {
     expect(screen.getByRole('button', { name: 'All picked tasks, 0 of 2 placed' })).toBeInTheDocument();
     await userEvent.click(within(said.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
+  });
+
+  it("keeps what it says above the dock until a tap in the iPhone tests that ask, as the app's toast does", async () => {
+    holdTimers();
+    window.multiscaleToastsStay = true;
+    try {
+      await phone();
+      await userEvent.click(await screen.findByRole('button', { name: 'All picked tasks, 0 of 3 placed' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'All picked tasks' })).getByRole('button', { name: 'Remove Write chapter one from this week' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove Write chapter one from this week' })).getByRole('button', { name: 'Remove' }));
+      const said = await screen.findByText('Removed Write chapter one from this week.');
+      await pass(60_000);
+      expect(said).toBeInTheDocument();
+      // A tap elsewhere puts it away and goes on to what it tapped.
+      await userEvent.click(screen.getByRole('button', { name: 'All picked tasks, 0 of 2 placed' }));
+      expect(screen.queryByText('Removed Write chapter one from this week.')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'All picked tasks' })).toBeInTheDocument();
+    } finally {
+      delete window.multiscaleToastsStay;
+      vi.useRealTimers();
+    }
   });
 });
 

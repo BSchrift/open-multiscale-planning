@@ -33,6 +33,7 @@ export default function Screen(props: ScreenProps) {
       signingIn: !!(await getMeta(sql, META.signingIn)),
     }),
     [],
+    { status: true },
   );
   const signedIn = !!data && isSignedIn(data.status);
   // Connecting needs a sign-in. Once it's connected, here or on another device, the step goes.

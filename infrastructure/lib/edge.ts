@@ -140,7 +140,7 @@ export class ApiEdge extends Construct {
       VisibilityConfig: visible(aclName),
     };
     const aclFunction = new LambdaFunction(this, 'AclFunction', {
-      runtime: Runtime.NODEJS_24_X,
+      runtime: Runtime.NODEJS_26_X,
       architecture: Architecture.ARM_64,
       code: Code.fromAsset(join(import.meta.dirname, '../edge-acl')),
       handler: 'index.handler',

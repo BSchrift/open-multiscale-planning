@@ -173,6 +173,14 @@ describe('the week in the widget snapshot', () => {
     expect(week.aims.find((a) => a.name === 'One offs')!.plannedMinutes).toBe(60);
   });
 
+  it('counts a task ticked from its day with no block toward its aim, as Week does, and one with a block once', async () => {
+    const week = await weekOf('now', async (w) => {
+      await w.create('task', { kind: 'project', project_id: 'garden', title: 'Rake the leaves', estimate_min: 45, schedule: { type: 'once', from: '2026-11-17' }, done_at: pst('10:00', 17) }, 'rake');
+      await w.set('task', 'bulbs-task', { done_at: pst('11:00', 17) });
+    });
+    expect(week.aims.find((a) => a.name === 'Garden')!.plannedMinutes).toBe(60 + 45);
+  });
+
   it('counts a practice’s sessions answered Done or Partly, not those not done or still to answer', async () => {
     const week = await weekOf('finished', async (w) => {
       await w.create('block_outcome', { result: 'not', answered_at: pst('18:01') }, outcomeId('piano'));

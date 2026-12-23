@@ -2,7 +2,7 @@
 // start in its title, description or tags (core/search.ts), so a very long history stays usable. Unticking a row keeps it here until the list closes, so a slip can be re-ticked. With tags
 // chosen in the tag filter, only the finishes of tasks with them, each row showing its other tags.
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { formatDate, localDate, today } from '../../../core/dates';
 import { finishedCount, finishedTasks } from '../../../core/queries';
 import type { FinishedRow } from '../../../core/queries';
@@ -15,6 +15,7 @@ import { Became } from '../../components/task/Became';
 import { useOpenTask } from '../../components/task/TaskName';
 import { TaskRow } from '../../components/TaskRow';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { TagPills } from '../../components/ds/TagPill';
 
 const PAGE = 10;
@@ -37,7 +38,7 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
   const any = useQuery((sql) => finishedCount(sql), []).data ?? 0;
   const m = matcher(search);
   const finds = (row: FinishedRow) => m.test([row.title, row.notes], row.tags);
-  const { data } = useQuery(
+  const { data: read } = useQuery(
     async (sql) => {
       if (!open) return { rows: [], count: 0 };
       // Searched, every finish is read and matched here, then shown as many at a time as without.
@@ -51,6 +52,10 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
     },
     [open, search, shown, filter],
   );
+  // While it shuts, what it last showed stays, rather than the nothing read for it closed.
+  const last = useRef(read);
+  if (open) last.current = read;
+  const data = last.current;
   const toggle = useMutation(async (w, row: FinishedRow, reopen: boolean) => {
     await (reopen ? untickOneOff : retickOneOff)(w, row.id, clock);
     return true;
@@ -88,8 +93,8 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
           Done tasks
         </button>
       </div>
-      {open && (
-        <section id={id} className="card stack8" aria-label="Done tasks">
+      <Fold open={open} id={id}>
+        <section className="card stack8" aria-label="Done tasks">
           <input
             className="field"
             type="search"
@@ -136,7 +141,7 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
             </div>
           )}
         </section>
-      )}
+      </Fold>
     </div>
   );
 }

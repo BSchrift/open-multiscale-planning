@@ -74,7 +74,7 @@ describe("a block's quick menu", () => {
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
       return said;
     };
-    expect(await menuOf(/^Read the brief, 1:30pm to 3pm/)).toEqual(['Done', 'Pause', 'Open', '-', 'Delete task…']);
+    expect(await menuOf(/^Now, Read the brief, 1:30pm to 3pm/)).toEqual(['Done', 'Pause', 'Open', '-', 'Delete task…']);
     // Under way but not started, it can still have a new time, as its popup's Move… gives it.
     expect(await menuOf(/^Call the bank, 1:45pm to 2:30pm/)).toEqual(['Done', 'Start', 'Move to', 'Open', '-', 'Remove from calendar', 'Delete task…']);
     expect(await menuOf(/^Plan the talk, 11am to 12pm/)).toEqual(['Done', 'Partly…', 'Not done', '-', 'Open', 'Delete task…']);

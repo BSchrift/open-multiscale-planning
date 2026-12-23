@@ -143,6 +143,15 @@ describe('NotesField', () => {
       expect(button).toHaveAccessibleName();
     }
   });
+
+  it('draws Bold, Italic and Bulleted list as icons, never as letters or a bullet', async () => {
+    await inApp(<Field />);
+    for (const name of ['Bold', 'Italic', 'Bulleted list']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button).toHaveTextContent(/^$/);
+    }
+  });
 });
 
 describe('descriptions in the editors', () => {

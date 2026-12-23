@@ -11,7 +11,6 @@ import {
   tickedMinutes,
   weekAlerts,
   weeklyAims,
-  weekUse,
 } from './capacity';
 import type { AnalyticsData } from './analytics';
 import { fixedClock } from './clock';
@@ -133,22 +132,6 @@ describe('pushbackLately', () => {
     // Sep 28 is the fifth week back and this week isn't over, so both stay out of the average.
     expect(pushbackLately(plans, data, clock)).toBe(60);
     expect(pushbackLately([{ ...finished('2026-10-26'), finished_at: null }], data, clock)).toBe(0);
-  });
-});
-
-describe('weekUse', () => {
-  it('adds picks to placed time, as a share of open time', () => {
-    expect(weekUse({ open: 600, placed: 120, picked: 180 })).toEqual({ used: 300, free: 300, over: 0, share: 0.5 });
-  });
-
-  it('says how much over', () => {
-    expect(weekUse({ open: 600, placed: 300, picked: 400 })).toMatchObject({ free: -100, over: 100 });
-    expect(weekUse({ open: 600, placed: 300, picked: 400 }).share).toBeCloseTo(7 / 6);
-  });
-
-  it('with no open time, any use fills the ring', () => {
-    expect(weekUse({ open: 0, placed: 0, picked: 0 }).share).toBe(0);
-    expect(weekUse({ open: 0, placed: 0, picked: 60 }).share).toBeGreaterThanOrEqual(1);
   });
 });
 

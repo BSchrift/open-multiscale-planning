@@ -28,6 +28,7 @@ import { BlockName } from '../../components/blocks/BlockName';
 import { capText, keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -62,8 +63,24 @@ function Sign(props: { paused: boolean }) {
 
 const R = 27;
 const C = 2 * Math.PI * R;
-/** A stroke dash filling a share of a circle's length. Lengths rather than pathLength, which older WebKit ignores on circles. */
-const dash = (share: number, length: number) => `${(share * length).toFixed(1)} ${length.toFixed(1)}`;
+/**
+ * The ring in twelve segments, like a clock's hours, so it never reads as the week-fit meter's smooth ring. The track
+ * draws them all; the fill as many as a share covers, the last one partly. Lengths rather than pathLength, which older
+ * WebKit ignores on circles.
+ */
+const SEGMENTS = 12;
+const gap = (length: number) => length / 48;
+const segments = (length: number) => `${(length / SEGMENTS - gap(length)).toFixed(2)} ${gap(length).toFixed(2)}`;
+function dash(share: number, length: number): string {
+  const step = length / SEGMENTS;
+  const filled = Math.max(0, Math.min(1, share)) * length;
+  const out: string[] = [];
+  for (let k = 0; k < SEGMENTS && filled > k * step; k++) {
+    const part = Math.min(step - gap(length), filled - k * step);
+    out.push(part.toFixed(2), (k === SEGMENTS - 1 || part < step - gap(length) ? length : gap(length)).toFixed(2));
+  }
+  return out.length ? out.join(' ') : `0 ${length.toFixed(2)}`;
+}
 
 /**
  * The ring, which fills toward the block's end, and the control that pauses and resumes it. It never disables while
@@ -76,7 +93,7 @@ const dash = (share: number, length: number) => `${(share * length).toFixed(1)} 
 export function MiniRing(props: { block: BlockRow; now: number }) {
   return (
     <svg className={`miniring${isPaused(props.block) ? ' paused' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
-      <circle className="rtrack" cx="32" cy="32" r={R} />
+      <circle className="rtrack" cx="32" cy="32" r={R} strokeDasharray={segments(C)} />
       <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(ringFill(props.block, props.now), C)} />
     </svg>
   );
@@ -100,7 +117,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
       onClick={props.onToggle}
     >
       <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="rtrack" cx="32" cy="32" r={R} />
+        <circle className="rtrack" cx="32" cy="32" r={R} strokeDasharray={segments(C)} />
         <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(fill, C)} />
       </svg>
       <span className="rmid" aria-hidden="true">
@@ -134,11 +151,11 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
           <Icon name="info" />
         </button>
       </div>
-      {open && (
-        <div id={keyId} className="nowkey" role="group" aria-label="Key">
+      <Fold open={open} id={keyId}>
+        <div className="nowkey" role="group" aria-label="Key">
           <div className="nowkeyrow">
             <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle className="rtrack" cx="8" cy="8" r="6" />
+              <circle className="rtrack" cx="8" cy="8" r="6" strokeDasharray={segments(2 * Math.PI * 6)} />
               <circle className="rfill" cx="8" cy="8" r="6" strokeDasharray={dash(0.38, 2 * Math.PI * 6)} />
             </svg>
             Time spent, filling toward the end
@@ -152,7 +169,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
             Resume, and the end moves later
           </div>
         </div>
-      )}
+      </Fold>
     </>
   );
 }

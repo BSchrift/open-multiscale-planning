@@ -65,6 +65,11 @@ export function newId(clock: Clock): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** When newId made an id, in ms since the epoch; null for an older id, which doesn't say. */
+export function idMs(id: string): number | null {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-7/.test(id) ? parseInt(id.slice(0, 8) + id.slice(9, 13), 16) : null;
+}
+
 /** An outcome's id comes from its block, so answers from two devices merge. */
 export function outcomeId(blockId: string): string {
   return OUTCOME_PREFIX + blockId;
@@ -83,6 +88,9 @@ export function weekPlanId(weekStart: LocalDate): string {
 export function practiceSessionId(practiceId: string, date: LocalDate): string {
   return `session:${practiceId}:${date}`;
 }
+
+/** A one off's block for the day it's due, so two devices placing it make one, as a practice's session does. */
+export const dueBlockId = (taskId: string, date: LocalDate) => `due:${taskId}:${date}`;
 
 /** The day a practice session is for, from an id practiceSessionId made for it, else null. */
 export function sessionDay(id: string, practiceId: string): LocalDate | null {

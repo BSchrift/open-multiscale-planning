@@ -6,7 +6,8 @@ import { addDays, formatDate, isDay } from '../../../core/dates';
 import { cadenceLabel, changeCadence, stretchFrom } from '../../../core/plan';
 import type { Stretch } from '../../../core/plan';
 import type { CadenceUnit, Fields, LocalDate, PlanCadence, Settings } from '../../../core/types';
-import { updateSettings } from '../../../core/records';
+import { SETTINGS_ID, updateSettings } from '../../../core/records';
+import type { Writer } from '../../../core/records';
 import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
@@ -117,11 +118,20 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
 
   const submit = async () => {
     const cadence = scheduled ? { every: draft.every, unit: draft.unit, anchor: draft.anchor } : null;
+    const was = { plan_cadence: settings.plan_cadence, plan_stretch: settings.plan_stretch };
     if ((await save.run(changeCadence(settings, cadence, now ? 'now' : 'end', on))) === undefined) return;
     props.onClose();
-    if (!scheduled || !cur) return;
-    if (now) props.onRestart();
-    else toast.show(`Your new cadence starts ${formatDate(from)}.`);
+    // Undo puts the cadence and the stretches back. A settings write isn't a RecordWrite, so it applies its own code,
+    // unchecked and with no redo, as Analytics' Stop suggesting them does.
+    const step = {
+      name: 'Change planning cadence',
+      subject: { type: 'settings' as const, id: SETTINGS_ID },
+      reverse: { writes: [] },
+      wrote: [],
+      apply: (w: Writer) => updateSettings(w, was).then(() => null),
+    };
+    if (scheduled && cur && now) props.onRestart();
+    toast.show(scheduled ? `Your new cadence starts ${formatDate(from)}.` : 'Planning is no longer on a schedule.', { step });
   };
 
   return (
@@ -130,7 +140,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
         <input type="checkbox" checked={scheduled} onChange={() => setScheduled(!scheduled)} />
         <span>Remind me to plan on a schedule</span>
       </label>
-      {!scheduled && <p className="small quiet">No stretches or reminders.</p>}
+      {!scheduled && <p className="small quiet">{cur ? `No stretches or reminders after ${formatDate(cur.end)}.` : 'No stretches or reminders.'}</p>}
       {scheduled && (
         <>
           <CadenceFields value={draft} showAnchor={!cur} onChange={setDraft} />

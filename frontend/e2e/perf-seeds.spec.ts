@@ -2,10 +2,34 @@
 // ending now, and a new account. The runner times screens on these, so here they only have to arrive whole, and, once
 // the runner has launched the app on them, hold what that first launch leaves.
 
-import { expect, test } from '@playwright/test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { Page } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import { emptyAccount, historyChanges, historyFacts } from '../src/core/history-testing';
 import { openLaunched } from './perf/harness';
-import { openWithHistory, pane, readRecord } from './seed';
+import { openWithHistory, pane, readRecord, SAVED_TIMEOUT_MS, savedFile } from './seed';
+
+/** How many records the planner's statistics count, in the database file the app keeps: 0 before any. */
+async function planned(page: Page): Promise<number> {
+  const file = await savedFile(page);
+  if (!file) return 0;
+  const dir = mkdtempSync(join(tmpdir(), 'multiscale-seeds-'));
+  try {
+    writeFileSync(join(dir, 'app.sqlite'), file);
+    const db = new DatabaseSync(join(dir, 'app.sqlite'), { readOnly: true });
+    const row = db.prepare("SELECT stat FROM sqlite_stat1 WHERE tbl = 'records' AND idx = 'records_by_type'").get() as { stat: string } | undefined;
+    db.close();
+    return Number(row?.stat.split(' ')[0] ?? 0);
+  } catch {
+    // Read part way through a write, or before the first statistics are made.
+    return 0;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 test('a year of history arrives whole, ending this week', async ({ page }, info) => {
   const year = historyChanges({ weeks: 52, now: Date.now() });
@@ -16,6 +40,8 @@ test('a year of history arrives whole, ending this week', async ({ page }, info)
   else await expect(main.getByRole('button', { name: `Inbox ${open}` })).toBeVisible();
   // This week's blocks are on Today's timeline, so the history ends now rather than in the past.
   await expect(pane(page, 'Today').getByRole('heading', { level: 1 }).first()).toBeVisible();
+  // With the statistics a sync that brings this much makes, or each read of a long history takes seconds.
+  await expect.poll(() => planned(page), { timeout: SAVED_TIMEOUT_MS }).toBeGreaterThan(year.length / 2);
 });
 
 test('a new account opens on Today with nothing in it', async ({ page }) => {
@@ -25,7 +51,7 @@ test('a new account opens on Today with nothing in it', async ({ page }) => {
 });
 
 test('a history the runner has launched on holds what that first launch leaves, so no timed launch is it', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'The runner times Chromium only, whose database is on OPFS, where a reload keeps every commit.');
+  test.skip(browserName !== 'chromium' || onMac, 'The runner times Chromium only, whose database is on OPFS, where a reload keeps every commit.');
   const weeks = historyChanges({ weeks: 8, now: Date.now() });
   await openLaunched(page, weeks);
   // The records carry no expiry, as those from before retention don't. The first launch gives each its own

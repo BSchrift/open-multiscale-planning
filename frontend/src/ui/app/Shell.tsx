@@ -8,6 +8,7 @@ import { getSettings } from '../../core/records';
 import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
+import { leaveCopy, leaveScreen, showScreen } from './motion';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
@@ -16,6 +17,7 @@ import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
+import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
@@ -47,7 +49,8 @@ export const MorePage = lazyScreen<object>(() => import('./MorePage').then((m) =
 /** What's new shows in the iPhone app only, for now. */
 const showsWhatsNew = (platform: Platform) => platform.kind === 'ios' || (import.meta.env.DEV && window.multiscaleWhatsNew === true);
 
-function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close(): void }) {
+/** An area's screen, loaded when first drawn. Search draws a task's popup over itself with it. */
+export function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close(): void }) {
   const { layout } = useApp();
   const { Screen } = AREAS[props.area];
   return (
@@ -87,17 +90,39 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   // goes with it, so it's read as the pane hides and put back as it shows, both before the frame is painted. That's why
   // display is set here rather than in style: by the time an effect runs, a style would already have lost the position.
   const scrolled = useRef(0);
+  // Shown, as a page opens or a tab's page shows again, it comes in the way the change said, over the page left, which
+  // goes once it has (motion.ts). A page whose screen hasn't drawn yet, its code or its data still coming, comes in once
+  // it has.
+  const shown = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    const hidden = el?.style.display === 'none';
-    if (el && visible && hidden) {
-      el.style.display = '';
-      el.scrollTop = scrolled.current;
-    } else if (el && !visible && !hidden) {
+    if (!el) return;
+    const hidden = el.style.display === 'none';
+    // Said before the change starts, which ends the one before: a page shown again while it was still leaving stays.
+    const was = shown.current;
+    shown.current = visible;
+    const hide = () => {
+      if (shown.current) return;
       scrolled.current = el.scrollTop;
       el.style.display = 'none';
+    };
+    if (visible && hidden) {
+      el.style.display = '';
+      el.scrollTop = scrolled.current;
+    } else if (!visible && !hidden) {
+      if (was) leaveScreen(el, hide);
+      else hide();
     }
+    if (visible && !was) showScreen(el);
   }, [visible]);
+  // Taken away while shown, as back takes its page away, a still copy of it stays under the page coming in until that
+  // has.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => {
+      if (el && shown.current) leaveCopy(el);
+    };
+  }, []);
 
   return (
     <div
@@ -107,6 +132,7 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       tabIndex={-1}
       aria-label={label}
       aria-hidden={!visible}
+      inert={!visible}
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
@@ -176,6 +202,14 @@ function openCapture(nav: ReturnType<typeof useNav>, event: Input) {
   perf.start('capture.open', inputTime(event));
   nav.openOverlay('capture');
 }
+
+/** ⌘ on a Mac, iPhone or iPad, Ctrl elsewhere. */
+const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
+export const SEARCH_KEY = () => (onMac() ? '⌘K' : 'Ctrl+K');
+
+/** Whether keys go to a field someone is typing in, where ⌘K makes a link. */
+const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)));
 
 const NEW_APP_TITLE = 'Install the new Mac app';
 const NEW_APP_LINE = 'One last install by hand. After this, Multiscale updates itself.';
@@ -290,10 +324,14 @@ function DesktopNav() {
       <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
         Multiscale
       </button>
-      <div>
+      <div className="stack8">
         <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
           <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
+        </Button>
+        <Button className="capture" icon="search" type="button" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
+          <span>Search</span>
+          <span className="key">{SEARCH_KEY()}</span>
         </Button>
       </div>
       <div className="nav">
@@ -331,11 +369,13 @@ function PhoneNav() {
               aria-label={tab === 'inbox' && count > 0 ? `Inbox, ${count} to sort` : undefined}
               onClick={(e) => selectTab(nav, tab, e)}
             >
+              {/* The word before the icon and its count, drawn under them, so the name holds what's shown in order:
+                  "Inbox, 3 to sort" (WCAG 2.5.3 Label in Name). */}
+              <span>{tabLabel(tab)}</span>{' '}
               <span className="ticon" aria-hidden="true">
                 {TAB_ICON[tab] && <Icon name={TAB_ICON[tab]} size={24} />}
                 {tab === 'inbox' && count > 0 && <span className="tbadge">{count}</span>}
               </span>
-              <span>{tabLabel(tab)}</span>
             </button>
           );
         })}
@@ -375,10 +415,24 @@ function Frame() {
         perf.start('capture.open', event.timeStamp);
         nav.openOverlay('capture');
       }
+      // ⌘K, or Ctrl+K off the Mac, before the browser takes it; in a field it stays the field's, as making a link. ⌘F
+      // goes to the screen's own search field where it has one, as Notes and Done tasks do, and opens Search elsewhere.
+      const command = onMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (!command || event.altKey || event.shiftKey || layout !== 'desktop') return;
+      const key = event.key.toLowerCase();
+      if (key === 'k' && !typing(event.target)) {
+        event.preventDefault();
+        nav.openOverlay('search');
+      } else if (key === 'f') {
+        event.preventDefault();
+        const own = document.querySelector<HTMLInputElement>('.pane[aria-hidden="false"] input[type="search"]');
+        if (own) own.focus();
+        else nav.openOverlay('search');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nav.openOverlay]);
+  }, [nav.openOverlay, layout]);
 
   return (
     <>
@@ -419,6 +473,8 @@ function Frame() {
 function OverlayScreen() {
   const overlay = useOverlay();
   const nav = useNav();
+  // Cmd+Z on every screen, here as it stands aside while Process is open.
+  useUndoKeys(overlay?.area === 'process');
   // Telemetry reports the screen on show, which is the only place it learns it. Here, as the overlay is only read here.
   const screen = overlay?.area ?? nav.flow?.area ?? nav.route.area;
   useEffect(() => {

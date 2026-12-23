@@ -1,6 +1,8 @@
 // Show N done, or Hide done, under a task list whose done tasks wait out of view, and the tick that
 // sends a task there.
 
+import { useLayoutEffect, useRef } from 'react';
+import { arrivals } from '../app/motion';
 import { useShowCompletedState } from '../app/showCompleted';
 import { useApp } from '../app/store';
 import { useToast } from './Toast';
@@ -11,16 +13,27 @@ import { useFocusLanding } from './useFocusLanding';
 export function ShowCompleted(props: { count: number; list: string }) {
   const { layout } = useApp();
   const [shown, setShown] = useShowCompletedState();
+  // The done tasks this shows fade in among the others, in this list only, though the choice is one for every list.
+  const box = useRef<HTMLDivElement>(null);
+  const arrived = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    arrived.current?.();
+    arrived.current = null;
+  }, [shown]);
   if (!props.count) return null;
   const text = shown ? 'Hide done' : `Show ${props.count} done`;
   return (
-    <div>
+    <div ref={box}>
       <button
         className={`${layout === 'phone' ? 'link' : 'link small'} showcompleted`}
         type="button"
         aria-expanded={shown}
         aria-label={`${text} in ${props.list}`}
-        onClick={() => setShown(!shown)}
+        onClick={() => {
+          const list = box.current?.parentElement;
+          if (!shown && list) arrived.current = arrivals(list);
+          setShown(!shown);
+        }}
       >
         {text}
       </button>

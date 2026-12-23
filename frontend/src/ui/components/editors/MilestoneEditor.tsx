@@ -31,6 +31,7 @@ import { DropMilestone } from './DropMilestone';
 import { UNSAVED, useLeave } from './useLeave';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 
@@ -155,6 +156,7 @@ function Fields(props: {
       <label className="popfield">
         Name
         <input
+          maxLength={MAX_TITLE}
           className="field"
           autoFocus
           {...tie.field(error.startsWith('Give'))}

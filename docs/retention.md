@@ -9,7 +9,7 @@ retention** tells people the same in plain words, from the periods the app was b
 | What | Counted from | Prod | Staging |
 | --- | --- | --- | --- |
 | Time blocks (`time_block`) and their answers (`block_outcome`) | The block's end | 2 years | 14 minutes |
-| Week picks and week plans | The end of that week | 2 years | 14 minutes |
+| Week picks and week plans, with the days Shift days keeps free (`kept_free_days`) | The end of that week | 2 years | 14 minutes |
 | Finishes of repeating tasks (`task_completion`) | `done_at` | 2 years | 14 minutes |
 | Away dates | Their end | 2 years | 14 minutes |
 | Stretches pinned in `settings.plan_stretch.one_offs` | The stretch's end | 2 years | 14 minutes |
@@ -26,7 +26,15 @@ includes a removed attachment, and a deleted task's, which takes the task's dele
 so Undo brings back both, and counts against its owner's quota until it goes.
 
 Never removed: open tasks and Inbox items, active and paused projects and their milestones, goals that aren't archived,
-practices, notes (`memo`) and the attachments on them with their files, settings, and the calendar records. A time block, pick or finish that expires never takes its task with it.
+practices, notes (`memo`) and the attachments on them with their files, and settings. A time block, pick or finish that expires never takes its task with it.
+
+What the app copies from a person's Google Calendar goes with the connection, as data derived from a source goes with
+it. While they're connected, the `calendar` record's events mirror the window each run reads, so an event deleted or
+moved in Google goes at the next run, and each `calendar_source` holds one of their calendars' names. When they
+disconnect, and when Google refuses the token (they removed access there, or it expired) or the connection won't open,
+the worker empties the events and deletes every `calendar_source`, which then goes 30 days after its `deleted_at` as
+anything deleted does. Connecting again within those 30 days brings each calendar back with the mode they chose. What's
+left of the `calendar` record, whether they're connected and the last error, names nothing of theirs, so it stays.
 
 A person's Google connection is kept while it's connected and no longer: the refresh token the calendar worker uses for
 them, encrypted with KMS for them alone, and a hash of the Google account's address that keeps that account connected to

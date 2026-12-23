@@ -32,6 +32,7 @@ import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
 import { useFieldError } from '../../components/ds/Controls';
@@ -106,7 +107,7 @@ export function Item(props: {
   const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
   const { detailsRef } = props;
-  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
+  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId(), date: useId() };
   const plainCap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
@@ -204,6 +205,7 @@ export function Item(props: {
       aria-label={`Update date, ${when}`}
       aria-describedby={props.dated ? ids.came : undefined}
       aria-expanded={editing === 'date'}
+      aria-controls={ids.date}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}
     >
       {when}
@@ -279,15 +281,16 @@ export function Item(props: {
       {popovers}
     </div>
   );
-  const dateForm = editing === 'date' && (
-    <div className="pxdateform stack8">
+  const dateForm = (
+    <Fold open={editing === 'date'} id={ids.date} className="pxdateform stack8">
       <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
-    </div>
+    </Fold>
   );
 
   const tagField = readable && (tags.length > 0 || editing === 'tags') && (
-    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
+    // Its own key beside the description's: with one key between them, React left a Tags field behind on each draw.
+    <TagField key={`tags ${task.id}`} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
   );
 
   const heading = (
@@ -324,7 +327,9 @@ export function Item(props: {
       <div className="pxnotes stack8">
         <NotesField value={notes} editing onChange={setNotes} onSubmit={() => void saveNotes()} />
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
-        <div className="row">
+        {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
+            press and move the button out from under the tap. */}
+        <div className="row" onPointerDown={(event) => event.preventDefault()}>
           <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
             Save
             {plainCap(saveNotesKey())}

@@ -107,6 +107,8 @@ describe('the practice editor', () => {
     await userEvent.click(within(e.editor).getByRole('radio', { name: 'Times a week' }));
     // The count starts at the number of days chosen, and the days stay as the ones to go first.
     expect(e.editor.querySelector('.stepval')).toHaveTextContent('3 times a week');
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(e.editor.querySelector('.stepval')!.lastChild).toHaveTextContent('times a week');
     expect(e.day('Friday')).toBeChecked();
     await userEvent.click(within(e.editor).getByRole('radio', { name: 'Set days' }));
     expect(within(e.days()).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Tuesday', 'Friday']);

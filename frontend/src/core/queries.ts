@@ -4,7 +4,7 @@
 // A reworded query can silently fall back to a scan. queries.test.ts runs EXPLAIN QUERY PLAN on each one in
 // QUERY_INDEX and fails if an index it lists is no longer used, or if it scans a whole table.
 
-import { tagsVersion } from './db';
+import { sharedSql, tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
@@ -77,6 +77,12 @@ export const SQL = {
     WHERE kind = 'inbox'
       AND done_at IS NULL AND cancelled_at IS NULL AND deleted_at IS NULL`,
 
+  inboxIds: `
+    SELECT id
+    FROM task
+    WHERE kind = 'inbox'
+      AND done_at IS NULL AND cancelled_at IS NULL AND deleted_at IS NULL`,
+
   blocks: `${BLOCK_ROW}
     WHERE b.start >= :from_utc AND b.start < :to_utc
       AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL
@@ -85,18 +91,6 @@ export const SQL = {
   block: `${BLOCK_ROW}
     WHERE b.id = :id
       AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL`,
-
-  placed: `
-    SELECT ROUND(COALESCE(SUM(
-             (julianday(b.end) - MAX(julianday(b.start), julianday(:now))) * 1440), 0)) AS placed_min
-    FROM time_block b
-    WHERE b.start >= :from_utc AND b.start < :to_utc
-      AND julianday(b.end) > julianday(:now)
-      AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM week_pick k
-        WHERE k.week_start = :week_start AND k.task_id = b.task_id
-          AND k.deleted_at IS NULL)`,
 
   // The join names an answer by its block both ways, so whichever SQLite starts from, the other is found by its id. With
   // only b.id = o.block_id, starting from open tasks, as the statistics of a long history lead it to, read every answer
@@ -219,6 +213,16 @@ export const SQL = {
       AND (json_extract(data, '$.done_at') IS NULL OR json_extract(data, '$.done_at') >= :since)
     ORDER BY id`,
 
+  laterOfProject: `
+    SELECT id, ${laterData('records')} AS data
+    FROM records
+    WHERE type = 'task' AND json_extract(data, '$.project_id') = :project_id AND json_extract(data, '$.later_on') IS NOT NULL`,
+
+  laterTask: `
+    SELECT id, ${laterData('records')} AS data
+    FROM records
+    WHERE id = :id AND type = 'task'`,
+
   completionsSince: `
     SELECT id, task_id, done_at, previous_next, deleted_at
     FROM task_completion
@@ -254,7 +258,7 @@ export const SQL = {
       AND json_extract(data, '$.deleted_at') IS NULL`,
 
   projectTasks: `
-    SELECT id, data
+    SELECT id, ${laterData('records')} AS data
     FROM records
     WHERE type = 'task'
       AND json_extract(data, '$.project_id') IN (
@@ -396,6 +400,27 @@ export const SQL = {
     WHERE goal IS NOT NULL
     GROUP BY goal HAVING wall IS NOT NULL`,
 
+  // What the stretch review asks Keep or Delete of (core/backlog.ts backlogTouches): each open task in a goal's backlog,
+  // whose ids all start backlog:, and each open Later one off, with its clocks, latest pick's week and latest block's
+  // start. Picks and blocks are each read once, for those tasks alone, beside the tasks' rows and grouped with them, so
+  // no join needs an index made on the fly: picks have none by task.
+  untouched: `
+    WITH bt AS (
+      SELECT id, clocks FROM records
+      WHERE type = 'task' AND json_extract(data, '$.project_id') >= 'backlog:' AND json_extract(data, '$.project_id') < 'backlog;'
+        AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+        AND json_extract(data, '$.deleted_at') IS NULL
+      UNION ALL
+      SELECT id, clocks FROM records
+      WHERE type = 'task' AND json_extract(data, '$.kind') = 'one_off' AND json_extract(data, '$.later_on') IS NOT NULL
+        AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+        AND json_extract(data, '$.deleted_at') IS NULL)
+    SELECT id, MAX(clocks) AS clocks, MAX(picked) AS picked, MAX(placed) AS placed FROM (
+      SELECT id, clocks, NULL AS picked, NULL AS placed FROM bt
+      UNION ALL SELECT task_id, NULL, week_start, NULL FROM week_pick WHERE deleted_at IS NULL AND task_id IN (SELECT id FROM bt)
+      UNION ALL SELECT task_id, NULL, NULL, start FROM time_block WHERE deleted_at IS NULL AND task_id IN (SELECT id FROM bt))
+    GROUP BY id`,
+
   // Everything Search finds, and the names of the places they live in, live ones only.
   // Tasks are most of these, so the planner can judge a scan as quick, which it isn't once blocks outnumber them.
   searchList: `${SEARCH_ROW}
@@ -416,9 +441,9 @@ export const SQL = {
 export const QUERY_INDEX = {
   inbox: ['task_kind', 'block_task'],
   inboxCount: ['task_kind'],
+  inboxIds: ['task_kind'],
   blocks: ['block_start'],
   block: [],
-  placed: ['block_start', 'pick_week'],
   // Which side it starts from is the planner's choice, by the statistics: answers by their result, or blocks, or open tasks.
   queue: ['block_task', 'completion_task'],
   finished: [],
@@ -434,13 +459,15 @@ export const QUERY_INDEX = {
   heldTags: ['records_by_type'],
   noteAttachments: [],
   oneOffs: ['task_kind', 'pick_week', 'block_task'],
+  laterOfProject: ['task_project', 'pick_week', 'block_task'],
+  laterTask: ['pick_week', 'block_task'],
   completionsSince: [],
   doneTasks: ['task_done'],
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
   tasksOfProject: ['task_project'],
   openTasks: [],
-  projectTasks: ['task_project'],
+  projectTasks: ['task_project', 'pick_week', 'block_task'],
   shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
   activeMilestones: [],
   projectMilestones: [],
@@ -455,6 +482,7 @@ export const QUERY_INDEX = {
   futurePicks: ['pick_week'],
   weekPractices: ['block_start'],
   goalChanges: [],
+  untouched: ['task_project', 'task_kind', 'block_task'],
   searchList: ['records_by_type'],
   searchChanged: [],
 } as const satisfies Record<keyof typeof SQL, readonly string[]>;
@@ -601,9 +629,11 @@ const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string
 /**
  * tagList for the screens that list tags, which read again on every change: it's read again only after a change that
  * may have changed the tags (tagsVersion in core/db.ts), from this device or another, and shared by every screen until
- * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time.
+ * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time. A screen's
+ * read (Db.reading) shares the database's, which no screen's read stopping can stop.
  */
-export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+export function cachedTagList(read: Sql): Promise<{ tag: string; n: number }[]> {
+  const sql = sharedSql(read);
   const version = tagsVersion(sql);
   if (version === undefined) return tagList(sql);
   const held = tagLists.get(sql);
@@ -624,7 +654,8 @@ export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
 }
 
 /** What cachedTagList last read, while still current, so a screen opened again has its tags from its first frame. */
-export function heldTagList(sql: Sql): { tag: string; n: number }[] | undefined {
+export function heldTagList(read: Sql): { tag: string; n: number }[] | undefined {
+  const sql = sharedSql(read);
   const held = tagLists.get(sql);
   return held && held.version === tagsVersion(sql) ? held.read : undefined;
 }
@@ -677,6 +708,11 @@ export async function inboxCount(sql: Sql): Promise<number> {
   return (await sql.get<{ n: number }>(SQL.inboxCount))?.n ?? 0;
 }
 
+/** The open Inbox items' ids, which say when each was made (idMs). */
+export async function inboxIds(sql: Sql): Promise<string[]> {
+  return (await sql.all<{ id: string }>(SQL.inboxIds)).map((r) => r.id);
+}
+
 export interface BlockRow {
   id: string;
   start: Instant;
@@ -704,17 +740,6 @@ export function blocksInRange(sql: Sql, range: UtcRange): Promise<BlockRow[]> {
 /** One block, as blocksInRange has it, for a popup opened from somewhere that names it, such as the Now card. */
 export async function blockRow(sql: Sql, id: string): Promise<BlockRow | undefined> {
   return (await sql.all<BlockRow>(SQL.block, { id }))[0];
-}
-
-/** Time placed this week that wasn't picked, from now on: practices and repeating work. Add picks and divide by open time. */
-export async function placedMinutes(sql: Sql, params: UtcRange & { week_start: LocalDate; now: Instant }): Promise<Minutes> {
-  const row = await sql.get<{ placed_min: Minutes }>(SQL.placed, {
-    from_utc: params.from_utc,
-    to_utc: params.to_utc,
-    week_start: params.week_start,
-    now: params.now,
-  });
-  return row?.placed_min ?? 0;
 }
 
 export interface QueueRow {
@@ -772,6 +797,17 @@ export async function oneOffTasks(sql: Sql, params: { since: Instant; this_week:
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
 }
 
+/** A project's marked tasks, such as a goal's backlog's, as Later reads them as of this week's start and now (later.ts). */
+export async function laterOfProject(sql: Sql, params: { project_id: string; this_week: LocalDate; now: Instant }): Promise<Task[]> {
+  return wholeRecords<Task>(await sql.all(SQL.laterOfProject, params));
+}
+
+/** One task as Later reads it as of this week's start and now (later.ts), as a task's popup shows it. */
+export async function laterTask(sql: Sql, params: { id: string; this_week: LocalDate; now: Instant }): Promise<Task | undefined> {
+  const row = await sql.get<{ id: string; data: string }>(SQL.laterTask, params);
+  return row && { ...(JSON.parse(row.data) as Omit<Task, 'id'>), id: row.id };
+}
+
 /** Finishes since a time, such as the start of today, for the ticks a list shows. */
 export function completionsSince(sql: Sql, params: { since: Instant }): Promise<TaskCompletion[]> {
   return sql.all<TaskCompletion>(SQL.completionsSince, { since: params.since });
@@ -804,9 +840,13 @@ export async function openTasks(sql: Sql): Promise<Task[]> {
   return wholeRecords<Task>(await sql.all(SQL.openTasks));
 }
 
-/** Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. */
-export async function projectTasks(sql: Sql): Promise<Task[]> {
-  const rows = await sql.all<{ id: string; data: string }>(SQL.projectTasks);
+/**
+ * Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. A goal
+ * backlog's are read for Later (later.ts) as of this week's start and now, when given; without them only a date written
+ * since takes a mark off.
+ */
+export async function projectTasks(sql: Sql, later: { this_week: LocalDate; now: Instant } | null = null): Promise<Task[]> {
+  const rows = await sql.all<{ id: string; data: string }>(SQL.projectTasks, { this_week: later?.this_week ?? null, now: later?.now ?? null });
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
 }
 

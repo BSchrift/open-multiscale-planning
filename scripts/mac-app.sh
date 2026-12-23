@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Mac app for one environment and checks it as a release needs, leaving the disk image, the zip of the same
-# app and the app in frontend/release/<env>. scripts/release.sh runs it on the Mac.
+# app and the app in frontend/release/<env>.
 #   ENV=staging|prod MULTISCALE_CONFIG_DIR=<config folder> scripts/mac-app.sh
 # The app is signed with the keychain's Developer ID, and notarized with the App Store Connect key in the config folder,
 # AuthKey_<key id>.p8 and asc-issuer-id, when it has them (docs/setup.md, step 15).

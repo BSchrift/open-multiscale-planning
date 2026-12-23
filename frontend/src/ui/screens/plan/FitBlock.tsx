@@ -107,7 +107,7 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
         <span className="strong fitname">Does it fit?</span> <span className="quiet">{weeks}</span> {status}{' '}
         {rows || (
           <span>
-            <span className="strong">Planned</span> {total(planned)}. No pace yet.
+            <span className="strong">Planned</span>{` ${total(planned)}. No pace yet.`}
           </span>
         )}{' '}
         {key}
@@ -121,8 +121,8 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
       </div>{' '}
       {rows || (
         <p>
-          <span className="strong">Planned</span> {total(planned)}
-          {planned > 0 && `, about ${perWeek(planned)} a week of open tasks`}.
+          <span className="strong">Planned</span>
+          {` ${total(planned)}${planned > 0 ? `, about ${perWeek(planned)} a week of open tasks` : ''}.`}
         </p>
       )}{' '}
       {key}{' '}

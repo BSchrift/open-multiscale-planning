@@ -25,8 +25,10 @@ concurrency:
 jobs:
   signed-in:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' }}
-    # CI's iPhone job's Mac and Simulator, which scripts/test-ios.sh expects.
-    runs-on: macos-15
+    # CI's iPhone job's Mac, Xcode and Simulator, which scripts/test-ios.sh expects.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     environment: release
     # About 30 minutes: two builds, as with and without the extensions, and four tests against staging, each waiting
     # up to 3 minutes for the test user's first sync. Plus up to 30 waiting for the test user's lease.
@@ -41,7 +43,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 25
+          node-version: 26
       # From the lockfile, running no package's install script. Not cached: nothing another workflow wrote goes in.
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend

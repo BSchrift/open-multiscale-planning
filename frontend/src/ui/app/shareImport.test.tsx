@@ -1,18 +1,28 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../core/clock';
 import { inboxTasks, taskAttachments } from '../../core/queries';
 import { getRecord } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
+import { ToastProvider } from '../components/Toast';
 import { useShareImport } from './shareImport';
 import { AppProvider } from './store';
+import { createUndoHistory } from './undoHistory';
 
 afterEach(cleanup);
 
-function Mount() {
+function Share() {
   useShareImport();
   return null;
 }
+
+/** As the app has it, under the toast that says what was shared. */
+const Mount = () => (
+  <ToastProvider>
+    <Share />
+  </ToastProvider>
+);
 
 /** The native queue: items stay until the app removes them. `arrive` lists what is shared before each look. */
 async function mount(arrive: string[][]) {
@@ -28,13 +38,15 @@ async function mount(arrive: string[][]) {
   });
   const platform = { ...base, kind: 'ios' as const, shareImport: { peek, remove } };
   const transaction = vi.spyOn(base.db, 'transaction');
+  const clock = fixedClock('2026-11-02T20:00:00Z', 'America/Chicago');
+  const history = createUndoHistory({ db: base.db, clock, sync: async () => undefined });
   render(
-    <AppProvider platform={platform} clock={fixedClock('2026-11-02T20:00:00Z', 'America/Chicago')}>
+    <AppProvider platform={platform} clock={clock} history={history}>
       <Mount />
     </AppProvider>,
   );
   const titles = async () => (await inboxTasks(base.db)).map((r) => r.title);
-  return { base, queue, peek, remove, transaction, titles };
+  return { base, queue, peek, remove, transaction, titles, history };
 }
 
 describe('share import', () => {
@@ -43,6 +55,22 @@ describe('share import', () => {
     await waitFor(async () => expect(await t.titles()).toEqual(['Paint the fence', 'Learn to bake bread']));
     expect(t.transaction).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(t.queue).toEqual([]));
+  });
+
+  it('says what it added to the Inbox, with Undo, which takes the shared items and their links away again', async () => {
+    const url = 'https://example.com/recipes/lentil-soup';
+    const t = await mount([['Paint the fence'], ['Lentil soup', url]]);
+    expect(await screen.findByText('Added Paint the fence to the Inbox.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await t.titles()).toEqual([]));
+
+    act(() => t.base.lifecycle.foreground());
+    expect(await screen.findByText('Added 2 shared items to the Inbox.')).toBeVisible();
+    const link = (await inboxTasks(t.base.db)).find((r) => r.title === url)!;
+    expect(t.history.next().undo).toBe('Share');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(await t.titles()).toEqual([]);
+    expect(await taskAttachments(t.base.db, link.id)).toEqual([]);
   });
 
   it('looks again each time the app comes to the front', async () => {

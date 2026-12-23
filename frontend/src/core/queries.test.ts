@@ -1,9 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import initSqlJs from 'sql.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
-import { sqlJsDriver } from '../platform/sqljs-driver';
 import { INDEXES, openDb, refreshStatistics } from './db';
 import type { Db } from './db';
 import {
@@ -24,7 +22,6 @@ import {
   notesForDay,
   notesList,
   oneOffTasks,
-  placedMinutes,
   projectTasks,
   tagCounts,
   tagList,
@@ -107,12 +104,6 @@ function answers(open: () => Promise<Db>) {
     expect((await blockRow(db, 'b3'))?.result).toBe('partly');
     expect(await blockRow(db, 'b4')).toBeUndefined();
     expect(await blockRow(db, 'nothing')).toBeUndefined();
-  });
-
-  it('placed time counts only what wasn’t picked, and only what is still to come', async () => {
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: week.from_utc })).toBe(90);
-    // Halfway through the 30 minute practice session.
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: '2026-11-02T20:15:00Z' })).toBe(75);
   });
 
   it('queue is work answered partly or not, open, with no later block', async () => {
@@ -234,10 +225,6 @@ describe('the queue and repeating one offs', () => {
     await db.run(`UPDATE records SET data = json_set(data, '$.dropped_at', NULL) WHERE id = :id`, { id: outcomeId('b') });
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b']);
   });
-});
-
-describe('query answers on sql.js', () => {
-  answers(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
 });
 
 describe('query answers on SQLite Wasm', () => {
@@ -364,10 +351,6 @@ describe('tags on node:sqlite', () => {
   tagged(() => openTestDb());
 });
 
-describe('tags on sql.js', () => {
-  tagged(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
-});
-
 describe('tags on SQLite Wasm', () => {
   tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
 });
@@ -407,10 +390,6 @@ function plans(open: () => Promise<Db>) {
 
 describe('query plans on node:sqlite', () => {
   plans(() => openTestDb());
-});
-
-describe('query plans on sql.js', () => {
-  plans(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
 });
 
 describe('query plans on SQLite Wasm', () => {

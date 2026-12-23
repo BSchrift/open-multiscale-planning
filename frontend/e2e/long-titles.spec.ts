@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, startPlanningThenUndo } from './seed';
+import { openSeeded, screenStill, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 
 // A title with nowhere to break, as a pasted link makes, stays inside its card on every screen that shows one, at the
@@ -46,6 +46,8 @@ async function expectContained(page: Page, screen: string, root?: Locator) {
   // The page showing, or a flow over the pages, or a dialog over them.
   const shown = root ?? page.locator('.flowpane, .pane[aria-hidden="false"]').first();
   await expect(shown.getByText(/Supercalifragilistic/).first()).toBeVisible();
+  // Measured where the page rests, not part way in as it slides.
+  await screenStill(page);
   const spills = await shown.evaluate((root) => {
     const out = new Set<string>();
     const name = (el: Element) => `${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join('')}`;

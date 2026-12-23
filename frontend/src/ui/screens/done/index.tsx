@@ -14,7 +14,7 @@ import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../.
 import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
@@ -112,7 +112,7 @@ function Totals(props: { done: DoneDay }) {
             {shown.map((s) => (
               <span key={s.kind}>
                 <i className={SWATCH[s.kind]} />
-                {s.label} {formatMinutes(by_kind[s.kind])}
+                {`${s.label} ${formatMinutes(by_kind[s.kind])}`}
               </span>
             ))}
           </div>
@@ -159,6 +159,7 @@ export default function DoneScreen(props: ScreenProps) {
   }, [marking, done, asked, land]);
 
   useDrawn('nav.done', !!done);
+  useDrawnMark('done', !!done);
   const className = phone ? 'stack donepage' : 'wrap stack24 donepage';
   if (!read || !all || !done) return <div className={className} />;
   const date = done.date;
@@ -269,7 +270,7 @@ export default function DoneScreen(props: ScreenProps) {
               {f.work.map((w) => (
                 <span key={w.block.id} className="donesub small quiet" data-block={w.block.id}>
                   <i className={`sw ${SWATCH[w.kind]}`} aria-hidden="true" />
-                  {range(w)} · {formatMinutes(w.minutes)}
+                  {`${range(w)} · ${formatMinutes(w.minutes)}`}
                 </span>
               ))}
             </span>

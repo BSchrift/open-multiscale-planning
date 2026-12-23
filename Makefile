@@ -48,9 +48,9 @@ test-history:
 test-perf:
 	@scripts/test-perf.sh
 
-# Every suite that can run against a deployment: ENV=staging (default) or prod with CONFIRM_PROD=yes. make release
-# runs it after each release. SKIP_IOS=1 leaves out the iPhone tests, and SKIP_HISTORY=1 the history-scale test, which
-# runs on staging only, and only reports its numbers.
+# Every suite that can run against a deployment: ENV=staging (default) or prod with CONFIRM_PROD=yes. SKIP_IOS=1 leaves
+# out the iPhone tests, and SKIP_HISTORY=1 the history-scale test, which runs on staging only, and only reports its
+# numbers.
 test-deployed:
 	@scripts/test-deployed.sh
 
@@ -85,16 +85,9 @@ storage-quota:
 calendar-resync:
 	@scripts/calendar-resync.sh
 
-# Builds the Mac app and the web bundle on this Mac, signs the bundle and uploads both: ENV=staging (default) or prod.
-# A prod release then uploads the iPhone app to TestFlight: make testflight.
-# With the release pipeline, this is the signed Mac app's step, from a release tag: docs/releasing.md.
-release:
-	@scripts/release.sh
-
 # Uploads a prod build of this commit's iPhone app to TestFlight, signing in to Apple with the App Store Connect key in
-# the config folder. make release ENV=prod runs it last, unless SKIP_TESTFLIGHT=1, which instead warns when testers'
-# build is over 60 days old. EXPORT_ONLY=1 archives and exports it without uploading. It needs Xcode 26 or later; without
-# it, gh workflow run testflight.yml --ref main uploads from GitHub Actions, which also uploads by itself for each push to
+# the config folder. EXPORT_ONLY=1 archives and exports it without uploading. It needs Xcode 27 or later; without it,
+# gh workflow run testflight.yml --ref main uploads from GitHub Actions, which also uploads by itself for each push to
 # main that changes the iPhone app's native code (docs/setup.md, TestFlight).
 testflight:
 	@scripts/testflight.sh

@@ -59,7 +59,7 @@ export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: num
   const name = nameOf(b);
   if (b.practice_id) return { done: `${name}: did it.`, partly: `${name}: logged ${formatMinutes(minutes)}.`, not: `${name}: skipped.` }[choice];
   if (choice === 'done') return `${name}: done${andLater(freed)}.`;
-  return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in Needs a new time.`;
+  return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in To schedule.`;
 }
 
 export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minutes: Minutes): void }) {

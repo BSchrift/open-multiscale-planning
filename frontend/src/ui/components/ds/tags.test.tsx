@@ -80,6 +80,7 @@ describe('TagPills', () => {
     expect(container.querySelector('.sr')!.textContent).toBe('tags: errands, calls, town, home, work');
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
     expect(container.querySelector('.sr')!.childNodes).toHaveLength(1);
+    for (const name of container.querySelectorAll('.tagname')) expect(name.childNodes).toHaveLength(1);
   });
 
   it('draws nothing for an item with no tags', () => {

@@ -3,6 +3,7 @@
 // blockClass and BlockMarks.
 
 import type { BlockResult } from '../../../core/types';
+import { OUTCOME_WORD } from '../blocks/describe';
 import type { BlockKind } from '../blocks/describe';
 import { AnswerBadge } from './AnswerBadge';
 import { Icon } from './Icon';
@@ -19,6 +20,15 @@ export function blockState(b: { result?: BlockResult | null; ended: boolean; now
   if (b.result === 'not') return 'notdone';
   if (b.ended) return 'goneby';
   return b.now ? 'now' : 'planned';
+}
+
+/**
+ * The word a block shows before its title, Now or Partly or Not done, which its name starts with so that the name holds
+ * the words on it in the order they're shown (WCAG 2.5.3 Label in Name).
+ */
+export function blockLead(state: BlockState, result?: BlockResult | null): string {
+  if (state === 'now') return 'Now';
+  return result === 'partly' || result === 'not' ? OUTCOME_WORD[result] : '';
 }
 
 /** The block's classes: blk, its kind, its state, and short for one too small for its text. */
@@ -41,7 +51,8 @@ export function BlockMarks(props: { state: BlockState; short?: boolean; look?: B
         {inbox}
         <span className="blknow">
           <span className="live" aria-hidden="true" />
-          {!short && 'Now'}
+          {/* The space ends the word for a check that reads the text run together; at the end of its box, it's not drawn. */}
+          {!short && 'Now '}
         </span>
       </>
     );

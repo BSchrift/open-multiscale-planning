@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { go, pane, syncNow } from '../seed';
+import { go, pane, planStretch, syncNow } from '../seed';
 import { closeDevices, device, signIn } from './devices';
 import { target } from './target';
 
@@ -15,7 +15,6 @@ const t = target();
 test.afterEach(closeDevices);
 
 const steps = (page: Page) => page.getByRole('navigation', { name: 'Planning steps' });
-const CTA = /^(Continue planning|Plan (now|the next stretch|your first stretch|without a cadence))$/;
 
 test('planning begun on one device resumes on another at the same step, and a finish on either ends it on both', async ({ browser }) => {
   test.skip(!t.localApi, 'needs: a fresh user each run');
@@ -27,7 +26,7 @@ test('planning begun on one device resumes on another at the same step, and a fi
 
   // A goes as far as Projects, continuing from Goals and Practices, and leaves.
   await go(a.page, 'Plan');
-  await pane(a.page, 'Plan').getByRole('button', { name: CTA }).click();
+  await planStretch(a.page, pane(a.page, 'Plan'));
   await steps(a.page).getByRole('button', { name: /Goals/ }).click();
   await a.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
   await a.page.getByRole('button', { name: 'Practices look right' }).click();
@@ -38,7 +37,7 @@ test('planning begun on one device resumes on another at the same step, and a fi
   // B, which never opened planning, offers to continue it, and opens where A left it.
   await syncNow(b.page);
   await go(b.page, 'Plan');
-  await pane(b.page, 'Plan').getByRole('button', { name: 'Continue planning' }).click();
+  await pane(b.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' }).click();
   await expect(b.page.getByRole('heading', { name: /^Step \d of \d, Projects\./ })).toBeVisible();
   await expect(b.page.locator('.welcome')).toContainText(/Practices.* done\. You were on Projects\./);
   await expect(steps(b.page).getByRole('button', { name: /Practices, done/ })).toBeVisible();
@@ -49,6 +48,6 @@ test('planning begun on one device resumes on another at the same step, and a fi
   await expect(b.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
   for (const d of [b, a]) await syncNow(d.page);
   await go(a.page, 'Plan');
-  await expect(pane(a.page, 'Plan').getByRole('button', { name: 'Continue planning' })).toHaveCount(0);
+  await expect(pane(a.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' })).toHaveCount(0);
   expect([...a.errors, ...b.errors]).toEqual([]);
 });

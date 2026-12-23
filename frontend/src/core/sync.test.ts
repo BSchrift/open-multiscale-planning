@@ -6,7 +6,7 @@ import { createDb, getMeta, META, openDb, setMeta } from './db';
 import type { Db, DbChange } from './db';
 import { sweepOrphans } from './attachments';
 import { applyRemote, getRecord, transact } from './records';
-import { createHttpSend, runSync, SyncError, syncStatus } from './sync';
+import { apiRequest, createHttpSend, createRateLimit, retryAt, runSync, SyncError, syncStatus } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import type { FieldChange, RecordChange } from './types';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
@@ -992,6 +992,8 @@ describe('createHttpSend', () => {
     await expect(respond(json(400, { error: 'invalid_deadline' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_between' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_later' }))).rejects.toMatchObject({ code: 'too_large' });
+    // And for a week plan's kept-free days.
+    await expect(respond(json(400, { error: 'invalid_kept_free_days' }))).rejects.toMatchObject({ code: 'too_large' });
   });
 
   // No app fills a request past what the server reads, but one the server finds too large as a whole has a record in it
@@ -1017,6 +1019,134 @@ describe('createHttpSend', () => {
     expect(s.record('a')!.title!.v).toBe('Call the bank');
     expect(s.record('b')!.title!.v).toBe('Fix the gate');
     expect(sizes).toEqual([2, 1, 1, 0]);
+  });
+});
+
+describe('a rate limit', () => {
+  const SECOND = 1000;
+  const HOUR = 3_600_000;
+  const API = 'https://api.example.test';
+  const auth = () => ({ accessToken: async () => 'token-1', expire: async () => undefined });
+  const limited = (headers: Record<string, string>) => new Response('{"error":"rate_limited"}', { status: 429, headers });
+  const ok = () => new Response(JSON.stringify({ cursor: 0, more: false, changes: [] }));
+
+  describe('retryAt', () => {
+    const at = (headers: Record<string, string>) => retryAt(new Headers(headers), NOW);
+
+    it('reads Retry-After in seconds or as an HTTP date', () => {
+      expect(at({ 'retry-after': '300' })).toBe(NOW + 300 * SECOND);
+      expect(at({ 'retry-after': new Date(NOW + 90 * SECOND).toUTCString() })).toBe(NOW + 90 * SECOND);
+    });
+
+    it('reads RateLimit-Reset, or the reset in RateLimit, when there is no Retry-After', () => {
+      expect(at({ 'ratelimit-reset': '45' })).toBe(NOW + 45 * SECOND);
+      expect(at({ 'ratelimit-reset': new Date(NOW + 45 * SECOND).toUTCString() })).toBe(NOW + 45 * SECOND);
+      expect(at({ ratelimit: '"default";r=0;t=30' })).toBe(NOW + 30 * SECOND);
+      expect(at({ ratelimit: 'limit=100, remaining=0, reset=20' })).toBe(NOW + 20 * SECOND);
+      expect(at({ 'retry-after': '10', 'ratelimit-reset': '45' })).toBe(NOW + 10 * SECOND);
+    });
+
+    it('waits an hour at most, whatever it says', () => {
+      expect(at({ 'retry-after': '86400' })).toBe(NOW + HOUR);
+      expect(at({ 'retry-after': new Date(NOW + 7 * 24 * HOUR).toUTCString() })).toBe(NOW + HOUR);
+    });
+
+    it('is null without a header, or with one that has passed or makes no sense', () => {
+      expect(at({})).toBeNull();
+      expect(at({ 'retry-after': '0' })).toBeNull();
+      expect(at({ 'retry-after': new Date(NOW - SECOND).toUTCString() })).toBeNull();
+      expect(at({ 'retry-after': 'soon' })).toBeNull();
+      expect(at({ 'retry-after': '-5' })).toBeNull();
+      expect(at({ ratelimit: '"default";r=10' })).toBeNull();
+    });
+  });
+
+  it('holds every request after a 429 that says how long, answering each with a 429 until then, then sends again', async () => {
+    const time = fixedClock(NOW);
+    let answer = () => limited({ 'retry-after': '120' });
+    const fetchFn = vi.fn(async () => answer());
+    const deps = { apiUrl: API, auth: auth(), fetch: fetchFn, limit: createRateLimit(time) };
+    expect((await apiRequest(deps, 'POST', '/files/upload', { id: 'a' })).status).toBe(429);
+    answer = ok;
+    time.set(NOW + 119 * SECOND);
+    // Files, calendar and export requests share the limit with sync: the edge counts every request a token sends.
+    const held = await apiRequest(deps, 'GET', '/files/usage');
+    expect(held.status).toBe(429);
+    expect(held.headers.get('retry-after')).toBe('1');
+    expect(await held.json()).toEqual({ error: 'rate_limited' });
+    await expect(createHttpSend(deps)({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'error', retryAt: NOW + 120 * SECOND });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    time.set(NOW + 120 * SECOND);
+    expect((await apiRequest(deps, 'GET', '/files/usage')).status).toBe(200);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds until an HTTP date, and an hour at most', async () => {
+    const time = fixedClock(NOW);
+    let answer = () => limited({ 'retry-after': new Date(NOW + 10 * 60 * SECOND).toUTCString() });
+    const fetchFn = vi.fn(async () => answer());
+    const send = createHttpSend({ apiUrl: API, auth: auth(), fetch: fetchFn, limit: createRateLimit(time) });
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'error', retryAt: NOW + 10 * 60 * SECOND });
+    time.set(NOW + 10 * 60 * SECOND);
+    answer = () => limited({ 'retry-after': '86400' });
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ retryAt: NOW + 10 * 60 * SECOND + HOUR });
+    time.set(NOW + 10 * 60 * SECOND + HOUR - 1);
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ retryAt: NOW + 10 * 60 * SECOND + HOUR });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds no longer than an hour after the clock is set back', async () => {
+    const time = fixedClock(NOW);
+    const fetchFn = vi.fn(async () => limited({ 'retry-after': '300' }));
+    const deps = { apiUrl: API, auth: auth(), fetch: fetchFn, limit: createRateLimit(time) };
+    await apiRequest(deps, 'GET', '/files/usage');
+    time.set(NOW - 24 * HOUR);
+    await apiRequest(deps, 'GET', '/files/usage');
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds nothing after a 429 that says nothing, as the gateway sends: the next request goes as before', async () => {
+    const time = fixedClock(NOW);
+    const fetchFn = vi.fn(async () => new Response('{"message":"Too Many Requests"}', { status: 429 }));
+    const send = createHttpSend({ apiUrl: API, auth: auth(), fetch: fetchFn, limit: createRateLimit(time) });
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'error', retryAt: null });
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'error', retryAt: null });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts no held request among telemetry's sync requests: none reached the server", async () => {
+    const counted: number[] = [];
+    const fetchFn = vi.fn(async () => limited({ 'retry-after': '60' }));
+    const send = createHttpSend({ apiUrl: API, auth: auth(), fetch: fetchFn, limit: createRateLimit(fixedClock(NOW)) }, (bytes) => counted.push(bytes));
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'error' });
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'error' });
+    expect(counted).toHaveLength(1);
+  });
+
+  it('holds both push and pull, keeping the outbox and the cursor, and syncs both once it ends', async () => {
+    const time = fixedClock(NOW);
+    const db = await openTestDb();
+    const s = server();
+    await s.send({ cursor: 0, changes: [{ type: 'task', id: 'theirs', fields: { kind: { v: 'inbox', c: formatClock({ wall: NOW, counter: 0, device: 'other' }) } } }] });
+    let limit = true;
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) =>
+      limit ? limited({ 'retry-after': '300' }) : new Response(JSON.stringify(await s.send(JSON.parse(init.body as string)))),
+    );
+    const send = createHttpSend({ apiUrl: API, auth: auth(), fetch: fetchFn, limit: createRateLimit(time) });
+    const mine = await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }));
+    await expect(runSync(db, send)).rejects.toMatchObject({ code: 'error', retryAt: NOW + 300 * SECOND });
+    limit = false;
+    time.set(NOW + 299 * SECOND);
+    await expect(runSync(db, send)).rejects.toMatchObject({ code: 'error', retryAt: NOW + 300 * SECOND });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(await outbox(db)).toHaveLength(2);
+    expect(await getRecord(db, 'task', 'theirs')).toBeUndefined();
+    expect(await cursorOf(db)).toBeNull();
+    time.set(NOW + 300 * SECOND);
+    await runSync(db, send);
+    expect(s.record(mine)!.title!.v).toBe('Call the bank');
+    expect(await getRecord(db, 'task', 'theirs')).toBeDefined();
+    expect(await outbox(db)).toEqual([]);
   });
 });
 

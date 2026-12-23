@@ -13,10 +13,26 @@ import (
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
 
-// CreateTable makes the production table's shape: pk and sk, an all-projection local index on seq, a keys-only global
-// index on when time blocks end, and a stream. An existing table is left as it is.
+// CreateTable makes the production table: TableShape's keys and indexes, and a stream. An existing table is left as it
+// is.
 func CreateTable(ctx context.Context, client *dynamodb.Client, table string) error {
-	_, err := client.CreateTable(ctx, &dynamodb.CreateTableInput{
+	in := TableShape(table)
+	in.StreamSpecification = &types.StreamSpecification{
+		StreamEnabled:  aws.Bool(true),
+		StreamViewType: types.StreamViewTypeNewImage,
+	}
+	_, err := client.CreateTable(ctx, in)
+	var exists *types.ResourceInUseException
+	if errors.As(err, &exists) {
+		return nil
+	}
+	return err
+}
+
+// TableShape is the production table's keys and indexes: pk and sk, an all-projection local index on seq, and a
+// keys-only global index on when time blocks end.
+func TableShape(table string) *dynamodb.CreateTableInput {
+	return &dynamodb.CreateTableInput{
 		TableName:   aws.String(table),
 		BillingMode: types.BillingModePayPerRequest,
 		AttributeDefinitions: []types.AttributeDefinition{
@@ -45,16 +61,7 @@ func CreateTable(ctx context.Context, client *dynamodb.Client, table string) err
 			},
 			Projection: &types.Projection{ProjectionType: types.ProjectionTypeKeysOnly},
 		}},
-		StreamSpecification: &types.StreamSpecification{
-			StreamEnabled:  aws.Bool(true),
-			StreamViewType: types.StreamViewTypeNewImage,
-		},
-	})
-	var exists *types.ResourceInUseException
-	if errors.As(err, &exists) {
-		return nil
 	}
-	return err
 }
 
 // ConflictDB fails the next Conflicts transactions the way DynamoDB does when another writer moved the counter, which

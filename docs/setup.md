@@ -8,8 +8,8 @@ Two environments exist, `staging` and `prod`. Each has its own AWS account, tabl
 
 ## 1. Tools
 
-- Node 25 and Go 1.25.
-- Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 26, or [GitHub Actions](#testflight-from-github-actions) makes them.
+- Node 26 and Go 1.26.
+- Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 27, or [GitHub Actions](#testflight-from-github-actions) makes them.
 - Docker, only for the local test suite.
 - Git, for your config folder.
 - AWS CLI v2, which `make deploy` also uses. **Update it first** if `aws --version` shows anything older than 2.20 or `exe/x86_64` on an Apple silicon Mac. Old versions can't read the `sso-session` profiles created in step 2, and x86 builds need Rosetta.
@@ -86,7 +86,7 @@ Your config lives in a folder of its own, kept in a private Git repository of yo
    | `aws.account` | The control account's id, from step 2. |
    | `aws.region` | `us-west-2`, unless you have a reason to move. |
    | `aws.profile` | `multiscale-control`. |
-   | `dns.domain` | Your domain from step 3, such as `example.com`. Without one, delete the `dns` section. |
+   | `dns.domain` | Your domain from step 3, such as `example.com`. Without one, delete the `dns` section. The public site goes on `www.` of it, and every app build links to its privacy page from Settings; a build with no domain shows no link. |
    | `dns.hostedZoneId` | The id of the zone Route 53 made for the domain in step 3, such as `Z0123456789ABCDEFGHIJ`. |
    | `dns.txt` | Optional. TXT values on the domain itself, such as `google-site-verification=…` from Google Search Console. |
 
@@ -344,7 +344,7 @@ It fails when a budget is missed or a part fails, such as an iPhone that isn't u
 
 On staging it signs in through the hosted sign-in page as the history user: the browser at `http://localhost:5199`, so it needs the `http://localhost:5199/auth/callback` callback the browser tests above need, and the Mac app at `multiscale-staging://auth/callback` and the iPhone at `multiscale://auth/callback`, which the example config already has. The first run seeds the account, paced to 500 write units a second, half of what one user's partition takes, so the table's throttling alarm stays quiet; `HISTORY_WRITE_UNITS` changes the pace. Every record has a fixed id and clock, so later runs write nothing, though they still send every batch. When the made-up records change, `HISTORY.version` in `frontend/src/core/history-testing.ts` goes up, so a reseed's clocks win; records the new version no longer makes stay behind, and a fresh history user starts clean.
 
-`make test-deployed` runs it on staging with `HISTORY_REPORT_ONLY=1`, and `SKIP_HISTORY=1` leaves it out. A release checks staging the same way, so a missed budget never holds up `make release`; a device missing records still fails it.
+`make test-deployed` runs it on staging with `HISTORY_REPORT_ONLY=1`, and `SKIP_HISTORY=1` leaves it out. A release checks staging the same way, so a missed budget never holds up a release; a device missing records still fails it.
 
 ## 12. Deploy prod
 
@@ -372,7 +372,7 @@ Then repeat for prod, replacing `staging` with `prod` everywhere, starting with 
 
 ## 13. Build the desktop app
 
-Builds take the environment, so a staging install and a prod install each reach their own backend. A build reads `<env>.outputs.json` and `<env>.yaml` from your config folder.
+Builds take the environment, so a staging install and a prod install each reach their own backend. A build reads `<env>.outputs.json` and `<env>.yaml` from your config folder, and the domain in `control.yaml` for the privacy policy's link.
 
 ```sh
 cd frontend
@@ -383,7 +383,7 @@ cd ..
 
 Open the disk image in `frontend/release/prod/` and drag **Multiscale** to Applications. Sign in with the prod user from step 12.
 
-A disk image built on this Mac opens as it is. A downloaded one opens without a warning only once it's notarized, which `make release` does when step 15's Developer ID and App Store Connect key are set up. Until then the build is signed ad hoc, and macOS refuses to open a downloaded copy until you choose **Open Anyway** under **System Settings > Privacy & Security**.
+A disk image built on this Mac opens as it is. A downloaded one opens without a warning only once it's notarized, which `scripts/mac-app.sh` and the Mac release do when step 15's Developer ID and App Store Connect key are set up. Until then the build is signed ad hoc, and macOS refuses to open a downloaded copy until you choose **Open Anyway** under **System Settings > Privacy & Security**.
 
 With a domain, release instead, and the installed apps keep themselves up to date. See [Releasing updates](#releasing-updates).
 
@@ -448,8 +448,8 @@ The Apple Developer Program costs about $99 a year; check the current price when
    chmod 600 "$MULTISCALE_CONFIG_DIR"/AuthKey_*.p8 "$MULTISCALE_CONFIG_DIR/asc-issuer-id"
    ```
 
-   `make release` now notarizes the Mac app and its disk image, staples Apple's ticket to both so that they open offline too, and checks them with `spctl` and `xcrun stapler validate`. The release stops if any of that fails. Without the key, it says so and releases the app signed but not notarized. To replace the key, revoke it in App Store Connect and swap both files.
-8. Optionally, let GitHub Actions build, sign and notarize the Mac app for each commit that needs a new one, which the release pipeline checks and publishes, so you no longer release it from the Mac. It needs the certificate and key from items 5 and 7 in a GitHub environment that only `main` can use: see [Setting up the Mac release](releasing.md#setting-up-the-mac-release). When you replace either, set its secret again.
+   `ENV=<env> MULTISCALE_CONFIG_DIR=<config folder> scripts/mac-app.sh` now notarizes the Mac app and its disk image, staples Apple's ticket to both so that they open offline too, and checks them with `spctl` and `xcrun stapler validate`. It stops if any of that fails. Without the key, it says so and builds the app signed but not notarized. To replace the key, revoke it in App Store Connect and swap both files.
+8. Let GitHub Actions build, sign and notarize the Mac app for each commit that needs a new one, which the release pipeline checks and publishes. It needs the certificate and key from items 5 and 7 in a GitHub environment that only `main` can use: see [Setting up the Mac release](releasing.md#setting-up-the-mac-release). When you replace either, set its secret again.
 
 ## Real-phone checklist
 
@@ -465,7 +465,7 @@ A Simulator can't prove these, so check them once on a real phone:
 
 ## TestFlight
 
-With a paid membership, testers can install the iPhone app from TestFlight instead of Xcode. A TestFlight build is a prod build of one commit, so it takes prod's updates like any other prod build. `make testflight` archives it, signs it for App Store Connect and uploads it, and a prod release does the same as its last step. App Store Connect takes only builds made with Xcode 26 or later, so on a Mac with an older Xcode, upload [from GitHub Actions](#testflight-from-github-actions) instead. Once that's set up, GitHub Actions uploads a build by itself for each push to main that changes the iPhone app's native code, and the release pipeline switches the iPhone feed once testers can install it.
+With a paid membership, testers can install the iPhone app from TestFlight instead of Xcode. A TestFlight build is a prod build of one commit, so it takes prod's updates like any other prod build. `make testflight` archives it, signs it for App Store Connect and uploads it, and a prod release does the same as its last step. App Store Connect takes only builds made with Xcode 27 or later from April 2027, and warns of it before then, so on a Mac with an older Xcode, upload [from GitHub Actions](#testflight-from-github-actions) instead. Once that's set up, GitHub Actions uploads a build by itself for each push to main that changes the iPhone app's native code, and the release pipeline switches the iPhone feed once testers can install it.
 
 Once:
 
@@ -486,7 +486,6 @@ Once:
 Each build:
 
 - `make testflight` uploads the checkout's commit, so commit first. The build number is the commit's time, as a release's is. It stops before building when Xcode is older than 26, App Store Connect has no app record yet, or it already has that build, and before uploading when the archived app has a symbolic link, which App Store Connect refuses. It then waits while App Store Connect processes the build, usually within half an hour, stopping with Apple's reasons if App Store Connect refuses the upload, gives it to the external group **Testers**, describes it with its commit's subject, submits it for Beta App Review, and prints the group's public link. The first run makes the group, with the public link on and no limit. `node scripts/testflight.ts testers <config folder> <build>` in `frontend` does that step again on its own, for a build whose upload finished but whose wait ran out.
-- `make release ENV=prod` uploads one as its last step, once its tests pass, and so needs Xcode 26 too. `SKIP_TESTFLIGHT=1` leaves it out, and the release then warns if testers' build is more than 60 days old. TestFlight builds stop opening after 90 days.
 - The app declares that it uses no encryption beyond HTTPS, so uploads ask no export compliance questions.
 
 Testers need an account as well as an invitation, since self sign-up is off:
@@ -506,7 +505,7 @@ Then send them the **Testers** group's public link, which each upload prints and
 
 ### TestFlight from GitHub Actions
 
-`.github/workflows/testflight.yml` runs the same `scripts/testflight.sh` on one of GitHub's Macs, with Xcode 26, for a commit on `main`. It runs for each push to `main`, and uploads only when the iPhone app's native code differs from TestFlight's latest build's, however that was uploaded, since Beta App Review sees each build and GitHub's Macs are shared with CI. Every hour, `.github/workflows/testflight-review.yml` tells the release pipeline which build testers can install, so it can switch the iPhone feed: see [iPhone apps from TestFlight](releasing.md#iphone-apps-from-testflight). Both run in the `release` environment, which holds the App Store Connect key and may need your approval ([releasing.md](releasing.md#the-release-environment)).
+`.github/workflows/testflight.yml` runs the same `scripts/testflight.sh` on one of GitHub's Macs, with Xcode 27, for a commit on `main`. It runs for each push to `main`, and uploads only when the iPhone app's native code differs from TestFlight's latest build's, however that was uploaded, since Beta App Review sees each build and GitHub's Macs are shared with CI. Every hour, `.github/workflows/testflight-review.yml` tells the release pipeline which build testers can install, so it can switch the iPhone feed: see [iPhone apps from TestFlight](releasing.md#iphone-apps-from-testflight). Both run in the `release` environment, which holds the App Store Connect key and may need your approval ([releasing.md](releasing.md#the-release-environment)).
 
 Once, after steps 1, 2 and 4 above:
 
@@ -543,7 +542,7 @@ It listens on `localhost:8787`, which app builds without an `ENV` use by default
 
 To run several side by side, `scripts/local-stack.sh` starts all three on free ports, prints the API's URL as `LOCAL_API_URL=...`, and removes everything when stopped. Pass that variable to `npm run dev` or an app build to use it.
 
-App builds share `frontend/dist` and the iOS build folders, so `npm run build`, `npm run ios:sync`, `npm run electron:build`, `make release`, `make test-ios` and the Electron part of `make test-e2e` take turns: one started while another runs says it's waiting and starts once the other is done.
+App builds share `frontend/dist` and the iOS build folders, so `npm run build`, `npm run ios:sync`, `npm run electron:build`, `make test-ios` and the Electron part of `make test-e2e` take turns: one started while another runs says it's waiting and starts once the other is done.
 
 ## Day to day
 
@@ -559,7 +558,6 @@ App builds share `frontend/dist` and the iOS build folders, so `npm run build`, 
 | App and iPhone tests, no AWS | `make test-e2e`, `make test-ios` |
 | A five-year account timed against its budgets | `make test-history`, `make test-history ENV=staging` |
 | This checkout's web bundle beside prod's, on one device and syncing | `make test-compat`, `make test-compat ENV=staging` |
-| Release the apps to staging, or prod | `make release`, `make release ENV=prod` |
 | Upload the iPhone app to TestFlight | `make testflight` |
 | Make a tester's account | `make tester EMAIL=<their email>` |
 | Show or raise one person's storage quota | `make storage-quota ENV=prod EMAIL=… GB=5` |
@@ -583,11 +581,7 @@ The script prints these steps with the names filled in.
 
 ### Releasing updates
 
-Once the release pipeline is set up, each main commit releases through it, and this is the step on your Mac for the signed apps: see [releasing.md](releasing.md). With the Mac release set up too, the pipeline publishes each new Mac app that GitHub Actions builds, and this step is only for the iPhone. With [TestFlight from GitHub Actions](#testflight-from-github-actions) as well, GitHub Actions uploads each new iPhone app and the pipeline switches its feed, so no step is left for the Mac.
-
-`make release ENV=<env>` builds the Mac app and the web bundle on your Mac from a clean checkout, signs the bundle, signs and notarizes the Mac app when step 15 is done, and uploads the disk image to `https://downloads.<zone>/Multiscale.dmg`, the update feed to `https://release.<zone>`, and the web app to `https://<zone>`. Link people to the disk image to install.
-
-Then it runs `make test-deployed` against what it just released, checking the web app serves that version, and fails if any suite does. The release is live by then, so to go back, revert the bad commit and release that. Releasing an older commit would only roll back the web app: its build number is its commit's time, and the apps skip any release whose build isn't newer than the one they run. `SKIP_TESTS=1` leaves the tests out, for a fix that can't wait; run `make test-deployed` after.
+Each main commit releases through the release pipeline: see [releasing.md](releasing.md). With the Mac release set up, the pipeline publishes each new Mac app that GitHub Actions builds, and with [TestFlight from GitHub Actions](#testflight-from-github-actions), GitHub Actions uploads each new iPhone app and the pipeline switches its feed.
 
 The web app keeps its data in the browser and syncs like the apps. It opens in one tab at a time, and it doesn't send reminders.
 
@@ -595,10 +589,9 @@ Where the browser keeps it:
 
 - **In SQLite on the browser's private file system (OPFS)**, run in a worker, in browsers released since March 2023, Safari 16.4 or later among them. Each change is on disk once it's saved, so a reload straight after an edit keeps it, and an edit takes the same time however long the history is.
 - **In memory, saved whole to IndexedDB** 200 ms after each change, where OPFS isn't available, such as a private window in Safari. A reload within those 200 ms loses the last change. This is how every browser kept it before OPFS.
-- **Moving to OPFS** happens the first time a browser opens a bundle with OPFS: it copies the database file from IndexedDB, and leaves that file where it is.
-- **For one release, the file in IndexedDB stays current.** The OPFS bundle copies its whole database there 200 ms after each change, in its worker once the change is saved, so a rollback to the bundle before still finds every change but the last 200 ms. If that older bundle then changes the file, the OPFS bundle takes it back the next time it opens. Once no one can go back to a bundle from before OPFS, a later release drops this copy, as the `shortcut:` in `frontend/src/platform/opfs.worker.ts` says. It keeps the first move from IndexedDB, for browsers that skip a release.
+- **Moving to OPFS** happens the first time a browser opens a bundle with OPFS: it moves the database file from IndexedDB, and then removes it there.
 
-The first release makes the signing key, `<env>.release-key.pem`, in your config folder. Apps built after that carry its public half and install only bundles it signed, so keep it backed up. A lost key means building and installing the apps again with a new one.
+Before the first release, make each environment's signing key in your config folder: `node frontend/scripts/release-files.ts key "$MULTISCALE_CONFIG_DIR/<env>.release-key.pem"`. Apps built after that carry its public half and install only bundles it signed, so keep it backed up. A lost key means building and installing the apps again with a new one.
 
 How the apps update:
 

@@ -17,6 +17,8 @@ import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
+import { cellId, optionId, SearchList } from './SearchList';
+import type { ChoiceGroup } from './SearchList';
 import { Sheet } from './Sheet';
 import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
@@ -78,6 +80,57 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(undo).toHaveBeenCalledOnce();
     expect(screen.queryByText('Moved')).toBeNull();
+  });
+
+  it('with focus moved to Undo, ignores an Enter still held from the key that saved, and takes a new press', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Saver />);
+      screen.getByText('save').focus();
+      // Held down: the first press saves, and the ones the key repeats land on Undo, which now has focus.
+      await userEvent.keyboard('{Enter>4}');
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+      expect(undo).not.toHaveBeenCalled();
+      await userEvent.keyboard('{/Enter}');
+      // A new press, once the moment a second press from habit would come has gone.
+      act(() => vi.advanceTimersByTime(600));
+      await userEvent.keyboard('{Enter}');
+      expect(undo).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with focus moved to Undo, ignores a second quick press of Enter or Space, made from habit, and still takes a click', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    await inApp(<Saver />);
+    screen.getByText('save').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(undo).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it('with focus moved to Undo, Undo is described by the message, so focus reads what it undoes', async () => {
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved to Inbox, 2pm to 2:30pm', { undo: vi.fn(), focusUndo: true, spoken: 'Call the bank, beside Team sync.' })}>save</button>;
+    }
+    await inApp(<Saver />);
+    await userEvent.click(screen.getByText('save'));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
   });
 
   it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
@@ -194,11 +247,129 @@ describe('Toast', () => {
     }
   });
 
+  /** A click as a mouse or finger makes it: pressed, then let go. */
+  const press = (el: Element) => {
+    fireEvent.pointerDown(el);
+    fireEvent.click(el, { detail: 1 });
+  };
+
+  it('stays until the next action when the change came from the keyboard or a screen reader, so Undo can be reached', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host undo={vi.fn()} />);
+      // Enter on the button: its key, then a click with no press.
+      fireEvent.keyDown(screen.getByText('go'), { key: 'Enter' });
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      // Keys, as Tab on the way to Undo, never put it away; the next tap does.
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      press(document.body);
+      expect(screen.queryByText('Moved')).toBeNull();
+
+      // A screen reader's or a switch's click comes with no key and no press.
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+
+      // A press, after all that, is back to 5 seconds.
+      press(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(6000));
+      await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** Esc, and what the page does with it, drawn. */
+  const esc = async (el: Element) => {
+    fireEvent.keyDown(el, { key: 'Escape' });
+    await act(async () => {});
+  };
+  /** Enter on the button, so its toast stays. */
+  const fromKeys = (el: Element) => {
+    fireEvent.keyDown(el, { key: 'Enter' });
+    fireEvent.click(el);
+  };
+
+  it('Esc puts away a toast that stays, without undoing, and focus stays or goes back where it was', async () => {
+    const undo = vi.fn();
+    await inApp(<Host undo={undo} />);
+    const go = screen.getByText('go');
+    act(() => go.focus());
+    fromKeys(go);
+    await esc(go);
+    expect(screen.queryByText('Moved')).toBeNull();
+    expect(go).toHaveFocus();
+
+    // From its Undo, focus goes back to the button.
+    fromKeys(go);
+    const undoButton = screen.getByRole('button', { name: 'Undo' });
+    act(() => undoButton.focus());
+    await esc(undoButton);
+    expect(screen.queryByText('Moved')).toBeNull();
+    expect(go).toHaveFocus();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('Esc goes first to an open dialog, menu or list, a text field, or anything else it closes', async () => {
+    function Panel() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <div onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
+          <button>Keep</button>
+        </div>
+      ) : null;
+    }
+    await inApp(
+      <>
+        <Host undo={vi.fn()} />
+        <input aria-label="Title" />
+        <Panel />
+      </>,
+    );
+    fromKeys(screen.getByText('go'));
+    for (const role of ['dialog', 'menu', 'listbox']) {
+      const open = document.createElement('div');
+      open.setAttribute('role', role);
+      document.body.append(open);
+      await esc(document.body);
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      open.remove();
+    }
+    const title = screen.getByLabelText('Title');
+    act(() => title.focus());
+    await esc(title);
+    expect(screen.getByText('Moved')).toBeInTheDocument();
+    const keep = screen.getByRole('button', { name: 'Keep' });
+    act(() => keep.focus());
+    await esc(keep);
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+    expect(screen.getByText('Moved')).toBeInTheDocument();
+    // Then nothing else has it.
+    await esc(document.body);
+    expect(screen.queryByText('Moved')).toBeNull();
+  });
+
+  it('goes on its own after a change from the keyboard when it has no Undo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      fireEvent.keyDown(screen.getByText('go'), { key: 'Enter' });
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(4000));
+      await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('waits while Undo has focus or the mouse is on it, but not for a finger', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Host undo={vi.fn()} />);
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       const undo = screen.getByRole('button', { name: 'Undo' });
       act(() => undo.focus());
       act(() => vi.advanceTimersByTime(20_000));
@@ -213,7 +384,7 @@ describe('Toast', () => {
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
 
       // WebKit sends a finger's touch as pointer events too; resting on it mustn't keep it up.
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       fireEvent.pointerEnter(toastOf(screen.getByRole('button', { name: 'Undo' })), { pointerType: 'touch' });
       act(() => vi.advanceTimersByTime(6000));
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
@@ -223,35 +394,32 @@ describe('Toast', () => {
   });
 
   it('still waits when another toast takes its place while Undo has focus or the mouse is on it', async () => {
+    // Changes that come with no tap or key of their own, as a widget's do when the app opens, so none puts the toast away
+    // or keeps it up by itself.
+    let toast!: ReturnType<typeof useToast>;
     function Changes() {
-      const toast = useToast();
-      return (
-        <>
-          <button onClick={() => toast.show('Moved', { undo: vi.fn() })}>move</button>
-          <button onClick={() => toast.show('Placed', { undo: vi.fn() })}>place</button>
-          <button onClick={() => toast.show('Saved')}>save</button>
-        </>
-      );
+      toast = useToast();
+      return null;
     }
+    const show = (message: string, undo = true) => act(() => toast.show(message, undo ? { undo: vi.fn() } : {}));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Changes />);
-      // Clicks with no press, as from the keyboard, so none puts the toast away.
-      fireEvent.click(screen.getByText('move'));
+      show('Moved');
       act(() => screen.getByRole('button', { name: 'Undo' }).focus());
-      fireEvent.click(screen.getByText('place'));
+      show('Placed');
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
       act(() => vi.advanceTimersByTime(20_000));
       expect(screen.getByText('Placed')).toBeInTheDocument();
       // One with no Undo takes the focus with it, so nothing holds the toast after.
-      fireEvent.click(screen.getByText('save'));
+      show('Saved', false);
       act(() => vi.advanceTimersByTime(4000));
       await waitFor(() => expect(screen.queryByText('Saved')).toBeNull());
 
-      fireEvent.click(screen.getByText('move'));
+      show('Moved');
       fireEvent.pointerEnter(toastOf(screen.getByRole('button', { name: 'Undo' })), { pointerType: 'mouse' });
       // The mouse never moves, so nothing tells the toast it's still on it: it has to be the toast the mouse was on.
-      fireEvent.click(screen.getByText('place'));
+      show('Placed');
       act(() => vi.advanceTimersByTime(20_000));
       expect(screen.getByText('Placed')).toBeInTheDocument();
     } finally {
@@ -266,7 +434,7 @@ describe('Toast', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Host undo={vi.fn()} />);
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       const undo = screen.getByRole('button', { name: 'Undo' });
       fireEvent(undo, createEvent.pointerOver(undo, { pointerType: 'mouse', relatedTarget: screen.getByText('go') }));
       for (const el of [toastOf(undo), undo]) fireEvent(el, createEvent.pointerEnter(el, { pointerType: 'mouse' }));
@@ -587,6 +755,40 @@ describe('Popover', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('stays open for a press in a popup it opened above it, or on a toast', async () => {
+    const onClose = vi.fn();
+    await inApp(
+      <>
+        <Popover label="Add task" onClose={onClose}>
+          <button>inside</button>
+        </Popover>
+        <div role="dialog" aria-modal="true" aria-label="Revise chapter three">
+          <button>in the popup</button>
+        </div>
+        <div className="toast">
+          <button className="toastact">Undo</button>
+        </div>
+      </>,
+    );
+    await userEvent.click(screen.getByText('in the popup'));
+    await userEvent.click(screen.getByText('Undo'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on a press elsewhere in the dialog it is in', async () => {
+    const onClose = vi.fn();
+    await inApp(
+      <div role="dialog" aria-modal="true" aria-label="Process Inbox">
+        <button>on the card</button>
+        <Popover label="Links and photos" onClose={onClose}>
+          <button>inside</button>
+        </Popover>
+      </div>,
+    );
+    await userEvent.click(screen.getByText('on the card'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('becomes a sheet on phone', async () => {
     await inApp(
       <Popover label="Edit milestone" onClose={() => undefined}>
@@ -595,6 +797,46 @@ describe('Popover', () => {
       'phone',
     );
     expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toHaveClass('sheet');
+  });
+});
+
+describe('SearchList', () => {
+  const rows = (run: () => void): ChoiceGroup[] => [
+    { key: 'new', choices: [{ key: 'new', said: 'New task: chapter', body: 'New task: chapter' }] },
+    {
+      key: 'p',
+      label: 'Finish the first draft',
+      choices: [
+        { key: 't1', said: 'Draft chapter five, 3h', body: 'Draft chapter five', cell: { said: '3h this week: Draft chapter five', body: '3h' } },
+        { key: 't2', said: 'Revise chapter three, 1h 30m', body: 'Revise chapter three', cell: { said: 'Add 1h 30m to this week: Revise chapter three', body: '+ 1h 30m', run } },
+      ],
+    },
+  ];
+
+  it('is a listbox of options, or with a second cell on some rows, such as a week chip, a grid of rows', async () => {
+    const chose = vi.fn();
+    const run = vi.fn();
+    await inApp(<SearchList id="l" label="A new task or one you have" groups={rows(run).map((g) => ({ ...g, choices: g.choices.map(({ cell: _, ...c }) => c) }))} lit={0} onChoose={chose} />);
+    expect(screen.getByRole('listbox', { name: 'A new task or one you have' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    cleanup();
+
+    await inApp(<SearchList id="l" label="A new task or one you have" groups={rows(run)} lit={2} cell onChoose={chose} />);
+    const grid = screen.getByRole('grid', { name: 'A new task or one you have' });
+    expect(screen.getByRole('rowgroup', { name: 'Finish the first draft' })).toBeInTheDocument();
+    const [, , revise] = screen.getAllByRole('row');
+    expect(revise).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('gridcell').map((c) => c.id)).toEqual([optionId('l', 0), optionId('l', 1), cellId('l', 1), optionId('l', 2), cellId('l', 2)]);
+    expect(screen.getByRole('gridcell', { name: 'Add 1h 30m to this week: Revise chapter three' })).toHaveClass('lit');
+    // The chip runs its own action; the rest of the row chooses it. A chip that's on only says so.
+    await userEvent.click(screen.getByText('+ 1h 30m'));
+    expect(run).toHaveBeenCalledOnce();
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('3h'));
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('Revise chapter three'));
+    expect(chose).toHaveBeenCalledWith(expect.objectContaining({ key: 't2' }));
+    expect(grid).toBeInTheDocument();
   });
 });
 

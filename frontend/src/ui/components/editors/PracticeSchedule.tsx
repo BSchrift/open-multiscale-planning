@@ -219,7 +219,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
               −
             </Button>
             <span className="stepval">
-              <b>{s.count}</b> {s.count === 1 ? 'time' : 'times'} a week
+              <b>{s.count}</b>{` ${s.count === 1 ? 'time' : 'times'} a week`}
             </span>
             <Button type="button" className="step" aria-label="One more time a week" aria-disabled={s.count >= 7} onClick={() => step(1)}>
               +

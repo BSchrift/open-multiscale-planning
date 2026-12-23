@@ -1,9 +1,8 @@
 // The iPhone app on TestFlight, through the App Store Connect API with the key in the config folder, the same key that
-// notarizes the Mac app. scripts/testflight.sh and scripts/release.sh run it:
+// notarizes the Mac app. scripts/testflight.sh runs it:
 //   node scripts/testflight.ts key <config folder>            prints the key's exports for testflight.sh to eval
 //   node scripts/testflight.ts check <config folder> <build>  fails unless Xcode is new enough for App Store Connect, it
 //                                                             has the app, and <build> is newer than every build uploaded
-//   node scripts/testflight.ts age <config folder>            warns when the last TestFlight build is over 60 days old
 //   node scripts/testflight.ts revoke-runner <config folder>  on a GitHub Actions runner, revokes the certificates Xcode
 //                                                             made there (.github/workflows/testflight.yml)
 //   node scripts/testflight.ts testers <config folder> <build> once <build> is processed, gives it to the Testers group,
@@ -27,12 +26,8 @@ import { pathToFileURL } from 'node:url';
 import { notarizeEnv } from './mac-signing.ts';
 
 const API = 'https://api.appstoreconnect.apple.com';
-const DAY_MS = 86_400_000;
-// TestFlight builds stop opening 90 days after upload. Warning at 60 leaves a month to upload another.
-const EXPIRES_AFTER_DAYS = 90;
-const WARN_AFTER_DAYS = 60;
-// App Store Connect refuses builds made with an older SDK than Xcode 26's.
-const MIN_XCODE = 26;
+// App Store Connect refuses builds made with an older SDK than Xcode 27's from April 2027, and warns of it before then.
+const MIN_XCODE = 27;
 // The repository's root, whose git history tells which commit a TestFlight build came from.
 const REPO = join(import.meta.dirname, '../..');
 
@@ -146,15 +141,6 @@ export function xcodeRefusal(version: string): string | null {
   const found = /^Xcode (\d+)\S*/m.exec(version);
   if (found && Number(found[1]) >= MIN_XCODE) return null;
   return `App Store Connect takes only builds made with Xcode ${MIN_XCODE} or later, and this Mac has ${found?.[0] ?? 'no Xcode it could find'}. Update Xcode, or upload from GitHub Actions: docs/setup.md, TestFlight.`;
-}
-
-/** A warning when testers' TestFlight build is close to expiring, or they have none. Null when it's recent. */
-export function ageWarning(state: TestflightState, now = new Date()): string | null {
-  if (!state.app) return 'App Store Connect has no app for the iPhone app yet, so testers have no TestFlight build.';
-  if (!state.last) return 'TestFlight has no build of the iPhone app yet. Run make testflight.';
-  const days = Math.floor((now.getTime() - state.last.uploaded.getTime()) / DAY_MS);
-  if (days <= WARN_AFTER_DAYS) return null;
-  return `The last TestFlight build was uploaded ${days} days ago, and TestFlight builds expire after ${EXPIRES_AFTER_DAYS} days. Run make testflight.`;
 }
 
 /** The SHA-1 fingerprints of the signing identities that security find-identity lists. */
@@ -410,14 +396,6 @@ async function main([command, configDir, arg]: string[]) {
     const { bundleId, state: s } = await state(configDir);
     const refusal = uploadRefusal(s, bundleId, Number(build));
     if (refusal) throw new Error(refusal);
-  } else if (command === 'age' && configDir) {
-    // Only ever a warning: a release has already gone out by the time this runs.
-    try {
-      const warning = ageWarning((await state(configDir)).state);
-      if (warning) console.log(`Warning: ${warning}`);
-    } catch (error) {
-      console.log(`Warning: couldn't check the last TestFlight build's age. ${(error as Error).message}`);
-    }
   } else if (command === 'revoke-runner' && configDir) {
     // A runner's keychains hold only what its run made. A Mac's hold its owner's own certificates, which this would revoke.
     if (process.env.GITHUB_ACTIONS !== 'true') throw new Error('revoke-runner runs only on a GitHub Actions runner.');
@@ -447,7 +425,7 @@ async function main([command, configDir, arg]: string[]) {
     else console.log(`Testers can install build ${record.build}, from ${record.commit!.slice(0, 7)}, with the iPhone native code ${record.shell}.`);
   } else {
     throw new Error(
-      'Use: testflight.ts key <config folder> | check <config folder> <build> | age <config folder> | revoke-runner <config folder> | testers <config folder> <build> | needed <config folder> | latest <config folder> <file>',
+      'Use: testflight.ts key <config folder> | check <config folder> <build> | revoke-runner <config folder> | testers <config folder> <build> | needed <config folder> | latest <config folder> <file>',
     );
   }
 }

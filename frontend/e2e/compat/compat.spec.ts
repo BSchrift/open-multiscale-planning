@@ -3,10 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { formatDate } from '../../src/core/dates';
+import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, readRecord, seed, setDate, syncNow } from '../seed';
+import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -77,8 +77,9 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
   });
 }
 
-// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new.
-const either = (old: string, now: string) => new RegExp(`^(?:${[old, now].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new. Some take
+// more than two, where words changed in more than one release.
+const either = (...words: string[]) => new RegExp(`^(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
 /** Ticks a one off, which then waits behind Show done. A failed save shows in the errors. */
 async function tick(page: Page, title: string, errors: string[]) {
@@ -114,14 +115,21 @@ function house(run: string, dates: { start: string; end: string; due: string }) 
 
 type House = ReturnType<typeof house>['titles'];
 
-/** Marks the fence done from its settings, which cancels its open task. */
+/**
+ * Marks the fence done from its settings, which cancels its open task. This app asks in a dialog where the task goes,
+ * and Drop task cancels it, as older apps' question did.
+ */
 async function finishFence(page: Page, h: House) {
   const project = await openProject(page, false, h.goal, h.fence);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
-  await dialog.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
-  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`))).toBeVisible();
+  await page.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
+  const drop = page.getByRole('button', { name: 'Drop task' });
+  const said = page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`, `Marked ${h.fence} done. Dropped 1 task.`));
+  await expect(drop.or(said)).toBeVisible();
+  if (await drop.isVisible()) await drop.click();
+  await expect(said).toBeVisible();
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */
@@ -351,7 +359,7 @@ test.describe('one device', () => {
 
     // The update makes the item a practice from its card: it closes, with a link to the practice.
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Order more coffee beans' }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Order more coffee beans$/ }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^New practice/ }).click();
@@ -529,13 +537,13 @@ test.describe('one device', () => {
     ];
     await openSeeded(page, [...week, ...irregular]);
     const lane = () => pane(page, 'Week').getByRole('region', { name: 'To schedule' });
-    const card = (title: string, line: string) => lane().getByRole('button', { name: `${title}, Practice, ${line}, to schedule` });
+    const card = (title: string, line: string) => lane().getByRole('button', { name: `${title}, ${line}, Practice, to schedule` });
     // The count waits above the week. Of the set days, Thursday is skipped, and Friday's own 9:30 is its set time, so
     // the update has placed it there and nothing of the run waits.
     const expectUpdate = async () => {
       await go(page, 'Week');
       await expect(card('Climbing', '3 more this week, 30m each')).toBeVisible();
-      await expect(pane(page, 'Week').getByRole('button', { name: /, Practice, 30 minutes on (Thursday|Friday)/ })).toHaveCount(0);
+      await expect(pane(page, 'Week').getByRole('button', { name: /, Practice(, 30 minutes)? on (Thursday|Friday)|^Morning run, (Thu|Fri), / })).toHaveCount(0);
       expect(await readRecord(page, 'time_block', 'session:pr2:2026-11-06')).toMatchObject({ start: at(6, '09:30'), end: at(6, '10:00') });
     };
     await expectUpdate();
@@ -665,9 +673,7 @@ test.describe('one device', () => {
     const steps = () => page.getByRole('navigation', { name: 'Planning steps' });
     const plan = async () => {
       await go(page, 'Plan');
-      await pane(page, 'Plan')
-        .getByRole('button', { name: /^(Continue planning|Plan now|Plan (the next|your first) stretch)$/ })
-        .click();
+      await planStretch(page, pane(page, 'Plan'));
     };
     // The update keeps planning's step on the device as a key, beside the number the bundle before reads.
     await plan();
@@ -796,7 +802,7 @@ test.describe('one device', () => {
     await popup.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved Outline chapters six and seven.')).toBeVisible();
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Buy a bike lock' }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Buy a bike lock$/ }).click();
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('Added Buy a bike lock to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
@@ -830,7 +836,7 @@ test.describe('one device', () => {
 
     page = await relaunch(page, 'old', errors);
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Buy a bike lock' }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Buy a bike lock$/ }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^Save as a note/ }).click();
@@ -861,7 +867,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await setDate(page, 'Renew the passport', '2026-11-20');
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Read https://www.sleepfoundation.org/sleep-hygiene' }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Read https:\/\/www\.sleepfoundation\.org\/sleep-hygiene$/ }).click();
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
@@ -903,7 +909,7 @@ test.describe('one device', () => {
     await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Pick up the parcel' }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('Added Pick up the parcel to One offs');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
@@ -934,7 +940,13 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true }).click();
+    // A bundle before that already shows Later folds them away: on CI, origin/main once Later is on there, as it is now.
+    // Staging's cross-version suite still runs this against prod's.
+    const ramen = pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true });
+    const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' });
+    await expect(ramen.or(fold)).toBeVisible();
+    test.skip(await fold.isVisible(), 'The bundle before already shows Later, so there is no older one to run against.');
+    await ramen.click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Try the ramen place' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Try the new ramen place');
@@ -944,11 +956,14 @@ test.describe('one device', () => {
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', next_due: null, ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
 
-    // Updated again, the update finds them as it left them.
+    // Updated again, the update finds them as it left them: the renamed one still Later, the dated one live on its day.
     page = await relaunch(page, 'new', errors);
     await everyScreen(page);
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
+    await go(page, 'One offs');
+    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1 task' })).toBeVisible();
+    await expect(oneOffRow(page, 'Try the climbing gym').getByText(/^Nov 20/)).toBeVisible();
     expect(errors).toEqual([]);
   });
 });
@@ -1299,6 +1314,45 @@ test('an old device changing a task keeps the deadline and time range a new devi
   expect(newDevice.errors).toEqual([]);
 });
 
+// Days Shift days kept free, as the update stores them on a week plan, reach the server, which checks them, and a device
+// on the last release, which keeps them through its own write to the plan and its sync. The week is years ahead and
+// this run's own, so a deployment's shared test user never has a suggestion kept off a day by another run.
+test('an old device changing a week plan keeps the days a new device kept free', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const week = weekStart(daysAhead(7 * (520 + (parseInt(run, 16) % 2000))));
+  const id = `week:${week}`;
+  const kept = [addDays(week, 1), addDays(week, 2)];
+  const skipped = [`e2e-${run}-run:${addDays(week, 4)}`];
+  const oldDevice = await device(browser, `e2e-${run}`, on('old'));
+  const newDevice = await device(browser, `e2e-${run}`, on('new'));
+  consoleErrors(oldDevice.page, oldDevice.errors, 'old');
+  consoleErrors(newDevice.page, newDevice.errors, 'new');
+  await seed(newDevice.page, [{ type: 'week_plan', id, fields: { week_start: week, kept_free_days: kept } }]);
+  await signIn(oldDevice.page);
+  await signIn(newDevice.page);
+  await syncNow(newDevice.page);
+  await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+  await syncNow(oldDevice.page);
+  expect((await readRecord(oldDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+
+  // The old device skips a session that week, through its own writer, which changes only the field it writes.
+  await seed(oldDevice.page, [{ type: 'week_plan', id, fields: { skipped_sessions: skipped } }]);
+  await syncNow(oldDevice.page);
+  await syncNow(newDevice.page);
+  await expect.poll(async () => (await readRecord(newDevice.page, 'week_plan', id))?.skipped_sessions).toEqual(skipped);
+  expect((await readRecord(newDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+  expect((await readRecord(oldDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+
+  // A deployment's test user keeps nothing live.
+  await seed(oldDevice.page, [{ type: 'week_plan', id, fields: { deleted_at: new Date().toISOString() } }]);
+  await syncNow(oldDevice.page);
+  await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+
+  expect(oldDevice.errors).toEqual([]);
+  expect(newDevice.errors).toEqual([]);
+});
+
 // The last release has no attachments. It keeps their records without showing them, and its edits to their task leave
 // them alone.
 test('an old device changing a task keeps the attachments a new device added', async ({ browser }) => {
@@ -1350,8 +1404,8 @@ test('an old device changing a task keeps the attachments a new device added', a
 test('an old and a new device of one user: planning begun on the new one is no trouble to the old, which finishes it, and the new one then has nothing to continue', async ({
   browser,
 }) => {
-  // On staging's shared test user, planning may be under way from a run cut short and the stretch planned already, so
-  // the new device starts from Goals either way, and the old one finishes the plan again.
+  // On staging's shared test user, planning may be under way from a run cut short, so the new device starts from Goals
+  // either way, and the old one finishes the plan again.
   const run = randomUUID().slice(0, 8);
   const oldDevice = await device(browser, `e2e-${run}`, on('old'));
   const newDevice = await device(browser, `e2e-${run}`, on('new'));
@@ -1359,14 +1413,14 @@ test('an old and a new device of one user: planning begun on the new one is no t
   consoleErrors(newDevice.page, newDevice.errors, 'new');
   await signIn(oldDevice.page);
   await signIn(newDevice.page);
-  const plan = async (page: Page, name: RegExp) => {
+  await unplanStretches(newDevice.page);
+  const plan = async (page: Page) => {
     await go(page, 'Plan');
-    await pane(page, 'Plan').getByRole('button', { name }).click();
+    await planStretch(page, pane(page, 'Plan'));
   };
 
   // The new device begins planning and shares how far it got, a field the old one doesn't know.
-  const cta = /^(Continue planning|Plan (now|the next stretch|your first stretch|without a cadence))$/;
-  await plan(newDevice.page, cta);
+  await plan(newDevice.page);
   await newDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Goals/ }).click();
   await newDevice.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
   await expect(newDevice.page.getByRole('heading', { name: /^Step \d of \d, Practices\./ })).toBeVisible();
@@ -1374,7 +1428,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
   for (const d of [newDevice, oldDevice]) await syncNow(d.page);
 
   // The old device plans and finishes as it always has.
-  await plan(oldDevice.page, cta);
+  await plan(oldDevice.page);
   await oldDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Finish/ }).click();
   await oldDevice.page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(oldDevice.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
@@ -1382,10 +1436,28 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // On the new device, that plan is done: nothing to continue.
   await go(newDevice.page, 'Plan');
-  await expect(pane(newDevice.page, 'Plan').getByRole('button', { name: 'Continue planning' })).toHaveCount(0);
+  await expect(pane(newDevice.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' })).toHaveCount(0);
+
+  // The plan is taken back, so the run leaves a way into planning for the next run's suites on this user, the deployed
+  // web app's first.
+  await unplanStretches(newDevice.page);
+  await go(newDevice.page, 'Plan');
+  await expect(await wayIntoPlanning(newDevice.page, pane(newDevice.page, 'Plan'))).toBeVisible();
   expect(oldDevice.errors).toEqual([]);
   expect(newDevice.errors).toEqual([]);
 });
+
+/**
+ * Leaves this stretch and the next unplanned, for someone who has planned before: the steps then plan the next stretch,
+ * on a fresh user as on staging's shared one, whose run before finished it. A planned next stretch has no way back into
+ * planning.
+ */
+async function unplanStretches(page: Page) {
+  const pinned = (await readRecord(page, 'settings', 'settings'))?.plan_stretch as object | undefined;
+  // A stretch long past, so neither this one nor the next.
+  await seed(page, [{ type: 'settings', id: 'settings', fields: { plan_stretch: { ...pinned, last_planned: '2026-01-01' } } }]);
+  await syncNow(page);
+}
 
 test("an old device whose account a new device deleted shows it's signed out, or erases its copy if it knows how", async ({ browser }) => {
   test.skip(!target().localApi, 'Deleting an account needs a user only the local stack can make');

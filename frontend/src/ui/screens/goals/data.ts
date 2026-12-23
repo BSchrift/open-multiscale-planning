@@ -46,6 +46,27 @@ export async function loadGoals(sql: Sql, clock: Clock, page = false): Promise<G
     backlogTouches(sql),
     page ? cachedTagList(sql) : [],
   ]);
+  const practiceWeek = await practiceWeekTime(sql, clock, { objectives, practices, away });
+  return {
+    objectives,
+    plans: gatherPlans(projects, milestones, tasks),
+    backlogs: gatherBacklogs(projects, milestones, tasks),
+    touches,
+    practices,
+    practiceWeek,
+    settings,
+    away,
+    changed,
+    known: tags.map((t) => t.tag),
+  };
+}
+
+/** This week's time against target, by practice id, as Goals and Plan show it. */
+export async function practiceWeekTime(
+  sql: Sql,
+  clock: Clock,
+  records: { objectives: Objective[]; practices: Practice[]; away: AwayPeriod[] },
+): Promise<Record<string, PracticeRow>> {
   const week = thisWeek(clock);
   const blocks: TimeBlock[] = (await blocksInRange(sql, weekRange(week, clock.zone())))
     .filter((b) => b.practice_id)
@@ -54,20 +75,9 @@ export async function loadGoals(sql: Sql, clock: Clock, page = false): Promise<G
     (o): o is BlockOutcome => !!o && !o.deleted_at,
   );
   const time = weekAnalytics(
-    { objectives, projects: [], milestones: [], tasks: [], blocks, outcomes, practices, away, avoided_slots: [] },
+    { ...records, projects: [], milestones: [], tasks: [], blocks, outcomes, avoided_slots: [] },
     clock,
     week,
   );
-  return {
-    objectives,
-    plans: gatherPlans(projects, milestones, tasks),
-    backlogs: gatherBacklogs(projects, milestones, tasks),
-    touches,
-    practices,
-    practiceWeek: Object.fromEntries(time.practices.map((row) => [row.id, row])),
-    settings,
-    away,
-    changed,
-    known: tags.map((t) => t.tag),
-  };
+  return Object.fromEntries(time.practices.map((row) => [row.id, row]));
 }

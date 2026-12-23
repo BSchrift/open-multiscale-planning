@@ -8,7 +8,8 @@
 #   - its native code: the native project, frontend/ios/, with its extensions, widgets, UI tests and the test page.
 #   - its app shell: what the iPhone's shell hash is made of (frontend/scripts/shell-hash.ts), frontend/ios/,
 #     capacitor.config.json and the packages, which hold Capacitor's plugins; and the web app's side of it, which only
-#     the iPhone runs: Capacitor's adapter and the native checks make test-ios bundles into the app.
+#     the iPhone runs: Capacitor's adapter, the native checks make test-ios bundles into the app, and the content
+#     security policy the build writes into the iPhone app's page as a meta tag (frontend/electron/security.ts).
 #   - what builds it and runs its tests: cap sync (ios-sync.mjs, build-lock.sh), test-target.mjs, make test-ios (the
 #     Makefile and scripts/test-ios.sh, with the local stack it starts where Docker runs, and the widgets' renders,
 #     scripts/test-widget-renders.sh, which run beside it), and .github/workflows/ci.yml, which sets up the job.
@@ -36,6 +37,7 @@ ios_input() {
     frontend/capacitor.config.json | frontend/package.json | frontend/package-lock.json) return 0 ;;
     # The web app's side of the shell, which only the iPhone runs.
     frontend/src/platform/capacitor.ts | frontend/src/platform/capacitor-checks.ts) return 0 ;;
+    frontend/electron/security.ts) return 0 ;;
     # What builds the app and runs its tests.
     frontend/scripts/ios-sync.mjs | frontend/scripts/build-lock.sh | frontend/scripts/test-target.mjs) return 0 ;;
     scripts/test-ios.sh | scripts/test-widget-renders.sh | scripts/local-stack.sh | Makefile | .github/workflows/ci.yml) return 0 ;;

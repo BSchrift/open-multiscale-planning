@@ -68,10 +68,16 @@
   padding: var(--space-1) 0;
 }
 
-/* Too narrow for seven, they wrap four and three. */
-@container (max-width: 331px) {
+/* Too narrow for seven, or their names too large, they wrap to rows of four, then one to a line. */
+@container (max-width: 331px) or (max-width: 19em) {
   [data-layout='phone'] .daychips {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 11em) {
+  [data-layout='phone'] .daychips {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

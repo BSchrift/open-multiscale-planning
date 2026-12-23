@@ -250,14 +250,23 @@
 [data-layout] .closedto legend {
   padding: 0;
 }
-/* A checkbox takes no text size of its own accord, so an em is its words' here. */
+/* Drawn here, the size of its words: iPhone draws its own checkbox at one size, whatever box it's given. */
 [data-layout] .closedto input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
   flex: none;
   width: max(20px, 1em);
   height: max(20px, 1em);
   margin: 0;
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--card);
   font-size: inherit;
-  accent-color: var(--accent);
+}
+[data-layout] .closedto input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent) var(--check) center / 100% no-repeat;
 }
 /* Each tick is nearer its own word than the other's. */
 [data-layout] .closedto > .row {

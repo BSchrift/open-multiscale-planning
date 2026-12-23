@@ -78,7 +78,17 @@ test('phone at the largest text: an unavailable time keeps its words, ticks and 
   }
   expect(fills).toHaveLength(3);
   for (const [i, label] of labels.entries()) if (i) expect(label.left, `${label.text} clear of ${labels[i - 1]!.text}`).toBeGreaterThan(labels[i - 1]!.right);
-  for (const tick of await row.getByRole('checkbox', { name: /^(Projects|One offs)$/ }).all()) expect((await box(tick)).width, 'a tick the size of its words').toBeGreaterThanOrEqual(40);
+  for (const tick of await row.getByRole('checkbox', { name: /^(Projects|One offs)$/ }).all()) {
+    expect((await box(tick)).width, 'a tick the size of its words').toBeGreaterThanOrEqual(40);
+    // The iPhone's own checkbox stays small in a larger box.
+    await expect(tick).toHaveCSS('appearance', 'none');
+  }
+  for (const chip of await row.locator('.daychip').all()) {
+    const [name] = await drawn(chip.locator('span'));
+    const around = await box(chip);
+    expect(name!.left, `${name!.text} inside its chip`).toBeGreaterThanOrEqual(around.x);
+    expect(name!.right, `${name!.text} inside its chip`).toBeLessThanOrEqual(around.x + around.width);
+  }
 });
 
 test("phone: one action sits beside its row's words, and the first row on a card has no line over it", async ({ page }, info) => {

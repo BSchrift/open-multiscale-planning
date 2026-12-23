@@ -117,6 +117,11 @@
   flex: none;
   max-width: none;
 }
+/* Three choices of two words fit a phone's row with narrower sides. */
+[data-layout='phone'] .settingtrail > .seg:not(.stacked) > button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+}
 /* A choice that stacks takes the row's width under its name. */
 .settingtrail:has(> .seg.stacked),
 .settingtrail > .seg.stacked {

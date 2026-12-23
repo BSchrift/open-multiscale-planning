@@ -18,6 +18,7 @@ import { useDrawnMark } from '../../app/drawn';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { isSignedIn, syncStatus } from '../../../core/sync';
+import { toAnswer } from '../../../core/words';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { sincePlanned } from '../../../core/queue';
@@ -497,9 +498,9 @@ function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }
 }
 
 /**
- * The strip footer's row: what waits, in ink words, start-aligned, with its chevron in a fixed trailing column.
- * On today, '4 today · 7 this week · 2 to answer', which opens Plan today; on another day, '7 this week', which opens the
- * week's To schedule sheet.
+ * The strip footer's row, with its chevron at the end: To schedule, over how much waits. On today, '4 today · 7 this
+ * week · 2 to answer', which opens Plan today; on another day, '7 this week', which opens the week's To schedule sheet.
+ * With only blocks to answer, it's those alone.
  */
 function TodayFoot(props: {
   data: TodayData;
@@ -529,7 +530,7 @@ function TodayFoot(props: {
     waiting ? `${waiting} ${weekSaid(weekStart(props.day), thisWeek(clock))}` : '',
     answer ? `${answer} to answer` : '',
   ].filter(Boolean);
-  const label = parts.join(' · ') || (props.connect ? 'Connect Google Calendar' : '');
+  const label = waiting ? 'To schedule' : answer ? toAnswer(answer) : props.connect ? 'Connect Google Calendar' : '';
   return (
     <>
       {props.onShift && (
@@ -543,11 +544,14 @@ function TodayFoot(props: {
           type="button"
           aria-haspopup="dialog"
           // The dots are read as pauses; the words, in the order shown (WCAG 2.5.3 Label in Name).
-          aria-label={parts.length ? parts.join(', ') : undefined}
+          aria-label={waiting ? [label, ...parts].join(', ') : undefined}
           onClick={() => props.onWaiting(!!(waiting || answer))}
         >
-          <span className="sfwords">{label}</span>
-          <Icon name="chevron-right" size={16} />
+          <span>
+            <span className="strong">{label}</span>
+            {waiting > 0 && <span className="sfcounts">{parts.join(' · ')}</span>}
+          </span>
+          <Icon name="chevron-right" size="text" />
         </button>
       )}
     </>

@@ -255,13 +255,16 @@ describe("Today on phone, with the week's strip over the day", () => {
     await open(waiting, { layout: 'phone' });
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Wed Nov 4/ }));
     await heading('Wednesday');
-    await userEvent.click(await screen.findByRole('button', { name: /4 this week/ }));
+    // Its row says what it counts.
+    const row = await screen.findByRole('button', { name: 'To schedule, 4 this week' });
+    expect(row).toHaveTextContent(/^To schedule4 this week$/);
+    await userEvent.click(row);
     const sheet = await dialog('To schedule');
     expect(within(sheet).getByText('4 · 3h')).toBeVisible();
     const sections = within(sheet).getAllByRole('region');
-    // What can go any day comes first, then the days left . Tomorrow is said from today, Monday, so each day
-    // says its date too.
-    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Any day', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday Nov 5']);
+    // What can go any day comes first, then the days left. Tomorrow is said from today, Monday, so each day says its date
+    // too. The practice is one row, on the first of its days left, with its sessions left.
+    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Any day', 'Waiting for tomorrow, Nov 3']);
     expect(within(sections[0]!).getByRole('heading', { name: 'Any day' })).toBeVisible();
     expect(within(sections[1]!).getByRole('heading', { name: 'Tomorrow Nov 3' })).toBeVisible();
     // Work that didn't get done is a card with no day of its own, so it waits for the day shown, first.
@@ -269,7 +272,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(sections[0]!).getByText('1 hour, Not done today, Project')).toBeInTheDocument();
     expect(within(sections[0]!).getByRole('button', { name: /^Read the notes/ })).toBeVisible();
     expect(within(sections[1]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
-    expect(within(sections[2]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
+    expect(within(sections[1]!).getByText('2 sessions left · 30m each')).toBeInTheDocument();
     expect(within(sheet).queryByRole('button', { name: /^(Pay the bill|Call the bank)/ })).toBeNull();
     // No hint lines: each row's name says it opens.
     expect(within(sheet).queryByText('Drag to schedule')).toBeNull();
@@ -319,7 +322,7 @@ describe("Today on phone, with the week's strip over the day", () => {
 
   it("on a planned week Plan today, from the footer, starts with Since you planned: the missed blocks to check in on and what's new in the Inbox, with Process", async () => {
     const t = await open(since, { layout: 'phone' });
-    await userEvent.click(await screen.findByRole('button', { name: /1 to answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: '1 block to answer' }));
     const sheet = await dialog('Plan today');
     const group = within(sheet).getByRole('region', { name: 'Since you planned, Mon Nov 2' });
     expect(within(group).getByRole('heading', { name: 'Since you planned, Mon Nov 2' })).toBeVisible();
@@ -338,7 +341,7 @@ describe("Today on phone, with the week's strip over the day", () => {
       await w.create('week_plan', { week_start: DAY, planning_skipped_at: at('08:00') }, weekPlanId(DAY));
     };
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: skipped });
-    await userEvent.click(await screen.findByRole('button', { name: /1 to answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: '1 block to answer' }));
     const sheet = await dialog('Plan today');
     expect(within(sheet).queryByRole('heading', { name: /^Since you planned/ })).toBeNull();
     expect(within(sheet).getByText('1 block to answer')).toBeVisible();

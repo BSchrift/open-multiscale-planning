@@ -167,7 +167,7 @@ final class TodayBlocksUITests: ShellTestCase {
         // Five blocks yesterday went unanswered. On the phone a day's own blocks ask on themselves, so the sheet is for
         // earlier days', behind the strip footer's row of what's waiting, at the top of the page, and its Answer.
         let app = launchApp(seed: "Seed missed yesterday", toastsStay: true)
-        let waiting = app.labeled("5 to answer")
+        let waiting = app.labeled("5 blocks to answer")
         exists(waiting)
         scrollTodayToTop(app)
         let answer = app.webButton(startingWith: "Answer: ")

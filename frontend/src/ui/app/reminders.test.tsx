@@ -263,6 +263,8 @@ describe('reminders', () => {
       await waitFor(async () => expect((await weekly(t))?.body).toBe('About 30m. 1 needs a new time · 1 to answer. Fri, 5pm is free.'));
       expect(await screen.findByText('1 needs a new time')).toBeVisible();
       expect(document.querySelector('.plancounts')).toHaveTextContent('1 needs a new time · 1 to answer');
+      // A count that wraps starts its line, and the dot ends the one before.
+      expect([...document.querySelectorAll('.plancounts .nb')].map((x) => x.textContent)).toEqual(['1 needs a new time ·', '1 to answer']);
     });
 
     it('once showing, stays until next week’s planning has a time, then closes', async () => {

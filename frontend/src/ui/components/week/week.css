@@ -351,12 +351,12 @@
   vertical-align: middle;
 }
 
-/* What waits, as a row: its words in ink from the start, its chevron in a fixed trailing column. At the
-   largest text the words stop at Caption, so the row stays a row under the strip. */
+/* What waits, as a row: To schedule over its counts, wrapping as they grow, and its chevron at the end. */
 [data-layout='phone'] .sfwait {
   flex: 1 1 100%;
   display: grid;
-  grid-template-columns: 1fr var(--tap);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
   align-items: center;
   min-height: var(--tap);
   padding: 0;
@@ -364,12 +364,10 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  font-weight: var(--fw-strong);
   text-align: start;
 }
-[data-layout='phone'] .sfwait .sfwords { text-wrap: balance; }
-[data-layout='phone'] .sfwait svg { justify-self: end; color: var(--ink-2); }
-:root[data-text='large'] [data-layout='phone'] .sfwait { --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17)); --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17)); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+[data-layout='phone'] .sfwait .sfcounts { display: block; color: var(--ink-2); }
+[data-layout='phone'] .sfwait svg { color: var(--ink-2); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-layout='phone'] .sfdot,

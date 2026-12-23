@@ -279,7 +279,7 @@ describe('the end-of-block prompt', () => {
 
   it('on phone, missed blocks from earlier days wait behind the waiting row, not a sheet of their own', async () => {
     await open(earlier, { layout: 'phone' });
-    await userEvent.click(await screen.findByRole('button', { name: /2 to answer/ }));
+    await userEvent.click(await screen.findByRole('button', { name: '2 blocks to answer' }));
     expect(screen.queryByRole('dialog', { name: /to answer/i })).toBeNull();
     // On today, the row opens Plan today, which starts with them.
     const sheet = await dialog('Plan today');

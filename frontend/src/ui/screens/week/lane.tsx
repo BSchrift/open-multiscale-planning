@@ -34,6 +34,7 @@ export const sessionDay = (item: LaneItem) => {
  *  line and dates. */
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
+  if (s && item.days) return `${item.line}${item.why ? `, ${DAY_NAMES[weekday(item.whyOn!)]}, ${sayTime(item.why.time)} ${item.why.why}` : ''}`;
   if (s && item.why) return `${spokenMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
   if (s) return `${spokenMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
   if (item.practice || item.carried) return item.line.replace(' · ', ', ');

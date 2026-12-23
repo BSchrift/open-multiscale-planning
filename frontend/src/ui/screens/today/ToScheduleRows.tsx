@@ -49,15 +49,18 @@ export function usePlaceAsk(): string | null {
   );
 }
 
-/** A row's meta: its length and why it waits, or a set day's warning. */
+/** A row's meta: its length and why it waits, or a set day's warning, after the sessions left when it stands for several. */
 function RowMeta(props: { item: LaneItem }) {
   const { item } = props;
   if (!item.why || !item.dates) return item.line;
   return (
-    <span className="lanewarn">
-      <Icon name="warning" size={16} />
-      {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
-    </span>
+    <>
+      {item.days && `${item.line} `}
+      <span className="lanewarn">
+        <Icon name="warning" size={16} />
+        {`${formatWeekday(item.whyOn ?? item.dates.from)} · ${whySaid(item.why, false)}`}
+      </span>
+    </>
   );
 }
 
@@ -121,7 +124,8 @@ export function ToScheduleSection(props: { id: string; week?: LocalDate | undefi
   const week = props.week ?? current;
   const lane = useToSchedule(week === current ? on : week);
   const headId = useId();
-  const item = lane?.model.waiting.find((x) => x.id === props.id);
+  // A practice's later set day, opened from its card on Week's days, is in its row here, so it's found on its own.
+  const item = lane?.model.waiting.find((x) => x.id === props.id) ?? lane?.model.unscheduled.find((x) => x.practice && x.id === props.id);
   if (!lane || !item) return null;
   const asking = !!item.carried?.stale;
   const placeable = !asking && week === current;
@@ -156,7 +160,7 @@ export function ToScheduleSection(props: { id: string; week?: LocalDate | undefi
         </div>
       )}
       {placeable && (
-        <div className="row" role="group" aria-label={`Suggested times for ${item.title}`}>
+        <div className="btnrow" role="group" aria-label={`Suggested times for ${item.title}`}>
           {item.offers.map((o) => {
             const words = offerWords(o, on);
             return (
@@ -165,11 +169,11 @@ export function ToScheduleSection(props: { id: string; week?: LocalDate | undefi
               </Button>
             );
           })}
-          {item.offers.length === 0 && <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time fits it this week.'}</p>}
+          {item.offers.length === 0 && <p className="small">{s && !item.days ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time fits it this week.'}</p>}
         </div>
       )}
       {placeable && item.note && <p className="small quiet">{item.note}</p>}
-      <div className="row">
+      <div className="btnrow">
         {placeable && !nav.flow && (
           <Button variant="quiet" size="compact" type="button" onClick={choose}>
             Choose a time

@@ -163,7 +163,7 @@ describe('Inbox on phone', () => {
     await renderApp({ layout: 'phone', seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     await userEvent.click(await screen.findByRole('button', { name: 'Inbox, 1 to sort' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Process 1 item' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes, Choose' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes, Choose a place' }));
     await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to One offs' }));
     // Process closes itself on the last item, and focus goes to the Inbox's heading, since its button has gone.

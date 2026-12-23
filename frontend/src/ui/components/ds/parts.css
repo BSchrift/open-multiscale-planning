@@ -1128,6 +1128,19 @@ button.lrowtitle:focus-visible::after {
   width: 100%;
 }
 
+/* Every row's leading mark in one slot, so the names line up, with the group's name over the marks. */
+.placelead {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-md);
+}
+
+.placelead > .kindmark {
+  margin: 0;
+}
+
 .placename {
   flex: 1 1 0;
   min-width: 0;
@@ -1139,6 +1152,10 @@ button.lrowtitle:focus-visible::after {
   color: var(--ink-2);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
+}
+
+[data-layout] .placepicker .pkhead {
+  padding-inline: var(--space-2);
 }
 
 [data-layout] .pkopt.placeopt.depth1 {

@@ -75,7 +75,7 @@ export function PlaceList(props: ListProps) {
           className: `placeopt depth${p.depth ?? 0}`,
           body: (
             <>
-              {p.kind && <KindMark kind={p.kind} />}
+              {(p.kind || (!p.depth && g.label)) && <span className="placelead">{p.kind ? <KindMark kind={p.kind} /> : <Icon name="goals" size={16} />}</span>}
               <span className="placename">
                 {mark(p.name, query)}
                 {p.hint && <span className="placehint">{p.hint}</span>}
@@ -97,7 +97,9 @@ export function PlaceList(props: ListProps) {
         className: 'placeopt',
         body: (
           <>
-            <Icon name={f.icon} size={16} />
+            <span className="placelead">
+              <Icon name={f.icon} size={16} />
+            </span>
             <span className="placename">{f.label}</span>
             {f.cap && (
               <kbd className="keycap" aria-hidden="true">
@@ -177,6 +179,8 @@ export function PlacePicker(
     /** What the field shows in place of a chosen place, such as a note's home. */
     value?: string;
     fieldRef?: Ref<HTMLButtonElement>;
+    /** What the field says with nothing chosen. */
+    empty?: string;
     /** The list's own name, where the field's isn't one, as Where it goes isn't. */
     listLabel?: string;
   },
@@ -188,7 +192,7 @@ export function PlacePicker(
     <div className="placefield">
       <FieldButton
         label={props.label}
-        value={props.value ?? chosen?.name ?? 'Choose'}
+        value={props.value ?? chosen?.name ?? props.empty ?? 'Choose'}
         empty={!chosen && !props.value}
         lead={!props.value && chosen?.kind && <KindMark kind={chosen.kind} />}
         buttonRef={props.fieldRef}

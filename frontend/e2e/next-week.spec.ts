@@ -77,7 +77,7 @@ test('processes an item to next week, then plans next week and finds it already 
 test('Option+N chooses Next week from the place field, leaves focus there, and says what it chose', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
   const errors = await processInbox(page, false);
-  const field = card(page).getByRole('button', { name: 'Where it goes, Choose' });
+  const field = card(page).getByRole('button', { name: 'Where it goes, Choose a place' });
   await expect(field).toBeFocused();
   await page.keyboard.press('Alt+KeyN');
   await expect(card(page).getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');

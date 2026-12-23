@@ -156,7 +156,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(field).toBeFocused();
   await page.screenshot({ path: info.outputPath('process.png') });
   if (phone) {
-    for (const name of ['Where it goes, Choose', 'Choose where it goes', 'Undo', 'Skip', 'Mark done', 'More for Call the bank']) {
+    for (const name of ['Where it goes, Choose a place', 'Choose where it goes', 'Undo', 'Skip', 'Mark done', 'More for Call the bank']) {
       await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
     }
     for (const name of ['Add to this week', 'Add to next week']) await expectTapTarget(card(page).getByRole('button', { name }));
@@ -646,7 +646,7 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await expect(card(page).getByRole('heading', { name: 'Call the bank' })).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Added Fix the gate to Paint the fence.');
   // In a first run nothing carries.
-  await expect(picker).toHaveAccessibleName('Where it goes, Choose');
+  await expect(picker).toHaveAccessibleName('Where it goes, Choose a place');
   await expect(card(page).getByRole('button', { name: 'Choose where it goes', exact: true })).toBeVisible();
   // No button shows a key: the line under the choices does, with Option or Alt until Settings makes them work alone.
   await expect(card(page).locator('.pxlegend')).toContainText(/(⌥|Alt\+)SSkip/);
@@ -744,7 +744,7 @@ test('phone: the form for a new home rises above the keyboard with its button in
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
   await open(page, true);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
-  await card(page).getByRole('button', { name: 'Where it goes, Choose', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Where it goes, Choose a place', exact: true }).click();
   await page.getByRole('option', { name: 'Add project' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add project' });
   const height = page.viewportSize()!.height;

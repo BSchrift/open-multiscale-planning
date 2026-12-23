@@ -24,10 +24,20 @@
 }
 
 
-
 /* The head's Capture is the page's own, so the floating + steps aside on the Inbox. */
 [data-layout='phone']:has(.pane[aria-hidden='false'] .inboxpage .pagehead, .pane[aria-hidden='false'] .inboxempty .pagehead) .fab {
   display: none;
+}
+
+/* The page's pinned bars, Process on phone and Select's on both, take the page's width on its ground, so they read as its
+   foot rather than a box over the list. */
+.inboxpage > .pinnedbar {
+  background: var(--ground);
+}
+
+[data-layout='phone'] .inboxpage > .pinnedbar {
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
 }
 
 /* Process pinned to the list's foot on phone, full width. */
@@ -38,4 +48,9 @@
 /* While selecting, the list's own actions are the ones to use, so Process steps aside. */
 [data-layout='phone'] .inboxpage:has(.inboxselbar) > .inboxgo {
   display: none;
+}
+
+/* On phone Select stays in line with Tags, over the chosen tags' own line. */
+[data-layout='phone'] .inboxpage .pageheadslot {
+  align-items: flex-start;
 }

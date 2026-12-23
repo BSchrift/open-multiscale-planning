@@ -2,6 +2,7 @@
 
 /* Phone: the flow sits on the ground, where the usual track would vanish. */
 [data-layout='phone'] .pxbar {
+  min-width: var(--space-16);
   background: var(--hairline);
 }
 
@@ -333,9 +334,26 @@
 }
 
 [data-layout='desktop'] .pxpage > .flowframe {
+  padding-bottom: calc(var(--space-16) + var(--space-8));
+}
+
+/* The head runs the window's width, its contents over the card's column. */
+[data-layout='desktop'] .pxpage .frametop {
+  padding-inline: var(--space-6);
+}
+
+[data-layout='desktop'] .pxpage .frametop > * {
+  width: 100%;
+  max-width: 992px;
+  margin-inline: auto;
+}
+
+[data-layout='desktop'] .pxpage .flowpanel {
+  box-sizing: border-box;
+  width: 100%;
   max-width: 1040px;
   margin: 0 auto;
-  padding: 0 var(--space-6) calc(var(--space-16) + var(--space-8));
+  padding-inline: var(--space-6);
 }
 
 [data-layout='desktop'] .pxpage .pxcard {

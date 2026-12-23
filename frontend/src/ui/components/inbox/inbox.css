@@ -105,8 +105,7 @@
   padding-top: calc(var(--space-4) + var(--space-1));
 }
 
-[data-layout] .inboxacts,
-[data-layout] .inboxsend {
+[data-layout] .inboxacts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -123,12 +122,6 @@
 
 [data-layout] .inboxtick .inboxlines {
   flex: 1;
-}
-
-[data-layout='desktop'] .inboxsend .field {
-  min-height: 36px;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-label);
 }
 
 [data-layout] .inboxtick input {
@@ -148,16 +141,6 @@
   height: 22px;
 }
 
-[data-layout='phone'] .inboxsend {
-  flex: 1 1 100%;
-  flex-wrap: nowrap;
-}
-
-[data-layout='phone'] .inboxsend .field {
-  flex: 1;
-  min-width: 0;
-}
-
 [data-layout='phone'] .inboxacts > .btn {
   flex: 1 1 0;
 }
@@ -173,54 +156,27 @@
   border-top: 1px solid var(--hairline);
 }
 
-/* At the large text sizes, Delete… goes after the rows. */
-[data-layout] .inboxafter {
-  display: flex;
-}
-
-/* Add to…'s place picker: One offs, then each goal's projects under its name. */
+/* Add to…'s list, over its button at the bar's end on desktop. */
 [data-layout] .inboxaddto {
   position: relative;
 }
 
-[data-layout] .placelist {
-  max-height: min(360px, 50vh);
-  overflow-y: auto;
+[data-layout='desktop'] .inboxaddto > .qpop {
+  right: 0;
+  left: auto;
 }
 
-[data-layout] .placelist > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The bar's buttons take the width beside the count, or at the large text sizes the whole of it. */
+[data-layout] .inboxacts > .actionbar {
+  flex: 1 1 auto;
 }
 
-[data-layout] .placegroup {
-  padding: var(--space-2) var(--space-2) var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .placeopt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+[data-layout] .inboxacts [data-stacked] :is(.actionslot, .inboxaddto, .btn) {
   width: 100%;
-  min-height: var(--tap);
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-block);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-@media (hover: hover) {
-  [data-layout] .placeopt:hover {
-    background: var(--wash);
-  }
+[data-layout] .inboxacts [data-stacked] .inboxaddto {
+  display: block;
 }
 
 /* The whole row opens the item's popup, as its name does; a ring shows on it when its name has keyboard focus. */
@@ -313,16 +269,6 @@
 [data-layout='phone'] .inboxlist > .inboxrow:has(> .sr:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
-}
-
-/* Desktop's Process at the row's end: quiet, in ink-2, turning accent on hover and focus. */
-[data-layout='desktop'] .inboxrow > .btn.plain {
-  color: var(--ink-2);
-  font-weight: var(--fw-regular);
-}
-
-[data-layout='desktop'] .inboxrow > .btn.plain:is(:hover, :focus-visible) {
-  color: var(--accent-text);
 }
 
 /* An empty Inbox (InboxClear.tsx): the quiet clear check and "Inbox clear" in the Heading style. */

@@ -98,6 +98,7 @@ export function Picker(props: {
       <PlacePicker
         label="Where it goes"
         listLabel="Places"
+        empty="Choose a place"
         groups={places}
         {...(value !== undefined ? { chosen: placeKey(value) } : {})}
         {...(props.note ? { value: props.note } : {})}

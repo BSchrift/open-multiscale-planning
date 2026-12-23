@@ -30,7 +30,7 @@ const keysOn = () => localStorage.setItem('multiscale.processKeys', 'true');
 const fromKey = () => fireEvent.keyDown(title(), { key: '∫', code: 'KeyB', altKey: true });
 /** The place list: under the field on desktop, in its sheet on phone. */
 const openList = async (layout: 'desktop' | 'phone') => {
-  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes, Choose' }));
+  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes, Choose a place' }));
   else await userEvent.click(screen.getByRole('button', { name: /^Where it goes, / }));
 };
 

@@ -27,7 +27,7 @@ const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const title = () => screen.getByRole('heading', { level: 1 });
 /** Save as a note, from the foot of the place list: under the field on desktop, in its sheet on phone. */
 const fromList = async (layout: 'desktop' | 'phone' = 'desktop') => {
-  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes, Choose' }));
+  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes, Choose a place' }));
   else await userEvent.click(screen.getByRole('button', { name: /^Where it goes, / }));
   await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));
 };

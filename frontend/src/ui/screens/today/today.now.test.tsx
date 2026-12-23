@@ -347,13 +347,16 @@ describe('the Now card', () => {
       expect(info).toHaveAttribute('aria-expanded', 'false');
       await userEvent.click(info);
       expect(info).toHaveAttribute('aria-expanded', 'true');
-      const key = within(now).getByRole('group', { name: 'Key' });
+      // Over the page, not in the card, so nothing in the card moves.
+      const key = screen.getByRole('dialog', { name: 'What the ring means' });
+      expect(now).not.toContainElement(key);
       expect(within(key).getByText('Time spent, filling toward the end')).toBeVisible();
       // On desktop it names the key that does the same.
       expect(within(key).getByText('Tap the ring or press Alt+P to pause the countdown')).toBeVisible();
       expect(within(key).getByText('Resume, and the end moves later')).toBeVisible();
       await userEvent.click(info);
-      expect(within(now).queryByRole('group', { name: 'Key' })).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(info).toHaveFocus();
     });
 
     it('is not there before Start', async () => {

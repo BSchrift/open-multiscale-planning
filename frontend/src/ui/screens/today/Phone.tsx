@@ -1,6 +1,7 @@
 // Today on phone: the day's calendar is the screen. Above it, the title with a menu for the view and zoom, then a few
-// quiet rows: a conflict, the card to plan, what's waiting for a time, and in the evening what got done. Then what's due
-// today, as chips, and the day, opening scrolled to an hour before its selected block, the morning above it.
+// quiet rows: a conflict, connecting Google Calendar, the card to plan, what's waiting for a time, and in the evening
+// what got done. Then what's due today, as chips, and the day, opening scrolled to an hour before its selected block,
+// the morning above it.
 // The selected block is raised out of its lane as a card with what it can do now: the one in progress, else one that
 // just ended and asks how it went, else the next when it starts within the hour. A tap selects another block, and a
 // second tap or Details opens its popup. Tapping Today again goes back to where the day opens, and tapped there, to the
@@ -53,6 +54,7 @@ import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
+import { ConnectRow } from './ConnectRow';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
@@ -375,6 +377,16 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <Fold open={panel?.kind === 'shift' && !!shift}>
               {shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
             </Fold>
+            {connect && (
+              <ConnectRow
+                big={big}
+                onConnect={() => void call(sync!.connectCalendar)}
+                onSkip={(after) => {
+                  setSkippedCalendar(week);
+                  onGone(after);
+                }}
+              />
+            )}
             {shownCard && <PlanCard card={shownCard} />}
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
             <NotesRow />
@@ -389,9 +401,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               data={data}
               day={w.day}
               missed={missed}
-              connect={connect}
               opening={toSchedule}
-              // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
+              // On today, what's waiting opens Plan today; on another day, the week's To schedule.
               onWaiting={(waiting) => {
                 setToSchedule(false);
                 setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add, place: w.place });
@@ -444,7 +455,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 data={data}
                 day={panel.day}
                 missed={missed}
-                connect={connect ? { go: () => void call(sync!.connectCalendar), skip: () => setSkippedCalendar(week) } : null}
                 onAdd={() => {
                   panel.add();
                   setPanel(null);
@@ -505,10 +515,9 @@ function TodayFoot(props: {
   data: TodayData;
   day: LocalDate;
   missed: { title: string; count: number } | null;
-  connect: boolean;
   /** Opens the week's To schedule as soon as it's drawn. */
   opening: boolean;
-  /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
+  /** Told whether anything waits for a time or a check-in. */
   onWaiting(waiting: boolean): void;
   onShift?(): void;
 }) {
@@ -523,7 +532,7 @@ function TodayFoot(props: {
   const waiting = lane?.model.toSchedule.count ?? data.queue.length;
   const count = waiting ? `${waiting} to schedule` : '';
   const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
-  const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
+  const label = [count, rest].filter(Boolean).join(', ');
   const week = weekSaid(weekStart(props.day), thisWeek(clock));
   return (
     <>
@@ -577,18 +586,16 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
 /**
  * What's waiting for a time, in one sheet from the strip's footer: what changed since the week was planned, with the
  * missed blocks from earlier days to check in on (or those on their own, on a week placed without planning), the week's
- * work with no time yet, work that didn't get done first and the day shown's first, and connecting Google
- * Calendar.
+ * work with no time yet, work that didn't get done first and the day shown's first.
  */
 function WaitingSheet(props: {
   data: TodayData;
   day: LocalDate;
   missed: { title: string; count: number; review(): void } | null;
-  connect: { go(): void; skip(): void } | null;
   onAdd(): void;
   onClose(): void;
 }) {
-  const { data, missed, connect, onClose } = props;
+  const { data, missed, onClose } = props;
   const lane = useToSchedule(props.day);
   const { clock } = useApp();
   const nav = useNav();
@@ -695,18 +702,6 @@ function WaitingSheet(props: {
           </Button>
         )}
       </div>
-      {connect && (
-        <div className="attn tdrow">
-          <div className="grow">
-            <div className="strong">Connect Google Calendar</div>
-            <div className="small quiet">Plan around your events and see your blocks in Google.</div>
-          </div>
-          <Button type="button" onClick={connect.go}>
-            Connect
-          </Button>
-          <Button variant="icon" icon="close" label="Skip for now: Connect Google Calendar" type="button" onClick={connect.skip} />
-        </div>
-      )}
     </Sheet>
     {/* A card's own sheet opens over this one, so closing it comes back to the card, focus and all. */}
     {item && lane && (

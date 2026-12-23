@@ -399,16 +399,16 @@ describe('Google Calendar', () => {
     expect(sync.connectCalendar).toHaveBeenCalledOnce();
   });
 
-  it("on phone, it waits in the waiting row's sheet, where Connect opens Google, and × puts it away for the week", async () => {
+  it('on phone, one row on Today opens Google, and × puts it away for the week', async () => {
     const sync = fakeSync();
     const t = await open(async () => undefined, { layout: 'phone', sync });
     await signIn(t);
     await userEvent.click(await screen.findByRole('button', { name: 'Connect Google Calendar' }));
-    const sheet = await dialog('To schedule');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Connect' }));
     expect(sync.connectCalendar).toHaveBeenCalledOnce();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Skip for now: Connect Google Calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Skip for now: Connect Google Calendar' }));
     await waitFor(() => expect(screen.queryByText('Connect Google Calendar')).toBeNull());
+    // Focus lands on what's under it, not the page.
+    expect(document.body).not.toHaveFocus();
     cleanup();
     await signIn(await open(async () => undefined, { layout: 'phone', sync, now: at('14:00', '2026-11-04') }));
     await screen.findByRole('heading', { level: 1, name: 'Today' });
@@ -418,6 +418,27 @@ describe('Google Calendar', () => {
     const plannedNext = (w: Writer) => w.create('week_plan', { week_start: next, finished_at: at('08:00', next) }, weekPlanId(next));
     await signIn(await open(plannedNext, { layout: 'phone', sync, now: at('14:00', next) }));
     expect(await screen.findByText('Connect Google Calendar')).toBeVisible();
+  });
+
+  it('on phone, the row is there with the card to plan the week full size', async () => {
+    const t = await open((w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }), { layout: 'phone', sync: fakeSync(), now: at('14:00', '2026-11-09') });
+    await signIn(t);
+    expect(await screen.findByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Connect Google Calendar' })).toBeVisible();
+  });
+
+  it('on phone, the row is there with work waiting for a time, whose sheet leaves it out', async () => {
+    const t = await open(
+      async (w) => {
+        await w.create('project', { title: 'Report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
+        await task(w, 't1', 'Write the report', { estimate_min: 120 });
+        await setWeekPick(w, DAY, 't1', 120);
+      },
+      { layout: 'phone', sync: fakeSync() },
+    );
+    await signIn(t);
+    expect(await screen.findByRole('button', { name: 'Connect Google Calendar' })).toBeVisible();
+    expect(within(await weekSheet('This week: 1 to schedule')).queryByText('Connect Google Calendar')).toBeNull();
   });
 
   it('is not asked once connected, or before signing in', async () => {

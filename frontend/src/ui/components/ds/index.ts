@@ -11,6 +11,7 @@ export { DoneCheck } from './DoneCheck';
 export { Fold } from './Fold';
 export { Icon, ICON_NAMES } from './Icon';
 export type { IconName } from './Icon';
+export { InfoTip } from './InfoTip';
 export { Pill } from '../Pill';
 export { TagField, useTagList } from './TagField';
 export { TagFills } from './TagFills';

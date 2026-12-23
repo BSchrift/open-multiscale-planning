@@ -5,7 +5,7 @@
 // press. On phone it's a sheet over the lower part of the screen; on desktop, a small dialog in the middle of the
 // window. Later (Esc, a swipe down, or the button) puts it away until Today's Review row.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
@@ -23,6 +23,7 @@ import { useBlockActions } from './useBlockActions';
 import './missed.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { InfoTip } from '../ds/InfoTip';
 
 type Choice = BlockAnswer['result'];
 export const CHOICES: readonly Choice[] = ['done', 'partly', 'not'];
@@ -103,8 +104,6 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   /** The rows in the Partly step, and where Back returns to. */
   const [step, setStep] = useState<{ ids: readonly string[]; from: 'row' | 'bar' } | null>(null);
   const [minutes, setMinutes] = useState<Readonly<Record<string, Minutes>>>({});
-  const [showKey, setShowKey] = useState(false);
-  const keyId = useId();
   const top = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -151,7 +150,6 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     land(() => (row?.isConnected ? row : top.current?.querySelector<HTMLElement>('[data-toggle]')));
     if (selecting) leaveSelect();
     else setSelecting(true);
-    setShowKey(false);
   };
   const tick = (id: string) =>
     setTicked((now) => {
@@ -162,7 +160,6 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
 
   const openStep = (gone: readonly string[], from: 'row' | 'bar') => {
     setStep({ ids: gone, from });
-    setShowKey(false);
     land(() => title.current);
   };
   const back = () => {
@@ -209,18 +206,18 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   };
 
   // The keys, read before the dialog's own Esc: arrows move between rows, 1 2 3 answer, I shows the key, S toggles
-  // Select, Space ticks and A selects all there. Esc with the key open puts the key away rather than the sheet, and
-  // with focus fallen to the page, as after the toast's Undo, it's still Later.
+  // Select, Space ticks and A selects all there. With the key open, Esc or I puts it away, not the
+  // sheet, and the rest wait. With focus fallen to the page, as after the toast's Undo, Esc is still Later.
   const onKey = (event: KeyboardEvent, outside: boolean) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === 'Escape' && (showKey || outside)) {
+    if (event.key === 'Escape' && outside) {
       event.stopImmediatePropagation();
-      if (showKey) setShowKey(false);
-      else props.onClose();
+      props.onClose();
       return;
     }
     if (stepping) return;
     const active = document.activeElement as HTMLElement | null;
+    if (active?.closest('.infotip') && event.key.toLowerCase() !== 'i') return;
     const here = active?.closest<HTMLElement>('[data-id]');
     const row = here ? rows.find((b) => b.id === here.dataset.id) : undefined;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
@@ -233,7 +230,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
       if (selecting) answerSelected(choice);
       else if (row) answerRow(row, choice);
     } else if (key === 'i') {
-      setShowKey((open) => !open);
+      top.current?.querySelector<HTMLElement>('.infobtn')?.click();
     } else if (key === 's') {
       toggleSelect();
     } else if (key === 'a' && selecting) {
@@ -317,16 +314,17 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
               </h2>
               {!stepping && (
                 <>
-                  <button
-                    type="button"
-                    className="missinfo"
-                    aria-label="What the icons mean"
-                    aria-expanded={showKey}
-                    aria-controls={keyId}
-                    onClick={() => setShowKey((open) => !open)}
-                  >
-                    <Icon name="info" />
-                  </button>
+                  <InfoTip label="What the icons mean">
+                    <div className="infokey">
+                      {CHOICES.map((c) => (
+                        <div key={c}>
+                          <Icon name={c === 'not' ? 'not-done' : c} size={16} />
+                          {c === 'partly' ? 'Partly, some is left' : WORDS.task[c]}
+                        </div>
+                      ))}
+                      {rows.some((b) => b.practice_id) && <div className="small quiet">For a practice: Did it, Some and Skipped.</div>}
+                    </div>
+                  </InfoTip>
                   <span className="grow" />
                   <button type="button" className="link" aria-pressed="false" data-toggle onClick={toggleSelect}>
                     Select
@@ -336,17 +334,6 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
             </>
           )}
         </div>
-        {showKey && !selecting && !stepping && (
-          <div id={keyId} className="misskey" role="group" aria-label="Key">
-            {CHOICES.map((c) => (
-              <div key={c} className="misskeyrow">
-                <Icon name={c === 'not' ? 'not-done' : c} size={16} />
-                {c === 'partly' ? 'Partly, some is left' : WORDS.task[c]}
-              </div>
-            ))}
-            {rows.some((b) => b.practice_id) && <div className="small quiet">For a practice: Did it, Some and Skipped.</div>}
-          </div>
-        )}
       </div>
 
       <div className="misslist" ref={list}>

@@ -316,6 +316,18 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   tap while it moves turns it back from where it is. `className` goes on the box that holds the content, as on the
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
   section is shut or open. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+- **`InfoTip`**: the ⓘ, for what something on the screen means or does, never opened in place, which would push what's
+  below it down: `<InfoTip label="What pausing does">One or two short sentences.</InfoTip>`. The label names the button
+  and its popover. The button is the `info` icon in `--ink-2`, 36px on desktop and 44pt on phone. The popover is
+  `--raised` with `--shadow-2`, Label text and at most 320px wide. It hangs below the button, or above where there's more
+  room, and keeps 16px from the window's edges and clear of the notch; taller than its room, it scrolls. It takes focus,
+  so a screen reader reads it, and is drawn in the dialog its button is in. Esc, a press outside, which reaches nothing
+  under it, or the button closes it and gives focus back; Tab closes it and goes on from the button. A key to signs goes
+  in `className="infokey"`, a line each. It's drawn over the page, so the reference page doesn't hold it;
+  `e2e/info-tips.spec.ts` does.
+- **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
+  as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
+  each.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,

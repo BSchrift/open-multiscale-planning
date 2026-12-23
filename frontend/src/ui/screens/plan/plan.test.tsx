@@ -214,7 +214,11 @@ describe('Plan page', () => {
       const about = within(card).getByRole('button', { name: 'About stretches' });
       await userEvent.click(about);
       expect(about).toHaveAttribute('aria-expanded', 'true');
-      expect(within(card).getByText(/^A stretch is the time between planning ahead\./)).toBeVisible();
+      // Over the page, not in the card, so nothing in the card moves.
+      const tip = screen.getByRole('dialog', { name: 'About stretches' });
+      expect(card).not.toContainElement(tip);
+      expect(within(tip).getByText(/^A stretch is the time between planning ahead\./)).toBeVisible();
+      await userEvent.keyboard('{Escape}');
       await userEvent.click(within(card).getByRole('button', { name: 'Plan your first stretch' }));
       await waitFor(async () => expect((await getSettings(t.db)).plan_cadence).toEqual({ every: 1, unit: 'quarters', anchor: '2026-11-03' }));
       expect(t.nav().flow?.area).toBe('plan');
@@ -1306,6 +1310,11 @@ describe('Planning ahead', () => {
       const menu = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       expect(within(menu).getByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
       expect(within(menu).getByRole('button', { name: 'Drop' })).toHaveClass('danger');
+      // What pausing does is behind the ⓘ beside it, whose Esc leaves the project's own popover open.
+      await userEvent.click(within(menu).getByRole('button', { name: 'What pausing does' }));
+      expect(within(menu).getByRole('dialog', { name: 'What pausing does' })).toHaveTextContent(/^While it's paused, planning doesn't offer its tasks/);
+      await userEvent.keyboard('{Escape}');
+      expect(within(menu).queryByRole('dialog')).toBeNull();
       await userEvent.click(within(menu).getByRole('button', { name: 'Pause' }));
       expect(await screen.findByText('Paused Bake a sourdough loaf.', { selector: ':not(.sr)' })).toBeVisible();
       expect((await record(t, 'project', 'p1'))?.state).toBe('paused');

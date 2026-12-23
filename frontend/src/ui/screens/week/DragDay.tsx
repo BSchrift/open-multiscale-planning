@@ -1,7 +1,7 @@
 // The drawn day a block is dragged on, for Week on phone and the planning Schedule step.
 
 import { useEffect, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, EffectCallback, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { formatTimeOfDay, localMinutes, today } from '../../../core/dates';
 import { dragResult, DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
@@ -68,8 +68,8 @@ export function DragDay(props: {
   holdToCreate?: boolean;
   /** New task, from the caller: an hour from this minute, with Capture open on it, as a hold drafts one, hold on or off. */
   newAt?: { date: LocalDate; minute: number } | null;
-  /** A new task's draft has begun, held or from newAt. */
-  onDraft?(): void;
+  /** A new task's draft has begun, held or from newAt, as useHoldToCreate has it. */
+  onDraft?: EffectCallback;
 }) {
   const { date, ctx, floor, moving, ghosts = [], hour = HOUR_PX } = props;
   const y = (m: number) => ((m - DAY_FROM) * hour) / 60;

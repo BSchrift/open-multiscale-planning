@@ -486,6 +486,8 @@ test('while a task waits in the Schedule step, a press held on empty time drafts
     else await expect(suggested).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Place here' })).toBeVisible();
   };
+  // Focus comes back to the task waiting, current again: in the dock on phone, its heading under Now on desktop.
+  const focused = phone ? page.locator('.flowdock > div').filter({ has: page.getByRole('button', { name: 'Collect the sources' }) }) : page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Collect the sources' });
   await waits();
 
   const hold = async () => {
@@ -503,6 +505,7 @@ test('while a task waits in the Schedule step, a press held on empty time drafts
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);
   await waits();
+  await expect(focused).toBeFocused();
 
   await hold();
   if (phone) await expectDraftInSight(page);
@@ -513,6 +516,9 @@ test('while a task waits in the Schedule step, a press held on empty time drafts
   const made = page.locator('.colbody .ev, .dragday .cev').filter({ hasText: 'Book dentist', visible: true });
   await expect(made).toHaveCount(1);
   await waits();
+  await expect(focused).toBeFocused();
+  // The toast sits above the dock, and leaves the new block's name in sight.
+  await expectOnTop(made.getByText('Book dentist'));
   await page.screenshot({ path: info.outputPath('schedule-hold-waiting-saved.png') });
 
   // Undo takes the new task off and leaves the one waiting.

@@ -192,9 +192,17 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const usual = cur?.practice && !editB ? practiceSlots(cur.practice, ctx, model.weekPlan?.skipped_sessions ?? []) : null;
   const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
   const setDraft = (slot: Slot) => setDrafts((d) => ({ ...d, [draftKey]: slot }));
-  // A new task fills its day a little, which can move a suggested time to an emptier one, so the task waiting is kept
-  // where it's drawn before one is made.
-  const keepWaiting = () => draftSlot && setDraft(draftSlot);
+  // While a new task is drafted, the one waiting is kept where it's drawn, since the new one fills its day a little, which
+  // can move a suggested time to an emptier one. Then the one waiting is current again, and takes the focus a press on
+  // empty time leaves nowhere.
+  const onNewDraft = () => {
+    if (draftSlot) setDraft(draftSlot);
+    return () => {
+      landOnCurrent();
+      if (document.activeElement !== document.body) return;
+      (phone ? dockRef : nowRef.current ? nowRef : noneRef).current?.focus({ preventScroll: true });
+    };
+  };
   const b: Slot | null = editB ?? draftSlot;
   // Placing takes what the draft overlaps off the calendar, to place again. Until then it only floats over them, and
   // what's under way or done with stays.
@@ -748,7 +756,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               lockPast
               // Hold to create, and New task here, even while the step's task waits: one nearly always does.
               newTaskMenu
-              onDraft={keepWaiting}
+              onDraft={onNewDraft}
               onChange={(id, slot) => {
                 const x = blockOf(id);
                 if (id === 'draft') setDraft(slot);
@@ -861,7 +869,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               // Even while the step's task waits: one nearly always does.
               holdToCreate
               newAt={newAt}
-              onDraft={keepWaiting}
+              onDraft={onNewDraft}
               onMoving={setDraft}
               onDone={() => void place()}
               onChange={changeBlock}
@@ -902,7 +910,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls}>
+              <div ref={dockRef} className={oneOffCls} tabIndex={-1}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (

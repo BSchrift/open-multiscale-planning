@@ -293,9 +293,9 @@
 :where([data-layout='phone']) .planning .tk .tip{display:none}
 
 /* Toasts never cover a row. On phone the toast takes a strip of its own above the bottom bar (data-dock), and the list
-   above shrinks while it shows. On desktop it sits at the foot of the column the change was made in, and a focused row
+   above shrinks while it shows; in Schedule it sits above the dock instead, over the day. On desktop it sits at the foot of the column the change was made in, and a focused row
    scrolls clear. */
-[data-layout='phone']:has(.toast):not(:has(.sheet)) .planning.pflow .flowbot{margin-top:calc(var(--space-16) + var(--space-2))}
+[data-layout='phone']:has(.toast):not(:has(.sheet)) .planning.pflow :not(.pksum)+.flowbot{margin-top:calc(var(--space-16) + var(--space-2))}
 [data-layout='desktop'] .flowpane:has(.planning){scroll-padding-bottom:72px}
 @supports (anchor-name:--pickcol){
   [data-layout='desktop'] .planning .cleft{anchor-name:--pickcol}

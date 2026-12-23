@@ -2,6 +2,7 @@
 // its helpers, so they don't load Capture with it.
 
 import { useState } from 'react';
+import type { EffectCallback } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { closestFit, DRAFT_MIN, dragResult, DRAWN_DAY, holdSlot, isPast } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
@@ -20,7 +21,7 @@ import type { WeekGridProps } from './WeekGrid';
  * With newTaskMenu, a right-click on empty time, or Shift-F10 or the menu key on a day, offers New task here whether or
  * not hold is off: it drafts the hour there, or the day's first free hour from the keys, and opens Capture on it.
  */
-export function HoldWeekGrid(props: WeekGridProps & { holdOff?: boolean; newTaskMenu?: boolean; onDraft?(): void }) {
+export function HoldWeekGrid(props: WeekGridProps & { holdOff?: boolean; newTaskMenu?: boolean; onDraft?: EffectCallback }) {
   const { holdOff = false, newTaskMenu, onDraft, ...grid } = props;
   const { ctx, blocks } = grid;
   const { layout } = useApp();

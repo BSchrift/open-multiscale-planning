@@ -540,9 +540,9 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
 test('on desktop, a 15-minute block moves from wherever it is pressed, even right by its bottom edge', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'Phone holds first, and draws no handle on a short block');
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '16:15')]);
-  // Read, with nothing waiting this week, To schedule is left out.
+  // Read, with nothing waiting this week, To schedule is its head line alone.
   await expect(page.locator('.today[data-week-read="true"]')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'To schedule' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'To schedule' })).toContainText('Nothing this week');
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;

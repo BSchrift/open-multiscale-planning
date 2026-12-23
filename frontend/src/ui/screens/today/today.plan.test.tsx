@@ -145,7 +145,7 @@ describe('work that needs a new time waits in To schedule', () => {
     await userEvent.click(await card());
     // Its To schedule section has its times, so its actions leave Schedule… out.
     const actions = within(await taskPopup('Rake the leaves')).getByRole('region', { name: 'Actions' });
-    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start now', 'Mark done', 'Later']);
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start now', 'Mark done']);
   });
 
   it('opened, it offers open times, and placing one takes the card away until Undo', async () => {
@@ -155,8 +155,8 @@ describe('work that needs a new time waits in To schedule', () => {
     expect(await screen.findByText('Placed Rake the leaves on Mon Nov 2, 5pm.')).toBeVisible();
     const placed = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't3' && b.id !== 'old');
     expect(await placed()).toHaveLength(1);
-    // With nothing else waiting this week, To schedule is left out.
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'To schedule' })).toBeNull());
+    // With nothing else waiting this week, To schedule is its head line alone.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'To schedule' })).toHaveTextContent('Nothing this week'));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await placed()).toEqual([]));
     expect(await card()).toBeVisible();
@@ -504,11 +504,12 @@ describe('To schedule on Today', () => {
     expect(screen.getAllByRole('button', { name: "Change this week's plan" })).toHaveLength(1);
   });
 
-  it("with nothing waiting this week and nothing since, it's left out, and Change this week's plan follows Plan today in the title row", async () => {
+  it("with nothing waiting this week, it's its head line alone, Change this week's plan still at its end", async () => {
     await open(async () => undefined);
-    const plan = await screen.findByRole('button', { name: 'Plan today' });
-    await waitFor(() => expect(plan.nextElementSibling).toBe(change()));
-    expect(screen.queryByRole('region', { name: 'To schedule' })).toBeNull();
+    const lane = await screen.findByRole('region', { name: 'To schedule' });
+    expect(lane).toHaveTextContent(/^To scheduleNothing this weekChange this week's plan$/);
+    expect(lane.children).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: "Change this week's plan" })).toHaveLength(1);
   });
 
   it('folds to its head line while Plan today is open beside it', async () => {

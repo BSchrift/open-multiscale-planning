@@ -18,7 +18,7 @@ export async function isPhone(page: Page): Promise<boolean> {
 export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
   if (phone ?? (await page.locator('[data-layout="phone"]').count()) > 0) await expect(page.locator('.tdphone')).toHaveAttribute('aria-busy', 'false');
-  // To schedule's card can be left out, with nothing waiting, so Today marks when it has read the week.
+  // To schedule's card draws once the week is read, so Today marks when it has read the week.
   else await expect(page.locator('.today[data-week-read="true"]')).toBeVisible();
 }
 

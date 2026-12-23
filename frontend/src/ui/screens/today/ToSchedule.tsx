@@ -1,9 +1,8 @@
 // To schedule on desktop Today, beside the day: a card of this week's work waiting for a time. Its head says how much can
 // go today and how much waits this week, a quiet button that opens Week at its To schedule; under it, Since you planned,
 // then a row for each item that can go today, which drags onto the day or opens its popup with its To schedule section
-// first. Once the week is planned, Change this week's plan ends it, on the head line when only later work waits. With
-// nothing waiting this week and nothing since, it's left out, and Today's title row has that button. While Plan today is
-// open it folds to its head line.
+// first. Once the week is planned, Change this week's plan ends it, on the head line when nothing can go today. It's
+// always there, its head line alone with nothing waiting this week. While Plan today is open it folds to its head line.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, today, weekStart } from '../../../core/dates';
@@ -92,18 +91,11 @@ export function groupsOf(days: Lane['days'], shown: LocalDate): LaneGroup[] {
 
 type Missed = { title: string; count: number; review(): void } | null;
 
-/** What desktop Today's card holds, and whether it's drawn at all: with nothing waiting and nothing since, it isn't. */
-export function cardOf(lane: Lane, missed: Missed) {
-  const since = sincePlanned(lane.data.weekPlans.find((p) => p.week_start === lane.week), missed?.count ?? 0, lane.data.inboxIds);
-  const waiting = lane.model.toSchedule.count;
-  return { since, waiting, shown: waiting > 0 || !!missed || (since?.inbox.length ?? 0) > 0 };
-}
-
 /** How many of the week's picks and practices still wait for a time, which planning's Schedule places. */
 export const toPlaceOn = (model: WeekModel) => model.cards.filter((x) => !x.carried && x.kind !== 'planning').length;
 
 /** Opens planning on its Schedule step, where a planned week changes. */
-export function ChangePlan(props: { week: LocalDate }) {
+function ChangePlan(props: { week: LocalDate }) {
   const nav = useNav();
   return (
     <Button type="button" onClick={() => nav.openFlow('planning', { week: props.week, step: 'schedule' })}>
@@ -133,8 +125,8 @@ export function ToSchedule(props: {
   useEffect(() => {
     if (props.landing) card.current?.focus();
   }, [props.landing]);
-  const { since, waiting, shown } = cardOf(lane, props.missed);
-  if (!shown && !props.landing) return null;
+  const since = sincePlanned(lane.data.weekPlans.find((p) => p.week_start === week), props.missed?.count ?? 0, lane.data.inboxIds);
+  const waiting = model.toSchedule.count;
   const dropCard = async (x: LaneItem, slot: Slot) => {
     const { go, off } = await landing(x.title, slot);
     if (go && (await act.place(x, slot))) takeOff(off);
@@ -148,6 +140,7 @@ export function ToSchedule(props: {
       <div className="cardhead">
         <div className="tstitle">
           <h2 id="tosched-head">To schedule</h2>
+          {waiting === 0 && <span className="tsmeta">Nothing this week</span>}
           {waiting > 0 && (
             <span className="tsmeta">
               {count > 0 && (

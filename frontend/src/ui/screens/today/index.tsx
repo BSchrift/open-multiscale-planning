@@ -23,7 +23,7 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
-import { cardOf, ChangePlan, toPlaceOn, ToSchedule, useToSchedule } from './ToSchedule';
+import { toPlaceOn, ToSchedule, useToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
 import { PlacingBar, PlacingHolds, usePlacingAsked } from './PlacingBar';
 import type { DayPlacing, Offered } from './PlanToday';
@@ -171,12 +171,10 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       Plan today
     </Button>
   );
-  // It ends To schedule's card, and joins the title row only while that's left out.
-  const change = lane?.model.thisPlanned && !props.toSchedule && !cardOf(lane, missed).shown && <ChangePlan week={lane.week} />;
   return (
     <PlacingHolds.Provider value={!!placing}>
     <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`} data-week-read={!!lane}>
-      <Head date={data.date} title="Today" action={(planButton || change) && <div className="row">{planButton}{change}</div>} />
+      <Head date={data.date} title="Today" action={planButton} />
       {placing && <PlacingBar placing={placing} />}
       {planning && <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />}
       {shown && <PlanCard card={shown} held={!!prompt || nowStart} toPlace={lane?.week === shown.planning.week ? toPlaceOn(lane.model) : undefined} />}

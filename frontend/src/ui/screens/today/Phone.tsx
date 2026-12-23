@@ -370,7 +370,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               </div>
             )}
             {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-            {shownCard && <PlanCard card={shownCard} toPlace={weekProps.data.week === shownCard.planning.week ? toPlaceOn(weekProps.model) : undefined} />}
+            {/* The floating + is the phone's one filled button. */}
+            {shownCard && <PlanCard card={shownCard} held toPlace={weekProps.data.week === shownCard.planning.week ? toPlaceOn(weekProps.model) : undefined} />}
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
             <NotesRow />
           </>

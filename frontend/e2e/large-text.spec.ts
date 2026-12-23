@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize, still } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, showNow, todayRead } from './today';
@@ -353,7 +353,8 @@ test("at the largest text, a question's amount is on one line, clear of its minu
   const now = await showNow(page, true);
   await now.getByRole('button', { name: 'Stop for now' }).click();
   const asked = page.getByRole('dialog', { name: 'How much is left?' });
-  await arrived(asked);
+  await expect(asked).toBeVisible();
+  await still(page);
   await textSize(page, 53);
   const value = asked.getByText(/^\d+h( \d+m)? left$/);
   await expect(page.locator('html[data-text="large"]')).toHaveCount(1);

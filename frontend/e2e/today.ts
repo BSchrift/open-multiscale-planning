@@ -58,7 +58,7 @@ export async function openBlock(page: Page, block: Locator, phone: boolean): Pro
   if (await block.evaluate((el) => !!el.closest('.tdlist'))) {
     if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) await block.tap();
     await expect(block).toHaveAccessibleName(/Selected\.$/);
-    return block.tap();
+    return block.tap({ position: { x: 12, y: 12 } }); // Its top left, clear of the card's buttons.
   }
   if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) {
     // Selected by Today rather than a tap, it's drawn in its lane over its block, so the tap that grows it lands there.

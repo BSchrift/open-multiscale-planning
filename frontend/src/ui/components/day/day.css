@@ -316,7 +316,11 @@
   color: var(--ink-2);
 }
 
-/* Week's narrow columns: the circle and the name, smaller. */
+/* Week's narrow columns: the circle and the name, smaller, on half the day beside an event or a block. */
+.rngrow.narrow.beside {
+  left: 50%;
+}
+
 .rngrow.narrow {
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);

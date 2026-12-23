@@ -180,10 +180,12 @@ export const COLUMN_GAP = 4;
 // Shorter than this, a block draws no edge to change its length: the edge, at least 4px, would take more than a quarter
 // of it, and most presses would change its length instead of moving it. Shift and the arrow keys still do.
 const EDGE_MIN = 16;
+// Under two lines tall, a block's name keeps to one, cut with an ellipsis rather than through its letters.
+const SHORT_PX = 36;
 // A band row holds a chip of two lines (week-07 A2), so more names show whole.
 const LANE_ROW = 40;
 // A time range's rail is at least a one-line row tall.
-const RAIL_MIN = 28;
+export const RAIL_MIN = 28;
 /** A day's band shows this many rows at most, the last saying how many more there are. */
 const LANE_MAX = 3;
 
@@ -338,6 +340,9 @@ export function WeekGrid(props: WeekGridProps) {
   const gridH = (TO - FROM) * (hr / 60);
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
+  // A range's row at its rail's top takes half the day beside an event there, and the event the other half.
+  const rowMin = (RAIL_MIN * 60) / hr;
+  const halved = (date: LocalDate, s: { start: number; end: number }) => (props.ranges?.some((r) => r.date === date && r.from < s.end && s.start < r.from + rowMin) ? { right: '50%' } : {});
   const railedAt = (date: LocalDate, s: { start: number; end: number }) => !!props.ranges?.some((r) => r.date === date && r.from < s.end && s.start < r.to);
 
   const today = ctx.earliest.date;
@@ -466,7 +471,7 @@ export function WeekGrid(props: WeekGridProps) {
                     <div
                       key={`b${i}`}
                       className={`ev ${blockClass('event', 'planned')}${railedAt(date, e) ? ' railclear' : ''}`}
-                      style={{ top: y(e.start), height: Math.max(BLOCK_MIN_PX, y(e.end) - y(e.start)) }}
+                      style={{ top: y(e.start), height: Math.max(BLOCK_MIN_PX, y(e.end) - y(e.start)), ...halved(date, e) }}
                       data-tip={`${e.title || 'Busy'}, ${slotRange(e)}`}
                     >
                       {e.title || 'Busy'}
@@ -478,7 +483,7 @@ export function WeekGrid(props: WeekGridProps) {
                     <div
                       key={`i${i}`}
                       className={`ev ${blockClass('info', 'planned')}${railedAt(date, e) ? ' railclear' : ''}`}
-                      style={{ top: y(e.start), height: Math.max(BLOCK_MIN_PX, y(e.end) - y(e.start)) }}
+                      style={{ top: y(e.start), height: Math.max(BLOCK_MIN_PX, y(e.end) - y(e.start)), ...halved(date, e) }}
                       data-tip={`${e.title || 'Busy'}, ${slotRange(e)}`}
                     >
                       {e.title}
@@ -508,7 +513,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const lead = blockLead(state, b.result);
                   const result = b.result && OUTCOME_WORD[b.result] !== lead ? ` ${OUTCOME_WORD[b.result]}.` : '';
                   const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${KIND_WORD[b.kind]}.${result}${b.note ? ` ${b.note}.` : ''}${overlapNote(lane?.with ?? [])}`;
-                  const short = h < 30;
+                  const short = h < SHORT_PX;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${railed ? ' railclear' : ''}`;
                   if (movable(b)) {
@@ -591,7 +596,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {held?.date === date && (
                   <div
                     ref={holdNew!.draftRef}
-                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
+                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < SHORT_PX })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
                     style={{ top: y(held.start), height: Math.max(BLOCK_MIN_PX, y(held.end) - y(held.start)) }}
                     data-tip={slotRange(held)}
                     aria-hidden="true"

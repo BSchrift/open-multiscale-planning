@@ -48,6 +48,7 @@ import { Icon } from '../../components/ds/Icon';
 import { plannedFree } from '../../../core/weekNumbers';
 import { KindBar, WeekKey } from './head';
 import { PlaceBar } from '../../components/weekgrid/PlaceBar';
+import { hourPx, RAIL_MIN } from '../../components/weekgrid/WeekGrid';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
@@ -412,13 +413,14 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     land(() => (title ? right.current?.querySelector<HTMLElement>(`[data-band-date="${date}"] input[aria-label="${CSS.escape(title)}"]`) : right.current?.querySelector<HTMLElement>('.collane .dlchip input')));
     void ticks.tick(row);
   };
-  // Each day's time ranges, as rails across their hours; a row whose first half hour a block or an event shares keeps to
-  // the rail's side, so the event's name stays readable.
+  // Each day's time ranges, as rails across their hours; a row whose own time a block or an event shares keeps
+  // to the rail's side, so the event's name stays readable.
+  const rowMin = (RAIL_MIN * 60) / hourPx(placing, props.zoom);
   const ranges = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => {
     const date = addDays(data.week, n);
     return rangesOn(data.records.tasks, date, clock).map((r) => {
       const [start, end] = [r.between.from ?? DRAWN_DAY.from, r.between.to ?? DRAWN_DAY.to];
-      const beside = [...model.blocks, ...model.ctx.busy].some((b) => b.date === date && b.start < start + 30 && start < b.end);
+      const beside = [...model.blocks, ...model.ctx.busy].some((b) => b.date === date && b.start < start + rowMin && start < b.end);
       return {
         key: r.task.id,
         date,
@@ -464,7 +466,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const movingCtx: SlotContext | null = movingBlock ? { ...model.ctx, placed: model.ctx.placed.filter((x) => x.id !== movingBlock.id) } : null;
 
   return (
-    <div className="wide stack16 week">
+    <div className="wide stack24 week">
       <div className="wkhead">
         {/* Planning being placed goes to another week keeping its day and time, from this week to the week of its last day. */}
         <WeekArrows

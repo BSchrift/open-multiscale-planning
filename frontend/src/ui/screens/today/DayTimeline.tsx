@@ -286,13 +286,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   };
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
   // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
-  // and a row whose time a block shares keeps to the rail's side.
+  // and a row whose time a block or an event shares keeps to the rail's side, an event giving it that room.
   const rails = rangesOn(data.tasks, data.date, clock).map((r) => {
     const start = Math.max(from, r.between.from ?? from);
     const end = Math.min(to, r.between.to ?? to);
     const rowEnd = Math.min(end, start + (RAIL_ROW_PX * 60) / ph);
-    const beside = items.some((o) => o.block && o.from < rowEnd && start < o.to);
-    return { range: r, start, end, beside };
+    const beside = items.some((o) => o.from < rowEnd && start < o.to);
+    return { range: r, start, end, rowEnd, beside };
   });
   const railed = (i: Item) => rails.some((r) => i.from < r.end && r.start < i.to);
   // Each group of blocks at the same time shares the room left of any event one of them overlaps, in as many columns
@@ -658,7 +658,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const side =
             lane && shape
               ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
-              : { left: apart && !i.block ? '62%' : nowSlot && !i.block && inSlot(i) ? nowSlot : '4px', right: apart && i.block ? '40%' : '4px' };
+              : { left: apart && !i.block ? '62%' : nowSlot && !i.block && inSlot(i) ? nowSlot : '4px', right: (apart && i.block) || (!i.block && rails.some((r) => i.from < r.rowEnd && r.start < i.to)) ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {

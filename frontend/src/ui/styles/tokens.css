@@ -401,6 +401,26 @@
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
 }
 
+/* The placing bar floats over the day it places on, so its words stop there too, and the day still shows behind it. */
+[data-layout='phone'] .tray.dragbar {
+  --fs-body: min(calc(17 * var(--pt)), 23px);
+  --lh-body: min(calc(24 * var(--pt)), calc(24px * 23 / 17));
+  --fs-label: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
+  --lh-label: min(calc(22 * var(--pt)), calc(22px * 23 / 17));
+  --fs-meta: min(calc(15 * var(--pt)), calc(15px * 23 / 17));
+  --lh-meta: min(calc(20 * var(--pt)), calc(20px * 23 / 17));
+}
+
+/* The placing bar floats over the day it places on, so its words stop there too, and the day still shows behind it. */
+[data-layout='phone'] .tray.dragbar {
+  --fs-body: min(calc(17 * var(--pt)), 23px);
+  --lh-body: min(calc(24 * var(--pt)), calc(24px * 23 / 17));
+  --fs-label: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
+  --lh-label: min(calc(22 * var(--pt)), calc(22px * 23 / 17));
+  --fs-meta: min(calc(15 * var(--pt)), calc(15px * 23 / 17));
+  --lh-meta: min(calc(20 * var(--pt)), calc(20px * 23 / 17));
+}
+
 /* The iPhone app takes Body's size from the phone (17pt at the default setting), and the rest from it. */
 :root[data-platform='ios'] {
   font: -apple-system-body;

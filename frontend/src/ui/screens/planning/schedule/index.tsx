@@ -55,7 +55,7 @@ import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import { placeOf } from '../../week/parts';
 import type { PlanningData, WeekModel } from '../model';
-import { useNewTask } from '../WeekFit';
+import { ContinueSecondary, useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import type { SuggestedTime } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -822,6 +822,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   return (
     <>
+      <ContinueSecondary on={!none} />
       <div className="scroll">
         <div className="stack8">
           {slot}
@@ -1060,7 +1061,7 @@ function UnderPinned(props: { children: ReactNode }) {
     };
   }, []);
   return (
-    <div ref={ref} className="planright stack16">
+    <div ref={ref} className="planright schedright">
       {props.children}
     </div>
   );

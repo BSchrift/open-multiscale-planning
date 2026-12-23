@@ -178,9 +178,10 @@
 [data-layout] .sincecount { gap: var(--space-1); }
 [data-layout] .wkhidden { display: none; }
 
-/* week-02 A on phone: the placing tray takes the floating recipe and the screen's width, and the + steps aside. */
+/* On phone the placing bar (PlaceBar) floats across the screen's width, and the + steps aside. */
 [data-layout='phone'] .tray.dragbar { right: 16px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); box-shadow: var(--shadow-2); border-radius: var(--radius-card); }
 [data-layout='phone']:has(.tray.dragbar) .fab { display: none; }
+[data-layout='phone'] .tray.dragbar > .placewords { flex: none; }
 
 /* week-11 A: at the accessibility text sizes Shift days takes the screen's height, its days wrapping a row at a time. */
 :root[data-text='large'] [data-layout='phone'] .sheet.shiftdays { height: var(--sheet-room); max-height: none; }

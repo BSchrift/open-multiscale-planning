@@ -393,7 +393,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   kind's edge and, with `strip`, the day strip's free, planned, busy, unavailable, this task and suggested. **`TimelineKey`**
   is a project timeline's, for its diamonds: in plan, done, overdue and a one off's.
 - **`Checkbox`**: a tick that chooses something, such as a row in Select or an option in a form, never work done, which is the
-  check circle's. A box in `--line` on `--radius-block`, as tall as its label's text and at least 20px, filled with the accent
+  check circle's. A box in `--line` on `--radius-block`, growing with its label's text from 20px to 28px, filled with the accent
   under a tick, its label or its row the target: `<Checkbox checked={on} onChange={...} />`. The system's own square shows only
   with forced colours.
 - **`ActionBar`**: a row of actions, quiet, then outlined, then the primary last; one to a line with the primary first in the

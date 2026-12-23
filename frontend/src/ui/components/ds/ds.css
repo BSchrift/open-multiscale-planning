@@ -463,6 +463,12 @@
   color: var(--ink-2);
 }
 
+/* At the largest text the icon stays 24px, so a long word in the value has the room to show whole. */
+:root[data-text='large'] .fieldbtn .ico {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
 /* The platform's date picker opens from here, so it hangs from the field; the button over it is what's seen and pressed. */
 .datepick,
 .placefield {
@@ -881,8 +887,11 @@
   border-left: var(--edge) dotted var(--oneoff);
 }
 
+/* Two dashes, drawn: a dashed border this short closes up into the project's solid bar. */
 .kindmark.k-inbox {
-  border-left: var(--edge) dashed var(--ink-2);
+  width: var(--edge);
+  border-left: 0;
+  background: linear-gradient(var(--ink-2) 40%, transparent 40% 60%, var(--ink-2) 60%);
 }
 
 /* CalendarKey: the kinds as 12x16 mini blocks in their tint and edge, then the strip's states. Sized in em, at least

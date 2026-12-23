@@ -109,6 +109,15 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     expect(groups()).toEqual([]);
   });
 
+  it('closes the list once nothing matches what’s typed, when only the new task is left, and opens it again as it’s cleared', async () => {
+    await open();
+    await userEvent.type(field(), 'book the dentist');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(field()).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.clear(field());
+    expect(names()[0]).toBe('Add task to Inbox');
+  });
+
   it('picking a task to schedule places a block of its length at the draft’s start, with Undo', async () => {
     const t = await open();
     await userEvent.keyboard('{ArrowDown}{Enter}');

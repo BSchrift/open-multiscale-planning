@@ -39,7 +39,7 @@ export function MilestoneField(props: {
     );
   }
   return (
-    <div className={props.className ?? 'popfield'}>
+    <div className={`${props.className ?? 'popfield'} whenfield`}>
       <label className={props.labelClass} htmlFor={id}>
         Milestone
       </label>

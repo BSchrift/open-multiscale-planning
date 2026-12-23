@@ -237,7 +237,7 @@ final class InboxUITests: ShellTestCase {
         app.tapWeb("Capture a task", until: capture)
         app.type("Draft the summary", into: capture)
         // The estimate is under the name from the start, with nothing typed that matches a task to list in its place.
-        let time = app.page.sliders["Estimate"]
+        let time = app.page.sliders["Time estimate"]
         exists(time)
         app.tapLabeled("Add details", until: app.labeled("Hide details"))
         pick("Bake a sourdough loaf", in: "Send to", of: app)
@@ -257,7 +257,7 @@ final class InboxUITests: ShellTestCase {
         let notes = app.page.textViews["Description"]
         exists(notes)
         let tops = [time, last("Send to", in: app), last("Milestone", in: app), notes].map(\.frame.minY)
-        XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Estimate, Send to, Milestone and Description are not in that order, at \(tops)")
+        XCTAssertTrue(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "Time estimate, Send to, Milestone and Description are not in that order, at \(tops)")
 
         // The selects took focus from the name, and nothing has it now, so the description is tapped first.
         app.tap(notes)

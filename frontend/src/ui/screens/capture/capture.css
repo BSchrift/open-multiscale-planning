@@ -11,11 +11,44 @@
   max-width: 300px;
 }
 
-/* Time, under the name, before the details: in the details' type, the width of the sheet. */
-[data-layout='desktop'] .captime {
+/* Time estimate under the name, then Capture's own Day, Time and Deadline (.capsched), in one grid in the details'
+   type: the labels in a column of their own, every control starting at one edge in the next, and the estimate's value,
+   Clear day and Clear time ending at the sheet's, so nothing moves as Day and Time come and go. Each part's own boxes
+   give way to the grid's (display: contents): those are only wrappers, so nothing a screen reader reads goes. */
+[data-layout='desktop'] .capgrid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
   padding: 0 var(--space-4) var(--space-3);
   font-size: var(--fs-meta);
   color: var(--ink-3);
+}
+
+[data-layout='desktop'] .capgrid :is(.captime, .estslider, .capsched, .whenfield, .capdeadline) {
+  display: contents;
+}
+
+[data-layout='desktop'] .capgrid :is(.whenline, .whenadd, .seg) {
+  grid-column: 2 / -1;
+}
+
+/* The slider's track from the column's edge, as the fields are, without the browser's own margin. */
+[data-layout='desktop'] .capgrid .estslider > input {
+  margin-inline: 0;
+}
+
+/* The Deadline switch on the grid's columns: its label with the others, its track where the fields start. */
+[data-layout='desktop'] .capgrid .switch {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  color: inherit;
+  font-size: inherit;
+}
+
+[data-layout='desktop'] .capgrid .switchtrack {
+  margin-left: 0;
 }
 
 /* Add details opens as one column: Send to and Milestone side by side, then the description. On a draft, Time first. */
@@ -24,7 +57,6 @@
   flex-wrap: nowrap;
 }
 
-[data-layout='desktop'] .captime .estslider,
 [data-layout='desktop'] .capdetails .estslider {
   flex: none;
   max-width: none;
@@ -162,44 +194,18 @@
   padding-left: var(--space-6);
 }
 
-/* Capture's own Day and Starts at. On phone, side by side, each labelled above, until the text is too large for both,
-   by their content rather than at a set size: 9.5em keeps them side by side, each with its Clear button, at the iPhone's
-   default text, and stacks them from xL, where a date would run past its field beside the button. min() stops a column
-   growing wider than the sheet at the largest sizes. */
+/* Capture's own Day and Time, laid out as the popup's (TimeFields.tsx, shell.css .whenfield): on phone one under the
+   other, each labelled above. */
 [data-layout='phone'] .capsched {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9.5em, 100%), 1fr));
-  align-items: end;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
-[data-layout='phone'] .capsched > .stack8 {
-  min-width: 0;
-}
-
-/* Between two times: its two ends either side of "to", sharing the width, one under the other at large text. */
-.capbetween {
+/* The Deadline switch the sheet's width, its track at the end, as the sheet's other switches are. */
+[data-layout='phone'] .capdeadline {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-[data-layout='phone'] .capbetween .field {
-  flex: 1 1 7em;
-  min-width: 0;
-}
-
-/* On desktop, a line of its own under Day and Time. */
-[data-layout='desktop'] .capbetween {
-  flex-basis: 100%;
-}
-
-/* A field with its Clear button beside it, the field taking the room the button leaves. On phone at the largest text,
-   where 6.5em and the button don't fit the sheet and the date would be cut off, the button goes under the field. */
-[data-layout='phone'] .capclear > .field {
-  flex: 1 1 6.5em;
-  min-width: 0;
+  flex-direction: column;
 }
 
 /* Add details and Add day: two links a clear gap apart, which wrap from the left at large text. */
@@ -211,35 +217,13 @@
   text-align: start;
 }
 
-/* On desktop, one line under Time, in the details' type, with compact fields. */
-[data-layout='desktop'] .capsched {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 0 var(--space-4) var(--space-2);
-  font-size: var(--fs-meta);
-  color: var(--ink-3);
-}
-
-[data-layout='desktop'] .capsched label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
+/* On desktop the fields are compact, in the details' type. */
 [data-layout='desktop'] .capsched .field {
   width: auto;
   min-height: var(--tap-compact);
   padding: var(--space-1) var(--space-2);
   font-size: var(--fs-label);
   color: var(--ink);
-}
-
-[data-layout='desktop'] .capclear {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 /* In the foot, the same gap between Add details and Add day as before Add details. */
@@ -267,7 +251,7 @@
 }
 
 /* On its own, Time follows the list, and a line keeps rows scrolled under it from running into it. */
-[data-layout='desktop'] .capsheet .pkopts ~ .captime {
+[data-layout='desktop'] .capsheet .pkopts ~ .capgrid {
   padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
@@ -316,10 +300,4 @@
   [data-layout='desktop'] .capsheet {
     transition: none;
   }
-}
-
-/* The day alone's Deadline switch: a line of its own under Day, its track beside its label. */
-[data-layout='desktop'] .capdeadline {
-  flex-basis: 100%;
-  font-size: var(--fs-label);
 }

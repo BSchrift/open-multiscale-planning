@@ -571,7 +571,9 @@ test('with no calendar connected, one row to connect it stays under the strip wh
   await todayTab(page).tap();
   await underRow();
 
-  await skip.tap();
+  // Where it's drawn, as a finger lands: Playwright's own tap first scrolls what's stuck clear of the page's padding.
+  const at = (await skip.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
   await expect(connect).toHaveCount(0);
   // Focus goes to something in view, so the day stays where it was.
   await expect.poll(() => page.evaluate(() => (document.activeElement?.closest('.pane')?.contains(document.activeElement) ? document.activeElement.getBoundingClientRect().top : -1))).toBeGreaterThan(0);

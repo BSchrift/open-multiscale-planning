@@ -15,7 +15,7 @@ import { betweenOf, dayFields, dayList } from '../../../core/dayList';
 import { applyPlanChange, FIRST_BLOCK_MIN, minutesLeft, NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
-import { dayAvail, dayOffer, DRAWN_DAY, fits, GRID, isOpen, slotInstants } from '../../../core/slots';
+import { dayAvail, dayOffer, DRAWN_DAY, fits, GRID, isOpen, slotInstants, slotNotes } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
 import { sincePlanned } from '../../../core/queue';
@@ -35,10 +35,11 @@ import { TaskName } from '../../components/task/TaskName';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { dayName } from '../../components/weekgrid';
+import { PlacingBar } from '../../components/ds/Calendar';
 import type { LaneItem } from '../week/data';
-import { Placing } from '../week/Desktop';
 import { DragDay } from '../week/DragDay';
 import { useLanding } from '../week/landing';
+import { placeOf, placingStatus } from '../week/parts';
 import type { HostWeek } from '../week/Phone';
 import { useWeekActions } from '../week/useWeekActions';
 import type { TodayData } from './data';
@@ -459,11 +460,12 @@ export interface DayPlacing {
   item: LaneItem;
   at: Slot;
   place(at: Slot): void;
+  cancel(): void;
 }
 
 /**
  * Desktop's panel, beside the day: the times it offers go to onOffered, for the day to draw. While a row is placed by
- * hand it says what's being placed, with Place here and Cancel, as Week does, and the day beside it is PlacingDay.
+ * hand it waits, and the day beside it is PlacingDay, with the placing bar at its foot.
  */
 export function PlanTodayPanel(props: {
   data: TodayData;
@@ -498,25 +500,14 @@ export function PlanTodayPanel(props: {
       takeOff(off);
       back(row, true);
     };
-    onPlacing({ key: row.key, item: plan.live(row), at: plan.startOf(row), place: (at) => void place(at) });
+    onPlacing({ key: row.key, item: plan.live(row), at: plan.startOf(row), place: (at) => void place(at), cancel: () => back(row, false) });
   };
-  const row = placing && plan?.rows.find((r) => r.key === placing.key);
   return (
     <section className="card dlcol ptpanel stack8" aria-label="Plan today">
-      {plan && placing && row ? (
-        <div className="panel wkpanel" role="group" aria-label={`Placing ${placing.item.title}`}>
-          <Placing
-            context={placing.item.title}
-            draft={placing.at}
-            work={placing.item.work}
-            model={plan.model}
-            hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. Hold its bottom edge and drag to change its length."
-            onPlace={() => placing.place(placing.at)}
-            onCancel={() => back(row, false)}
-          />
+      {plan && (
+        <div className={placing ? 'stack8 ptwaits' : 'stack8'} inert={!!placing}>
+          <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />
         </div>
-      ) : (
-        plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />
       )}
       {asking}
     </section>
@@ -538,19 +529,29 @@ export function PlacingDay(props: { date: LocalDate; placing: DayPlacing; onMovi
   // Time already gone is locked, as on Week.
   const floor = Math.min(DRAWN_DAY.to, Math.max(DRAWN_DAY.from, Math.ceil(localMinutes(clock.now(), clock.zone()) / GRID) * GRID));
   return (
-    <div ref={ref} className="tl card ptday" role="region" aria-label="Today's timeline">
-      <DragDay
-        date={props.date}
-        ctx={lane.model.ctx}
-        info={lane.model.info}
-        floor={floor}
-        blocks={lane.model.blocks.filter((b) => b.date === props.date)}
-        moving={{ title: item.title, kind: item.kind, slot: at }}
-        editing={false}
-        onMoving={props.onMoving}
-        onDone={() => props.placing.place(at)}
-        onChange={() => undefined}
-        onOpen={() => undefined}
+    <div ref={ref}>
+      <div ref={ref} className="tl card ptday" role="region" aria-label="Today's timeline">
+        <DragDay
+          date={props.date}
+          ctx={lane.model.ctx}
+          info={lane.model.info}
+          floor={floor}
+          blocks={lane.model.blocks.filter((b) => b.date === props.date)}
+          moving={{ title: item.title, kind: item.kind, slot: at }}
+          editing={false}
+          onMoving={props.onMoving}
+          onDone={() => props.placing.place(at)}
+          onChange={() => undefined}
+          onOpen={() => undefined}
+        />
+      </div>
+      <PlacingBar
+        name={item.title}
+        meta={placeOf(lane.data.records, item.task?.id, item.kind)}
+        status={placingStatus(at, slotNotes({ ...at, id: 'draft' }, item.work, lane.model.ctx))}
+        place="Place here"
+        onPlace={() => props.placing.place(at)}
+        cancel={{ label: 'Cancel', run: props.placing.cancel }}
       />
     </div>
   );

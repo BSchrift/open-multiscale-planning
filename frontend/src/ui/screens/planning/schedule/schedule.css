@@ -12,13 +12,22 @@
 [data-layout='phone'] .schname { min-width: 0; }
 /* The task list, the week and the day each sit in a card. On phone the sticky header is ground, as on Week, holding the days as a card. */
 [data-layout='desktop'] .planning .schedcard.card { padding: var(--space-2); }
-[data-layout='desktop'] .planning .planright.card { padding: var(--space-3) var(--space-4) var(--space-4) var(--space-2); }
+[data-layout='desktop'] .planning .schedweek.card { position: sticky; top: var(--pin-top, 0px); height: max(420px, calc(100vh - var(--week-top, 0px) - var(--space-4))); padding: var(--space-1) var(--space-4) 0 var(--space-2); }
+[data-layout='desktop'] .planning .schedweek .calhead { padding-inline-start: var(--space-2); background: var(--card); }
+[data-layout='desktop'] .planning .schedweek .gridbox { overflow: visible; }
+[data-layout='desktop'] .planning .schedweek .colhead { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--card); }
+[data-layout='desktop'] .planning .schedweek .placingbar { margin-inline: 0; }
+/* On phone the bar floats at the foot of the step, under what's left to place. */
+[data-layout='phone'] .pksum > .flowdock:has(.placingbar) { background: var(--ground); }
+[data-layout='phone'] .flowdock .placingbar { position: static; margin: 0; }
+[data-layout='phone'] .flowdock .placingbtns { flex: 1 1 100%; }
+[data-layout='phone'] .flowdock .placingbtns > * { flex: 1 1 0; }
 [data-layout='phone'] .planning .weektop { border-bottom: 0; background: var(--ground); }
 [data-layout='phone'] .planning .weektop > .card { padding: var(--space-3) var(--space-3); }
 [data-layout='phone'] .planning .card > .daywrap { padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-12) + var(--space-3)); }
 [data-layout='phone'] .planning .card .dragday { margin-bottom: 0; }
-/* The task being placed, pinned under Now above the list, below the pinned Does it fit bar, so its controls stay in reach
-   however long the list is. A popover from a row below still opens over it. */
+/* The placed block being changed, pinned under Now above the list, below the pinned Does it fit bar, so its controls stay
+   in reach however long the list is. A popover from a row below still opens over it. */
 [data-layout='desktop'] .planning .schednow { position: sticky; top: 16px; z-index: var(--z-raised); padding: var(--space-2) var(--space-3) var(--space-3); background: var(--accent-tint); }
 [data-layout='desktop'] .planning .schedcard button { scroll-margin-top: calc(var(--now-h, 0px) + 48px); }
 [data-layout] .planning .schedgh { margin: 0; padding: var(--space-2) var(--space-2) var(--space-1); font-size: var(--fs-caption); font-weight: var(--fw-strong); color: var(--ink-3); }

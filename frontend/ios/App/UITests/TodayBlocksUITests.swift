@@ -25,7 +25,8 @@ final class TodayBlocksUITests: ShellTestCase {
         // Mark done now frees the time until the next block, which the toast and the day's now line name alike.
         let marked = app.labeled(startingWith: "Marked done")
         app.tapWeb("Mark done now", until: marked)
-        let free = app.webText("Free until \(words(of: marked, after: "free until "))")
+        let free = app.page.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Now, ' AND label ENDSWITH %@", ", free until \(words(of: marked, after: "free until "))")).firstMatch
         exists(free)
         app.tapLabeled("Undo", until: started)
         gone(free)

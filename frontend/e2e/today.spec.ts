@@ -545,7 +545,8 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
-  expect(box.height).toBeLessThan(24);
+  // The least a block is drawn, though a quarter hour is 10px here.
+  expect(box.height).toBe(24);
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;

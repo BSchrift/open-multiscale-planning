@@ -1,0 +1,1 @@
+Short blocks are drawn taller, and pointing at one on a computer shows its full name and time.

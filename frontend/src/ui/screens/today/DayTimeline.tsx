@@ -39,8 +39,10 @@ import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine } from '../../components/NowLine';
-import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
+import { freeOrBusy } from '../../../core/dayWords';
+import { columnStyle, dayLayout, drawnHeight, holdToDrag, MORE_INSET, MORE_PX, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
 import { edgeScroll, swallowClick } from '../../components/weekgrid/drop';
+import { BlockTip } from '../../components/weekgrid/BlockTip';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
 import { DraftCapture } from '../capture/DraftCapture';
@@ -51,6 +53,7 @@ import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { CalendarPage, nowSlot } from '../../components/ds/Calendar';
 import { rangesOn } from '../../../core/dayList';
 import { RangeRail } from '../../components/day/RangeRail';
 import { useDayTick } from '../../components/day/useDayTick';
@@ -107,8 +110,6 @@ const MENU_GAP = 8;
 const MENU_INSET = 24;
 const DAY_FROM = 7 * 60;
 const DAY_TO = 22 * 60;
-/** How far the raised card stands out past its block's time, above and below. */
-const RAISE_PX = 6;
 /** A block in its lane shorter than this has no room for a button on its line, so the button is a chip. */
 const MINI_PX = 32;
 /** A time range's row at the top of its rail: a check circle's height. */
@@ -143,7 +144,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const phone = layout === 'phone';
   const pd = phone ? props.phoneDay : undefined;
   const [stickyView, setView] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
-  const [localPh, setLocalPh] = useState(ZOOM[0]!);
+  // Kept on this device, so Today opens at the zoom last chosen. Its own key: the phone's pinch keeps 'today.zoom' as a
+  // share of its own hour.
+  const [localPh, setLocalPh] = useStickyState('today.desktopZoom', ZOOM[0]!);
   const view = pd?.view ?? stickyView;
   const ph = pd?.ph ?? localPh;
   const setPh = pd?.setPh ?? setLocalPh;
@@ -250,7 +253,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     };
   });
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
-  const lanes = overlapGroups(blockItems.map((i) => ({ id: i.id, title: i.title, kind: i.kind!, start: minutesOf(i.block!.start, 0), end: minutesOf(i.block!.end, 1440) })));
+  // Short ones whose boxes would meet at this zoom do too (dayLayout, Week's rule).
+  const lanes = dayLayout(blockItems.map((i) => ({ id: i.id, title: i.title, kind: i.kind!, start: minutesOf(i.block!.start, 0), end: minutesOf(i.block!.end, 1440) })), ph);
   const laneOf = new Map(lanes.flatMap((group) => group.items.map((c) => [c.item.id, { col: c.col, with: c.with, group }] as const)));
   // By start, an event before a block, and blocks at the same time by column: the order they're read in.
   const items: Item[] = [
@@ -561,19 +565,25 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const inLane = (i: Item) => !!pd && !pd.tapped && pd.selected === i.id && !!i.block;
   // The card that was raised settles back into its lane as the next one grows, from where it was drawn.
   const shownRaised = pd && view === 'calendar' ? pd.selected : null;
-  const raisedInLane = !!shownRaised && items.some((i) => i.id === shownRaised && inLane(i));
-  const wasInLane = useRef(false);
-  const settledInLane = useRef(false);
   useLayoutEffect(() => {
     const was = raisedId.current;
     raisedId.current = shownRaised;
     if (was && was !== shownRaised) {
-      settledInLane.current = wasInLane.current;
       setSettling(was);
     }
-    wasInLane.current = raisedInLane;
-  }, [shownRaised, raisedInLane]);
+  }, [shownRaised]);
 
+  // What the time from now holds, which the now marker says with nothing under way: busy until an event on now ends,
+  // else free until the next block or event. Only its name says so where a block or a time range's row is drawn at now,
+  // or free time drawn from now says it already.
+  const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
+  const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
+  const slot = nowSlot({
+    minutes: nowMin,
+    words: gaps.some((g) => g.now) ? undefined : nowWords,
+    hour: ph,
+    taken: [...blockItems.map((i) => ({ from: i.from, to: i.from + (drawnHeight({ start: i.from, end: i.to }, ph) * 60) / ph })), ...rails.map((r) => ({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }))],
+  });
   const calendar = (
     <div
       className="daywrap"
@@ -614,12 +624,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
-        {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
-          <span className="nowfree" style={{ top: y(nowMin) }}>
-            {`Free until ${formatTime(nextUp.start, zone)}`}
-          </span>
-        )}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} words={nowWords} drawn={slot.drawn} />}
         {gaps.map((g) =>
           g.now ? (
             <div key={g.start} className="tdgap now blk k-info" style={{ top: y(g.start), height: y(g.end) - y(g.start) - 1 }}>
@@ -669,8 +674,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {items.map((i) => {
           const top = i.from;
-          const height = Math.max(13, y(i.to) - y(top) - 1);
-          const compact = height < 24 ? ' compact' : '';
+          const height = drawnHeight({ start: top, end: i.to }, ph, 1);
+          // Read from its own times, not the least it's drawn: one line, and too short for an edge to drag.
+          const compact = y(i.to) - y(top) - 1 < 24 ? ' compact' : '';
           const apart = overlaps(i);
           const lane = laneOf.get(i.id);
           const shape = lane && shapes.get(lane.group);
@@ -690,15 +696,17 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const side =
             lane && shape
               ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
-              : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' };
+              : { left: apart && !i.block ? '62%' : ((!i.block && slot.clear(i)) || '4px'), right: apart && i.block ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
-                <span>{i.title}</span>
-                {time}
-              </div>
+              <BlockTip key={i.id} text={phone ? undefined : `${i.title}, ${i.time}`}>
+                <div className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} style={style}>
+                  <span>{i.title}</span>
+                  {time}
+                </div>
+              </BlockTip>
             );
           }
           const state = blockState({ result: i.block.result, ended: ended(i.block), now: i.cur });
@@ -714,51 +722,51 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const Tag = slider ? 'div' : 'button';
           const last = bounds(slotOf(i)).to;
           const drawn = (
-            <Tag
-              key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
-              {...(slider
-                ? {
-                    role: 'slider',
-                    tabIndex: 0,
-                    // The value is the time left in the day after its start, so Up raises it and moves the block up.
-                    'aria-orientation': 'vertical' as const,
-                    'aria-valuemin': i.to - i.from,
-                    'aria-valuemax': last - floor,
-                    'aria-valuenow': last - i.from,
-                    'aria-valuetext': range(slotOf(i)),
-                  }
-                : { type: 'button' as const })}
-              {...opens}
-              data-block={i.block.id}
-              title={i.time}
-              style={style}
-              aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
-              aria-describedby={helpOf(move, resize, !!compact)}
-              // The release after a drag also clicks the block; press() stops that click before it gets here.
-              onClick={() => tap(i)}
-              onPointerDown={move ? press(i, 'move') : phone && menuOf(i) ? hold(i) : undefined}
-              onKeyDown={menuKeys(i)}
-              onContextMenu={(e) => {
-                if (!phone && openMenu(i, { x: e.clientX, y: e.clientY }, e.currentTarget)) e.preventDefault();
-              }}
-              // Steps in a row undo together; once focus leaves, the next is a change of its own.
-              onBlur={() => (steps.current = null)}
-            >
-              <span className="cevt">
-                <BlockMarks state={state} short={!!compact} look={look} />
-                <OutcomeTag result={i.block.result} />
-                {nextTagged === i.id && pd?.selected !== i.id && <span className="nexttag">Next</span>}
-                <span className="blktitle">{phone && lifted ? `${i.time}, ${i.title}` : i.title}</span>
-              </span>{' '}
-              {said}
-              {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
-              {resize && phone && !compact && (
-                <span className="rz" aria-hidden="true" onPointerDown={press(i, 'resize')}>
-                  <i />
-                </span>
-              )}
-            </Tag>
+            <BlockTip key={i.id} text={phone || drag ? undefined : `${i.title}, ${i.time}${i.note ? `. ${i.note}` : ''}`}>
+              <Tag
+                className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}${pd && view === 'calendar' && pd.selected === i.id && drag?.id !== i.id ? ' underraised' : ''}`}
+                {...(slider
+                  ? {
+                      role: 'slider',
+                      tabIndex: 0,
+                      // The value is the time left in the day after its start, so Up raises it and moves the block up.
+                      'aria-orientation': 'vertical' as const,
+                      'aria-valuemin': i.to - i.from,
+                      'aria-valuemax': last - floor,
+                      'aria-valuenow': last - i.from,
+                      'aria-valuetext': range(slotOf(i)),
+                    }
+                  : { type: 'button' as const })}
+                {...opens}
+                data-block={i.block.id}
+                style={style}
+                aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
+                aria-describedby={helpOf(move, resize, !!compact)}
+                // The release after a drag also clicks the block; press() stops that click before it gets here.
+                onClick={() => tap(i)}
+                onPointerDown={move ? press(i, 'move') : phone && menuOf(i) ? hold(i) : undefined}
+                onKeyDown={menuKeys(i)}
+                onContextMenu={(e) => {
+                  if (!phone && openMenu(i, { x: e.clientX, y: e.clientY }, e.currentTarget)) e.preventDefault();
+                }}
+                // Steps in a row undo together; once focus leaves, the next is a change of its own.
+                onBlur={() => (steps.current = null)}
+              >
+                <span className="cevt">
+                  <BlockMarks state={state} short={!!compact} look={look} />
+                  <OutcomeTag result={i.block.result} />
+                  {nextTagged === i.id && pd?.selected !== i.id && <span className="nexttag">Next</span>}
+                  <span className="blktitle">{phone && lifted ? `${i.time}, ${i.title}` : i.title}</span>
+                </span>{' '}
+                {said}
+                {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
+                {resize && phone && !compact && (
+                  <span className="rz" aria-hidden="true" onPointerDown={press(i, 'resize')}>
+                    <i />
+                  </span>
+                )}
+              </Tag>
+            </BlockTip>
           );
           // The selected block, raised as a card just after it, so its buttons follow it for screen readers.
           const b = i.block;
@@ -778,7 +786,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               state={state}
               cls={blockClass(look, state)}
               // Beside another block or an event, it keeps to its lane side to side too, clear of what's beside it.
-              style={lanes ? { top: y(top), height, ...(shape || apart ? side : {}) } : { top: y(top) - RAISE_PX, minHeight: height + 2 * RAISE_PX }}
+              style={lanes ? { top: y(top), height, ...(shape || apart ? side : {}) } : { top: y(top), minHeight: height }}
               actions={actions}
               next={nextUp}
               onMove={move && actions.moveChoices(b, ctx).length > 0 ? (from) => setMoveMenu({ id: i.id, at: below(from), from }) : undefined}
@@ -788,7 +796,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             />
           );
           const settle = settling === i.id && pd?.selected !== i.id && (
-            <Settling key={`settle${i.id}`} id={i.id} cls={blockClass(look, state)} style={{ top: y(top) - (settledInLane.current ? 0 : RAISE_PX) }} height={heights.current.get(i.id) ?? height + 2 * RAISE_PX} onDone={() => setSettling(null)} />
+            <Settling key={`settle${i.id}`} id={i.id} cls={blockClass(look, state)} style={{ top: y(top) }} height={heights.current.get(i.id) ?? height} onDone={() => setSettling(null)} />
           );
           // Always in a fragment keyed as the block is, so a block that moves past another, or is selected, keeps its
           // element, and with it its focus.
@@ -949,7 +957,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             return (
               <div key={i.id} className="tlrow" {...mark(k)}>
                 {timeCol(formatTime(i.start, zone), true)}
-                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} title={i.time} aria-hidden="true">
+                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} aria-hidden="true">
                   <span className="blktitle">{i.title}</span>
                   <span className="time">Busy, {minutesWords(i.to - i.from)}</span>
                 </div>
@@ -1012,19 +1020,19 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     );
   })();
 
-  return (
-    <div className={pd ? 'tdday' : phone ? 'card' : 'tl card'} role="region" aria-label="Today's timeline">
-      {/* On phone the view and zoom are in Today's header menu. */}
-      {!pd && (
-        <div className="between tlhead">
-          <h3>Timeline</h3>
-          <div className="row">
-            {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
-            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
-            <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
-          </div>
-        </div>
-      )}
+  // On phone the view and zoom are in Today's header menu.
+  const head = !pd && (
+    <div className="between tlhead">
+      <h3>Timeline</h3>
+      <div className="row">
+        {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
+        {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
+        <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+      </div>
+    </div>
+  );
+  const body = (
+    <>
       {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
       {data.kept && (
         <div className="keptline">
@@ -1084,6 +1092,23 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         />
       )}
       {deleting && <DeleteTask task={deleting} onClose={() => setDeleting(null)} />}
+    </>
+  );
+  // On desktop, the calendar page Week and the Schedule step share: its head sticks as the day scrolls. The timeline
+  // keeps its name for the whole card, head and day.
+  if (!pd && !phone) {
+    return (
+      <div className="tl card" role="region" aria-label="Today's timeline">
+        <CalendarPage head={head} label="Today's day">
+          {body}
+        </CalendarPage>
+      </div>
+    );
+  }
+  return (
+    <div className={pd ? 'tdday' : 'card'} role="region" aria-label="Today's timeline">
+      {head}
+      {body}
     </div>
   );
 }

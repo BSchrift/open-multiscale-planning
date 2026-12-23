@@ -385,7 +385,7 @@ test("phone: Today's strip of days, a block's sheet, and Move to another day", a
   await expectTapTarget(sheet.getByRole('button', { name: 'Move…', exact: true }));
   await sheet.getByRole('button', { name: 'Move…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByRole('region', { name: 'Placing Draft the summary' }).getByText('Moving · 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7pm (1h)');
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await handle.focus();
   await page.keyboard.press('ArrowDown');
@@ -500,7 +500,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   await expect(block).toHaveAccessibleName(/Selected\.$/);
   await nowCard(page, true).getByRole('button', { name: 'Move' }).tap();
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByRole('region', { name: 'Placing Draft the summary' }).getByText('Moving · 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7pm (1h)');
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
   await expect(thursday).toContainText('No slot');
   const contrast = await thursday.locator('.wfree').evaluate((el) => {

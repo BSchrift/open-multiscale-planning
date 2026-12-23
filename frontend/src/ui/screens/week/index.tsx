@@ -15,7 +15,7 @@ import type { LocalDate } from '../../../core/types';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
-import { useApp, useQuery, useToday } from '../../app/store';
+import { useApp, useQuery, useToday, useStickyState } from '../../app/store';
 import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
 import { loadWeek, weekModel } from './data';
@@ -88,8 +88,9 @@ export function weekTitle(offset: number) {
 
 export default function WeekScreen(props: ScreenProps) {
   const shared = useWeekScreen(props, 'week');
-  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week. Phone pinches its day instead.
-  const [zoom, setZoom] = useState(ZOOM[0]!);
+  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week, and kept on this device. The
+  // Schedule step shares it. Phone pinches its day instead.
+  const [zoom, setZoom] = useStickyState<number>('week.zoom', ZOOM[0]!);
   if (!shared) return null;
   // Keyed by week, so what's open on one week doesn't carry to the next. On phone, Week is Today's (areaOn), so this is
   // never reached there.

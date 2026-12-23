@@ -16,7 +16,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../../core/blocks';
-import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
+import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
 import { weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
@@ -31,7 +31,7 @@ import type { LocalDate, Minutes } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import type { Layout } from '../../../app/registry';
 import { useNav } from '../../../app/nav';
-import { useApp, useMutation, useQuery } from '../../../app/store';
+import { useApp, useMutation, useQuery, useStickyState } from '../../../app/store';
 import { undoMessage, useUndoHistory } from '../../../app/undoHistory';
 import { isTaskBlock } from '../../../components/blocks/describe';
 import { KeepAsk } from '../../../components/editors/KeepAsk';
@@ -52,6 +52,10 @@ import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
 import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
+import { placeOf, placingStatus } from '../../week/parts';
+import { CalendarPage, PlacingBar } from '../../../components/ds/Calendar';
+import { ZoomButtons } from '../../../components/CalendarZoom';
+import { ZOOM } from '../../../components/zoom';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
@@ -123,6 +127,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const lenId = useId();
   const groupId = useId();
   const land = useFocusLanding();
+  // Week's own zoom, kept on this device.
+  const [zoom, setZoom] = useStickyState<number>('week.zoom', ZOOM[0]!);
   const nowRef = useRef<HTMLHeadingElement>(null);
   const noneRef = useRef<HTMLHeadingElement>(null);
   const nowBox = useRef<HTMLElement>(null);
@@ -475,7 +481,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const sub = isSkipped ? 'Skipped' : last ? `${formatWeekday(last.date)} ${formatTimeOfDay(last.start)}${r.blocks.length > 1 ? `, and ${r.blocks.length - 1} more` : ''}` : '';
     // A day whose set time is taken says so, under the warning, even while it's the one being placed.
     if (r.why && !isSkipped) return { on, sub: `${dayName(r.why.date)} · ${whySaid(r.why.why, false)}`, mark: <Icon name="warning" size={16} /> };
-    return { on, sub: on ? '' : sub, mark: on ? '▸' : r.toPlace <= 0 ? '✓' : isSkipped ? '–' : r.practice ? '↻' : String(i + 1) };
+    // The one being placed says what it's for: the placing bar has its name and time.
+    return { on, sub: on ? r.context : sub, mark: on ? '▸' : r.toPlace <= 0 ? '✓' : isSkipped ? '–' : r.practice ? '↻' : String(i + 1) };
   };
   // Practices are up first, then tasks, each a list of its own. Tasks are numbered in the order they come up.
   const groups = [
@@ -603,6 +610,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
         )}
       </div>
     );
+  /** Its project, One off or Practice, as every placing bar says it. */
+  const placedIn = cur ? placeOf(data.records, cur.task?.id, curKind) : '';
+  /** What said draws, after the time in the placing bar's status. */
+  const saidWords = [amount && `${amount}.`, alsoText, cur?.practice && !editB && usual?.[0]?.note ? `${usual[0].note}.` : '', ...notes, cur && !draftSlot && !editB ? "There's no free time left this week." : ''].filter((n): n is string => !!n);
+  const skipping = skipDay ? { label: `Skip ${DAY_NAMES[weekday(skipDay)]}`, run: () => void skipThatDay() } : { label: 'Skip for now', run: skip };
   const said = (
     <>
       {amount && <div className="small">{amount}</div>}
@@ -651,9 +663,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
             <div className="stack8">
               <div className="small quiet">{progress}</div>
-              {/* A copy of the current row, pinned at the top so its controls are in reach however long the list. The list
-                  below never reorders, so nothing moves under the pointer and a row clicked keeps focus. */}
-              {cur && (
+              {/* The placed block being changed, pinned at the top so its controls are in reach however long the list. The
+                  list below never reorders, so nothing moves under the pointer and a row clicked keeps focus. What's being
+                  placed is in the placing bar at the foot of the week instead. */}
+              {cur && editB && (
                 <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
                   <h3 id={`${groupId}now`} className="schedgh">
                     Now
@@ -666,7 +679,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     {b && <div className="strong">{when}</div>}
                     {said}
                     {buttons('sm')}
-                    <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                   </div>
                 </section>
               )}
@@ -736,9 +748,32 @@ export function ScheduleStep(props: ScheduleStepProps) {
               </div>
             )}
           </div>
-          <div className="planright card">
+          <WeekPage
+            head={
+              <div className="between">
+                <span className="strong">{`${formatDate(week)} to ${formatDate(addDays(week, 6))}`}</span>
+                <ZoomButtons zoom={zoom} onZoom={setZoom} />
+              </div>
+            }
+            placing={
+              cur &&
+              !editB && (
+                <PlacingBar
+                  name={cur.title}
+                  title={name}
+                  meta={placedIn}
+                  status={b ? placingStatus(b, saidWords) : saidWords.join(' ')}
+                  place="Place here"
+                  canPlace={!!draftSlot}
+                  onPlace={() => void place()}
+                  cancel={skipping}
+                />
+              )
+            }
+          >
             <HoldWeekGrid
               ctx={ctx}
+              zoom={zoom}
               blocks={gridBlocks}
               // The context's earliest time is now, read on each of the screen's ticks.
               now={ctx.earliest}
@@ -763,7 +798,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 else if (x) selectBlock(x);
               }}
             />
-          </div>
+          </WeekPage>
         </div>
       </>
     );
@@ -800,6 +835,30 @@ export function ScheduleStep(props: ScheduleStepProps) {
     lenFrom.current = null;
     if (was?.practice_id) setAsk({ blockId: was.id, wasMin: was.end - was.start });
   };
+
+  // Looking at another day: put it there, at a time that fits, or go back to its own.
+  const toDay = () => b && moveTo({ date: day, start: here?.start ?? closestFit(day, b.start, len, kind, ctxOut) ?? b.start });
+  const backToDay = () => b && setLook({ key: curKey, date: b.date });
+  const lengthRow = b && (
+      <div className="row schlen">
+        <label className="small quiet" htmlFor={lenId}>
+          Length
+        </label>
+        <input
+          id={lenId}
+          type="range"
+          min={GRID}
+          max={lenMax}
+          step={SLIDER_STEP}
+          value={len}
+          aria-valuetext={formatMinutes(len)}
+          onChange={(e) => setLength(Number(e.target.value))}
+          onPointerUp={lengthDone}
+          onKeyUp={lengthDone}
+        />
+        <span className="small strong">{formatMinutes(len)}</span>
+      </div>
+  );
 
   return (
     <>
@@ -900,47 +959,49 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls}>
-                <div className="strong">{name}</div>
-                <div className="small quiet">{context}</div>
-                {b && (
-                  <div className="small strong" role="status">
-                    {when}
+              {editB ? (
+                <>
+                  <div ref={dockRef} className={oneOffCls}>
+                    <div className="strong">{name}</div>
+                    <div className="small quiet">{context}</div>
+                    {b && (
+                      <div className="small strong" role="status">
+                        {when}
+                      </div>
+                    )}
+                    {said}
                   </div>
-                )}
-                {said}
-              </div>
-              {b && (
-                <div className="row schlen">
-                  <label className="small quiet" htmlFor={lenId}>
-                    Length
-                  </label>
-                  <input
-                    id={lenId}
-                    type="range"
-                    min={GRID}
-                    max={lenMax}
-                    step={SLIDER_STEP}
-                    value={len}
-                    aria-valuetext={formatMinutes(len)}
-                    onChange={(e) => setLength(Number(e.target.value))}
-                    onPointerUp={lengthDone}
-                    onKeyUp={lengthDone}
-                  />
-                  <span className="small strong">{formatMinutes(len)}</span>
-                </div>
-              )}
-              {away && b ? (
-                <div className="row">
-                  <Button variant="primary" className="grow" type="button" onClick={() => moveTo({ date: day, start: here?.start ?? closestFit(day, b.start, len, kind, ctxOut) ?? b.start })}>
-                    Move to {dayName(day)}
-                  </Button>
-                  <Button className="grow" type="button" onClick={() => setLook({ key: curKey, date: b.date })}>
-                    Back to {dayName(b.date)}
-                  </Button>
-                </div>
+                  {lengthRow}
+                  {away && b ? (
+                    <div className="row">
+                      <Button variant="primary" className="grow" type="button" onClick={toDay}>
+                        Move to {dayName(day)}
+                      </Button>
+                      <Button className="grow" type="button" onClick={backToDay}>
+                        Back to {dayName(b.date)}
+                      </Button>
+                    </div>
+                  ) : (
+                    buttons('grow')
+                  )}
+                </>
               ) : (
-                buttons('grow')
+                cur && (
+                  <div ref={dockRef}>
+                    <PlacingBar
+                      name={cur.title}
+                      title={name}
+                      meta={placedIn}
+                      status={b ? placingStatus(b, saidWords) : saidWords.join(' ')}
+                      place={away ? `Move to ${dayName(day)}` : 'Place here'}
+                      canPlace={!!draftSlot}
+                      onPlace={() => (away ? toDay() : void place())}
+                      cancel={away && b ? { label: `Back to ${dayName(b.date)}`, run: backToDay } : skipping}
+                    >
+                      {lengthRow}
+                    </PlacingBar>
+                  </div>
+                )
               )}
             </>
           )}
@@ -1021,6 +1082,38 @@ export function ScheduleStep(props: ScheduleStepProps) {
       )}
       {phone && split && <SplitAsk ask={split} sheet onDone={() => setSplit(null)} />}
     </>
+  );
+}
+
+/**
+ * The week beside the list on desktop, as the calendar page Today and Week are too: as tall as the window leaves it, and
+ * held in view under the pinned Does it fit bar while a long list scrolls.
+ */
+function WeekPage(props: { head: ReactNode; placing: ReactNode; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const pane = el?.closest<HTMLElement>('.flowpane');
+    if (!el || !pane) return;
+    const pin = pane.querySelector<HTMLElement>('.planpin');
+    const measure = () => {
+      el.style.setProperty('--week-top', `${el.getBoundingClientRect().top + pane.scrollTop}px`);
+      el.style.setProperty('--pin-top', `${(pin?.offsetHeight ?? 0) - parseFloat(getComputedStyle(pane).paddingTop || '0')}px`);
+    };
+    measure();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (pin) sized?.observe(pin);
+    sized?.observe(pane);
+    return () => sized?.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="planright">
+      <div className="card schedweek">
+        <CalendarPage head={props.head} label="Calendar" placing={props.placing}>
+          {props.children}
+        </CalendarPage>
+      </div>
+    </div>
   );
 }
 

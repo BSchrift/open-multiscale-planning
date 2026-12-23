@@ -49,8 +49,8 @@ final class WeekUITests: ShellTestCase {
         app.tap(move, until: app.labeled("Choose a time…"))
 
         // Moved to Thursday at the same time, which is free there, by Choose a time and the strip.
-        app.tapLabeled("Choose a time…", until: app.labeled("Moving Shape the dough, 1h, from Tue 9am"))
-        app.tap(stripDay(thursday, in: app), until: app.labeled("\(written(thursday, "EEE MMM d")), 9am to 10am"))
+        app.tapLabeled("Choose a time…", until: app.labeled("Moving Shape the dough"))
+        app.tap(stripDay(thursday, in: app), until: app.labeled(containing: "\(written(thursday, "EEE MMM d")), 9am to 10am (1h)"))
         app.tapLabeled("Move here", until: app.labeled("Moved Shape the dough to \(written(thursday, "EEE MMM d")), 9am"))
         exists(block)
         app.tap(stripDay(tuesday, in: app), until: app.labeled(written(tuesday, "EEEE")))

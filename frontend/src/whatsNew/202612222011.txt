@@ -1,0 +1,1 @@
+Placing or moving a block uses one bar at the foot of every calendar.

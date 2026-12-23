@@ -270,7 +270,7 @@ test('the links between areas reach their page and come back', async ({ page }, 
     await lane.getByRole('button', { name: /, (Not|Partly) done .*, to schedule$/ }).first().click();
     const card = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) });
     await card.getByRole('button', { name: 'Choose a time' }).click();
-    await expect(shown('Today').getByText(/^Placing /)).toBeVisible();
+    await expect(shown('Today').getByRole('region', { name: /^Placing / })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(shown('Today')).toBeVisible();
     // Back where it was left: the card's sheet over the sheet it came from.

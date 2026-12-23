@@ -22,7 +22,10 @@ import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block';
 import { DayLabel } from '../ds/DayLabel';
-import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
+import { columnStyle, dayLayout, drawnHeight, laneRows, overlapNote } from './columns';
+import { BlockTip } from './BlockTip';
+import { nowSlot } from '../ds/Calendar';
+import { untilWords } from '../../../core/dayWords';
 import { bandAt, clearLane, holdToDrag, overLane } from './drop';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
@@ -220,7 +223,11 @@ export function WeekGrid(props: WeekGridProps) {
   // floats over them instead.
   const laneOf = new Map(
     days.flatMap((date) =>
-      overlapGroups(blocks.filter((b) => b.date === date && !b.draft))
+      // By the boxes they're drawn as, Today's rule too: a short one that then meets the next goes beside it.
+      dayLayout(
+        blocks.filter((b) => b.date === date && !b.draft),
+        hr,
+      )
         .filter((group) => group.cols > 1)
         .flatMap((group) => {
           const left = group.items.some((c) => c.item.clash) ? '50%' : '2px';
@@ -308,6 +315,18 @@ export function WeekGrid(props: WeekGridProps) {
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
 
+  // What the now marker says with nothing under way, and the slot its words take, as on Today.
+  const nowOn = (date: LocalDate, minutes: number) => {
+    const placed = blocks.filter((b) => b.date === date && !b.draft);
+    const busy = ctx.busy.filter((e) => e.date === date && !blocks.some((b) => b.id === e.id));
+    const under = placed.some((b) => !b.ended && b.start <= minutes && minutes < b.end);
+    const ahead = placed.filter((b) => !b.ended && b.start > minutes).map((b) => b.start);
+    const said = under ? null : untilWords(busy, ahead.length ? Math.min(...ahead) : null, minutes, formatTimeOfDay);
+    const words = said && said.until !== null ? said.shown : undefined;
+    const taken = [...blocks.filter((b) => b.date === date).map((b) => ({ from: b.start, to: b.start + (drawnHeight(b, hr) * 60) / hr })), ...(props.ranges ?? []).filter((r) => r.date === date).map((r) => ({ from: r.from, to: r.from + (LANE_ROW * 60) / hr }))];
+    return { minutes, words, slot: nowSlot({ minutes, words, hour: hr, narrow: true, taken }) };
+  };
+
   return (
     <div className="gridbox">
       <div ref={grid} className="grid" role="group" aria-label="Week calendar">
@@ -330,6 +349,7 @@ export function WeekGrid(props: WeekGridProps) {
           if (lockPast && date <= ctx.earliest.date) {
             closed.push({ top: 0, h: date < ctx.earliest.date ? gridH : y(ctx.earliest.minutes), end: TO });
           }
+          const marked = props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO ? nowOn(date, props.now.minutes) : null;
           return (
             <div key={date}>
               {count !== undefined ? (
@@ -421,21 +441,25 @@ export function WeekGrid(props: WeekGridProps) {
                 ))}
                 {props.washed?.includes(date) && <div className="ev ev-closed" style={{ top: 0, height: gridH }} aria-hidden="true" />}
                 {/* Over closed time but before what's drawn on the day, so it passes behind events and blocks. */}
-                {props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO && <NowLine top={y(props.now.minutes)} minutes={props.now.minutes} />}
+                {marked && <NowLine top={y(marked.minutes)} minutes={marked.minutes} words={marked.words} drawn={marked.slot.drawn} narrow />}
                 {/* Planning is busy too, but its own block is drawn instead, so the gaps between columns stay clear. */}
                 {ctx.busy
                   .filter((e) => e.date === date && !blocks.some((b) => b.id === e.id))
                   .map((e, i) => (
-                    <div key={`b${i}`} className={`ev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }}>
-                      {e.title || 'Busy'}
-                    </div>
+                    <BlockTip key={`b${i}`} text={`${e.title || 'Busy'}, ${slotRange(e)}`}>
+                      <div className={`ev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: drawnHeight(e, hr), left: marked?.slot.clear({ from: e.start, to: e.end }) }}>
+                        {e.title || 'Busy'}
+                      </div>
+                    </BlockTip>
                   ))}
                 {info
                   .filter((e) => e.date === date)
                   .map((e, i) => (
-                    <div key={`i${i}`} className={`ev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }} title={e.title ?? ''}>
-                      {e.title}
-                    </div>
+                    <BlockTip key={`i${i}`} text={`${e.title || 'Busy'}, ${slotRange(e)}`}>
+                      <div className={`ev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: drawnHeight(e, hr), left: marked?.slot.clear({ from: e.start, to: e.end }) }}>
+                        {e.title}
+                      </div>
+                    </BlockTip>
                   ))}
                 {props.ranges
                   ?.filter((r) => r.date === date)
@@ -448,7 +472,8 @@ export function WeekGrid(props: WeekGridProps) {
                   const railed = !!props.ranges?.some((r) => r.date === date && r.from < at.end && at.start < r.to);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
-                  const style = { top: y(at.start), height: Math.max(13, h), ...lane?.style };
+                  const style = { top: y(at.start), height: drawnHeight(at, hr), ...lane?.style };
+                  const tip = `${b.title}, ${slotRange(at)}${b.note ? `. ${b.note}` : ''}`;
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
                   const beside = b.draft && [...blocks.filter((o) => !o.draft), ...ctx.busy].some((o) => o.date === at.date && o.start < at.end && at.start < o.end);
@@ -472,75 +497,77 @@ export function WeekGrid(props: WeekGridProps) {
                     // the grip and the edge: its keys are in its name, and × is the one control inside. Under two lines
                     // tall, there's no room for the grip or the bar beside the title; its grab cursor still shows it moves.
                     return (
-                      <div
-                        key={b.id}
-                        data-id={b.id}
-                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
-                        tabIndex={0}
-                        role="group"
-                        aria-label={said + help}
-                        title={b.note}
-                        style={style}
-                        onPointerDown={(e) => startDrag(e, at, 'move')}
-                        onKeyDown={(e) => onKey(e, b)}
-                      >
-                        {/* Before the title, so the title wraps around them. */}
-                        {!short && (
-                          <span className="evgrip" aria-hidden="true">
-                            <Icon name="drag" size={16} />
-                          </span>
-                        )}
-                        {!b.draft && props.onRemove && (
-                          <button
-                            type="button"
-                            className="evx"
-                            aria-label={`Remove ${b.title} from the calendar`}
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={() => props.onRemove?.(b.id)}
-                          >
-                            <Icon name="close" size={16} />
-                          </button>
-                        )}
-                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
-                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
-                        {h >= EDGE_MIN && <span className="evh" aria-hidden="true" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
-                        {/* Drawn over the edge, at full strength where the edge's hover is faint; presses pass through. */}
-                        {!short && <i className="evbar" />}
-                      </div>
+                      <BlockTip key={b.id} text={drag ? undefined : tip}>
+                        <div
+                          data-id={b.id}
+                          className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
+                          tabIndex={0}
+                          role="group"
+                          aria-label={said + help}
+                          style={style}
+                          onPointerDown={(e) => startDrag(e, at, 'move')}
+                          onKeyDown={(e) => onKey(e, b)}
+                        >
+                          {/* Before the title, so the title wraps around them. */}
+                          {!short && (
+                            <span className="evgrip" aria-hidden="true">
+                              <Icon name="drag" size={16} />
+                            </span>
+                          )}
+                          {!b.draft && props.onRemove && (
+                            <button
+                              type="button"
+                              className="evx"
+                              aria-label={`Remove ${b.title} from the calendar`}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={() => props.onRemove?.(b.id)}
+                            >
+                              <Icon name="close" size={16} />
+                            </button>
+                          )}
+                          <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                          <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
+                          {h >= EDGE_MIN && <span className="evh" aria-hidden="true" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
+                          {/* Drawn over the edge, at full strength where the edge's hover is faint; presses pass through. */}
+                          {!short && <i className="evbar" />}
+                        </div>
+                      </BlockTip>
                     );
                   }
                   if (!editing && props.onOpen) {
                     return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        data-id={b.id}
-                        className={cls}
-                        style={style}
-                        aria-label={said}
-                        {...(b.popup ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': props.openId === b.id })}
-                        title={b.note}
-                        onClick={() => props.onOpen?.(b.id)}
-                      >
-                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
-                        <OutcomeTag result={b.result} />
-                        <span className="blktitle">{b.title}</span>
-                      </button>
+                      <BlockTip key={b.id} text={tip}>
+                        <button
+                          type="button"
+                          data-id={b.id}
+                          className={cls}
+                          style={style}
+                          aria-label={said}
+                          {...(b.popup ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': props.openId === b.id })}
+                          onClick={() => props.onOpen?.(b.id)}
+                        >
+                          <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                          <OutcomeTag result={b.result} />
+                          <span className="blktitle">{b.title}</span>
+                        </button>
+                      </BlockTip>
                     );
                   }
                   return (
-                    <div key={b.id} className={cls} style={style} title={said}>
-                      <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
-                      <OutcomeTag result={b.result} />
-                      <span className="blktitle">{b.title}</span>
-                    </div>
+                    <BlockTip key={b.id} text={tip}>
+                      <div className={cls} style={style} aria-label={said}>
+                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                        <OutcomeTag result={b.result} />
+                        <span className="blktitle">{b.title}</span>
+                      </div>
+                    </BlockTip>
                   );
                 })}
                 {held?.date === date && (
                   <div
                     ref={holdNew!.draftRef}
                     className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
-                    style={{ top: y(held.start), height: Math.max(13, y(held.end) - y(held.start)) }}
+                    style={{ top: y(held.start), height: drawnHeight(held, hr) }}
                     title={slotRange(held)}
                     aria-hidden="true"
                   >

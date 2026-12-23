@@ -42,7 +42,7 @@
 /* An Inbox item's block says Inbox under its title on phone, where no other block has a time line. */
 [data-layout='phone'] .cev .time { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The block being dragged rides above the suggested time. */
-[data-layout] .cev.lifted { z-index: calc(var(--z-raised) + 2); box-shadow: var(--shadow-2); }
+[data-layout] .cev.lifted { z-index: calc(var(--z-raised) + 2); }
 /* A one off's dates open on a line of their own, under Find a time and Change date. */
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
@@ -177,24 +177,24 @@
 [data-layout='phone'] .tdbig .sfslim > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 [data-layout='phone'] .tdbig .sfslim .quiet { display: none; }
 [data-layout='phone'] .tdbig .sfslimbg { display: none; }
-/* With nothing under way, the next block says Next, and the now line says the time free till then. */
+/* With nothing under way, the next block says Next, and the now marker says the time free till then (ds NowMarker). */
 [data-layout='phone'] .nexttag { margin-right: var(--space-1); font-weight: var(--fw-strong); }
-[data-layout='phone'] .nowfree { position: absolute; left: var(--space-2); margin-top: var(--space-1); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); pointer-events: none; }
 /* Free time on a day with nothing left to do: information only, dashed. The stretch you're in offers Start something. */
 [data-layout='phone'] .tdgap { position: absolute; left: 4px; right: 4px; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-block); font: inherit; font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: left; }
 [data-layout='phone'] .tdgap svg { flex: none; color: var(--ink-3); }
 [data-layout='phone'] .tdgap.now { z-index: var(--z-raised); align-items: center; min-height: calc(var(--tap) + var(--space-2)); padding-block: 0; color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
-/* The selected block, raised out of its lane as a card over both lane edges and its own hour labels. */
-[data-layout='phone'] .cev.raised { left: calc(-1 * (var(--space-8) + var(--space-1))); right: calc(-1 * var(--space-1)); z-index: calc(var(--z-raised) + 2); display: flex; flex-direction: column; padding: var(--space-3); border-radius: var(--radius-card); box-shadow: var(--shadow-3); overflow: visible; white-space: normal; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* The selected block is the block itself, lifted: where it was, on its own radius and edge, with a higher shadow
+   (block.css), grown down to hold what it can do now. The one drawn in the lane hides under it. */
+[data-layout='phone'] .cev.underraised { opacity: 0; }
+[data-layout='phone'] .cev.raised { left: 4px; right: 0; z-index: calc(var(--z-raised) + 2); display: flex; flex-direction: column; padding: var(--space-2) var(--space-3); overflow: visible; white-space: normal; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* A card, so the block under it doesn't show through: a kind whose fill is a wash, as Inbox and Planning's is, has that
    wash (ink at 7%) laid on the card. */
 [data-layout='phone'] .day .cev.raised:is(.k-inbox, .k-planning) { --kt: color-mix(in srgb, var(--ink) 7%, var(--card)); }
 [data-layout='phone'] .cev.raised.s-now { box-shadow: inset 0 0 0 var(--border-emphasis) var(--ink), var(--shadow-3); }
 [data-layout='phone'] .cev.raised.away { visibility: hidden; }
-/* A block selected by Today rather than a tap: within its own times, clear of the hour labels and ticks, a little wider
-   to the right, unless a block or an event is beside it, and still raised, so it reads as the one Today picked. Its one
+/* A block selected by Today rather than a tap: within its own times too, so it reads as the one Today picked. Its one
    line fits any block's height, and lets a button's 44pt target reach past its edges. */
-[data-layout='phone'] .cev.raised.inlane { left: 4px; right: calc(-1 * var(--space-1)); justify-content: center; padding: 0 var(--space-2); overflow: visible; }
+[data-layout='phone'] .cev.raised.inlane { justify-content: center; padding: 0 var(--space-2); overflow: visible; }
 [data-layout='phone'] .cev.raised.inlane .rcin { gap: 0; }
 [data-layout='phone'] .rcline { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; }
 [data-layout='phone'] .rcline .blktitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-strong); }
@@ -437,6 +437,10 @@
 /* Desktop: Today's header holds Plan today at its end, and the panel stays in view beside the day. */
 [data-layout='desktop'] .tdhead { align-items: flex-end; }
 [data-layout='desktop'] .ptpanel { max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; }
+/* While one of its rows is placed by hand on the day beside it, the panel waits. */
+[data-layout] .ptwaits { opacity: 0.5; }
+/* The placing bar at the foot of the day, clear of the window's own foot. */
+[data-layout='desktop'] .ptday + .placingbar { margin-inline: 0; }
 /* Wide enough for a row's three choices on one line, the day beside it giving way, but in a narrow window no wider
    than two fifths of it, nor narrower than the column it takes the place of. */
 [data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 760px) minmax(max(280px, min(396px, 40%)), 1fr); }
@@ -449,9 +453,8 @@
 [data-layout='desktop'] .ptday .dzone { position: absolute; left: 0; right: 0; background: var(--wash); }
 [data-layout='desktop'] .ptday .dzone.lockz { background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px); }
 [data-layout='desktop'] .ptday .cev.dragblock { z-index: calc(var(--z-raised) + 1); overflow: visible; cursor: grab; user-select: none; font-weight: var(--fw-strong); box-shadow: var(--shadow-2); }
-[data-layout='desktop'] .ptday .cev.dragblock.draft { background: var(--placing); color: var(--on-kind); border: 2px solid var(--placing); box-shadow: inset 0 0 0 1px var(--card), var(--shadow-2); }
+[data-layout='desktop'] .ptday .cev.dragblock.draft { background: linear-gradient(var(--placing-tint), var(--placing-tint)), var(--card); box-shadow: var(--shadow-2), inset 0 0 0 var(--border-emphasis) var(--placing); }
 [data-layout='desktop'] .ptday .cev.dragblock.beside { left: 50%; }
-[data-layout='desktop'] .ptday .cev.dragblock.lifted { box-shadow: var(--shadow-3); }
 [data-layout='desktop'] .ptday .dragblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 [data-layout='desktop'] .ptday .rz { position: absolute; right: 0; bottom: -6px; display: flex; align-items: center; justify-content: center; width: 32px; height: 12px; cursor: ns-resize; }
 [data-layout='desktop'] .ptday .rz i { display: block; width: 24px; height: 6px; border-radius: var(--radius-block); background: currentColor; border: 1px solid var(--card); }

@@ -161,7 +161,8 @@ controls' names says its words in full.
   keep theirs, as they cap Caption.
 - **Calendars:** one hour on Today, Week and planning's Schedule step: `--hour-rest` (40px) at rest and `--hour-edit`
   (48px) while blocks are being moved, at the first zoom. `zoom.ts` keeps the same two numbers for the drawing's
-  arithmetic (`HOUR_REST`, `HOUR_EDIT`), and `tokens.test.ts` keeps them the same.
+  arithmetic (`HOUR_REST`, `HOUR_EDIT`), and `tokens.test.ts` keeps them the same. Today keeps the zoom chosen on the
+  device, and Week and the Schedule step share one.
 - **A list row's trailing column** is `--trail` wide at least, so controls and chevrons line up row to row.
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
@@ -207,9 +208,13 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Information only | No fill, a dashed line-coloured outline. |
 | Free time, in the phone's list | Information only's dashed outline, with a plus at the end: a tap adds a task in that time. |
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
-| Selected, on the phone's Today | Its state's look, raised out of its lane as a card: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
+| Raised: selected on the phone's Today, or held and dragged on any calendar | The block itself, lifted: its state's look on its own radius and edge, where it was, with `--shadow-3`. Selected, it grows down to hold what it can do now, in `--dur-medium` on `--ease`, at once with reduced motion, and the block in the lane hides under it. |
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
+
+No block is drawn under 24px on any calendar, and one whose box then meets the next goes beside it, as two at the same time
+do: `dayLayout` and `drawnHeight` (`components/weekgrid/columns.ts`), which Today, Week and the Schedule step share. On desktop
+a block has a tooltip with its whole name, its time and what's off about it (`BlockTip`).
 
 ## Icons
 
@@ -464,10 +469,12 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   step (a compact sticky head, the grid filling the window as a named region that scrolls, sticky day headings). The
   placing bar is pinned to the bottom of every calendar on both layouts in the floating look (`--raised`, a 1px `--line`
   edge, `--shadow-2`, `--radius-card`), opaque, carrying `data-dock`, so the toast docks above it: the task's name, its
-  place and time as Meta, the time line as a polite status, Cancel (or Skip for now) and the one filled Place here or
+  place as Meta, the time and what's off about it as a polite status, Cancel (or Skip for now) and the one filled Place here or
   Move here, aria-disabled with the line saying why when the time can't be used. The corner card and its pill sit above
   it, and the toast above both. At large text on phone its buttons take its width, one under the other. NowMarker
-  draws the current time's line and dot with Now, or Busy until.
+  draws the current time's line and dot, and with nothing under way the words Busy until 1:30pm or Free until 3pm, in a
+  slot beside the dot (`nowSlot`) that events at now start clear of. On a week's narrow columns they take two lines, and
+  where a block is about to start there, only its name says them.
 - **`Sheet`**: `<Sheet label="Move to" title="Move to" onClose={close} foot={<ActionBar … />}>`. Given a `title` it draws
   its SheetHead, pinned, with a hairline under it only once the content has scrolled; given a `foot`, it pins that at the
   bottom on `--raised` with a hairline above. An editor is `tall`; a picker keeps its content's height. A sheet over a

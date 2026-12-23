@@ -744,6 +744,23 @@ button.lrowtitle:focus-visible::after {
   font-weight: var(--fw-regular);
 }
 
+.answerstriprows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* One question, or the missed blocks' Review, a hairline between each. */
+.striprow + .striprow {
+  padding-top: var(--space-3);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+.striprow.row {
+  justify-content: space-between;
+  align-items: center;
+}
+
 /* ChoiceField: the inline Segmented, its stacked form, and the field button that opens a list. */
 .choicefield {
   display: flex;
@@ -972,6 +989,11 @@ button.lrowtitle:focus-visible::after {
   font-size: var(--fs-meta);
 }
 
+.placingmore {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
 .placingbtns {
   display: flex;
   flex-wrap: wrap;
@@ -985,25 +1007,20 @@ button.lrowtitle:focus-visible::after {
   flex-direction: column;
 }
 
-/* NowMarker: the line with its dot and the word Now, or Busy until. */
-.nowmarker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  border-top: var(--border-emphasis) solid var(--placing);
-  font-weight: var(--fw-strong);
-}
-
-.nowdot {
-  width: var(--space-2);
-  height: var(--space-2);
-  margin-top: calc(-1 * var(--space-1));
-  border-radius: var(--radius-circle);
-  background: var(--placing);
-}
-
+/* NowMarker: the calendar's now line (base.css draws the line and its dot) and its free or busy words, on the card in the
+   slot beside the dot, which events keep clear of. */
 .nowwords {
-  font-size: var(--fs-meta);
+  position: absolute;
+  top: var(--border-hairline);
+  left: calc(var(--space-2) + var(--space-1));
+  padding-inline: var(--space-1);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 /* FlowFrame: the top row, the step tabs with the primary at their end on desktop, the fit line and the bottom bar. */

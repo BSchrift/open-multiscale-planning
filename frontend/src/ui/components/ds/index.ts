@@ -8,7 +8,7 @@ export { Button } from './Button';
 export { AnswerButtons, AnswerStrip, Stepper } from './Answers';
 export { answerWord } from '../../../core/answered';
 export { ActionBar, PINNED_BUDGET, PinnedBar } from './Bars';
-export { CalendarPage, NowMarker, PlacingBar, TimeOffers } from './Calendar';
+export { CalendarPage, NowMarker, nowSlot, PlacingBar, TimeOffers } from './Calendar';
 export { DayLabel } from './DayLabel';
 export type { TimeOffer } from './Calendar';
 export { ChoiceField, Toggle } from './Choice';

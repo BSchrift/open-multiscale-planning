@@ -174,7 +174,8 @@ test("Data retention says what's kept and for how long, from this build's period
   await openGroup(page, phone, 'About');
   const row = pane(page, 'Settings').getByRole('region', { name: 'About' });
   const open = row.getByRole('button', { name: 'Data retention' });
-  if (phone) await expectTapTarget(open);
+  // The title is the row's button, its press area the whole row.
+  if (phone) await expectTapTarget(row.locator('.lrow').filter({ has: page.getByRole('button', { name: 'Data retention' }) }));
   await open.click();
 
   const p = pane(page, 'Settings');

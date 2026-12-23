@@ -16,7 +16,7 @@ export function SwitchRow(props: { label: string; meta?: string; checked: boolea
       title={<span aria-hidden="true">{props.label}</span>}
       meta={props.meta && <span id={id}>{props.meta}</span>}
       trailing={
-        <Switch ref={props.switchRef} label={<span className="sr">{props.label}</span>} checked={props.checked} onChange={props.onChange} describedBy={props.meta ? id : undefined} />
+        <Switch ref={props.switchRef} aria-label={props.label} checked={props.checked} onChange={props.onChange} describedBy={props.meta ? id : undefined} />
       }
     />
   );

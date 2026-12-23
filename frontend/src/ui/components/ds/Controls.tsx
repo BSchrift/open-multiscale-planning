@@ -21,7 +21,9 @@ export function Chip(props: Omit<ComponentPropsWithRef<'button'>, 'type'> & { pr
 export function Switch(props: {
   checked: boolean;
   onChange(next: boolean): void;
-  label: ReactNode;
+  label?: ReactNode;
+  /** Its name, where a row beside it shows the words. */
+  'aria-label'?: string;
   className?: string;
   /** A key that flips it, as aria-keyshortcuts names it. */
   keys?: string | undefined;
@@ -36,12 +38,13 @@ export function Switch(props: {
       type="button"
       role="switch"
       aria-checked={props.checked}
+      aria-label={props['aria-label']}
       aria-keyshortcuts={props.keys}
       aria-describedby={props.describedBy}
       className={`switch${props.className ? ` ${props.className}` : ''}`}
       onClick={() => props.onChange(!props.checked)}
     >
-      <span className="switchlabel">{props.label}</span>
+      {props.label && <span className="switchlabel">{props.label}</span>}
       {props.children}
       <span className="switchtrack" aria-hidden="true">
         <span className="switchthumb" />

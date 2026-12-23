@@ -357,6 +357,8 @@ function TaskPopup(props: {
         kind={dates}
         draft={draft}
         said={!!note}
+        estimate={estimate}
+        onEstimate={setEstimate}
         put={(patch) => {
           setDraft((d) => ({ ...d, ...patch }));
           setError('');

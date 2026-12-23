@@ -754,6 +754,15 @@
   box-shadow: var(--shadow-2);
 }
 
+/* In a sheet, or in a project's own question, it's that surface's content, never a card in a card. */
+:is(.sheet, .fixpanel) .confirmq {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .confirmqhead {
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);

@@ -43,7 +43,9 @@
   border-radius: var(--radius-control);
 }
 
-[data-layout='phone'] .groups {
+[data-layout] .groups {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
@@ -133,7 +135,7 @@
 
 [data-layout='phone'] .glabel > :first-child > .msdia {
   flex: none;
-  margin-top: var(--space-1);
+  margin-top: calc(var(--lh-caption) / 2 - var(--space-1) - var(--border-hairline));
 }
 
 [data-layout='phone'] .glabel .gstate {
@@ -167,6 +169,11 @@
   overflow-wrap: break-word;
 }
 
+/* The months keep a line of their own as the text grows. */
+[data-layout='phone'] .gantt .ghead {
+  height: max(18px, var(--lh-caption));
+}
+
 /* At the largest text a timeline row's state goes under its name, each at full width, so words wrap whole. */
 :root[data-text='large'] [data-layout] .glabel {
   flex-direction: column;
@@ -196,7 +203,7 @@
 /* Desktop: an open project sits under its row, indented and behind a hairline, with no panel. Inside the goal's card its
    milestone groups, timeline and overdue question are hairline sections with their headings, never cards in a card. */
 [data-layout='desktop'] .inproject {
-  margin: 0 0 var(--space-3) calc(var(--edge) + var(--space-3));
+  margin: 0 0 var(--space-3) calc(var(--edge) + var(--border-emphasis) + var(--space-3));
   padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
@@ -248,6 +255,16 @@
 [data-layout] .statusline > .btn {
   flex: none;
   white-space: nowrap;
+}
+
+/* A quiet button's words start where the text over them does. */
+[data-layout='desktop'] .projectbody :is(.statusline > .btn:first-child, .settingsbtn) {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* At the largest text an adder's words wrap beside its plus. */
+:root[data-text='large'] [data-layout] .addrow > .btn {
+  text-align: start;
 }
 
 [data-layout] .projmeter {
@@ -320,10 +337,6 @@
   padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
 }
 
-[data-layout='phone'] .goalhead > .penbtn {
-  margin-right: var(--space-2);
-}
-
 /* One row under a goal, on both layouts: the kind's mark in a fixed leading column, the title over one meta line, then a
    chevron in the trailing column where the row opens. */
 [data-layout] .prowbtn {
@@ -340,8 +353,10 @@
   text-align: left;
 }
 
+/* Every kind's mark takes the widest one's column, so the names line up. */
 [data-layout] .prowbtn > .kindmark {
   align-self: flex-start;
+  width: calc(var(--edge) + var(--border-emphasis));
   height: 1.25em;
   margin: 0.1em 0 0;
 }
@@ -349,7 +364,7 @@
 /* No project carries no mark, so its words still start in the titles' column. */
 [data-layout] .backlogbtn,
 [data-layout] .backlogrow > .prowbtn {
-  padding-left: calc(var(--edge) + var(--space-3));
+  padding-left: calc(var(--edge) + var(--border-emphasis) + var(--space-3));
 }
 
 [data-layout] .rowchev {
@@ -368,7 +383,7 @@
 }
 
 [data-layout='phone'] .goalspage .backlogbtn {
-  padding-left: calc(var(--space-4) + var(--edge) + var(--space-3));
+  padding-left: calc(var(--space-4) + var(--edge) + var(--border-emphasis) + var(--space-3));
 }
 
 [data-layout='phone'] .goalspage .nested > .row {
@@ -460,19 +475,6 @@
 }
 
 
-[data-layout] .penbtn {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink);
-}
-
-[data-layout] .penbtn svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-}
-
 [data-layout='desktop'] .goalname .field {
   flex: 1 1 220px;
 }
@@ -510,7 +512,7 @@
   min-height: var(--tap);
 }
 
-[data-layout='desktop'] .backlogbar > .btn.link {
+[data-layout] .backlogbar > .btn {
   padding-inline: 0;
 }
 

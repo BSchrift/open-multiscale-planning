@@ -69,7 +69,7 @@ export function SelectToggleBar(props: { selecting: boolean; count: number; onAl
     <div className="inboxbar backlogbar">
       {props.selecting ? (
         <>
-          <Button variant="link" type="button" onClick={props.onAll}>
+          <Button variant="quiet" size="compact" type="button" onClick={props.onAll}>
             Select all
           </Button>
           <span className="inboxcount" role="status">
@@ -388,7 +388,8 @@ export function BacklogBody(props: {
             {/* One button that changes its words, so focus stays on it either way. */}
             <Button
               ref={toggleRef}
-              variant="link"
+              variant="quiet"
+              size="compact"
               className="inboxtoggle"
               type="button"
               aria-label={selecting ? undefined : `Select tasks in ${list}`}
@@ -443,7 +444,7 @@ export function BacklogBody(props: {
           ])}
           <div className="taskfoot">
             <div className="editrow addrow">
-              <Button ref={addRef} variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" aria-label={`Add task to ${list}`} onClick={() => setAdding(true)}>
+              <Button ref={addRef} variant="quiet" size="compact" icon="plus" type="button" aria-label={`Add task to ${list}`} onClick={() => setAdding(true)}>
                 Add task
               </Button>
               {adding && (

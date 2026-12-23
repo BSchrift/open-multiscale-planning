@@ -69,6 +69,11 @@
   background: var(--hairline);
 }
 
+/* Its head spans it as a sheet's does, but it has no padding of its own to reach past. */
+.imenu > .sheethead {
+  margin-inline: 0;
+}
+
 /* On phone, a sheet of 44pt rows at the foot of the screen, edge to edge, at every text size. */
 .imenu {
   position: fixed;

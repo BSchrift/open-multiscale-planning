@@ -2,7 +2,7 @@ import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
 import { processTo } from './journeys/journey';
-import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, go, openSeeded, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -149,13 +149,53 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   // isn't reached, and finishing is still allowed.
   await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
   await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: 'Place now' })).toBeVisible();
   if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);
   await expect(page.getByText('Week planned.')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// Review's Unscheduled: a task a row, its circle and its day in reach of a finger, its calendar inside the window, and a
+// day given there shows on that day's list on Today at once.
+test("Review's Unscheduled lists each task to tick off or give a day, which Today then shows", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const pick = (id: string, minutes: number): Seed => ({ type: 'week_pick', id: `pick:2026-11-02:${id}`, fields: { week_start: '2026-11-02', task_id: id, minutes } });
+  const long = 'Compare the three quotes for the floor and write down what each one leaves out before Friday';
+  await startPlanning(page, [{ type: 'task', id: 't3', fields: { kind: 'project', project_id: 'report', title: long, estimate_min: 60 } }, pick('t1', 120), pick('t3', 60)]);
+  await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
+  const list = page.getByRole('region', { name: 'Unscheduled' });
+  await expect(list.getByText('3 tasks · 4h 30m')).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  const circle = list.getByRole('checkbox', { name: 'Collect the sources done' });
+  const addDay = list.getByRole('button', { name: `Add day: ${long}` });
+  if (phone) {
+    await expectTapTarget(circle.locator('xpath=..'));
+    await expectTapTarget(addDay);
+    // At the largest text a row's day goes under its name, and nothing runs off the side.
+    await textSize(page, 53);
+    const name = list.getByRole('button', { name: `${long}, Project, 1 hour` });
+    await expect.poll(async () => (await addDay.boundingBox())!.y - (await name.boundingBox())!.y - (await name.boundingBox())!.height).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.flowpane, .pflow .scroll')].map((el) => el.scrollWidth - el.clientWidth))).toEqual([0, 0, 0]);
+    await textSize(page, 17);
+  }
+  await addDay.click();
+  const cal = page.getByRole('dialog', { name: `Day for ${long}` });
+  await expect(cal.getByRole('radio')).toHaveCount(7);
+  await expect(cal).toBeInViewport({ ratio: 1 });
+  if (phone) await expectTapTarget(cal.getByRole('radio', { name: 'Monday, November 2' }));
+  await cal.getByRole('radio', { name: 'Monday, November 2' }).click();
+  await expect(cal).toHaveCount(0);
+  await expect(list.getByRole('listitem').nth(1)).toContainText(long);
+  await expect(list.getByRole('button', { name: `Mon, change day: ${long}` })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button', { name: 'Mon Nov 2: 1h planned, 1 day task' })).toBeVisible();
+  await circle.click();
+  await expect(page.getByText('Marked Collect the sources done.')).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+  await expect(page.getByRole('region', { name: 'For today' }).getByText(long)).toBeVisible();
 });
 
 // Process over planning's Inbox step leaves each card on its picture, as it does from the Inbox: a copy of the item

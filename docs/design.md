@@ -294,6 +294,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
+  A row can hold a control at its end (`actions.end`), in a column of its own so the meta before it lines up, and under
+  the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
+- **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
+  a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
+  day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
+  Undo, and the chosen day pressed again is taken off. The calendar is `WeekCalendar`, which Pick's time popover draws
+  too, where it waits for Save. Neither is on the reference page, since they read the task; their component tests hold
+  them.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
@@ -343,8 +351,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Stop for a while | **Pause**, **Resume** | Paused | Paused {name}. | a project, practice or block |
 | Bring it back | **Restore** | | Restored {name}. | a goal or project from Archived, a note from Recently deleted |
 | Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
-| Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |
-| Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
+| Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week or from its day, a milestone from this plan, a tag, an attachment, away dates |
+| Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to a day or another milestone |
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |

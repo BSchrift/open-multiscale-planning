@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 import { formatWeekday, weekDates } from '../../../core/dates';
 import { isRepeating } from '../../../core/schedule';
 import type { LocalDate, Task } from '../../../core/types';
+import { useApp } from '../../app/store';
 import { useWeekActions } from '../../screens/week/useWeekActions';
 import { dayName } from '../blocks/describe';
 import { Button } from '../ds/Button';
@@ -19,10 +20,11 @@ export function GiveDay(props: {
   today: LocalDate;
   /** Drawn as a calendar icon, for a list whose rows all have the same day. */
   icon?: boolean;
-  /** As a day is given, or null as it's taken off, before the row moves: for where focus goes then. */
+  /** As a day is given, or null as it's taken off, before the row moves. Focus put elsewhere here stays there. */
   onGive?(day: LocalDate | null): void;
 }) {
   const { task } = props;
+  const { layout } = useApp();
   const act = useWeekActions();
   const [open, setOpen] = useState(false);
   const titleId = useId();
@@ -66,9 +68,11 @@ export function GiveDay(props: {
               void act.giveDay(task, day || null);
             }}
           />
-          <Button type="button" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
+          <div className="row">
+            <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
         </Popover>
       )}
     </div>

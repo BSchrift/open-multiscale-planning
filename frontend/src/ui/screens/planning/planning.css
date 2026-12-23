@@ -40,7 +40,7 @@
 :where([data-layout]) .fitrows dt{display:inline-flex;align-items:center;gap:var(--space-2)}
 :where([data-layout]) .fitrows dd{margin:0 0 0 auto;white-space:nowrap}
 :where([data-layout]) .fitrows i{display:inline-block;width:10px;height:10px;border-radius:var(--radius-block)}
-/* Review: the week by day, the aims, what's still to schedule and the next planning, each a card. */
+/* Review: the week by day, the aims, what's unscheduled and the next planning, each a card. */
 :where([data-layout]) .planning .rvhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-2) var(--space-4)}
 :where([data-layout]) .planning .rvday{display:flex;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 :where([data-layout='desktop']) .planning .rvdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-3)}
@@ -63,8 +63,13 @@
 :where([data-layout]) .planning .rvof{color:var(--ink-2);white-space:nowrap}
 :where([data-layout]) .planning .rvmet{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
 :where([data-layout='phone']) .planning .rvmet{flex-basis:100%}
-:where([data-layout]) .planning .rvrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
-:where([data-layout]) .planning .rvrow:first-child{padding-top:0;border-top:0}
+:where([data-layout]) .planning .rvhead.rvwait{align-items:center}
+:where([data-layout]) .planning .rvtasks .dlend{min-width:calc(2 * var(--tap))}
+/* The time to place stays at the end of the name's first line, in a column; on phone, with less room, it's under every name. */
+:where([data-layout='desktop']) .planning .rvtasks .dlrt{flex-wrap:nowrap;align-items:baseline}
+:where([data-layout='phone']) .planning .rvtasks .dlname{flex-basis:100%}
+:where([data-layout='phone']) .planning .rvtasks .dlmeta{margin-left:0}
+:where([data-layout]) .planning .rvrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3)}
 /* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */
 :where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}
 :where([data-layout]) .planning :is(.steptab,.flowstep).none:not(.on){color:var(--ink-3)}

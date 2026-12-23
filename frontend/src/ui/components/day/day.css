@@ -136,12 +136,11 @@
   margin-left: 0;
 }
 
-/* A control at the row's end, in a column of its own, so the meta before it lines up from row to row. */
+/* A control at the row's end, in a column of its own. */
 .dlend {
   flex: none;
   display: flex;
   justify-content: flex-end;
-  min-width: calc(2 * var(--tap));
 }
 
 /* At the accessibility text sizes it goes under the meta, the kind's edge running down past it. */

@@ -9,6 +9,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ms } from '../../app/motion';
 import { AnswerBadge } from '../../components/ds/AnswerBadge';
 import { Icon } from '../../components/ds/Icon';
 
@@ -31,8 +32,6 @@ export interface Leaving {
 export const LEAVE_MS = 440;
 
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-/** A duration token, in milliseconds, as the card's styles set it. */
-const ms = (el: HTMLElement, token: string, fallback: number) => parseFloat(getComputedStyle(el).getPropertyValue(token)) || fallback;
 /** Whether this browser draws motion at all; a test's page doesn't. */
 export const moves = () => typeof document.body.animate === 'function';
 
@@ -64,8 +63,8 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   if (under) Object.assign(item.style, { position: 'relative', zIndex: '1' });
   (under ? (card.closest<HTMLElement>('.pxwrap') ?? card) : (card.closest('[data-layout]') ?? document.body)).append(copy);
   const ease = getComputedStyle(card).getPropertyValue('--ease').trim() || 'ease-out';
-  const medium = ms(card, '--dur-medium', 200);
-  const fast = ms(card, '--dur-fast', 120);
+  const medium = ms('--dur-medium') || 200;
+  const fast = ms('--dur-fast') || 120;
   const fade = reduced();
   const to: Record<Exclude<Look, 'kept'>, Keyframe[]> = {
     project: [{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }],

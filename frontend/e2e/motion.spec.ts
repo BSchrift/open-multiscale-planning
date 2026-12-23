@@ -738,9 +738,10 @@ test('a task added in planning shows the week-fit ring larger for between half a
   expect(shown.life).toHaveLength(1);
   expect(shown.life[0]).toBeGreaterThanOrEqual(500);
   expect(shown.life[0]).toBeLessThanOrEqual(750);
-  // The arcs sweep, and have before it fades.
-  expect(shown.sweeps.length).toBeGreaterThan(0);
-  expect(Math.max(...shown.sweeps)).toBeLessThanOrEqual(shown.life[0]! - (await token(page, '--dur-medium')));
+  // The arcs sweep once it has been seen, and have by the time it fades.
+  const [medium, slow] = [await token(page, '--dur-medium'), await token(page, '--dur-slow')];
+  expect(new Set(shown.sweeps)).toEqual(new Set([medium + slow]));
+  expect(medium + slow).toBeLessThanOrEqual(shown.life[0]! - medium);
   expect(shown.width).toBeGreaterThan(3 * small!.width);
   expect(shown).toMatchObject({ inside: true, hit: false, focus: false, position: 'fixed' });
 

@@ -431,6 +431,7 @@
 
 [data-layout] .fitpop .fitring circle {
   stroke-width: 4;
+  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke-dashoffset var(--dur-slow) var(--ease), stroke var(--dur-slow), opacity var(--dur-slow);
   /* Once it has appeared and been noticed, so the sweep is seen. Another add's starts at once, as it's looked at. */
   transition-delay: var(--dur-medium);
 }
@@ -441,13 +442,11 @@
 
 [data-layout] .fitpop .fitring .ffill {
   opacity: 0.65;
-  transition-property: stroke-dasharray, stroke, opacity;
 }
 
 [data-layout] .fitpop .fitring .fadd {
   stroke: var(--accent);
   stroke-width: 5.25;
-  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke-dashoffset var(--dur-slow) var(--ease), stroke var(--dur-slow);
 }
 
 [data-layout] .fitpop .fitring.nearly .fadd {

@@ -123,7 +123,8 @@ controls' names says its words in full.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
   `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and
-  sections and screens change at once (below). The exceptions follow a finger:
+  sections and screens change at once (below). Code that needs a duration takes it from `ms()` in `app/motion.ts`,
+  which reads the unit with the number: a build writes `200ms` as `.2s`. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
   the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
@@ -416,7 +417,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`;
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`. A failure names
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no `--dur-*`
+  token read in code outside `app/motion.ts`. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;

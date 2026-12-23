@@ -135,14 +135,25 @@ describe('the component rules', () => {
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['fielderr: className="fielderr"']);
   });
 
+  // A build writes 200ms as .2s, so only app/motion.ts, whose ms() reads the unit too, takes a duration from the styles.
+  it('report a duration token read by hand, by name or through a helper, and pass a length and the shared reader', () => {
+    const ts = `const a = parseFloat(getComputedStyle(root).getPropertyValue('--dur-medium')) || 200;
+      const ms = (el: HTMLElement, token: string) => parseFloat(getComputedStyle(el).getPropertyValue(token));
+      const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
+      const ease = css.getPropertyValue('--ease').trim();
+      const b = ms('--dur-medium');`;
+    expect(rules(tsxViolations('screens/a.ts', ts))).toEqual(["duration: getPropertyValue('--dur-medium')", 'duration: getPropertyValue(token)']);
+    expect(tsxViolations('app/motion.ts', ts)).toEqual([]);
+  });
+
   it('pass text and buttons that use the shared components', () => {
     const tsx = `export const A = () => <Button variant="primary">Save <Icon name="chevron-right" /></Button>;`;
     expect(tsxViolations('screens/a.tsx', tsx)).toEqual([]);
   });
 });
 
-// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
-// saying where it is.
+// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button, an untied field error or a duration read
+// by hand fails here, saying where it is.
 describe('the app', () => {
   const ui = join(import.meta.dirname, '..');
   const files = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => !/\.test\.tsx?$/.test(file));
@@ -150,7 +161,7 @@ describe('the app', () => {
   it('breaks none of the design rules', () => {
     const found = files.flatMap((file) => {
       if (file.endsWith('.css')) return cssViolations(file, readFileSync(join(ui, file), 'utf8'));
-      if (file.endsWith('.tsx')) return tsxViolations(file, readFileSync(join(ui, file), 'utf8'));
+      if (/\.tsx?$/.test(file)) return tsxViolations(file, readFileSync(join(ui, file), 'utf8'));
       return [];
     });
     expect(found.map((v) => `${v.file}:${v.line} ${v.rule}: ${v.text}`)).toEqual([]);

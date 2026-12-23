@@ -362,6 +362,12 @@ describe('soonest-date project order', () => {
     expect(plannable([ended, reportPlan({ id: 'paused', state: 'paused' }), reportPlan({ id: 'later', start: '2026-11-15' })], ctx)).toEqual([]);
   });
 
+  it('counts one starting by the end of the week asked about, and one started since a past week', () => {
+    const starts = [reportPlan({ id: 'sunday', start: '2026-11-08' }), reportPlan({ id: 'after', start: '2026-11-09' })];
+    expect(plannable(starts, ctx, '2026-11-02').map((p) => p.project.id)).toEqual(['sunday']);
+    expect(plannable([reportPlan({ id: 'since', start: '2026-10-29' })], ctx, '2026-10-19')).toHaveLength(1);
+  });
+
   it('keeps a past-end project with an overdue milestone', () => {
     expect(plannable([reportPlan({ end: '2026-10-20' })], ctx)).toHaveLength(1);
   });
@@ -414,6 +420,11 @@ describe('what a task is due by, in a week', () => {
     expect(taskDue(task('t', null, 1), reportPlan(), WEEK, ctx)).toEqual({ label: '', why: 'on your emptiest day' });
     expect(dueOf('2026-10-18', { met_at: NOW }).dueDay).toBeUndefined();
     expect(dueOf('2026-10-18', { dropped_at: NOW }).dueDay).toBeUndefined();
+  });
+
+  it("opens on its project's first day, when that's after Monday", () => {
+    const due = (start: string) => taskDue(task('t', 'm', 1), { ...reportPlan({ start }), milestones: [milestone('m', 'Check figures', '2026-11-20')] }, WEEK, ctx).opensDay;
+    expect([due('2026-11-05'), due(WEEK), due('2026-10-01')]).toEqual([3, undefined, undefined]);
   });
 
   it('gives a one off its dates', () => {
@@ -648,6 +659,12 @@ describe('the candidates for a week', () => {
     const picked = ['a-later', 'a-soon', 'b-soon', 'b-later', 'b-carried', 'off-t', 'one-dated', 'one-plain'].map((id) => pick(id, 60));
     const order = scheduleOrder([a, b, off], [plain, dated], week({ picks: picked, carried: new Set(['b-carried']) }), ctx);
     expect(order.map((c) => c.task.id)).toEqual(['b-soon', 'a-soon', 'one-dated', 'b-carried', 'b-later', 'a-later', 'one-plain']);
+  });
+
+  it('schedules and suggests work of a project that starts later in the week', () => {
+    const p = reportPlan({ start: '2026-11-08' });
+    expect(scheduleOrder([p], [], week({ picks: [pick('t5', 60)] }), ctx).map((c) => c.task.id)).toEqual(['t5']);
+    expect(Object.keys(suggestions([p], [], week({ freeMin: 6000 }), ctx))).not.toEqual([]);
   });
 
   it('keeps a picked task listed once all its time is placed, so the list shows progress', () => {

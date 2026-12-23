@@ -182,7 +182,7 @@ export function weekModel(d: WeekData, device: Clock) {
   const planCtx: PlanContext = { settings, clock, away: records.away };
   // Goal backlogs come after every project, so a picked backlog task waits in To schedule like any other.
   const plans = [...gatherPlans(records.projects, records.milestones, records.tasks), ...gatherBacklogs(records.projects, records.milestones, records.tasks)];
-  const ranked = plannable(plans, planCtx);
+  const ranked = plannable(plans, planCtx, week);
   // What a day's list shows waits there, not in To schedule, and a missed block of it brings it back there, not to Needs
   // a new time (core/dayList.ts).
   const taskOf = new Map(records.tasks.map((t) => [t.id, t]));

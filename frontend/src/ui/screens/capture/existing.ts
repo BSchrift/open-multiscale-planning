@@ -13,7 +13,7 @@
 import { backlogGoal, backlogTitle, isBacklog } from '../../../core/backlog';
 import { formatMinutes, formatTimeOfDay, weekday } from '../../../core/dates';
 import { FIRST_BLOCK_MIN, minutesLeft, NO_ESTIMATE_MIN } from '../../../core/plan';
-import { matcher } from '../../../core/search';
+import { matcher, words } from '../../../core/search';
 import type { Slot } from '../../../core/slots';
 import { tagsOf } from '../../../core/tags';
 import type { LocalDate, Minutes, Objective, Practice, Project, Task } from '../../../core/types';
@@ -174,6 +174,14 @@ export function openFindable(tasks: readonly Task[], projects: readonly Project[
 /** Earlier days first, and no day ('~') after every day: by code point, where localeCompare puts '~' first. */
 const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+// Each task's words, folded once: every key typed searches all of them again.
+const wordsOf = new WeakMap<Listed, string[]>();
+function searched(x: Listed): string[] {
+  const held = wordsOf.get(x) ?? [x.title, x.place, x.text, x.tags?.join(' ')].map(words);
+  wordsOf.set(x, held);
+  return held;
+}
+
 /**
  * What matches the words typed (core/search.ts), in Capture's groups: To schedule, then the other tasks, only once
  * something is typed, and last the practices from either. Each word must start a word of its title, description or tags,
@@ -182,7 +190,7 @@ const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  */
 export function search<T extends Listed>(f: Findable<T>, typed: string, first?: string): { label: string; tasks: T[] }[] {
   const m = matcher(typed);
-  const has = (x: T) => m.test([x.title, x.place, x.text], x.tags);
+  const has = (x: T) => m.among(searched(x));
   const groups: { label: string; tasks: T[] }[] = [];
   const todo: T[] = [];
   const practices: T[] = [];

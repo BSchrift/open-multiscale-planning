@@ -3,15 +3,15 @@
 // suggested times, as on Week, and Choose a time opens Week to place it by hand. On desktop, missed blocks to check in
 // on wait at its top, as they do in phone's To schedule sheet.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addDays, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp, useQuery } from '../../app/store';
+import { useApp } from '../../app/store';
 import { Sheet } from '../../components/Sheet';
-import { loadWeek, weekModel } from '../week/data';
 import type { WeekModel } from '../week/data';
 import { LaneActions, LaneCard, laneCount } from '../week/lane';
+import { useWeek } from '../week/useWeek';
 import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
@@ -56,9 +56,9 @@ export function byDay(
 export function useToSchedule(date: LocalDate) {
   const { clock } = useApp();
   const week = weekStart(date);
-  const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
-  if (!data || !model) return null;
+  const read = useWeek(week);
+  if (!read) return null;
+  const { data, model } = read;
   const days = byDay(
     model.waiting,
     model.blocks,

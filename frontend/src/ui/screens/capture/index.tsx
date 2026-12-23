@@ -178,6 +178,11 @@ function fieldsFor(title: string, where: string, milestone: string, est: Minutes
 
 /** Capture on its own: picking a task you have opens it in Capture's place. */
 export default function Screen(props: ScreenProps) {
+  const { db } = useApp();
+  const phone = props.layout === 'phone';
+  // On phone Capture covers the page, which reads and draws the task just saved for longer than it takes to open Capture
+  // for the next one. That held up its keys and its save, so the page catches up once Capture closes.
+  useEffect(() => (phone ? db.hold() : undefined), [db, phone]);
   return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} />;
 }
 

@@ -83,9 +83,12 @@ export interface Db extends Sql {
   /**
    * Reads that stop once `signal` aborts: each statement still waiting its turn then answers as an empty database would,
    * with no rows, without running, and the queue goes on to the next. It doesn't fail, as a query can start statements
-   * it never awaits once one before them fails, whose failures would go unhandled.
+   * it never awaits once one before them fails, whose failures would go unhandled. `behind` is a screen's read that
+   * waits while `hold` is on.
    */
-  reading(signal: AbortSignal): Sql;
+  reading(signal: AbortSignal, options?: { behind?: boolean }): Sql;
+  /** Holds back the reads of the screens behind until the function it returns is called, once. Everything else goes on. */
+  hold(): () => void;
   close(): Promise<void>;
 }
 
@@ -133,27 +136,33 @@ async function rollback(driver: SqlDriver): Promise<void> {
 export function createDb(driver: SqlDriver): Db {
   const sql = bind(driver);
   const listeners = new Set<(change: DbChange) => void>();
-  const writes: (() => Promise<void>)[] = [];
-  const reads: (() => Promise<void>)[] = [];
+  interface Job {
+    start(): Promise<void>;
+    behind: boolean;
+  }
+  const writes: Job[] = [];
+  const reads: Job[] = [];
   let busy = false;
+  let holds = 0;
 
   const next = () => {
-    const job = writes.shift() ?? reads.shift();
+    const turn = holds ? reads.findIndex((r) => !r.behind) : 0;
+    const job = writes.shift() ?? (turn < 0 ? undefined : reads.splice(turn, 1)[0]);
     if (!job) return;
     busy = true;
-    void job().finally(() => {
+    void job.start().finally(() => {
       busy = false;
       next();
     });
   };
-  const enqueue = <T>(lane: (() => Promise<void>)[], work: () => Promise<T>): Promise<T> =>
+  const enqueue = <T>(lane: Job[], work: () => Promise<T>, behind = false): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       // A statement that throws before it starts, as with a missing parameter, still settles and frees the queue.
-      lane.push(() => new Promise<T>((started) => started(work())).then(resolve, reject));
+      lane.push({ start: () => new Promise<T>((started) => started(work())).then(resolve, reject), behind });
       if (!busy) next();
     });
-  const read = <T>(work: () => Promise<T>, stopped?: { signal: AbortSignal; answer: T }) =>
-    enqueue(reads, async () => (stopped?.signal.aborted ? stopped.answer : work()));
+  const read = <T>(work: () => Promise<T>, stopped?: { signal: AbortSignal; answer: T }, behind?: boolean) =>
+    enqueue(reads, async () => (stopped?.signal.aborted ? stopped.answer : work()), behind);
   const write = <T>(work: () => Promise<T>) => enqueue(writes, work);
 
   const db: Db = {
@@ -188,14 +197,21 @@ export function createDb(driver: SqlDriver): Db {
         }
       }
     },
-    reading(signal) {
+    reading(signal, { behind } = {}) {
       const reader: Sql = {
-        all: <T>(s: string, p?: Params) => read(() => sql.all<T>(s, p), { signal, answer: [] as T[] }),
-        get: <T>(s: string, p?: Params) => read(() => sql.get<T>(s, p), { signal, answer: undefined as T | undefined }),
+        all: <T>(s: string, p?: Params) => read(() => sql.all<T>(s, p), { signal, answer: [] as T[] }, behind),
+        get: <T>(s: string, p?: Params) => read(() => sql.get<T>(s, p), { signal, answer: undefined as T | undefined }, behind),
         run: (s, p) => db.run(s, p),
       };
       readingFrom.set(reader, db);
       return reader;
+    },
+    hold() {
+      holds++;
+      return () => {
+        holds--;
+        if (!busy) next();
+      };
     },
     close: () => read(() => driver.close()),
   };

@@ -546,6 +546,20 @@ describe('db', () => {
     expect(log).toEqual(['SELECT 1', 'SELECT 4']);
   });
 
+  it('holds back the reads of a screen behind while asked to, and nothing else', async () => {
+    const inner = nodeSqliteDriver();
+    const log: string[] = [];
+    const db = createDb({ ...inner, all: (sql, values) => (log.push(sql), inner.all(sql, values)) });
+    const release = db.hold();
+    const waiting = db.reading(new AbortController().signal, { behind: true }).all('SELECT 1');
+    await db.reading(new AbortController().signal).all('SELECT 2');
+    await db.transaction((tx) => tx.all('SELECT 3'));
+    expect(log).toEqual(['SELECT 2', 'SELECT 3']);
+    release();
+    await expect(waiting).resolves.toEqual([{ 1: 1 }]);
+    expect(log).toEqual(['SELECT 2', 'SELECT 3', 'SELECT 1']);
+  });
+
   it("shares the tag list between screens' reads, so stopping one stops no other", async () => {
     const db = await openTestDb();
     const stopping = new AbortController();

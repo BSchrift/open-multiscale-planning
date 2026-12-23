@@ -103,9 +103,6 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
   return (
     <div className={props.phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>How often do you want to plan?</StepHead>
-      <p className={props.phone ? 'small quiet' : 'quiet'}>
-        A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.
-      </p>
       <div className="card stack8">
         <CadenceFields value={draft} showAnchor onChange={change} />
         <p>Your first stretch: {range(props.st)}</p>
@@ -406,7 +403,8 @@ function FinishStep(props: {
           <div className="card stack8">
             {overdue.map((c) => (
               <div key={c.key} className="small">
-                {c.title}. {c.sub}
+                <span className="strong">{c.title}</span> <Pill tone="red">{c.milestone ? 'Overdue' : 'Past end date'}</Pill>
+                <div className="quiet">{c.sub}</div>
               </div>
             ))}
           </div>

@@ -5,7 +5,7 @@ import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { diagnosticLog, diagnosticReport, MAX_LOG_AGE_DAYS } from '../../../core/diagnosticLog';
-import { applyPlanChange, cadenceLabel } from '../../../core/plan';
+import { applyPlanChange, cadenceLabel, currentStretch } from '../../../core/plan';
 import { addAwayDates, awayError, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
 import { PAUSE_REMINDER_MIN } from '../../../core/reminders';
@@ -32,6 +32,8 @@ import { HowToUpdate } from '../../components/HowToUpdate';
 import { Pill } from '../../components/Pill';
 import type { PillTone } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
+import { CadenceEditor } from '../plan/Cadence';
+import { beginFlow } from '../plan/flowState';
 import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { RetentionPage } from './Retention';
@@ -187,12 +189,29 @@ function AvailableHours(props: { layout: Layout }) {
 
 function Cadence(props: { layout: Layout }) {
   const nav = useNav();
+  const on = useToday();
+  const [editing, setEditing] = useState(false);
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   if (!settings) return null;
+  // The sheet opens over Settings and comes back here; only ending this plan now goes on into planning.
   const go = (
-    <Button size="compact" type="button" onClick={() => nav.go('plan', { cadence: 'edit' })}>
-      {settings.plan_cadence ? 'Change planning cadence' : 'Set your planning cadence'}
-    </Button>
+    <>
+      <Button size="compact" type="button" onClick={() => setEditing(true)}>
+        {settings.plan_cadence ? 'Change planning cadence' : 'Set your planning cadence'}
+      </Button>
+      {editing && (
+        <CadenceEditor
+          settings={settings}
+          cur={currentStretch(settings, on)}
+          on={on}
+          onClose={() => setEditing(false)}
+          onRestart={() => {
+            beginFlow({ restart: true, changes: [] });
+            nav.openFlow('plan');
+          }}
+        />
+      )}
+    </>
   );
   const label = <span>{cadenceLabel(settings.plan_cadence)}</span>;
   return (

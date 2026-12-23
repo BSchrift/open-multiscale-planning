@@ -383,7 +383,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   free", or "2h over".
 - **`KindMark`** and **`CalendarKey`**: a kind's edge as a small mark beside its name, and the key that lists every
   kind's edge and, with `strip`, the day strip's free, planned, busy, unavailable, this task and suggested. **`TimelineKey`**
-  is a project timeline's, for its diamonds: in plan, done, overdue and a one off's.
+  is every project timeline's, under its rows: In this plan, Not in this plan, Done, Overdue, Project end and Today, in that
+  order, only those drawn.
 - **`ActionBar`**: a row of actions, quiet, then outlined, then the primary last; one to a line with the primary first in the
   large-text layout and wherever they don't fit. The DOM's order is the one drawn. Every button in it is `--tap` tall.
 - **`Pill`**: a state after a name, its tone and mark from `STATES` (States). `reason` says why something is shown (Overdue,

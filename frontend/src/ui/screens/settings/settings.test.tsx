@@ -489,14 +489,20 @@ describe('Settings', () => {
   });
 
   describe('planning cadence', () => {
-    it('shows the cadence and opens the Plan page to change it', async () => {
+    it('shows the cadence and changes it in a sheet over Settings, coming back to where it opened', async () => {
       const t = await renderScreen('settings', { layout: 'phone' });
       act(() => t.nav().go('settings'));
       expect(within(await screen.findByRole('region', { name: 'Planning cadence' })).getByText('Calendar quarters')).toBeVisible();
-      await userEvent.click(screen.getByRole('button', { name: 'Change planning cadence' }));
-      await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'plan', params: { cadence: 'edit' } }));
-      // Plan is a tab of its own on phone, so back goes to More's tab, where Settings was left.
-      expect(t.nav().backLabel).toBe('More');
+      const change = screen.getByRole('button', { name: 'Change planning cadence' });
+      await userEvent.click(change);
+      const sheet = await screen.findByRole('dialog', { name: 'Planning cadence' });
+      expect(t.nav().route.area).toBe('settings');
+      await userEvent.click(within(sheet).getByRole('radio', { name: 'Every few weeks or months' }));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect((await getSettings(t.db)).plan_cadence?.unit).toBe('months'));
+      expect(screen.queryByRole('dialog', { name: 'Planning cadence' })).toBeNull();
+      expect(t.nav().route.area).toBe('settings');
+      expect(within(screen.getByRole('region', { name: 'Planning cadence' })).getByText('Every month')).toBeVisible();
     });
 
     it('with none, says so', async () => {

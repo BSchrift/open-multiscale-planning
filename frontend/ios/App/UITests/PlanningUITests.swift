@@ -105,8 +105,7 @@ final class PlanningUITests: ShellTestCase {
         // Every six weeks, this stretch planned and ending in four days, so planning the next, 5 to 46 days out, is due.
         // Plan opens on the stretch's card, which names this stretch and offers the next.
         onTab("Plan", app.webButton("Plan the next stretch"), in: app)
-        exists(app.labeled("This stretch · Every 6 weeks"))
-        exists(app.labeled("\(md(days(on, -37))) to \(md(days(on, 4)))"))
+        exists(app.labeled("\(md(days(on, -37))) to \(md(days(on, 4))) · Every 6 weeks"))
         inFlow(drawn: "stretch:drawn") { app.tapWeb("Plan the next stretch") }
         app.tap(step("Projects", in: app), until: app.labeled("Add milestone Share a loaf to this plan"))
 
@@ -134,17 +133,18 @@ final class PlanningUITests: ShellTestCase {
         // The toast goes on with the time planning's block freed.
         let next = "\(md(days(on, 5))) to \(md(days(on, 46)))"
         finish(app, until: app.labeled(startingWith: "Planned \(next)"))
-        exists(app.labeled("Next stretch, \(next)"))
-        // Only the next plan holds Share a loaf: this stretch's has no milestones.
-        exists(app.labeled("Share a loaf"))
+        // The next stretch is a second band on the projects timeline, its milestones in the row's name. Only the next plan
+        // holds Share a loaf: this stretch's has no milestones.
+        exists(app.labeled(containing: "Next stretch: "))
+        exists(app.labeled(containing: "Share a loaf"))
 
-        // The cadence changes in place, from Plan's menu, from the end of this stretch.
+        // The cadence changes in a sheet, from Plan's menu, from the end of this stretch.
         app.tapLabeled("More for Plan", until: app.labeled("Change planning cadence"))
-        app.tapLabeled("Change planning cadence", until: app.labeled("In"))
-        app.chooseAndCheck("Months", in: "In")
+        app.tapLabeled("Change planning cadence", until: app.labeled("months"))
+        app.tapLabeled("months")
         // Its toast is plain, which by itself goes after three and a half seconds: it's read first, then the cadence it set.
-        app.tapWeb("Save", until: app.labeled("Changed your cadence from \(md(days(on, 5)))."))
-        exists(app.labeled("This stretch · Every 6 months"))
+        app.tapWeb("Save", until: app.labeled("Changed planning cadence."))
+        exists(app.labeled(containing: " · Every 6 months"))
     }
 
     func testWithNothingPlannedTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone() {

@@ -110,24 +110,24 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeFocused();
   await expect(page.getByRole('button', { name: 'Remove milestone First good loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
   // On the timeline, a date inside the stretch is already in the plan and a later one is not.
-  await expect(page.getByRole('button', { name: /^Milestone: First good loaf, Feb 12, in this plan\./ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, May 1, not in this plan\./ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Milestone: First good loaf, Fri Feb 12, in this plan\./ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, Sat May 1, not in this plan\./ })).toBeVisible();
   // The toggle acts on what the screen shows, so each change shows before the next: until the add is read back, the
   // screen still says it's out, and a click then would take it out again.
   const share = page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' });
   const shared = page.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' });
   await share.click();
   await expect(shared).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' }).click();
+  await page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Wed Mar 31.' }).click();
   await expect(share).toHaveAttribute('aria-pressed', 'false');
   await share.click();
   await expect(shared).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, by Mar 31, in this plan\./ })).toBeVisible();
-  await page.getByRole('button', { name: 'Update date: First good loaf, Feb 12' }).click();
+  await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, by Wed Mar 31, in this plan\./ })).toBeVisible();
+  await page.getByRole('button', { name: 'Update date: First good loaf, Fri Feb 12' }).click();
   const date = page.getByRole('form', { name: 'Date for First good loaf' });
   await date.getByLabel('Date for First good loaf').fill('2027-02-19');
   await date.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByRole('button', { name: 'Undo: First good loaf, Feb 19.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo: First good loaf, Fri Feb 19.' })).toBeVisible();
 
   // A new project ends with the stretch being planned, and gets a new goal in the same write.
   await page.getByRole('button', { name: 'Add project', exact: true }).click();
@@ -174,7 +174,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const aim = page.getByRole('slider', { name: 'Weekly aim for Bake a sourdough loaf' });
   await aim.fill('24');
   await expect(aim).toHaveAttribute('aria-valuetext', '2h');
-  await expect(page.getByRole('region', { name: 'The plan' })).toContainText('Bake a sourdough loaf: First good loaf, Feb 19; Share a loaf, by Mar 31');
+  await expect(page.getByRole('region', { name: 'The plan' })).toContainText('Bake a sourdough loaf: First good loaf, Fri Feb 19; Share a loaf, by Wed Mar 31');
   const changed = page.getByRole('region', { name: 'What changed' });
   await expect(changed).toContainText('Added goal Keep fit.');
   await expect(changed).toContainText('Added Share a loaf to this plan');
@@ -187,9 +187,10 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(steps.getByRole('tab', { name: phone ? 'Pick' : '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await tab(page, phone, 'Plan');
-  const nextPlan = plan.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
-  await expect(nextPlan).toContainText('First good loaf');
-  await expect(nextPlan).toContainText('Share a loaf');
+  // The next stretch is a second band on the projects timeline, each row's name saying what it draws.
+  const nextPlan = plan.getByRole('region', { name: 'Projects in this stretch' });
+  await expect(nextPlan.getByRole('button', { name: /Next stretch: [^.]*First good loaf/ })).toBeVisible();
+  await expect(nextPlan.getByRole('button', { name: /Next stretch: [^.]*Share a loaf/ })).toBeVisible();
 
   // Goals shows the same plan and the renamed practice.
   await openProject(page, phone, goal, 'Bake a sourdough loaf');
@@ -201,7 +202,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // The new stretch begins: the Plan page follows it, and the first week's schedule offers the practice as edited.
   await jumpTo(page, chicago('2027-01-04', '09:00'));
   await tab(page, phone, 'Plan');
-  await expect(plan.getByRole('region', { name: 'This stretch', exact: true }).getByRole('heading', { name: 'Jan 1 to Mar 31' })).toBeVisible();
+  await expect(plan.getByRole('region', { name: 'This stretch', exact: true })).toContainText('Jan 1 to Mar 31');
   // The project's row names its next milestone; the milestones themselves are on its page, a tap away.
   await expect(plan.getByRole('region', { name: 'Projects in this stretch' })).toContainText('First good loaf');
   await tab(page, phone, 'Today');

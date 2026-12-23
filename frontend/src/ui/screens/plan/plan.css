@@ -47,11 +47,24 @@
   color: var(--warn);
 }
 
-[data-layout] .planflow .cadfield,
-[data-layout] .planpage .cadfield {
+/* The cadence's fields, in the flow's Start step and in the cadence sheet, which opens over Plan or Settings. */
+[data-layout] .cadfield {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* Two options side by side while each fits its line, else one to a line, as Segmented does when it's short of room. */
+[data-layout] .cadfield .seg:not(.stacked) > button {
+  white-space: nowrap;
+}
+
+/* Every 6 [weeks | months] on one row, the slider under it. */
+[data-layout] .cadevery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
 [data-layout] .planflow .aimfield {
@@ -60,8 +73,7 @@
   gap: var(--space-2);
 }
 
-[data-layout='desktop'] .planflow .cadfields,
-[data-layout='desktop'] .planpage .cadfields {
+[data-layout='desktop'] .planflow .cadfields {
   max-width: 420px;
 }
 
@@ -69,12 +81,12 @@
   min-width: 260px;
 }
 
-[data-layout='desktop'] .planflow .undated {
-  padding: var(--space-1) 0;
+[data-layout] .planflow .timekey {
+  margin-top: var(--space-2);
 }
 
-[data-layout='desktop'] .planflow .plankey {
-  margin-top: var(--space-2);
+[data-layout='desktop'] .planflow .undated {
+  padding: var(--space-1) 0;
 }
 
 /* Phone: the flow fills its pane, with the steps on top, the step scrolling, and docks above the bottom bar. */
@@ -126,10 +138,6 @@
 [data-layout='phone'] .planflow .prow .qbtn {
   min-height: var(--tap);
   width: 100%;
-}
-
-[data-layout='phone'] .planflow .plankey {
-  margin-top: var(--space-2);
 }
 
 [data-layout='phone'] .planflow .undated {
@@ -536,40 +544,39 @@
   padding: var(--space-4);
 }
 
+[data-layout] :is(.stcard, .stweekcard) > .cardhead {
+  padding: 0;
+}
+
+/* Its title and range stay level with This stretch's beside it, whatever Open Week's height. */
+[data-layout] .stweekcard > .cardhead {
+  align-items: flex-start;
+}
+
+[data-layout] .stheadtext {
+  min-width: 0;
+}
+
+/* The overdue count's pill sits on the counts' line, and under it where there's no room. */
+[data-layout] .stcounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 [data-layout] .stcard > div:last-child:has(.btn) {
   margin-top: var(--space-2);
 }
 
-[data-layout] .stlabel,
-[data-layout] .sttitle {
+/* A card's column head beside the timeline, Aim this week. */
+[data-layout] .stweekhead {
   color: var(--ink-3);
   font-size: var(--fs-meta);
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .stcard .small {
-  color: var(--ink-2);
-}
-
-[data-layout] .stcard .small .latetext {
-  color: var(--danger);
-}
-
-[data-layout] .stnone {
-  align-items: center;
-  gap: var(--space-2);
-}
-
-[data-layout] .stinfo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
+[data-layout] .stcard .small:not(.quiet) {
   color: var(--ink-2);
 }
 
@@ -638,13 +645,13 @@
   overflow-wrap: break-word; min-width: 0;
 }
 
+/* The task count is Meta, not a link's colour: the whole row is the one button. */
 [data-layout] .sttasks {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--accent-text);
-  font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
   white-space: nowrap;
 }
 
@@ -688,7 +695,8 @@
   margin-top: calc(-1 * var(--space-1) - 1px);
 }
 
-[data-layout] .stlegend {
+/* The key sits directly under the rows. */
+[data-layout] .stproj > .timekey {
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--hairline);
 }
@@ -709,18 +717,53 @@
   font: inherit;
 }
 
-[data-layout] .stmore .ico,
-[data-layout] .stitem .ico {
+[data-layout] .stmore .ico {
   flex: none;
   color: var(--ink-3);
 }
 
-[data-layout] .stlist .sttitle + .stitem {
+[data-layout] .stlist h2 + .stitem {
   border-top: 0;
 }
 
 [data-layout] .stitem {
+  position: relative;
   color: var(--ink);
+}
+
+/* A one off's row: the dotted kind edge on its leading side, as on Today and Week, clear of the lines between rows. */
+[data-layout] .stitem.k-oneoff {
+  padding-left: var(--space-3);
+}
+
+[data-layout] .stitem.k-oneoff::before {
+  content: '';
+  position: absolute;
+  inset: var(--space-2) auto var(--space-2) 0;
+  border-left: var(--edge) dotted var(--oneoff);
+}
+
+/* Phone puts its rule under its name, which the mark stays beside. */
+[data-layout='phone'] .stitem > .kindmark {
+  align-self: flex-start;
+  margin-top: calc((1lh - 1em) / 2);
+}
+
+/* Its name starts where a project's and a one off's do, though its double edge is wider. */
+[data-layout] .stitem > .kindmark {
+  margin-right: calc(-1 * var(--border-emphasis));
+}
+
+/* On phone This week is one button, so its title is drawn at Heading in place of a heading inside it. */
+[data-layout] .stweekname {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout] :is(.stweektitle, .stheadtext > h2) {
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-heading);
 }
 
 [data-layout] .stitemtext {
@@ -728,21 +771,6 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-}
-
-[data-layout] .stdot {
-  flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-circle);
-}
-
-[data-layout] .stdot.oo {
-  background: var(--oneoff);
-}
-
-[data-layout] .stdot.pr {
-  background: var(--practice);
 }
 
 [data-layout] .stpair {
@@ -788,14 +816,6 @@
 [data-layout] .stweekcard {
   gap: var(--space-2);
   padding: var(--space-4);
-}
-
-[data-layout] .stweektop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }
 
 [data-layout] .stgo {
@@ -852,6 +872,10 @@
   white-space: nowrap;
 }
 
+[data-layout] .staxisweek.atstart {
+  transform: none;
+}
+
 /* An aim's week on desktop: done solid, planned striped, the aim a tick. */
 [data-layout] .staim {
   position: relative;
@@ -891,14 +915,13 @@
   padding: 0 0 var(--space-3);
 }
 
-/* Desktop: the stretch card takes half the width, a row's name sits beside its track, and one offs beside practices.
-   Narrower, or with large text, they stack as on phone. */
+/* Desktop: the stretch card takes half the width, cards side by side take one height, a row's name sits beside its track,
+   and one offs beside practices. Narrower, or with large text, they stack as on phone. */
 [data-layout='desktop'] .sttop,
 [data-layout='desktop'] .stpair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: start;
 }
 
 [data-layout='desktop'] .sthead,
@@ -961,4 +984,60 @@
   [data-layout='desktop'] .stweekcol:empty {
     display: none;
   }
+}
+
+/* The largest text: the shared axis would sit screens above most tracks, so each row writes its span and next date
+   under its own track instead, and a row's task count drops under its name. */
+[data-layout] .sttime {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+[data-layout] .stspanline {
+  display: none;
+}
+
+:root[data-text='large'] [data-layout] .staxis,
+:root[data-text='large'] [data-layout] .stweekhead {
+  display: none;
+}
+
+:root[data-text='large'] [data-layout] .stspanline {
+  display: block;
+  color: var(--ink-2);
+}
+
+:root[data-text='large'] [data-layout] .stline {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* Phone: a planned milestone's date drops under its name there, so neither breaks mid-word. */
+:root[data-text='large'] [data-layout='phone'] .planshowrow {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] [data-layout='phone'] .planshowrow > .msdia {
+  flex: none;
+}
+
+:root[data-text='large'] [data-layout='phone'] .planshowrow > .grow {
+  flex-basis: calc(100% - var(--space-8));
+}
+
+:root[data-text='large'] [data-layout='phone'] .planshowrow > :last-child {
+  max-width: none;
+  text-align: start;
+}
+
+/* A planned next stretch: a second band on the projects timeline, from its first day to the axis's end: --card within 1px
+   --line edges, all round so it still reads as a band where no span crosses it. This week's column stays the other look. */
+[data-layout] .sttrack .stnextband {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: var(--border-hairline) solid var(--line);
+  background: var(--card);
 }

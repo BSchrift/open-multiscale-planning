@@ -489,17 +489,17 @@ test('plans the next stretch offline: a milestone in, then Finish', async ({ pag
   await planStretch(page);
   await steps(page).getByRole('tab', { name: /Projects/ }).click();
   await page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }).click();
-  await expect(page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Wed Mar 31.' })).toBeVisible();
   await steps(page).getByRole('tab', { name: /Finish/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
   await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
+  await expect(page.getByRole('region', { name: 'Projects in this stretch' }).getByRole('button', { name: /Next stretch: [^.]*Share a loaf/ })).toBeVisible();
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ plan_stretch: { last_planned: '2027-01-01' } });
   await expectSaved(page, 'settings', 'settings', { plan_stretch: { last_planned: '2027-01-01' } });
 
   await reloadOnline(page, offline);
   await tab(page, phone, 'Plan');
-  await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
+  await expect(page.getByRole('region', { name: 'Projects in this stretch' }).getByRole('button', { name: /Next stretch: [^.]*Share a loaf/ })).toBeVisible();
   expectOffline(offline);
 });
 

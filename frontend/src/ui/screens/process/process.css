@@ -233,7 +233,7 @@
   content: none;
 }
 
-/* Links and photos and the milestone list hang over the card's edge rather than being cut off by it. */
+/* Attachments and the milestone list hang over the card's edge rather than being cut off by it. */
 [data-layout='desktop'] .pxcard:has(.qpop) {
   overflow: visible;
 }

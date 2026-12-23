@@ -1,7 +1,7 @@
 // The item on Process's card, and everything the task popup can change about it, changed where it shows: the title in
 // place behind its pencil, Time's slider under it, always in view so estimates get set, then a row of detail chips, one
 // look whether empty or set. A web address in the title or description is offered as a link under the title, one at a
-// time. A set date and links and photos each show as a chip that opens its editor; Add details
+// time. A set date and what's attached each show as a chip that opens its editor; Add details
 // offers the rest (the app's Menu on desktop, a sheet of plain buttons on phone). The description shows as its own
 // text, links working, cut at two lines with Show all, and a pencil opens its editor. Its tags show in the Tags field,
 // which Add details offers while it has none. Each saves when it's finished, through the card, which keeps the reverse
@@ -11,6 +11,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
+import { countLine } from '../../../core/attachments';
 import { answerOffer, tidyTitle } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
@@ -21,7 +22,7 @@ import { tagsOf } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { Fields, Task } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
-import { Attachments, usePhotos } from '../../components/attachments/Attachments';
+import { Attachments, useStorage } from '../../components/attachments/Attachments';
 import { LinkOffer, useLinkOffer } from '../../components/attachments/LinkOffer';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice } from '../../components/Menu';
@@ -44,9 +45,7 @@ const number = new Intl.NumberFormat('en-US');
 /** The key that saves a description, as its field takes it. */
 const saveNotesKey = () => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↩' : 'Ctrl ↩');
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-type Detail = 'date' | 'notes' | 'tags' | 'link' | 'photo';
+type Detail = 'date' | 'notes' | 'tags' | 'link' | 'photo' | 'file';
 
 export function Item(props: {
   task: Task;
@@ -97,14 +96,14 @@ export function Item(props: {
       linksRef.current.focus();
     }
   });
-  const photos = usePhotos();
+  const storage = useStorage();
   const [notes, setNotes] = useState('');
-  // A popover or sheet open from a chip: Add details, or Links and photos, opened to add a link or a photo. Kept
+  // A popover or sheet open from a chip: Add details, or Attachments, opened to add a link, photo or file. Kept
   // by item, so the next card opens with none, while focus on the card stays where it was.
-  const [pop, setPop] = useState<{ id: string; which: 'details' | 'links'; adding?: 'link' | 'photo' | undefined } | null>(null);
+  const [pop, setPop] = useState<{ id: string; which: 'details' | 'links'; adding?: 'link' | 'photo' | 'file' | undefined } | null>(null);
   const open = pop?.id === task.id ? pop.which : null;
   const adding = pop?.id === task.id ? pop.adding : undefined;
-  const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
+  const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo' | 'file') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
   const { detailsRef } = props;
   const ids = { hint: useId(), came: useId(), desc: useId(), links: useId(), date: useId() };
@@ -138,16 +137,20 @@ export function Item(props: {
   const readable = task.tags == null || Array.isArray(task.tags);
   const tags = tagsOf(task.tags);
   const links = rows.filter((a) => a.kind === 'link').length;
-  const pics = rows.length - links;
-  const linksSaid = [links ? plural(links, 'link') : '', pics ? plural(pics, 'photo') : ''].filter(Boolean).join(', ');
+  const attachedSaid = countLine(rows);
 
-  // What Add details offers: whatever isn't set yet, and links and photos, which an item can have several of.
+  // What Add details offers: whatever isn't set yet, and links, photos and files, which an item can have several of.
   const details: (MenuChoice & { id: Detail })[] = [
     ...(once ? [] : [{ id: 'date' as const, label: 'Date', icon: 'calendar' as const }]),
     ...(task.notes ? [] : [{ id: 'notes' as const, label: 'Description', icon: 'notes' as const }]),
     ...(readable && !tags.length ? [{ id: 'tags' as const, label: 'Tags', icon: 'tag' as const }] : []),
     { id: 'link', label: 'Link', icon: 'link' },
-    ...(photos.offered ? [{ id: 'photo' as const, label: 'Photo', icon: 'photo' as const }] : []),
+    ...(storage.offered
+      ? [
+          { id: 'photo' as const, label: 'Photo', icon: 'photo' as const },
+          { id: 'file' as const, label: 'File', icon: 'file' as const },
+        ]
+      : []),
   ];
   const choose = (id: string) => {
     setOpen(null);
@@ -158,8 +161,8 @@ export function Item(props: {
       detailsRef.current?.focus({ preventScroll: true });
       setEditing('tags');
     }
-    else if (id === 'link' || id === 'photo') {
-      // Focus on Add details first, which the menu or sheet that's closing had, so Links and photos gives it back there.
+    else if (id === 'link' || id === 'photo' || id === 'file') {
+      // Focus on Add details first, which the menu or sheet that's closing had, so Attachments gives it back there.
       detailsRef.current?.focus({ preventScroll: true });
       setOpen('links', id);
     }
@@ -215,13 +218,13 @@ export function Item(props: {
     <Button
       ref={linksRef}
       {...chip}
-      icon={links ? 'link' : 'photo'}
-      aria-label={`Links and photos, ${linksSaid}`}
+      icon={links ? 'link' : rows.some((a) => a.kind === 'photo') ? 'photo' : 'file'}
+      aria-label={`Attachments, ${attachedSaid}`}
       aria-haspopup="dialog"
       aria-expanded={open === 'links'}
       onClick={() => setOpen(open === 'links' ? null : 'links')}
     >
-      {linksSaid}
+      {attachedSaid}
     </Button>
   );
   const detailsChip = (
@@ -244,10 +247,10 @@ export function Item(props: {
   const popovers = (
     <>
       {open === 'links' && (
-        <Popover label="Links and photos" onClose={() => setOpen(null)}>
+        <Popover label="Attachments" onClose={() => setOpen(null)}>
           <div className="between">
             <h2 id={ids.links} className="strong">
-              Links and photos
+              Attachments
             </h2>
             {close}
           </div>

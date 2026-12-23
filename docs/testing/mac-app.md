@@ -28,4 +28,4 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | A page reload mid-transaction | covered (desktop: "a page reloading mid-transaction leaves no open transaction behind") |
 | Over-the-air updates and the Updates prompt | partly: unit tests (electron/updates.test.ts, src/core/updates.test.ts); desktop: "runs a downloaded web bundle only when its signed release checks out"; the prompt only shows in builds with a release feed |
 | Battery: each process's CPU and idle wakeups and the power source, for telemetry, window open or closed | covered (desktop: "the page reads each process's CPU and idle wakeups and the power source…"); electron/energy.test.ts sums them by kind |
-| Attachments' file picker | missing: photos need sign-in and the stack; the Mac's picker is Chromium's, as the browser's |
+| Attachments' file picker, and the save dialog a file opens with | covered (attach-files, against a stand-in for the API; the test picks the file and the place to save it, as a person would in macOS's own dialogs) |

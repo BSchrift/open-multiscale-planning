@@ -1,6 +1,8 @@
-// A task's or a note's attachments in its popup: links, and photos kept in private storage. Each is a row with its state and
-// Remove, with Undo in the toast. A web address in the task's name or description is offered first, to add as a link. Add link and Add photo sit under them, with the storage used under those. Photos are offered only where the server stores them and this app may reach its storage: signed in, on a
-// server with attachments, and not on a Mac app from before them.
+// A task's or a note's attachments in its popup: links, and photos and files kept in private storage. Each is a row with
+// its state and Remove, with Undo in the toast. A web address in the task's name or description is offered first, to add
+// as a link. Add link, Add photo and Add file sit under them, with the storage used under those. Photos and files are
+// offered only where the server stores them and this app may reach its storage: signed in, on a server with attachments,
+// and not on a Mac app from before them.
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
@@ -8,6 +10,7 @@ import { protocol } from '@multiscale/config';
 import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine, webAddress } from '../../../core/attachments';
 import { formatTime, nowInstant } from '../../../core/dates';
 import { OpenError } from '../../../core/files';
+import { FILE_ACCEPT, FILE_TYPES, fileName, fileType, HEAD_BYTES } from '../../../core/fileTypes';
 import type { UploadState, Usage } from '../../../core/files';
 import { answerOffer } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
@@ -16,6 +19,7 @@ import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { Attachment } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { downloadFile } from '../../../platform/download';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -24,13 +28,14 @@ import { photoName, sha256Base64, shrinkPhoto } from './photo';
 import './attachments.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import type { IconName } from '../ds/Icon';
 import { useFieldError } from '../ds/Controls';
 
 const MAX_FILE = protocol.attachments.maxFileBytes;
 const MAX_PER_TASK = protocol.attachments.maxPerTask;
 
-/** Whether this device can add photos, and the storage used when the server has said. */
-export function usePhotos(): { offered: boolean; usage: Usage | null } {
+/** Whether this device can add photos and files, and the storage used when the server has said. */
+export function useStorage(): { offered: boolean; usage: Usage | null } {
   const { platform, sync } = useApp();
   const status = useQuery(syncStatus, [], { status: true }).data;
   const signedIn = !!status && isSignedIn(status);
@@ -42,7 +47,7 @@ export function usePhotos(): { offered: boolean; usage: Usage | null } {
     let live = true;
     sync.files.usage().then(
       (u) => live && setUsage(u),
-      // Offline, it can't say: photos added now upload once back online.
+      // Offline, it can't say: what's added now uploads once back online.
       () => live && setOffline(true),
     );
     return () => void (live = false);
@@ -51,32 +56,54 @@ export function usePhotos(): { offered: boolean; usage: Usage | null } {
   return { offered: signedIn && !!sync && !platform.filesBlocked && known && usage !== null, usage: usage ?? null };
 }
 
-/** A photo or link ready to add, from the Add choices. */
+/** A photo, file or link ready to add, from the Add choices. */
 export type NewAttachment =
   | { kind: 'link'; name: string; url: string }
-  | { kind: 'photo'; name: string; file: Blob; size: number; type: string; sha256: string };
+  | { kind: 'photo' | 'file'; name: string; file: Blob; size: number; type: string; sha256: string };
 
 /** The record fields for a new attachment, and the bytes to keep for it. */
 export const recordOf = (a: NewAttachment): Omit<Attachment, 'id' | 'task_id' | 'memo_id'> =>
-  a.kind === 'link' ? { kind: 'link', name: a.name, url: a.url } : { kind: 'photo', name: a.name, size: a.size, type: a.type, sha256: a.sha256 };
+  a.kind === 'link' ? { kind: 'link', name: a.name, url: a.url } : { kind: a.kind, name: a.name, size: a.size, type: a.type, sha256: a.sha256 };
+
+type Stored = Extract<NewAttachment, { file: Blob }>;
+
+const stored = async (kind: Stored['kind'], name: string, file: Blob, type: string): Promise<Stored | string> =>
+  file.size > MAX_FILE ? tooLarge(file.size, MAX_FILE) : { kind, name, file, size: file.size, type, sha256: await sha256Base64(file) };
+
+/** A photo from the system's picker, ready to add, or why it can't be. */
+async function readPhoto(file: File): Promise<Stored | string> {
+  try {
+    return await stored('photo', photoName(file), await shrinkPhoto(file), 'image/jpeg');
+  } catch {
+    return "That photo couldn't be read. Try another.";
+  }
+}
+
+/** A file from the system's picker, ready to add, or why it can't be. An image goes in as a photo, where it can be read as one. */
+async function readFile(file: File): Promise<Stored | string> {
+  try {
+    const type = fileType(file.name, new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
+    if (!type) return "This type of file can't be added.";
+    const photo = type.startsWith('image/') ? await readPhoto(file) : null;
+    return photo && typeof photo !== 'string' ? photo : await stored('file', fileName(file.name, type), file, type);
+  } catch {
+    return "That file couldn't be read. Try another.";
+  }
+}
 
 /**
- * Add link, which opens its fields at once, and Add photo, which opens the system's photo picker at once, with the
- * storage used under them. It checks a photo against the file cap and the quota before it's added, and says why when
- * it isn't.
+ * Add link, which opens its fields at once, and Add photo and Add file, which open the system's pickers at once, with
+ * the storage used under them. It checks a photo or file against the file cap and the quota before it's added, and says
+ * why when it isn't.
  */
-function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | undefined }) {
-  const photos = usePhotos();
+function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
+  const { layout } = useApp();
+  const { offered, usage } = useStorage();
   const [linking, setLinking] = useState(props.start === 'link');
   const [problem, setProblem] = useState('');
   const problemId = useId();
-  const library = useRef<HTMLInputElement>(null);
+  const pickers = { photo: useRef<HTMLInputElement>(null), file: useRef<HTMLInputElement>(null) };
   const linkButton = useRef<HTMLButtonElement>(null);
-  const photoButton = useRef<HTMLButtonElement>(null);
-  // Opened for a photo, Add photo takes focus, a press from the system's picker.
-  useEffect(() => {
-    if (props.start === 'photo') photoButton.current?.focus();
-  }, []);
   // Focus goes back to Add link once its fields close, so it's never left on the page behind the popup.
   const opened = useRef(false);
   useEffect(() => {
@@ -84,26 +111,40 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
     opened.current = linking;
   }, [linking]);
   const btn = { size: 'compact' as const, className: 'attachadd' };
-  const full = !!photos.usage && photos.usage.used >= photos.usage.quota;
+  const full = !!usage && usage.used >= usage.quota;
   const addLink = async (a: NewAttachment) => {
     if ((await props.onAdd(a)) !== false) setLinking(false);
   };
 
-  const choosePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+  const choose = (read: typeof readFile) => async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     setProblem('');
-    let jpeg: Blob;
-    try {
-      jpeg = await shrinkPhoto(file);
-    } catch {
-      return setProblem("That photo couldn't be read. Try another.");
-    }
-    if (jpeg.size > MAX_FILE) return setProblem(tooLarge(jpeg.size, MAX_FILE));
-    if (photos.usage && photos.usage.used + jpeg.size > photos.usage.quota) return setProblem(storageFull(photos.usage.used, photos.usage.quota));
-    await props.onAdd({ kind: 'photo', name: photoName(file), file: jpeg, size: jpeg.size, type: 'image/jpeg', sha256: await sha256Base64(jpeg) });
+    const a = await read(file);
+    if (typeof a === 'string') return setProblem(a);
+    if (usage && usage.used + a.size > usage.quota) return setProblem(storageFull(usage.used, usage.quota));
+    await props.onAdd(a);
   };
+
+  /** A button that opens the system's picker, and the picker's own field, which stays hidden. */
+  const picker = (kind: 'photo' | 'file', label: string, accept: string, read: typeof readFile) => (
+    <>
+      <Button
+        {...btn}
+        type="button"
+        // Opened for a photo or file, its button takes focus, a press from the system's picker.
+        autoFocus={props.start === kind}
+        disabled={full}
+        aria-describedby={problem ? problemId : undefined}
+        onClick={() => pickers[kind].current?.click()}
+      >
+        <Icon name={kind} />
+        {label}
+      </Button>
+      <input ref={pickers[kind]} hidden type="file" accept={accept} aria-label={label} onChange={choose(read)} />
+    </>
+  );
 
   return (
     <>
@@ -123,27 +164,25 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
               <Icon name="link" />
               Add link
             </Button>
-            {photos.offered && (
+            {offered && (
               <>
-                <Button ref={photoButton} {...btn} type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
-                  <Icon name="photo" />
-                  Add photo
-                </Button>
-                {/* The system's photo picker. On iPhone its own menu offers the camera and the library. */}
-                <input ref={library} hidden type="file" accept="image/*" aria-label="Add photo" onChange={choosePhoto} />
+                {/* On iPhone the photo picker's own menu offers the camera and the library. */}
+                {picker('photo', 'Add photo', 'image/*', readPhoto)}
+                {/* An iPhone would ask library, camera or files first if images were offered here too. */}
+                {picker('file', 'Add file', layout === 'phone' ? FILE_ACCEPT : `${FILE_ACCEPT},image/*`, readFile)}
               </>
             )}
           </div>
-          {photos.offered && photos.usage && (
+          {offered && usage && (
             <p className="small quiet attachusage">
               {full ? (
                 <>
-                  {storageFull(photos.usage.used, photos.usage.quota)}
+                  {storageFull(usage.used, usage.quota)}
                   <br />
                   Removed files free their space after 30 days.
                 </>
               ) : (
-                `${usageLine(photos.usage.used, photos.usage.quota)}.`
+                `${usageLine(usage.used, usage.quota)}.`
               )}
             </p>
           )}
@@ -159,12 +198,12 @@ export function Attachments(props: {
   memoId?: string;
   /** Told each change's exact reverse, for a caller that undoes them together, such as Process's card. */
   onWrite?(reverse: RecordWrite): void;
-  /** With none yet, only Add link and Add photo, to sit in a row of other buttons. */
+  /** With none yet, only the Add buttons, to sit in a row of other buttons. */
   inline?: boolean;
   /** The id of a heading the caller draws, such as a popover's, in place of its own. */
   labelledBy?: string;
-  /** Opened to add one: a link's fields open at once, or Add photo takes focus. */
-  start?: 'link' | 'photo';
+  /** Opened to add one: a link's fields open at once, or Add photo or Add file takes focus. */
+  start?: 'link' | 'photo' | 'file';
   /**
    * The task's name and description as saved, whose web addresses it offers as links first, one at a time, and what it
    * has answered. Taking one saves the link at once, and tells onTaken, for the name the popup is editing.
@@ -210,7 +249,7 @@ export function Attachments(props: {
     if (!id) return false;
     onWrite?.({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
     // Kept here until it uploads, which follows the record's sync.
-    if (a.kind === 'photo') await platform.files.put(id, a.file);
+    if (a.kind !== 'link') await platform.files.put(id, a.file);
     return true;
   };
 
@@ -248,8 +287,8 @@ export function Attachments(props: {
 }
 
 /**
- * Attachments for a task that isn't saved yet, as in Capture: each waits here, and goes in with the task, a photo
- * uploading once it's saved.
+ * Attachments for a task that isn't saved yet, as in Capture: each waits here, and goes in with the task, a photo or
+ * file uploading once it's saved.
  */
 export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onChange(drafts: NewAttachment[]): void }) {
   const { layout } = useApp();
@@ -265,7 +304,7 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
           {drafts.map((a, i) => (
             <li key={i} className="attachrow">
               <span className="attachicon" aria-hidden="true">
-                {a.kind === 'link' ? <Icon name="link" /> : <Icon name="photo" />}
+                <Icon name={iconOf(a)} />
               </span>
               <span className="attachwhat">
                 <span className="attachtitle">{a.name}</span>
@@ -337,9 +376,12 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   );
 }
 
-/** What a photo's row says beneath its name, from this device's upload and the record. */
-function photoLine(a: Attachment, state: UploadState | null, local: boolean, zone: string): { text: string; alert?: boolean } {
-  if (a.uploaded_at) return { text: `Photo · ${formatBytes(a.size ?? 0)}` };
+/** A row's icon: a link's, a photo's, or its kind of file. */
+const iconOf = (a: Pick<Attachment, 'kind' | 'type'>): IconName => (a.kind === 'file' ? (FILE_TYPES[a.type ?? '']?.icon ?? 'file') : a.kind);
+
+/** What a photo's or file's row says beneath its name, from this device's upload and the record. */
+function storedLine(a: Attachment, state: UploadState | null, local: boolean, zone: string): { text: string; alert?: boolean } {
+  if (a.uploaded_at) return { text: `${a.kind === 'photo' ? 'Photo' : (FILE_TYPES[a.type ?? '']?.label ?? 'File')} · ${formatBytes(a.size ?? 0)}` };
   switch (state?.kind) {
     case 'uploading':
       return { text: `Uploading, ${formatBytes(state.sent)} of ${formatBytes(a.size ?? 0)}` };
@@ -370,7 +412,7 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
   const [thumb, setThumb] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
-  const local = !!thumb;
+  const [local, setLocal] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const anchor = useRef<HTMLAnchorElement>(null);
   // A link just taken from the offer takes focus as its row appears.
@@ -378,11 +420,15 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
     if (props.focus) anchor.current?.focus();
   }, [props.focus]);
 
-  // The copy on this device, as the row's thumbnail.
+  // The copy on this device, which is a photo's thumbnail.
   useEffect(() => {
-    if (a.kind !== 'photo') return;
+    if (a.kind === 'link') return;
     let live = true;
-    void platform.files.get(a.id).then((blob) => live && blob && setThumb((was) => was ?? URL.createObjectURL(blob)));
+    void platform.files.get(a.id).then((blob) => {
+      if (!live || !blob) return;
+      setLocal(true);
+      if (a.kind === 'photo') setThumb((was) => was ?? URL.createObjectURL(blob));
+    });
     return () => void (live = false);
   }, [a.id, a.kind, platform.files]);
   useEffect(() => () => void (thumb && URL.revokeObjectURL(thumb)), [thumb]);
@@ -392,6 +438,12 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
     setProblem('');
     try {
       const blob = await files.open(a.id);
+      setLocal(true);
+      if (a.kind === 'file') {
+        // Given to the system under its own type and ending, never shown by the page, so nothing in it runs here.
+        const type = a.type && FILE_TYPES[a.type] ? a.type : 'application/octet-stream';
+        return await (platform.openFile ?? downloadFile)(fileName(a.name, type), new Blob([blob], { type }));
+      }
       setViewing(URL.createObjectURL(blob));
       // Kept here now, it's the row's thumbnail too.
       setThumb((was) => was ?? URL.createObjectURL(blob));
@@ -407,13 +459,13 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
     }
   };
 
-  const line = a.kind === 'link' ? { text: `Link · ${linkName(a.url ?? '')}` } : photoLine(a, state, local, clock.zone());
+  const line = a.kind === 'link' ? { text: `Link · ${linkName(a.url ?? '')}` } : storedLine(a, state, local, clock.zone());
   const href = webAddress(a.url);
   const uploading = state?.kind === 'uploading' && a.size ? Math.min(1, state.sent / a.size) : null;
   return (
     <li className="attachrow">
       <span className="attachicon" aria-hidden="true">
-        {thumb ? <img src={thumb} alt="" /> : a.kind === 'link' ? <Icon name="link" /> : <Icon name="photo" />}
+        {thumb ? <img src={thumb} alt="" /> : <Icon name={iconOf(a)} />}
       </span>
       <span className="attachwhat">
         {a.kind === 'link' ? (
@@ -426,7 +478,7 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
             <span className="attachtitle">{a.name}</span>
           )
         ) : (
-          <button ref={opener} className="attachtitle" type="button" aria-label={`Open ${a.name}`} onClick={() => void open()}>
+          <button ref={opener} className="attachtitle" type="button" aria-label={`${a.kind === 'file' && !platform.openFile ? 'Download' : 'Open'} ${a.name}`} onClick={() => void open()}>
             {a.name}
           </button>
         )}

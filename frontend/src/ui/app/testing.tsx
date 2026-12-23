@@ -57,6 +57,8 @@ export interface HarnessOptions {
   captureShortcut?: CaptureShortcut;
   /** As on a Mac app whose content policy is from before attachments. */
   filesBlocked?: true;
+  /** As on an iPhone, which shows a file in the system's viewer rather than downloading it. */
+  openFile?: Platform['openFile'];
   /** As in the Mac app, where macOS draws a block's menu. */
   showMenu?: Platform['showMenu'];
   /** As in the Mac app, whose Edit › Undo asks the page first. */
@@ -100,6 +102,7 @@ async function prepare(options: HarnessOptions) {
     options.kind ? { kind: options.kind } : {},
     options.captureShortcut ? { captureShortcut: options.captureShortcut } : {},
     options.filesBlocked ? { filesBlocked: true as const } : {},
+    options.openFile ? { openFile: options.openFile } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},

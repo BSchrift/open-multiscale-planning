@@ -191,6 +191,36 @@ func TestSmokeAttachmentRoundTrip(t *testing.T) {
 	}
 }
 
+// A file comes back to be saved, under the type its record gave, whatever is in it: here a page, sent as text.
+func TestAFileDownloadsAndNeverShows(t *testing.T) {
+	needs(t, filesStored)
+	a := signIn(t)
+	page := []byte(fmt.Sprintf("<!doctype html><script>alert(%q)</script>", fresh("bytes")))
+	id := fresh("file")
+	a.attach(id, page, "kind", "file", "name", "page.html", "type", "text/plain")
+	grant := a.grantUpload(id)
+	bare := maps.Clone(grant.Headers)
+	delete(bare, "Content-Disposition")
+	if res := direct(t, "PUT", grant.URL, page, bare); res.status != 403 {
+		t.Errorf("an upload that would show in place: %d", res.status)
+	}
+	if res := direct(t, "PUT", grant.URL, page, grant.Headers); res.status != 200 {
+		t.Fatalf("upload: %d %s", res.status, truncated(res.body))
+	}
+	res := direct(t, "GET", a.grantDownloads(id).Files[0].URL, nil, nil)
+	if res.status != 200 || !bytes.Equal(res.body, page) {
+		t.Fatalf("download: %d %s", res.status, truncated(res.body))
+	}
+	for name, want := range map[string]string{
+		"Content-Disposition": "attachment", "Content-Type": "text/plain",
+		"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox",
+	} {
+		if got := res.header.Get(name); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
 // One person's attachment isn't another's to download, even by its id.
 func TestAnotherPersonsFileIsMissing(t *testing.T) {
 	needs(t, filesStored)

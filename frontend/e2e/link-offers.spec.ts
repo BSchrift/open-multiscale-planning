@@ -47,7 +47,7 @@ test('Process takes an address: the link and the site’s name, and its Undo tak
   await add.click();
   await expect(card(page).getByRole('heading', { name: 'Read sleepfoundation.org before bed', level: 1 })).toBeVisible();
   await expect(toast(page)).toContainText('Link added.');
-  await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeFocused();
+  await expect(card(page).getByRole('button', { name: 'Attachments, 1 link' })).toBeFocused();
   // The description's address is next.
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
 
@@ -56,7 +56,7 @@ test('Process takes an address: the link and the site’s name, and its Undo tak
   await undo.click();
   await expect(toast(page)).toContainText(`${NAME} is back as it arrived.`);
   await expect(card(page).getByRole('heading', { name: NAME, level: 1 })).toBeVisible();
-  await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: /^Attachments/ })).toHaveCount(0);
   await expect(add).toBeVisible();
   await expect(undo).toBeDisabled();
   expect(errors).toEqual([]);

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 
 const dot = (cx: number, cy: number, r = 1.3) => <circle key={`${cx},${cy}`} className="fc" cx={cx} cy={cy} r={r} />;
 const sun = 'M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6';
+const page = 'M6 3.5h8l4 4v13H6zM14 3.5v4h4';
 
 const PATHS = {
   done: <path d="M5 12.5l4.5 4.5L19 7.5" />,
@@ -82,6 +83,13 @@ const PATHS = {
       <path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4" />
     </>
   ),
+  // What's attached, by its kind: a page with a folded corner, empty for any file, and marked for a document or text, a
+  // PDF, a spreadsheet and a presentation.
+  file: <path d={page} />,
+  'file-text': <path d={`${page}M9 11h2M9 14h6M9 17h6`} />,
+  'file-pdf': <path d={`${page}M10 17.5v-6.5h2.3a1.9 1.9 0 0 1 0 3.8H10`} />,
+  'file-sheet': <path d={`${page}M8.8 11h6.4v6.5H8.8zM8.8 14.25h6.4M12 11v6.5`} />,
+  'file-slides': <path d={`${page}M8.5 11h7v4h-7zM12 15v2.5`} />,
   warning: (
     <>
       <path d="M12 4.5l8.5 15h-17z" />

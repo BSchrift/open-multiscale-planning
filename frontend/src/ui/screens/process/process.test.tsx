@@ -53,7 +53,7 @@ const slide = async (minutes: number) => {
   fireEvent.change(within(card()).getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
 };
 /** Opens one of Add details' choices: the app's Menu on desktop, a sheet on phone. */
-const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo') => {
+const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo' | 'File') => {
   await userEvent.click(btn('Add details'));
   const item = screen.queryByRole('menuitem', { name }) ?? within(screen.getByRole('dialog', { name: 'Add details' })).getByRole('button', { name });
   await userEvent.click(item);
@@ -1339,7 +1339,7 @@ describe('Once Process closes', () => {
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' about the loan{Enter}');
     await waitFor(async () => expect((await task(t.db, 'i1'))?.title).toBe('Call the bank about the loan'));
     await addDetail('Link');
-    const links = () => within(card()).getByRole('dialog', { name: 'Links and photos' });
+    const links = () => within(card()).getByRole('dialog', { name: 'Attachments' });
     await userEvent.type(within(links()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
     await within(links()).findByRole('link', { name: 'bank.example.com' });
     await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
@@ -1883,7 +1883,7 @@ describe('Editing the item on the card', () => {
     }
   });
 
-  it('adds a link from Add details at once, then shows it as a chip that opens Links and photos, and removes it with its own Undo', async () => {
+  it('adds a link from Add details at once, then shows it as a chip that opens Attachments, and removes it with its own Undo', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     // Not signed in here, so there's nowhere to keep a photo, and Add details doesn't offer one.
@@ -1892,25 +1892,25 @@ describe('Editing the item on the card', () => {
     await userEvent.keyboard('{Escape}');
     expect(btn('Add details')).toHaveFocus();
     await addDetail('Link');
-    const links = () => within(card()).getByRole('dialog', { name: 'Links and photos' });
+    const links = () => within(card()).getByRole('dialog', { name: 'Attachments' });
     await userEvent.type(within(links()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
     expect(await within(links()).findByRole('link', { name: 'bank.example.com' })).toBeVisible();
     const [link] = await listRecords(t.db, 'attachment');
     expect(link).toMatchObject({ task_id: 'i1', kind: 'link' });
     // Listed under the popover's own heading, with Add link under it; the chip says how many.
-    expect(within(links()).getByRole('region', { name: 'Links and photos' })).toBeInTheDocument();
+    expect(within(links()).getByRole('region', { name: 'Attachments' })).toBeInTheDocument();
     expect(within(links()).getByRole('button', { name: 'Add link' })).toBeInTheDocument();
     await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
     // Back on Add details, which opened it, rather than the card.
     expect(btn('Add details')).toHaveFocus();
-    expect(btn('Links and photos, 1 link')).toHaveTextContent('1 link');
-    await userEvent.click(btn('Links and photos, 1 link'));
+    expect(btn('Attachments, 1 link')).toHaveTextContent('1 link');
+    await userEvent.click(btn('Attachments, 1 link'));
     await userEvent.click(btn('Remove bank.example.com'));
     expect(await screen.findByText('Removed bank.example.com.')).toBeVisible();
     // With none left, the chip goes; Undo brings the link and its chip back.
-    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Links and photos/ })).toBeNull());
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Attachments/ })).toBeNull());
     await userEvent.click(toastUndo());
-    await userEvent.click(await within(card()).findByRole('button', { name: 'Links and photos, 1 link' }));
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Attachments, 1 link' }));
     expect(await within(card()).findByRole('link', { name: 'bank.example.com' })).toBeVisible();
   });
 
@@ -2241,7 +2241,7 @@ describe('A web address on the card', () => {
       expect(await screen.findByRole('heading', { name: 'Read sleepfoundation.org before bed' })).toBeVisible();
       expect(await screen.findByText('Link added.')).toBeVisible();
       expect(toast()).toHaveTextContent('Name: Read sleepfoundation.org before bed.');
-      await waitFor(() => expect(btn('Links and photos, 1 link')).toHaveFocus());
+      await waitFor(() => expect(btn('Attachments, 1 link')).toHaveFocus());
       const [link] = await listRecords(t.db, 'attachment');
       expect(link).toMatchObject({ task_id: 'i1', kind: 'link', name: 'sleepfoundation.org', url: SLEEP });
       expect((await task(t.db, 'i1'))?.link_offers_answered).toEqual([expect.stringMatching(/^[0-9a-f]{12}$/)]);

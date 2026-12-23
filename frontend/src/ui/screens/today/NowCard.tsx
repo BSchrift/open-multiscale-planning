@@ -2,14 +2,14 @@
 // Pause and Resume: a tap stops the countdown and the ring together, and the sign inside says which a tap will do. On
 // desktop, P does the same.
 // During a task's block the card also shows the first lines of its description, its links, which open in the browser,
-// and how many photos it has. The block's name opens its popup: a task's, or a practice's with the block's section at
+// and how many photos and files it has. The block's name opens its popup: a task's, or a practice's with the block's section at
 // its top.
 // Once a task's block is started, it can end early either way: Mark done now, or Stop for now, which asks how much is
 // left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
 // and a practice has no time left to place.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { webAddress } from '../../../core/attachments';
+import { countLine, webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
 import { formatTime, instantMs } from '../../../core/dates';
 import { notesLines } from '../../../core/notes';
@@ -193,7 +193,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   ).data;
   const glance = details?.task?.notes ? notesLines(details.task.notes, 2) : [];
   const links = details?.attached.filter((a) => a.kind === 'link') ?? [];
-  const photos = (details?.attached.length ?? 0) - links.length;
+  const stored = countLine(details?.attached.filter((a) => a.kind !== 'link') ?? []);
   // The ring's tap, and P on desktop: the same action, so the same toast and take-back. P alone only once Settings turns
   // single keys on, as Process's, since speech input can type it (WCAG 2.1.4); Option or Alt with P either way.
   const [keysOn] = useProcessKeys();
@@ -260,7 +260,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
             })}
           </ul>
         )}
-        {photos > 0 && <div className="small quiet">{photos === 1 ? '1 photo' : `${photos} photos`}</div>}
+        {stored && <div className="small quiet">{stored}</div>}
         {toggle && <SpentRing block={cur} now={now} phone={phone} onToggle={toggle} />}
         {started && (
           <div>

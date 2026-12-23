@@ -52,6 +52,8 @@ const NativeDiagnostics = registerPlugin<{
   shareFile(options: { name: string; text: string }): Promise<void>;
   addListener(event: 'memoryWarning', listener: () => void): Promise<PluginListenerHandle>;
 }>('MultiscaleDiagnostics');
+/** Implemented in the app target. Shows a file in Quick Look. Resolves once it shows. */
+const NativeFiles = registerPlugin<{ open(options: { name: string; data: string }): Promise<void> }>('MultiscaleFiles');
 /** Implemented in the app target. The battery's state, and MetricKit's reports kept until the page takes them. */
 const NativeEnergy = registerPlugin<{ sample(): Promise<{ power: Power }>; reports(): Promise<MetricReports> }>('MultiscaleEnergy');
 /** Implemented in the app target. Checks and installs a downloaded web bundle, and picks when to switch to it. */
@@ -272,6 +274,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     database: '@capacitor-community/sqlite',
     // A web view can't download a file, so it goes to the share sheet.
     saveFile: (name, text) => NativeDiagnostics.shareFile({ name, text }),
+    openFile: async (name, file) => NativeFiles.open({ name, data: base64(new Uint8Array(await file.arrayBuffer())) }),
     notifications: capacitorNotifications(),
     tokens: await keychainTokens(),
     lifecycle: { onForeground: foreground.on, onBackground: background.on },

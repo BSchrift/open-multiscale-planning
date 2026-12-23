@@ -32,6 +32,7 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(EnergyPlugin())
         bridge?.registerPluginInstance(UpdatesPlugin())
         bridge?.registerPluginInstance(DurationPickerPlugin())
+        bridge?.registerPluginInstance(FilesPlugin())
         #if DEBUG
         bridge?.registerPluginInstance(ChecksPlugin())
         // XCUITest waits for this before it reads the page: reading a web view whose WebKit processes the Simulator is

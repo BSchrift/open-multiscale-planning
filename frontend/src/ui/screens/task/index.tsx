@@ -2,7 +2,7 @@
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its
+// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with any has its
 // Attachments under the actions instead, in view as it opens, and they stay there while it's open. A web address in its
 // name or description is offered first in Attachments, to add as a link. Where it opens from changes only which actions
 // apply.
@@ -196,7 +196,7 @@ function TaskPopup(props: {
   task: Task;
   places: readonly Place[];
   lastDone: LocalDate | null;
-  /** Whether it has links or photos as it opens. */
+  /** Whether it has attachments as it opens. */
   attached: boolean;
   settings: Settings | null;
   note?: string | undefined;

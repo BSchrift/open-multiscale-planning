@@ -30,7 +30,7 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
 const SAID: Record<string, string> = { '↩': 'Return', esc: 'Escape' };
 
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
-export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; onClose(): void }) {
+export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; later?: boolean; onClose(): void }) {
   const { cap } = props;
   const undo = /Mac/.test(navigator.userAgent) ? '⌘Z' : 'Ctrl+Z';
   const groups: [string, [string, string][]][] = [
@@ -48,8 +48,8 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
         ...props.week.map(([k, label]): [string, string] => [cap(k), label]),
         [cap('U'), 'Change the milestone'],
         [cap('M'), 'New milestone'],
-        [cap('B'), "A goal's backlog"],
-        [`${cap('1')} to 9`, 'A goal, in the backlog list'],
+        [cap('B'), 'A goal, no project'],
+        [`${cap('1')} to 9`, 'A goal, in the list of goals'],
         [cap('K'), 'Save as a note'],
         [cap('P'), 'New practice'],
         [cap('G'), 'New goal'],
@@ -60,6 +60,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
       [
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],
+        ...(props.later ? [[cap('L'), 'Later'] as [string, string]] : []),
         [cap('D'), 'Delete'],
       ],
     ],

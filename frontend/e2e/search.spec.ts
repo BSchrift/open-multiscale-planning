@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { expect, test } from '@playwright/test';
+import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { openSeeded, textSize } from './seed';
@@ -113,9 +113,20 @@ test.describe('on desktop', () => {
 
   test('fits at 200% zoom, fades in with reduced motion, and passes an axe scan open', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    // A 1360 by 1000 window at 200% lays out as 680 by 500.
-    await page.setViewportSize({ width: 680, height: 500 });
+    // A 1360 by 1000 window at 200% lays out as 680 by 500. The Mac app's window is never narrower than 900, so there the
+    // test zooms, as its View menu does.
+    if (!onMac) await page.setViewportSize({ width: 680, height: 500 });
     await open(page);
+    if (onMac) {
+      await macApp(page)!.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => !w.webContents.getURL().endsWith('capture.html'))!
+          .webContents.setZoomFactor(2),
+      );
+      // Again at its size, over a zoom that takes the window's own, on a screen too small to hold it.
+      await page.setViewportSize(page.viewportSize()!);
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([680, 500]);
+    }
     await page.keyboard.press(`${command}+k`);
     await field(page).fill('buy');
     await expect(lit(page)).toBeVisible();
@@ -129,8 +140,10 @@ test.describe('on desktop', () => {
     expect(moved).toBe(false);
     await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
     const violations = await page.evaluate(async () => {
-      const axe = (window as unknown as { axe: { run(el: Element): Promise<{ violations: { id: string; nodes: unknown[] }[] }> } }).axe;
-      return (await axe.run(document.querySelector('[role="dialog"][aria-label="Search"]')!)).violations.map((v) => v.id);
+      const axe = (window as unknown as { axe: { run(el: Element, options: object): Promise<{ violations: { id: string; nodes: unknown[] }[] }> } }).axe;
+      // Label in Name is left out, as a11y.spec.ts leaves it out: axe-core 4.14 runs it, and a row's name adds to the words shown.
+      const options = { rules: { 'label-content-name-mismatch': { enabled: false } } };
+      return (await axe.run(document.querySelector('[role="dialog"][aria-label="Search"]')!, options)).violations.map((v) => v.id);
     });
     expect(violations).toEqual([]);
   });

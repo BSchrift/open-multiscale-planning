@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, opensOutside, test } from './platform';
 import type { Page } from '@playwright/test';
 import { addDetail, openProject, processTo } from './journeys/journey';
 import { openSeeded, startPlanningOnToday } from './seed';
@@ -30,9 +30,8 @@ async function expectLink(page: Page, shot?: string) {
   if (shot) await page.screenshot({ path: shot, animations: 'disabled' });
   // The address is answered here, so the test reaches no real site.
   await page.context().route('https://bank.example.com/**', (route) => route.fulfill({ body: 'Loan rates' }));
-  const opened = page.waitForEvent('popup');
-  await link.click();
-  const tab = await opened;
+  const tab = await opensOutside(page, link);
+  if (!tab) return;
   await tab.waitForLoadState();
   expect(tab.url()).toBe('https://bank.example.com/loans');
   await tab.close();
@@ -59,8 +58,11 @@ test('a link added in Process while planning shows in the task’s popup and ope
   await expect(page.locator('.toast')).toContainText('Added Call the bank to Paint the fence');
   await expect(card(page)).toHaveCount(0);
 
-  // Still planning, Pick opens the task's popup, which lists the link and opens it in the browser.
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // Still planning, the last item filed moves on to Pick, which opens the task's popup, which lists the link and opens
+  // it in the browser.
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeFocused();
+  // With no aim and nothing that needs you, the fence is under Other projects, and opens in place.
+  await page.getByRole('button', { name: 'Show Paint the fence, 1 task', exact: true }).click();
   await page.getByRole('button', { name: 'Edit task Call the bank', exact: true }).click();
   await expectLink(page, info.outputPath(`popup-link-${info.project.name}.png`));
   await page.getByRole('dialog', { name: 'Call the bank' }).getByRole('button', { name: 'Cancel' }).click();
@@ -88,9 +90,8 @@ test('desktop: the Now card lists the task’s links, each opening outside the a
   await expect(link).toHaveAttribute('href', 'https://bank.example.com/loans');
   await page.screenshot({ path: info.outputPath('now-card-link-desktop.png'), animations: 'disabled' });
   await page.context().route('https://bank.example.com/**', (route) => route.fulfill({ body: 'Loan rates' }));
-  const opened = page.waitForEvent('popup');
-  await link.click();
-  const tab = await opened;
+  const tab = await opensOutside(page, link);
+  if (!tab) return;
   await tab.waitForLoadState();
   expect(tab.url()).toBe('https://bank.example.com/loans');
 });

@@ -2,7 +2,7 @@
 // its place in Done's look until it has faded, then the ticked rows. Each row ticks with Undo, and focus goes on to the
 // next row's circle, or the one before, or the list's heading, once the ticked row has gone.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import type { LocalDate } from '../../../core/types';
@@ -19,6 +19,12 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
   const land = useFocusLanding();
   // Rows just ticked, by where they were.
   const [leaving, setLeaving] = useState<ReadonlyMap<string, number>>(new Map());
+  // Each fade's timer, cleared when the list goes, so none sets state after.
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
 
   const open = rows.filter((r) => !r.done);
   const listed = [...open];
@@ -40,7 +46,11 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     const after = open[open.indexOf(row) + 1] ?? open[open.indexOf(row) - 1];
     land(() => (after ? circle(after.task.title) : head.current));
     setLeaving((m) => new Map(m).set(row.task.id, at));
-    window.setTimeout(() => left(row.task.id), LEAVE_MS);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      left(row.task.id);
+    }, LEAVE_MS);
+    timers.current.add(timer);
     void ticks
       .tick(row, () => {
         left(row.task.id);

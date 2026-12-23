@@ -8,6 +8,7 @@ import { setAppearance } from './appearance';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
+import type { AppSync } from '../../core/syncRunner';
 
 afterEach(cleanup);
 
@@ -76,8 +77,89 @@ describe('shell on desktop', () => {
     expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0);
   });
 
+  it('with reduced motion takes the page left out of the layout at once', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    try {
+      await renderApp();
+      await showsPane('Today');
+      await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
+      await userEvent.click(tab('Goals'));
+      await showsPane('Goals');
+      expect(paneOf('Today')).toHaveStyle({ display: 'none' });
+      expect(paneOf('Today')).not.toHaveAttribute('data-leave');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("brings a page in only once its screen has drawn something, its code and its data both in", async () => {
+    // Whether each page had anything on it as it started to come in.
+    const drawn: [string | null, boolean][] = [];
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value(this: HTMLElement) {
+        if (this.dataset.enter) drawn.push([this.getAttribute('aria-label'), !!this.querySelector(':scope > :not(.backbtn)')]);
+        return [];
+      },
+    });
+    // jsdom has no stylesheet, so the time a page has to draw in is given here, long enough for any screen in a test.
+    document.documentElement.style.setProperty('--dur-medium', '5000ms');
+    try {
+      await renderApp();
+      await showsPane('Today');
+      for (const name of ['Goals', 'Week', /^Inbox/, 'Plan', 'Notes']) {
+        await userEvent.click(tab(name));
+        await waitFor(() => expect(document.querySelector('.pane:not([aria-hidden="true"]) > :not(.backbtn)')).not.toBeNull());
+      }
+      expect(drawn.length).toBeGreaterThan(0);
+      expect(drawn.filter(([, has]) => !has)).toEqual([]);
+    } finally {
+      document.documentElement.style.removeProperty('--dur-medium');
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+    }
+  });
+
+  it("goes back to a tab whose page is still leaving, under the page coming in, and shows it", async () => {
+    // jsdom runs no CSS, so each page's motion coming in is stood in for by one that ends when the test says.
+    const ends: (() => void)[] = [];
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [{ finished: new Promise<void>((done) => ends.push(done)) }],
+    });
+    const finish = () => act(async () => ends.splice(0).forEach((done) => done()));
+    try {
+      await renderApp();
+      await showsPane('Today');
+      await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
+      await userEvent.click(tab('Goals'));
+      await showsPane('Goals');
+      await waitFor(() => expect(paneOf('Goals')!.childElementCount).toBeGreaterThan(0));
+      await finish();
+      await userEvent.click(tab('Today'));
+      // Today is above Goals in the sidebar, so it comes in from the left, and Goals goes off to the right.
+      expect(paneOf('Today')!.dataset.enter).toBe('previous');
+      expect(paneOf('Goals')!.dataset.leave).toBe('previous');
+      await finish();
+      // Goals comes in again from the right, pushing Today out to the left; back to Today before it has.
+      await userEvent.click(tab('Goals'));
+      expect(paneOf('Goals')!.dataset.enter).toBe('next');
+      expect(paneOf('Today')!.dataset.leave).toBe('next');
+      await userEvent.click(tab('Today'));
+      expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
+      expect(paneOf('Today')).not.toHaveAttribute('data-leave');
+      expect(paneOf('Today')!.dataset.enter).toBe('previous');
+      expect(paneOf('Goals')!.dataset.leave).toBe('previous');
+      await finish();
+      expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
+      expect(paneOf('Goals')).toHaveStyle({ display: 'none' });
+    } finally {
+      delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+    }
+  });
+
   it('names the page showing, and a flow over it, as regions, which the hidden pages are not', async () => {
-    await renderApp();
+    // Something to plan, so Today has its card to plan.
+    await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     expect(await screen.findByRole('region', { name: 'Today' })).toBe(paneOf('Today'));
     await userEvent.click(tab('Goals'));
     expect(await screen.findByRole('region', { name: 'Goals' })).toBe(paneOf('Goals'));
@@ -95,7 +177,7 @@ describe('shell on desktop', () => {
   });
 
   it('lights the tab a flow belongs to: Week while planning the week, Plan while planning ahead', async () => {
-    await renderApp();
+    await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     await showsPane('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(tab('Week')).toHaveAttribute('aria-current', 'page'));
@@ -195,9 +277,20 @@ describe('block prompts', () => {
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
+  // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
+  it('on desktop, asks when a block made while another tab is showing ends', async () => {
+    const t = await renderApp({ layout: 'desktop' });
+    await showsPane('Today');
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await act(() => t.write(running));
+    await blockEnds(t);
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+  });
+
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
     const t = await renderApp({ layout: 'phone', seed: running });
-    await screen.findByRole('button', { name: /^Write the report, 1pm to 2:05pm/ });
+    await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 2:05pm/ });
     await userEvent.click(tab('Goals'));
     await showsPane('Goals');
     await blockEnds(t);
@@ -251,7 +344,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 
@@ -516,5 +609,47 @@ describe('registry', () => {
       await waitFor(() => expect(t.container.querySelector(`[data-layout='${layout}']`)?.childElementCount ?? 0).toBeGreaterThan(1));
       cleanup();
     }
+  });
+});
+
+describe('a Google consent finished in the browser', () => {
+  /** Sync as the app has it, and the person coming back from Google with what finishing their consent came to. */
+  function consents() {
+    const listeners = new Set<(outcome: string) => void>();
+    const sync = {
+      syncNow: vi.fn(async () => undefined),
+      onCalendarConnect: (listener: (outcome: string) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    } as unknown as AppSync;
+    return { sync, finish: (outcome: string) => act(() => listeners.forEach((listener) => listener(outcome))) };
+  }
+
+  it('says what it came to on the screen showing, in words that say what to do', async () => {
+    const { sync, finish } = consents();
+    await renderApp({ sync });
+    await showsPane('Today');
+    finish('connected');
+    expect(await screen.findByText('Calendar connected.')).toBeVisible();
+    const said: [string, string][] = [
+      ['google_account_taken', 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.'],
+      ['google_scopes_missing', 'Calendar not connected. Leave every permission Google asks for ticked, then connect again.'],
+      ['invalid_state', 'Calendar not connected.'],
+      ['calendar_failed', 'Calendar not connected.'],
+      ['offline', "Couldn't reach the server. Try again when you're online."],
+    ];
+    for (const [outcome, words] of said) {
+      finish(outcome);
+      expect(await screen.findByText(words)).toBeVisible();
+    }
+  });
+
+  it('says so at setup too', async () => {
+    const { sync, finish } = consents();
+    await renderApp({ sync, firstRun: true });
+    await screen.findByRole('heading', { level: 1 });
+    finish('google_account_taken');
+    expect(await screen.findByText(/This Google account is connected to another Multiscale account/)).toBeVisible();
   });
 });

@@ -32,6 +32,10 @@ const formDraft: fc.Arbitrary<OneOffDraft> = fc
     ruleOf: fc.constantFrom('month', 'quarter', 'year'),
     estimate: fc.integer({ min: 0, max: 600 }),
     time: fc.oneof(fc.constant(''), hhmm),
+    deadline: fc.boolean(),
+    tod: fc.constantFrom('none', 'between', 'at'),
+    betweenFrom: fc.oneof(fc.constant(''), hhmm),
+    betweenTo: fc.oneof(fc.constant(''), hhmm),
   })
   .map(({ length, window: [a, b], ...d }) => {
     const to = d.from && length !== null ? new Date(Date.parse(d.from) + length * 86_400_000).toISOString().slice(0, 10) : '';
@@ -97,7 +101,7 @@ describe('the one off form', () => {
     });
   });
 
-  it('O4: a typed time is a time of day, on one date only', () => {
+  it('O4: a typed time is a time of day, on one date only, once Set time is chosen', () => {
     const timeText = fc.oneof(
       hhmm,
       hhmm.map((t) => `${t}:30`),
@@ -111,7 +115,7 @@ describe('the one off form', () => {
         const d = { ...form, time };
         const r = oneOffFields(d, TODAY).time;
         expect(r === null || r === undefined || isTime(r)).toBe(true);
-        if (!hasOneDate(draftSchedule(d))) expect(r).toBeNull();
+        if (!hasOneDate(draftSchedule(d)) || d.tod !== 'at') expect(r).toBeNull();
         else if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) expect(r).toBe(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
       },
       { runs: 200 },

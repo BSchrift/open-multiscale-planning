@@ -1,6 +1,6 @@
 // Goal backlogs: a goal's tasks that aren't part of a project, on Goals, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -15,7 +15,7 @@ const records: Seed[] = [
   { type: 'objective', id: 'g2', fields: { title: 'Run a 10k', state: 'active' } },
   { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Rye bread', state: 'active', start: '2026-10-01', end: '2026-12-15' } },
   { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', title: 'Feed the starter', estimate_min: 30 } },
-  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Learn to bake bread, Backlog', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
+  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
   { type: 'task', id: 'b1', fields: { kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Ask Sam for his focaccia recipe', estimate_min: 20, order: 1 } },
   { type: 'task', id: 'b2', fields: { kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Watch a shaping video', estimate_min: 60, order: 2 } },
 ];
@@ -25,14 +25,14 @@ async function openBacklog(page: Page, phone: boolean) {
   await openSeeded(page, records);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  const row = page.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' });
+  const row = page.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' });
   if (phone) await expectTapTarget(row);
   await row.click();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Learn to bake bread Backlog' })).toBeFocused();
+  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Learn to bake bread No project' })).toBeFocused();
   else await expect(row).toHaveAttribute('aria-expanded', 'true');
 }
 
-const ticks = (page: Page) => page.getByRole('group', { name: 'Tasks in the backlog for Learn to bake bread' }).getByRole('checkbox');
+const ticks = (page: Page) => page.getByRole('group', { name: 'Tasks in Learn to bake bread, No project' }).getByRole('checkbox');
 
 test('a goal backlog on Goals: add a task, tick one done and drag one to a new place, each undone', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -43,15 +43,15 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/goals-backlog-${info.project.name}.png` });
 
   // Add task: no milestone, Add closes, with Undo.
-  const add = page.getByRole('button', { name: 'Add task to the backlog for Learn to bake bread' });
+  const add = page.getByRole('button', { name: 'Add task to Learn to bake bread, No project' });
   if (phone) await expectTapTarget(add);
   await add.click();
-  const editor = page.getByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
+  const editor = page.getByRole('dialog', { name: 'Add task to Learn to bake bread, No project' });
   await expect(editor.getByRole('combobox', { name: 'Milestone' })).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/goals-backlog-add-${info.project.name}.png` });
-  await editor.getByRole('textbox', { name: 'Title' }).fill('Order rye flour');
+  await editor.getByRole('combobox', { name: 'Title' }).fill('Order rye flour');
   await editor.getByRole('button', { name: 'Add' }).click();
-  await expect(page.getByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
+  await expect(page.getByText('Added Order rye flour to Learn to bake bread, No project.')).toBeVisible();
   await expect(editor).toHaveCount(0);
   await expect(ticks(page).last()).toHaveAccessibleName('Order rye flour done');
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -123,7 +123,7 @@ async function shots(page: Page, name: string, phone: boolean) {
 test('make a project from backlog tasks: select them, name it, and Undo puts them back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openBacklog(page, phone);
-  const toggle = page.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' });
+  const toggle = page.getByRole('button', { name: 'Select tasks in Learn to bake bread, No project' });
   if (phone) await expectTapTarget(toggle);
   await toggle.click();
   const ask = page.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' });
@@ -146,7 +146,7 @@ test('make a project from backlog tasks: select them, name it, and Undo puts the
   await form.getByRole('textbox', { name: 'Name' }).fill('Focaccia');
   await shots(page, 'make-project', phone);
   await form.getByRole('button', { name: 'Make project' }).click();
-  await expect(page.locator('.toast')).toContainText('Made Focaccia with 2 tasks from the backlog.');
+  await expect(page.locator('.toast')).toContainText('Made Focaccia with 2 tasks.');
   await shots(page, 'made', phone);
   const moved = await readRecord(page, 'task', 'b1');
   expect(moved?.project_id).not.toBe('backlog:g1');
@@ -155,5 +155,40 @@ test('make a project from backlog tasks: select them, name it, and Undo puts the
 
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await readRecord(page, 'task', 'b1'))?.project_id).toBe('backlog:g1');
+  await expect(ticks(page)).toHaveCount(2);
+});
+
+test('Move to and Delete in Select: each takes the ticked tasks in one change, with one Undo', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openBacklog(page, phone);
+  const toggle = page.getByRole('button', { name: 'Select tasks in Learn to bake bread, No project' });
+  await toggle.click();
+  await page.getByRole('checkbox', { name: 'Select Watch a shaping video' }).check();
+  const move = page.getByRole('button', { name: 'Move to…' });
+  const remove = page.getByRole('button', { name: 'Delete…' });
+  if (phone) for (const target of [move, remove]) await expectTapTarget(target);
+  await move.click();
+  const rye = page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Rye bread' });
+  await expect(rye).toBeFocused();
+  await shots(page, 'move-to', phone);
+  await rye.click();
+  await expect(page.locator('.toast')).toContainText('Moved 1 task to Rye bread.');
+  expect(await readRecord(page, 'task', 'b2')).toMatchObject({ project_id: 'p1', milestone_id: null });
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await readRecord(page, 'task', 'b2'))?.project_id).toBe('backlog:g1');
+  // The database has it back before the list is read again, and Select all takes only the rows drawn.
+  await expect(ticks(page)).toHaveCount(2);
+
+  await toggle.click();
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await remove.click();
+  const asked = page.getByRole('alert').filter({ hasText: 'Delete 2 tasks?' });
+  await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  if (phone) for (const target of [asked.getByRole('button', { name: 'Yes, delete' }), asked.getByRole('button', { name: 'Cancel' })]) await expectTapTarget(target);
+  await shots(page, 'delete', phone);
+  await asked.getByRole('button', { name: 'Yes, delete' }).click();
+  await expect(page.locator('.toast')).toContainText('Deleted 2 tasks.');
+  expect((await readRecord(page, 'task', 'b1'))?.deleted_at).toBeTruthy();
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(ticks(page)).toHaveCount(2);
 });

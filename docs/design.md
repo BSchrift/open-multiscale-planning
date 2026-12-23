@@ -121,7 +121,10 @@ controls' names says its words in full.
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
-  sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The exceptions follow a finger:
+  sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
+  `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and
+  sections and screens change at once (below). Code that needs a duration takes it from `ms()` in `app/motion.ts`,
+  which reads the unit with the number: a build writes `200ms` as `.2s`. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
   the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
@@ -129,6 +132,36 @@ controls' names says its words in full.
   its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
   let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
   finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
+- **Sections and screens:** one way each, in `styles/motion.css`, for every screen.
+  - A section that opens in place (`Fold`, below) eases its height open from nothing and back in `--dur-slow`, the
+    duration of larger surfaces, its content fading in `--dur-medium`, both on `--ease`. The content keeps its own
+    height and is revealed, never squeezed. A section taller than the window opens and closes at once, since most of
+    what moved would be out of sight. Closed from inside, as by a Cancel in it, focus goes to the button that turns it.
+  - Done tasks that Show N done brings among the others fade in where they go, in that list only; Hide done takes them
+    away at once.
+  - As the screen changes it slides, in `--dur-slow` on `--ease`, the way the navigation went, which `nav.tsx` works
+    out from the change itself: a page pushed, back, or a tab's place in the tab bar or the sidebar. Only the page area
+    moves; the tab bar, the sidebar and the header stay put, and nothing shows outside the page area or scrolls
+    sideways.
+    - Into a page, as a project's from its goal, or one opened from Search, the new page pushes in from the right edge
+      over the page left, with `--shadow-2` at its edge. The page left moves 30% of the way left and dims a little under
+      it. Back reverses this: the page leaving slides off to the right over the page shown again, which comes back from
+      30% left, brightening.
+    - Between tabs, the new page comes in from the side its tab is on: from the right for a tab further right in the tab
+      bar or further down the sidebar, and from the left for one the other way. It pushes the page left out the other
+      side, edge to edge, so the pages read as sitting side by side in the tabs' order. Neither dims, so a tab change
+      never looks like going into a page.
+    - The new page is the live page from its first frame, so it takes a tap straight away. Focus, the scroll and what a
+      screen reader hears change with the screen, never after the motion.
+    - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
+      Process button, moving with it. It's out of reach and read by nothing; a page that back takes away stays as a
+      still copy.
+    - A page whose code or data is still loading, which draws nothing, comes in once it has drawn something, the page
+      left holding still meanwhile. If that takes longer than `--dur-medium`, the page is just there.
+    - A change made while pages still move, such as a second tap, carries each page on from where it has got to: a tab
+      gone back to turns around, and a page still leaving keeps leaving with the next change.
+  - With `prefers-reduced-motion` a section opens and closes at once, rows show at once, and the screen changes at
+    once.
 
 ## Focus
 
@@ -150,7 +183,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
 | Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
-| Can change, while editing Week | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
+| Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
 | Drop target | A 2px dashed accent outline over a faint accent wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
@@ -169,7 +202,7 @@ Only Done is ever struck through. The current-time line passes behind blocks, wi
 
 One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with round caps and joins, drawn at 16, 20 or
 24px in a fixed slot so icons line up with each other and with text. Filled only where a state needs it: the selected
-tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, × or ✕. An icon-only button is
+tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, ×, ✕, • or ★, and not a + typed before a button's words. An icon-only button is
 named in full for screen readers.
 
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
@@ -191,7 +224,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
-  is when on: the look only, so it says nothing to a screen reader.
+  is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
+  Plan today, take Meta text with sides at `--space-2`, so three fit to a line.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
@@ -210,7 +244,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
   full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
   area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
-  Inside planning the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29";
+  In Pick the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29". Process
+  inside planning names them This week and Next week where they are those and passes `dates`, so each says its dates
+  after its name, "Add to next week, Nov 16 to 22";
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
@@ -273,6 +309,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
+- **`Fold`**: a section that opens and closes in place under the button that turns it, `<Fold open={open}
+  id={listId}>...</Fold>`, with the button's `aria-expanded={open}` and `aria-controls={listId}`. The button says the
+  change at once; the content stays drawn as it closes, as it last was while open, but inert, so nothing in it can be
+  reached, then it's hidden and gone. Its content is there as it opens, so focus can go into it straight away. A second
+  tap while it moves turns it back from where it is. `className` goes on the box that holds the content, as on the
+  element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
+  section is shut or open. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -297,14 +340,17 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it |
 | Give up on it, keep its history | **Drop** | Dropped | Dropped {name}. | a task, milestone, project, practice or goal |
 | Set it aside until a date | **Not now** | Not now | {name}: not now. | a goal |
+| Park it out of its live list, with a way back | **Later**, **Bring back** | Later | Moved {name} to Later. Brought back {name}. | a one off without a repeat, a task in a goal's backlog |
 | Stop for a while | **Pause**, **Resume** | Paused | Paused {name}. | a project, practice or block |
 | Bring it back | **Restore** | | Restored {name}. | a goal or project from Archived, a note from Recently deleted |
 | Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
 | Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
+| Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
+| Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
-| Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched backlog task |
+| Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
 | Leave a view | **Close** | | | popups, sheets and editors |
@@ -312,7 +358,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
   Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
-  ask, and say the cost, as in Drop Kitchen renovation and its 2h left? with Yes, drop and Cancel.
+  ask. With no open tasks they ask in place, as in Drop Kitchen renovation? with Yes, drop and Cancel. With open tasks
+  they open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each task's row sets
+  where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2 tasks. Its
+  toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
   destructive.
@@ -351,7 +400,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`;
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`. A failure names
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no `--dur-*`
+  token read in code outside `app/motion.ts`. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;
@@ -359,6 +409,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
+  It also keeps motion to one way: a section's height opening (`grid-template-rows`), rows arriving in a list and the
+  pages sliding in and out are set only in `styles/motion.css`, where a slide's distance multiplies by `--motion-distance`
+  and each thing that moves is named again in the `prefers-reduced-motion` block, so nothing there moves with reduced
+  motion.
 - `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
   Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
   the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words

@@ -180,6 +180,7 @@ func TestLogsNeverCarryValuesTitlesOrTokens(t *testing.T) {
 	}
 	request(t, "POST", "/sync", marker, []byte(`{}`))
 	request(t, "GET", "/calendar/callback?state="+marker+"&code="+marker, "", nil)
+	finishOf(t, a, marker, marker)
 	request(t, "GET", "/"+marker, "", nil)
 	// A run Google holds back for quota, which is where an error's text could quote Google.
 	googleControl(t, a, "rate_limit", map[string]int{"calls": 1})
@@ -260,9 +261,11 @@ func TestLogsNeverCarryValuesTitlesOrTokens(t *testing.T) {
 			}
 		case entry["route"] == "GET /calendar/callback" && entry["status"] == float64(400):
 			seen["callback refused"]++
+		case entry["route"] == "POST /calendar/finish" && entry["error_type"] == "invalid_state":
+			seen["finish refused"]++
 		}
 	}
-	for _, want := range []string{"sync ok", "sync rejected", "worker ok", "worker held back by quota", "worker failed", "worker failure left to its follow-up", "callback refused"} {
+	for _, want := range []string{"sync ok", "sync rejected", "worker ok", "worker held back by quota", "worker failed", "worker failure left to its follow-up", "callback refused", "finish refused"} {
 		if seen[want] == 0 {
 			t.Errorf("no %s line among %d captured bytes", want, len(captured))
 		}

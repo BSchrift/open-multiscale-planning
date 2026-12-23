@@ -8,14 +8,15 @@ final class TaskPopupUITests: ShellTestCase {
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
         // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         // The goal's own, which comes before the one for practices with no goal.
-        let add = app.page.buttons.matching(NSPredicate(format: "label == '+ Practice'")).firstMatch
+        let add = app.page.buttons.matching(NSPredicate(format: "label == 'Add practice'")).firstMatch
         exists(add)
         add.tap()
         app.type("Morning run", into: app.page.textFields["Name"])
+        // The form's button has the same name as the ones that open it, but the form is a modal sheet on phone, which
+        // takes the page out of what iOS reads while it's open, so this is the form's alone.
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tapWeb("Add practice", until: app.webElement(startingWith: "Morning run"))
 
@@ -33,15 +34,15 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb("Save")
         // The sessions placed at 7am on the days now dropped come off, which the same toast goes on to say.
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Morning run: 30m on Mon, Tue and Fri, around 7am.")).firstMatch)
-        // Undo puts back every day.
-        app.tapWeb("Undo")
+        // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
+        // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
+        app.tapWeb("Undo", until: app.webElement(startingWith: "Morning run 0m of 3h 30m"))
         app.tapWeb(anyStartingWith: "Morning run", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
         app.tapWeb("Cancel")
     }
 
     func testATaskOpensWithTheKeyboardDownThenItsDescriptionTakesBoldFromTheBarWithTheKeyboardUp() {
         let app = launchApp(seed: "Seed to schedule")
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -70,7 +71,7 @@ final class TaskPopupUITests: ShellTestCase {
 
         app.tapWeb(startingWith: "Edit task Mix the dough")
         exists(app.webButton("Edit description"))
-        exists(app.webText("rye"))
+        exists(app.webText(styled: "rye"))
         XCTAssertFalse(app.page.textViews["Description"].exists)
     }
 
@@ -78,14 +79,14 @@ final class TaskPopupUITests: ShellTestCase {
     /// body wider than the sheet, so it slid sideways and cut off its left. Every field stays inside the sheet's gutter.
     func testATaskPopupWithADateFitsThePhoneAndNeverSlidesSideways() {
         let app = launchApp(seed: "Seed dated one off")
-        // The first tap after a launch is now and then lost on CI's Simulator, so More is tapped until One offs shows.
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        // The first tap after a launch is now and then lost on CI's Simulator, which show(tab:) taps again.
+        onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         app.tapWeb("Return the drill", until: app.webButton("Start now"))
         // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs
         // to's button "other" rather than a text field or a button.
         let other = XCUIElement.ElementType.other.rawValue
-        let field = NSPredicate(format: "label == 'Date (optional)' AND elementType == %d AND value != nil AND value != ''", other)
+        let field = NSPredicate(format: "label == 'Day' AND elementType == %d AND value != nil AND value != ''", other)
         let date = app.page.descendants(matching: .any).matching(field).firstMatch
         let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Belongs to: '")).firstMatch
         let start = app.webButton("Start now")
@@ -107,7 +108,6 @@ final class TaskPopupUITests: ShellTestCase {
     /// tap on each, with the keyboard still up, does what it says. Both once sat under the keyboard or its bar.
     func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
         let app = launchApp(seed: "Seed to schedule")
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -129,7 +129,7 @@ final class TaskPopupUITests: ShellTestCase {
         let saved = app.webText("Saved Mix the dough.")
         exists(saved)
         XCTAssertTrue(saved.waitForNonExistence(timeout: patience), "Save's toast is still there. On screen:\n\(app.debugDescription)")
-        let title = app.page.textFields["Title"]
+        let title = app.searchField("Title")
         app.tapWhenInReach(app.webButton("Add task to A starter that rises"))
         app.type("Proof the dough", into: title)
         let add = app.webButton("Add")
@@ -140,7 +140,6 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurns() {
         let app = launchApp(seed: "Seed to schedule")
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -150,7 +149,6 @@ final class TaskPopupUITests: ShellTestCase {
         value.tap()
         // The system's own wheel, not the page's field: one wheel for hours and one for minutes, named for each.
         let hours = app.pickerWheels.element(boundBy: 0)
-        if !hours.waitForExistence(timeout: 5), value.isHittable { value.tap() }
         exists(hours)
         XCTAssertFalse(app.page.textFields["Time estimate"].exists, "the typed field opened rather than the wheel")
         XCTAssertEqual(app.pickerWheels.count, 2)
@@ -172,7 +170,6 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {
         let app = launchApp(seed: "Seed to schedule", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -181,7 +178,6 @@ final class TaskPopupUITests: ShellTestCase {
         exists(value)
         value.tap()
         let hours = app.pickerWheels.element(boundBy: 0)
-        if !hours.waitForExistence(timeout: 5), value.isHittable { value.tap() }
         exists(hours)
         let screen = app.windows.firstMatch.frame
         for wheel in [hours, app.pickerWheels.element(boundBy: 1)] {

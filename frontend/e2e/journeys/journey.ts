@@ -74,7 +74,7 @@ export function projectScope(page: Page, phone: boolean, name: string): Locator 
 export async function addProject(page: Page, phone: boolean, goal: string, name: string, ends: string) {
   const g = page.getByRole('button', { name: new RegExp(`^${goal}`) }).first();
   if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click();
-  await page.getByRole('button', { name: phone ? '+ Project' : 'Add project' }).click();
+  await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Ends').fill(ends);
@@ -165,9 +165,14 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   }
 }
 
-/** Delete, from Process's More: the app's menu on desktop, a sheet on phone. The question that follows is the caller's. */
+/**
+ * Delete, from Process's More: the app's menu on desktop, macOS's own in the Mac app, a sheet on phone. The question
+ * that follows is the caller's.
+ */
 export async function deleteFromProcess(page: Page) {
+  await chooseFromMenu(page, 'Delete');
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
+  if (onMac) return;
   await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
 }
 

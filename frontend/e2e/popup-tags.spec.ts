@@ -1,7 +1,7 @@
 // The task popup's Tags: the task's tags as pills after its dates, one added from the list under the field on desktop or
 // from the Tags sheet on phone, one removed with its button, all saved by Save, with Undo.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, go, openSeeded, pane, readRecord } from './seed';
 import type { Seed } from './seed';
@@ -102,7 +102,7 @@ test("on phone the Tags sheet sits above the popup a Today block opened, so a ro
     // Later today, 4pm to 5pm in Chicago.
     { type: 'time_block', id: 'b1', fields: { task_id: 'i1', start: '2026-11-02T22:00:00Z', end: '2026-11-02T23:00:00Z', tz: 'America/Chicago' } },
   ]);
-  await openBlock(page, page.getByRole('slider', { name: new RegExp(`^${TITLE}, 4pm to 5pm`) }), true);
+  await openBlock(page, page.getByRole('slider', { name: new RegExp(`^${TITLE}, Inbox, 4pm to 5pm`) }), true);
   const popup = popupOf(page);
   await expect(popup).toBeVisible();
   await popup.getByRole('button', { name: 'Add tag' }).click();

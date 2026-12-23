@@ -1,23 +1,29 @@
 // Pick's list, the same at both sizes: one list, not a card per project. A project's name is a heading over its tasks,
 // which sit under their milestones, and a project outside this stretch says why it shows, in words, inside the
-// heading. An overdue question sits on its milestone's line and a task that needs a new time asks on its own row. A
+// heading. An overdue question sits on its milestone's line, or with two or more overdue the line over the list asks
+// and the milestone's line is red text. Work that needs a new time is in its own group above (NewTime.tsx). A
 // milestone outside this stretch with nothing that needs you folds in place, named and counted; opened, it stays on
-// its line as Hide, and focus moves to the first task it showed. Then One offs, the projects that can't be planned
-// now, and a dashed card when there's nothing to plan from. A project itself never opens or closes.
+// its line as Hide, and focus moves to the first task it showed. A project's heading carries its aim's meter. Then One
+// offs; Other projects, the projects with no aim, nothing suggested and nothing that needs you, each one line with its
+// task count until opened, in place; the projects that can't be planned now, and a dashed card when there's nothing to
+// plan from. A project in the list itself never opens or closes.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useNav } from '../../../app/nav';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
 import { Pill } from '../../../components/Pill';
 import { useToast } from '../../../components/Toast';
+import { LATER_GROUP } from './model';
 import type { PickGroup, PickProject, PickTask } from './model';
+import { LaterGroup } from './LaterGroup';
 import { CardAdder, OneOffAdder } from './Adders';
 import type { AddingState } from './Adders';
-import { AskRow, MilestoneLine } from './Overdue';
+import { MilestoneLine } from './Overdue';
 import { foldKey } from './Outside';
 import type { Outside } from './Outside';
 import { PickRow } from './PickRow';
+import { AimMeter } from './WeekShape';
 import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { Icon } from '../../../components/ds/Icon';
@@ -30,15 +36,12 @@ export interface ListProps extends PickProps {
   out: Outside;
 }
 
-/** Needs a new time and not yet in the week: its row asks, rather than offering its time. */
-export const asking = (r: PickTask, done: boolean) => r.c.carried && !r.c.picked && !done;
-
 export function Rows(props: ListProps & { rows: PickTask[]; describedBy?: string; source?: string; revealed?: boolean }) {
   return (
     <ul className="picklist">
-      {props.rows.map((r) =>
-        asking(r, props.isDone(r)) ? <AskRow key={r.c.task.id} {...props} row={r} /> : <PickRow key={r.c.task.id} {...props} row={r} />,
-      )}
+      {props.rows.map((r) => (
+        <PickRow key={r.c.task.id} {...props} row={r} />
+      ))}
     </ul>
   );
 }
@@ -111,18 +114,20 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
   );
   return (
     <div ref={wrap} className="pgroup">
-      {ask ? (
+      {ask && props.view.overdue.length < 2 ? (
         <MilestoneLine {...props} plan={s.plan} milestone={g.milestone!} group={g} outside={!s.inStretch} />
+      ) : ask ? (
+        // Asked about by the line over the list, so here it's its name and date in red, which Need you can go to.
+        <div className="msl" data-ask={g.milestone!.id} tabIndex={-1}>
+          {head}
+        </div>
+      ) : hide ? (
+        <div className="msl">
+          {head}
+          {hide}
+        </div>
       ) : (
-        g.key !== 'carried' &&
-        (hide ? (
-          <div className="msl">
-            {head}
-            {hide}
-          </div>
-        ) : (
-          head
-        ))
+        head
       )}
       {g.rows.length > 0 && <Rows {...props} rows={g.rows} {...where} revealed={out.revealed(s, g)} />}
     </div>
@@ -147,8 +152,9 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
     setTimeout(() => document.querySelector<HTMLElement>(`[data-fold="${project.id}:${milestone ?? 'none'}"]`)?.focus());
   return (
     <section className="pproj" aria-label={project.title} data-project={project.id}>
-      <h3 className="pph" id={head}>
-        <span className="pn">
+      <h3 className="pph">
+        {/* Its rows are described by its name alone, not the aim's figures. */}
+        <span className="pn" id={head}>
           <span className="projmark" aria-hidden="true" />
           {project.title}
         </span>
@@ -159,6 +165,11 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
             </span>
             <span className="sr">, {s.reason.sr}</span>
           </>
+        )}
+        {s.aim && (
+          <span className="ppaim">
+            <AimMeter aim={s.aim} />
+          </span>
         )}
       </h3>
       {s.groups.map((g) => (
@@ -181,13 +192,17 @@ export function OneOffsSection(props: ListProps) {
         <span className="pn">One offs</span>
         <span className="ppr small">Not part of a project or goal</span>
       </h3>
-      {view.oneOffs.groups.map((g) => (
-        <div key={g.key} className="pgroup">
-          <h4 className="gh">{g.head}</h4>
-          <Rows {...props} rows={g.rows} />
-        </div>
-      ))}
-      {!view.oneOffs.rows.length && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
+      {view.oneOffs.groups.map((g) =>
+        g.later ? (
+          <LaterGroup key={g.key} {...props} fold={LATER_GROUP} rows={g.rows} open={g.open ?? 0} counts={g.counts ?? ''} />
+        ) : (
+          <div key={g.key} className="pgroup">
+            <h4 className="gh">{g.head}</h4>
+            <Rows {...props} rows={g.rows} />
+          </div>
+        ),
+      )}
+      {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
           {n} still in your Inbox. Sort them to pick them here.{' '}
@@ -198,6 +213,58 @@ export function OneOffsSection(props: ListProps) {
       )}
       {!props.select.on && <OneOffAdder {...props} />}
     </section>
+  );
+}
+
+/** Starts closed under Other projects, unless a tag is chosen, when only what has it shows anyway. */
+export const folds = (props: ListProps, s: PickProject) => s.quiet && !props.tags.filter;
+
+/**
+ * Other projects: each one line with its task count, which opens it in place, where it stays while the step is open,
+ * whatever is added to it. Focus moves to its first task.
+ */
+export function OtherProjects(props: ListProps) {
+  const { out } = props;
+  const id = useId();
+  const opened = useRef<string | null>(null);
+  const quiet = props.view.projects.filter((s) => folds(props, s) && s.listed && out.visible(s));
+  useEffect(() => {
+    const to = opened.current;
+    opened.current = null;
+    if (to) document.querySelector<HTMLElement>(`.pproj[data-project="${to}"] .tt`)?.focus();
+  });
+  if (!quiet.length) return null;
+  return (
+    <div className="pothers" role="group" aria-labelledby={id}>
+      <h3 id={id} className="pothh">
+        Other projects · {quiet.length}
+      </h3>
+      {quiet.map((s) => {
+        const { project } = s.plan;
+        if (out.quietOpen(project.id)) return <ProjectSection key={project.id} {...props} s={s} />;
+        const tasks = plural(s.groups.reduce((n, g) => n + g.open, 0), 'task');
+        return (
+          <button
+            key={project.id}
+            className="pquiet"
+            type="button"
+            aria-expanded={false}
+            aria-label={`Show ${project.title}, ${tasks}`}
+            onClick={() => {
+              opened.current = project.id;
+              out.openQuiet(project.id);
+            }}
+          >
+            <span className="pn">
+              <span className="projmark" aria-hidden="true" />
+              {project.title}
+            </span>
+            <span className="ppr small">{tasks}</span>
+            <Icon name="chevron-down" size={16} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

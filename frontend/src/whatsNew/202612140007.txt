@@ -1,0 +1,1 @@
+Add suggested now shows when each task would go, and adds them at those times in one tap.

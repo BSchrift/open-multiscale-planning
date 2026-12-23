@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { downloads, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -201,15 +200,16 @@ test('Export diagnostic log downloads a file of what happened here, with no sign
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('diagnostics.png') });
 
-  const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
-  expect(download.suggestedFilename()).toBe('multiscale-diagnostics-2026-11-02.json');
-  const text = readFileSync((await download.path())!, 'utf8');
+  const { name, text } = await downloads(page, () => button.click(), info);
+  expect(name).toBe('multiscale-diagnostics-2026-11-02.json');
   const file = JSON.parse(text);
   expect(file).toMatchObject({
     file: 'multiscale-diagnostic-log',
     app: { env: 'local' },
     // Phone's WebKit has no OPFS here (playwright.config.ts).
-    device: { platform: 'web', database: phone ? 'sql.js in IndexedDB' : 'sqlite-wasm on OPFS' },
+    device: onMac
+      ? { platform: 'electron', database: 'better-sqlite3 in the main process' }
+      : { platform: 'web', database: phone ? 'sqlite-wasm in IndexedDB' : 'sqlite-wasm on OPFS' },
     records: { calendar: 1, calendar_source: 2 },
   });
   expect(file.entries).toContainEqual(expect.objectContaining({ source: 'app', message: expect.stringMatching(/^Started version /) }));

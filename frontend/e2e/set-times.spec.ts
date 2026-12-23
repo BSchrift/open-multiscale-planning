@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, readRecord, saved, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
@@ -79,8 +79,8 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await (await openStrip(page)).getByRole('button', { name: /^Thu/ }).tap();
-    await page.getByRole('button', { name: /^\d+ to schedule/ }).tap();
-    const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Practice, 30 minutes on Thursday, 7 AM is taken, to schedule' });
+    await page.getByRole('button', { name: /^Next week: \d+ to schedule/ }).tap();
+    const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' });
     await expect(card).toBeVisible();
     await expect(card.getByText('Thu · 7am is taken')).toBeVisible();
   } else {
@@ -148,7 +148,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await expect(popup).toHaveCount(0);
   // On phone, To schedule is in the sheet behind the count in Today's strip footer.
   const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Morning run, Practice, 30 minutes on Tuesday around 7 AM/ });
+  const card = lane.getByRole('button', { name: /^Morning run, 30m, usually 7am, Practice on Tuesday/ });
   await expect(card.getByText('30m · usually 7am')).toBeVisible();
   await card.click();
   // Its set time first: in the card on desktop, in a sheet on phone.
@@ -169,8 +169,11 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
     form = page.getByRole('dialog', { name: 'Add a one off' });
   }
   await form.getByLabel('Title').fill('Renew passport');
-  await form.getByLabel('Date (optional)').fill('2026-12-02');
-  await form.getByLabel('At a time of day (optional)').fill('09:00');
+  await form.getByRole('button', { name: 'Add day' }).click();
+  await form.getByLabel('Day', { exact: true }).fill('2026-12-02');
+  await form.getByRole('button', { name: 'Add time' }).click();
+  await form.getByRole('button', { name: 'Set time' }).click();
+  await form.getByLabel('Set time', { exact: true }).fill('09:00');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();

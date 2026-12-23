@@ -147,6 +147,32 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
   });
 });
 
+describe.each(['desktop', 'phone'] as const)('an item with tags and a description, on %s', (layout) => {
+  it('shows one Tags field and one description, however often the card draws', async () => {
+    const t = await open({
+      layout,
+      seed: async (w) => {
+        await w.create('task', { kind: 'inbox', title: 'Read the article' }, 'i1');
+        await w.create('task', { kind: 'inbox', title: 'Write the tax return', tags: ['someday'], notes: "Ask Sam for last year's." }, 'i2');
+      },
+    });
+    await screen.findByRole('heading', { level: 1, name: /Read the article/ });
+    await skip();
+    expect(title()).toHaveTextContent('Write the tax return');
+    // More opening and closing draws the card again, as a press on any of its buttons does. A field more each time moved
+    // the buttons below it out from under the press.
+    for (let i = 0; i < 3; i++) {
+      await userEvent.click(btn(/^More for/));
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(pills()).toEqual(['#someday']);
+    expect(card().querySelectorAll('.pxitem .tagfieldsec')).toHaveLength(1);
+    expect(card().querySelectorAll('.pxitem .pxdesc')).toHaveLength(1);
+    await userEvent.click(btn('Mark done'));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.done_at).toBeTruthy());
+  });
+});
+
 describe('tags on the card, on desktop', () => {
   it("shows an item's tags, and Add details adds one as it goes, which filing keeps and Undo takes back", async () => {
     const t = await open();

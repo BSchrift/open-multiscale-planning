@@ -19,12 +19,12 @@ import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
 import { taskAttachments } from '../../../core/queries';
-import { getRecord, getSettings, listRecords } from '../../../core/records';
+import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
-import { closeTask } from '../../../core/tasks';
+import { closeTask, taskHomes } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
@@ -79,12 +79,12 @@ function dateOf(task: Task): string {
 async function loadTask(sql: Sql, id: string, zone: string) {
   const task = await getRecord(sql, 'task', id);
   if (!task) return { task, places: [], lastDone: null, attached: false, settings: null };
-  const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === task.project_id));
-  const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || placeOf(task) === `b:${g.id}`);
-  goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
-  const milestones = (await listRecords(sql, 'milestone'))
-    .filter((m) => (!m.met_at && !m.dropped_at) || m.id === task.milestone_id)
-    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title));
+  const here = placeOf(task);
+  const { goals, projects, milestones } = await taskHomes(sql, {
+    goal: here.startsWith('b:') ? here.slice(2) : undefined,
+    project: task.project_id,
+    milestone: task.milestone_id,
+  });
   const places: Place[] = [
     { value: INBOX, label: 'Inbox' },
     { value: ONE_OFFS, label: 'One offs' },
@@ -116,14 +116,14 @@ function moveFields(place: Place): Fields<'task'> {
 const datesFor = (place: string): DatesFor => (place === INBOX ? 'inbox' : place === ONE_OFFS ? 'one_off' : place.startsWith('b:') ? 'backlog' : 'project');
 
 export default function Screen(props: ScreenProps) {
-  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} close={props.close} />;
+  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} close={props.close} />;
 }
 
 /**
  * The popup, for a calendar that draws it itself, opened from one of its blocks: block is that block's section, whose
  * actions can reach back into the calendar, such as Move.
  */
-export function TaskPopupFor(props: { id: string; note?: string | undefined; close(): void; block?: ReactNode }) {
+export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode }) {
   const { id, close } = props;
   const data = useQuery((sql, clock) => loadTask(sql, id, clock.zone()), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -141,6 +141,7 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; clo
       attached={data.attached}
       settings={data.settings}
       note={props.note}
+      here={props.here}
       close={close}
       block={props.block}
     />
@@ -199,6 +200,8 @@ function TaskPopup(props: {
   attached: boolean;
   settings: Settings | null;
   note?: string | undefined;
+  /** The place of the add form it was opened from, which Belongs to lists first. */
+  here?: string | undefined;
   close(): void;
   block?: ReactNode;
 }) {
@@ -232,8 +235,15 @@ function TaskPopup(props: {
   const [place, setPlace] = useState(placeOf(task));
   const [notes, setNotes] = useState(task.notes ?? '');
   // Its dates and repeat, as the one off form holds them; only those fields of the draft are used.
-  const [opened] = useState<OneOffDraft>(() => draftOf(task, today));
+  const [opened, setOpened] = useState<OneOffDraft>(() => draftOf(task, today));
   const [draft, setDraft] = useState(opened);
+  // Later, in the actions above, takes its date off at once, so the dates start again from the task as it is.
+  const [laterOn, setLaterOn] = useState(task.later_on);
+  if ((task.later_on ?? null) !== (laterOn ?? null)) {
+    setLaterOn(task.later_on);
+    setOpened(draftOf(task, today));
+    setDraft(draftOf(task, today));
+  }
   // Its tags as it opened and as they are here. Tags this app can't read, such as an encrypted space's, get no field.
   const [openedTags] = useState(() => tagsOf(task.tags));
   const [tags, setTagsHere] = useState(openedTags);
@@ -256,6 +266,8 @@ function TaskPopup(props: {
   const fields: Fields<'task'> = {
     ...edits,
     ...(moved && !moved.goalId ? moveFields(moved) : {}),
+    // Later is for One offs and a goal's backlog, so going anywhere else clears it, and coming back doesn't bring it back.
+    ...(moved && !moved.goalId && moved.value !== ONE_OFFS && task.later_on ? { later_on: null, later_until: null } : {}),
     ...datesFields(dates, draft, opened, task, props.lastDone, today, !!moved),
     ...(moved?.goalId ? { project_id: moved.value } : {}),
   };
@@ -265,7 +277,7 @@ function TaskPopup(props: {
   const added = tags.filter((tag) => !openedTags.includes(tag));
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
-  const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Backlog tasks have no date, so ${dated} will be cleared.` : '';
+  const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
 
   const save = async (event: FormEvent) => {
@@ -278,7 +290,7 @@ function TaskPopup(props: {
       const done = await file.run(moved.goalId, edits, tagChange);
       if (!done) return;
       close();
-      toast.show(`Moved ${name} to the backlog for ${moved.goalTitle}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
+      toast.show(`Moved ${name} to ${backlogTitle(moved.goalTitle!)}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
       return;
     }
     // A failed save keeps the popup open as it was, and has said so.
@@ -293,7 +305,10 @@ function TaskPopup(props: {
 
   const deleteTask = () => void remove.run(task, close);
 
-  const choices = places.some((p) => p.value === place) ? places : [{ value: place, label: 'Where it is now' }, ...places];
+  const listed = places.some((p) => p.value === place) ? places : [{ value: place, label: 'Where it is now' }, ...places];
+  // Found from a form that adds to one place, it may well belong there, so that place comes first, set apart.
+  const here = listed.find((p) => p.value === props.here);
+  const choices = here ? [here, ...listed.filter((p) => p !== here)] : listed;
   const attachments = (
     <Attachments
       taskId={task.id}
@@ -329,7 +344,7 @@ function TaskPopup(props: {
         label="Belongs to"
         phone={phone}
         value={place}
-        options={choices.map((p) => ({ value: p.value, label: p.label, off: repeats && p.goalId ? 'Not for a repeating task' : undefined }))}
+        options={choices.map((p) => ({ value: p.value, label: p.label, off: repeats && p.goalId ? 'Not for a repeating task' : undefined, split: p === here }))}
         placeholder="Search places"
         describedBy={note ? noteId : undefined}
         onChange={setPlace}

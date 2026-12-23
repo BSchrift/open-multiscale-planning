@@ -9,6 +9,7 @@
 // - `records.id` has no declared type. Comparing a JSON field with a TEXT column applies text affinity, and an
 //   index on a JSON expression then can't be used. Stored ids are still text.
 // - Statistics must exist, so `PRAGMA optimize=0x10002` runs at each open.
+// - `PRAGMA secure_delete=ON` runs at each open too, so deleted text doesn't stay in the file.
 // - Filter a JSON field in a subquery, not a LEFT JOIN onto a view.
 // Views are read-only conveniences with one column per field, rebuilt at open when they differ from this code's. Writes
 // go through records.ts only.
@@ -54,6 +55,8 @@ export interface DbChange {
 }
 
 const tagVersions = new WeakMap<Sql, number>();
+// Each Db.reading's database.
+const readingFrom = new WeakMap<Sql, Db>();
 
 /**
  * How many changes there have been to a database that may have changed its tags, for queries.cachedTagList. Undefined
@@ -61,6 +64,11 @@ const tagVersions = new WeakMap<Sql, number>();
  */
 export function tagsVersion(sql: Sql): number | undefined {
   return tagVersions.get(sql);
+}
+
+/** The database a Db.reading reads, for what screens share across reads; any other Sql as it is. */
+export function sharedSql(sql: Sql): Sql {
+  return readingFrom.get(sql) ?? sql;
 }
 
 export interface Db extends Sql {
@@ -72,6 +80,12 @@ export interface Db extends Sql {
   subscribe(listener: (change: DbChange) => void): () => void;
   /** Tells subscribers that records changed. records.ts calls it after each commit. */
   notifyChanged(change: DbChange): void;
+  /**
+   * Reads that stop once `signal` aborts: each statement still waiting its turn then answers as an empty database would,
+   * with no rows, without running, and the queue goes on to the next. It doesn't fail, as a query can start statements
+   * it never awaits once one before them fails, whose failures would go unhandled.
+   */
+  reading(signal: AbortSignal): Sql;
   close(): Promise<void>;
 }
 
@@ -113,6 +127,8 @@ async function rollback(driver: SqlDriver): Promise<void> {
  * order, ahead of reads still waiting: every change has every mounted screen read again, and on a long history a save
  * queued behind those reads waited seconds for them (Save and exit, on prod's shared test user). A read already under
  * way finishes first. A read is many statements, which writes could already come between, so none relies on its order.
+ * A screen's read that a change has made stale stops (Db.reading), so its statements still waiting don't hold up the
+ * reads of that change: on a long history they kept an Undo from showing for seconds (e2e/stack/history-journey.spec.ts).
  */
 export function createDb(driver: SqlDriver): Db {
   const sql = bind(driver);
@@ -136,7 +152,8 @@ export function createDb(driver: SqlDriver): Db {
       lane.push(() => new Promise<T>((started) => started(work())).then(resolve, reject));
       if (!busy) next();
     });
-  const read = <T>(work: () => Promise<T>) => enqueue(reads, work);
+  const read = <T>(work: () => Promise<T>, stopped?: { signal: AbortSignal; answer: T }) =>
+    enqueue(reads, async () => (stopped?.signal.aborted ? stopped.answer : work()));
   const write = <T>(work: () => Promise<T>) => enqueue(writes, work);
 
   const db: Db = {
@@ -171,6 +188,15 @@ export function createDb(driver: SqlDriver): Db {
         }
       }
     },
+    reading(signal) {
+      const reader: Sql = {
+        all: <T>(s: string, p?: Params) => read(() => sql.all<T>(s, p), { signal, answer: [] as T[] }),
+        get: <T>(s: string, p?: Params) => read(() => sql.get<T>(s, p), { signal, answer: undefined as T | undefined }),
+        run: (s, p) => db.run(s, p),
+      };
+      readingFrom.set(reader, db);
+      return reader;
+    },
     close: () => read(() => driver.close()),
   };
   tagVersions.set(db, 0);
@@ -204,6 +230,8 @@ export const RECORD_FIELDS = {
     'plans',
     'became',
     'kept_at',
+    'later_on',
+    'later_until',
     'link_offers_answered',
     'tags',
     'deleted_at',
@@ -211,7 +239,7 @@ export const RECORD_FIELDS = {
   task_completion: ['task_id', 'done_at', 'previous_next', 'undo', 'deleted_at'],
   time_block: ['task_id', 'practice_id', 'start', 'end', 'tz', 'started_at', 'ended_at', 'paused_at', 'paused_min', 'cancelled', 'deleted_at'],
   block_outcome: ['result', 'remaining_min', 'logged_min', 'answered_at', 'dropped_at', 'deleted_at'],
-  week_plan: ['week_start', 'finished_at', 'aims', 'skipped_aims', 'skipped_practices', 'skipped_sessions', 'skipped_past_end', 'planning_skipped_at', 'planning_min', 'planning_started_at', 'deleted_at'],
+  week_plan: ['week_start', 'finished_at', 'aims', 'skipped_aims', 'skipped_practices', 'skipped_sessions', 'skipped_past_end', 'kept_free_days', 'planning_skipped_at', 'planning_min', 'planning_started_at', 'deleted_at'],
   week_pick: ['week_start', 'task_id', 'minutes', 'deleted_at'],
   away_period: ['start', 'end', 'deleted_at'],
   settings: [
@@ -399,6 +427,9 @@ function randomDeviceId(): string {
  * only when a breaking migration says this app can't use the database, rather than risk damaging it.
  */
 export async function openDb(driver: SqlDriver, migrations: readonly Migration[] = MIGRATIONS): Promise<Db> {
+  // Deleted rows are overwritten with zeros rather than left in free pages, so what retention or an account switch
+  // removes can't be read back from the file. It holds for this connection only, hence at every open.
+  await driver.all('PRAGMA secure_delete=ON', []);
   const { version: current, minApp } = await schemaState(driver);
   const latest = Math.max(0, ...migrations.map((m) => m.version));
   if (minApp > latest) throw new Error(`Database version ${minApp} is newer than this app (${latest})`);

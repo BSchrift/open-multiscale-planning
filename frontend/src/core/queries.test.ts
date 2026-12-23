@@ -1,9 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import initSqlJs from 'sql.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
-import { sqlJsDriver } from '../platform/sqljs-driver';
 import { INDEXES, openDb, refreshStatistics } from './db';
 import type { Db } from './db';
 import {
@@ -24,7 +22,6 @@ import {
   notesForDay,
   notesList,
   oneOffTasks,
-  placedMinutes,
   projectTasks,
   tagCounts,
   tagList,
@@ -109,12 +106,6 @@ function answers(open: () => Promise<Db>) {
     expect(await blockRow(db, 'nothing')).toBeUndefined();
   });
 
-  it('placed time counts only what wasn’t picked, and only what is still to come', async () => {
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: week.from_utc })).toBe(90);
-    // Halfway through the 30 minute practice session.
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: '2026-11-02T20:15:00Z' })).toBe(75);
-  });
-
   it('queue is work answered partly or not, open, with no later block', async () => {
     const rows = await needsNewTime(db);
     expect(rows.map((r) => [r.title, r.result, r.remaining_min, r.block_id])).toEqual([['Outline', 'partly', 30, 'b3']]);
@@ -128,10 +119,10 @@ function answers(open: () => Promise<Db>) {
   });
 
   it('one offs to list today, as whole records, and completions since a time', async () => {
-    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z' });
+    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' });
     expect(tasks.map((t) => t.title)).toEqual(['Paint the fence', 'Clean the windows']);
     expect(tasks[0]).toMatchObject({ id: 't4', kind: 'one_off', estimate_min: 60 });
-    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z' })).map((t) => t.id)).toContain('t8');
+    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' })).map((t) => t.id)).toContain('t8');
     expect((await completionsSince(db, { since: '2026-10-01T00:00:00Z' })).map((c) => c.id)).toEqual(['c1']);
     expect(await completionsSince(db, { since: '2026-10-21T00:00:00Z' })).toEqual([]);
   });
@@ -234,10 +225,6 @@ describe('the queue and repeating one offs', () => {
     await db.run(`UPDATE records SET data = json_set(data, '$.dropped_at', NULL) WHERE id = :id`, { id: outcomeId('b') });
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b']);
   });
-});
-
-describe('query answers on sql.js', () => {
-  answers(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
 });
 
 describe('query answers on SQLite Wasm', () => {
@@ -364,10 +351,6 @@ describe('tags on node:sqlite', () => {
   tagged(() => openTestDb());
 });
 
-describe('tags on sql.js', () => {
-  tagged(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
-});
-
 describe('tags on SQLite Wasm', () => {
   tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
 });
@@ -407,10 +390,6 @@ function plans(open: () => Promise<Db>) {
 
 describe('query plans on node:sqlite', () => {
   plans(() => openTestDb());
-});
-
-describe('query plans on sql.js', () => {
-  plans(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
 });
 
 describe('query plans on SQLite Wasm', () => {

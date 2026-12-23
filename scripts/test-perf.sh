@@ -5,7 +5,8 @@
 #   BASE=<commit> also builds that commit, takes samples from the two in turn, and says which KPIs this one made slower,
 #     the PR check's A/B. A BASE from before the runner can't be loaded with data, so this checkout runs alone.
 #     PERF_CONFIRM=1 then takes a second round of fresh samples when the first finds anything slower, and a KPI stays
-#     slower only if both agree.
+#     slower only if both agree. PERF_TWIN=1 also times this checkout a second time, in turn with the two: a KPI is slower
+#     only if both of its timings say so, and what they differ in from each other is a false alarm. The nightly's.
 #   PERF_PLATFORMS: web-desktop,web-phone,mac (all three). PERF_SAMPLES, PERF_WARMUP, PERF_LAUNCHES, PERF_CPU and
 #     PERF_SCENARIOS: as frontend/e2e/perf/harness.ts says.
 #   PERF_SYNC=1 also times sync between two signed-in browsers through a local stack behind Toxiproxy, on a good, a slow
@@ -81,6 +82,7 @@ fi
 # is the build it ships, since its data folder is filled before it starts.
 serve=()
 mac=()
+twin=""
 for checkout in "${checkouts[@]}"; do
   name="${checkout%%=*}"
   dir="${checkout#*=}"
@@ -92,6 +94,12 @@ for checkout in "${checkouts[@]}"; do
     mac+=("$name=$dir/frontend")
   fi
 done
+
+if [ -n "${BASE:-}" ] && [ "${PERF_TWIN:-}" = 1 ]; then
+  twin=twin
+  serve+=("twin=$work/this-web${web_port:+@$web_port}")
+  [ ${#mac[@]} -eq 0 ] || mac+=("twin=$root/frontend")
+fi
 
 cd "$root/frontend"
 node e2e/perf/serve.mjs "${serve[@]}" >"$work/serve.log" 2>&1 &
@@ -122,11 +130,15 @@ report=(node scripts/perf-report.ts "$out/raw" --summary "$out/summary")
 if [ -n "${BASE:-}" ]; then
   # The page's first bytes, whose growth the comparison notes.
   node scripts/bundle-budget.ts "$work/this-web" --base "$work/base-web" | tail -n +2 >"$out/notes.txt" || true
-  report+=(--base base --head this --notes "$out/notes.txt" --markdown "$out/comparison.md" --flagged "$out/flagged.txt")
-  if [ "${PERF_CONFIRM:-}" = 1 ] && "${report[@]}" | grep -q '^| .* slower |$'; then
-    echo "Something was slower, so a second round of fresh samples decides."
-    PERF_OUT="$out/raw-again" "${run[@]}"
-    report+=(--again "$out/raw-again")
+  report+=(--base base --head this ${twin:+--twin "$twin"} --notes "$out/notes.txt" --markdown "$out/comparison.md" --flagged "$out/flagged.txt" --slower "$out/slower.txt")
+  if [ "${PERF_CONFIRM:-}" = 1 ]; then
+    "${report[@]}" >/dev/null
+    # With a twin, a false alarm needs the second round too, as the PR check's do.
+    if [ -s "$out/slower.txt" ] || { [ -n "$twin" ] && [ -s "$out/flagged.txt" ]; }; then
+      echo "Something was slower, so a second round of fresh samples decides."
+      PERF_OUT="$out/raw-again" "${run[@]}"
+      report+=(--again "$out/raw-again")
+    fi
   fi
 fi
 "${report[@]}"

@@ -109,6 +109,16 @@ describe('the Electron platform', () => {
     expect(fake.bridge.setAppearance).toHaveBeenCalledWith('light');
   });
 
+  it('clears notifications in the main process, or with an empty list in a Mac app from before clear', async () => {
+    const clear = vi.fn(async () => undefined);
+    fake.bridge.notifications = { ...fake.bridge.notifications, clear };
+    await (await createElectronPlatform()).notifications.clear();
+    expect(clear).toHaveBeenCalled();
+    delete fake.bridge.notifications.clear;
+    await (await createElectronPlatform()).notifications.clear();
+    expect(fake.bridge.notifications.replaceAll).toHaveBeenCalledWith([]);
+  });
+
   it('leaves the global shortcut to the capture window, not the page', () => {
     expect(platform.hotkey).toBeUndefined();
   });

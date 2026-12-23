@@ -47,7 +47,8 @@ export const planned = (w: Writer) => w.create('week_plan', { week_start: '2026-
 export const block = (id: string) => (t: { db: Parameters<typeof getRecord>[0] }) => getRecord(t.db, 'time_block', id);
 
 // Wednesday at noon, after Monday's open evening went to a one off, with 5pm to 9:30pm today planned.
-// From now on that leaves 5h today, 7h on Thursday and Friday and 15h each weekend day: 49h, 44h 30m of it free.
+// From now on that leaves 5h today, 7h on Thursday and Friday and 15h each weekend day: 49h. Today's 4h 30m block and
+// four piano sessions still to place take 6h 30m of it, so 42h 30m is free.
 export const midweek = (open: (options: HarnessOptions) => Promise<Harness>, options: HarnessOptions = {}) =>
   open({
     now: '2026-11-04T18:00:00Z',

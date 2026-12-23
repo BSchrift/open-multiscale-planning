@@ -40,6 +40,9 @@ const PLANNING = /(^|\/)(?:screens\/(?:planning|plan)|components\/planning)\//;
 const FINISH_STEP = /^(?:Continue to )?Finish(?: plan| and plan the week)?$/;
 // Words that don't name something done to a record.
 const NOT_RECORDS = /^Sign-in didn't finish\. Try again\.$/;
+// Keep them answers Pick's question when a task taken out of the week has blocks still to come: the task leaves the
+// week and its blocks stay. It isn't Cancel, which is Esc there.
+const KEEP_BLOCKS = /(^|\/)screens\/planning\/pick\/UnpickAsk\.tsx$/;
 
 // Words in these attributes are never shown or spoken.
 const NOT_WORDS = /^(?:className|class|style|id|key|ref|role|type|href|src|name|htmlFor|data-.+|aria-(?:controls|describedby|labelledby|live|hidden|current|haspopup|expanded|pressed|selected|checked|level))$/;
@@ -57,7 +60,7 @@ const prose = (s: string) => /[A-Z]|\S \S/.test(s);
 
 /** Whether words use a retired verb. */
 export function retired(file: string, text: string): boolean {
-  if (NOT_RECORDS.test(text) || (PLANNING.test(file) && FINISH_STEP.test(text))) return false;
+  if (NOT_RECORDS.test(text) || (PLANNING.test(file) && FINISH_STEP.test(text)) || (KEEP_BLOCKS.test(file) && text === 'Keep them')) return false;
   const t = text.replace(PLANNING_FINISH, '');
   return RETIRED.some((rx) => rx.test(t));
 }

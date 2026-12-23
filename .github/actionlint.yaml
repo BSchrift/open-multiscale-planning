@@ -1,0 +1,5 @@
+self-hosted-runner:
+  labels:
+    # shortcut: GitHub's Xcode 27 image, newer than actionlint 1.7.12's list of GitHub's labels. Drop it once the
+    # actionlint that ci.yml pins knows the label.
+    - xcode-27

@@ -20,7 +20,7 @@
 /* The placing bar: the task being placed, pinned above the list, under the frame's pinned tabs and fit line, so its controls stay in reach
    however long the list is. A popover from a row below still opens over it. */
 [data-layout='desktop'] .planning .schednow { position: sticky; top: calc(var(--framepin, 0px) + var(--space-2)); z-index: var(--z-raised); padding: var(--space-2) var(--space-3) var(--space-3); background: var(--card);border:1px solid var(--hairline);box-shadow:var(--shadow-1)}
-[data-layout='desktop'] .planning .schedcard button { scroll-margin-top: calc(var(--now-h, 0px) + 48px); }
+[data-layout='desktop'] .planning .schedcard button { scroll-margin-top: calc(var(--framepin, 0px) + var(--now-h, 0px) + 48px); }
 [data-layout] .planning .schedgh { margin: 0; padding: var(--space-2) var(--space-2) var(--space-1); font-size: var(--fs-caption); font-weight: var(--fw-strong); color: var(--ink-3); }
 [data-layout='desktop'] .planning .schednow .schedgh { padding: 0 0 var(--space-1); }
 [data-layout] .schedtitle { margin: 0; font-size: inherit; font-weight: var(--fw-strong); }

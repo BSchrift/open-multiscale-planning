@@ -301,6 +301,7 @@ function Flow(props: {
   });
   // The step's one filled button: Continue, named in full by a step with more to say, or one of the step's own, such as
   // Process 2 items, with Continue beside it.
+  // Not shown until the Inbox knows which it is, or Process would land under a press meant for Continue.
   const own = nextName?.own;
   const onward = (
     <Button
@@ -309,6 +310,7 @@ function Flow(props: {
       aria-label={own ? undefined : nextName?.label}
       aria-describedby={own ? undefined : nextName?.describedBy}
       onClick={step === STEPS.length - 1 ? onFinish : () => onNext(step)}
+      style={step === 0 && !nextName ? { visibility: 'hidden' } : undefined}
     >
       {next(step)}
     </Button>

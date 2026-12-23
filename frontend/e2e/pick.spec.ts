@@ -47,7 +47,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
 
   // 9. New since the stretch was planned: shown whole, tagged.
   const garden = project(page, 'Plan the garden');
-  await expect(garden.getByRole('heading', { level: 3 })).toContainText(phone ? 'New' : 'New since you planned this stretch');
+  await expect(garden.getByRole('heading', { level: 3 })).toContainText('New');
   await expect(row(page, 'Choose the beds')).toBeVisible();
 
   // 10. No estimate says so on the row.

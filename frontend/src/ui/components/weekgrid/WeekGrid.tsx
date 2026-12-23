@@ -330,12 +330,16 @@ export function WeekGrid(props: WeekGridProps) {
   return (
     <div className="gridbox">
       <div ref={grid} className="grid" role="group" aria-label="Week calendar">
-        <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
-          {hours.map((h) => (
-            <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
-              {formatTimeOfDay(h * 60)}
-            </span>
-          ))}
+        <div className="gridgutter" aria-hidden="true">
+          {/* Beside the days' headings as they stick, so no hour slides past them. */}
+          <div className="gridcorner" />
+          <div className="hours" style={{ height: gridH, marginTop: laneH }}>
+            {hours.map((h) => (
+              <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
+                {formatTimeOfDay(h * 60)}
+              </span>
+            ))}
+          </div>
         </div>
         {days.map((date) => {
           const base = dayBaseAhead(date, 'project', ctx);

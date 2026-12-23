@@ -181,7 +181,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {unplanned && !work ? (
         <NextUp data={data} />
       ) : (
-        <NowCard blocks={data.blocks} layout={layout} />
+        <NowCard blocks={data.blocks} events={data.events} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
       <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />

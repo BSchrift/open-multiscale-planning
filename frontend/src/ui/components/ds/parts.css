@@ -979,7 +979,10 @@ button.lrowtitle:focus-visible::after {
   min-width: 0;
 }
 
+/* In the bar's own size, which stops growing at the accessibility text sizes (tokens.css). */
 .placingname {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   font-weight: var(--fw-strong);
 }
 
@@ -999,12 +1002,6 @@ button.lrowtitle:focus-visible::after {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-inline-start: auto;
-}
-
-/* At large text on phone its buttons take the bar's width, one under the other. */
-:root[data-text='large'] [data-layout='phone'] .placingbtns {
-  flex: 1 1 100%;
-  flex-direction: column;
 }
 
 /* NowMarker: the calendar's now line (base.css draws the line and its dot) and its free or busy words, on the card in the

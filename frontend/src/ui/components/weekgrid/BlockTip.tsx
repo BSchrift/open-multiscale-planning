@@ -7,6 +7,12 @@ import { useTooltip } from '../ds/Tooltip';
 
 type Handlers = Record<string, unknown>;
 
+/** Whether the tooltip adds anything: one of its parts isn't on the block, or something on it is cut. */
+function adds(el: Element, text: string): boolean {
+  if (text.split(/, |\. /).some((part) => !el.textContent?.includes(part))) return true;
+  return [el, ...el.querySelectorAll('*')].some((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1);
+}
+
 /** Wraps a block: its own presses, keys and focus keep working under the tooltip's. */
 export function BlockTip(props: { text: string | undefined; children: ReactElement<object> }) {
   const { on, tip } = useTooltip(props.text);
@@ -14,8 +20,9 @@ export function BlockTip(props: { text: string | undefined; children: ReactEleme
   const both = Object.fromEntries(
     Object.entries(on as Handlers).map(([name, tips]) => [
       name,
-      (event: unknown) => {
-        (tips as (e: unknown) => void)(event);
+      (event: { currentTarget: Element }) => {
+        const opens = name === 'onPointerEnter' || name === 'onFocus';
+        if (!opens || adds(event.currentTarget, props.text!)) (tips as (e: unknown) => void)(event);
         (own[name] as ((e: unknown) => void) | undefined)?.(event);
       },
     ]),

@@ -80,7 +80,7 @@ export function nowSlot(at: { minutes: number; words: string | undefined; hour: 
   const drawn = !!at.words && !at.taken.some(on);
   // As wide as the words can be, in the caption's size they're drawn in.
   const letters = at.narrow ? Math.max(0, ...(at.words ?? '').split(' ').map((w) => w.length)) : (at.words?.length ?? 0);
-  const width = `calc(var(--fs-caption) * ${(letters * 0.55).toFixed(1)} + var(--space-4))`;
+  const width = `calc(var(--fs-caption) * ${(letters * 0.55).toFixed(1)} + var(--space-6))`;
   return { drawn, clear: (i: { from: number; to: number }) => (drawn && on(i) ? width : undefined) };
 }
 

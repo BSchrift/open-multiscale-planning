@@ -1,5 +1,7 @@
 /* The week grid, on top of the shared .grid, .colbody and .ev rules. */
 [data-layout] button.ev { cursor: pointer; font: inherit; font-size: var(--fs-caption); }
+[data-layout] .gridcorner { position: sticky; top: 0; z-index: var(--z-sticky); height: var(--space-12); background: var(--card); }
+[data-layout='desktop'] .gridgutter > .hours { margin-top: 0; }
 [data-layout] .ev-ghost { font-size: var(--fs-caption); }
 [data-layout] .ev.clash, [data-layout] .ev.beside { left: 50%; }
 /* The current time's line starts at the column's edge, which clips anything outside it. */

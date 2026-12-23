@@ -575,12 +575,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
 
   // What the time from now holds, which the now marker says with nothing under way: busy until an event on now ends,
   // else free until the next block or event. Only its name says so where a block or a time range's row is drawn at now,
-  // or free time drawn from now says it already.
+  // free time drawn from now says it already, or the text is at an accessibility size, when they'd take the whole lane.
   const nowSaid = isToday && !cur && (nextUp || events.length) ? freeOrBusy(events, nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.start : null, clock.now(), zone) : null;
   const nowWords = nowSaid && (nowSaid.busy || nowSaid.until !== null) ? nowSaid.shown : undefined;
   const slot = nowSlot({
     minutes: nowMin,
-    words: gaps.some((g) => g.now) ? undefined : nowWords,
+    words: pd?.big || gaps.some((g) => g.now) ? undefined : nowWords,
     hour: ph,
     taken: [...blockItems.map((i) => ({ from: i.from, to: i.from + (drawnHeight({ start: i.from, end: i.to }, ph) * 60) / ph })), ...rails.map((r) => ({ from: r.start, to: r.start + (RAIL_ROW_PX * 60) / ph }))],
   });

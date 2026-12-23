@@ -471,7 +471,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   edge, `--shadow-2`, `--radius-card`), opaque, carrying `data-dock`, so the toast docks above it: the task's name, its
   place as Meta, the time and what's off about it as a polite status, Cancel (or Skip for now) and the one filled Place here or
   Move here, aria-disabled with the line saying why when the time can't be used. The corner card and its pill sit above
-  it, and the toast above both. At large text on phone its buttons take its width, one under the other. NowMarker
+  it, and the toast above both. Its words stop growing at the accessibility text
+  sizes, so the day it places on still shows. NowMarker
   draws the current time's line and dot, and with nothing under way the words Busy until 1:30pm or Free until 3pm, in a
   slot beside the dot (`nowSlot`) that events at now start clear of. On a week's narrow columns they take a line each, and
   where a block is about to start there, only its name says them.

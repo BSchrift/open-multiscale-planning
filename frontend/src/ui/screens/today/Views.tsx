@@ -2,7 +2,8 @@
 
 import { startTaskNow } from '../../../core/blocks';
 import type { Clock } from '../../../core/clock';
-import { formatDate, formatMinutes, formatTime, today } from '../../../core/dates';
+import { formatDate, formatMinutes, today } from '../../../core/dates';
+import { busyWords } from '../../../core/dayWords';
 import { isLater } from '../../../core/later';
 import { minutesLeft } from '../../../core/plan';
 import { welcomeOptions } from '../../../core/queue';
@@ -32,7 +33,8 @@ export function NextUp(props: { data: TodayData; onStarted?(): void }) {
     const where = t.kind === 'one_off' ? ['One off', due ? `due ${formatDate(due)}` : ''] : [projects.get(t.project_id ?? '')?.title ?? ''];
     return [...where, minutesLabel(t)].filter(Boolean).join(', ');
   };
-  const busy = data.events;
+  // Each busy range still to come, so the free time between events shows.
+  const busy = busyWords(data.events, clock.now(), clock.zone());
   const phone = layout === 'phone';
 
   return (
@@ -63,12 +65,7 @@ export function NextUp(props: { data: TodayData; onStarted?(): void }) {
           </div>
         ))}
       </div>
-      {busy.length > 0 && (
-        <p className="small quiet">
-          Busy {formatTime(busy.reduce((a, e) => (e.start < a ? e.start : a), busy[0]!.start), clock.zone())} to{' '}
-          {formatTime(busy.reduce((a, e) => (e.end > a ? e.end : a), busy[0]!.end), clock.zone())}, from your calendars.
-        </p>
-      )}
+      {busy && <p className="small quiet">{busy}.</p>}
     </section>
   );
 }

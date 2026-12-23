@@ -308,6 +308,11 @@ p {
   background: var(--raised);
 }
 
+/* Its words wrap beside Undo, or over it at the largest text. */
+.sheetsaid > span {
+  flex: 1 1 8em;
+}
+
 /* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
    (capture.css): with the keyboard up, a sheet has room for only a few fields. */
 [data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {

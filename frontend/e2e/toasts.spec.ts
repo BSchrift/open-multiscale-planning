@@ -127,7 +127,7 @@ test('Inbox clear holds a moment and fades quickly; a tap on it puts it away at 
     // The page's clock runs on while the time is read and the pause is sent, so the pause is set a second ahead: a
     // busy machine can take longer than a few milliseconds between the two, and a pause in the past throws.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
-    await (phone ? add.click() : picker.press('Enter'));
+    await (phone ? add.click() : page.keyboard.press('Enter'));
     await expect.poll(async () => (await page.clock.runFor(10), await check.count())).toBe(1);
     await expect(check).toHaveText('Inbox clear1 item processed');
   };

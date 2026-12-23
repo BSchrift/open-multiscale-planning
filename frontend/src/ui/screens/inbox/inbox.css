@@ -76,8 +76,9 @@
   width: 100%;
 }
 
-/* While selecting, the list's own actions are the ones to use, so Process steps aside. */
-[data-layout='phone'] .inboxpage:has(.inboxselbar) > .inboxgo {
+/* While selecting, the list's own actions are the ones to use, so Process steps aside. While a row asks it does too: its
+   Yes is the one filled button, and nothing covers it. */
+[data-layout='phone'] .inboxpage:has(.inboxselbar, .inboxasking) > .inboxgo {
   display: none;
 }
 

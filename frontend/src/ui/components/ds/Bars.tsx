@@ -94,7 +94,8 @@ export function PinnedBar(props: { edge: 'top' | 'bottom'; className?: string; l
       scroller.style.setProperty('--pinned-top', `${heads ? head : 0}px`);
       scroller.style.setProperty('--pinned-bottom', `${foot ? feet : 0}px`);
       scroller.style.scrollPaddingTop = 'calc(var(--pinned-top, 0px) + var(--space-2))';
-      scroller.style.scrollPaddingBottom = 'calc(var(--pinned-bottom, 0px) + var(--space-2))';
+      // On phone a page scrolls behind the floating tab bar, which its feet sit above.
+      scroller.style.scrollPaddingBottom = `calc(var(--pinned-bottom, 0px) + ${scroller.matches('.pane') ? 'var(--pane-end, 0px)' : '0px'} + var(--space-2))`;
     };
     const scrolled = () => setUnder(scroller.scrollTop > 0);
     if (props.edge === 'top') scroller.addEventListener('scroll', scrolled, { passive: true });

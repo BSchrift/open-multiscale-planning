@@ -420,5 +420,5 @@
 [data-layout] .tssechead { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-strong); }
 [data-layout] .tssechead .quiet { font-weight: var(--fw-regular); font-size: var(--fs-meta); }
 /* The placing bar over desktop Today's day. */
-[data-layout] .placingbar { position: sticky; top: var(--space-2); z-index: var(--z-raised); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); border-left: var(--edge) solid var(--placing); box-shadow: var(--shadow-2); }
+[data-layout] .placingbar { position: sticky; top: var(--space-2); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); background: var(--raised); box-shadow: var(--shadow-2); }
 [data-layout] .placingwhat { display: flex; flex-direction: column; min-width: 0; }

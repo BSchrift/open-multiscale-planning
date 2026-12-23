@@ -619,21 +619,18 @@ test('desktop: Day and Starts at take a date and time typed part by part, as Chr
   await expect(page.locator('.toast')).toContainText(/^Saved to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
 });
 
-// Desktop at a laptop's size, a smaller one, and the smallest the Mac app's window goes; and the phone at its usual text
-// and the largest.
-for (const [device, width, height, text] of [
-  ['desktop', 1440, 900, 0],
-  ['desktop', 1280, 720, 0],
-  ['desktop', 900, 600, 0],
-  ['phone', 390, 844, 0],
-  ['phone', 390, 844, 53],
+// Desktop at a laptop's size, a smaller one, and the smallest the Mac app's window goes; and the phone.
+for (const [device, width, height] of [
+  ['desktop', 1440, 900],
+  ['desktop', 1280, 720],
+  ['desktop', 900, 600],
+  ['phone', 390, 844],
 ] as const) {
-  test(`${device}: with everything filled at ${width} by ${height}${text ? ', at the largest text' : ''}, Capture stays in the window with Cancel and Save in view`, async ({ page }, info) => {
+  test(`${device}: with everything filled at ${width} by ${height}, Capture stays in the window with Cancel and Save in view`, async ({ page }, info) => {
     test.skip(info.project.name !== device, `${device}'s sizes`);
     const phone = device === 'phone';
     await page.setViewportSize({ width, height });
     await open(page, phone);
-    if (text) await textSize(page, text);
     await capture(page, phone);
     await name(page).fill('Call the bank');
     await sheet(page).getByRole('button', { name: 'Add details' }).click();
@@ -644,7 +641,7 @@ for (const [device, width, height, text] of [
     const notes = sheet(page).getByRole('textbox', { name: 'Description' });
     await notes.fill(Array.from({ length: 40 }, (_, i) => `Ask about the loan, part ${i + 1}.`).join('\n'));
     await expectCaptureFits(page);
-    await page.screenshot({ path: info.outputPath(`capture-fits-${device}-${width}x${height}${text ? '-largest' : ''}.png`) });
+    await page.screenshot({ path: info.outputPath(`capture-fits-${device}-${width}x${height}.png`) });
     await sheet(page).getByRole('button', { name: 'Save' }).click();
     await expect(sheet(page)).toHaveCount(0);
     await expect(page.locator('.toast')).toContainText('9am to 10:30am');

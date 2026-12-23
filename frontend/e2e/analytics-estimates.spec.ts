@@ -42,7 +42,7 @@ async function openAnalytics(page: Page, phone: boolean) {
     await nav.getByRole('button', { name: 'Analytics' }).click();
   }
   await expect(pane(page, 'Analytics').getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible();
-  await pane(page, 'Analytics').getByRole('button', { name: 'This stretch' }).click();
+  await pane(page, 'Analytics').getByRole('radio', { name: 'This stretch' }).click();
   return errors;
 }
 

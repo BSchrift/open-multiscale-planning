@@ -1,0 +1,18 @@
+/* A page's name and the day or week it shows (PageTop.tsx). The arrows' boxes reach past their icons, so the first one is
+   drawn back to the name's edge. */
+[data-layout] .pagetop { display: flex; flex-direction: column; gap: var(--space-1); }
+/* The tag filter goes to the row's end, its picker opening back over the page rather than past the window. */
+[data-layout] .pagetop .tagslot { justify-content: flex-end; }
+[data-layout] .pagetop .tagfilterbtn:not(.pills) { padding-inline-end: 0; }
+[data-layout='desktop'] .pagetop .tagpicker { left: auto; right: 0; }
+:root[data-text='large'] [data-layout] .pagetop .tagslot { justify-content: flex-start; }
+[data-layout] .pagemeta { display: flex; align-items: center; min-height: var(--tap); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+[data-layout] .pagemeta .wkarrows { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); margin-left: calc(-1 * var(--space-3)); }
+/* The longest range or date keeps the arrow after it still as the weeks go by. */
+[data-layout] .pagewhen { text-align: center; font-variant-numeric: tabular-nums; }
+[data-layout] .pagemeta .wkarrows > .pagewhen { min-width: 8.5em; }
+[data-layout] .pagemeta .wkarrows > .btn:not(.btn-icon) { margin-left: var(--space-2); }
+/* At the large text sizes the arrows share a line, and the date and the way back go under them, each whole. */
+:root[data-text='large'] [data-layout] .pagemeta .wkarrows { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; }
+:root[data-text='large'] [data-layout] .pagemeta .wkarrows > .pagewhen { grid-row: 2; grid-column: 1 / -1; min-width: 0; margin-left: var(--space-3); text-align: start; }
+:root[data-text='large'] [data-layout] .pagemeta .wkarrows > .btn:not(.btn-icon) { grid-row: 3; grid-column: 1 / -1; margin-top: var(--space-2); margin-left: var(--space-3); }

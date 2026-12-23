@@ -9,21 +9,45 @@ import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, slideTo, raised
 
 afterEach(cleanup);
 
-describe('the Done today line', () => {
-  it('ends Today, says nothing is finished until something is, and opens Done on today', { timeout: 15000 }, async () => {
+describe("today's Done line", () => {
+  it('is there once something is done, says it with the time worked, and opens Done on today', { timeout: 15000 }, async () => {
     const t = await open(async (w) => {
       await task(w, 't1', 'Write the report');
       await block(w, 'b1', 't1', '13:00', '15:00');
+      await task(w, 't2', 'Read the draft');
+      await block(w, 'b2', 't2', '16:00', '17:00');
     });
     // The first render in a run also loads the modules, so it gets longer.
-    const empty = await screen.findByRole('button', { name: 'Done: nothing done yet today' }, { timeout: 5000 });
-    expect(empty).toHaveTextContent(/^Nothing done yet today$/);
-    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Mark done now' }));
-    const line = await screen.findByRole('button', { name: 'Done today: 1 done, 1h worked' });
-    expect(line).toHaveTextContent(/^Done today · 1 · 1h$/);
+    const markDone = await screen.findByRole('button', { name: 'Mark done now' }, { timeout: 5000 });
+    expect(document.querySelector('.doneline')).toBeNull();
+    await userEvent.click(markDone);
+    const line = await screen.findByRole('button', { name: '1 done, 1 hour worked today' });
+    expect(line).toHaveTextContent(/^1 done · 1h worked$/);
+    // The day isn't over, so it ends the page.
+    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(line);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: DAY } });
+  });
+
+  it('counts only finishes as done: a block answered Done that finishes nothing adds its time', async () => {
+    await open(async (w) => {
+      await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
+      await w.create('time_block', { practice_id: 'pr', start: at('09:00'), end: at('09:30'), tz: ZONE }, 'piano');
+      await w.create('block_outcome', { result: 'done', logged_min: 30, answered_at: NOW }, outcomeId('piano'));
+    });
+    expect(await screen.findByRole('button', { name: '30 minutes worked today' })).toHaveTextContent(/^30m worked$/);
+  });
+
+  it("takes the Now card's place once nothing's left on the day", async () => {
+    await open(async (w) => {
+      await task(w, 't1', 'Write the report');
+      await block(w, 'b1', 't1', '13:00', '15:00');
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark done now' }));
+    const line = await screen.findByRole('button', { name: '1 done, 1 hour worked today' });
+    expect(screen.queryByRole('region', { name: 'Current block' })).toBeNull();
+    expect(screen.queryByText(/Nothing else planned/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });
 
@@ -95,9 +119,10 @@ describe('the Now card', () => {
     expect(back?.started_at ?? null).toBeNull();
   });
 
-  it('says when nothing else is planned', async () => {
+  it('is left out with nothing planned', async () => {
     await open(async () => undefined);
-    expect(await screen.findByText('Nothing else planned today.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Current block' })).toBeNull();
   });
 
   describe('the time-spent ring', () => {

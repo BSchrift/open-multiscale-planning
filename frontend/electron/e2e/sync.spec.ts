@@ -358,7 +358,7 @@ test("a reminder for a block near now is scheduled, and its Not done writes what
   await go(a.page, 'Today', /./);
   const prompt = question(a.page, 'Block ended');
   await expect(prompt.getByText(`Sweep the porch ${run}`)).toBeVisible();
-  await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
+  await prompt.getByRole('button', { name: /^Not done: / }).click();
   await expect.poll(() => record(a, outcomeId(ended.block))).toMatchObject({ result: 'not' });
 
   // Mark done is second, off the button beside Close. Not done is its fourth button.

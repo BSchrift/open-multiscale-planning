@@ -223,6 +223,11 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
 }
 
+/* A raised block that asks how it went holds the view's one fill, so the + goes meanwhile. */
+[data-layout='phone']:has(.pane[aria-hidden='false'] .rcans) .fab {
+  display: none;
+}
+
 /* The docked tray clears the tab bar and the home indicator, centred on the + button beside it. */
 [data-layout='phone'] .tray {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);

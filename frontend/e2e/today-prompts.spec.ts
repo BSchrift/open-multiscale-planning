@@ -232,7 +232,7 @@ test("on desktop, the Needs you strip asks at the top of Today, Week and Done, w
   await expect(strip).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await nav.getByRole('button', { name: 'Done', exact: true }).click();
-  await strip.getByRole('button', { name: 'Done: Write the report' }).click();
+  await strip.getByRole('button', { name: 'Done: Write the report', exact: true }).click();
   await expect(strip).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -318,7 +318,7 @@ test('a finished block put off with Answer later waits under Review, and Not don
 
   // Put off, it keeps a way back, in the Needs you strip at the top of Today.
   const strip = page.getByRole('region', { name: /^Needs you/ });
-  await expect(strip.getByText('Check in on 1 missed block')).toBeVisible();
+  await expect(strip.getByText('1 block to answer')).toBeVisible();
   await strip.getByRole('button', { name: 'Answer' }).click();
   await prompt.getByRole('button', { name: 'Not done: Write the report' }).click();
   await expect(prompt).toHaveCount(0);

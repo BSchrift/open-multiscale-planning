@@ -1257,7 +1257,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       ];
   return (
     // A press on the veil around the card closes Process, as Exit does.
-    <div className="pxwrap" onMouseDown={(event) => event.target === event.currentTarget && close()}>
+    <div className="pxwrap" onMouseDown={(event) => event.target === event.currentTarget && !aimedAtLastCard(event) && close()}>
       <div
         ref={ref}
         className="pxcard"
@@ -1341,6 +1341,13 @@ function WalkEnd(props: { text: string; onKeepGoing: (() => void) | undefined })
     </div>
   );
 }
+
+/**
+ * Whether a press was aimed at the card that has just gone. The next one can be shorter, which leaves the veil under a
+ * pointer still clicking where Mark done was. It's a later press of a run, as the system counts a double click, or one
+ * made while the last card is still on its way off.
+ */
+const aimedAtLastCard = (event: { detail: number }) => event.detail > 1 || !!document.querySelector('.pxghost');
 
 /** Below a button, where its menu hangs. */
 const below = (el: HTMLElement) => {

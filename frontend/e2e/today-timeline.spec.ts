@@ -250,11 +250,11 @@ test('the block under way keeps its start and changes only its end, from its edg
     const box = (await grip.boundingBox())!;
     await touchDrag(page, grip, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 36 });
   } else {
-    // Pressed in the middle, it doesn't move.
+    // Pressed in the middle, it doesn't move. Let go past its end, so it's no click either.
     const mid = (await b.boundingBox())!;
     await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height / 2);
     await page.mouse.down();
-    await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height / 2 + 30, { steps: 4 });
+    await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height + 8, { steps: 4 });
     await page.mouse.up();
     await expect(page.getByText(/^Moved Paint the fence/)).toHaveCount(0);
     const edge = (await b.locator('.evh').boundingBox())!;

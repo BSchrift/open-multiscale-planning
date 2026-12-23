@@ -257,7 +257,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await heading('Wednesday');
     // Its row says what it counts.
     const row = await screen.findByRole('button', { name: 'To schedule, 4 this week' });
-    expect(row).toHaveTextContent(/^To schedule4 this week$/);
+    expect(row).toHaveTextContent(/^To schedule 4 this week$/);
     await userEvent.click(row);
     const sheet = await dialog('To schedule');
     expect(within(sheet).getByText('4 · 3h')).toBeVisible();

@@ -548,7 +548,7 @@ function TodayFoot(props: {
           onClick={() => props.onWaiting(!!(waiting || answer))}
         >
           <span>
-            <span className="strong">{label}</span>
+            <span className="strong">{label}</span>{' '}
             {waiting > 0 && (
               <span className="sfcounts">
                 {parts.map((part, i) => (

@@ -150,7 +150,8 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   // On phone, To schedule is in the sheet behind the count in Today's strip footer.
   const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
   const card = (info.project.name === 'phone' ? lane.getByRole('region', { name: 'Waiting for today' }) : lane).getByRole('button', { name: 'Morning run' });
-  await expect(rowOf(card).getByText('30m · usually 7am')).toBeVisible();
+  // Its row stands for Thursday's session too, whose 7am the Dentist has.
+  await expect(rowOf(card).getByText(/^2 sessions left · 30m each/).first()).toContainText('Thu · 7am is taken');
   await card.click();
   // Its set time first, in its popup's To schedule section: today's, so its start alone.
   const times = page.getByRole('dialog', { name: 'Morning run' }).getByRole('group', { name: 'Suggested times for Morning run' });

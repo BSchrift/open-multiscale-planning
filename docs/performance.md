@@ -234,7 +234,8 @@ the newest commit waiting runs after it. Each run's comparison is in its summary
 
 **Each night main moved** (`.github/workflows/perf-nightly.yml`, at 04:30 UTC, away from midnight UTC when the iPhone
 tests' seed waits for its blocks to fit in a day): every scenario on Linux, each job a platform and a scenario, each
-timed beside the same commit built again (an A/A run), with the OS file cache emptied before each cold start:
+timed in turn with the last night's commit on the same machine, and with itself a second time (an A/A run), each build
+going first, second and last as often, with the OS file cache emptied before each cold start:
 
 - the browser and the Mac app on a year (500 samples, 30 cold and warm starts, 10 on the phone), a new account and five
   years; the browser offline once loaded (`+offline`), which should stay within 10% of online; and the phone with its
@@ -253,8 +254,28 @@ What the A/A run calls slower or faster is a false alarm, and each night's go to
 16 nights from 18 November to 13 December 2026, 2 of 2,119 comparisons were false alarms, both in November and both in
 scenarios the PR check doesn't run: `capture.key` offline on the phone and `nav.analytics` on the 6× phone. None of the
 seven KPIs the PR check compares had one on its platforms, and on the PR check itself, the 38 PRs that changed nothing
-in `frontend/` or `config/`, so timed the same app twice, found nothing slower. A KPI more than 10% and its floor over
-main's baseline fails the run, which GitHub emails.
+in `frontend/` or `config/`, so timed the same app twice, found nothing slower.
+
+**A slowdown fails the nightly**, which GitHub emails, once the night is on `perf-data`. Each row is held against the
+commit of the last night that timed it, so a slowdown turns one night red, and the next compares with the slower app. A
+KPI is slower when its samples differ (Mann-Whitney, p < 0.01) and its median or its p95 is more than 10% and its floor
+over the last night's, by both of tonight's timings and again in a second round of fresh samples. One that comes in
+smaller steps than that, night after night, stays quiet: main's runs on the dashboard show it.
+
+It counts the median, which the PR check doesn't, because it moves less by chance: of 6,547 times one machine timed the
+same app twice, 19 nights' A/A runs and 58 merges to main that didn't change the app, one round called the median
+different 4 times and p95 24. And p95 can hide a slowdown: #738 made Capture open about 40% slower on the phone, in both
+rounds of its own check, whose second put p95 0.2 ms under the floor.
+
+Nights aren't compared by the numbers they recorded, because each gets another machine. The Mac app's median warm start on
+a new account ran from 482 to 854 ms over the 14 nights from 3 to 22 December 2026, with nothing slower in it by any of
+main's runs, which time each commit beside the last. Main's baseline, which the nightly used to read, also leaves the file
+cache full before a cold start, and it listed 6 to 23 KPIs as slower on each of the last 12 nights.
+
+Sync between two browsers is timed on tonight's build alone, so it is held against its last 10 nights: slower when a
+median, of 10 samples or more, or a p95, of 20 or more, is more than half again the slowest of them, and its floor
+over it, once there are 5 nights. That only sees a large slowdown. The flaky network is left out, since when its outages
+land decides its timings. Memory and battery, one number a night each, aren't compared.
 
 **The iPhone** (`.github/workflows/perf-ios.yml`, `scripts/test-perf-ios.sh`): nightly at 05:00 UTC when `frontend/`
 changed since the last run, and on a PR when someone adds the `perf-ios` label, never on every PR. `PerfUITests`
@@ -284,7 +305,7 @@ Neither stops the suites. Together they add about five minutes to the nightly.
 
 **Results** go to the `perf-data` branch, which only the scheduled and main performance workflows write (`scripts/perf-data.sh`):
 one file per run under `runs/<day>/`, with each KPI's sample count, p50, p95 and p99, the commit and the runner, and
-`baseline.json`, each KPI's median over main's last 10 runs, which trends and the nightly comparisons read. The
+`baseline.json`, each KPI's median over main's last 10 runs, which trends read. The
 targets stay here, in `config/perf.ts` and this file.
 
 **Accepting a slowdown on purpose:** the `perf-accepted` label, which only maintainers can add, and a "Performance"

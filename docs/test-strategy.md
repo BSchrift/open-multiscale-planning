@@ -105,7 +105,7 @@ flowchart LR
   subgraph NIGHT["Nightly and weekly"]
     direction TB
     n1["fuzz-nightly: each Go target 1 min,<br/>each property 50 times over, new seed"]
-    n2["perf-nightly: every scenario with A/A runs,<br/>sync through Toxiproxy, battery"]
+    n2["perf-nightly: every scenario beside the last night's<br/>commit, with A/A runs, sync through Toxiproxy, battery"]
     n3["perf-ios, ios-staging: the iPhone"]
     n4["staging: full deployed suite,<br/>history-scale, retention"]
     n5["perf-mac: the Mac app on macOS, weekly"]
@@ -122,7 +122,7 @@ flowchart LR
 | Release pipeline, staging | Before publishing, this commit's web app suite against the web app staging still serves. Then the web app, feeds, sync, cross-version, integration and smoke suites, and the web app suite as the five-year history user, which stops a release when it fails | `scripts/pipeline.sh release-staging` |
 | Release pipeline, prod | After the canary, the web app, integration and smoke suites against the release before, then publishing, then the suites again against the new release | `scripts/pipeline.sh test-prod`, `release-prod` |
 | 03:00 UTC (7 pm Pacific) | Every Go fuzz target for a minute, and every TypeScript property 50 times over from a new seed; report-only | `fuzz-nightly.yml` |
-| 04:30 UTC (8:30 pm Pacific), when main moved | Every KPI scenario beside the same commit built again (A/A), sync through Toxiproxy on good, slow and flaky networks, battery's busy minute, and the Mac app's idle soak on a macOS runner | `perf-nightly.yml` |
+| 04:30 UTC (8:30 pm Pacific), when main moved | Every KPI scenario beside the last night's commit and beside itself (A/A), sync through Toxiproxy on good, slow and flaky networks, battery's busy minute, and the Mac app's idle soak on a macOS runner | `perf-nightly.yml` |
 | 05:00 UTC (9 pm Pacific), when `frontend/` changed | The iPhone's KPIs on the Simulator, and on a PR labelled `perf-ios` | `perf-ios.yml` |
 | 06:41 UTC (10:41 pm Pacific) | The iPhone's signed-in tests against staging | `ios-staging.yml` |
 | Nightly on staging, when main moved | CI's KPIs published to the dashboard, the API's request mix, sync timed against staging, each surface switched back and forward, then every deployed suite but the iPhone's with the history-scale test reporting; an hour later, the 35-minute retention suite | `scripts/pipeline.sh nightly`, `nightly-retention` |
@@ -315,7 +315,7 @@ flowchart LR
   marks["36 KPIs, config/perf.ts<br/>marks in src/core/perf.ts"] --> runner["The performance runner,<br/>frontend/e2e/perf"]
   runner --> prc["Each PR: the merge beside its base,<br/>desktop and the 4x slower phone,<br/>100 samples, one comment"]
   runner --> mainc["Each push to main: nine jobs,<br/>beside the previous main commit,<br/>with the Mac app under xvfb"]
-  runner --> nightc["Each night main moved: A/A runs,<br/>sync through Toxiproxy, offline,<br/>6x slower CPU, battery"]
+  runner --> nightc["Each night main moved: beside the last night's<br/>commit, A/A runs, sync through Toxiproxy, offline,<br/>6x slower CPU, battery"]
   ios["PerfUITests on the<br/>iPhone Simulator, nightly"] --> data
   mac["The Mac app on macOS,<br/>weekly"] --> data
   mainc --> data["perf-data branch:<br/>runs and baseline.json"]
@@ -335,7 +335,8 @@ flowchart LR
 | Today, Week and Done drawn, p95 on a year of data | Web desktop and Mac, web phone, iPhone | 120 ms, 250 ms, 200 ms | KPI, report-only |
 | Open capture, p95 | Web desktop and Mac, web phone, iPhone | 33 ms, 66 ms, 100 ms | KPI, report-only |
 
-A KPI that runs more than 10% and its floor slower than main's baseline fails the nightly run, which GitHub emails. The
+A KPI that runs more than 10% and its floor slower than the last night's commit on the same machine fails the nightly
+run, which GitHub emails. The
 targets were set as starting points on 14 November 2026; letting the reliable ones block a merge waits on two weeks of
 nightly A/A data and the owner's go-ahead for each.
 

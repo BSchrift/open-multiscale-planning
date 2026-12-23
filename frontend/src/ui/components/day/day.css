@@ -136,6 +136,119 @@
   margin-left: 0;
 }
 
+/* A control at the row's end, in a column of its own, so the meta before it lines up from row to row. */
+.dlend {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  min-width: calc(2 * var(--tap));
+}
+
+/* At the accessibility text sizes it goes under the meta, the kind's edge running down past it. */
+.dlbig .dlrow:has(> .dlend) {
+  position: relative;
+  flex-wrap: wrap;
+  padding-left: calc(var(--edge) + var(--space-1));
+}
+
+.dlbig .dlrow:has(> .dlend)::before {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+
+.dlbig .dlrow:has(> .dlend) .dlrt {
+  flex-basis: calc(100% - var(--tap) - var(--space-1));
+}
+
+.dlbig .dlend {
+  justify-content: flex-start;
+  margin-left: calc(var(--tap) + var(--space-1));
+}
+
+/* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */
+.giveday > .qpop {
+  left: auto;
+  right: 0;
+}
+
+/* A week as a one-row calendar (WeekCalendar): each day's letter over its date in a circle, today ringed, the chosen day
+   filled. Seven to a row while they fit; at the larger text sizes four and three, each circle no wider than its column. */
+.daycalbox {
+  container-type: inline-size;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.daycal {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.daycal > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--tap-compact);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+[data-layout='phone'] .daycal > button {
+  min-height: var(--tap);
+}
+
+.daycalwd {
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.daycalnum {
+  display: grid;
+  place-items: center;
+  width: min(2.25em, 100%);
+  aspect-ratio: 1;
+  border-radius: var(--radius-circle);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout='desktop'] .daycal > [aria-checked='false']:not(:disabled):hover .daycalnum {
+  background: var(--wash);
+}
+
+.daycal > [aria-current='date'] .daycalnum {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+
+.daycal > [aria-checked='true'] .daycalnum {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--fw-strong);
+}
+
+.daycal > :disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@container (max-width: 16em) {
+  .daycal {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* Week's band (DayChip): one line in the lane above a day, across a run's days. Plain like the rows, its circle and edge
    at the band's size; gone by, a dashed outline as a missed block has. */
 .dlchip {

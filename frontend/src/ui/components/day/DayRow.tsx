@@ -2,7 +2,7 @@
 // line. No tint, since a tint is for what holds time. The phone's list and the desktop column draw it, and Week's band
 // draws it as a chip.
 
-import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { rowWords } from '../../../core/dayWords';
 import type { TaskKind } from '../../../core/types';
@@ -19,6 +19,8 @@ const KIND: Partial<Record<TaskKind, { cls: string; name: string }>> = {
 
 /** What a row does besides its tick (useRowActions): a press that drags it onto the day, and its menu on desktop. */
 export interface RowActions {
+  /** A control at the row's end, such as its day (GiveDay). */
+  end?: ((row: DayListRow) => ReactNode) | undefined;
   press?(e: ReactPointerEvent<HTMLElement>, row: DayListRow): void;
   menu?(e: MouseEvent<HTMLElement>, row: DayListRow): void;
   menuKey?(e: KeyboardEvent<HTMLElement>, row: DayListRow): void;
@@ -75,6 +77,12 @@ export function DayRow(props: {
           )
         )}
       </span>
+      {/* It stays while a ticked row fades, out of use, so nothing in the row moves. */}
+      {props.actions?.end && (
+        <div className="dlend" inert={done}>
+          {props.actions.end(row)}
+        </div>
+      )}
     </li>
   );
 }

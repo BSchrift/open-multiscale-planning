@@ -89,17 +89,18 @@ export function useWeekActions() {
     unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, { name: 'Remove from calendar', subject: block(id) }, { focusUndo: true }),
     /**
      * A task given a day with no time, dropped on that day's band: a card from To schedule, or a block, which comes off
-     * the calendar. A deadline or a time range keeps to the new day.
+     * the calendar. A deadline or a time range keeps to the new day. Also a row's own day control (GiveDay), where null
+     * takes its day off, and its deadline or time range with it.
      */
-    giveDay: (task: Task, date: LocalDate, blockId?: string) =>
+    giveDay: (task: Task, date: LocalDate | null, blockId?: string) =>
       withUndo(
         async (w) => {
           const removed = blockId ? (await removeBlock(w, blockId)).writes : [];
           const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
           return { writes: [...removed, { type: 'task', id: task.id, fields: await w.set('task', task.id, fields) }] };
         },
-        `Moved ${task.title} to ${formatWeekdayLong(date)}, no set time`,
-        { name: 'Move', subject: { type: 'task', id: task.id } },
+        date ? `Moved ${task.title} to ${formatWeekdayLong(date)}, no set time` : `Removed ${task.title} from ${formatWeekdayLong(task.schedule?.type === 'once' ? task.schedule.from! : task.next_due!)}`,
+        { name: date ? 'Move' : 'Remove from day', subject: { type: 'task', id: task.id } },
         { focusUndo: !!blockId },
       ),
     /** A pick comes out of the week; a practice is skipped this week. */

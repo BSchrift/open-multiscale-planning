@@ -354,7 +354,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
 }
 
 /**
- * A row's answers : compact buttons, each its icon and its word, on a line under the row's name, named word
+ * A row's answers: compact buttons, each its icon and its word, on a line under the row's name, named word
  * first with the block ('Done: Write the report'). The top row's Done is the sheet's one filled button.
  */
 export function AnswerButtons(props: { block: BlockRow; filled: boolean; pending: boolean; onAnswer(choice: Choice): void }) {

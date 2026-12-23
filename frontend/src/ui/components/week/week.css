@@ -405,12 +405,15 @@
 [data-layout] .tsrow.k-practice, [data-layout] .tssec.k-practice { border-left: var(--edge) double var(--practice); }
 [data-layout] .tsrow.k-maint, [data-layout] .tssec.k-maint { border-left: var(--edge) dotted var(--oneoff); }
 [data-layout] .tsrow.lifted { opacity: .4; }
-[data-layout] .tsrow .itemrow { padding-inline: var(--space-3); }
+[data-layout] .tsrow .itemrow { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-3); }
+[data-layout] .tsrow .itemmain { grid-column: 1; }
+[data-layout='phone'] .card.tslist { overflow: hidden; }
 /* Desktop Today's card, which shows where a row can go, a wash and an outline, only while one is dragged. */
 [data-layout] .tosched.tscard { padding: var(--space-4); }
 [data-layout] .tosched.tscard.drop { outline-color: var(--focus); background: var(--wash); }
 [data-layout] .tscard .tstitle { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); min-width: 0; }
 [data-layout] .tscard .tsmeta { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ink-3); font-size: var(--fs-meta); }
+[data-layout] .tscard .tsmeta .btn { padding-inline: var(--space-1); }
 [data-layout] .tscard > .btn { align-self: flex-start; }
 /* The popup's To schedule section, first in it, on its kind's edge. */
 [data-layout] .tssec { display: grid; gap: var(--space-2); padding-left: var(--space-3); }

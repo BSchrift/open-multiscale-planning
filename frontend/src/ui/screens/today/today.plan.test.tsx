@@ -143,7 +143,9 @@ describe('work that needs a new time waits in To schedule', () => {
   it("its name opens the task's popup", async () => {
     await open(missed(at('09:00')));
     await userEvent.click(await card());
-    await taskPopup('Rake the leaves');
+    // Its To schedule section has its times, so its actions leave Schedule… out.
+    const actions = within(await taskPopup('Rake the leaves')).getByRole('region', { name: 'Actions' });
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start now', 'Mark done', 'Later']);
   });
 
   it('opened, it offers open times, and placing one takes the card away until Undo', async () => {

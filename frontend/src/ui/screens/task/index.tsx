@@ -344,7 +344,7 @@ function TaskPopup(props: {
       save={{ ref: saveRef, submit: save }}
     >
       {props.first}
-      {props.block || <TaskActions task={task} />}
+      {props.block || <TaskActions task={task} offered={!!props.first} />}
       {attachedFirst && attachments}
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       <SearchSelect

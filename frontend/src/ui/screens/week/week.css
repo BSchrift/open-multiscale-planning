@@ -1,6 +1,7 @@
 /* Week, on top of the shared week classes. */
 [data-layout] .wkhead { gap: var(--space-3); }
-[data-layout] .wkpanel { margin-bottom: var(--space-4); }
+/* What's being placed stays in view over the week, however far down its block waits. */
+[data-layout] .wkpanel { position: sticky; top: var(--space-2); z-index: var(--z-sticky); margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
 [data-layout='desktop'] .week .panel { border-radius: var(--radius-card); }

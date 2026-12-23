@@ -18,6 +18,8 @@ import { useRowActions } from './useRowActions';
 
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
+/** The most the page leaves between the strip and the list, in points: past it, the list is stuck and the day scrolls. */
+const ROW_GAP = 24;
 
 export function DayListBand(props: {
   rows: DayListRow[];
@@ -78,7 +80,8 @@ export function DayListBand(props: {
       const el = band.current;
       if (!el) return;
       const above = el.previousElementSibling?.getBoundingClientRect().bottom ?? el.parentElement!.getBoundingClientRect().top;
-      const stuck = el.classList.contains('pinned') && el.getBoundingClientRect().top > above + 1;
+      // More than the gap it sits at under what's above it.
+      const stuck = el.classList.contains('pinned') && el.getBoundingClientRect().top > above + ROW_GAP;
       // Never over what has focus, which would go with its row (WCAG 2.4.11).
       if (!stuck || landed()) setScrolled(false);
       else if (!el.contains(document.activeElement)) setScrolled(true);

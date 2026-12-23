@@ -568,6 +568,7 @@ test('with no calendar connected, one row to connect it stays under the strip wh
   expect(await row.evaluate((e) => [...e.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth))).toBe(true);
   await page.screenshot({ path: info.outputPath('connect-row-largest.png') });
   await textSize(page, 17);
+  await todayTab(page).tap();
   await underRow();
 
   await skip.tap();

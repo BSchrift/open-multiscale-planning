@@ -51,7 +51,11 @@ describe('InfoTip', () => {
     under.mockClear();
     await userEvent.click(tip()!);
     expect(tip()).toBeVisible();
-    await userEvent.click(document.querySelector('.infocatch')!);
+    // Pressed, it's still there for the click, which otherwise would land on what's under it.
+    const outside = document.querySelector('.infocatch')!;
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: outside });
+    expect(tip()).toHaveFocus();
+    await userEvent.click(outside);
     expect(tip()).toBeNull();
     expect(button()).toHaveFocus();
     expect(under).not.toHaveBeenCalled();
@@ -127,12 +131,15 @@ describe('InfoTip', () => {
   it('is drawn inside the dialog its button is in, where a screen reader can reach it', async () => {
     render(
       <div data-layout="phone">
-        <div role="dialog" aria-modal="true" aria-label="Project settings">
+        <div role="dialog" aria-modal="true" aria-label="Project settings" tabIndex={-1}>
           <InfoTip label={name}>Its tasks stay out of planning.</InfoTip>
         </div>
       </div>,
     );
     await userEvent.click(button());
     expect(screen.getByRole('dialog', { name: 'Project settings' })).toContainElement(tip());
+    await userEvent.click(document.querySelector('.infocatch')!);
+    expect(tip()).toBeNull();
+    expect(button()).toHaveFocus();
   });
 });

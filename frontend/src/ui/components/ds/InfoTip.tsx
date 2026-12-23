@@ -129,7 +129,8 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
   return (
     // React sends what's pressed here to what the button is in too, such as the missed blocks sheet's swipe, so it stops.
     <div className="infolayer" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
-      <div className="infocatch" aria-hidden="true" onClick={() => onClose(true)} />
+      {/* Its press leaves focus in the popover till the click, so the popover, and this over the page, stay for it. */}
+      <div className="infocatch" aria-hidden="true" onMouseDown={(event) => event.preventDefault()} onClick={() => onClose(true)} />
       <div ref={ref} id={props.id} className="infotip" role="dialog" aria-modal="true" aria-label={props.label} aria-describedby={textId} tabIndex={-1}>
         <div id={textId}>{props.children}</div>
         <button type="button" className="sr" tabIndex={-1} onClick={() => onClose(true)}>

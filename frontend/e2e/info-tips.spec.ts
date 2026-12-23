@@ -75,12 +75,12 @@ const TIPS: Record<string, { on?: 'desktop'; words: RegExp; show(page: Page, pho
 const places = (scope: Locator) =>
   scope.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => !e.closest('.infolayer')).map((e) => Object.values(e.getBoundingClientRect().toJSON() as Record<string, number>).map(Math.round).join()));
 
-/** Checks the popover is inside the window, 16px in, by its button and drawn over everything. */
+/** Checks the popover is inside the window, 16px in but for a pixel's rounding, and drawn over everything. */
 async function expectInWindow(page: Page, tip: Locator) {
   await tip.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   const box = (await tip.boundingBox())!;
   const { width, height } = page.viewportSize()!;
-  expect(Math.min(box.x, box.y, width - box.x - box.width, height - box.y - box.height), 'the room it keeps from the edges').toBeGreaterThanOrEqual(16);
+  expect(Math.min(box.x, box.y, width - box.x - box.width, height - box.y - box.height), 'the room it keeps from the edges').toBeGreaterThan(15);
   await expectOnTop(tip);
 }
 

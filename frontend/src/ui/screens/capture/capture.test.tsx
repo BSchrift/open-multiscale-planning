@@ -36,7 +36,23 @@ const open = (layout: Layout = 'desktop') => {
 const field = () => screen.getByRole('combobox', { name: /Capture to/ });
 const tasks = async (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'task');
 
+// What Capture's search was put together from, each time it was.
+const searched = vi.hoisted(() => [] as number[]);
+vi.mock('./existing', async (actual) => {
+  const real = await actual<typeof import('./existing')>();
+  return { ...real, openFindable: (...args: Parameters<typeof real.openFindable>) => (searched.push(args.flat().length), real.openFindable(...args)) };
+});
+
 describe('Capture on desktop', () => {
+  // Each of its four reads used to draw Capture again as it came in, while the first letters were being typed.
+  it('puts its search together once, when all it searches is read', async () => {
+    searched.length = 0;
+    await open();
+    await userEvent.type(field(), 'P');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(searched).toEqual([0, 2]);
+  });
+
   it('opens on the name with Time under it, and the other details folded away', async () => {
     await open();
     expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();

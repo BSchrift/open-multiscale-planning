@@ -7,7 +7,6 @@
 :where([data-layout='phone']) .flowpane.big .pflow .scroll{flex:none;overflow:visible}
 :where([data-layout='phone']) .flowpane.big .planning .weektop{position:static}
 :where([data-layout='phone']) .wkarrows{gap:0}
-:where([data-layout='phone']) .wkarrows .icon{min-width:44px;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-body);color:var(--ink-2)}
 :where([data-layout='phone']) .planning .capnum{font-size:var(--fs-body);font-weight:var(--fw-strong)}
 /* Each step's groups are cards on the ground; its heading, the steps and Continue stay on the ground. A first row's line would double the card's edge. */
 :where([data-layout]) .planning h3{color:var(--ink-2)}
@@ -16,7 +15,7 @@
 /* Does it fit: beside the week and kept in view on desktop, in the top bar on phone. */
 :where([data-layout='desktop']) .planning .planpin{position:sticky;top:-24px;z-index:calc(var(--z-raised) + 5);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-6);margin:calc(-1 * var(--space-4)) 0;padding:var(--space-2) 0;background:var(--ground)}
 :where([data-layout]) .planning :is(.fitbar,.fitline){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--fs-label)}
-:where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--project-ink);animation:fitin var(--dur-medium) var(--ease)}
+:where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--ink);animation:fitin var(--dur-medium) var(--ease)}
 :where([data-layout]) .planning :is(.fitbar,.fitline) .over{font-weight:var(--fw-strong);color:var(--danger)}
 @keyframes fitin{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){:where([data-layout]) .planning .fdelta{animation:none}}
@@ -25,7 +24,7 @@
 :where([data-layout='phone']) .planning .flowtop{flex-wrap:wrap;gap:0;padding-bottom:0}
 :where([data-layout='phone']) .planning .flowtop>*{flex:1 0 100%}
 :where([data-layout='phone']) .planning .flowhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--space-2)}
-:where([data-layout='phone']) .planning .flowhead .btn.plain{padding:var(--space-2) 0;font-size:var(--fs-label);font-weight:var(--fw-regular)}
+:where([data-layout='phone']) .planning .flowhead .btn.plain{padding:var(--space-2) 0;font-size:var(--fs-label)}
 :where([data-layout='phone']) .planning .flowhead .wkarrows{margin-left:auto;margin-right:calc(-1 * var(--space-3))}
 :where([data-layout]) .planning .wkdates{font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout='desktop']) .planning .wkarrows{align-items:center;gap:var(--space-2)}
@@ -69,11 +68,9 @@
 :where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}
 :where([data-layout]) .planning :is(.steptab,.flowstep).none:not(.on){color:var(--ink-3)}
 :where([data-layout]) .planning .stepcount{display:inline-block;min-width:1.6em;margin-left:var(--space-1);padding:0 .4em;border-radius:var(--radius-pill);background:var(--wash);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-regular);font-variant-numeric:tabular-nums;line-height:1.6;text-align:center}
-/* The steps as underline tabs: the current one in ink with an accent line on the header's edge. On phone they share the
-   width equally while their names fit, and scroll sideways once they don't. */
-:where([data-layout]) .planning :is(.steptab,.flowstep){border-radius:0;background:transparent}
-:where([data-layout]) .planning :is(.steptab,.flowstep):hover{background:transparent;color:var(--ink)}
-:where([data-layout]) .planning :is(.steptab,.flowstep).on{background:transparent;color:var(--ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--accent)}
+/* The current step takes the current place's look (docs/design.md#states), and its count then shows on it. On phone they
+   share the width equally while their names fit, and scroll sideways once they don't. */
+:where([data-layout]) .planning :is(.steptab,.flowstep).on .stepcount{background:var(--pressed)}
 :where([data-layout='desktop']) .planning .stepsnav{border-bottom:1px solid var(--hairline)}
 :where([data-layout='desktop']) .planning .steptab{min-height:44px}
 :where([data-layout='phone']) .planning .flowsteps{gap:0}

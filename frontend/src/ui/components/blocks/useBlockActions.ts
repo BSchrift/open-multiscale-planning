@@ -24,13 +24,11 @@ import type { Db } from '../../../core/db';
 import { snoozeUntil } from '../../../core/reminders';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import { snoozeBlock, STILL_GOING_MIN } from '../../app/reminders';
-import { saidOfAnswer } from './MissedSheet';
+import { answeredWords } from './answerWords';
 import { useApp } from '../../app/store';
 import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
 import { useUndoable } from '../useUndoable';
-
-const QUEUED = 'Added to To schedule.';
 
 /** As long as a pause takes to leave a trace, a Resume can be taken back. */
 const TAKE_BACK_MS = 30_000;
@@ -43,15 +41,13 @@ let lastResume: { db: Db; blockId: string; at: number; reverse: PlanChange } | n
 
 /** say: where its messages go instead of the app's toast, as the phone's Schedule step says its own above its dock. */
 export function useBlockActions(say?: Say) {
-  const { clock, db, layout } = useApp();
+  const { clock, db } = useApp();
   const toast = useToastOr(say);
-  // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
-  const where = layout === 'phone' ? 'To schedule' : 'To schedule on Week';
   // Each change comes back with what it wrote, for the undo history.
   const { run, pending, withUndo } = useUndoable(say);
   const of = (block: BlockRow) => ({ type: 'time_block' as const, id: block.id });
-  /** What a start says of the blocks it stopped, at now. */
-  const stoppedAt = (stopped: readonly BlockRow[], now: number) => stopped.map((b) => ` Stopped ${b.title ?? 'a block'} at ${formatTime(now, clock.zone())}.`).join('');
+  /** What a start says of the blocks it stopped: ' and stopped Write the report'. */
+  const stoppedToo = (stopped: readonly BlockRow[]) => (stopped.length ? ` and stopped ${stopped.map((b) => b.title ?? 'a block').join(' and ')}` : '');
   /**
    * Start, or Start early, which moves the block to now. A start stops any other block under way, so it says which, with
    * an Undo that puts both back; `say` says Started, and where an early one now runs, even when it stopped none.
@@ -68,8 +64,8 @@ export function useBlockActions(say?: Say) {
     if (!done || (!say && stopped.length === 0)) return reverse;
     const zone = clock.zone();
     const from = Math.floor(now / 60_000) * 60_000;
-    const runs = early ? ` It now runs ${formatTime(from, zone)} to ${formatTime(from + instantMs(block.end) - instantMs(block.start), zone)}.` : '';
-    toast.show(`Started ${block.title ?? 'the block'}.${runs}${stoppedAt(stopped, now)}`, { step: { name, words: `Started ${block.title ?? 'the block'}.`, subject: of(block), ...done } });
+    const runs = early ? `, now ${formatTime(from, zone)} to ${formatTime(from + instantMs(block.end) - instantMs(block.start), zone)}` : '';
+    toast.show(`Started ${block.title ?? 'the block'}${runs}${runs && stopped.length ? ',' : ''}${stoppedToo(stopped)}.`, { step: { name, words: `Started ${block.title ?? 'the block'}.`, subject: of(block), ...done } });
     return reverse;
   };
   /** ' after 22m': the time spent, pauses left out, on a block started a minute or more ago. */
@@ -81,13 +77,12 @@ export function useBlockActions(say?: Say) {
   return {
     pending,
     /**
-     * The end-of-block answer, with Undo, said in the one form every answer takes (saidOf): 'Answered Write the report:
-     * partly, 45 minutes left in To schedule.'
+     * The end-of-block answer, with Undo, said in the one form every surface says an answer in (answeredWords).
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
-      toast.show(saidOfAnswer(block, answer), { step: { name: 'Answer', subject: of(block), ...done } });
+      toast.show(answeredWords(block, answer), { step: { name: 'Answer', subject: of(block), ...done } });
     },
     /**
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears
@@ -113,18 +108,17 @@ export function useBlockActions(say?: Say) {
       if (!taskId) return;
       const done = await run((w) => (block.task_kind === 'one_off' ? tickOneOff(w, taskId, clock) : closeTask(w, taskId, 'done', clock)));
       if (!done) return;
-      const freed = done.reverse.writes.filter((r) => r.type === 'time_block').length;
-      const later = freed > 2 ? ` and ${freed - 1} later ones` : freed === 2 ? ' and 1 later one' : '';
-      const off = freed ? ` Its ${formatTime(block.start, clock.zone())} block${later} came off the calendar, so that time is free.` : '';
+      const removed = done.reverse.writes.filter((r) => r.type === 'time_block').length;
+      const off = removed > 1 ? ` and removed its ${removed} blocks` : removed ? ` and removed its ${formatTime(block.start, clock.zone())} block` : '';
       // The block it was pressed on goes, so focus would otherwise fall to the page.
-      toast.show(`Marked ${block.title ?? 'it'} done.${off}`, { step: { name: 'Mark done', subject: { type: 'task', id: taskId }, words: `Marked ${block.title ?? 'it'} done.`, ...done }, focusUndo: true });
+      toast.show(`Marked ${block.title ?? 'it'} done${off}.`, { step: { name: 'Mark done', subject: { type: 'task', id: taskId }, words: `Marked ${block.title ?? 'it'} done.`, ...done }, focusUndo: true });
     },
     /** Says the time spent, pauses left out, on a block started a minute or more ago. */
     markDoneNow: (block: BlockRow, next: BlockRow | undefined) =>
       withUndo(
         (w) => markDoneNow(w, block.id, clock),
-        `Marked done${after(block)}. ${next ? `You're free until ${formatTime(next.start, clock.zone())}.` : 'Nothing else planned today.'}`,
-        { name: 'Mark done now', words: `Marked done${after(block)}.`, subject: of(block) },
+        `Marked ${block.title ?? 'the block'} done${after(block)}${next ? `, free until ${formatTime(next.start, clock.zone())}` : ''}.`,
+        { name: 'Mark done now', words: `Marked ${block.title ?? 'the block'} done${after(block)}.`, subject: of(block) },
         // The Mark done now button unmounts with its block, so focus would otherwise fall to the page.
         { focusUndo: true },
       ),
@@ -134,7 +128,7 @@ export function useBlockActions(say?: Say) {
      */
     stopForNow: (block: BlockRow, answer: BlockAnswer) =>
       // Its question closes and the Stop for now button goes with the block, so focus would otherwise fall to the page.
-      withUndo((w) => endNow(w, block.id, answer, clock), `Stopped${after(block)}. ${QUEUED}`, { name: 'Stop for now', words: `Stopped${after(block)}.`, subject: of(block) }, { focusUndo: true }),
+      withUndo((w) => endNow(w, block.id, answer, clock), `Stopped ${block.title ?? 'the block'}${after(block)} and moved it to To schedule.`, { name: 'Stop for now', words: `Stopped ${block.title ?? 'the block'}${after(block)}.`, subject: of(block) }, { focusUndo: true }),
     /**
      * Pause and Resume each say so, with Undo, and each toast takes the place of the other's, so the one showing always
      * matches the ring. Pause's Undo takes the pause away with the end where it was; Resume's puts the pause back, with
@@ -147,7 +141,7 @@ export function useBlockActions(say?: Say) {
       const since = last ? clock.now() - last.at : -1;
       const takeBack = last && last.db === db && last.blockId === block.id && since >= 0 && since < TAKE_BACK_MS ? last.reverse : null;
       const done = await run((w) => (takeBack ? applyPlanChange(w, takeBack) : pauseBlock(w, block.id, clock)));
-      if (done?.reverse.writes.length) toast.show(`Paused ${block.title ?? 'the block'}`, { step: { name: 'Pause', subject: of(block), ...done } });
+      if (done?.reverse.writes.length) toast.show(`Paused ${block.title ?? 'the block'}.`, { step: { name: 'Pause', subject: of(block), ...done } });
     },
     resume: async (block: BlockRow) => {
       let end = block.end;
@@ -162,7 +156,7 @@ export function useBlockActions(say?: Say) {
       }
       const resumed = { db, blockId: block.id, at: clock.now(), reverse: done.reverse };
       lastResume = resumed;
-      toast.show(`Resumed. It now ends at ${formatTime(end, clock.zone())}.`, {
+      toast.show(`Resumed ${block.title ?? 'the block'}, now ending at ${formatTime(end, clock.zone())}.`, {
         step: {
           name: 'Resume',
           subject: of(block),
@@ -182,12 +176,12 @@ export function useBlockActions(say?: Say) {
       withUndo(
         (w) => unscheduleBlock(w, block.id, weekStart(localDate(block.start, clock.zone())), clock),
         block.practice_id
-          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}. It's in To schedule.`
-          : `Removed ${block.title ?? 'it'} from the calendar. It's in ${where}.`,
+          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))}, ${formatTime(block.start, clock.zone())} and moved it to To schedule.`
+          : `Removed ${block.title ?? 'it'} from the calendar and moved it to To schedule.`,
         {
           name: 'Remove from calendar',
           words: block.practice_id
-            ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}.`
+            ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))}, ${formatTime(block.start, clock.zone())}.`
             : `Removed ${block.title ?? 'it'} from the calendar.`,
           subject: of(block),
         },
@@ -203,23 +197,22 @@ export function useBlockActions(say?: Say) {
      * any start it stops the block counting, and says which.
      */
     startTask: async (task: { id: string; title: string }) => {
-      const now = clock.now();
       let stopped: readonly BlockRow[] = [];
       const done = await run(async (w) => {
         const started = await startTaskNow(w, task.id, clock);
         stopped = started.stopped;
         return started;
       });
-      if (done) toast.show(`Started ${task.title}.${stoppedAt(stopped, now)}`, { step: { name: 'Start', words: `Started ${task.title}.`, subject: { type: 'task', id: task.id }, ...done } });
+      if (done) toast.show(`Started ${task.title}${stoppedToo(stopped)}.`, { step: { name: 'Start', words: `Started ${task.title}.`, subject: { type: 'task', id: task.id }, ...done } });
     },
-    swap: (block: BlockRow, next: BlockRow) => withUndo((w) => swapBlocks(w, block.id, next.id), 'Swapped with your next block', { name: 'Swap', subject: of(block) }),
+    swap: (block: BlockRow, next: BlockRow) => withUndo((w) => swapBlocks(w, block.id, next.id), `Swapped ${block.title ?? 'the block'} with ${next.title ?? 'the next block'}.`, { name: 'Swap', subject: of(block) }),
     stillGoing: async (block: BlockRow) => {
       const done = await run((w) => extendBlock(w, block.id, STILL_GOING_MIN));
       if (done) toast.show(`Added ${STILL_GOING_MIN} minutes to ${block.title ?? 'the block'}.`, { step: { name: 'Still going', subject: of(block), ...done } });
     },
     snooze: (block: BlockRow) => {
       snoozeBlock(block.id, snoozeUntil(clock));
-      toast.show("I'll check again in 10 minutes");
+      toast.show(`Snoozed ${block.title ?? 'the block'} for 10 minutes.`);
     },
   };
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';
@@ -48,7 +48,7 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   }
   await page.screenshot({ path: info.outputPath(`still-a-goal-${info.project.name}.png`) });
   await notNow.click();
-  await expect(page.getByText('Learn Spanish: not now.')).toBeVisible();
+  await expect(page.getByText('Moved Learn Spanish to Not now.')).toBeVisible();
   await expect(goal(page, 'Learn Spanish')).toContainText('Not now. Asking again Jan 1.');
   await expect(notNow).toHaveCount(0);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
@@ -114,7 +114,7 @@ test('adding work answers the question: a project under the goal and it stops as
   await form.getByLabel('Name').fill('Finish the beginner course');
   await form.getByLabel('Ends').fill('2027-01-29');
   await form.getByRole('button', { name: 'Add project' }).click();
-  await expect(page.getByText('Project added, Nov 2 to Jan 29.')).toBeVisible();
+  await expect(page.getByText('Added Finish the beginner course, Nov 2 to Jan 29.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yes, not now' })).toHaveCount(0);
   // Closed, it no longer reads as having nothing active: desktop counts what it has, and phone shows only its title.
   await goal(page, 'Learn Spanish').click();

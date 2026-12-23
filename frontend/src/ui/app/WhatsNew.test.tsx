@@ -48,7 +48,7 @@ describe("what's new on the iPhone", () => {
     expect(sheet).toHaveFocus();
     expect(document.querySelector('.mainarea')).toHaveAttribute('inert');
 
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Got it' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(whatsNew()).toBeNull();
     expect(seen()).toBe(String(NEWEST));
     expect(document.querySelector('.mainarea')).not.toHaveAttribute('inert');
@@ -72,7 +72,7 @@ describe("what's new on the iPhone", () => {
     const sheet = await screen.findByRole('dialog', { name: TITLE });
     expect(within(sheet).getAllByRole('listitem').map((li) => li.textContent)).toEqual([late.text]);
 
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Got it' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(JSON.parse(localStorage.getItem(WHATS_NEW_IDS_KEY)!)).toEqual(WHATS_NEW.map((e) => e.id).sort((a, b) => a - b));
   });
 

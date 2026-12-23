@@ -19,7 +19,7 @@ import { useApp, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { BlockName } from './BlockName';
-import { Stepper } from './MissedSheet';
+import { BlockStepper } from './MissedSheet';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -67,12 +67,10 @@ export const busy = () =>
 const BUSY_CHECK_MS = 250;
 
 /**
- * The corner panel on desktop, a sheet on phone, or with `sheet` a sheet on both, with that class. It waits while you're
- * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
- * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
+ * False while you're busy, looking again each time what asks renders and every BUSY_CHECK_MS while it waits; then true
+ * for good.
  */
-export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
-  const { layout } = useApp();
+export function useAskable(): boolean {
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
@@ -89,10 +87,19 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
     }, BUSY_CHECK_MS);
     return () => clearInterval(timer);
   });
-  if (!ready) return null;
-  if (layout === 'phone' || props.sheet) {
+  return ready;
+}
+
+/**
+ * The corner panel on desktop, a sheet on phone. It waits while you're busy. `asked` is for one the person asked for,
+ * which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
+ */
+export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; children: ReactNode }) {
+  const { layout } = useApp();
+  if (!useAskable()) return null;
+  if (layout === 'phone') {
     return (
-      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}>
+      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})}>
         {props.children}
       </Sheet>
     );
@@ -137,13 +144,13 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
     // Asked for: from Partly, Stop for now or a notification. Focus starts on the stepper, named by the question.
     <PromptFrame label="How much is left?" asked onClose={props.onClose}>
       <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" id={id} />
-      {value !== null && <Stepper block={block} value={value} labelledBy={id} focusRef={box} onChange={setLeft} />}
+      {value !== null && <BlockStepper block={block} value={value} labelledBy={id} focusRef={box} onChange={setLeft} />}
       <div className="row">
-        <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
+        <Button variant="primary" type="button" disabled={!value} pending={actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
           Save
         </Button>
         {stop && (
-          <Button type="button" disabled={actions.pending} onClick={() => answer({ result: 'not' })}>
+          <Button type="button" pending={actions.pending} onClick={() => answer({ result: 'not' })}>
             <Icon name="not-done" size={16} />
             Not done
           </Button>
@@ -178,13 +185,13 @@ function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void 
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes === null ? (
         <div className="row">
-          <Button variant="primary" type="button" icon="done" disabled={actions.pending} onClick={() => answer(length)}>
+          <Button variant="primary" type="button" icon="done" pending={actions.pending} onClick={() => answer(length)}>
             Did it
           </Button>
           <Button type="button" icon="partly" onClick={() => setMinutes(Math.min(length, halfOfPractice(block)))}>
             Some
           </Button>
-          <Button type="button" icon="not-done" disabled={actions.pending} onClick={() => answer(0)}>
+          <Button type="button" icon="not-done" pending={actions.pending} onClick={() => answer(0)}>
             Skipped
           </Button>
         </div>
@@ -194,9 +201,9 @@ function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void 
             How much did you do?
           </div>
           {/* Some replaces itself with this, so focus goes to the stepper, named by the question. */}
-          <Stepper block={block} value={minutes} labelledBy={id} focusRef={box} onChange={setMinutes} />
+          <BlockStepper block={block} value={minutes} labelledBy={id} focusRef={box} onChange={setMinutes} />
           <div className="row">
-            <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
+            <Button variant="primary" type="button" pending={actions.pending} onClick={() => answer(minutes)}>
               Save
             </Button>
             <Button type="button" onClick={() => setMinutes(null)}>
@@ -233,7 +240,7 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">
         <div className="row">
-          <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer('done')}>
+          <Button variant="primary" type="button" pending={actions.pending} onClick={() => answer('done')}>
             <Icon name="done" size={16} />
             Done
           </Button>
@@ -241,21 +248,21 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
             <Icon name="partly" size={16} />
             Partly
           </Button>
-          <Button type="button" disabled={actions.pending} onClick={() => answer('not')}>
+          <Button type="button" pending={actions.pending} onClick={() => answer('not')}>
             <Icon name="not-done" size={16} />
             Not done
           </Button>
         </div>
         <div className="row">
           {resumable ? (
-            <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.resume(block).then(props.onClose)}>
+            <Button variant="link" className="small" type="button" pending={actions.pending} onClick={() => void actions.resume(block).then(props.onClose)}>
               Resume, {formatMinutes(Math.round(timeLeftMs(block, now) / 60_000))} left
             </Button>
           ) : (
             // Not for one stopped when another started: it isn't still going.
             !paused &&
             !block.ended_at && (
-              <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.stillGoing(block).then(props.onClose)}>
+              <Button variant="link" className="small" type="button" pending={actions.pending} onClick={() => void actions.stillGoing(block).then(props.onClose)}>
                 Still going, add {formatMinutes(STILL_GOING_MIN)}
               </Button>
             )
@@ -280,7 +287,7 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
       <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
       <div className="stack8">
         <div className="row">
-          <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>
+          <Button variant="primary" type="button" pending={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>
             Yes, started
           </Button>
           <Button
@@ -296,11 +303,11 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
         </div>
         <div className="row">
           {next && (
-            <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.swap(block, next).then(props.onClose)}>
+            <Button variant="link" className="small" type="button" pending={actions.pending} onClick={() => void actions.swap(block, next).then(props.onClose)}>
               Do next block instead
             </Button>
           )}
-          <Button variant="link" className="small" type="button" disabled={actions.pending} onClick={() => void actions.skip(block).then(props.onClose)}>
+          <Button variant="link" className="small" type="button" pending={actions.pending} onClick={() => void actions.skip(block).then(props.onClose)}>
             Skip, choose a new time later
           </Button>
         </div>

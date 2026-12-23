@@ -74,13 +74,13 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // A practice of its own, made from its card: the item becomes it, and leaves the Inbox.
   await expect(card.getByRole('heading', { name: 'Stretch every morning' })).toBeVisible();
-  await fromPlaceList(page, phone, 'New practice');
-  const practice = phone ? page.getByRole('dialog', { name: 'New practice' }) : card.getByRole('form', { name: 'New practice' });
+  await fromPlaceList(page, phone, 'Add practice');
+  const practice = phone ? page.getByRole('dialog', { name: 'Add practice' }) : card.getByRole('form', { name: 'Add practice' });
   await expect(practice.getByRole('textbox', { name: 'Name' })).toHaveValue('Stretch every morning');
   await practice.getByRole('button', { name: 'Change time' }).click();
   await practice.getByRole('slider', { name: 'Target' }).fill('15');
   await practice.getByRole('button', { name: 'Make it a practice' }).click();
-  await expect(page.locator('.toast')).toContainText('Stretch every morning is now a practice.');
+  await expect(page.locator('.toast')).toContainText('Made Stretch every morning a practice.');
 
   // And the bin, after asking.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();
@@ -96,7 +96,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Each landed where it was sent.
   // A project task keeps its date, shown on its row under its milestone.
   await openProject(page, phone, 'Learn to bake bread', 'Bake a sourdough loaf');
-  await expect(page.getByRole('button', { name: /^Edit task Buy a proofing basket, Nov 13, / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Buy a proofing basket, Nov 13, / })).toBeVisible();
 
   await tab(page, phone, 'One offs');
   const oneOffs = pane(page, 'One offs');

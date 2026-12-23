@@ -9,6 +9,7 @@ import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from '../../app/store';
+import { isSignedIn, syncStatus } from '../../../core/sync';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
@@ -22,7 +23,7 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
-import { ToSchedule } from './ToSchedule';
+import { cardOf, ChangePlan, toPlaceOn, ToSchedule, useToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
 import { PlacingBar, PlacingHolds, usePlacingAsked } from './PlacingBar';
 import type { DayPlacing, Offered } from './PlanToday';
@@ -117,8 +118,11 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // A row of Plan today's placed by hand, on the day the block drags on in place of the timeline.
   const [placing, setPlacing] = useState<DayPlacing | null>(null);
   // A popup's Choose a time over Today places on Today's own day.
-  const { asking: placeAsking, ready: weekRead } = usePlacingAsked(data.date, setPlacing);
+  const lane = useToSchedule(data.date);
+  const placeAsking = usePlacingAsked(lane, data.date, setPlacing);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
+  // Read on its own, for the sync's status changes no record and Today's own read isn't made again for one.
+  const signedIn = useQuery(async (sql) => isSignedIn(await syncStatus(sql)), [], { status: true }).data ?? false;
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
@@ -133,7 +137,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
-  if (sync && data.signedIn && !data.connected && skippedCalendar !== week) {
+  if (sync && signedIn && !data.connected && skippedCalendar !== week) {
     alerts.push({
       key: 'calendar',
       title: 'Connect Google Calendar',
@@ -167,17 +171,15 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       Plan today
     </Button>
   );
+  // It ends To schedule's card, and joins the title row only while that's left out.
+  const change = lane?.model.thisPlanned && !props.toSchedule && !cardOf(lane, missed).shown && <ChangePlan week={lane.week} />;
   return (
     <PlacingHolds.Provider value={!!placing}>
-    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`} data-week-read={weekRead}>
-      <Head date={data.date} title="Today" action={planButton} />
+    <div className={`wrap stack24 today${listRows.length || before.length || planning ? ' dlgrid' : ''}`} data-week-read={!!lane}>
+      <Head date={data.date} title="Today" action={(planButton || change) && <div className="row">{planButton}{change}</div>} />
       {placing && <PlacingBar placing={placing} />}
-      {planning ? (
-        <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
-      ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} />
-      )}
-      {shown && <PlanCard card={shown} held={!!prompt || nowStart} />}
+      {planning && <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />}
+      {shown && <PlanCard card={shown} held={!!prompt || nowStart} toPlace={lane?.week === shown.planning.week ? toPlaceOn(lane.model) : undefined} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
@@ -185,8 +187,10 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
+      {/* The column beside the day in a wide window, and under the lead card in a narrower one (today.css). */}
+      {!planning && <DayListColumn rows={listRows} before={before} today={data.date} />}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} missed={missed} landing={props.toSchedule} folded={planning} />
+      {lane && <ToSchedule lane={lane} date={data.date} missed={missed} landing={props.toSchedule} folded={planning} />}
       <NotesToday />
       {placing ? (
         <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />

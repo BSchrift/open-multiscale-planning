@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { META, setMeta } from '../../core/db';
 import { getRecord, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import type { WidgetSnapshot } from '../../core/widgetSnapshot';
@@ -7,7 +8,7 @@ import { memoryWidgets } from '../../platform/memory';
 import type { AppSync } from '../../core/syncRunner';
 import { renderApp } from './testing';
 
-// The harness's Monday, Nov 2, 2pm in Chicago. One block began at 1:30pm and hasn't been started; one is at 4pm.
+// The harness's Monday Nov 2, 2pm in Chicago. One block began at 1:30pm and hasn't been started; one is at 4pm.
 const at = (time: string) => `2026-11-02T${time}:00Z`;
 async function seed(w: Writer) {
   // A planned week, so Today shows the day rather than asking to plan it.
@@ -55,6 +56,15 @@ describe('the widget snapshot, written by the app', () => {
     act(() => t.platform.lifecycle.background());
     // Long before the second the change would otherwise wait.
     await waitFor(() => expect(last(widgets).inbox).toEqual({ count: 1 }), { timeout: 500 });
+  });
+
+  it('is written again with the time of a sync that changed nothing', async () => {
+    const widgets = memoryWidgets();
+    const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone' });
+    await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
+    await setMeta(t.platform.db, META.lastSyncAt, at('20:05'));
+    act(() => t.platform.db.notifyChanged({ source: 'status' }));
+    await waitFor(() => expect(last(widgets).syncedAt).toBe(at('20:05')), { timeout: 3000 });
   });
 
   it('is rewritten when iOS wakes the app to refresh the widgets, after a sync', async () => {
@@ -159,7 +169,7 @@ describe('what the widget’s buttons queued', () => {
 });
 
 describe('the widgets’ links', () => {
-  it("open the Inbox, Week (Today's week on phone), Plan your week and Today", async () => {
+  it("open the Inbox, Week (Today's week on phone), Plan the week and Today", async () => {
     const t = await renderApp({ seed, kind: 'ios', layout: 'phone' });
     const shows = (area: string) => waitFor(() => expect(document.documentElement.dataset.screen).toBe(area), { timeout: 5000 });
     await shows('today');

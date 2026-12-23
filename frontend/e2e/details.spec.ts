@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectBelongs, expectTapTarget, go, openSeeded, pane } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
@@ -51,7 +51,7 @@ test('a task opens in its popup from its project, to read and change everything 
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await openProject(page, phone);
-  const row = page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' });
+  const row = page.getByRole('button', { name: 'Draft the summary, 2h, has details' });
   await row.click();
 
   const popup = popupOf(page, 'Draft the summary');
@@ -82,10 +82,10 @@ test('a task opens in its popup from its project, to read and change everything 
   await description.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
   await description.pressSequentially('\n- Attach the charts');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Draft the executive summary.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the executive summary/ })).toBeVisible();
+  await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the executive summary/ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the summary, 2h, has details' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -105,7 +105,7 @@ test('Belongs to searches the places a task can go: typing narrows them, and the
     { type: 'milestone', id: 'm4', fields: { project_id: 'p3', title: 'Cabinets in', due: '2026-12-12' } },
   ]);
   await openProject(page, phone);
-  await page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' }).click();
+  await page.getByRole('button', { name: 'Draft the summary, 2h, has details' }).click();
   const popup = popupOf(page, 'Draft the summary');
   const list = page.getByRole('listbox', { name: 'Belongs to' });
   // Desktop's field opens the list under it; phone's button opens a sheet, ready to search.
@@ -153,7 +153,7 @@ test('the body scrolls once the popup reaches 70% of the window, with its name a
   await page.clock.install({ time: NOW });
   await openSeeded(page, [...records.filter((r) => r.id !== 't1'), { ...records.find((r) => r.id === 't1')!, fields: { ...records.find((r) => r.id === 't1')!.fields, notes: long } }]);
   await openProject(page, phone);
-  await page.getByRole('button', { name: /^Edit task Draft the summary/ }).click();
+  await page.getByRole('button', { name: /^Draft the summary/ }).click();
   const popup = popupOf(page, 'Draft the summary');
   await page.waitForTimeout(300);
   await expectShape(page, popup, phone);
@@ -182,7 +182,7 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   await popup.getByRole('textbox', { name: 'Name' }).fill('Fix the side gate');
   await popup.getByRole('textbox', { name: 'Description' }).fill('Hinges are in the **shed**');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Fix the side gate.')).toBeVisible();
+  await expect(page.getByText('Changed Fix the side gate.')).toBeVisible();
   const renamed = inbox.getByRole('button', { name: /^Fix the side gate/ });
   await expect(renamed.getByRole('img', { name: 'Has details' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`inbox-${info.project.name}.png`) });
@@ -213,7 +213,7 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
   if (phone) {
     // Selected, it's raised as a card with Details.
     await block.tap();
-    await nowCard(page, true).getByRole('button', { name: 'Details' }).click();
+    await nowCard(page, true).getByRole('button', { name: 'Open' }).click();
   } else await page.getByRole('region', { name: 'Current block' }).getByRole('button', { name: 'Draft the summary' }).click();
   await expect(popup).toBeVisible();
   await page.keyboard.press('Escape');
@@ -221,13 +221,10 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
 
   // On phone, To schedule is behind the waiting row.
   if (phone) await waitingSheet(page);
-  await page.getByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ }).click();
-  const actions = phone ? page.getByRole('dialog', { name: 'Check the totals' }) : page.getByRole('group', { name: 'Check the totals' });
-  await actions.getByRole('button', { name: 'Check the totals', exact: true }).click();
+  await page.locator('.tsrow').getByRole('button', { name: 'Check the totals', exact: true }).click();
   await expect(popupOf(page, 'Check the totals')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popupOf(page, 'Check the totals')).toHaveCount(0);
-  await actions.getByRole('button', { name: 'Close' }).click();
 
   // A block on the timeline opens it itself, on the calendar and in the list. On phone a block still to come is a slider.
   if (phone) await closeWaiting(page);
@@ -236,7 +233,7 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   if (phone) await phoneView(page, 'Show as a list');
-  else await page.getByRole('button', { name: 'List' }).click();
+  else await page.getByRole('radio', { name: 'List' }).click();
   // On phone a tap selects its row, and a second opens it.
   await openBlock(page, page.getByRole('button', { name: phone ? /^Draft the summary, 4pm to 5pm/ : /^4pm to 5pm/ }), phone);
   await expect(popup).toBeVisible();
@@ -289,8 +286,8 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   await page.screenshot({ path: info.outputPath(`capture-${info.project.name}.png`) });
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await description.press('ControlOrMeta+Enter');
-  await expect(page.getByText('Saved to Report, Drafts')).toBeVisible();
+  await expect(page.getByText(/^Saved .+ to Report, Drafts\.$/)).toBeVisible();
   await openProject(page, phone);
-  await page.getByRole('button', { name: /^Edit task Draft the appendix, No estimate, has details/ }).click();
+  await page.getByRole('button', { name: /^Draft the appendix, No estimate, has details/ }).click();
   await expect(popupOf(page, 'Draft the appendix').locator('.notes strong')).toHaveText('Q3 numbers');
 });

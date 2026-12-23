@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
@@ -88,7 +88,7 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   // Done keeps the filter: only the one off with #errands, and its totals.
   await go(page, phone, 'Done');
   const done = pane(page, 'Done');
-  await expect(done.getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+  await expect(done.getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   await expect(done.getByRole('region', { name: 'Totals' })).toHaveText('1 done');
   await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveCount(1);
   await showOnly(page, phone, 'Done', '#kitchen, 1 here');
@@ -135,6 +135,6 @@ test('at the largest text size, the slots, the rows and their tags keep to the p
   await showOnly(page, true, 'One offs', '#home, 2 here');
   expect(await past('One offs')).toEqual([]);
   await go(page, true, 'Done');
-  await expect(pane(page, 'Done').getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+  await expect(pane(page, 'Done').getByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   expect(await past('Done')).toEqual([]);
 });

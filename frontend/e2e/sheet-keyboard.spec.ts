@@ -1,8 +1,10 @@
-// Every phone sheet with a text field keeps its buttons in reach above the keyboard, its top on the screen. A browser
-// can't open a keyboard in a test, so this sets what app/keyboard.ts measures with an iPhone's keyboard and the bar of
-// arrows and Done above it up, 380pt in all, and draws a stand-in keyboard there for the screenshots. The iPhone's own
-// versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
-import { expect, test } from '@playwright/test';
+// Every phone sheet with a text field keeps its buttons in reach above the keyboard, its top on the screen, and the line
+// being typed in view above them. A browser can't open a keyboard in a test. On an iPhone the keyboard covers the web
+// view rather than shrinking it (the app has no Capacitor Keyboard plugin to resize it), and app/keyboard.ts reads how
+// much it covers from the visual viewport. So this has the visual viewport end where an iPhone's keyboard and the bar of
+// arrows and Done above it begin, 380pt up, as keyboard.ts would see it, and draws a stand-in keyboard there for the
+// screenshots. The iPhone's own versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded } from './seed';
 import type { Seed } from './seed';
@@ -31,14 +33,13 @@ test.beforeEach(async ({ page }, info) => {
   await openSeeded(page, records);
 });
 
-/** The keyboard up, as keyboard.ts sets it on an iPhone, with a stand-in drawn where it covers. Returns its top. */
+/** The keyboard up, as keyboard.ts sees it on an iPhone, with a stand-in drawn where it covers. Returns its top. */
 async function keyboardUp(page: Page): Promise<number> {
   const top = page.viewportSize()!.height - KEYBOARD;
   await page.evaluate(
     ({ keyboard, room }) => {
-      const root = document.documentElement.style;
-      root.setProperty('--keyboard', `${keyboard}px`);
-      root.setProperty('--viewport', `${room}px`);
+      Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => room });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
       if (document.getElementById('standin-keyboard')) return;
       const stand = document.createElement('div');
       stand.id = 'standin-keyboard';
@@ -70,6 +71,52 @@ async function inReach(sheet: Locator, top: number, controls: Locator[]): Promis
   }
 }
 
+/**
+ * Whether the caret in a text area shows: above the bar and the keyboard, with nothing drawn over it. A text area's
+ * caret has no range in the page to measure, so a copy of the field, holding the text up to the caret and a mark at its
+ * end, laid over the field and scrolled with it, gives the caret's rect. Says where it is when it doesn't show.
+ */
+async function caretShows(field: Locator, bar: Locator, keyboardTop: number): Promise<string> {
+  const barTop = await bar.evaluate((el) => el.getBoundingClientRect().top);
+  return field.evaluate(
+    (el, { barTop, keyboardTop }) => {
+      const area = el as HTMLTextAreaElement;
+      const style = getComputedStyle(area);
+      const copy = document.createElement('div');
+      const sides = ['top', 'right', 'bottom', 'left'].flatMap((side) => [`padding-${side}`, `border-${side}-width`, `border-${side}-style`]);
+      for (const name of ['box-sizing', 'width', ...sides, 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'word-spacing', 'overflow-wrap', 'word-break', 'tab-size']) {
+        copy.style.setProperty(name, style.getPropertyValue(name));
+      }
+      const box = area.getBoundingClientRect();
+      Object.assign(copy.style, { position: 'fixed', left: `${box.left}px`, top: `${box.top - area.scrollTop}px`, whiteSpace: 'pre-wrap', visibility: 'hidden' });
+      copy.textContent = area.value.slice(0, area.selectionEnd);
+      const mark = copy.appendChild(document.createElement('span'));
+      mark.textContent = '\u200b';
+      document.body.append(copy);
+      const caret = mark.getBoundingClientRect();
+      copy.remove();
+      const x = Math.min(caret.left + 1, box.right - 2);
+      const over = [caret.top + 1, caret.bottom - 1].map((y) => document.elementFromPoint(x, y)).find((hit) => hit !== area);
+      if (!over && caret.top >= 0 && caret.bottom <= barTop && caret.bottom <= keyboardTop) return 'shows';
+      return `the caret, ${Math.round(caret.top)} to ${Math.round(caret.bottom)}, is under ${over?.outerHTML.slice(0, 60) ?? 'nothing'}; the bar starts at ${Math.round(barTop)}`;
+    },
+    { barTop, keyboardTop },
+  );
+}
+
+/** Types line after line into a sheet's description, with the keyboard up, the line being typed in view after each. */
+async function typeLines(page: Page, sheet: Locator, bar: Locator): Promise<void> {
+  const description = sheet.getByRole('textbox', { name: 'Description' });
+  await description.click();
+  const top = await keyboardUp(page);
+  await inReach(sheet, top, [bar]);
+  for (const line of ['They have like 4: find out which is best', 'or if the one by the station', 'still does weekends', 'Ask about parking', 'Bring the card', 'And the receipt']) {
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => caretShows(description, bar, top), { message: `after typing "${line}"` }).toBe('shows');
+  }
+}
+
 async function openProject(page: Page) {
   await nav(page).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
@@ -91,7 +138,7 @@ test("Add task's Add and Cancel stay at the foot of its sheet, where Add adds", 
 
 test("the task popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {
   await openProject(page);
-  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  await page.getByRole('button', { name: 'Feed the starter, 2h' }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await popup.getByRole('textbox', { name: 'Description' }).click();
   const top = await keyboardUp(page);
@@ -115,9 +162,9 @@ test("Process's forms for a new practice, goal and project keep their buttons ab
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   // Each is a row at the foot of Where it goes, whose sheet of places opens from the card.
   const forms = [
-    { name: 'New practice', save: 'Make it a practice' },
-    { name: 'New goal', save: 'Add goal' },
-    { name: 'New project', save: 'Add project' },
+    { name: 'Add practice', save: 'Make it a practice' },
+    { name: 'Add goal', save: 'Add goal' },
+    { name: 'Add project', save: 'Add project' },
   ];
   for (const form of forms) {
     await card.getByRole('button', { name: /^Where it goes/ }).click();
@@ -158,4 +205,26 @@ test('Add practice and Capture with its details open keep their buttons above th
   await capture.getByRole('button', { name: 'Add details' }).click();
   await page.screenshot({ path: info.outputPath('capture.png') });
   await inReach(capture, top, [capture.getByRole('button', { name: 'Save' })]);
+});
+
+test("Capture's description keeps the line being typed above Save and the keyboard as it grows", async ({ page }, info) => {
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await page.keyboard.type('Pick a gym');
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await typeLines(page, capture, capture.getByRole('button', { name: 'Save' }).locator('..'));
+  await page.screenshot({ path: info.outputPath('capture-description.png') });
+});
+
+test("Add task's and the task popup's descriptions keep the line being typed above their buttons", async ({ page }) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'Add task to Make a starter' }).click();
+  const add = page.getByRole('dialog', { name: 'Add task' });
+  await add.getByLabel('Title').fill('Proof the dough');
+  await typeLines(page, add, add.getByRole('button', { name: 'Add' }).locator('..'));
+  await add.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'Feed the starter, 2h' }).click();
+  const popup = page.getByRole('dialog', { name: 'Feed the starter' });
+  await typeLines(page, popup, popup.getByRole('button', { name: 'Save' }).locator('..'));
 });

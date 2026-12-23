@@ -116,7 +116,6 @@ interface GridLaneItem {
   practice?: boolean;
   /** Its set time is taken: the warning icon leads, and alt says why. */
   warn?: boolean;
-  open?: boolean;
   onToggle?(): void;
   /** Dragging it onto a day places it there. */
   onPointerDown?(event: ReactPointerEvent<HTMLElement>): void;
@@ -307,6 +306,7 @@ export function WeekGrid(props: WeekGridProps) {
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
 
+  const today = ctx.earliest.date;
   return (
     <div className="gridbox">
       <div ref={grid} className="grid" role="group" aria-label="Week calendar">
@@ -336,16 +336,17 @@ export function WeekGrid(props: WeekGridProps) {
                   type="button"
                   className={`colhead dnhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}
                   aria-label={`Done on ${dayName(date)}: ${finishedCount(count).toLowerCase()}`}
+                  aria-current={date === today ? 'date' : undefined}
                   onClick={() => props.done!.open(date)}
                 >
-                  <span className="strong">{dayName(date)}</span>{' '}
+                  <DayHead date={date} today={date === today} />{' '}
                   <span className="free dnlink">
                     {finishedCount(count)} <Icon name="chevron-right" size={16} />
                   </span>
                 </button>
               ) : (
-                <div className={`colhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}>
-                  <span className="strong">{dayName(date)}</span>
+                <div className={`colhead${free < base * TIGHT_SHARE ? ' tight' : ''}`} aria-current={date === today ? 'date' : undefined}>
+                  <DayHead date={date} today={date === today} />
                   <span className="free">{note ?? (editing || past ? '' : `${formatMinutes(free)} free`)}</span>
                 </div>
               )}
@@ -364,9 +365,9 @@ export function WeekGrid(props: WeekGridProps) {
                       type="button"
                       className={a.planning ? 'oochip planchip' : a.practice ? 'oochip pracchip' : 'oochip'}
                       style={style}
-                      title={a.alt}
+                      data-tip={a.alt}
                       aria-label={a.alt}
-                      aria-expanded={a.open}
+                      aria-haspopup="dialog"
                       onPointerDown={a.onPointerDown}
                       onClick={a.onToggle}
                     >
@@ -428,7 +429,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {info
                   .filter((e) => e.date === date)
                   .map((e, i) => (
-                    <div key={`i${i}`} className={`ev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }} title={e.title ?? ''}>
+                    <div key={`i${i}`} className={`ev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }} data-tip={e.title ?? ''}>
                       {e.title}
                     </div>
                   ))}
@@ -474,7 +475,7 @@ export function WeekGrid(props: WeekGridProps) {
                         tabIndex={0}
                         role="group"
                         aria-label={said + help}
-                        title={b.note}
+                        data-tip={b.note}
                         style={style}
                         onPointerDown={(e) => startDrag(e, at, 'move')}
                         onKeyDown={(e) => onKey(e, b)}
@@ -514,7 +515,7 @@ export function WeekGrid(props: WeekGridProps) {
                         style={style}
                         aria-label={said}
                         {...(b.popup ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': props.openId === b.id })}
-                        title={b.note}
+                        data-tip={b.note}
                         onClick={() => props.onOpen?.(b.id)}
                       >
                         <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
@@ -524,7 +525,7 @@ export function WeekGrid(props: WeekGridProps) {
                     );
                   }
                   return (
-                    <div key={b.id} className={cls} style={style} title={said}>
+                    <div key={b.id} className={cls} style={style} data-tip={said}>
                       <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
                       <OutcomeTag result={b.result} />
                       <span className="blktitle">{b.title}</span>
@@ -536,10 +537,10 @@ export function WeekGrid(props: WeekGridProps) {
                     ref={holdNew!.draftRef}
                     className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
                     style={{ top: y(held.start), height: Math.max(13, y(held.end) - y(held.start)) }}
-                    title={slotRange(held)}
+                    data-tip={slotRange(held)}
                     aria-hidden="true"
                   >
-                    <span className="blktitle">{`${holdNew!.draft!.name.trim() || 'New task'}, ${formatTimeOfDay(held.start)}`}</span>
+                    <span className="blktitle">{`${holdNew!.draft!.name.trim() || 'Untitled'}, ${formatTimeOfDay(held.start)}`}</span>
                   </div>
                 )}
                 {ghosts
@@ -584,4 +585,17 @@ function closedZones(date: LocalDate, ctx: SlotContext, y: (m: number) => number
     } else zones.push({ top: y(m), h: y(m + 30) - y(m), end: m + 30 });
   }
   return zones;
+}
+
+/** A day's name over its column: 'Tue Nov 3', today's figure on the ink disc that marks today everywhere. */
+function DayHead(props: { date: LocalDate; today: boolean }) {
+  const name = dayName(props.date);
+  if (!props.today) return <span>{name}</span>;
+  const at = name.lastIndexOf(' ') + 1;
+  return (
+    <span>
+      {name.slice(0, at)}
+      <span className="todayfig">{name.slice(at)}</span>
+    </span>
+  );
 }

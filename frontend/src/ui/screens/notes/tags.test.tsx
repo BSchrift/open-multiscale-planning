@@ -153,11 +153,11 @@ describe("the note popup's tags", () => {
     // Not as you go: nothing is written before Save, and Esc says the changes aren't saved.
     expect(await tagsOn(t, 'note:n1')).toEqual(['gifts', 'family']);
     await userEvent.keyboard('{Escape}');
-    expect(within(popup()).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+    expect(within(popup()).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
     await userEvent.click(within(popup()).getByRole('button', { name: 'Rename Gift ideas for Mum' }));
     await userEvent.type(within(popup()).getByRole('textbox', { name: 'Name' }), ' and Dad');
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Gift ideas for Mum and Dad.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Gift ideas for Mum and Dad.')).toBeInTheDocument();
     expect(await tagsOn(t, 'note:n1')).toEqual(['gifts', 'birthday']);
     expect(pills(row('Gift ideas for Mum and Dad'))).toEqual(['#gifts', '#birthday']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -184,7 +184,7 @@ describe("the note popup's tags", () => {
     expect(fieldPills()).toEqual(['#home']);
     expect(await tagsOn(t, 'note:n4')).toBeNull();
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Bike tyres.')).toBeInTheDocument();
+    expect(await screen.findByText('Changed Bike tyres.')).toBeInTheDocument();
     expect(await tagsOn(t, 'note:n4')).toEqual(['home']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await tagsOn(t, 'note:n4')).toBeNull());
@@ -197,7 +197,7 @@ describe("the note popup's tags", () => {
     await userEvent.click(within(popup()).getByRole('button', { name: /^Belongs to/ }));
     await userEvent.click(screen.getByRole('option', { name: 'Inbox, Make it a task' }));
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Moved Wine for the party to your Inbox.')).toBeInTheDocument();
+    expect(await screen.findByText('Moved Wine for the party to Inbox.')).toBeInTheDocument();
     const made = (await inboxTasks(t.db)).find((i) => i.title === 'Wine for the party')!;
     expect(made.tags).toEqual(['gifts', 'party']);
     await userEvent.click(screen.getByRole('button', { name: /^Undo/ }));
@@ -217,7 +217,7 @@ describe("the note popup's tags", () => {
     await userEvent.click(within(popup()).getByRole('button', { name: 'Rename Locker code' }));
     await userEvent.type(within(popup()).getByRole('textbox', { name: 'Name' }), ' 2');
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
-    await screen.findByText('Saved Locker code 2.');
+    await screen.findByText('Changed Locker code 2.');
     expect(await tagsOn(t, 'note:n9')).toBe('e1.c2VjcmV0');
   });
 });

@@ -57,11 +57,11 @@ describe('BlockMarks', () => {
     expect(render(<BlockMarks look="project" state="planned" />).container.innerHTML).toBe('');
   });
 
-  it('draws a 12px badge on a 15-minute block, and 16px otherwise', () => {
+  it("draws a 12px badge on a 15-minute block, and otherwise the words' size, never under 16px", () => {
     expect(render(<AnswerBadge answer="done" />).container.querySelector('.ansbadge')!.className).toBe('ansbadge b-done');
     cleanup();
     expect(render(<AnswerBadge answer="done" small />).container.querySelector('.ansbadge')!.className).toBe('ansbadge b-done small');
-    expect(rule('.ansbadge')).toMatch(/width: var\(--icon-sm\)/);
+    expect(rule('.ansbadge')).toMatch(/width: max\(var\(--icon-sm\), 1em\)/);
     expect(rule('.ansbadge.small')).toMatch(/width: 12px/);
   });
 });

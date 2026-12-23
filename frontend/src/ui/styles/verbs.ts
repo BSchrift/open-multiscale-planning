@@ -32,6 +32,30 @@ const RETIRED: RegExp[] = [
   /\bkeep them\b/i, // Cancel
   /\bdelete\/done\b/i, // Delete…
   /\S restored\.$/, // Restored {name}.
+  /^Move…$/, // Move to…
+  /\bignored\b/i, // Not picked at last planning
+  /\berase[sd]?\b/i, // Delete this device's data?, deleted from this device
+  /\b(?:took off|came off|freed)\b/i, // Removed, for a block taken off as a consequence
+  /^(?:Exit|Got it)$/, // Close; Save and exit stays
+  /\bin your Inbox\b/i, // {n} to sort in Inbox
+  /^New (?:goal|task|milestone|project|practice)\b/, // Add goal, Add task, …; Goal name and Milestone name
+  /^\+ ?[A-Z]/, // Add …
+  /^Plan your week\b/, // Start planning, then Keep going
+  /\bSchedule (?:the week|one at a time)\b/, // Schedule…
+  /\bbehind pace\b/i, // Behind
+  /\blate\b/i, // Overdue
+  /\b(?:spent|delivered)\b/i, // worked
+  /^Logg?(?:ed)? (?:…|\d)/, // Answered {name} with Some, 15m worked.
+  /^Save Partly$/, // Save
+  /^(?:Show|Hide)\b.*\bdone\b/, // Done, {n}: a fold header
+  /\bmissed\b/i, // To answer (F28)
+  /^Details$/, // Open (F29)
+];
+
+/** Words one place keeps though they're retired everywhere else, and why. */
+const KEPT: [RegExp, RegExp][] = [
+  // Pick's reason for showing a project names the milestone that's new, and adds nothing.
+  [/(^|\/)screens\/planning\/pick\/model\.ts$/, /^New milestone$/],
 ];
 
 // Finish stays only for planning a week or a stretch, where nothing is marked done.
@@ -58,16 +82,12 @@ const CONTROL_ROLES = /^(?:button|link|menuitem|menuitemcheckbox|menuitemradio|t
 /** Whether a string reads as words someone sees: it has a capital, or two words. */
 const prose = (s: string) => /[A-Z]|\S \S/.test(s);
 
-// A block that ended with no answer is To answer, and is answered with Answer (pc-11 A1), on the screens that show
-// blocks and the card to plan: never missed, Check in, Not marked yet or Mark how it went.
-const BLOCK_WORDS = /\bmissed\b|\bcheck in\b|\bnot marked yet\b|\bmark how it went\b/i;
-const BLOCK_SURFACES = /(^|\/)(?:screens\/(?:today|week|done)|components\/(?:blocks|planning))\/|(^|\/)core\/(?:planning|queue)\.ts$/;
-
 /** Whether words use a retired verb. */
 export function retired(file: string, text: string): boolean {
   if (NOT_RECORDS.test(text) || (PLANNING.test(file) && FINISH_STEP.test(text)) || (KEEP_BLOCKS.test(file) && text === 'Keep them')) return false;
+  if (KEPT.some(([where, what]) => where.test(file) && what.test(text))) return false;
   const t = text.replace(PLANNING_FINISH, '');
-  return RETIRED.some((rx) => rx.test(t)) || (BLOCK_SURFACES.test(file) && BLOCK_WORDS.test(t));
+  return RETIRED.some((rx) => rx.test(t));
 }
 
 type Node = { type: string; start: number; end: number; [key: string]: unknown };

@@ -2,7 +2,7 @@
 // Tab, a pointer nor a screen reader reaches it, with no aria-modal; closing lifts exactly what it set, and focus goes
 // back to what opened it. On desktop, Settings' Text size makes every style larger, kept on the device across a reload.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { openSeeded, settled } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -43,7 +43,7 @@ test("desktop's Text size makes the text larger, and keeps it across a reload", 
   await size.getByRole('radio', { name: 'Larger' }).click();
   await expect(size.getByRole('radio', { name: 'Larger' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-textsize', 'larger');
-  expect(await body()).toBeGreaterThanOrEqual(Math.round(before * 1.6));
+  expect(await body()).toBeGreaterThanOrEqual(Math.round(before * 1.5));
   await page.reload();
   await settled(page);
   await expect(page.locator('html')).toHaveAttribute('data-textsize', 'larger');

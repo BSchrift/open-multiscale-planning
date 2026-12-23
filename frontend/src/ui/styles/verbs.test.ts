@@ -32,27 +32,26 @@ describe('the retired verbs', () => {
     expect(retired('ui/screens/goals/GoalsPage.tsx', 'Finish')).toBe(true);
   });
 
-  it("call a block waiting for an answer To answer, answered with Answer, on the screens that show blocks (pc-11 A1)", () => {
-    for (const [file, text] of [
-      ['ui/screens/today/Phone.tsx', '2 missed blocks to check in on'],
-      ['ui/components/blocks/MissedSheet.tsx', '2 missed blocks'],
-      ['ui/components/planning/SincePlanned.tsx', 'Check in'],
-      ['ui/screens/done/index.tsx', 'Not marked yet'],
-      ['ui/screens/done/index.tsx', 'Mark how it went: …'],
-      ['ui/screens/week/Desktop.tsx', 'Missed'],
-      ['core/planning.ts', '… missed'],
-    ]) {
-      expect(retired(file!, text!), `${file}: ${text}`).toBe(true);
-    }
-    expect(retired('ui/components/blocks/MissedSheet.tsx', '2 blocks to answer')).toBe(false);
-    expect(retired('ui/screens/today/Phone.tsx', 'Answer')).toBe(false);
-    // Planning's own lines say what happened to a task, not a block waiting for an answer.
-    expect(retired('ui/screens/planning/pick/model.ts', 'Missed … · …')).toBe(false);
-  });
-
   it("allow Keep them only as the answer that keeps a task's blocks when Pick takes it out of the week", () => {
     expect(retired('ui/screens/planning/pick/UnpickAsk.tsx', 'Keep them')).toBe(false);
     expect(retired('ui/components/inbox/SelectBar.tsx', 'Keep them')).toBe(true);
+  });
+});
+
+// One word for each thing done, scoped to where a losing word was used (docs/design.md#words).
+describe('the word table', () => {
+  it.each([
+    'Move…', 'Ignored at last planning', "Erase this device's data", 'Freed 2h.', 'Exit', 'Got it', '3 still in your Inbox', 'New goal', 'New task in Home', 'New milestone', '+ Task', 'Plan your week',
+    'Schedule one at a time', 'Behind pace', '3 projects late', '22m spent', '1h delivered of 3h planned', 'Logged 30m', 'Log 15m', 'Save Partly', 'Show 3 done', 'Hide done', '2 missed blocks', 'Details',
+  ])('retires %s', (text) => expect(retired('ui/screens/a.tsx', text)).toBe(true));
+
+  it.each([
+    'Move to…', 'Not picked at last planning', "Delete this device's data?", 'Save and exit', '3 to sort in Inbox', 'Add goal', 'Add task to Home', 'Goal name', 'Start planning', 'Keep going', 'Schedule…', 'Behind', 'Overdue',
+    '1h worked of 3h planned', 'Answered Piano with Some, 15m worked.', '2 blocks to answer', 'Answer', 'Open', 'Add details',
+  ])('keeps %s', (text) => expect(retired('ui/screens/a.tsx', text)).toBe(false));
+
+  it("keeps Pick's reason for a new milestone, which adds nothing", () => {
+    expect(retired('ui/screens/planning/pick/model.ts', 'New milestone')).toBe(false);
   });
 });
 
@@ -89,8 +88,6 @@ describe('the source check', () => {
     const tsx = `<>
       <Button aria-label={\`Keep \${t.title} in the plan\`}>Add to this week</Button>
       <Button aria-label={\`Mark project done: \${title}\`}>Mark project done</Button>
-      <Button aria-label={\`Add task to \${goal}\`}>+ Task</Button>
-      <Button aria-label={\`New goal for \${g}\`}>+ New goal</Button>
       <section aria-label="Planning"><h2>This week</h2></section>
       <button aria-label={\`Edit milestone \${m}\`}><span>Milestone: {m}</span><span>{meta}</span></button>
     </>`;
@@ -118,7 +115,7 @@ describe('the app', () => {
 
   it('says each thing in the words of the glossary', () => {
     const found = [
-      ...files('src', /\.tsx?$/, /\.test\.tsx?$|-testing\.ts$|\/verbs\.ts$/).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
+      ...files('src', /\.tsx?$/, /\.test\.tsx?$|-testing\.ts$|\/styles\/\w+\.ts$|\/capacitor-checks\.ts$/).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('electron', /\.ts$/, /\.test\.ts$|\/e2e\//).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('ios/App', /\.swift$/, /Tests\/|UITests\/|CapApp-SPM/).flatMap((f) => swiftOffences(f, readFileSync(join(frontend, f), 'utf8'))),
     ];

@@ -103,7 +103,7 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
     expect(make).toBeDisabled();
     await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Select Watch a shaping video' }));
     await userEvent.click(make);
-    const form = screen.getByRole('form', { name: 'New project from 1 task' });
+    const form = screen.getByRole('form', { name: 'Add project from 1 task' });
     // It ends with the stretch being planned, as + Project's does.
     expect(within(form).getByLabelText('Ends')).toHaveValue('2027-03-31');
     await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Shaping{Enter}');

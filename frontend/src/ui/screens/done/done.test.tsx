@@ -13,7 +13,7 @@ import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
 
-// Thursday, Nov 12, at 5:40pm in Chicago: the mockups' sample day.
+// Thursday Nov 12, at 5:40pm in Chicago: the mockups' sample day.
 const ZONE = 'America/Chicago';
 const NOW = '2026-11-12T23:40:00Z';
 const THU = '2026-11-12';
@@ -63,7 +63,7 @@ const rows = (name: string) => within(section(name)).getAllByRole('listitem').ma
 describe('Done', () => {
   it('opens on today: its totals, what was finished with its blocks under it, time worked, and what is not marked yet', async () => {
     await open();
-    expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Thursday Nov 12', level: 1 })).toBeVisible();
     // Each group one level under the page's heading, skipping none.
     for (const name of ['Done', 'Time worked', 'To answer']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(screen.getByText('4 done')).toBeVisible();
@@ -89,30 +89,30 @@ describe('Done', () => {
 
   it('on phone, keeps its lines short, as the mockups draw them', async () => {
     await open('phone');
-    expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
-    for (const name of ['Done', 'Time worked', 'To answer']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Thursday Nov 12', level: 1 })).toBeVisible();
+    for (const name of ['Done', 'Time worked', 'To answer']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('To answer')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmAnswer']);
   });
 
   it('steps a day at a time, with Today to come back, and opens a day with nothing done', async () => {
     await open();
-    await screen.findByRole('heading', { name: 'Thursday, Nov 12' });
+    await screen.findByRole('heading', { name: 'Thursday Nov 12' });
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
     expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off']);
     expect(screen.getByRole('button', { name: 'Next day' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByRole('heading', { name: 'Tuesday, Nov 10' })).toBeVisible();
-    expect(screen.getByText('Nothing done on Tuesday')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Tuesday Nov 10' })).toBeVisible();
+    expect(screen.getByText('Nothing done on Tuesday.')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Done' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
-    expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
   });
 
   it('opens on the day it was sent to', async () => {
     await open('desktop', { day: WED });
-    expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Wednesday Nov 11' })).toBeVisible();
     expect(screen.getByText('deleted')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Today' })).toBeVisible();
   });
@@ -127,7 +127,7 @@ describe('Done', () => {
         await answer(w, 'b', 'partly', { remaining_min: 30 });
       },
     });
-    expect(await screen.findByText('Nothing done yet today')).toBeVisible();
+    expect(await screen.findByText('Nothing done yet today.')).toBeVisible();
     expect(rows('Time worked')).toEqual(['11amOutline chapter 3Project, 11am to 12pm1h30m left']);
   });
 
@@ -136,7 +136,7 @@ describe('Done', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
     const dialog = await screen.findByRole('dialog', { name: '1 block to answer' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: done.')).toBeVisible();
+    expect(await screen.findByText('Answered Fix the login redirect with Done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h');
     expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull();
@@ -151,16 +151,16 @@ describe('Done', () => {
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBeFalsy();
   });
 
-  it('Not done takes the block off the list, and Later leaves it waiting', async () => {
+  it('Not done takes the block off the list, and Close leaves it waiting', async () => {
     await open('phone');
     await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Later' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Answer: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 block to answer' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText('Answered Fix the login redirect: not done, in To schedule.')).toBeVisible();
+    expect(await screen.findByText("Answered Fix the login redirect with Not done and moved it to To schedule.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });
@@ -180,7 +180,7 @@ describe('Done', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Add something you did' }));
       expect(field()).toHaveFocus();
       await userEvent.type(field(), 'Called the plumber{Enter}');
-      expect(await screen.findByText('Added Called the plumber to Done on Thursday, Nov 12.')).toBeVisible();
+      expect(await screen.findByText('Added Called the plumber to Done on Thursday Nov 12.')).toBeVisible();
       await waitFor(() => expect(rows('Done').at(-1)).toBe('5:40pmCalled the plumberOne off'));
       expect(section('Totals')).toHaveTextContent('5 done · 4h 30m worked');
       // An ordinary finished one off, as any app shows one, with its finish logged as a tick logs it.
@@ -208,20 +208,20 @@ describe('Done', () => {
         expect(screen.queryByText(/Added Fixed the gate/)).toBeNull();
       });
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-      expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
+      expect(await screen.findByText('Added Fixed the gate to Done on Wednesday Nov 11.')).toBeVisible();
       await waitFor(() => expect(rows('Done')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
     });
 
     it('opened before the day stepped to has drawn, stays open for that day once it has', async () => {
       await open('desktop', { day: WED });
-      await screen.findByRole('heading', { name: 'Wednesday, Nov 11' });
+      await screen.findByRole('heading', { name: 'Wednesday Nov 11' });
       // Both clicks land while Wednesday still shows, as a quick hand or a slow device does.
       fireEvent.click(screen.getByRole('button', { name: 'Today' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add something you did' }));
-      expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+      expect(await screen.findByRole('heading', { name: 'Thursday Nov 12' })).toBeVisible();
       expect(field()).toHaveFocus();
       await userEvent.type(field(), 'Booked the dentist{Enter}');
-      expect(await screen.findByText('Added Booked the dentist to Done on Thursday, Nov 12.')).toBeVisible();
+      expect(await screen.findByText('Added Booked the dentist to Done on Thursday Nov 12.')).toBeVisible();
     });
 
     it('on a day gone by, with the time it took: finished at the end of that day, after a block that long answered Done', async () => {
@@ -232,7 +232,7 @@ describe('Done', () => {
       await userEvent.type(field(), 'Fixed the gate');
       fireEvent.change(screen.getByRole('slider', { name: 'Time it took' }), { target: { value: String(EST_STEPS.indexOf(60)) } });
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-      expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
+      expect(await screen.findByText('Added Fixed the gate to Done on Wednesday Nov 11.')).toBeVisible();
       await waitFor(() => expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off', '11:59pmFixed the gateOne off10:59pm to 11:59pm · 1h']));
       expect(section('Totals')).toHaveTextContent('2 done · 1h worked');
       // Its hour counts in Analytics, as any block's does.
@@ -247,7 +247,7 @@ describe('Done', () => {
 
     it('on a day with nothing done, adds the first, and focus comes back to the row as the list appears', async () => {
       await open('desktop', { day: '2026-11-10' });
-      expect(await screen.findByText('Nothing done on Tuesday')).toBeVisible();
+      expect(await screen.findByText('Nothing done on Tuesday.')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add something you did' }));
       await userEvent.type(field(), 'Took the car in{Enter}');
       await waitFor(() => expect(rows('Done')).toEqual(['11:59pmTook the car inOne off']));
@@ -280,7 +280,7 @@ describe('Done', () => {
       expect(rows('Done')).toHaveLength(4);
       await userEvent.clear(field());
       await userEvent.type(field(), 'Booked the dentist{Enter}');
-      expect(await screen.findByText('Added Booked the dentist to Done on Thursday, Nov 12.')).toBeVisible();
+      expect(await screen.findByText('Added Booked the dentist to Done on Thursday Nov 12.')).toBeVisible();
       await waitFor(() => expect(rows('Done').at(-1)).toBe('5:40pmBooked the dentistOne off'));
     });
   });

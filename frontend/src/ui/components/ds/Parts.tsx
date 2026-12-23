@@ -1,8 +1,9 @@
 // The design system's composed parts (docs/design.md): the question an ellipsis control asks before it acts, the
 // stepper, the fold header, the meter, the kind mark and the calendar key.
 
-import { forwardRef, useEffect, useId, useRef } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ActionBar } from './ActionBar';
 import { Button } from './Button';
 import { Segmented } from './Controls';
 import { Icon } from './Icon';
@@ -11,7 +12,7 @@ import { Icon } from './Icon';
  * The question an ellipsis control asks before it acts (Delete…, Drop…, Reset this week's plan…), in place: the question
  * as its heading, one line of what goes, Yes by its verb and a secondary Cancel. Yes is destructive filled for Drop,
  * Delete and Switch accounts, primary for every other question. Focus starts on Cancel and Esc backs out, so Enter after
- * Delete… cancels. Its keys show only esc, for Cancel; Return never shows on a question's Yes.
+ * Delete… cancels. Its keys show only esc, on Cancel; nothing shows on Yes.
  */
 export function ConfirmQuestion<T extends string = never>(props: {
   question: string;
@@ -45,14 +46,17 @@ export function ConfirmQuestion<T extends string = never>(props: {
       </h2>
       <p id={`${id}-line`}>{props.line}</p>
       {props.choice && <Segmented<T> stacked label={props.choice.label} options={props.choice.options} value={props.choice.value} onChange={props.choice.onChange} />}
-      <div className="btnrow">
-        <Button variant={props.verb === 'destructive' ? 'destructive' : 'primary'} filled={props.verb === 'destructive'} type="button" busy={props.busy} onClick={props.onYes}>
-          {props.yes}
-        </Button>
+      <ActionBar
+        primary={
+          <Button variant={props.verb === 'destructive' ? 'destructive' : 'primary'} filled={props.verb === 'destructive'} type="button" busy={props.busy} onClick={props.onYes}>
+            {props.yes}
+          </Button>
+        }
+      >
         <Button ref={cancel} type="button" keys="esc" onClick={props.onCancel}>
           Cancel
         </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }
@@ -66,13 +70,14 @@ export function ConfirmQuestion<T extends string = never>(props: {
 export const Stepper = forwardRef<
   HTMLDivElement,
   {
-    labelledBy: string;
+    /** The heading that names it, or its name. */
+    labelledBy?: string;
+    label?: string;
     value: number;
-    min: number;
-    max: number;
-    step: number;
+    /** Every value it can take, in order. */
+    steps: readonly number[];
     onChange(value: number): void;
-    /** The short value shown, such as '45m'. */
+    /** The short value shown, such as '45m left'. */
     shown(value: number): string;
     /** The value in full words, such as '45 minutes left'. */
     said(value: number): string;
@@ -80,24 +85,31 @@ export const Stepper = forwardRef<
     more: string;
     /** The row's name, for a list of several steppers. */
     row?: string;
-    /** Uneven steps, such as an estimate's, in place of `step`: minus and plus go to the one either side. */
-    steps?: readonly number[];
+    /** Said when a button is pressed at its end, the least then the most: '1 time a week is the least.' */
+    limits?: readonly [least: string, most: string];
   }
 >(function Stepper(props, ref) {
+  const { value, steps } = props;
   const named = (words: string) => (props.row ? `${words}: ${props.row}` : words);
-  const { value, min, max, steps } = props;
-  const down = steps ? steps.filter((n) => n < value && n >= min).at(-1) : value > min ? Math.max(min, value - props.step) : undefined;
-  const up = steps ? steps.find((n) => n > value && n <= max) : value < max ? Math.min(max, value + props.step) : undefined;
+  // From between steps, as a value read back can be, each goes to the next one its way.
+  const less = steps.filter((s) => s < value).at(-1);
+  const more = steps.find((s) => s > value);
+  // At its end a button keeps focus, and says why where there are words for it.
+  const [limit, setLimit] = useState('');
+  const go = (to: number | undefined, end: 0 | 1) => {
+    setLimit(to === undefined ? (props.limits?.[end] ?? '') : '');
+    if (to !== undefined) props.onChange(to);
+  };
   return (
-    <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} tabIndex={-1}>
-      <Button variant="icon" type="button" icon="minus" label={named(props.less)} disabled={down === undefined} onClick={() => down !== undefined && props.onChange(down)} />
+    <div ref={ref} className="stepper" role="group" aria-labelledby={props.labelledBy} aria-label={props.label} tabIndex={-1}>
+      <Button type="button" icon="minus" label={named(props.less)} aria-disabled={less === undefined || undefined} onClick={() => go(less, 0)} />
       <span className="stepval">
         <span aria-hidden="true">{props.shown(value)}</span>
         <span className="sr" role="status">
-          {props.said(value)}
+          {limit || props.said(value)}
         </span>
       </span>
-      <Button variant="icon" type="button" icon="plus" label={named(props.more)} disabled={up === undefined} onClick={() => up !== undefined && props.onChange(up)} />
+      <Button type="button" icon="plus" label={named(props.more)} aria-disabled={more === undefined || undefined} onClick={() => go(more, 1)} />
     </div>
   );
 });
@@ -146,6 +158,8 @@ export function Meter(props: {
   children?: ReactNode;
   /** The bar alone, hidden: its words and role are elsewhere. */
   apart?: boolean;
+  /** More after the parts, drawn pale: a change shown before it's made. */
+  extra?: number;
   /** No figures in words beside it: the track takes a 1px --line outline. */
   bare?: boolean;
 }) {
@@ -154,9 +168,12 @@ export function Meter(props: {
   const bar = (
     <span className={`meter${props.bare ? ' bare' : ''}`} aria-hidden="true">
       {props.parts ? (
-        order
-          .filter((k) => (props.parts?.[k] ?? 0) > 0)
-          .map((k) => <span key={k} className={`meterfill k-${k}`} style={{ width: `${(100 * (props.parts![k] ?? 0)) / whole}%` }} />)
+        <>
+          {order
+            .filter((k) => (props.parts?.[k] ?? 0) > 0)
+            .map((k) => <span key={k} className={`meterfill k-${k}`} style={{ width: `${(100 * (props.parts![k] ?? 0)) / whole}%` }} />)}
+          {!!props.extra && <span className="meterfill extra" style={{ width: `${Math.min(100 - (100 * props.now) / whole, (100 * props.extra) / whole)}%` }} />}
+        </>
       ) : (
         <span className={`meterfill k-${props.kind ?? 'accent'}`} style={{ width: `${Math.min(100, (100 * props.now) / whole)}%` }} />
       )}

@@ -53,7 +53,7 @@ describe('Cmd+Z', () => {
     await waitFor(async () => expect(await h.title()).toBe('Paint the fence'));
     expect(await screen.findByText('Undid: Renamed to Paint the gate.')).toBeInTheDocument();
     cmdZ();
-    expect(await screen.findByText('Nothing to undo.')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't find a change to undo.")).toBeInTheDocument();
   });
 
   it('is Ctrl+Z too, off the Mac, and Z with Shift or Alt is not', async () => {

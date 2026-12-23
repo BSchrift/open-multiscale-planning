@@ -165,6 +165,13 @@ const PATHS = {
   ),
   live: <circle className="fc" cx="12" cy="12" r="4.5" />,
   pause: <path d="M9 6v12M15 6v12" />,
+  // Dropped, as a state: a circle with a slash, never the cross of Not done or the × that closes.
+  dropped: (
+    <>
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M6.8 17.2L17.2 6.8" />
+    </>
+  ),
   play: <path d="M8 5.5v13l10.5-6.5z" />,
 } satisfies Record<string, ReactNode>;
 

@@ -1,7 +1,7 @@
 // A day's list of tasks with no time: on phone, "For today" pinned under the strip's day row, three rows and "N more",
 // ticked in place; "For tomorrow" on the day after; and at the accessibility text sizes, scrolling with the page, folded.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
@@ -116,7 +116,7 @@ test.describe('phone', () => {
     // the page under it scrolls, as it should for a person's scroll.
     await expect(page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
+    await expect(page.getByText(/^Placed Buy stamps on /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
   });
@@ -225,7 +225,7 @@ test.describe('desktop', () => {
     // the page under it scrolls, as it should for a person's scroll.
     await expect(page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
+    await expect(page.getByText(/^Placed Buy stamps on /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
   });

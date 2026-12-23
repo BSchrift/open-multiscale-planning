@@ -30,13 +30,13 @@ import { ToScheduleSection } from '../today/ToScheduleRows';
 
 /** Over the page: params block, for a session or planning, with practice or planning; or practice alone, with no block. */
 export default function Screen(props: ScreenProps) {
-  const { block, practice, planning, schedule } = props.params;
+  const { block, practice, planning, schedule, week } = props.params;
   const data = useQuery(async (sql) => ({ row: block ? await blockRow(sql, block) : undefined }), [block]).data;
   // Drawn once the block is read, so its section doesn't take the place of the practice's actions as it opens.
   if (!data) return null;
   const section = data.row && <BlockSection block={data.row} />;
-  // Opened from To schedule, its To schedule section comes first (ts-18 A).
-  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} first={schedule ? <ToScheduleSection id={schedule} /> : undefined} />;
+  // Opened from To schedule, its To schedule section comes first.
+  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} first={schedule ? <ToScheduleSection id={schedule} week={week} /> : undefined} />;
   if (planning) return <PlanningPopupFor id={planning} close={props.close} block={section} />;
   return null;
 }

@@ -35,9 +35,10 @@ const envInt = (name: string): number | undefined => {
 
 /**
  * How many times a property with this `runs` option runs. FUZZ_RUNS sets the default's count and scales an explicit
- * one alike, so a longer run, such as the nightly's FUZZ_RUNS=5000, reaches the slow properties too.
+ * one alike, so a longer run, such as the nightly's FUZZ_RUNS=5000, reaches the slow properties too. Not exported: a
+ * property passing `runs: fuzzRuns(40)` was scaled twice, so the nightly ran it 100,000 times and never finished.
  */
-export function fuzzRuns(runs = DEFAULT_RUNS): number {
+function fuzzRuns(runs = DEFAULT_RUNS): number {
   const scale = (envInt('FUZZ_RUNS') ?? DEFAULT_RUNS) / DEFAULT_RUNS;
   return Math.max(1, Math.round(runs * scale));
 }

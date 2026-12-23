@@ -66,7 +66,7 @@ const rows: Row[] = [
     async open() {
       const t = await flow('goals');
       await userEvent.click(await screen.findByRole('button', { name: 'Rename Learn to bake bread' }));
-      const field = screen.getByRole('textbox', { name: 'Goal name' });
+      const field = screen.getByRole('textbox', { name: /^Goal name, / });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: same('objective', 'g1') };
     },
   },
@@ -74,8 +74,8 @@ const rows: Row[] = [
     name: 'a new goal in planning',
     async open() {
       const t = await flow('goals');
-      await userEvent.click(await screen.findByRole('button', { name: 'New goal' }));
-      const field = screen.getByRole('textbox', { name: 'New goal' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
+      const field = screen.getByRole('textbox', { name: 'Goal name' });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: newest('objective', ['g1']) };
     },
   },
@@ -137,7 +137,7 @@ const rows: Row[] = [
       // Option M, which types another character on a Mac.
       fireEvent.keyDown(picker, { key: '∂', code: 'KeyM', altKey: true });
       const card = screen.getByRole('dialog', { name: 'Process Inbox' });
-      const field = within(card).getByRole('textbox', { name: 'New milestone name' });
+      const field = within(card).getByRole('textbox', { name: 'Milestone name' });
       const submit = async () => {
         await userEvent.type(field, '{Enter}');
         await userEvent.click(within(card).getByRole('button', { name: 'Add to Bake a sourdough loaf' }));
@@ -151,7 +151,7 @@ const rows: Row[] = [
       const t = await openPlanning({ step: 1, seed: seedWeek });
       const report = await screen.findByRole('region', { name: 'Write the report' });
       await userEvent.click(within(report).getByRole('button', { name: 'Add milestone to Write the report' }));
-      const form = within(report).getByRole('form', { name: 'New milestone in Write the report' });
+      const form = within(report).getByRole('form', { name: 'Add milestone to Write the report' });
       const field = within(form).getByRole('textbox', { name: 'Milestone name' });
       const before = (await t.db.all<{ id: string }>('SELECT id FROM milestone')).map((r) => r.id);
       return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add' })), saved: newest('milestone', before) };

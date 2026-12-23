@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -120,12 +120,12 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   await expect(dates.getByLabel('Date', { exact: true })).toHaveValue('2026-11-07');
   await dates.getByLabel('Date', { exact: true }).fill('2026-11-09');
   await page.keyboard.press('Escape');
-  await expect(dates.getByRole('alert')).toHaveText("This date isn't set yet. Set it, or Cancel to drop it.");
+  await expect(dates.getByRole('alert')).toHaveText("This date isn't set yet.");
   await expect(dates.getByRole('button', { name: 'Set date' })).toBeFocused();
   await dates.getByRole('button', { name: 'Add end date', exact: true }).click();
   await dates.getByLabel('End date').fill('2026-11-11');
   await dates.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByText('Return the drill, Nov 9 to Nov 11.')).toBeVisible();
+  await expect(page.getByText('Moved Return the drill to Nov 9 to Nov 11.')).toBeVisible();
   await expect(line(page, 'Return the drill')).toHaveText('Nov 9 to Nov 11');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(line(page, 'Return the drill')).toHaveText('Nov 7');
@@ -134,7 +134,7 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   const clear = dates.getByRole('button', { name: phone ? 'Clear' : 'Clear date' });
   if (phone) await expectTapTarget(clear);
   await clear.click();
-  await expect(page.getByText('Return the drill, no date.')).toBeVisible();
+  await expect(page.getByText('Removed the day from Return the drill.')).toBeVisible();
   await expect(line(page, 'Return the drill')).toHaveText('No date');
   await expect(p.getByRole('button', { name: 'Add date for Return the drill' })).toBeVisible();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

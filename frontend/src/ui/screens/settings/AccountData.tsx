@@ -19,10 +19,10 @@ export const BACKUP_DAYS = 35;
 const CONFIRMATION = 'DELETE';
 
 function exportFailure(error: unknown): string {
-  if (error instanceof ExportError) return error.reason === 'unavailable' ? "Export isn't available on this server." : "Your export couldn't be made. Try again.";
-  if (error instanceof SyncError && error.code === 'offline') return "You're offline. Export when you're back online.";
-  if (error instanceof SyncError && error.code === 'sign_in_expired') return 'Sign in to export your data.';
-  return "Your export couldn't be made. Try again.";
+  if (error instanceof ExportError) return error.reason === 'unavailable' ? "Couldn't export your data: this server doesn't offer it." : "Couldn't export your data.";
+  if (error instanceof SyncError && error.code === 'offline') return "Couldn't export your data: you're offline.";
+  if (error instanceof SyncError && error.code === 'sign_in_expired') return "Couldn't export your data: you're signed out.";
+  return "Couldn't export your data.";
 }
 
 /** Export my data: the server builds the zip, then the device downloads it its own way. */
@@ -36,7 +36,7 @@ export function ExportButton(props: { layout: Layout; primary?: boolean }) {
     try {
       const url = await sync.exportData();
       await platform.openDownload(url);
-      toast.show('Your export is ready and downloading.');
+      toast.show('Started downloading your export.');
     } catch (error) {
       if (!(error instanceof ExportError || error instanceof SyncError)) console.error('Export failed', error);
       toast.show(exportFailure(error));
@@ -50,7 +50,7 @@ export function ExportButton(props: { layout: Layout; primary?: boolean }) {
         variant={props.primary ? 'primary' : 'secondary'}
         className={props.layout === 'phone' ? 'grow' : undefined}
         type="button"
-        disabled={busy}
+        pending={busy}
         onClick={() => void run()}
       >
         Export my data
@@ -100,11 +100,11 @@ export function DeleteAccountPage(props: { layout: Layout }) {
     try {
       // Done, the app starts over as on a new device, and says the account was deleted.
       const answer = await sync.deleteAccount();
-      if (answer === 'sign_in_again') toast.show('Sign in again first: your last sign-in was too long ago.');
-      if (answer === 'wrong_account') toast.show("You're signed in to another account. Nothing was deleted.");
-      if (answer === 'protected') toast.show("Couldn't delete this account.");
+      if (answer === 'sign_in_again') toast.show("Couldn't delete your account: your last sign-in was too long ago.");
+      if (answer === 'wrong_account') toast.show("Couldn't delete your account: you're signed in to another one.");
+      if (answer === 'protected') toast.show("Couldn't delete this account: it's protected.");
     } catch (error) {
-      toast.show(error instanceof SyncError && error.code === 'offline' ? "You're offline. Connect to delete your account." : "That didn't work. Try again.");
+      toast.show(error instanceof SyncError && error.code === 'offline' ? "Couldn't delete your account: you're offline." : "Couldn't delete your account.");
     }
     setBusy(false);
   };
@@ -183,7 +183,7 @@ export function DeleteAccountPage(props: { layout: Layout }) {
             disabled={!ready}
           />
           <div className="row">
-            <Button {...btn} variant="destructive" filled type="submit" disabled={!ready || typed.trim() !== CONFIRMATION || busy}>
+            <Button {...btn} variant="destructive" filled type="submit" disabled={!ready || typed.trim() !== CONFIRMATION} pending={busy}>
               Delete my account and data
             </Button>
           </div>

@@ -1,10 +1,10 @@
 // To schedule's rows and the popup's To schedule section. A row is full width: its kind's edge, its name, which opens its
-// popup with the To schedule section first, and its length and reason as meta (ts-11 A). The section offers the
-// suggested times, each a compact button in words, and Choose a time, which places it by hand: on desktop Today's own
-// day when the popup is over it, else on Week (ts-08 A, ts-18 A).
+// popup with the To schedule section first, and its length and reason as meta. The section offers the suggested times,
+// each a button in words, and Choose a time, which places it by hand: on desktop Today's own day when the popup is over
+// it, else on Week.
 
 import { useContext, useId, useSyncExternalStore } from 'react';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekStart } from '../../../core/dates';
+import { formatMinutes, formatWeekday, thisWeek, today } from '../../../core/dates';
 import type { Slot, SlotContext } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -13,19 +13,22 @@ import { LeavePopup } from '../../components/blocks/BlockSection';
 import { DAY_NAMES } from '../../components/editors/PracticeSchedule';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { ItemRow } from '../../components/ds/Layout';
 import { dragCard } from '../../components/weekgrid';
+import { offerWords } from '../../components/planning/usePlanning';
 import { whySaid } from '../../../core/setTimes';
 import type { LaneItem } from '../week/data';
-import { KIND_CLASS, laneName, sessionDay } from '../week/lane';
+import { KIND_CLASS, laneSaid, sessionDay } from '../week/lane';
 import { useWeekActions } from '../week/useWeekActions';
 import { useToSchedule } from './ToSchedule';
 
-/** Opens an item's popup, a task's or a practice's, with its To schedule section first. */
-export function useOpenScheduled() {
+/** Opens an item's popup, a task's or a practice's, with its To schedule section first; `week` when it isn't this one. */
+export function useOpenScheduled(week?: LocalDate) {
   const nav = useNav();
+  const at: Record<string, string> = week ? { week } : {};
   return (item: LaneItem) => {
-    if (item.task) nav.openOverlay('task', { task: item.task.id, schedule: item.id });
-    else if (item.practice) nav.openOverlay('practice', { practice: item.practice.id, schedule: item.id });
+    if (item.task) nav.openOverlay('task', { task: item.task.id, schedule: item.id, ...at });
+    else if (item.practice) nav.openOverlay('practice', { practice: item.practice.id, schedule: item.id, ...at });
   };
 }
 
@@ -46,18 +49,16 @@ export function usePlaceAsk(): string | null {
   );
 }
 
-/** A row's meta, as its card's line said it: its length and why it waits, or a set day's warning. */
+/** A row's meta: its length and why it waits, or a set day's warning. */
 function RowMeta(props: { item: LaneItem }) {
   const { item } = props;
-  if (item.why && item.dates) {
-    return (
-      <span className="lrowmeta lanewarn">
-        <Icon name="warning" size={16} />
-        {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
-      </span>
-    );
-  }
-  return <span className="lrowmeta">{item.line}</span>;
+  if (!item.why || !item.dates) return item.line;
+  return (
+    <span className="lanewarn">
+      <Icon name="warning" size={16} />
+      {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
+    </span>
+  );
 }
 
 /**
@@ -100,36 +101,30 @@ export function ToScheduleRow(props: {
           : undefined
       }
     >
-      <button className="taskname tsname" type="button" aria-label={laneName(item)} onClick={() => open(item)}>
-        {item.title}
-      </button>
-      <RowMeta item={item} />
+      <ItemRow title={item.title} onOpen={() => open(item)} meta={<RowMeta item={item} />} metaSaid={laneSaid(item)} />
     </li>
   );
 }
 
-/** A suggested time in words: its start, with its day when it isn't today, as 'Thu 9am' or '3pm'. */
-export function offerWords(o: Slot, on: LocalDate): string {
-  const time = formatTimeOfDay(o.start);
-  // Next week's, offered when nothing fits this one, says its date too.
-  return o.date === on ? time : `${formatWeekday(o.date)}${o.date > addDays(weekStart(on), 6) ? ` ${formatDate(o.date)}` : ''} ${time}`;
-}
-
 /**
  * The popup's To schedule section, first in the popup opened from a row: Still want this? as a row question, or the
- * suggested times; then Choose a time, Skip a set day, Remove from this week and Drop. Left out once it has a time.
+ * suggested times; then Choose a time, Skip a set day, Remove from this week and Drop. Left out once it has a time. On
+ * another week than this one, which is placed in planning, it offers no times.
  */
-export function ToScheduleSection(props: { id: string }) {
+export function ToScheduleSection(props: { id: string; week?: LocalDate | undefined }) {
   const { clock, layout } = useApp();
   const nav = useNav();
   const leave = useContext(LeavePopup);
   const act = useWeekActions();
   const on = today(clock);
-  const lane = useToSchedule(on);
+  const current = thisWeek(clock);
+  const week = props.week ?? current;
+  const lane = useToSchedule(week === current ? on : week);
   const headId = useId();
   const item = lane?.model.waiting.find((x) => x.id === props.id);
   if (!lane || !item) return null;
   const asking = !!item.carried?.stale;
+  const placeable = !asking && week === current;
   const s = sessionDay(item);
   const away = () => !leave || leave();
   // Over desktop Today, Today's own day places it; anywhere else, Week does. Inside a flow, which Week would close, it's
@@ -149,7 +144,7 @@ export function ToScheduleSection(props: { id: string }) {
         {/* Passed over at the last planning, it says why, as Still want this? asks below. */}
         To schedule <span className="quiet">{item.carried?.stale ? `${formatMinutes(item.left)} · ${item.carried.reason}` : item.line}</span>
       </h3>
-      {asking ? (
+      {asking && (
         <div className="row" role="group" aria-label="Still want this?">
           <span className="small">Still want this?</span>
           <Button size="compact" type="button" onClick={() => void act.keep(item.carried!)}>
@@ -159,7 +154,8 @@ export function ToScheduleSection(props: { id: string }) {
             Drop
           </Button>
         </div>
-      ) : (
+      )}
+      {placeable && (
         <div className="row" role="group" aria-label={`Suggested times for ${item.title}`}>
           {item.offers.map((o) => {
             const words = offerWords(o, on);
@@ -172,9 +168,9 @@ export function ToScheduleSection(props: { id: string }) {
           {item.offers.length === 0 && <p className="small">{s ? `No open time on ${DAY_NAMES[s.day]}.` : 'No open time fits it this week.'}</p>}
         </div>
       )}
-      {!asking && item.note && <p className="small quiet">{item.note}</p>}
+      {placeable && item.note && <p className="small quiet">{item.note}</p>}
       <div className="row">
-        {!asking && !nav.flow && (
+        {placeable && !nav.flow && (
           <Button variant="quiet" size="compact" type="button" onClick={choose}>
             Choose a time
           </Button>

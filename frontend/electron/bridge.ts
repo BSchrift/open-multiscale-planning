@@ -44,6 +44,8 @@ export interface ElectronBridge {
   onUndo?(listener: () => boolean): () => void;
   /** What Edit › Undo says and whether it's on. Apps from before it lack it. */
   setUndoItem?(item: UndoItem): void;
+  /** Whether VoiceOver or another assistive app reads the screen. Apps from before it lack it. */
+  screenReader?(): boolean;
   updates: NativeUpdates;
   captureShortcut: CaptureShortcut;
   /** Each process's CPU and idle wakeups, and the power source, for telemetry. Apps from before it lack it. */

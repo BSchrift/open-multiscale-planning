@@ -48,3 +48,9 @@
 [data-layout='phone'] .doneaddfoot { display: flex; flex-direction: column; gap: var(--space-3); }
 /* The tags Add something you did starts with, from the tag filter. */
 [data-layout] .doneaddtags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* The phone's day sits between its arrows, so its heading takes the size of a card's title rather than the page's. */
+[data-layout='phone'] .donehead h1 {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}

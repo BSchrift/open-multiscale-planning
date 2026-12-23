@@ -22,7 +22,6 @@ import { sincePlanned } from '../../../core/queue';
 import { recorded } from '../../../core/undo';
 import { weekNumbers } from '../../../core/weekNumbers';
 import { useLargeText } from '../../app/largeText';
-import { useOverlay } from '../../app/nav';
 import { useApp, useMutation } from '../../app/store';
 import { undoMessage, useUndoHistory } from '../../app/undoHistory';
 import { useOpenPractice } from '../../components/blocks/BlockName';
@@ -256,16 +255,14 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
       </div>
       {/* Its time, Any time and Choose a time each keep a column of their own in every row, so they line up down the
           list, and one lit keeps its words and its place. Asked Still want this? on its line, Keep and Drop take the
-          first two. */}
-      {/* Asked, the line of buttons is a row question (foundation 8): the group named by its question, which the row's
-          line says, Keep outlined and Drop in danger, neither filled. */}
+          first two, neither filled, the group named by the question. */}
       <div className="ptacts" role={asking ? 'group' : undefined} aria-label={asking ? `Still want this? ${x.title}` : undefined}>
         {asking ? (
           <>
-            <Button size="compact" type="button" aria-label={`Keep ${x.title}`} onClick={once(() => plan.act.keep(x.carried!))}>
+            <Button size="compact" type="button" aria-label={`Keep: ${x.title}`} onClick={once(() => plan.act.keep(x.carried!))}>
               Keep
             </Button>
-            <Button variant="destructive" size="compact" type="button" aria-label={`Drop ${x.title}`} onClick={once(() => plan.act.drop(x.carried!, task))}>
+            <Button variant="destructive" size="compact" type="button" aria-label={`Drop: ${x.title}`} onClick={once(() => plan.act.drop(x.carried!, task))}>
               Drop
             </Button>
           </>
@@ -296,7 +293,7 @@ function PlanRow(props: { plan: PlanTodayModel; row: Row; onChoose(row: Row): vo
               </Button>
             )}
             {!done.placed && (
-              // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined (ts-19 A).
+              // Quiet: it leads to placing by hand, where the one-press choices beside it are outlined.
               <Button variant="quiet" size="compact" className="ptchoose" type="button" aria-label={`Choose a time: ${x.title}`} onClick={once(() => props.onChoose(row))}>
                 Choose a time
               </Button>
@@ -372,10 +369,13 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
     );
   return (
     <>
-      <div className="between">
-        <h2>Plan today</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
+      {/* On phone the sheet draws its own head. */}
+      {layout === 'desktop' && (
+        <div className="between">
+          <h2>Plan today</h2>
+          <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
+        </div>
+      )}
       {layout === 'phone' && !big && <DayLine plan={plan} />}
       <p className="ptfig">
         <span className="strong">Today</span>{' '}
@@ -430,8 +430,6 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   const { onClose } = props;
   const plan = usePlanToday(props.data);
   const [away, setAway] = useState(false);
-  // Out of sight under a row's popup, which is drawn in place and so before this sheet (as the To schedule sheet does).
-  const behind = useOverlay() !== null;
   const land = useFocusLanding();
   const back = (row: Row, placed: boolean) => {
     setAway(false);
@@ -452,7 +450,7 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; place: 
   };
   if (away) return null;
   return (
-    <Sheet label="Plan today" onClose={onClose} tall className={`tdsheet ptsheet${behind ? ' behind' : ''}`}>
+    <Sheet title="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
       {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
     </Sheet>
   );

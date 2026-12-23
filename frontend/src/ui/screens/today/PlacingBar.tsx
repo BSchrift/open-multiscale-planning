@@ -1,4 +1,4 @@
-// The placing bar on desktop Today (ts-08 A, foundation 11): while an item is placed by hand on Today's own day, the bar
+// The placing bar on desktop Today: while an item is placed by hand on Today's own day, the bar
 // above the day says what's being placed, its project or One off with the time as meta, with Place here, the view's one
 // filled button, and Cancel. Placed from Plan today, it goes back to Plan today; from a popup's Choose a time, Cancel
 // opens the popup again.
@@ -13,7 +13,7 @@ import type { LaneItem } from '../week/data';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
 import type { DayPlacing } from './PlanToday';
-import { useToSchedule } from './ToSchedule';
+import type { Lane } from './ToSchedule';
 import { askToPlace, useOpenScheduled, usePlaceAsk } from './ToScheduleRows';
 
 export { PlacingHolds } from '../../components/ds/fill';
@@ -46,13 +46,11 @@ export function PlacingBar(props: { placing: DayPlacing }) {
 
 /**
  * Takes up a popup's Choose a time over desktop Today: the item starts at its first time today, or the next quarter hour,
- * at its own length. Returns the question a drop on a block asks, and whether the week is read, which Today marks for
- * tests, as To schedule's card may be left out.
+ * at its own length. Returns the question a drop on a block asks.
  */
-export function usePlacingAsked(date: LocalDate, onPlacing: (placing: DayPlacing | null) => void) {
+export function usePlacingAsked(lane: Lane | null, date: LocalDate, onPlacing: (placing: DayPlacing | null) => void) {
   const { clock } = useApp();
   const ask = usePlaceAsk();
-  const lane = useToSchedule(date);
   const act = useWeekActions();
   const open = useOpenScheduled();
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(date));
@@ -85,5 +83,5 @@ export function usePlacingAsked(date: LocalDate, onPlacing: (placing: DayPlacing
     });
     // Taken up once, as it's asked, with the week drawn.
   }, [ask, ready]);
-  return { asking, ready };
+  return asking;
 }

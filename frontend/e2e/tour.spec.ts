@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, planStretch } from './seed';
 import type { Seed } from './seed';
@@ -177,7 +177,7 @@ test('every screen of a lived-in week renders cleanly', async ({ page }, info) =
   // The Now card's, or on phone the card a tap on the block in progress shows.
   await (await showNow(page, phone)).getByRole('button', { name: 'Mark done now' }).click();
   const toast = page.locator('.toast');
-  await expect(toast).toContainText('Marked done after 19m.');
+  await expect(toast).toContainText('done after 19m');
   expect(await toast.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
   expect(await toast.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Instrument Sans');
   await page.screenshot({ path: info.outputPath('toast.png'), scale: 'css' });
@@ -236,10 +236,10 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
     await page.getByRole('button', { name: 'Next week' }).first().click();
     await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
   }
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    await steps.getByRole('button', { name: new RegExp(step) }).click();
+    await steps.getByRole('tab', { name: new RegExp(step) }).click();
     await look(page, info, `planning-${step.toLowerCase().replace(' ', '')}`);
   }
   await page.getByRole('button', { name: 'Save and exit' }).click();
@@ -247,10 +247,10 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   // The stretch's planning, from its card or More for Plan.
   await tab(page, phone, 'Plan');
   await planStretch(page, pane(page, 'Plan'));
-  const planSteps = page.getByRole('navigation', { name: /steps/ });
+  const planSteps = page.getByRole('tablist', { name: /steps/ });
   await expect(planSteps).toBeVisible();
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
-    await planSteps.getByRole('button', { name: new RegExp(step) }).click();
+    await planSteps.getByRole('tab', { name: new RegExp(step) }).click();
     await look(page, info, `plan-${step.toLowerCase().replace(' ', '')}`);
   }
   expect(errors).toEqual([]);
@@ -267,14 +267,13 @@ test('the links between areas reach their page and come back', async ({ page }, 
   if (phone) {
     // Today: work that didn't get done is placed on Today, which draws the week, and Cancel comes back.
     const lane = await waitingSheet(page);
-    await lane.getByRole('button', { name: /, (Not|Partly) done .*, to schedule$/ }).first().click();
+    await lane.locator('.tsrow', { hasText: /(Not|Partly) done/ }).getByRole('button').first().click();
     const card = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) });
     await card.getByRole('button', { name: 'Choose a time' }).click();
     await expect(shown('Today').getByText(/^Placing /)).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(shown('Today')).toBeVisible();
-    // Back where it was left: the card's sheet over the sheet it came from.
-    await card.getByRole('button', { name: 'Close', exact: true }).click();
+    // Back where it was left: the sheet it came from.
     await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Close' }).click();
   }
 

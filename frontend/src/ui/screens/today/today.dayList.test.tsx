@@ -290,7 +290,7 @@ describe("a row of the day's list", () => {
       fireEvent.pointerMove(window, { clientX: 100, clientY: 330, pointerType: layout === 'phone' ? 'touch' : 'mouse' });
       fireEvent.pointerUp(window, { clientX: 100, clientY: 330, pointerType: layout === 'phone' ? 'touch' : 'mouse' });
       await waitFor(async () => expect((await placed(t, 'a4')).map((b) => b.start)).toEqual([at('18:00')]));
-      expect(await screen.findByText(/^Placed Buy stamps, /)).toBeVisible();
+      expect(await screen.findByText('Placed Buy stamps on Mon Nov 2, 6pm.')).toBeVisible();
       await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Buy stamps done' })).toBeNull());
     });
   }
@@ -307,7 +307,7 @@ describe("a row of the day's list", () => {
     // Monday: tomorrow, then the rest of the week, and any day from the popup.
     expect(within(days).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Tomorrow', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Pick a day…']);
     await userEvent.click(within(days).getByRole('menuitem', { name: 'Thursday' }));
-    expect(await screen.findByText('Moved Buy stamps to Thursday, no set time')).toBeVisible();
+    expect(await screen.findByText('Moved Buy stamps to Thursday, no set time.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 'a4'))?.schedule).toEqual({ type: 'once', from: '2026-11-05', to: null });
     await waitFor(() => expect(within(column).queryByRole('checkbox', { name: 'Buy stamps done' })).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

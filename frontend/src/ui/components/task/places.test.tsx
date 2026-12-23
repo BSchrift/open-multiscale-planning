@@ -12,7 +12,7 @@ import { renderScreen } from '../../app/testing';
 
 afterEach(cleanup);
 
-// Monday, Nov 2 in Chicago, at 2pm.
+// Monday Nov 2 in Chicago, at 2pm.
 const ZONE = 'America/Chicago';
 const DAY = '2026-11-02';
 const at = (hour: number) => localToInstant(DAY, hour * 60, ZONE);
@@ -59,7 +59,7 @@ describe('the task popup opens from', () => {
   it('Done tasks', async () => {
     await open('oneoffs');
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
-    const name = await within(screen.getByRole('region', { name: 'Done tasks' })).findByRole('button', { name: 'Paint the fence' });
+    const name = await within(screen.getByRole('region', { name: 'Done tasks' })).findByRole('button', { name: 'Paint the fence, done' });
     await userEvent.click(name);
     await popup('Paint the fence');
     await closeBackTo(name);
@@ -78,7 +78,7 @@ describe('the task popup opens from', () => {
   it("a selected block's Details, on the card it's raised as on Today's day (phone)", async () => {
     await open('today', 'phone');
     await userEvent.click(await screen.findByRole('slider', { name: /^Draft the summary, 4pm to 5pm/ }));
-    const details = await waitFor(() => within(document.querySelector<HTMLElement>('.cev.raised:not(.settling)')!).getByRole('button', { name: 'Details' }));
+    const details = await waitFor(() => within(document.querySelector<HTMLElement>('.cev.raised:not(.settling)')!).getByRole('button', { name: 'Open' }));
     await userEvent.click(details);
     const element = await popup('Draft the summary');
     expect(within(element).getByText('it').tagName).toBe('STRONG');
@@ -87,7 +87,7 @@ describe('the task popup opens from', () => {
 
   it('a To schedule row, by its name, with its To schedule section first and its suggested times there', async () => {
     await open('today');
-    const name = await screen.findByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ });
+    const name = await within(await screen.findByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Check the totals' });
     await userEvent.click(name);
     const element = await popup('Check the totals');
     const section = within(element).getByRole('region', { name: /^To schedule/ });
@@ -123,7 +123,7 @@ describe('the task popup opens from', () => {
       const block = await screen.findByRole('button', { name: /^Draft the summary/ });
       expect(block).toHaveAttribute('aria-haspopup', 'dialog');
       await userEvent.click(block);
-      expect(within(blockSection(await popup('Draft the summary'))).getByRole('button', { name: 'Move…' })).toBeVisible();
+      expect(within(blockSection(await popup('Draft the summary'))).getByRole('button', { name: 'Move to…' })).toBeVisible();
       await closeBackTo(block);
     });
   }

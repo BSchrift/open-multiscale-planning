@@ -73,7 +73,7 @@ async function sample(w: Writer) {
   for (const [id, title, minutes] of [['c1', 'List the recipes', 60], ['c2', 'Test the bread recipe', 120], ['c3', 'Photograph the dishes', 180], ['c4', 'Find a printer', 30]] as const) {
     await task(w, id, 'cookbook', 'recipes', title, minutes);
   }
-  // Behind pace outside this stretch, with an undated milestone and a task with no estimate.
+  // Behind outside this stretch, with an undated milestone and a task with no estimate.
   await w.create('project', { title: 'Learn the guitar', state: 'active', start: '2026-05-01', end: '2027-01-31' }, 'guitar');
   await w.create('milestone', { project_id: 'guitar', title: 'Learn three songs' }, 'songs');
   await task(w, 'g1', 'guitar', 'songs', 'Practise the chords', 30);
@@ -184,7 +184,7 @@ describe('Pick: what this stretch means', () => {
     });
     const guitar = project(v, 'Learn the guitar');
     expect(guitar.status.pill).toBe('Behind');
-    expect(guitar).toMatchObject({ inStretch: false, shown: true, more: 3, reason: { long: 'Behind pace, outside this stretch', short: 'Behind pace' } });
+    expect(guitar).toMatchObject({ inStretch: false, shown: true, more: 3, reason: { long: 'Behind, outside this stretch', short: 'Behind' } });
     expect(guitar.groups).toHaveLength(1);
     expect(guitar.groups[0]).toMatchObject({ folded: true, counts: '3 tasks, 1h 30m, 1 with no estimate' });
     // No tasks shows the same way.
@@ -193,7 +193,7 @@ describe('Pick: what this stretch means', () => {
 
   it('walk case 5: a task that needs a new time is in one group above the projects, once, and counts in "need you" until it is answered', async () => {
     const v = await viewOf(sample);
-    expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([['Measure the walls', 'Kitchen renovation', 'Missed Thu Nov 12 · 1h']]);
+    expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([['Measure the walls', 'Kitchen renovation', 'Not done Thu Nov 12 · 1h']]);
     expect(v.newTime.minutes).toBe(60);
     expect(project(v, 'Kitchen renovation').groups.flatMap((g) => titles(g.rows))).not.toContain('Measure the walls');
     expect(titles(v.needYou.newTime)).toEqual(['Measure the walls']);
@@ -224,10 +224,10 @@ describe('Pick: what this stretch means', () => {
       await w.create('week_plan', { week_start: '2026-11-09', finished_at: '2026-11-08T20:00:00Z' }, weekPlanId('2026-11-09'));
     });
     expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([
-      ['Restring it', 'Learn the guitar', 'Ignored at last planning · 30m'],
+      ['Restring it', 'Learn the guitar', 'Not picked at last planning · 30m'],
       ['Sand the doors', 'Kitchen renovation', 'Partly Tue Nov 10 · 1h left'],
-      ['Measure the walls', 'Kitchen renovation', 'Missed Thu Nov 12 · 1h'],
-      ['Book the gas check', 'One offs', 'Missed Fri Nov 13 · 30m'],
+      ['Measure the walls', 'Kitchen renovation', 'Not done Thu Nov 12 · 1h'],
+      ['Book the gas check', 'One offs', 'Not done Fri Nov 13 · 30m'],
     ]);
     expect(v.oneOffs.rows.map((r) => r.title)).not.toContain('Book the gas check');
     expect(titles(v.needYou.newTime)).toEqual(['Restring it', 'Sand the doors', 'Measure the walls', 'Book the gas check']);
@@ -250,7 +250,7 @@ describe('Pick: what this stretch means', () => {
 
   it('a shown project with no aim, nothing suggested and nothing that needs you is quiet, for Other projects', async () => {
     const v = await viewOf(sample);
-    // Behind pace and new since you planned aren't things to answer, so those fold too; one with a task in the week doesn't.
+    // Behind and new since you planned aren't things to answer, so those fold too; one with a task in the week doesn't.
     expect(v.projects.filter((p) => p.quiet).map((p) => p.plan.project.title).sort()).toEqual(['Kitchen renovation', 'Learn the guitar', 'Plan the garden']);
   });
 

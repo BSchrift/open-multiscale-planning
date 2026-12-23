@@ -38,7 +38,7 @@
 [data-layout='phone'] div.cev.tlhold { overflow: visible; }
 [data-layout='phone'] div.cev.tlhold::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
 /* The block under way keeps its start, so it isn't .evdrag, and still shows its bottom edge on hover. */
-[data-layout='desktop'] .cev:hover > .evh { background: var(--project); }
+[data-layout='desktop'] .cev:hover > .evh { background: var(--accent); }
 /* An Inbox item's block says Inbox under its title on phone, where no other block has a time line. */
 [data-layout='phone'] .cev .time { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The block being dragged rides above the suggested time. */
@@ -107,7 +107,7 @@
 [data-layout='phone'] .tdrow .chev { flex: none; color: var(--ink-3); }
 [data-layout='phone'] .tdplan > .btn { flex: none; white-space: nowrap; }
 [data-layout='phone'] .tdplan { align-items: center; min-height: calc(var(--tap) + var(--space-3)); font-size: var(--fs-meta); line-height: var(--lh-meta); }
-[data-layout='phone'] .tdsh { margin: 0; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+[data-layout] .tdsh { margin: 0; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); }
 /* Due: an all-day row on the day's card, chips beside the hour labels' gutter. */
 [data-layout='phone'] .tddue { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) calc(-1 * var(--space-4)) calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--hairline); background: var(--card); }
 [data-layout='phone'] .tdduel { flex: none; width: calc(var(--space-12) + var(--space-1)); padding-right: var(--space-2); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: right; }
@@ -226,8 +226,6 @@
 [data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline):first-child { border-top: 0; }
 /* A card held in the waiting sheet lifts out of it, and the sheet steps aside so it can be let go on the day. */
 [data-layout='phone'] .sheet.aside, [data-layout='phone'] .scrim:has(+ .sheet.aside) { visibility: hidden; }
-/* Under a row's popup, Today's sheets step out of sight until it closes. */
-[data-layout='phone'] .sheet.behind, [data-layout='phone'] .scrim:has(+ .sheet.behind) { visibility: hidden; }
 
 /* The phone's Today with the week's strip over its day (week/Phone.tsx's host). The strip's three pieces meet with no
    gap, so its day row can stick through the whole day. */
@@ -442,6 +440,13 @@
 /* Wide enough for a row's three choices on one line, the day beside it giving way, but in a narrow window no wider
    than two fifths of it, nor narrower than the column it takes the place of. */
 [data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 760px) minmax(max(280px, min(396px, 40%)), 1fr); }
+/* Under 1100px there's one column, so the day never has less than 400px: the list goes under the lead card, and the panel
+   above the day, each at its full height. */
+@media (max-width: 1099px) {
+  [data-layout='desktop'] .wrap.today.dlgrid, [data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+  [data-layout='desktop'] .wrap.today.dlgrid > .dlcol { position: static; grid-column: 1; grid-row: auto; }
+  [data-layout='desktop'] .ptpanel { max-height: none; }
+}
 /* Desktop's day while a row is placed by hand is the drag day Week and the Schedule step draw on phone (DragDay.tsx),
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */

@@ -1,7 +1,7 @@
 // Today's timeline beyond moving a block, which today.spec.ts has: Calendar or List, the calendar's zoom, and changing
 // a block's length, both one still to come and the one under way.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
@@ -206,7 +206,7 @@ test('a block still to come changes its length from its bottom edge, held first 
     await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Write the report is now 4pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4pm to 5:30pm.')).toBeVisible();
   await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5:30pm/ })).toBeVisible();
   // Changing its length is not a click: nothing opens.
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -222,9 +222,9 @@ test('on desktop, Shift and the arrow keys change a block’s length a quarter h
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:45pm/ });
   await b.focus();
   await page.keyboard.press('Shift+ArrowDown');
-  await expect(page.getByText('Write the report is now 4pm to 5pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4pm to 5pm.')).toBeVisible();
   for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowUp');
-  await expect(page.getByText('Write the report is now 4pm to 4:15pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4pm to 4:15pm.')).toBeVisible();
   const short = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await expect(short).toBeFocused();
   // Steps in a row are one change, so Undo goes back to before the first.
@@ -253,7 +253,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     await page.mouse.down();
     await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height / 2 + 30, { steps: 4 });
     await page.mouse.up();
-    await expect(page.getByText(/^Paint the fence is now/)).toHaveCount(0);
+    await expect(page.getByText(/^Moved Paint the fence/)).toHaveCount(0);
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
     await grabMouse(page, { x, y: edge.y + edge.height / 2 });
@@ -261,7 +261,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Paint the fence is now 1:30pm to 3:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Paint the fence to 1:30pm to 3:30pm.')).toBeVisible();
   await expect((await showNow(page, phone)).getByText(phone ? '1:30pm to 3:30pm' : 'Now, 1:30pm to 3:30pm')).toBeVisible();
   if (!phone) {
     const longer = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3:30pm/ });
@@ -269,7 +269,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     // Plain arrows would move a block still to come; this one stays where it started.
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Shift+ArrowUp');
-    await expect(page.getByText('Paint the fence is now 1:30pm to 3:15pm.')).toBeVisible();
+    await expect(page.getByText('Moved Paint the fence to 1:30pm to 3:15pm.')).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -325,7 +325,7 @@ test('a block held on phone lifts with one light tap from the device; a mouse dr
     await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 15, { steps: 4 });
     await page.mouse.up();
   }
-  await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { taps: unknown[] }).taps)).toEqual(phone ? [10] : []);
   // A hold on a block moves it: hold to create, which starts only on empty time, drafted nothing.
   expect(await rings(page)).toBe(0);
@@ -352,7 +352,7 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
     await expect(draft).toHaveCount(0);
     await expect(capture).toHaveCount(0);
     const still = await pressOnDay(page, '17:50', true);
-    await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+    await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     await letGo(page, still, true);
     await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
     expect(errors).toEqual([]);
@@ -381,27 +381,27 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
 
   // Down: the draft follows the mouse at once, from the press's quarter hour to the pointer's.
   await drag('17:50', '18:50');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await expect(capture).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('today-drag-draft.png') });
   await page.mouse.up();
   await expect(capture.getByText('Today, 5:45pm to 7pm')).toBeVisible();
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
-  await expect(draft).toHaveAttribute('title', '5:45pm to 7pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 7pm');
   await page.screenshot({ path: info.outputPath('today-drag-capture.png') });
   await cancelCapture();
 
   // Up.
   await drag('19:20', '18:10');
-  await expect(draft).toHaveAttribute('title', '6pm to 7:30pm');
+  await expect(draft).toHaveAttribute('data-tip', '6pm to 7:30pm');
   await page.mouse.up();
   await expect(capture.getByText('Today, 6pm to 7:30pm')).toBeVisible();
   await cancelCapture();
 
   // A drag that only just passes a click's wobble: the shortest block, a quarter hour.
   await drag('18:05', '18:05', 7);
-  await expect(draft).toHaveAttribute('title', '6pm to 6:15pm');
+  await expect(draft).toHaveAttribute('data-tip', '6pm to 6:15pm');
   await page.mouse.up();
   await expect(capture.getByText('Today, 6pm to 6:15pm')).toBeVisible();
   await cancelCapture();
@@ -471,8 +471,8 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   const at = await pressOnDay(page, '17:50', phone);
   const draft = page.locator('.cev.holddraft');
   await expect(draft).toBeVisible();
-  await expect(draft).toContainText('New task');
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toContainText('Untitled');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await expect(draft).toHaveClass(/\bs-placing\b/);
   await expect.poll(() => rings(page)).toBe(1);
   await page.screenshot({ path: info.outputPath('hold-draft.png') });
@@ -501,7 +501,7 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await page.screenshot({ path: info.outputPath('hold-capture.png') });
   await page.keyboard.press('Enter');
 
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 5:45pm to 6:45pm');
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox, 5:45pm to 6:45pm\./);
   await expect(draft).toHaveCount(0);
   const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
@@ -517,7 +517,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   const draft = page.locator('.cev.holddraft');
   const capture = page.getByRole('dialog', { name: 'Capture' });
   const pressed = await pressOnDay(page, '17:50', false);
-  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
   await letGo(page, pressed, false);
   await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
   await page.keyboard.type('Book dentist');
@@ -533,7 +533,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
     await page.mouse.move(from.x, from.y + 30, { steps: 2 });
     await page.mouse.up();
   });
-  await expect(draft).toHaveAttribute('title', '6:45pm to 7:45pm');
+  await expect(draft).toHaveAttribute('data-tip', '6:45pm to 7:45pm');
   await expect(capture.getByText('Today, 6:45pm to 7:45pm')).toBeVisible();
   await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
 
@@ -549,11 +549,11 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   await page.mouse.down();
   await page.mouse.move(edge.x, edge.y + 15, { steps: 4 });
   await page.mouse.up();
-  await expect(draft).toHaveAttribute('title', '6:45pm to 8:15pm');
+  await expect(draft).toHaveAttribute('data-tip', '6:45pm to 8:15pm');
   await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();
 
   await page.keyboard.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 6:45pm to 8:15pm');
+  await expect(page.locator('.toast')).toContainText(/^\s*Saved .+ to Inbox, 6:45pm to 8:15pm\./);
   await expect(page.getByRole('button', { name: 'Book dentist, Inbox, 6:45pm to 8:15pm.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -565,7 +565,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   // Waiting to be placed: above the day on desktop, and on phone behind Today's waiting row.
   const lane = page.getByRole('region', { name: 'To schedule' });
   const waiting = () =>
-    phone ? expect(page.getByRole('button', { name: /\d+ this week/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, .*, Project/ })).toBeVisible();
+    phone ? expect(page.getByRole('button', { name: /\d+ this week/ })).toBeVisible() : expect(lane.getByRole('button', { name: 'Write the report', exact: true })).toBeVisible();
   await waiting();
   await settled(page);
   const capture = page.getByRole('dialog', { name: 'Capture' });
@@ -574,7 +574,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   const draft = page.locator('.cev.holddraft');
   const hold = async () => {
     const at = await pressOnDay(page, '17:50', phone);
-    await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+    await expect(draft).toHaveAttribute('data-tip', '5:45pm to 6:45pm');
     await letGo(page, at, phone);
   };
 
@@ -582,7 +582,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await hold();
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-expanded', 'true');
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' })).toBeVisible();
   // The drafted time already gives the length, so Time waits in Add details.
@@ -595,7 +595,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(field).toBeFocused();
   // Typing names the new task, which stays first and lit, and finds other open tasks under where they live.
   await page.keyboard.type('paint');
-  await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: paint');
+  await expect(list.getByRole('option').first()).toHaveAccessibleName('Add task to Inbox: paint');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('group', { name: 'One offs' }).getByRole('option', { name: 'Paint the fence, One off, 1h 30m, Fits' })).toBeVisible();
   await expect(list.getByRole('option', { name: /^Write the report/ })).toHaveCount(0);
@@ -618,7 +618,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   }
 
   // Placed in the drafted time for its own length, rather than made anew, and Undo takes it off again.
-  await expect(page.locator('.toast')).toContainText(/Placed Write the report, .*5:45pm/);
+  await expect(page.locator('.toast')).toContainText(/Placed Write the report on .*5:45pm/);
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);
   const placed = page.locator('[aria-label^="Write the report, 5:45pm to 6:45pm"]');
@@ -637,7 +637,7 @@ test('a press held on time gone by drafts nothing, and a toast says why; a quick
   const past = await pressOnDay(page, '13:00', phone);
   await page.waitForTimeout(600);
   await letGo(page, past, phone);
-  await expect(page.locator('.toast')).toContainText('That time has gone by. Hold on a later time.');
+  await expect(page.locator('.toast')).toContainText("Couldn't add a block: that time has gone by.");
   await expect(page.locator('.cev.holddraft')).toHaveCount(0);
 
   const later = await pressOnDay(page, '18:00', phone);

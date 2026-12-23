@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, pane, planCard } from './seed';
 import type { Seed } from './seed';
@@ -75,10 +75,10 @@ test('the sheet shows whole, over the tab bar and the + button', async ({ page }
   expect(errors).toEqual([]);
 });
 
-/** 'Tue Nov 3, 6:15pm to 6:45pm' read off the block, as the toast says it: 'Tue 6:15pm'. */
+/** 'Tue Nov 3, 6:15pm to 6:45pm' read off the block, as the toast says it: 'Tue, 6:15pm'. */
 const said = (when: string) => {
   const [, day, time] = /(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, (\S+) to /.exec(when)!;
-  return `${day} ${time}`;
+  return `${day}, ${time}`;
 };
 
 test('Choose a time: the block waits on the calendar to drag beside what is busy, and Place here schedules it', async ({ page }, info) => {
@@ -120,7 +120,7 @@ test('Choose a time: the block waits on the calendar to drag beside what is busy
     await page.screenshot({ path: info.outputPath('planning-place-desktop.png') });
   }
   await page.getByRole('button', { name: 'Place here' }).click();
-  await expect(page.getByText(`Planning scheduled for ${said(when)}.`)).toBeVisible();
+  await expect(page.getByText(`Scheduled planning for ${said(when)}.`)).toBeVisible();
   // On phone, Today shows Saturday, where the block went, and its row saying when is today's. Today is pressed from
   // the keyboard, since a press with the pointer puts the toast and its Undo away.
   if (phone) await page.locator('.tdhead').getByRole('button', { name: 'Today' }).press('Enter');

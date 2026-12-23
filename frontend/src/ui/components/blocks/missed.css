@@ -1,71 +1,41 @@
-/* The missed blocks sheet (MissedSheet.tsx). One column: the top and the bar stay put, and the rows between scroll once
-   the sheet reaches its height. On phone it rises from the bottom; on desktop it's a small dialog in the middle. */
-[data-layout] .sheet.missed { display: flex; flex-direction: column; gap: 0; overflow: visible; }
-[data-layout] .missed .misstop { position: relative; flex: none; }
-[data-layout] .missed .misshead { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; }
-[data-layout] .missed .misshead h2 { margin: 0; }
-[data-layout] .missed .misscount { flex: 1; text-align: center; font-weight: var(--fw-strong); }
-[data-layout] .missed svg .solid { fill: currentColor; stroke: none; }
-
-[data-layout] .missed .misslist { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-/* A row: its name and meta, then its answers on a line under them, each an icon and its word (ts-02 A1). */
-[data-layout] .missed .missrow { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); min-height: 56px; padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--hairline); }
+/* The blocks to answer sheet (MissedSheet.tsx). On phone it rises over the lower part of the screen; on desktop it's a
+   small dialog in the middle. Its head and its foot are the shared sheet's. */
+[data-layout] .missed .misstools { min-height: var(--tap); margin-inline-start: calc(-1 * var(--space-2)); }
+/* A row: its name and meta, then its answers on a line under them, each an icon and its word. */
+[data-layout] .missed .missrow { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); padding: var(--space-3) var(--space-1); }
+[data-layout] .missed :is(.missrow, .missstep) + :is(.missrow, .missstep) { border-top: 1px solid var(--hairline); }
 [data-layout] .missed .missrow:has(.misstick) { flex-direction: row; align-items: center; }
 [data-layout] .missed .missanswers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 [data-layout] .missed .missrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-block); }
 [data-layout] .missed .missname { overflow-wrap: break-word; min-width: 0; }
-[data-layout] .missed .misstick { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; min-height: 44px; cursor: pointer; }
-[data-layout] .missed .misstick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+[data-layout] .missed .misstick { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; min-height: var(--tap); cursor: pointer; }
+[data-layout] .missed .misstick input { flex: none; width: max(20px, 1.25em); height: max(20px, 1.25em); margin: 0; accent-color: var(--accent); }
 [data-layout] .missed .misstick .quiet { flex: none; }
 
-/* The Partly step: a stepper for each row, and for a block's Partly in a task's popup. */
-[data-layout] .missed .missstep { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline); }
-[data-layout] .missed .missstep + p { margin: var(--space-3) 0 0; }
-[data-layout] .missed .missstep .stepper { justify-self: start; }
-
-[data-layout] .missed .missbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-3); }
-[data-layout] .missed .missbar .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
-[data-layout] .missed .missbar .btn svg {flex: none;width: var(--icon-sm);height: var(--icon-sm)}
-[data-layout] .missed .missnote { flex: 1 1 100%; margin: 0; }
+/* Partly's step: a stepper for each row. */
+[data-layout] .missed .missstep { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-1); }
 
 [data-layout='desktop'] .overlay:has(> .sheet.missed) { align-items: center; padding: var(--space-6); }
-[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) var(--ease); }
+[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; }
 
-/* On phone, as tall as its rows up to about 60% of the screen, above the keyboard; the top strip takes the swipe. */
+/* On phone, as tall as its rows up to about 60% of the screen, above the keyboard. */
 [data-layout='phone'] .sheet.missed {
   max-height: min(60vh, var(--sheet-room));
   max-height: min(60dvh, var(--sheet-room));
-  padding-top: 0;
-  animation: missed-up var(--dur-slow) var(--ease);
 }
-[data-layout='phone'] .missed .misstop { touch-action: none; }
-[data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }
 /* Three answers with their words across a phone's width, each on one line. */
-[data-layout='phone'] .missed .missbar .btn { flex: 1 1 0; padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; }
-[data-layout='phone'] .missed .missbar .btn.pri { flex-grow: 3; }
+[data-layout='phone'] .missed .missbar { flex-wrap: nowrap; }
+[data-layout='phone'] .missed .missbar .btn { flex: 1 1 auto; padding-inline: var(--space-2); white-space: nowrap; }
 
-/* At the largest text (ts-01 A): full height, a row's answers one per line, Select mode's answers one per line, and
-   only the bar pinned; the top scrolls with the rows. */
-:root[data-text='large'] [data-layout] .sheet.missed { overflow-y: auto; }
-:root[data-text='large'] [data-layout='phone'] .sheet.missed { height: var(--sheet-room); max-height: var(--sheet-room); }
-:root[data-text='large'] [data-layout] .missed .misslist { flex: 1 0 auto; overflow: visible; }
-:root[data-text='large'] [data-layout] .missed .misshead { flex-wrap: wrap; }
+/* At the largest text: full height, the head scrolling with the rows, and answers one to a line. */
+:root[data-text='large'] [data-layout='phone'] .sheet.missed { max-height: var(--sheet-room); }
+:root[data-text='large'] [data-layout] .missed .sheethead { position: static; }
 :root[data-text='large'] [data-layout] .missed .missanswers { flex-direction: column; align-items: stretch; }
-/* The minutes' stepper wraps at the largest text, its value on a line of its own over minus and plus, so the row's
-   name and value stay on the page (ts-01 A). */
+:root[data-text='large'] [data-layout] .missed .missbar .btn { flex: none; white-space: normal; }
+:root[data-text='large'] [data-layout] .missed .missrow:has(.misstick) { flex-direction: column; align-items: stretch; }
+:root[data-text='large'] [data-layout] .missed .misstick { flex-wrap: wrap; }
+/* The minutes' stepper wraps there, its value on a line of its own over minus and plus, so the row's name and value stay
+   on the page, in the sheet and in the popup's block section. */
 :root[data-text='large'] [data-layout] .missed .missstep { grid-template-columns: minmax(0, 1fr); }
 :root[data-text='large'] [data-layout] :is(.missed .missstep, .blockstep) .stepper { flex-wrap: wrap; justify-self: stretch; }
 :root[data-text='large'] [data-layout] :is(.missed .missstep, .blockstep) .stepval { flex: 1 1 100%; order: -1; min-width: 0; text-align: start; }
-:root[data-text='large'] [data-layout] .missed .missrow:has(.misstick) { flex-direction: column; align-items: stretch; }
-:root[data-text='large'] [data-layout] .missed .misstick { flex-wrap: wrap; }
-:root[data-text='large'] [data-layout] .missed .missbar { position: sticky; bottom: 0; flex-direction: column; align-items: stretch; background: var(--raised); }
-:root[data-text='large'] [data-layout='phone'] .missed .missbar .btn { flex: none; white-space: normal; }
-/* The sheet's foot padding sits under a bar stuck to the bottom, so the bar reaches over it: rows scrolled behind don't
-   show below it. */
-:root[data-text='large'] [data-layout='phone'] .missed .missbar { bottom: calc(-1 * var(--space-8)); margin-bottom: calc(-1 * var(--space-8)); padding-bottom: var(--space-8); }
-
-@keyframes missed-up { from { transform: translateY(calc(100% * var(--motion-distance))); } }
-@keyframes missed-in { from { opacity: 0; transform: translateY(calc(8px * var(--motion-distance))); } }
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .sheet.missed { animation: none; }
-}

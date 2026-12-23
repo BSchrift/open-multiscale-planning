@@ -33,6 +33,7 @@ import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
 import { noFiles } from '../../core/sync-testing';
+import { spokenMinutes } from '../../core/dates';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -356,4 +357,33 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
 export function expectOnePrimary(view: ParentNode = document.body): void {
   const filled = [...view.querySelectorAll<HTMLElement>('.btn.pri')].filter((b) => !b.closest('[inert], [hidden], [aria-hidden="true"]'));
   if (filled.length > 1) throw new Error(`Two filled buttons in one view: ${filled.map((b) => `"${b.textContent?.trim() || b.getAttribute('aria-label')}"`).join(', ')}`);
+}
+
+const inWords = (text: string) => text.toLowerCase().replace(/(\d+)h(?: (\d+)m)?/g, (_, h, m) => spokenMinutes(Number(h) * 60 + Number(m ?? 0))).replace(/(\d+)m\b/g, (_, m) => spokenMinutes(Number(m)));
+
+/**
+ * Every item row (docs/design.md#rows): its title is a button of its own with no control inside, and what its meta line
+ * shows is in the accessibility tree as text beside that button. Throws, naming the row.
+ */
+export function expectItemRows(view: ParentNode = document.body): void {
+  for (const row of view.querySelectorAll<HTMLElement>('.itemrow')) {
+    const title = row.querySelector<HTMLElement>('.itemtitle');
+    const name = title?.getAttribute('aria-label') ?? row.textContent;
+    if (!title) throw new Error(`An item row has no title button: ${name}`);
+    if (title.querySelector('button, a, input, [role="button"], [tabindex]')) throw new Error(`A control is nested in the title of "${name}"`);
+    if (title.querySelector('.itemmeta')) throw new Error(`The meta line of "${name}" is inside its title button`);
+    const meta = row.querySelector<HTMLElement>('.itemmeta');
+    if (!meta) continue;
+    const heard = [...meta.childNodes].filter((n) => !(n instanceof HTMLElement && n.closest('[aria-hidden="true"]'))).map((n) => n.textContent).join(' ').trim();
+    if (!heard) throw new Error(`The meta line of "${name}" is hidden from screen readers`);
+  }
+}
+
+/** Every option or cell of a search field's list says, in its name, each fact its row shows, durations in full words. */
+export function expectOptionsSaid(view: ParentNode = document.body): void {
+  for (const option of view.querySelectorAll<HTMLElement>('[role="option"][aria-label], [role="gridcell"][aria-label]')) {
+    const said = inWords(option.getAttribute('aria-label')!);
+    const missing = inWords(option.textContent ?? '').split(/[^\p{L}\d]+/u).filter((word) => word.length > 2 && !said.includes(word));
+    if (missing.length) throw new Error(`"${option.getAttribute('aria-label')}" leaves out ${missing.join(', ')}`);
+  }
 }

@@ -8,9 +8,9 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
+import { addDays, diffDays, formatDate, formatDay, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { fitState, numbersWords } from '../../../core/weekNumbers';
-import { FitRing } from '../../components/week/FitRing';
+import { FitBar } from '../../components/week/FitBar';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -46,6 +46,7 @@ import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { KindMark } from '../../components/ds/Parts';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 
@@ -73,7 +74,7 @@ const longDay = (date: LocalDate) => LONG_DAYS[weekday(date)];
 
 /** A day said from today, as the phone's Today heads it: "Today" and "Tue, Nov 24", or "Thursday" and "Nov 26". */
 export function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
-  if (date === today) return { name: 'Today', date: `${formatWeekday(date)}, ${formatDate(date)}` };
+  if (date === today) return { name: 'Today', date: formatDay(date) };
   if (date === addDays(today, 1)) return { name: 'Tomorrow', date: formatDate(date) };
   if (date === addDays(today, -1)) return { name: 'Yesterday', date: formatDate(date) };
   return { name: longDay(date), date: formatDate(date) };
@@ -191,9 +192,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   /** Choose a time on a card: its block waits at its first suggested time, ready to drag. */
   const chooseTime = (item: LaneItem) => startPlacing({ mode: 'place', item, length: item.length, fromDrawer: false }, item.offers[0] ? { ...item.offers[0] } : null);
 
-  // Find a time or Place on calendar from Today: the task's block waits at its best time, ready to drag; Choose a time
-  // on a card with no task row, such as a practice's session, places that card. Choose another time for planning: its
-  // block waits at the time it was given or carried to, on today if that day has gone, and focus goes to it.
+  // Choose a time on work waiting in To schedule: its block waits at its first suggested time and own length, ready to
+  // drag. Find a time or Place on calendar from Today: the task's block waits at its best time. Choose a time for
+  // planning: its block waits at the time it was given or carried to, on today if that day has gone. Focus goes to it.
   const focusBlock = useRef(false);
   useEffect(() => {
     if (!props.place) return;
@@ -206,10 +207,12 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       focusBlock.current = true;
       return;
     }
-    const row = model.addGroups.flatMap((g) => g.rows).find((r) => r.task.id === props.place);
     const waiting = model.unscheduled.find((x) => x.id === props.place);
-    if (row) startPlacing({ mode: 'place', item: rowItem(row), length: Math.min(row.left, FIRST_BLOCK_MIN), fromDrawer: false }, null);
-    else if (waiting) chooseTime(waiting);
+    const row = model.addGroups.flatMap((g) => g.rows).find((r) => r.task.id === props.place);
+    if (waiting) chooseTime(waiting);
+    else if (row) startPlacing({ mode: 'place', item: rowItem(row), length: Math.min(row.left, FIRST_BLOCK_MIN), fromDrawer: false }, null);
+    // Focused, its block scrolls into view.
+    focusBlock.current = !!(waiting || row);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.place]);
   const root = useRef<HTMLDivElement>(null);
@@ -330,14 +333,14 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
 
   const placingText = placing && at
     ? `${placing.mode === 'move' ? 'Moving' : 'Placing'} ${drawnOf(placing).title}, ${formatMinutes(at.end - at.start)}${
-        placing.mode === 'move' ? `, from ${formatWeekday(placing.block.date)} ${formatTimeOfDay(placing.block.start)}` : ''
+        placing.mode === 'move' ? `, from ${formatWeekday(placing.block.date)}, ${formatTimeOfDay(placing.block.start)}` : ''
       }`
     : '';
   const placingNote =
     !placing || !at
       ? ''
       : late && plan
-        ? `Too late: plan it by ${dayName(plan.last)}.`
+        ? `Plan it by ${dayName(plan.last)}.`
         : gone
           ? 'That time has passed.'
           : slotNotes({ ...at, id: placing.mode === 'move' ? placing.block.id : 'draft' }, workOf(placing), ctx).join(' ');
@@ -443,7 +446,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       heading: words,
       menu: [
         // A planned week changes in planning, on Schedule, which places nothing for planning itself.
-        ...(isThis && model.thisPlanned && !placing ? [{ id: 'week.change', label: "Change this week's plan", icon: 'pen' as const }] : []),
+        ...((isThis || offset === 1) && data.weekPlans.some((p) => p.week_start === data.week && p.finished_at) && !placing
+          ? [{ id: 'week.change', label: `Change ${isThis ? 'this' : 'next'} week's plan`, icon: 'pen' as const }]
+          : []),
         ...(!placing && resetShown(data, offset, now) ? [{ id: 'week.reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' as const }] : []),
         ...(offset <= 0 ? [{ id: 'week.analytics', label: isThis ? "See this week's analytics" : "See that week's analytics", icon: 'week' as const }] : []),
         // Today's card plans next week from Friday; before then, and until it's planned, it's here.
@@ -528,7 +533,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
               {/* A week gone by has no time ahead to count. */}
               {stripWeek >= stripModel.current && (
                 <span className="sfsum">
-                  {!gated && <FitRing share={stripModel.numbers.share} state={fitState(stripModel.numbers, false)} />}
+                  {!gated && <FitBar numbers={stripModel.numbers} state={fitState(stripModel.numbers, false)} apart />}
                   <span className="strong">{gated ? 'Not planned yet' : numbersWords(stripModel.numbers).planned}</span>{' '}
                   <span className={stripModel.numbers.free < 0 ? 'weekover' : 'quiet'}>
                     {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
@@ -651,7 +656,10 @@ function AddDrawer(props: { model: WeekModel; onClose(): void; onPlace(row: AddR
       {model.addList().length === 0 && <p className="quiet">Nothing is waiting to be added.</p>}
       {model.addList().map((g) => (
         <div key={g.name}>
-          <h3 className={g.oneOffs ? 'mhead wkgroup' : 'wkgroup'}>{g.name}</h3>
+          <h3 className="wkgroup">
+            {g.oneOffs && <KindMark kind="oneoff" />}
+            {g.name}
+          </h3>
           {g.rows.map((r) => {
             const on = selected === r.task.id;
             const len = lengths[r.task.id] ?? Math.min(r.left, FIRST_BLOCK_MIN);

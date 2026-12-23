@@ -20,7 +20,7 @@ const SOON_MS = 15 * 60_000;
 export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(after: Element | null): void }) {
   const { stretch, first } = props;
   const p = { stretch, first };
-  // Place here holds the fill while something's placed by hand (foundation 5).
+  // Place here holds the fill while something's placed by hand.
   const held = useContext(PlacingHolds);
   const { clock, layout } = useApp();
   const planning = usePlanningTimes(p);
@@ -70,7 +70,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
               variant={held ? 'secondary' : 'primary'} className={btn}
               type="button"
               aria-label={`Schedule for ${shortTime(best)}: planning`}
-              disabled={act.pending}
+              pending={act.pending}
               onClick={() => void act.schedule(p, best).then(gone())}
             >
               Schedule for {shortTime(best)}

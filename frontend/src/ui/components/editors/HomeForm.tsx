@@ -127,7 +127,7 @@ export function HomeForm(props: {
   };
 
   const btn = { size: 'compact' as const };
-  const label = `New ${kind}`;
+  const label = `Add ${kind}`;
   // Adding the item is the next step, so a project's button only makes it.
   const submit = kind === 'project' ? 'Add project' : onCard || filing ? `Add ${kind}` : `Make it a ${kind}`;
   const cap = (k: string) =>
@@ -189,7 +189,7 @@ export function HomeForm(props: {
           )
         ) : (
           <div className="popfield">
-            <label htmlFor={goalId}>New goal name</label>
+            <label htmlFor={goalId}>Goal name</label>
             <div className="row nowrap">
               <input maxLength={MAX_TITLE} id={goalId} ref={goalRef} className="field grow" {...tie.field(!!title.trim() && !newGoal.trim())} autoFocus value={newGoal} onChange={(event) => change(setNewGoal)(event.target.value)} />
               <Button {...btn} className="iconbtn" type="button" aria-label="Cancel new goal" onClick={() => setNewGoal(null)}>

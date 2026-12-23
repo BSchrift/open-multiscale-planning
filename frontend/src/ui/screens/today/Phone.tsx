@@ -22,7 +22,6 @@ import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { sincePlanned } from '../../../core/queue';
 import { Sheet } from '../../components/Sheet';
-import { onTaps } from '../../components/Toast';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { SinceGroup } from '../../components/planning/SincePlanned';
 import { StretchRow } from '../../components/planning/StretchRow';
@@ -201,12 +200,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.topSignal, nav.tab, shown]);
 
-  // Dismissed, the conflict is gone from here on, as if there were none: the day opens where it opens. Its notice keeps
-  // its place until the next tap, since the row below can have its bin just where Dismiss was: tapped twice, or again to
-  // check, the second tap lands on nothing. Let go on that tap's click, as the toast is, so the page closes up after it.
+  // Dismissed, the conflict is gone from here on, as if there were none: the day opens where it opens.
   const [shift, dismissShift, dismissRef] = useConflict(data);
-  const [gap, setGap] = useState(0);
-  useEffect(() => (gap ? onTaps(() => setGap(0)) : undefined), [gap]);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
 
   // One card to plan at a time, as on desktop (index.tsx), else a stretch's row.
@@ -346,32 +341,32 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
-            {!shift && gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}
-            {shift && (
-              <div className="warn shiftwarn" role="status">
-                <div className="grow100 between">
-                  <div>
-                    <div className="strong">Scheduling conflict</div>
-                    <div>{clash}</div>
+            <Fold open={!!shift} notice>
+              {shift && (
+                <div className="warn shiftwarn" role="status">
+                  <div className="grow100 between">
+                    <div>
+                      <div className="strong">Scheduling conflict</div>
+                      <div>{clash}</div>
+                    </div>
+                    <Button
+                      ref={dismissRef}
+                      variant="icon"
+                      icon="close"
+                      label="Dismiss: Scheduling conflict"
+                      type="button"
+                      onClick={() => {
+                        setPanel(null);
+                        dismissShift();
+                      }}
+                    />
                   </div>
-                  <Button
-                    ref={dismissRef}
-                    variant="icon"
-                    icon="close"
-                    label="Dismiss: Scheduling conflict"
-                    type="button"
-                    onClick={(e) => {
-                      setGap(e.currentTarget.closest('.shiftwarn')!.getBoundingClientRect().height);
-                      setPanel(null);
-                      dismissShift();
-                    }}
-                  />
+                  <Button type="button" aria-expanded={panel?.kind === 'shift'} onClick={() => setPanel(panel?.kind === 'shift' ? null : { kind: 'shift' })}>
+                    Shift rest of today
+                  </Button>
                 </div>
-                <Button type="button" aria-expanded={panel?.kind === 'shift'} onClick={() => setPanel(panel?.kind === 'shift' ? null : { kind: 'shift' })}>
-                  Shift rest of today
-                </Button>
-              </div>
-            )}
+              )}
+            </Fold>
             <Fold open={panel?.kind === 'shift' && !!shift}>
               {shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
             </Fold>

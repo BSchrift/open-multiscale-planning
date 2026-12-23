@@ -113,6 +113,48 @@ describe('a conflict with the calendar', () => {
       expect(await screen.findByText('Write the report conflicts with Quiz night.')).toBeVisible();
     });
   });
+
+  describe('dismissed on phone, where its notice is above the day', () => {
+    const dismiss = () => screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' });
+
+    it('leaves no space where it was, without another tap, focus going to Undo', async () => {
+      await open(day, { layout: 'phone' });
+      // jsdom has no layout, so the notice is given a height.
+      (await dismiss()).closest('.shiftwarn')!.getBoundingClientRect = () => ({ height: 160 }) as DOMRect;
+      // Straight to Undo, by way of nothing else: focus on a control the page has scrolled past would scroll it back.
+      const focused: string[] = [];
+      const seen = (e: FocusEvent) => focused.push((e.target as HTMLElement).getAttribute('aria-label') ?? (e.target as HTMLElement).textContent!);
+      const button = await dismiss();
+      button.focus();
+      document.addEventListener('focusin', seen);
+      await userEvent.click(button);
+      document.removeEventListener('focusin', seen);
+      expect(focused).toEqual(['Undo']);
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+      expect(document.querySelector('.shiftwarn')).toBeNull();
+      expect([...document.querySelectorAll<HTMLElement>('.tdphone [aria-hidden]')].filter((el) => el.style.height)).toEqual([]);
+    });
+
+    it('changes its words where it is when another conflict takes its place', async () => {
+      await open(
+        async (w) => {
+          await day(w);
+          await w.set('calendar', CALENDAR_ID, {
+            events: [
+              { id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') },
+              { id: 'e2', calendar: 'g1', title: 'Dinner', start: at('17:00'), end: at('17:15') },
+            ],
+          });
+        },
+        { layout: 'phone' },
+      );
+      const notice = (await dismiss()).closest('.shiftwarn');
+      await userEvent.click(await dismiss());
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      expect(document.querySelector('.shiftwarn')).toBe(notice);
+      expect(notice!.closest('.foldbox')).not.toHaveAttribute('data-moving');
+    });
+  });
 });
 
 describe('work that needs a new time waits in To schedule', () => {

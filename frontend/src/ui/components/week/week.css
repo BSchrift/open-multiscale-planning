@@ -211,7 +211,7 @@
 }
 
 /* Today's disc is no wider than fits beside the day's letter on a 375pt phone, where a wider one wrapped under it. */
-[data-layout='phone'] .sfdays .todayfig {
+[data-layout='phone'] .wstrip .todayfig {
   min-width: 1.5em;
   height: 1.5em;
   margin-block: -0.08em;

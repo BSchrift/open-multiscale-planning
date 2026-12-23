@@ -172,11 +172,12 @@
 [data-layout='desktop'] .pane:has(.wkplacebar) { scroll-padding-top: calc(var(--placebar-h, 0px) + var(--space-2)); }
 /* The corner card or its pill takes its height off the foot of the scroll, so a focused block never sits under it. */
 [data-layout='desktop'] .pane:has(.week) { scroll-padding-bottom: calc(var(--prompt, 0px) + var(--space-6)); }
-/* To schedule takes one row: what changed since planning, its count, then its cards scrolling sideways. */
-[data-layout='desktop'] .wkband { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-3); }
-[data-layout='desktop'] .wkband .lanerow { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
+/* To schedule takes one row: what changed since planning, its count, then its cards scrolling sideways. In a narrow
+   window what doesn't fit goes to the next line. */
+[data-layout='desktop'] .wkband { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+[data-layout='desktop'] .wkband .lanerow { flex: 1 1 200px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
 [data-layout='desktop'] .wkbandhead { flex: none; }
-[data-layout] .sinceline { flex: none; gap: var(--space-2); }
+[data-layout] .sinceline { flex: 0 1 auto; flex-wrap: wrap; gap: var(--space-2); }
 [data-layout] .sincecount { gap: var(--space-1); }
 [data-layout] .wkhidden { display: none; }
 

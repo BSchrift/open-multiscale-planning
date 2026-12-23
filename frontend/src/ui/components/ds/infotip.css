@@ -45,7 +45,7 @@
   z-index: var(--z-dialog);
   box-sizing: border-box;
   width: max-content;
-  max-width: min(320px, calc(100vw - 2 * var(--space-4)));
+  max-width: min(23em, calc(100vw - 2 * var(--space-4)));
   overflow-y: auto;
   scroll-margin: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
     max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
@@ -59,7 +59,7 @@
   font-weight: var(--fw-regular);
   line-height: var(--lh-label);
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   animation: infotip-in var(--dur-fast) var(--ease);
 }
 

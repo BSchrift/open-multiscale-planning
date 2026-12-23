@@ -90,6 +90,20 @@ export function firstControl(from: Element | null): HTMLElement | null {
   return null;
 }
 
+/**
+ * The first control on Today that shows whole below the strip, for focus once a row stuck there has gone: the first one
+ * after it on the page can be hours up the day, and focus would scroll there.
+ */
+function inView(): HTMLElement | null {
+  const top = document.querySelector('.tdphone .sfbg')?.getBoundingClientRect().bottom ?? 0;
+  const controls = [...document.querySelectorAll<HTMLElement>('.tdphone > :not(.sffold) :is(button:not([disabled]), a[href])')];
+  const shows = (el: HTMLElement) => {
+    const box = el.getBoundingClientRect();
+    return box.top >= top && box.bottom <= window.innerHeight;
+  };
+  return controls.find(shows) ?? document.querySelector<HTMLElement>('.tdphone .sfslim');
+}
+
 export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; putAway: PutAway }) {
   const { data, unplanned } = props;
   const { clock, sync } = useApp();
@@ -381,9 +395,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               <ConnectRow
                 big={big}
                 onConnect={() => void call(sync!.connectCalendar)}
-                onSkip={(after) => {
+                onSkip={() => {
                   setSkippedCalendar(week);
-                  onGone(after);
+                  land(inView);
                 }}
               />
             )}

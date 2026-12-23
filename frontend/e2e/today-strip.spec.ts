@@ -542,7 +542,9 @@ test("Plan has no week cards, Today's menu changes the week's plan in planning, 
 test('with no calendar connected, one row to connect it stays under the strip where Today opens, the day below it, until × puts it away', async ({ page, baseURL }, info) => {
   await standInApi(page.context(), baseURL!);
   await open(page);
-  await saved(page, 'Sand the deck');
+  // A block this morning, above where Today opens, is the first control after the row.
+  await seed(page, answeredAtNoon);
+  await saved(page, 'Rake the leaves');
   await signIn(page);
   await page.reload();
   await todayRead(page, true);
@@ -570,6 +572,8 @@ test('with no calendar connected, one row to connect it stays under the strip wh
 
   await skip.tap();
   await expect(connect).toHaveCount(0);
+  // Focus goes to something in view, so the day stays where it was.
+  await expect.poll(() => page.evaluate(() => (document.activeElement?.closest('.pane')?.contains(document.activeElement) ? document.activeElement.getBoundingClientRect().top : -1))).toBeGreaterThan(0);
   await atBand(page, '13:00');
   // Kept through a reload, for the week.
   await page.reload();

@@ -247,7 +247,8 @@
    which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear
    of it too, by a scroll margin of its height rather than the page's scroll padding, since the list's own controls are in
    that padding: focus on one would scroll the page to show it, and the stuck list with it, till the day came down. */
-[data-layout='phone'] .tdphone .tdpaged * {
+[data-layout='phone'] .tdphone .tdpaged *,
+[data-layout='phone'] .tdphone > :is(.dlband, .tdcal) ~ :not(.tdcal) * {
   scroll-margin-top: calc(var(--day-list, 0px) + var(--connect-row, 0px));
 }
 /* The list's own controls, stuck a little into that padding, are in view where they are. */

@@ -319,9 +319,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`InfoTip`**: the ⓘ, for what something on the screen means or does, never opened in place, which would push what's
   below it down: `<InfoTip label="What pausing does">One or two short sentences.</InfoTip>`. The label names the button
   and its popover. The button is the `info` icon in `--ink-2`, 36px on desktop and 44pt on phone. The popover is
-  `--raised` with `--shadow-2`, Label text and at most 320px wide. It hangs below the button, or above where there's more
-  room, and keeps 16px from the window's edges and clear of the notch; taller than its room, it scrolls. It takes focus,
-  so a screen reader reads it, and is drawn in the dialog its button is in. Esc, a press outside, which reaches nothing
+  `--raised` with `--shadow-2`, Label text and at most 23 times its size wide. It hangs below the button, or above where
+  there's more room, and keeps 16px from the window's edges and clear of the notch; too tall for either, it takes the
+  window's height over the button, and scrolls. It takes focus, so a screen reader reads it, keeps to it and finds a
+  Close that isn't drawn, and it's drawn in the dialog its button is in. Esc, a press outside, which reaches nothing
   under it, or the button closes it and gives focus back; Tab closes it and goes on from the button. A key to signs goes
   in `className="infokey"`, a line each. It's drawn over the page, so the reference page doesn't hold it;
   `e2e/info-tips.spec.ts` does.

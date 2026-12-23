@@ -354,6 +354,9 @@ describe('the Now card', () => {
       // On desktop it names the key that does the same.
       expect(within(key).getByText('Tap the ring or press Alt+P to pause the countdown')).toBeVisible();
       expect(within(key).getByText('Resume, and the end moves later')).toBeVisible();
+      // The key it names works while it's open.
+      await userEvent.keyboard('{Alt>}p{/Alt}');
+      expect(await within(now).findByRole('button', { name: /^Resume, / })).toBeVisible();
       await userEvent.click(info);
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(info).toHaveFocus();

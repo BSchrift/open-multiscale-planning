@@ -1,6 +1,7 @@
 // The ⓘ (docs/design.md): a button that says what something on the screen means, in a small popover over the page, so
 // nothing under it moves. It hangs below its button, or above where there's more room, inside the window's edges, and
-// takes focus, so a screen reader reads it. Esc, a press outside or the button again closes it and gives focus back.
+// takes focus, so a screen reader reads it and keeps to it. Esc, a press outside, the button again or a screen reader's
+// Close closes it and gives focus back.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -76,12 +77,15 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
       const bottom = window.innerHeight - inset('Bottom');
       const below = bottom - at.bottom - GAP;
       const above = at.top - GAP - inset('Top');
-      const up = el.scrollHeight + el.offsetHeight - el.clientHeight > below && above > below;
+      const tall = el.scrollHeight + el.offsetHeight - el.clientHeight;
+      const up = tall > below && above > below;
+      // Too tall for either side, as at the largest text, it takes the window's height, over its button.
+      const room = tall > Math.max(below, above) ? bottom - inset('Top') : up ? above : below;
       const set = (name: 'left' | 'top' | 'maxHeight', value: number) => {
         const px = `${Math.round(value)}px`;
         if (el.style[name] !== px) el.style[name] = px;
       };
-      set('maxHeight', Math.max(up ? above : below, 0));
+      set('maxHeight', Math.max(room, 0));
       const x = Math.max(inset('Left'), Math.min(at.left, right - el.offsetWidth));
       const y = Math.max(inset('Top'), Math.min(up ? at.top - GAP - el.offsetHeight : at.bottom + GAP, bottom - el.offsetHeight));
       // From where it's drawn now: a sheet part way through a slide places what's fixed inside it from its own corner.
@@ -93,37 +97,44 @@ function Tip(props: { id: string; label: string; button: HTMLElement; onClose(ba
     place();
     return () => cancelAnimationFrame(frame);
   }, [button]);
-  // On the popover itself, so Esc and Tab are done before the dialog around it, which listens further up, sees them.
   useEffect(() => {
     const el = ref.current!;
+    const home = button.closest<HTMLElement>('[tabindex]');
     el.focus({ preventScroll: true });
+    // From the window, before the dialog around it or the screen sees the key, wherever a screen reader sends Esc.
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
         onClose(true);
-      } else if (event.key === 'Tab') {
+      } else if (event.key === 'Tab' && el.contains(document.activeElement)) {
         // It has nothing to press, so Tab goes on from its button, as if the popover were there.
         button.focus({ preventScroll: true });
         onClose(false);
       }
     };
     const onLeave = (event: FocusEvent) => {
-      if (event.relatedTarget && event.relatedTarget !== button) onClose(false);
+      const to = event.relatedTarget as Node | null;
+      if (to && to !== button && !el.contains(to)) onClose(false);
     };
-    el.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     el.addEventListener('focusout', onLeave);
     return () => {
-      el.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       el.removeEventListener('focusout', onLeave);
+      // Its button gone with it, as when a block ends, focus stays near where the button was.
+      if (!button.isConnected && (!document.activeElement || document.activeElement === document.body)) home?.focus({ preventScroll: true });
     };
   }, [button, onClose]);
   return (
     // React sends what's pressed here to what the button is in too, such as the missed blocks sheet's swipe, so it stops.
     <div className="infolayer" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
       <div className="infocatch" aria-hidden="true" onClick={() => onClose(true)} />
-      <div ref={ref} id={props.id} className="infotip" role="dialog" aria-label={props.label} aria-describedby={textId} tabIndex={-1}>
+      <div ref={ref} id={props.id} className="infotip" role="dialog" aria-modal="true" aria-label={props.label} aria-describedby={textId} tabIndex={-1}>
         <div id={textId}>{props.children}</div>
+        <button type="button" className="sr" tabIndex={-1} onClick={() => onClose(true)}>
+          Close
+        </button>
       </div>
     </div>
   );

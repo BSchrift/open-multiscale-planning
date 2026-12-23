@@ -191,12 +191,13 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   useEffect(() => {
     if (phone) return;
     // Not while someone types or works in a dialog, nor with another modifier held, leaving the browser's and the Mac's
-    // keys be. Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden. Option with
-    // P types another character on a Mac, so its code says which key it was.
+    // keys be; the ring's own ⓘ, which names the key, doesn't count. Nor while another tab or a flow is in front: Today's
+    // pane stays mounted behind them, hidden. Option with P types another character on a Mac, so its code says which key
+    // it was.
     const onKey = (event: KeyboardEvent) => {
       const p = event.altKey ? event.code === 'KeyP' : (event.key === 'p' || event.key === 'P') && keysAlone.current;
       if (!p || event.metaKey || event.ctrlKey || event.shiftKey) return;
-      if (event.repeat || event.defaultPrevented || busy() || !latest.current) return;
+      if (event.repeat || event.defaultPrevented || (busy() && !document.activeElement?.closest('.infotip')) || !latest.current) return;
       if (head.current?.closest('[aria-hidden="true"]')) return;
       event.preventDefault();
       latest.current();

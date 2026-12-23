@@ -363,7 +363,7 @@ describe('Goals', () => {
       const dialog = screen.getByRole('dialog', { name: 'Project settings' });
       // What pausing does is behind the ⓘ beside it, whose Esc leaves the dialog open.
       await userEvent.click(within(dialog).getByRole('button', { name: 'What pausing does' }));
-      expect(within(dialog).getByRole('dialog', { name: 'What pausing does' })).toHaveTextContent(/its end date and open milestones move later by the days it was paused\.$/);
+      expect(within(dialog).getByRole('dialog', { name: 'What pausing does' })).toHaveTextContent(/its end date and open milestones move later by the days it was paused\./);
       await userEvent.keyboard('{Escape}');
       expect(within(dialog).queryByRole('dialog')).toBeNull();
       await userEvent.click(within(dialog).getByRole('button', { name: 'Resume' }));

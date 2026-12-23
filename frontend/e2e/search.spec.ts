@@ -115,6 +115,7 @@ test('a done task opens as done, once, and a practice opens in its popup, with S
   await open(page);
   await page.keyboard.press(`${command}+k`);
   await field(page).fill('stretches');
+  await expect(lit(page)).toHaveAccessibleName(/^Morning stretches/);
   await page.keyboard.press('Enter');
   const practice = page.getByRole('dialog', { name: /Morning stretches/ });
   await expect(practice).toBeVisible();

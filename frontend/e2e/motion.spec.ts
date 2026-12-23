@@ -212,46 +212,59 @@ test('a fold eases open and shut, revealing its content at its own height, keepi
   expect(await stillRunning(page)).toBe(0);
 });
 
+/**
+ * Taps a control whose fold opens onto a field drawn with autoFocus, and says what has focus while the tap is still being
+ * handled, before a frame, not once the fold has opened: only then does an iPhone bring its keyboard, or a date's
+ * calendar, up for it. And how much what the fold is in has grown by then, which is nothing, since it eases.
+ */
+const focusedByTap = (button: Locator) =>
+  button.evaluate(async (b) => {
+    const heights = () => new Map([...document.querySelectorAll('.foldbox')].map((f) => [f, f.parentElement!.getBoundingClientRect().height]));
+    const before = heights();
+    (b as HTMLElement).click();
+    // React draws the change in a microtask queued as the click was handled.
+    await Promise.resolve();
+    const at = document.activeElement;
+    const fold = at?.closest('.foldbox');
+    const field = at instanceof HTMLInputElement ? (at.getAttribute('aria-label') ?? at.labels?.[0]?.textContent) : at?.tagName;
+    return { field, grown: fold ? Math.round(heights().get(fold)! - (before.get(fold) ?? 0)) : null };
+  });
+
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-  test(`a field drawn with a fold's opening has focus as the tap is handled, ${reducedMotion === 'reduce' ? 'with reduced motion' : 'before it eases open'}`, async ({ page }, info) => {
-    const phone = info.project.name === 'phone';
-    await page.emulateMedia({ reducedMotion });
-    await openGoals(page, [{ type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Tidy the shed', estimate_min: 30 } }]);
-    // An iPhone brings its keyboard, or a date's calendar, up only for a field given focus while the tap is handled, so
-    // it's read then, before a frame, not once the fold has opened. Nor has what the fold is in grown yet: it eases.
-    const focusedByTap = (button: Locator) =>
-      button.evaluate(async (b) => {
-        const heights = () => new Map([...document.querySelectorAll('.foldbox')].map((f) => [f, f.parentElement!.getBoundingClientRect().height]));
-        const before = heights();
-        (b as HTMLElement).click();
-        // React draws the change in a microtask queued as the click was handled.
-        await Promise.resolve();
-        const at = document.activeElement;
-        const fold = at?.closest('.foldbox');
-        const name = at instanceof HTMLInputElement ? (at.getAttribute('aria-label') ?? at.labels?.[0]?.textContent) : at?.tagName;
-        return { name, grown: fold ? Math.round(heights().get(fold)! - (before.get(fold) ?? 0)) : null };
-      });
-    const at = (name: string) => ({ name, grown: reducedMotion === 'reduce' ? expect.any(Number) : 0 });
-    const nav = page.getByRole('navigation', { name: 'Main' });
-    if (phone) {
-      expect(await focusedByTap(page.getByRole('button', { name: 'New goal', exact: true }))).toEqual(at('New goal'));
+  test.describe(`a field that takes focus as its fold opens has it as the tap is handled, ${reducedMotion === 'reduce' ? 'with reduced motion' : 'before it eases open'}:`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openGoals(page, [{ type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Tidy the shed', estimate_min: 30 } }]);
+    });
+    const grown = reducedMotion === 'reduce' ? expect.any(Number) : 0;
+
+    test('New goal, on phone', async ({ page }, info) => {
+      test.skip(info.project.name !== 'phone', 'On desktop its field always shows');
+      expect(await focusedByTap(page.getByRole('button', { name: 'New goal', exact: true }))).toEqual({ field: 'New goal', grown });
       expect(await stillRunning(page)).toBe(0);
       await expect(page.getByRole('textbox', { name: 'New goal' })).toBeFocused();
-      await nav.getByRole('button', { name: 'More' }).click();
-      await page.getByRole('button', { name: /^One offs/ }).click();
-    } else await nav.getByRole('button', { name: 'One offs' }).click();
-    expect(await focusedByTap(page.getByRole('button', { name: 'Add date for Tidy the shed' }))).toEqual(at('Date'));
-    expect(await stillRunning(page)).toBe(0);
-    await expect(page.getByRole('form', { name: 'Dates for Tidy the shed' }).getByLabel('Date', { exact: true })).toBeFocused();
+    });
 
-    // The same form on an Inbox item's card in Process, from Add details.
-    await nav.getByRole('button', { name: /^Inbox/ }).click();
-    await page.getByRole('button', { name: 'Process 1 item' }).click();
-    const process = page.getByRole('dialog', { name: 'Process Inbox' });
-    await process.getByRole('button', { name: 'Add details' }).click();
-    expect(await focusedByTap(page.getByRole('menuitem', { name: 'Date' }))).toEqual(at('Date'));
-    expect(await stillRunning(page)).toBe(0);
-    await expect(process.getByLabel('Date', { exact: true })).toBeFocused();
+    test("a one off's Add date", async ({ page }, info) => {
+      const nav = page.getByRole('navigation', { name: 'Main' });
+      if (info.project.name === 'phone') await nav.getByRole('button', { name: 'More' }).click();
+      await page.getByRole('button', { name: /^One offs/ }).click();
+      expect(await focusedByTap(page.getByRole('button', { name: 'Add date for Tidy the shed' }))).toEqual({ field: 'Date', grown });
+      expect(await stillRunning(page)).toBe(0);
+      await expect(page.getByRole('form', { name: 'Dates for Tidy the shed' }).getByLabel('Date', { exact: true })).toBeFocused();
+    });
+
+    test("Date, from Add details on Process's card", async ({ page }, info) => {
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+      await page.getByRole('button', { name: 'Process 1 item' }).click();
+      const card = page.getByRole('dialog', { name: 'Process Inbox' });
+      await card.getByRole('button', { name: 'Add details' }).click();
+      const date = info.project.name === 'phone' ? page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name: 'Date' }) : page.getByRole('menuitem', { name: 'Date' });
+      // The card is a grid, whose gap beside the form shows at once (Fold.tsx).
+      expect(await focusedByTap(date)).toMatchObject({ field: 'Date' });
+      expect(await stillRunning(page)).toBe(0);
+      await expect(card.getByLabel('Date', { exact: true })).toBeFocused();
+    });
   });
 }
 

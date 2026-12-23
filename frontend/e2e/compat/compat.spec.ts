@@ -670,14 +670,15 @@ test.describe('one device', () => {
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
-    const steps = () => page.getByRole('tablist', { name: 'Planning steps' });
+    // The bundle before draws the steps as a navigation of buttons, and this one as tabs.
+    const step = (name: RegExp) => page.locator('[aria-label="Planning steps"] > button').filter({ hasText: name });
     const plan = async () => {
       await go(page, 'Plan');
       await planStretch(page, pane(page, 'Plan'));
     };
     // The update keeps planning's step on the device as a key, beside the number the bundle before reads.
     await plan();
-    await steps().getByRole('button', { name: /Inbox/ }).click();
+    await step(/Inbox/).click();
     await expect(page.getByRole('heading', { name: /Give each item a home$/ })).toBeVisible();
     await page.getByRole('button', { name: 'Save and exit' }).click();
 
@@ -685,8 +686,8 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await plan();
     await expect(page.getByRole('heading', { name: /What will you reach by Dec 31\?$/ })).toBeVisible();
-    await expect(steps().getByRole('button', { name: /Projects/ })).toHaveAttribute('aria-current', 'step');
-    await steps().getByRole('button', { name: /Practices/ }).click();
+    await expect(step(/Projects/)).toHaveAttribute('aria-current', 'step');
+    await step(/Practices/).click();
     await expect(page.getByRole('heading', { name: /Your practices$/ })).toBeVisible();
     await page.getByRole('button', { name: 'Save and exit' }).click();
 
@@ -694,7 +695,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'new', errors);
     await plan();
     await expect(page.getByRole('heading', { name: /Your practices$/ })).toBeVisible();
-    await expect(steps().getByRole('button', { name: /Practices/ })).toHaveAttribute('aria-current', 'step');
+    await expect(step(/Practices/)).toHaveAttribute('aria-selected', 'true');
     expect(errors).toEqual([]);
   });
 
@@ -1421,7 +1422,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // The new device begins planning and shares how far it got, a field the old one doesn't know.
   await plan(newDevice.page);
-  await newDevice.page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Goals/ }).click();
+  await newDevice.page.locator('[aria-label="Planning steps"] > button').filter({ hasText: /Goals/ }).click();
   await newDevice.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
   await expect(newDevice.page.getByRole('heading', { name: /^Step \d of \d, Practices\./ })).toBeVisible();
   await newDevice.page.getByRole('button', { name: 'Save and exit' }).click();
@@ -1429,7 +1430,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // The old device plans and finishes as it always has.
   await plan(oldDevice.page);
-  await oldDevice.page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish/ }).click();
+  await oldDevice.page.locator('[aria-label="Planning steps"] > button').filter({ hasText: /Finish/ }).click();
   await oldDevice.page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(oldDevice.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
   for (const d of [oldDevice, newDevice]) await syncNow(d.page);

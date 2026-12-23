@@ -102,12 +102,16 @@
   background: none;
 }
 .oodayword {
-  margin-inline: calc(-1 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2)) var(--space-1);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--wash);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+/* The capsule sets the day apart, so no comma follows it. */
+.ooday + [aria-hidden] {
+  display: none;
 }
 .ooday:is(:hover, :active) > .oodayword {
   background: var(--pressed);

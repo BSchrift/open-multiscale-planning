@@ -4,11 +4,9 @@ import XCTest
 /// the strip of days, and the week's actions in the menu beside Today's title.
 final class WeekUITests: ShellTestCase {
     func testTodaysWeekStepsToOtherWeeksThenABlockNextWeekMovesToAnotherDayAndIsRemovedFromTheCalendar() {
-        // Read before the launch, which shifts the app's clock to the same 10am.
-        let today = appToday()
-        let monday = monday(of: today)
         // The move's toast is read after Move here, so toasts stay until a tap.
         let app = launchApp(seed: "Seed week", toastsStay: true)
+        let monday = monday(of: appToday())
 
         // Today opens scrolled down its day, and the week's row, with its arrows, goes up with it: the page goes back up
         // to it first.
@@ -172,12 +170,6 @@ private func scrollIntoReach(_ element: XCUIElement, in app: XCUIApplication, fi
         margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
     }
     XCTAssertTrue(inReach(), "\(element.label) at \(element.frame) is out of reach, between \(top()) and \(capture.frame.minY). On screen:\n\(app.debugDescription)", file: file, line: line)
-}
-
-/// The seeded app's date: its clock runs from the next 10am (launchApp), so this is read just before the launch.
-private func appToday() -> Date {
-    let now = Date()
-    return now.addingTimeInterval(clockShift(now: now))
 }
 
 private func shifted(_ date: Date, days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: date)! }

@@ -196,7 +196,7 @@ test('phone: compare days, move the task to another day, place it, and place the
 
   await page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }).click();
   const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
-  await expect(sheet.getByRole('list', { name: 'At their set times · 2' }).getByText('Morning stretch')).toBeVisible();
+  await expect(sheet.getByRole('list', { name: 'At their usual times · 2' }).getByText('Morning stretch')).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-phone-list.png') });
   await sheet.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   await expect(sheet).toHaveCount(0);
@@ -217,7 +217,7 @@ test("a practice's row reads its schedule, and on desktop Place the rest puts ea
     { type: 'practice', id: 'pr', fields: { title: 'Morning stretch', target_min: 30, per: 'day', days: [1, 2], preferred_times: [420], day_times: [null, null, 540, null, null, null, null], state: 'active' } },
   ]);
   // Both its days land at their set times on opening; Undo takes them off, so they wait to be placed.
-  await expect(page.getByText('Placed 2 practice sessions at their set times this week.')).toBeVisible();
+  await expect(page.getByText('Placed 2 practice sessions at their usual times this week.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await startPlanningThenUndo(page);
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
@@ -261,7 +261,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   await expect(page.getByText('19 to place · 2 at their set times')).toBeVisible();
   await expect(title).toHaveText('Evening walk');
   const practices = page.getByRole('list', { name: 'Practices' });
-  await expect(page.getByRole('list', { name: 'At their set times · 2' }).getByText('Morning stretch')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'At their usual times · 2' }).getByText('Morning stretch')).toBeVisible();
   expect((await practices.boundingBox())!.y).toBeLessThan((await page.getByRole('list', { name: 'Tasks' }).boundingBox())!.y);
   await page.screenshot({ path: info.outputPath('schedule-practices-desktop.png') });
 

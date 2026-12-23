@@ -18,7 +18,7 @@ const live = async (t: { db: Parameters<typeof listRecords>[0] }) => (await list
 describe('practices at their set times', () => {
   it('are placed on opening, said once with Undo, and Undo takes them off', async () => {
     const t = await renderApp({ now: FRIDAY_NOON, seed });
-    expect(await screen.findByText('Placed 5 practice sessions at their set times next week.')).toBeVisible();
+    expect(await screen.findByText('Placed 5 practice sessions at their usual times next week.')).toBeVisible();
     expect((await live(t)).map((b) => b.id).sort()).toEqual([
       'session:run:2026-11-30',
       'session:run:2026-12-01',
@@ -40,7 +40,7 @@ describe('practices at their set times', () => {
     // What another device placed arrives by that sync, so this one places nothing and says nothing.
     await t.write((w) => w.create('time_block', { practice_id: 'run', start: '2026-11-30T13:00:00Z', end: '2026-11-30T13:30:00Z', tz: 'America/Chicago' }, 'session:run:2026-11-30'));
     act(() => release());
-    expect(await screen.findByText('Placed 4 practice sessions at their set times next week.')).toBeVisible();
+    expect(await screen.findByText('Placed 4 practice sessions at their usual times next week.')).toBeVisible();
     expect(await live(t)).toHaveLength(5);
   });
 
@@ -49,6 +49,6 @@ describe('practices at their set times', () => {
     await act(async () => await new Promise((resolve) => setTimeout(resolve, 50)));
     await t.write(seed);
     act(() => t.platform.lifecycle.foreground());
-    expect(await screen.findByText('Placed 5 practice sessions at their set times next week.')).toBeVisible();
+    expect(await screen.findByText('Placed 5 practice sessions at their usual times next week.')).toBeVisible();
   });
 });

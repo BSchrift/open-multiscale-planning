@@ -574,7 +574,7 @@ describe('Week on desktop', () => {
     await userEvent.click(within(ask).getByRole('button', { name: 'Yes, every day' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toEqual([7 * 60 + 15]));
     // Set to a time now, its days still ahead land at it, in the same Undo.
-    expect(await screen.findByText('Changed Piano practice to 7:15am every day and placed 5 sessions at their set times.')).toBeVisible();
+    expect(await screen.findByText('Changed Piano practice to 7:15am every day and placed 5 sessions at their usual times.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-05'))?.cancelled).toBe(true);

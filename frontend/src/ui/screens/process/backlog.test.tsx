@@ -15,7 +15,7 @@ async function seed(w: Writer) {
   await w.create('objective', { title: 'Learn to bake bread', state: 'active', order: 1 }, 'g1');
   await w.create('objective', { title: 'Stay fit', state: 'active', order: 2 }, 'g2');
   await w.create('objective', { title: 'Old goal', state: 'archived' }, 'g3');
-  await w.create('project', { objective_id: 'g1', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' }, 'backlog:g1');
+  await w.create('project', { objective_id: 'g1', title: 'Learn to bake bread: Tasks', state: 'active', start: '2026-10-01', end: '2027-03-31' }, 'backlog:g1');
   await w.create('task', { kind: 'project', project_id: 'backlog:g1', title: 'Watch a shaping video', order: 1 }, 'b1');
   await w.create('task', { kind: 'inbox', title: 'Buy a banneton', order: 1 }, 'i1');
   await w.create('task', { kind: 'inbox', title: 'Get a bike fit', order: 2 }, 'i2');
@@ -47,7 +47,7 @@ describe('Process into a goal backlog, desktop', () => {
     await waitFor(() => expect(goals[0]).toHaveFocus());
     fireEvent.keyDown(goals[0]!, { key: '1', code: 'Digit1' });
     expect(await screen.findByRole('heading', { name: 'Get a bike fit', level: 1 })).toBeInTheDocument();
-    expect(await screen.findByText('Added Buy a banneton to Learn to bake bread, No project.')).toBeInTheDocument();
+    expect(await screen.findByText('Added Buy a banneton to Learn to bake bread: Tasks.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'backlog:g1', milestone_id: null });
     // Back on the picker for the next item.
     expect(screen.getByRole('combobox', { name: 'Where it goes' })).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe('Process into a goal backlog, desktop', () => {
     await fromList();
     expect(within(card()).queryByText(/comes off/)).toBeNull();
     await userEvent.click(within(card()).getByRole('button', { name: 'Add to Stay fit, 0 tasks with no project' }));
-    await screen.findByText('Added Buy a banneton to Stay fit, No project.');
+    await screen.findByText('Added Buy a banneton to Stay fit: Tasks.');
     expect(await getRecord(t.db, 'project', 'backlog:g2')).toMatchObject({ objective_id: 'g2', state: 'active' });
   });
 });
@@ -85,14 +85,14 @@ describe('Process into a goal backlog, phone', () => {
     expect(within(sheet).getByRole('button', { name: 'Choose a goal first' })).toBeDisabled();
     await userEvent.click(within(sheet).getByRole('button', { name: /^Learn to bake bread/ }));
     expect(within(sheet).getByRole('button', { name: /^Learn to bake bread/ })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Learn to bake bread, No project' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Learn to bake bread: Tasks' }));
     expect(await screen.findByRole('heading', { name: 'Get a bike fit', level: 1 })).toBeInTheDocument();
     expect((await getRecord(t.db, 'task', 'i1'))?.project_id).toBe('backlog:g1');
 
     // The last goal used starts chosen: the list's row, then Add.
     await fromList('phone');
     sheet = await screen.findByRole('dialog', { name: 'Which goal?' });
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Learn to bake bread, No project' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add to Learn to bake bread: Tasks' }));
     expect(await screen.findByRole('heading', { name: 'Book a dentist check-up', level: 1 })).toBeInTheDocument();
     expect((await getRecord(t.db, 'task', 'i2'))?.project_id).toBe('backlog:g1');
   });

@@ -1022,9 +1022,9 @@ describe("the popup's tags", () => {
     });
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Remove tag calls' }));
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Run a marathon, No project');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Run a marathon: Tasks');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    await screen.findByText('Moved Draft the summary to Run a marathon, No project.');
+    await screen.findByText('Moved Draft the summary to Run a marathon: Tasks.');
     expect(await tagsOn(t, 't1')).toEqual(['errands']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await tagsOn(t, 't1')).toEqual(['errands', 'calls']));

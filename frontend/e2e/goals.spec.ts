@@ -281,7 +281,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
         ...(await days.getByRole('button').all()),
         ...(await editor.locator('.seg > button').all()),
         editor.getByRole('switch', { name: 'Different time on some days' }),
-        rows.getByRole('button', { name: 'Use the set time, 7 AM, on Friday' }),
+        rows.getByRole('button', { name: 'Use the usual time, 7 AM, on Friday' }),
       ];
       for (const control of controls) await expectTapTarget(control);
     }
@@ -289,7 +289,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   }
   await editor.screenshot({ path: info.outputPath(`practice-days-${info.project.name}.png`) });
   // Use 7am puts the day back, with focus on its field; the time comes back for Save.
-  await rows.getByRole('button', { name: 'Use the set time, 7 AM, on Friday' }).click();
+  await rows.getByRole('button', { name: 'Use the usual time, 7 AM, on Friday' }).click();
   await expect(rows.getByLabel('Friday', { exact: true })).toBeFocused();
   await rows.getByLabel('Friday', { exact: true }).fill('09:30');
   await editor.getByRole('button', { name: 'Save' }).click();

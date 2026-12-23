@@ -73,7 +73,7 @@ describe.each(['phone'] as const)('tags in Goals, on %s', (layout) => {
   it("a backlog's page shows its tasks' tags, and the slot, which shows only those with the chosen tag", async () => {
     filtered({ tags: ['kitchen'], match: 'any' });
     await renderScreen('goals', { seed, layout, params: { backlog: 'g1' } });
-    const heading = await screen.findByRole('heading', { name: /No project/, level: 1 });
+    const heading = await screen.findByRole('heading', { name: /Tasks/, level: 1 });
     expect(await screen.findByText('Ask Sam for his focaccia recipe')).toBeInTheDocument();
     expect(tasks()).toEqual(['Ask Sam for his focaccia recipe']);
     expect(pills(rowOf('Ask Sam for his focaccia recipe'))).toEqual(['#calls']);

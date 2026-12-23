@@ -29,10 +29,10 @@ async function bread(w: Writer) {
 const open = async () => {
   const t = await renderScreen('goals', { seed: bread });
   await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-  await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Tasks, / }));
   return t;
 };
-const live = () => within(screen.getByRole('group', { name: 'Tasks in Learn to bake bread, No project' }));
+const live = () => within(screen.getByRole('group', { name: 'Tasks in Learn to bake bread: Tasks' }));
 const fold = () => screen.getByRole('button', { name: /^Later, / });
 
 describe("Later in a goal's backlog", () => {
@@ -44,7 +44,7 @@ describe("Later in a goal's backlog", () => {
     expect(fold()).toHaveAccessibleName('Later, 2');
     expect(fold()).toHaveTextContent(/^Later2$/);
     await userEvent.click(fold());
-    const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread, No project' }));
+    const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread: Tasks' }));
     expect(group.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Try a sourdough class done', 'Look at bread ovens done']);
     expect(rowOf('Try a sourdough class')).toHaveTextContent('Until Mon Jan 4, 2027, 2hUntil Monday, January 4, 2027, 2 hours');
   });
@@ -85,7 +85,7 @@ describe("Later in a goal's backlog", () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Try a sourdough class done' }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Look at bread ovens done' })).toHaveFocus());
     await userEvent.click(screen.getByRole('checkbox', { name: 'Look at bread ovens done' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Done, 2: Learn to bake bread, No project' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done, 2: Learn to bake bread: Tasks' })).toHaveFocus());
   });
 
   it("in the Mac app, a row's menu and its handle's are macOS's own", async () => {
@@ -98,7 +98,7 @@ describe("Later in a goal's backlog", () => {
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-    await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Tasks, / }));
     await userEvent.click(screen.getByRole('button', { name: 'Reorder Ask Sam for his focaccia recipe, 1 of 2' }));
     expect(await screen.findByText('Moved Ask Sam for his focaccia recipe to 2 of 2.')).toBeVisible();
     expect(screen.queryByRole('menu')).toBeNull();

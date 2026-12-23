@@ -688,9 +688,7 @@ describe('Planning ahead', () => {
       const open = within(sheet).getByRole('button', { name: 'Open project in Goals' });
       expect(open).toHaveAccessibleDescription('Opening the project saves planning first, as Save and exit does.');
       await userEvent.click(open);
-      // On phone its page; on desktop Goals, with the project open in place and focused.
-      if (layout === 'phone') expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-      else await waitFor(() => expect(screen.getByRole('button', { name: /^Bake a sourdough loaf/, expanded: true })).toHaveFocus());
+      expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(screen.queryByRole('tablist', { name: 'Planning steps' })).toBeNull();
       expect(await screen.findByText('Saved your planning.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));
@@ -796,60 +794,72 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('textbox', { name: 'Anything to do differently this stretch? (optional)' })).toHaveValue('Fewer projects');
     });
 
-    it('shows each practice as a row that opens its popup over the flow, whose Save is one of planning’s changes', async () => {
+    it('shows each practice as a row that opens its fields in place until Save or Cancel, with Undo among planning’s changes', async () => {
       const { t } = await flow(layout, 'practices');
       expect(await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeVisible();
-      const row = screen.getByRole('button', { name: 'Stretch' });
-      expect(row).toHaveAttribute('aria-haspopup', 'dialog');
-      expect(screen.getByText('15m every day, at 7am')).toBeVisible();
+      const row = screen.getByRole('button', { name: 'Stretch, 15 minutes every day, at 7 AM' });
+      expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
 
       await userEvent.click(row);
-      let popup = await screen.findByRole('dialog', { name: 'Stretch' });
-      await userEvent.click(within(popup).getByRole('button', { name: 'Rename Stretch' }));
-      await userEvent.clear(within(popup).getByLabelText('Name'));
-      await userEvent.type(within(popup).getByLabelText('Name'), 'Stretch and breathe');
-      await userEvent.click(within(popup).getByRole('button', { name: /^Goal, / }));
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      const editor = screen.getByRole('group', { name: 'Stretch' });
+      // The popup's order, its Save the view's one filled button.
+      const words = within(editor).getAllByRole('button').map((x) => x.textContent);
+      expect(words[0]).toBe('Pause practice');
+      expect(words.slice(-3)).toEqual(['Drop practice', 'Cancel', 'Save']);
+      expect([...document.querySelectorAll('.btn.pri')].map((x) => x.textContent)).toEqual(['Save']);
+      const name = within(editor).getByRole('textbox', { name: 'Name' });
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Stretch and breathe');
+      await userEvent.click(within(editor).getByRole('button', { name: /^Goal, / }));
       await userEvent.click(within(screen.getByRole('listbox', { name: 'Goal' })).getByRole('option', { name: 'Run a 10k' }));
-      await userEvent.click(within(popup).getByRole('button', { name: 'Weekdays' }));
-      fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '18:30' } });
-      await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+      await userEvent.click(within(editor).getByRole('button', { name: 'Weekdays' }));
+      await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
 
-      const words = 'Changed Stretch and breathe to 15m every weekday, at 6:30pm';
-      expect(await screen.findByText(new RegExp(`^${words}`), { selector: ':not(.sr)' })).toBeVisible();
-      expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch and breathe', objective_id: 'g2', days: [0, 1, 2, 3, 4], preferred_times: [1110] });
-      expect(screen.getByText('15m every weekday, at 6:30pm · Run a 10k')).toBeVisible();
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Stretch and breathe' })).toHaveFocus());
+      const said = 'Changed Stretch and breathe to 15m every weekday, at 7am';
+      expect(await screen.findByText(new RegExp(`^${said}`), { selector: ':not(.sr)' })).toBeVisible();
+      expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch and breathe', objective_id: 'g2', days: [0, 1, 2, 3, 4] });
+      const saved = await screen.findByRole('button', { name: 'Stretch and breathe, 15 minutes every weekday, at 7 AM, Run a 10k' });
+      await waitFor(() => expect(saved).toHaveFocus());
 
-      // Esc with changes keeps the popup open and says so; Cancel drops them.
-      await userEvent.click(screen.getByRole('button', { name: 'Stretch and breathe' }));
-      popup = await screen.findByRole('dialog', { name: 'Stretch and breathe' });
-      await userEvent.click(within(popup).getByRole('button', { name: 'Weekends' }));
-      await userEvent.keyboard('{Escape}');
-      expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
-      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect((await record(t, 'practice', 'pr1'))?.days).toEqual([0, 1, 2, 3, 4]);
+      // Esc with changes stays open and says so; Cancel drops them.
+      await userEvent.click(saved);
+      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' slowly{Escape}');
+      expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+      expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch and breathe');
 
-      // The save has its Undo with the rest of planning's changes.
-      await userEvent.click(screen.getByRole('button', { name: new RegExp(`^Undo: ${words}`) }));
+      await userEvent.click(screen.getByRole('button', { name: new RegExp(`^Undo: ${said}`) }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch'));
-      expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
+    });
+
+    it('with one practice open and changed, a press on another keeps it open and says so', async () => {
+      await flow(layout, 'practices', {
+        seed: async (w) => {
+          await seed(w);
+          await w.create('practice', { title: 'Read', target_min: 20, per: 'day', state: 'active' }, 'pr2');
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: /^Stretch, / }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' daily');
+      await userEvent.click(screen.getByRole('button', { name: /^Read, / }));
+      expect(screen.getByRole('group', { name: 'Stretch' })).toBeVisible();
+      expect(screen.getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Read, / }));
+      expect(screen.getByRole('group', { name: 'Read' })).toBeVisible();
     });
 
     it('a paused practice says so by its name, and dropping one takes it off the list, with focus on Add practice', async () => {
       const { t } = await flow(layout, 'practices');
-      await userEvent.click(await screen.findByRole('button', { name: 'Stretch' }));
-      let popup = await screen.findByRole('dialog', { name: 'Stretch' });
-      await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
-      await within(popup).findByRole('button', { name: 'Resume practice' });
-      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-      const row = await screen.findByRole('button', { name: 'Stretch, paused' });
-      expect(within(row).getByText('Paused')).toHaveClass('pill');
-
-      await userEvent.click(row);
-      popup = await screen.findByRole('dialog', { name: 'Stretch' });
-      const drop = within(popup).getByRole('button', { name: 'Drop practice' });
+      await userEvent.click(await screen.findByRole('button', { name: /^Stretch, / }));
+      await userEvent.click(screen.getByRole('button', { name: 'Pause practice' }));
+      expect(await screen.findByRole('button', { name: 'Resume practice' })).toBeVisible();
+      expect(screen.getByRole('button', { name: /^Stretch, paused, / })).toHaveTextContent('Paused');
+      const drop = screen.getByRole('button', { name: 'Drop practice' });
       expect(drop).toHaveClass('danger');
       await userEvent.click(drop);
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('ended'));
@@ -871,9 +881,8 @@ describe('Planning ahead', () => {
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Read about baking');
       await userEvent.click(addOf(form));
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Add practice' })).toBeNull());
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Read about baking' })).toHaveFocus());
-      expect(screen.getByText('30m every day, at 7am')).toBeVisible();
-      expect(undoButton('Added practice Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Read about baking, 30 minutes every day, at 7 AM' })).toHaveFocus());
+      expect(undoButton('Added practice Read about baking. Placed 6 sessions at their usual times.')).toBeVisible();
     });
 
     it('shows every project on one timeline, with what is overdue first', async () => {

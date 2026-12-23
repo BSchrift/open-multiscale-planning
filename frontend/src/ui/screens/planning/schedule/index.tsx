@@ -208,7 +208,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const day = look?.key === curKey || look?.key === 'review' ? look.date : (b?.date ?? look?.date ?? (firstDay > addDays(week, 6) ? week : firstDay));
   const rest = s.rows.filter((r) => r.toPlace > 0 && !skipped.includes(r.id));
   const placedCount = s.rows.filter((r) => r.toPlace <= 0).length;
-  const progress = s.atSetTimes ? `${rest.length ? `${rest.length} to place` : 'Nothing left to place'} · ${s.atSetTimes} at their set times` : `${placedCount} of ${s.rows.length} placed`;
+  const progress = s.atSetTimes ? `${rest.length ? `${rest.length} to place` : 'Nothing left to place'} · ${s.atSetTimes} at their usual times` : `${placedCount} of ${s.rows.length} placed`;
 
   const reset = () => {
     setAsk(null);
@@ -520,13 +520,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <div className="setgroup">
       <div className="between">
         <h3 id={`${groupId}set`} className={phone ? undefined : 'schedgh'}>
-          At their set times · {s.atSetTimes}
+          At their usual times · {s.atSetTimes}
         </h3>
         <Button
           variant="link" className="small"
           type="button"
           aria-expanded={setOpen}
-          aria-label={`${setOpen ? 'Hide' : 'Show'} sessions at their set times`}
+          aria-label={`${setOpen ? 'Hide' : 'Show'} sessions at their usual times`}
           onClick={() => setSetOpen(!setOpen)}
         >
           {setOpen ? 'Hide' : 'Show'}

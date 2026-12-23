@@ -1,4 +1,5 @@
-// A project: its status with what to do about it in view (Update date for an overdue milestone, Resume for a paused one),
+// A project: its status with Update date for an overdue milestone, then what can be done to it (Pause or Resume, Mark done…
+// and Drop…),
 // then its milestones as collapsible groups of tasks, each with its own Add task, then its pace or timeline, the overdue
 // question and the latest change with Undo, and Project settings in a sheet. A project with no tasks shows only Add task
 // and Add milestone under its status. The same body opens in place on desktop and as a page on phone.
@@ -177,6 +178,7 @@ export function ProjectBody(props: {
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const fixRef = useRef<HTMLDivElement>(null);
+  const closing = useCloseProject(plan, ctx, { onClosed: props.onClosed });
   const heldEmpty = useRef({ tasks: false, milestones: false });
   const showCompleted = useShowCompleted();
   const tickAway = useTickAway();
@@ -344,7 +346,7 @@ export function ProjectBody(props: {
     <div className="stack projectbody">
       <div className="stack8 projtop">
         {/* In place, its row over it already says how it's going. */}
-        {(props.page || st.late || paused) && (
+        {(props.page || st.late) && (
           <div className="statusline">
             {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
             {props.page && st.word && (
@@ -357,11 +359,6 @@ export function ProjectBody(props: {
                 Update date
               </Button>
             )}
-            {paused && (
-              <Button size="compact" icon="play" type="button" onClick={() => apply(() => resumeProject(plan, ctx))}>
-                Resume
-              </Button>
-            )}
           </div>
         )}
         {badge && (
@@ -369,6 +366,22 @@ export function ProjectBody(props: {
             <span className="badge">{badge}</span>
           </div>
         )}
+        {/* What can be done to the project: Pause or Resume at once, Mark done… and Drop…, which ask. Past its end, it can
+            also move that. */}
+        {(plan.project.state === 'active' || paused) && (
+          <CloseProject
+            plan={plan}
+            ctx={ctx}
+            changeEnd={!!st.ended}
+            closing={closing}
+            lead={
+              <Button size="compact" type="button" {...(paused ? { icon: 'play' as const } : {})} onClick={() => apply(() => (paused ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}>
+                {paused ? 'Resume' : 'Pause'}
+              </Button>
+            }
+          />
+        )}
+        {closing.dialog}
         {empty && (
           <div className="row">
             {addTaskButton(null, true)}
@@ -454,7 +467,7 @@ export function ProjectBody(props: {
       {!empty && <ProjectProgress plan={plan} ctx={ctx} st={st} />}
 
       <div ref={fixRef}>
-        <OverdueFix plan={plan} ctx={ctx} />
+        <OverdueFix plan={plan} ctx={ctx} quiet={!!closing.question} />
       </div>
 
       <div className="row small changeline" role="status">
@@ -467,12 +480,6 @@ export function ProjectBody(props: {
           </>
         )}
       </div>
-
-      {st.ended && (
-        <div className="panel stack8">
-          <CloseProject plan={plan} ctx={ctx} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />
-        </div>
-      )}
 
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 
@@ -496,10 +503,8 @@ export function ProjectBody(props: {
 }
 
 /**
- * A sheet of the project's fields, which change nothing until Save, which writes them in one go, with Undo. Under them
- * its actions: Pause or Resume acts at once, Mark done… and Drop… ask. Cancel and Save are at its foot, Save its one
- * filled button until a question's Yes takes the fill. With open tasks, Mark done and Drop's dialog takes this one's place
- * while it's open, rather than opening over it.
+ * A sheet of the project's fields, which change nothing until Save, which writes them in one go, with Undo. Cancel and
+ * Save are at its foot. What can be done to the project is on the project itself.
  */
 function ProjectSettings(props: {
   plan: ProjectPlan;
@@ -524,10 +529,8 @@ function ProjectSettings(props: {
   const [edits, setEdits] = useState<Partial<typeof live>>({});
   const form = { ...live, ...edits };
   const [error, setError] = useState('');
-  const closing = useCloseProject(plan, ctx, { onClosed: props.onClosed });
   const tie = useFieldError(error);
   const formId = useId();
-  const st = status(plan, ctx);
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
   const edit = (fields: Partial<typeof live>) => {
     setEdits({ ...edits, ...fields });
@@ -536,11 +539,6 @@ function ProjectSettings(props: {
   const changed = Object.entries(edits).some(([k, v]) => v !== live[k as keyof typeof live]);
   // The sheet keeps itself open; this asks before the tab or the app closes.
   useLeave(changed, props.onClose, setError);
-  const pause = (
-    <Button size="compact" type="button" onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}>
-      {project.state === 'paused' ? 'Resume' : 'Pause'}
-    </Button>
-  );
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -559,73 +557,61 @@ function ProjectSettings(props: {
   };
 
   return (
-    <>
-      <Sheet
-        title="Project settings"
-        tall
-        dirty={changed}
-        hidden={!!closing.dialog}
-        onClose={props.onClose}
-        footer={
-          <ActionBar
-            primary={
-              <Button variant={closing.question ? 'secondary' : 'primary'} type="submit" form={formId}>
-                Save
-              </Button>
-            }
-          >
-            {!closing.question && (
-              <Button type="button" onClick={props.onClose}>
-                Cancel
-              </Button>
-            )}
-          </ActionBar>
-        }
-      >
-        <form id={formId} className="fields editor" onSubmit={save}>
-          <label className="popfield">
-            Name
-            <input maxLength={MAX_TITLE} className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
+    <Sheet
+      title="Project settings"
+      tall
+      dirty={changed}
+      onClose={props.onClose}
+      footer={
+        <ActionBar
+          primary={
+            <Button variant="primary" type="submit" form={formId}>
+              Save
+            </Button>
+          }
+        >
+          <Button type="button" onClick={props.onClose}>
+            Cancel
+          </Button>
+        </ActionBar>
+      }
+    >
+      <form id={formId} className="fields editor" onSubmit={save}>
+        <label className="popfield">
+          Name
+          <input maxLength={MAX_TITLE} className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
+        </label>
+        <GoalField goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
+        <div className="row nowrap datepair">
+          <label className="popfield grow">
+            Starts
+            <input className="field datefield" type="date" value={form.start} onChange={(event) => edit({ start: event.target.value })} />
           </label>
-          <GoalField goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
-          <div className="row nowrap datepair">
-            <label className="popfield grow">
-              Starts
-              <input className="field datefield" type="date" value={form.start} onChange={(event) => edit({ start: event.target.value })} />
-            </label>
-            <label className="popfield grow">
-              Ends
-              <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
-            </label>
+          <label className="popfield grow">
+            Ends
+            <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
+          </label>
+        </div>
+        {project.state === 'active' && (
+          <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
+        )}
+        {error && (
+          <div role="alert">
+            <FieldError {...tie.message}>{error}</FieldError>
           </div>
-          {project.state === 'active' && (
-            <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
-          )}
-          {error && (
-            <div role="alert">
-              <FieldError {...tie.message}>{error}</FieldError>
+        )}
+      </form>
+      {older.length > 0 && (
+        <div className="stack8">
+          <h3>Earlier changes</h3>
+          {older.map((entry) => (
+            <div key={entry.at + entry.text} className="small">
+              {entry.text}
             </div>
-          )}
-        </form>
-        {(project.state === 'active' || project.state === 'paused') && (
-          <div className="editacts">
-            {/* Past its end, Mark done and Drop are on the project itself. */}
-            {st.ended ? pause : <CloseProject plan={plan} ctx={ctx} changeEnd={false} lead={pause} closing={closing} />}
-          </div>
-        )}
-        {older.length > 0 && (
-          <div className="stack8">
-            <h3>Earlier changes</h3>
-            {older.map((entry) => (
-              <div key={entry.at + entry.text} className="small">
-                {entry.text}
-              </div>
-            ))}
-          </div>
-        )}
-      </Sheet>
-      {closing.dialog}
-    </>
+          ))}
+        </div>
+      )}
+    </Sheet>
   );
 }
 

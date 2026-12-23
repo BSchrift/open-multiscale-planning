@@ -202,7 +202,7 @@ function BacklogPreview(props: {
       <div ref={root} className="stack8">
         <div>
           <div className="small quiet">{goal.title}</div>
-          <h2>No project</h2>
+          <h2>Tasks</h2>
         </div>
         {open.length > 0 && (
           <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
@@ -431,7 +431,7 @@ export function GoalsStep(props: {
         aria-describedby={descId}
         onClick={() => setBacklogOpen(g.id)}
       >
-        <span>No project</span>
+        <span>Tasks</span>
         <span id={descId} className="small">
           {parts.filter(Boolean).join(', ')}
         </span>

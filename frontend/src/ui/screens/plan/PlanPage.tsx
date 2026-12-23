@@ -133,6 +133,9 @@ function spanLine(row: StretchRow, on: LocalDate) {
 
 function Axis(props: { st: Stretch; week: LocalDate }) {
   const col = weekColumn(props.st, props.week);
+  const months = axisMonths(props.st);
+  // An axis starting mid-month, as a first plan's does, names that month at its start, where the next leaves it room.
+  const named = months[0] && axisPercent(props.st, months[0]) < 10 ? months : [props.st.start, ...months];
   return (
     <div className="staxis" aria-hidden="true">
       {col && (
@@ -141,8 +144,7 @@ function Axis(props: { st: Stretch; week: LocalDate }) {
           This week
         </b>
       )}
-      {/* An axis starting mid-month, as a first plan's does, names that month at its start. */}
-      {(axisMonths(props.st)[0] === props.st.start ? [] : [props.st.start]).concat(axisMonths(props.st)).map((m) => (
+      {named.map((m) => (
         <span key={m} style={{ left: `${axisPercent(props.st, m)}%` }}>
           {formatMonth(m)}
         </span>

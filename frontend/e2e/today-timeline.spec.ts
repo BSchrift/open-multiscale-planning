@@ -420,13 +420,14 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
 
 /**
  * Puts a pointer down on the day at a time: a finger on phone, a mouse on desktop. The day is measured in the same moment,
- * since what loads above it can still move it down the page. Returns where it pressed.
+ * since what loads above it can still move it down the page. down scrolls the time to that share of the window's height
+ * first. Returns where it pressed.
  */
-async function pressOnDay(page: Page, time: string, phone: boolean) {
+async function pressOnDay(page: Page, time: string, phone: boolean, down?: number) {
   await page.locator('.day').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const [h, m] = time.split(':').map(Number);
   return page.evaluate(
-    ({ minutes, pointerType }) => {
+    ({ minutes, pointerType, down }) => {
       // Where the drawn day says the time is: desktop's from 7am, the phone's from where it opens.
       const day = document.querySelector<HTMLElement>('.day')!;
       const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
@@ -436,12 +437,17 @@ async function pressOnDay(page: Page, time: string, phone: boolean) {
       };
       // On phone, the time is brought to the middle of the screen, clear of the week's strip stuck over the day.
       if (pointerType === 'touch') document.querySelector('.pane')!.scrollBy(0, point().y - innerHeight / 2);
+      if (down !== undefined) {
+        let scroller = day.parentElement;
+        while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+        (scroller ?? document.scrollingElement!).scrollBy({ top: point().y - innerHeight * down, behavior: 'instant' });
+      }
       const at = point();
       const init = { bubbles: true, cancelable: true, pointerId: 7, pointerType, isPrimary: true, button: 0, buttons: 1, clientX: at.x, clientY: at.y };
       document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent('pointerdown', init));
       return at;
     },
-    { minutes: h! * 60 + (m ?? 0), pointerType: phone ? 'touch' : 'mouse' },
+    { minutes: h! * 60 + (m ?? 0), pointerType: phone ? 'touch' : 'mouse', down },
   );
 }
 
@@ -510,30 +516,38 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   expect(errors).toEqual([]);
 });
 
-test('on desktop, Capture beside a draft stays in the window with Cancel and Save in view, however much is filled in', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
-  // A laptop's window, a smaller one, and the smallest the Mac app's goes.
-  for (const [width, height] of [
-    [1440, 900],
-    [1280, 720],
-    [900, 600],
-  ] as const) {
+// A slot high, in the middle and low in a laptop's window, and low in a larger one and in the smallest the Mac app's goes.
+for (const [width, height, place, down] of [
+  [1280, 720, 'high', 0.15],
+  [1280, 720, 'in the middle', 0.5],
+  [1280, 720, 'low', 0.88],
+  [1440, 900, 'low', 0.88],
+  [900, 600, 'low', 0.88],
+] as const) {
+  test(`desktop: beside a slot ${place} in a ${width} by ${height} window, Capture stays in the window with Cancel and Save in view as Add details opens`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
     await page.setViewportSize({ width, height });
     await open(page, [planned, report, block('b1', { task_id: 't1' }, '16:00', '17:00')]);
     await settled(page);
-    // Held until the draft is there, as a person holds it.
-    const at = await pressOnDay(page, '17:50', false);
-    await expect(page.locator('.cev.holddraft')).toBeVisible();
+    // Room under the day, so the slot can be scrolled as high as a long page would let it.
+    await page.addStyleTag({ content: '.day { margin-bottom: 100vh }' });
+    const at = await pressOnDay(page, '17:50', false, down);
+    expect(at.y / height, 'where the slot is in the window').toBeCloseTo(down, 1);
+    const draft = page.locator('.cev.holddraft');
+    await expect(draft).toBeVisible();
     await letGo(page, at, false);
     const capture = page.getByRole('dialog', { name: 'Capture' });
     await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
-    await page.keyboard.type('Book dentist');
+    await page.screenshot({ path: info.outputPath('beside-placed.png') });
+    // Only now, once it has been placed at its height without them.
     await capture.getByRole('button', { name: 'Add details' }).click();
+    await expectCaptureFits(page);
+    await page.screenshot({ path: info.outputPath('beside-details.png') });
     await capture.getByRole('textbox', { name: 'Description' }).fill(Array.from({ length: 40 }, (_, i) => `Question ${i + 1}.`).join('\n'));
     await expectCaptureFits(page);
-    await page.screenshot({ path: info.outputPath(`capture-beside-${width}x${height}.png`) });
-  }
-});
+    await page.screenshot({ path: info.outputPath('beside-filled.png') });
+  });
+}
 
 test('on desktop, a new task\'s draft moves with the mouse while Capture is open on it, its bottom edge changes its length, and Save puts it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');

@@ -1,7 +1,7 @@
 /* Desktop layout. In class names, "maint" means one-off colours and "pdot" a timeline diamond. */
 
-:where([data-layout='desktop']) .brand{min-height:32px;padding:0 var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-weight:var(--fw-strong);text-align:left;cursor:pointer}
-:where([data-layout='desktop']) .brand:hover{background:var(--wash)}
+:where([data-layout='desktop']) .brand{display:flex;align-items:center;min-height:32px;padding:0 var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-weight:var(--fw-strong);text-align:left;cursor:pointer}
+:where([data-layout='desktop']) button.brand:hover{background:var(--wash)}
 /* Skip to content: .sr until the first Tab reaches it, then a card over the nav's corner. */
 :where([data-layout='desktop']) .skiplink:focus{position:fixed;left:var(--space-2);top:var(--space-2);width:auto;height:auto;overflow:visible;clip-path:none;z-index:var(--z-toast);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-2);outline:2px solid var(--focus);outline-offset:2px}
 /* Trimmed to the digits' cap height, so they sit in the middle of the circle whatever the font's line spacing. */

@@ -326,7 +326,7 @@ function NowBody(props: Parts) {
               Mark done now
             </Button>
             {block.task_id ? (
-              <Button type="button" className="grow" pending={actions.pending} onClick={() => requestPrompt(block.id, true)}>
+              <Button type="button" className="grow" pending={actions.pending} onClick={() => requestPrompt(block.id, { stop: true })}>
                 Stop for now
               </Button>
             ) : (

@@ -222,7 +222,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
     );
     const stop =
       started && cur.task_id ? (
-        <Button type="button" className={phone ? 'grow' : undefined} pending={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
+        <Button type="button" className={phone ? 'grow' : undefined} pending={actions.pending} onClick={() => requestPrompt(cur.id, { stop: true })}>
           Stop for now
         </Button>
       ) : null;

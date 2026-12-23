@@ -112,13 +112,14 @@ type Finished = { finished: string; task: string; done: Recorded };
 const SYNC_WAIT_MS = 2000;
 
 // A notification's Partly needs the app to ask for the time left, so it asks Today to open that block's prompt. The Now
-// card's Stop for now asks the same with `stop`, whose answer also ends the block then.
-type PromptRequest = { blockId: string; stop: boolean };
+// card's Stop for now asks the same with `stop`, whose answer also ends the block then. With `whole` it's the block's
+// whole question, for a notification tapped over a planning flow.
+type PromptRequest = { blockId: string; stop: boolean; whole: boolean };
 let promptRequest: PromptRequest | null = null;
 const requestListeners = new Set<() => void>();
 
-export function requestPrompt(blockId: string | null, stop = false): void {
-  promptRequest = blockId ? { blockId, stop } : null;
+export function requestPrompt(blockId: string | null, { stop = false, whole = false } = {}): void {
+  promptRequest = blockId ? { blockId, stop, whole } : null;
   for (const notify of requestListeners) notify();
 }
 
@@ -290,6 +291,9 @@ export function useReminders(): void {
     if (response.action_id === REMINDER_ACTION.snooze) return snoozeBlock(response.block_id, snoozeUntil(clock));
     // The weekly reminder is about a week's planning task rather than a block: it opens Today on its times.
     const week = planningWeekOf(response.block_id);
+    // Over a planning flow, a tap stays in it and opens the block's question over it.
+    const held = !!nav.flow;
+    if (week && held) return;
     if (week) {
       nav.go('today');
       requestPlanningTimes(week);
@@ -297,6 +301,7 @@ export function useReminders(): void {
     }
     // Done from a notification delivered before it was taken off opens the app to ask, rather than finishing the task.
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
+      if (held) return requestPrompt(response.block_id, { whole: response.action_id !== REMINDER_ACTION.partly });
       nav.go('today');
       if (response.action_id === REMINDER_ACTION.partly) requestPrompt(response.block_id);
       if (isHeadsUp(response.reminder_id)) requestShowBlock(response.block_id);
@@ -309,8 +314,8 @@ export function useReminders(): void {
     // Rather than act on a block that's no longer what the notification said, show the day as it is.
     const result = await answer.run(response, tap);
     if (result !== STALE) perf.measure('notify.action', heard);
-    if (result === STALE) nav.go('today');
-    else if (result && 'planning' in result) {
+    if (result === STALE) return held ? undefined : nav.go('today');
+    if (result && 'planning' in result) {
       if (result.planning === 'stretch') nav.openFlow('plan');
       else nav.openFlow('planning', { week: result.planning });
     } else if (result && 'finished' in result) {

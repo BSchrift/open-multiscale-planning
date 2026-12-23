@@ -354,7 +354,11 @@ export function OneOffForm(props: {
   const add = useRef<HTMLButtonElement>(null);
   const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
-    if (problem) form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
+    if (!problem) return;
+    const field = form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+    field?.focus();
+    // The error under it comes into view too, with the field as long as both fit.
+    form.current?.querySelector('.fielderr')?.scrollIntoView?.({ block: 'nearest' });
   }, [problem]);
   const put = (patch: Partial<OneOffDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));

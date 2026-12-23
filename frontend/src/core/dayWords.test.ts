@@ -113,7 +113,7 @@ describe('oneOffLine', () => {
   const line = (task: Task, checked = false) => oneOffLine({ task, checked }, WED);
 
   it("says a one-time task's day as the Inbox does, its hours, a deadline and its estimate", () => {
-    expect(line(t({ type: 'once' }))).toMatchObject({ day: null, shown: 'No date', said: 'No date', overdue: false });
+    expect(line(t({ type: 'once' }))).toMatchObject({ day: null, shown: 'No day', said: 'No day', overdue: false });
     expect(line(t({ type: 'once', from: '2026-12-11' }, { deadline: true, estimate_min: 10 }))).toMatchObject({
       day: { shown: 'Due Fri', said: 'due Friday' },
       rest: { shown: '10m', said: '10 minutes' },

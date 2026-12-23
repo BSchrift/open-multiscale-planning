@@ -37,6 +37,7 @@ import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
 
 function Section(props: { title: string; children: ReactNode }) {
   const id = useId();
@@ -412,7 +413,7 @@ function HeadsUp(props: { row: string; switchRef: RefObject<HTMLInputElement | n
   return (
     <div className={props.row}>
       <label className="taskrow">
-        <input ref={props.switchRef} type="checkbox" checked={on} onChange={() => setOn(!on)} />
+        <Checkbox ref={props.switchRef} checked={on} onChange={() => setOn(!on)} />
         <span>Notify before block start and end</span>
       </label>
       <p className="small quiet">For this device only.</p>
@@ -458,7 +459,7 @@ function Reminders(props: { layout: Layout }) {
   const browser = platform.notifications.permission;
   const toggle = (key: 'block_start' | 'check_in' | 'block_end', label: string) => (
     <label className="taskrow">
-      <input type="checkbox" checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
+      <Checkbox checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
       <span>{label}</span>
     </label>
   );
@@ -496,7 +497,7 @@ function Reminders(props: { layout: Layout }) {
       <div className={row}>{toggle('block_end', 'Ask at block end')}</div>
       <div className={row}>
         <label className="taskrow">
-          <input type="checkbox" checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
+          <Checkbox checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
           <span>Remind me when next week's planning has no time</span>
         </label>
       </div>
@@ -539,7 +540,7 @@ function ProcessKeys() {
     <Section title="Keyboard">
       <div className="setrow">
         <label className="taskrow">
-          <input type="checkbox" checked={on} onChange={() => set(!on)} />
+          <Checkbox checked={on} onChange={() => set(!on)} />
           <span>Single-key shortcuts</span>
         </label>
       </div>

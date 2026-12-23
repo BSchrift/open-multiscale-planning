@@ -28,6 +28,11 @@
   gap: var(--space-2);
 }
 
+/* A finish's Done, clear of the name's focus ring. */
+[data-layout] .taskpopstate {
+  margin-top: var(--space-2);
+}
+
 [data-layout] .taskpophead h2 {
   flex: 1;
   min-width: 0;

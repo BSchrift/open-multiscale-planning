@@ -118,6 +118,7 @@ export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: s
                 {heading && <h3>{month}</h3>}
                 <TaskRow
                   title={row.title}
+                  kind="one_off"
                   checked={checked}
                   quietTick
                   line={checked ? <Said {...doneWords(day, on)} /> : 'Not done'}

@@ -61,13 +61,13 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with Later 
     expect(within(untouched).getByText('Learn to juggle')).toBeVisible();
     expect(within(untouched).getByRole('button', { name: 'Keep, Learn to juggle' })).toBeVisible();
     expect(within(untouched).getByRole('button', { name: 'Delete Learn to juggle' })).toBeVisible();
-    const undated = within(sheet).getByRole('group', { name: 'No date' });
+    const undated = within(sheet).getByRole('group', { name: 'No day' });
     expect(
       within(undated)
         .getAllByRole('button', { name: /^Bring back, / })
         .map((b) => b.getAttribute('aria-label')),
     ).toEqual(['Bring back, Try the new ramen place', 'Bring back, Sort the garage']);
-    expect(within(undated).getByText('No date, 1h 30m')).toBeVisible();
+    expect(within(undated).getByText('No day, 1h 30m')).toBeVisible();
     expect(within(sheet).queryByText('Fix the fence')).toBeNull();
     expect(within(sheet).queryByText('Pay the gas bill')).toBeNull();
   });
@@ -80,7 +80,7 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with Later 
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'juggle'))?.kept_at).toBeTruthy());
     // Kept, it's touched again, so it leaves the untouched group for the one with no date.
     await waitFor(() => expect(within(sheet).queryByRole('group', { name: /Untouched/ })).toBeNull());
-    expect(within(within(sheet).getByRole('group', { name: 'No date' })).getByText('Learn to juggle')).toBeVisible();
+    expect(within(within(sheet).getByRole('group', { name: 'No day' })).getByText('Learn to juggle')).toBeVisible();
 
     await userEvent.click(within(sheet).getByRole('button', { name: 'Bring back, Try the new ramen place' }));
     expect((await screen.findAllByText('Brought Try the new ramen place back to One offs.')).length).toBeGreaterThan(0);
@@ -98,7 +98,7 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with Later 
     expect((await screen.findAllByText('Deleted Learn to juggle.')).length).toBeGreaterThan(0);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'juggle'))?.deleted_at).toBeTruthy());
     await waitFor(() => expect(within(sheet).queryByRole('group', { name: /Untouched/ })).toBeNull());
-    await waitFor(() => expect(within(sheet).getByRole('heading', { name: 'No date' })).toHaveFocus());
+    await waitFor(() => expect(within(sheet).getByRole('heading', { name: 'No day' })).toHaveFocus());
     await userEvent.click(await screen.findByRole('button', { name: 'Undo: Deleted Learn to juggle.' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'juggle'))?.deleted_at).toBeNull());
   });

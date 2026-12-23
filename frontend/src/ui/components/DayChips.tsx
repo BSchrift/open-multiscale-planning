@@ -1,12 +1,14 @@
-// Days of the week as seven checkboxes, Monday first and named in full, with Every day, Weekdays and Weekends to fill
-// them in one tap. The one off form's weekly days and the practice editor's use it.
+// Days of the week as seven checkboxes, Monday first and named in full, drawn as Toggles, with Every day, Weekdays and
+// Weekends to fill them in one tap. The one off form's weekly days and the practice editor's use it.
 
 import { useId } from 'react';
 import type { Ref } from 'react';
 import type { Weekday } from '../../core/types';
 import './daychips.css';
+import './ds/parts.css';
 import { Button } from './ds/Button';
 import { FieldError } from './ds/Form';
+import { Icon } from './ds/Icon';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const FILLS: readonly [string, Weekday[]][] = [
@@ -22,7 +24,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
     props.onChange(props.days.includes(d) ? props.days.filter((x) => x !== d) : [...props.days, d].sort((a, b) => a - b));
   return (
     <fieldset className="daychipset stack8">
-      <legend className="small quiet">{props.legend}</legend>
+      <legend className="fieldlabel">{props.legend}</legend>
       <div className="daychipfill" role="group" aria-label="Fill in days">
         {FILLS.map(([label, days]) => (
           <Button key={label} variant="quiet" type="button" size="compact" onClick={() => props.onChange(days)}>
@@ -36,7 +38,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
             const d = i as Weekday;
             const on = props.days.includes(d);
             return (
-              <label key={name} className={on ? 'dchip daychip on' : 'dchip daychip'}>
+              <label key={name} className="toggle daychip">
                 <input
                   ref={d === 0 ? props.firstRef : undefined}
                   type="checkbox"
@@ -47,6 +49,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
                   checked={on}
                   onChange={() => toggle(d)}
                 />
+                {on && <Icon name="done" size={16} />}
                 <span aria-hidden="true">{name.slice(0, 3)}</span>
               </label>
             );

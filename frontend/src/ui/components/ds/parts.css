@@ -886,7 +886,7 @@ button.lrowtitle:focus-visible::after {
   min-height: var(--tap-compact);
 }
 
-.toggle[aria-pressed='true'] {
+.toggle:is([aria-pressed='true'], :has(> :checked)) {
   border-color: var(--chosen-edge);
   background: var(--chosen-fill);
   color: var(--chosen-ink);

@@ -9,6 +9,7 @@ import { useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
 
 const NEW_BLOCK: AvailabilityBlock = { days: 'all', from: 12 * 60, to: 13 * 60, projects: true, one_offs: true };
 
@@ -83,11 +84,11 @@ function BlockRow(props: { block: AvailabilityBlock; layout: Layout; onChange(pa
     <fieldset className={`closedto ${layout === 'phone' ? 'stack8' : 'row'}`}>
       <legend>Closed to</legend>
       <label className="taskrow">
-        <input type="checkbox" checked={b.projects} onChange={() => onChange({ projects: !b.projects })} />
+        <Checkbox checked={b.projects} onChange={() => onChange({ projects: !b.projects })} />
         <span>Projects</span>
       </label>
       <label className="taskrow mhead">
-        <input type="checkbox" checked={b.one_offs} onChange={() => onChange({ one_offs: !b.one_offs })} />
+        <Checkbox checked={b.one_offs} onChange={() => onChange({ one_offs: !b.one_offs })} />
         <span>One offs</span>
       </label>
     </fieldset>

@@ -34,6 +34,7 @@ export type { TimelineRow } from './Timeline';
 export { ToScheduleList } from './ToScheduleList';
 export type { ToScheduleItem } from './ToScheduleList';
 export { Tooltip } from './Tooltip';
+export { Checkbox } from './Checkbox';
 export { Chip, Segmented, Switch, TextField } from './Controls';
 export { DoneCheck } from './DoneCheck';
 export { Icon, ICON_NAMES } from './Icon';

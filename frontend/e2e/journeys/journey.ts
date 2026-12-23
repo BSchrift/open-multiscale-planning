@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { pane } from '../seed';
+import { pane, taskRow } from '../seed';
 
 export { pane };
 
@@ -139,7 +139,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
+  for (const t of tasks) await expect(taskRow(pageOf(page), t.title, page)).toContainText(t.estimate);
 }
 
 /**

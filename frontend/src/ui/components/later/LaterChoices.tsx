@@ -1,5 +1,5 @@
 // Later, from a task's popup or a row's right-click: the choices of when it comes back (core/later.ts laterChoices,
-// then Until a date…) as a menu on desktop or a sheet of rows on phone, the date Until a date… asks for in place, and
+// then Until a day…) as a menu on desktop or a sheet of rows on phone, the date Until a day… asks for in place, and
 // the writes, each with its toast and Undo.
 
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { getSettings } from '../../../core/records';
 import type { LocalDate, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
+import { ActionBar } from '../ds/Bars';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import type { MenuEntry } from '../Menu';
@@ -17,7 +18,7 @@ import { useToast } from '../Toast';
 import '../oneoff/oneoff.css';
 import './later.css';
 
-/** Until a date…'s id among the choices; the others are later:0 and on, in laterChoices' order. */
+/** Until a day…'s id among the choices; the others are later:0 and on, in laterChoices' order. */
 export const UNTIL_A_DATE = 'later:date';
 
 export interface LaterChoice {
@@ -26,7 +27,7 @@ export interface LaterChoice {
   until: LocalDate | null;
 }
 
-/** Later's choices today, without Until a date…. */
+/** Later's choices today, without Until a day…. */
 export function useLaterChoices(): LaterChoice[] {
   const day = useToday();
   const settings = useQuery((sql) => getSettings(sql), []).data;
@@ -34,8 +35,8 @@ export function useLaterChoices(): LaterChoice[] {
   return laterChoices(settings, day).map((c, i) => ({ id: `later:${i}`, ...c }));
 }
 
-/** The choices as menu items, Until a date… last. */
-export const laterEntries = (choices: readonly LaterChoice[]): MenuEntry[] => [...choices.map(({ id, label }) => ({ id, label })), { id: UNTIL_A_DATE, label: 'Until a date…' }];
+/** The choices as menu items, Until a day… last. */
+export const laterEntries = (choices: readonly LaterChoice[]): MenuEntry[] => [...choices.map(({ id, label }) => ({ id, label })), { id: UNTIL_A_DATE, label: 'Until a day…' }];
 
 /**
  * The phone's sheet of choices, each a full-width row: next week's and the next stretch's say which they are, quietly,
@@ -61,13 +62,13 @@ export function LaterSheet(props: { choices: readonly LaterChoice[]; onChoose(id
         {none && row(none.id, none.label)}
         {week && row(week.id, week.label, 'Next week')}
         {stretch?.until && row(stretch.id, `Until ${formatDate(stretch.until)}`, 'Next stretch')}
-        {row(UNTIL_A_DATE, 'Until a date…')}
+        {row(UNTIL_A_DATE, 'Until a day…')}
       </div>
     </Sheet>
   );
 }
 
-/** Until a date…'s field, in place of what opened it, as a one off's Add date opens: a day after today. */
+/** Until a day…'s field, in place of what opened it, as a one off's Add date opens: a day after today. */
 export function LaterDateForm(props: { title: string; onSave(until: LocalDate): Promise<boolean>; onClose(): void }) {
   const { clock, layout } = useApp();
   const phone = layout === 'phone';
@@ -84,7 +85,7 @@ export function LaterDateForm(props: { title: string; onSave(until: LocalDate): 
     <div
       className="stack8 oodate"
       role="group"
-      aria-label={`Later until a date, ${props.title}`}
+      aria-label={`Later until a day, ${props.title}`}
       onKeyDown={(event) => {
         // In the field only: on a button, Enter is that button's.
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
@@ -117,14 +118,18 @@ export function LaterDateForm(props: { title: string; onSave(until: LocalDate): 
           {error}
         </div>
       )}
-      <div className="row">
-        <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void submit()}>
-          Later
-        </Button>
-        <Button size="compact" type="button" onClick={props.onClose}>
-          Cancel
-        </Button>
-      </div>
+      <ActionBar
+        primary={
+          <Button variant="primary" size="compact" type="button" onClick={() => void submit()}>
+            Later
+          </Button>
+        }
+        secondary={
+          <Button size="compact" type="button" onClick={props.onClose}>
+            Cancel
+          </Button>
+        }
+      />
     </div>
   );
 }

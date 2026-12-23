@@ -379,7 +379,7 @@ describe('words', () => {
     expect(untilWords('2027-03-01', TODAY)).toEqual({ text: 'Until Mon Mar 1, 2027', spoken: 'Until Monday, March 1, 2027' });
     expect(untilWords('2026-12-11', TODAY)).toEqual({ text: 'Until Fri', spoken: 'Until Friday' });
     expect(untilWords('2026-12-10', TODAY)).toEqual({ text: 'Until tomorrow', spoken: 'Until tomorrow' });
-    expect(untilWords(null, TODAY)).toEqual({ text: 'No date', spoken: 'No date' });
+    expect(untilWords(null, TODAY)).toEqual({ text: 'No day', spoken: 'No day' });
     expect(backWords(TODAY, TODAY)).toEqual({
       text: 'Back today',
       spoken: 'Back today',
@@ -396,12 +396,12 @@ describe('words', () => {
       plan_stretch: {},
     };
     expect(laterChoices(cadence, TODAY)).toEqual([
-      { until: null, label: 'No date' },
+      { until: null, label: 'No day' },
       { until: '2026-12-14', label: 'Until Mon, Dec 14' },
       { until: '2027-01-01', label: 'Until Jan 1, next stretch' },
     ]);
     // Without stretches there's no next one to come back at.
-    expect(laterChoices({ plan_cadence: null, plan_stretch: {} }, TODAY).map((c) => c.label)).toEqual(['No date', 'Until Mon, Dec 14']);
+    expect(laterChoices({ plan_cadence: null, plan_stretch: {} }, TODAY).map((c) => c.label)).toEqual(['No day', 'Until Mon, Dec 14']);
     // On a Sunday, next week starts tomorrow.
     expect(laterChoices(cadence, '2026-12-13')[1]).toEqual({
       until: '2026-12-14',

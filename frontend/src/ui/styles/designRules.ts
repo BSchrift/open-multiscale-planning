@@ -1,6 +1,6 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
-// components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
+// components draw icons with the SVG set and buttons with the shared Button, ticks with the check circle or the shared Checkbox, and a field's error has an id for its field
 // to name. partViolations finds what a screen still builds by hand though components/ds has a part for it; the ones left
 // from before the parts are counted in designRules.left.json, and none can be added. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
@@ -89,7 +89,10 @@ function strings(node: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Text glyphs used as icons, and buttons built by hand with the btn class outside components/ds. */
+// The parts that draw a tick: the check circle, for done; Checkbox, for a choice; and the day chips, whose box is the chip.
+const TICKS = /(^|\/)components\/(TaskRow|DayChips|ds\/Checkbox)\.tsx$/;
+
+/** Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, and the system's own checkboxes. */
 export function tsxViolations(file: string, source: string): Violation[] {
   const found: (Violation & { start: number })[] = [];
   const at = (start: number) => source.slice(0, start).split('\n').length;
@@ -109,6 +112,13 @@ export function tsxViolations(file: string, source: string): Violation[] {
       if (cls && strings(cls.value).some((s) => /(^|\s)btn(\s|$)/.test(s))) {
         const end = (cls as { end?: number }).end ?? cls.start;
         found.push({ file, line: at(node.start), rule: 'button', text: `<button ${source.slice(cls.start, end)}`, start: node.start });
+      }
+    }
+    // The system's square fits nothing here: done is the check circle, and a choice is Checkbox. A switch is drawn as one.
+    if (node.type === 'JSXOpeningElement' && !TICKS.test(file) && (node.name as Node & { name?: string }).name === 'input') {
+      const value = (name: string) => strings((node.attributes as Node[]).find((a) => a.type === 'JSXAttribute' && (a.name as { name?: string }).name === name)?.value);
+      if (value('type').includes('checkbox') && !value('role').includes('switch')) {
+        found.push({ file, line: at(node.start), rule: 'checkbox', text: '<input type="checkbox">', start: node.start });
       }
     }
     // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).

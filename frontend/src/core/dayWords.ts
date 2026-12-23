@@ -146,7 +146,7 @@ export interface OneOffLine extends Words {
 }
 
 /**
- * The line under a One offs row, in the Inbox row's words (whenWords): 'Due Wed, 30m', 'Fri, 2pm to 4pm', 'No date', or a
+ * The line under a One offs row, in the Inbox row's words (whenWords): 'Due Wed, 30m', 'Fri, 2pm to 4pm', 'No day', or a
  * repeat's 'Weekly, next Thu, 1h'; said in full words.
  */
 export function oneOffLine({ task, checked }: { task: Task; checked: boolean }, today: LocalDate): OneOffLine {
@@ -158,7 +158,7 @@ export function oneOffLine({ task, checked }: { task: Task; checked: boolean }, 
   if (s.type !== 'once') return line([words(scheduleLabel(s), scheduleLabel(s, formatWeekdayLong)), ...next, ...setTime(task, s), ...estimate]);
   const when = whenWords(task, today);
   const rest = [...(when && !when.clock ? setTime(task, s) : []), ...estimate];
-  if (!when) return { ...line([words('No date'), ...rest]), rest: join(rest) };
+  if (!when) return { ...line([words('No day'), ...rest]), rest: join(rest) };
   const day = words(when.shown, when.said);
   return { ...line([day, ...rest]), day, rest: join(rest), overdue: (isDay(s.to) && s.to > s.from! ? s.to : s.from!) < today };
 }

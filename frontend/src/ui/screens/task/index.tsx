@@ -343,7 +343,7 @@ function TaskPopup(props: {
         <>
           {props.note && <p className="small quiet">{props.note}</p>}
           {finished && (
-            <div>
+            <div className="taskpopstate">
               <Pill state={finished.word}>
                 <Said {...doneWords(finished.day, today, finished.word)} />
               </Pill>

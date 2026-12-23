@@ -95,10 +95,10 @@ export function bringBack(w: Writer, ids: readonly string[]): Promise<PlanChange
 
 /**
  * Its line where its estimate would follow: when it comes back in the short day, "Until Mon Mar 1", "Until Fri" in the
- * six days ahead, "Until tomorrow", or "No date"; and spoken in full words, "Until Monday, March 1".
+ * six days ahead, "Until tomorrow", or "No day"; and spoken in full words, "Until Monday, March 1".
  */
 export function untilWords(until: LocalDate | null | undefined, on: LocalDate): { text: string; spoken: string } {
-  if (!until) return { text: 'No date', spoken: 'No date' };
+  if (!until) return { text: 'No day', spoken: 'No day' };
   const day = dayWordsMid(until, on);
   return { text: `Until ${day.shown}`, spoken: `Until ${day.said}` };
 }
@@ -113,7 +113,7 @@ export function backWords(since: LocalDate, on: LocalDate): { text: string; spok
 }
 
 /**
- * Later's choices of when to come back, before Until a date: none, next week's Monday, and the next stretch's start
+ * Later's choices of when to come back, before Until a day: none, next week's Monday, and the next stretch's start
  * when the person plans in stretches.
  */
 export function laterChoices(settings: CadenceSettings, on: LocalDate): { until: LocalDate | null; label: string }[] {
@@ -121,7 +121,7 @@ export function laterChoices(settings: CadenceSettings, on: LocalDate): { until:
   const pinned = (settings.plan_stretch.one_offs ?? []).some((o) => o.start > on);
   const stretch = settings.plan_cadence || pinned ? nextStretch(settings, on).start : null;
   return [
-    { until: null, label: 'No date' },
+    { until: null, label: 'No day' },
     {
       until: monday,
       label: `Until ${formatWeekday(monday)}, ${formatDate(monday)}`,

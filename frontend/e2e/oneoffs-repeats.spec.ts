@@ -1,10 +1,10 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
-import { addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
+import type { Locator, Page } from '@playwright/test';
+import { addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 
 // One offs beyond those oneoffs.spec.ts adds: a date range, monthly, a set time after it was last done and a flexible
-// window, each moved on by its own rule when ticked; dates changed in place; and Delete task from its popup.
+// window, each moved on by its own rule when ticked; dates changed in place; Delete task from its popup; and the weekdays and a row's day editor on phone at any text size.
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -35,7 +35,7 @@ async function openOneOffs(page: Page, phone: boolean) {
   return errors;
 }
 
-const line = (page: Page, title: string) => oneOffRow(page, title).locator('.lrowmeta');
+const line = (page: Page, title: string) => oneOffRow(page, title).locator('.dlmeta > span').first();
 
 test('adds one offs over a date range, monthly, a set time after last done and within a window, and a tick moves each by its own rule', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -164,3 +164,47 @@ test('the add form says what it is missing, and its popup deletes a one off with
   await expect(line(page, 'Feed the fish')).toContainText('Weekly, next Mon Nov 9');
   expect(errors).toEqual([]);
 });
+
+for (const px of [17, 53]) {
+  test(`at ${px}px text, the weekdays, their error and a row's day editor are whole and in view`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', "the phone's text sizes");
+    const errors = await openOneOffs(page, true);
+    await textSize(page, px);
+    const width = page.viewportSize()!.width;
+    const whole = async (what: Locator) => {
+      const cut = await what.evaluateAll(
+        (els, w) => els.filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().left < 0 || el.getBoundingClientRect().right > w).map((el) => el.textContent),
+        width,
+      );
+      expect(cut).toEqual([]);
+    };
+    const form = await addOneOff(page);
+    await form.getByLabel('Title').fill('Paint the shed');
+    await choose(form, 'Repeats', 'Weekly');
+    const on = form.getByRole('group', { name: 'On' });
+    await whole(on.locator('.daychip'));
+    await whole(on.getByRole('button'));
+    await on.getByRole('checkbox', { name: 'Monday' }).click();
+    await form.getByLabel('Starts').scrollIntoViewIfNeeded();
+    await form.getByRole('button', { name: 'Add one off' }).click();
+    const monday = on.getByRole('checkbox', { name: 'Monday' });
+    await expect(monday).toBeFocused();
+    await expect(on.getByText('Choose at least one day.')).toBeInViewport({ ratio: 1 });
+    // Neither is under the sheet's pinned head or foot.
+    const [day, error, foot] = await Promise.all([monday, on.getByText('Choose at least one day.'), form.getByRole('button', { name: 'Cancel' })].map((el) => el.boundingBox()));
+    const head = await form.getByRole('heading', { name: 'Add a one off' }).boundingBox();
+    if (px === 17) expect(day!.y).toBeGreaterThanOrEqual(head!.y + head!.height);
+    expect(error!.y + error!.height).toBeLessThanOrEqual(foot!.y);
+    await form.getByRole('button', { name: 'Cancel' }).click();
+
+    await pane(page, 'One offs').getByRole('button', { name: 'Sat, update day for Return the drill' }).click();
+    const buttons = pane(page, 'One offs').getByRole('form', { name: 'Dates for Return the drill' }).locator('.btnrow > button');
+    await whole(buttons);
+    const boxes = await Promise.all((await buttons.all()).map((b) => b.boundingBox()));
+    // On one line, Cancel first; at the largest text a line each at one width, Update day first.
+    if (px === 17) expect(boxes.map((b) => b!.y)).toEqual([boxes[0]!.y, boxes[0]!.y]);
+    else expect(boxes.map((b) => Math.round(b!.width))).toEqual([Math.round(boxes[0]!.width), Math.round(boxes[0]!.width)]);
+    await expect(buttons).toHaveText(px === 17 ? ['Cancel', 'Update day'] : ['Update day', 'Cancel']);
+    expect(errors).toEqual([]);
+  });
+}

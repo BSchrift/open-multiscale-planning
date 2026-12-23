@@ -89,8 +89,8 @@ describe('Later in Process, desktop', () => {
         .getAllByRole('button')
         .filter((b) => b.dataset.later);
       // Each named by the words it shows.
-      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No date', 'Until Mon, Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a date…']);
-      expect(rows.map((b) => b.textContent)).toEqual(['1No date', '2Until Mon, Nov 9Next week', '3Until Jan 1Next stretch', '4Until a date…']);
+      expect(rows.map((b) => b.getAttribute('aria-label'))).toEqual(['No day', 'Until Mon, Nov 9, Next week', 'Until Jan 1, Next stretch', 'Until a day…']);
+      expect(rows.map((b) => b.textContent)).toEqual(['1No day', '2Until Mon, Nov 9Next week', '3Until Jan 1Next stretch', '4Until a day…']);
       expect(rows.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['1 Alt+1', '2 Alt+2', '3 Alt+3', '4 Alt+4']);
       await waitFor(() => expect(rows[0]).toHaveFocus());
       await userEvent.keyboard('{Enter}');
@@ -138,12 +138,12 @@ describe('Later in Process, desktop', () => {
     });
   });
 
-  it('Until a date asks for the day it comes back', async () => {
+  it('Until a day asks for the day it comes back', async () => {
     laterOn();
     const t = await open();
     await first();
     await userEvent.click(btn('Later'));
-    await userEvent.click(within(choices()).getByRole('button', { name: 'Until a date…' }));
+    await userEvent.click(within(choices()).getByRole('button', { name: 'Until a day…' }));
     const day = within(choices()).getByLabelText('Until');
     await waitFor(() => expect(day).toHaveFocus());
     fireEvent.change(day, { target: { value: '2027-02-15' } });
@@ -169,7 +169,7 @@ describe('Later in Process, desktop', () => {
       .getAllByRole('button')
       .filter((b) => b.dataset.later))
       expect(row).toHaveAccessibleDescription('Its date, Nov 5, comes off.');
-    await userEvent.click(within(choices()).getByRole('button', { name: 'No date' }));
+    await userEvent.click(within(choices()).getByRole('button', { name: 'No day' }));
     await screen.findByRole('heading', { name: 'Book a haircut', level: 1 });
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({
       kind: 'one_off',
@@ -221,10 +221,10 @@ describe('Later in Process, phone', () => {
     await userEvent.click(btn('Later'));
     const sheet = await screen.findByRole('dialog', { name: 'Later' });
     expect([...sheet.querySelectorAll('.pxlaterrow')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'No date',
+      'No day',
       'Until Mon, Nov 9, Next week',
       'Until Jan 1, Next stretch',
-      'Until a date…',
+      'Until a day…',
     ]);
     await userEvent.click(
       within(sheet).getByRole('button', {

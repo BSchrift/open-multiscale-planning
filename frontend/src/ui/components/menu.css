@@ -87,6 +87,11 @@
   overscroll-behavior: contain;
 }
 
+/* The menu has no padding of its own for the head to reach through, so the title is inset as its rows are. */
+.imenu > .sheethead {
+  margin-inline: 0;
+}
+
 .imenu .mi {
   display: flex;
   align-items: center;

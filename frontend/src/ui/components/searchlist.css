@@ -181,14 +181,37 @@
   color: var(--accent-text);
 }
 
-/* A project's mark: the row's gap spaces it from the name. */
-[data-layout] .pkopt > .kindmark {
+/* A row's mark and its name, which wrap as one, so a long name at large text never drops under its mark. */
+[data-layout] .pkname {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+[data-layout] .pkname > :last-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Every row's leading mark in one slot, so the names line up: a kind's mark, or an icon. */
+[data-layout] .pkmark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--icon-lg), 1em);
+  color: var(--ink-2);
+}
+
+[data-layout] .pkmark > .kindmark {
   margin-right: 0;
 }
 
 /* A project's milestone, under it, its name in line with the project's. */
 [data-layout] .pkopt.ind {
-  padding-left: calc(var(--space-4) + var(--space-6));
+  padding-left: calc(var(--space-4) + max(var(--icon-lg), 1em) + var(--space-3));
 }
 
 [data-layout] .pkopt.del {

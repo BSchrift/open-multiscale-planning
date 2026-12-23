@@ -366,6 +366,25 @@
   }
 }
 
+/* On phone a chosen tag is never cut: the slot takes the row, its pill at its full name and wrapping whole, with
+   "or 1 more" after it, and Show all and the count go to the next line where they don't fit after it. */
+[data-layout='phone'] .tagslot:has(.tagfilterbtn.pills) {
+  flex-basis: 100%;
+}
+
+[data-layout='phone'] .tagslotwrap:has(.tagfilterbtn.pills) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+[data-layout='phone'] .tagfilterbtn.pills {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  overflow: visible;
+  white-space: normal;
+  text-align: left;
+}
+
 .tagslot .tagcount {
   color: var(--ink-3);
   font-size: var(--fs-meta);

@@ -18,6 +18,7 @@ export interface TagRow {
   tag: string;
   /** Its name for a screen reader, such as "#home, none here". */
   said: string;
+  /** What it shows after the pill, if anything. */
   count: string;
   checked: boolean;
   /** New tag #word, for a name no item has yet. */
@@ -81,7 +82,7 @@ export function TagChooser(props: {
             items, they're not drawn. */}
         {r.fresh && <span>New tag</span>}{' '}
         <TagPill tag={r.tag} colour={props.colourOf(r.tag)} whole={props.whole} />{' '}
-        <span className="tagcount">{r.count}</span>
+        {r.count && <span className="tagcount">{r.count}</span>}
         {phone && <Icon name="done" className="tagtick" />}
       </div>
     );

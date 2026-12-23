@@ -5,7 +5,6 @@
 import { keyText } from '../../components/Menu';
 import { keyFace, Keys } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
-import { Button } from '../../components/ds/Button';
 
 /** A key as aria-keyshortcuts names it: alone too once Settings makes single keys work. */
 export const keyshortcuts = (k: string, alone: boolean) => (alone ? `${k} Alt+${k}` : `Alt+${k}`);
@@ -65,21 +64,15 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
     [
       'Around the card',
       [
-        [cap('Z'), 'Undo and go back'],
-        [undo, 'Undo and go back'],
+        [cap('Z'), 'Undo'],
+        [undo, 'Undo'],
         [cap('H'), 'All keys'],
         ['esc', 'Close a list or form'],
       ],
     ],
   ];
   return (
-    <Sheet label="All keys" className="pxallkeys" onClose={props.onClose}>
-      <div className="between">
-        <h2>All keys</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
+    <Sheet title="All keys" className="pxallkeys" onClose={props.onClose}>
       <div className="pxkeygroups">
         {groups.map(([title, keys]) => (
           <section key={title} aria-label={title}>

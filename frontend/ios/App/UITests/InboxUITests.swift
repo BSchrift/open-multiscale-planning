@@ -141,7 +141,7 @@ final class InboxUITests: ShellTestCase {
 
         // One Undo puts the item back as it arrived: its title, and no description, link or date. The card's own Undo,
         // not a toast's.
-        app.tapLabeled("Undo and go back", until: app.webText("Put Fix the gate back as it arrived."))
+        app.tapLabeled("Undo", until: app.webText("Put Fix the gate back as it arrived."))
         gone(app.labeled("Fix the gate latch"))
         gone(app.labeled("Edit description"))
         gone(app.labeled(startingWith: "Update date"))

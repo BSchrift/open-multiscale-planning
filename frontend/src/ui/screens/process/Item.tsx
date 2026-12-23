@@ -8,7 +8,7 @@
 // so one Undo puts the item back as it arrived.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { keyFace, RETURN } from '../../components/ds/Button';
+import { keyFace } from '../../components/ds/Button';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
@@ -32,6 +32,7 @@ import { OneOffDateForm } from '../../components/oneoff';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
@@ -288,7 +289,7 @@ export function Item(props: {
   );
 
   const tagField = readable && (tags.length > 0 || editing === 'tags') && (
-    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
+    <TagField key={`tags-${task.id}`} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
   );
 
   const heading = (
@@ -319,7 +320,7 @@ export function Item(props: {
       )}
     </div>
   );
-  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
+  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
   const description =
     editing === 'notes' ? (
       <div className="pxnotes stack8">
@@ -327,23 +328,27 @@ export function Item(props: {
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
         {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
             press and move the button out from under the tap. */}
-        <div className="row" onPointerDown={(event) => event.preventDefault()}>
-          <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
-            Save
-            {plainCap(saveNotesKey())}
-          </Button>
-          <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => setEditing(null)}>
-            Cancel
-            {plainCap('esc')}
-          </Button>
+        <div onPointerDown={(event) => event.preventDefault()}>
+          <ActionBar
+            primary={
+              <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
+                Save
+                {plainCap(saveNotesKey())}
+              </Button>
+            }
+          >
+            <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+          </ActionBar>
         </div>
       </div>
     ) : (
-      task.notes && <Description key={task.id} id={ids.desc} text={task.notes} cut={!!props.cut} onEdit={openNotes} />
+      task.notes && <Description key={`desc-${task.id}`} id={ids.desc} text={task.notes} cut={!!props.cut} onEdit={openNotes} />
     );
   const onCalendar = props.when && (
     <p className="pxwhen">
-      <Icon name="week" size={16} />
+      <Icon name="week" size="text" />
       <span>{props.when}</span>
     </p>
   );
@@ -407,7 +412,6 @@ function Description(props: { id: string; text: string; cut: boolean; onEdit(): 
 function TitleForm(props: {
   title: string;
   phone: boolean;
-  cap(key: string): ReactNode;
   pending: { current: (() => Promise<boolean>) | null };
   onSave(title: string): Promise<boolean>;
   onClose(): void;
@@ -445,17 +449,18 @@ function TitleForm(props: {
           {error}
         </div>
       )}
-      <div className="row">
-        <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
-          Save
-          {props.cap(RETURN)}
-        </Button>
-        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={props.onClose}>
+      {!phone && <span className="small quiet">{`Up to ${number.format(MAX_TITLE)} characters.`}</span>}
+      <ActionBar
+        primary={
+          <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit" keys={phone ? undefined : 'return'}>
+            Save
+          </Button>
+        }
+      >
+        <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={props.onClose}>
           Cancel
-          {props.cap('esc')}
         </Button>
-        {!phone && <span className="small quiet">{`Up to ${number.format(MAX_TITLE)} characters.`}</span>}
-      </div>
+      </ActionBar>
     </form>
   );
 }

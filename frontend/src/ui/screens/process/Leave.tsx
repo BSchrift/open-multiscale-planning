@@ -46,7 +46,9 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   if (!card || !item || !moves()) return null;
   const box = item.getBoundingClientRect();
   const words = look === 'done' ? item.querySelector('.pxedit > span')?.getBoundingClientRect() : undefined;
-  const at = words ? { top: words.top + words.height / 2 - 8, left: words.right + 8 } : { top: box.top, left: box.left };
+  // On phone the next card opens at its top, so the chip goes where the item would be there, not where it had scrolled to.
+  const scrolled = card.matches('.pxflow') ? card.scrollTop + (card.querySelector('.pxscroll')?.scrollTop ?? 0) : 0;
+  const at = words ? { top: words.top + words.height / 2 - 8 + scrolled, left: words.right + 8 } : { top: box.top + scrolled, left: box.left };
   if (look === 'kept') return at;
   const copy = item.cloneNode(true) as HTMLElement;
   copy.classList.add('pxghost', `pxghost-${look}`, ...(kind ? [`pxghost-${kind}`] : []));
@@ -88,7 +90,9 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   const chip = look !== 'skip' && look !== 'delete';
   const total = chip ? medium + 2 * fast : medium;
   const wait = chip ? (medium + fast) / total : under ? 0 : 0.5;
-  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: total, easing: ease });
+  // Linear as a whole, so the hold ends at its offset in real time; an easing on the effect would bend the timeline and
+  // show the item while the chip still holds over it. Only the fade in eases.
+  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait, easing: ease }, { opacity: 1 }] : [{ opacity: 0, easing: ease }, { opacity: 1 }], { duration: total, easing: 'linear' });
   return at;
 }
 

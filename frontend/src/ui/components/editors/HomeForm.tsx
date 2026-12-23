@@ -13,10 +13,13 @@ import type { LocalDate, Objective, Practice } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { GoalSelect, TargetSlider, targetMax } from './PracticeEditor';
+import { ActionBar } from '../ds/ActionBar';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { useLeave } from './useLeave';
 
 export type HomeKind = Home['kind'];
 
@@ -42,6 +45,8 @@ export function HomeForm(props: {
   /** Makes the home. True once it's saved; a failed save keeps the form as it was. */
   onSave(home: Home): Promise<boolean>;
   onClose(): void;
+  /** How a press outside or Esc leaves it: with changes it stays and says so. */
+  leaveRef?: { current: (() => void) | null };
 }) {
   const { layout, clock } = useApp();
   const phone = layout === 'phone';
@@ -97,6 +102,11 @@ export function HomeForm(props: {
     field.addEventListener('keydown', onKey);
     return () => field.removeEventListener('keydown', onKey);
   }, [newGoal === null]);
+
+  const changed =
+    title !== (props.name ?? props.item) || goal !== props.goal || !!newGoal?.trim() || start !== on || end !== props.end || target !== 30 || per !== 'day';
+  const { saveRef, leave } = useLeave(changed, props.onClose, setError);
+  if (props.leaveRef) props.leaveRef.current = leave;
 
   const change = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
@@ -251,16 +261,16 @@ export function HomeForm(props: {
         ))}
       {kind === 'goal' && (
         <label className="taskrow">
-          <input type="checkbox" checked={backlog} onChange={() => setBacklog(!backlog)} />
+          <Checkbox checked={backlog} onChange={() => setBacklog(!backlog)} />
           <span>{`Put "${props.item}" in this goal`}</span>
         </label>
       )}
       {!filing && (
         <label className="taskrow">
           {kind === 'project' ? (
-            <input type="checkbox" checked={firstTask} onChange={() => setFirstTask(!firstTask)} />
+            <Checkbox checked={firstTask} onChange={() => setFirstTask(!firstTask)} />
           ) : (
-            <input type="checkbox" checked={onCard} onChange={() => setOnCard(!onCard)} />
+            <Checkbox checked={onCard} onChange={() => setOnCard(!onCard)} />
           )}
           <span>{kind === 'project' ? `Keep "${props.item}" as its first task` : 'Keep it on this card to file next'}</span>
         </label>
@@ -270,22 +280,26 @@ export function HomeForm(props: {
           {error}
         </div>
       )}
-      <div className="row homeacts">
-        <Button {...btn} variant="primary" className="grow" type="submit">
-          {submit}
-          {cap(RETURN)}
-        </Button>
+      <ActionBar
+        className="homeacts"
+        primary={
+          <Button {...btn} ref={saveRef} variant="primary" className="grow" type="submit">
+            {submit}
+            {cap(RETURN)}
+          </Button>
+        }
+      >
         <Button {...btn} type="button" onClick={props.onClose}>
           Cancel
           {cap('esc')}
         </Button>
-      </div>
+      </ActionBar>
     </form>
   );
 
   if (!phone) return form;
   return (
-    <Sheet label={label} tall onClose={props.onClose}>
+    <Sheet label={label} tall onClose={leave}>
       {form}
     </Sheet>
   );

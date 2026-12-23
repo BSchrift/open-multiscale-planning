@@ -77,6 +77,18 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
   });
 }
 
+/**
+ * Process on one Inbox item: the row's own Process button where the bundle has one, else its menu's Process, as a row
+ * from the Inbox head changes on opens its popup.
+ */
+async function processOne(page: Page, name: RegExp) {
+  const own = pane(page, 'Inbox').getByRole('button', { name });
+  if (await own.count()) return own.click();
+  const title = name.source.replace(/^\^\(Assign\|Process\) /, '').replace(/\$$/, '').replace(/\\(.)/g, '$1');
+  await pane(page, 'Inbox').locator('.inboxrow', { hasText: title }).click({ button: 'right' });
+  await page.getByRole('menu', { name: title }).getByRole('menuitem', { name: 'Process' }).click();
+}
+
 // Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new. Some take
 // more than two, where words changed in more than one release.
 const either = (...words: string[]) => new RegExp(`^(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
@@ -362,7 +374,7 @@ test.describe('one device', () => {
 
     // The update makes the item a practice from its card: it closes, with a link to the practice.
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Order more coffee beans$/ }).click();
+    await processOne(page, /^(Assign|Process) Order more coffee beans$/);
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^(New|Add) practice/ }).click();
@@ -804,7 +816,7 @@ test.describe('one device', () => {
     await popup.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(either('Saved Outline chapters six and seven.', 'Changed Outline chapters six and seven.'))).toBeVisible();
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Buy a bike lock$/ }).click();
+    await processOne(page, /^(Assign|Process) Buy a bike lock$/);
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('Added Buy a bike lock to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
@@ -838,7 +850,7 @@ test.describe('one device', () => {
 
     page = await relaunch(page, 'old', errors);
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Buy a bike lock$/ }).click();
+    await processOne(page, /^(Assign|Process) Buy a bike lock$/);
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^Save as a note/ }).click();
@@ -869,7 +881,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await setDate(page, 'Renew the passport', '2026-11-20');
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Read https:\/\/www\.sleepfoundation\.org\/sleep-hygiene$/ }).click();
+    await processOne(page, /^(Assign|Process) Read https:\/\/www\.sleepfoundation\.org\/sleep-hygiene$/);
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
@@ -911,7 +923,7 @@ test.describe('one device', () => {
     await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
+    await processOne(page, /^(Assign|Process) Pick up the parcel$/);
     await processTo(page, false, 'One offs');
     await expect(page.locator('.toast')).toContainText('Added Pick up the parcel to One offs');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();

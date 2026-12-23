@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../../core/clock';
@@ -277,8 +277,12 @@ describe('the Inbox step', () => {
     expect(screen.getByText('30m estimate')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Process 2 items' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { planning: '2026-11-02' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Process Paint the fence' }));
+    act(() => t.nav().closeOverlay());
+    // One item: from its menu, as its row opens its popup.
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Paint the fence' }).closest('.inboxrow')!, { clientX: 300, clientY: 200 });
+    await userEvent.click(within(screen.getByRole('menu', { name: 'Paint the fence' })).getByRole('menuitem', { name: 'Process' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { planning: '2026-11-02', item: 'i2' } });
+    act(() => t.nav().closeOverlay());
     await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
     expect(await screen.findByRole('heading', { name: 'Pick tasks for the week' })).toBeInTheDocument();
   });
@@ -314,8 +318,9 @@ describe('the Inbox step', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Return the library books' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Call the bank' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Make one offs' }));
-    expect(await screen.findByText('Made 2 one offs.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Add to…' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Add to' })).getByRole('option', { name: 'One offs' }));
+    expect(await screen.findByText('Added 2 items to One offs.')).toBeVisible();
     expect((await getRecord(t.db, 'task', 'i3'))?.kind).toBe('one_off');
     expect(await screen.findByRole('button', { name: 'Process 1 item' })).toBeInTheDocument();
   });

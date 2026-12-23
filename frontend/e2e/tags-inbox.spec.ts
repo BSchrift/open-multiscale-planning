@@ -52,10 +52,21 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
   const errors = await open(page, phone);
   const first = rows(page).filter({ hasText: 'Book the car service' });
   await expect(first.locator('.tagpill')).toHaveText(['#errands', '#calls']);
+  // Tags shares its row with Select, each whole in the window.
+  for (const name of [/^Tags, showing/, /^Select$/]) await expect(pane(page, 'Inbox').getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 
   await showOnly(page, phone, '#errands, 3 here');
   await expect(rows(page)).toHaveCount(3);
   await expect(pane(page, 'Inbox').getByText('3 of 7', { exact: true })).toBeVisible();
+  // Tags and Select still share it with a tag chosen.
+  const middle = (name: RegExp) =>
+    pane(page, 'Inbox')
+      .getByRole('button', { name })
+      .evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (r.top + r.bottom) / 2;
+      });
+  expect(Math.abs((await middle(/^Tags, showing/)) - (await middle(/^Select$/)))).toBeLessThan(2);
   // The chosen tag is left out of the rows.
   await expect(first.locator('.tagpill')).toHaveText(['#calls']);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process these 3, tagged errands' }).click();

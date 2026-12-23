@@ -81,7 +81,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'Make it a practice' }).click();
   // In this release's words or the one before's, which the prod Test step meets, here and below.
   await expect(page.getByText(`Made ${title} a practice.`).or(page.getByText(`${title} is now a practice.`))).toBeVisible();
-  await page.getByRole('button', { name: 'Undo and go back' }).click();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Undo( and go back)?$/ }).click();
   await expect(page.getByText(/^(Undid|Undone): /)).toBeVisible();
 
   // Add to this week picks it for the week, and puts nothing on the calendar. A pill since the release that added Next
@@ -171,6 +171,15 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
+  // From this release a desktop row has no Process button of its own: its menu's Delete… asks in the row's place.
+  const leftRows = page.locator('.inboxrow.whole .rowname').filter({ hasText: new RegExp(`^${checks}`) });
+  while (!(await page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }).count()) && (await leftRows.count())) {
+    const name = (await leftRows.first().innerText()).trim();
+    await leftRows.first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete…' }).click();
+    await page.getByRole('button', { name: 'Yes, delete' }).click();
+    await expect(page.getByRole('button', { name: rowButton(name) })).toHaveCount(0);
+  }
   for (let left = page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!.replace(/^(Assign|Process) /, '');
     const row = page.getByRole('button', { name: rowButton(name) });

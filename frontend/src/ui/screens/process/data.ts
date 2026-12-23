@@ -22,6 +22,8 @@ export interface Destination {
 export interface PickGroup {
   label: string;
   dests: Destination[];
+  /** The goal it's headed by, whose own list shows after its projects. */
+  goalId?: string;
 }
 
 export interface ProcessData {
@@ -53,11 +55,14 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
   // A project in the stretch being planned comes first, even before it starts.
   const planned = stretch ? dests.filter((d) => d.plan.project.state === 'active' && plannedIds(d.plan, stretch).length > 0) : [];
   const rest = dests.filter((d) => !planned.includes(d));
+  // A goal still going heads its own list even with no projects.
   const groups: PickGroup[] = [
     { label: 'In this stretch', dests: planned },
-    ...objectives.map((o) => ({ label: o.title, dests: rest.filter((d) => d.plan.project.objective_id === o.id) })),
+    ...objectives.map((o) => ({ label: o.title, dests: rest.filter((d) => d.plan.project.objective_id === o.id), goalId: o.id, live: o.state !== 'archived' })),
     { label: 'No goal', dests: rest.filter((d) => !objectives.some((o) => o.id === d.plan.project.objective_id)) },
-  ].filter((g) => g.dests.length > 0);
+  ]
+    .filter((g) => g.dests.length > 0 || ('live' in g && g.live))
+    .map(({ live: _, ...g }: PickGroup & { live?: boolean }) => g);
   const on = today(clock);
   const held = gatherBacklogs(projects, milestones, tasks);
   const live = objectives.filter((o) => o.state !== 'archived');

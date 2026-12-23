@@ -1,17 +1,44 @@
 /* Inbox: what the shared styles and its list don't cover. */
 
-[data-layout='desktop'] .inboxintro {
-  margin-bottom: var(--space-2);
-}
-
 /* Room for the docked Process button, so it never covers the last row: the button's height as drawn (--tray, from the
-   page), which grows with the text, or its least height (52px) until the page has measured it, and 20px under the row. */
+   page), which grows with the text, or its least height until the page has measured it, and 20px under the row. */
 [data-layout='phone'] .inboxdocked {
-  padding-bottom: calc(var(--tray, calc(var(--space-12) + var(--space-1))) + var(--space-4) + var(--space-1));
+  padding-bottom: calc(var(--tray, var(--tap)) + var(--space-4) + var(--space-1));
 }
 
-/* While selecting, the list's own actions are the ones to use, so Process steps aside. */
-[data-layout='phone'] .inboxdocked:has(.inboxsel) > .tray {
+/* Process's bar takes the page's width, and the + steps aside for it; Capture is then at the end of the title's
+   row. The ground fills its margins down to the tab bar, which it sits behind, as two solid shadows, so no row
+   shows around it. */
+[data-layout='phone'] .inboxdocked > .tray.go {
+  right: var(--space-4);
+  z-index: calc(var(--z-nav) - 1);
+  justify-content: center;
+  min-height: var(--tap);
+  text-align: center;
+  border-radius: var(--radius-control);
+  box-shadow: 0 var(--space-2) 0 var(--space-4) var(--ground), 0 var(--space-6) 0 var(--space-4) var(--ground);
+}
+
+[data-layout='phone']:has(.pane[aria-hidden='false'] .inboxdocked > .tray.go) .fab {
+  display: none;
+}
+
+/* The title's row keeps the title's own height, with or without Capture. */
+.inboxhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.inboxhead > .btn {
+  margin-block: calc(-1 * var(--space-2));
+}
+
+/* While selecting, the list's own actions are the ones to use, so Process and Capture step aside. While a row asks,
+   Process does too: its Yes is the one filled button, and nothing covers it. */
+[data-layout='phone'] .inboxdocked:has(.inboxsel, .inboxasking) > .tray,
+[data-layout='phone'] .inboxdocked:has(.inboxsel) > .inboxhead > .btn {
   display: none;
 }
 
@@ -30,10 +57,10 @@
   margin-bottom: calc(-1 * (var(--space-16) + var(--space-8)));
 }
 
-/* Desktop: the tag filter's slot after the title, on its line. */
-[data-layout='desktop'] .inboxtitle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
+/* Desktop: Process at its label's width and a standard button's size, under the title's row. */
+[data-layout='desktop'] .inboxpage .pxstart {
+  align-self: flex-start;
+  width: auto;
+  min-height: var(--tap);
+  font-size: var(--fs-label);
 }

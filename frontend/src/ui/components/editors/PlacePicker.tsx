@@ -15,6 +15,7 @@ import { count, mark, optionId, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
+import './close.css';
 
 export interface PlaceOption {
   key: string;
@@ -24,8 +25,9 @@ export interface PlaceOption {
   shown?: string;
   /** What a screen reader hears, if not its label: "Lay the base, in Build the garden shed". */
   said?: string;
-  /** Which mark leads it: a project's, One offs' or the Inbox's; a milestone is indented under its project instead. */
-  kind?: 'project' | 'milestone' | 'oneoffs' | 'inbox';
+  /** Which mark leads it: a project's, One offs' or the Inbox's, or for a goal's own tasks the goal's; a milestone is
+   *  indented under its project instead. */
+  kind?: 'project' | 'milestone' | 'oneoffs' | 'inbox' | 'goal';
   /** Red, as Delete is. */
   danger?: boolean;
 }
@@ -41,6 +43,8 @@ export function PlacePicker(props: {
   /** The task's name, or the bulk button's, naming the list. */
   label: string;
   anchor: HTMLElement | null;
+  /** Hung from the anchor's start edge rather than its end, as from a button at the start of its row. */
+  start?: boolean;
   groups: readonly PlaceGroup[];
   value: string | null;
   onChoose(key: string): void;
@@ -130,7 +134,7 @@ export function PlacePicker(props: {
     );
   }
   return (
-    <Hanging label={props.label} anchor={props.anchor} onClose={close}>
+    <Hanging label={props.label} anchor={props.anchor} start={props.start} onClose={close}>
       {body}
     </Hanging>
   );
@@ -144,23 +148,29 @@ function choice(o: PlaceOption, typed: string): Choice {
     className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
       <>
-        {o.kind && o.kind !== 'milestone' && <KindMark kind={o.kind === 'oneoffs' ? 'oneoff' : o.kind} />}
-        <span className="grow">{mark(text, typed)}</span>
+        <span className="pkname">
+          {o.kind && o.kind !== 'milestone' && (
+            <span className="pkmark" aria-hidden="true">
+              {o.kind === 'goal' ? <Icon name="goals" size="text" /> : <KindMark kind={o.kind === 'oneoffs' ? 'oneoff' : o.kind} />}
+            </span>
+          )}
+          <span>{mark(text, typed)}</span>
+        </span>
       </>
     ),
   };
 }
 
 /**
- * Fixed under its row's right edge, so the dialog's own scrolling can't clip it, or over the row when there's more room
+ * Fixed under its row's right edge, or its left with `start`, so the dialog's own scrolling can't clip it, or over the row when there's more room
  * above. Placed as it opens, then moved over the row once its height is known, before it's drawn.
  */
-function Hanging(props: { label: string; anchor: HTMLElement | null; onClose(): void; children: ReactNode }) {
+function Hanging(props: { label: string; anchor: HTMLElement | null; start?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { anchor, onClose } = props;
   const [style, setStyle] = useState<CSSProperties>(() => {
     const r = anchor?.getBoundingClientRect();
-    return r ? { top: r.bottom + 4, left: Math.max(8, r.right - 300) } : {};
+    return r ? { top: r.bottom + 4, left: props.start ? r.left : Math.max(8, r.right - 300) } : {};
   });
   useLayoutEffect(() => {
     const r = anchor?.getBoundingClientRect();

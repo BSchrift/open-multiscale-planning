@@ -626,6 +626,8 @@ test.describe('desktop', () => {
     await column.getByRole('button', { name: '1 done' }).click();
     const plants = column.getByRole('checkbox', { name: 'Water the plants done' });
     await expect(plants).toBeChecked();
+    // Until it has eased open, a press on a row still cut off lands on the card behind it.
+    await expect(column.locator('.foldbox[data-moving]')).toHaveCount(0);
     await plants.click();
     await expect(column.getByRole('button', { name: '1 done' })).toHaveCount(0);
     await expect(column.locator('.foldbox[data-moving]')).toHaveCount(0);

@@ -43,6 +43,12 @@ async function open(page: Page, records: Seed[], now = '13:00') {
 }
 const list = (page: Page, name = 'For today') => page.getByRole('region', { name });
 const noDay = (box: Locator) => box.getByRole('button', { name: /^No day yet, / });
+/** Opens it and waits until it has eased open: till then a press on a row still cut off lands on the card behind it. */
+const openNoDay = async (box: Locator) => {
+  await noDay(box).click();
+  await expect(noDay(box)).toHaveAttribute('aria-expanded', 'true');
+  await expect(box.locator('.foldbox[data-moving]')).toHaveCount(0);
+};
 const button = (box: Locator, name: string) => box.getByRole('button', { name, exact: true });
 const shots = (name: string) => `${process.env.SHOTS_DIR ?? test.info().outputDir}/${name}.png`;
 
@@ -71,6 +77,7 @@ test.describe('phone', () => {
     const fold = band.getByRole('button', { name: /^For today/ });
     await expect.poll(async () => (await fold.boundingBox())!.y - (slim.y + slim.height)).toBeGreaterThanOrEqual(0);
     expect((await fold.boundingBox())!.y).toBeLessThan(slim.y + slim.height + 24);
+    await expect(band.locator('.foldbox[data-moving]')).toHaveCount(0);
     for (const name of ['Today, add day: Fix the gate', 'Add day: Fix the gate']) await expectTapTarget(button(band, name));
     await page.screenshot({ path: shots('no-day-open-phone-light') });
 
@@ -113,8 +120,7 @@ test.describe('phone', () => {
     // One row for today, and one with no day.
     await open(page, [...DAY.filter((s) => s.id !== 't-email' && s.id !== 't-stamps'), ...picked('n-gate', 'Fix the gate', 30)]);
     const band = list(page);
-    await noDay(band).tap();
-    await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+    await openNoDay(band);
     await expect(band).toHaveClass(/\bpinned\b/);
     const today = page.locator('.pane[aria-label="Today"]');
     await today.evaluate((p) => p.scrollBy(0, 300));
@@ -170,7 +176,7 @@ test.describe('phone', () => {
     const days = await openStrip(page);
     await days.getByRole('button', { name: /^Fri/ }).click();
     const fri = list(page, 'For Fri');
-    await noDay(fri).tap();
+    await openNoDay(fri);
     await button(fri, 'Friday, add day: Fix the gate').tap();
     await expect(fri.getByRole('button', { name: 'For Fri, 1 task, 30 minutes' })).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.next_due).toBe('2026-12-11');
@@ -216,7 +222,7 @@ test.describe('phone', () => {
     await expect(band.getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
     await band.getByRole('button', { name: /^For today/ }).tap();
     await expectTapTarget(noDay(band));
-    await noDay(band).tap();
+    await openNoDay(band);
     const today = button(band, 'Today, add day: Put up the shelf in the hall');
     await expectOnTop(today);
     await expectOnTop(button(band, 'Add day: Put up the shelf in the hall'));
@@ -235,9 +241,7 @@ test.describe('desktop', () => {
     const column = list(page);
     await expect(noDay(column)).toHaveAttribute('aria-expanded', 'false');
     await page.screenshot({ path: shots('no-day-closed-desktop-light') });
-    await noDay(column).click();
-    // Open and at rest: while it opens, what hangs out of it is cut off.
-    await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+    await openNoDay(column);
     await page.screenshot({ path: shots('no-day-open-desktop-light') });
     await button(column, 'Today, add day: Fix the gate').click();
     await expect(page.getByText('Moved Fix the gate to today, no set time')).toBeVisible();
@@ -256,7 +260,7 @@ test.describe('desktop', () => {
     await open(page, [...DAY, ...WAITING, ...MANY]);
     const column = list(page);
     await expect(noDay(column)).toHaveAccessibleName('No day yet, 15 tasks this week');
-    await noDay(column).click();
+    await openNoDay(column);
     const last = button(column, 'Show 3 more');
     await expect(last).not.toBeInViewport();
     const over = await column.evaluate((el) => el.getBoundingClientRect().bottom - innerHeight);
@@ -273,7 +277,7 @@ test.describe('desktop', () => {
     await screenStill(page);
     await page.getByRole('button', { name: '2 more on Wednesday' }).click();
     const sheet = page.getByRole('dialog', { name: 'For today' });
-    await noDay(sheet).click();
+    await openNoDay(sheet);
     await page.screenshot({ path: shots('no-day-week-sheet-desktop-light') });
     await button(sheet, 'Today, add day: Fix the gate').click();
     await expect(sheet.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
@@ -303,7 +307,7 @@ test('a row dragged onto the day is placed there, and a press held on its day bu
   // scrolls the day.
   await open(page, [...DAY, ...WAITING], '07:00');
   const box = list(page);
-  await noDay(box).click();
+  await openNoDay(box);
   const row = box.locator('.dlrow', { hasText: 'Fix the gate' });
   await expect(row).toHaveClass(/\bdldrag\b/);
   const day = page.locator('[data-drop-date="2026-12-09"]');

@@ -74,3 +74,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* The three ways to fill them on one line. */
+[data-layout='phone'] .daychipfill .btn {
+  padding-inline: var(--space-2);
+}

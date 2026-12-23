@@ -24,12 +24,12 @@ test('first run counts its steps and Back returns to each, and Capture puts the 
   const errors = await open(page);
   // The steps are tabs, the current one chosen.
   const current = page.getByRole('tab', { selected: true });
-  await expect(page.getByRole('tab')).toHaveText(['Welcome', 'Unavailable hours', 'Start']);
+  await expect(page.getByRole('tab')).toHaveText(['Welcome', 'Hours', 'Start']);
   await expect(current).toHaveText('Welcome');
   if (phone) for (const name of ['Sign in', 'Skip']) await expectTapTarget(page.getByRole('button', { name }));
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('heading', { name: 'Unavailable hours' })).toBeFocused();
-  await expect(current).toHaveText('Unavailable hours');
+  await expect(current).toHaveText('Hours');
   if (phone) for (const name of ['Back', 'Next']) await expectTapTarget(page.getByRole('button', { name }));
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeFocused();
@@ -67,7 +67,7 @@ test('first run picks up at the step it was on after a reload', async ({ page })
   // Signing in leaves for the browser, and the app may be closed meanwhile, so the step is kept.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Unavailable hours' })).toBeVisible();
-  await expect(page.getByRole('tab', { selected: true })).toHaveText('Unavailable hours');
+  await expect(page.getByRole('tab', { selected: true })).toHaveText('Hours');
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();

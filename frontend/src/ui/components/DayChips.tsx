@@ -24,7 +24,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
       <legend className="small quiet">{props.legend}</legend>
       <div className="daychipfill" role="group" aria-label="Fill in days">
         {FILLS.map(([label, days]) => (
-          <Button key={label} type="button" size="compact" onClick={() => props.onChange(days)}>
+          <Button key={label} variant="quiet" type="button" size="compact" onClick={() => props.onChange(days)}>
             {label}
           </Button>
         ))}

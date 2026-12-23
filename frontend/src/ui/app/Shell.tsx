@@ -137,11 +137,6 @@ function Panes() {
   // At the accessibility text sizes on phone, a flow's top and bottom bars would leave its step too little room, so the
   // whole flow scrolls, bars and all, as it does on desktop.
   const big = useLargeText();
-  // One switch for the large-text layout: every stylesheet keys on :root[data-text='large'].
-  useEffect(() => {
-    if (big) document.documentElement.dataset.text = 'large';
-    else delete document.documentElement.dataset.text;
-  }, [big]);
   const visibleTab = nav.flow ? null : nav.tab;
   const tabs = Object.keys(nav.stacks) as TabId[];
   return (
@@ -483,6 +478,16 @@ function CalendarConnected() {
   return null;
 }
 
+/** One switch for the large-text layout, at first run too: every stylesheet keys on :root[data-text='large']. */
+function LargeTextMark() {
+  const big = useLargeText();
+  useEffect(() => {
+    if (big) document.documentElement.dataset.text = 'large';
+    else delete document.documentElement.dataset.text;
+  }, [big]);
+  return null;
+}
+
 /** Setup until first run has finished, then the app. The settings record carries this between devices. */
 export function Shell(props: { initial?: Route }) {
   const { layout, platform } = useApp();
@@ -513,6 +518,7 @@ export function Shell(props: { initial?: Route }) {
   // Toasts sit inside the layout, which is what styles them.
   return (
     <div data-layout={layout}>
+      <LargeTextMark />
       <ToastProvider>
         {settings.data.setup_done_at ? (
           <NavProvider layout={layout} {...(props.initial ? { initial: props.initial } : {})}>

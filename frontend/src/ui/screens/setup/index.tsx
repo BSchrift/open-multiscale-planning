@@ -17,7 +17,7 @@ import { Button } from '../../components/ds/Button';
 import { FlowFrame } from '../../components/ds/FlowFrame';
 
 type Step = 'welcome' | 'calendar' | 'hours' | 'start';
-const STEP_NAMES: Record<Step, string> = { welcome: 'Welcome', calendar: 'Google Calendar', hours: 'Unavailable hours', start: 'Start' };
+const STEP_NAMES: Record<Step, string> = { welcome: 'Welcome', calendar: 'Calendar', hours: 'Hours', start: 'Start' };
 
 export default function Screen(props: ScreenProps) {
   const { layout } = props;

@@ -24,7 +24,7 @@
   border-top: 0;
 }
 [data-layout] .settingpart > h3 {
-  padding-bottom: 0;
+  padding-bottom: var(--space-1);
   color: var(--ink);
   font-size: var(--fs-body);
 }
@@ -40,7 +40,7 @@
   flex-wrap: wrap;
 }
 /* The day chips, the hours and the ticks of an unavailable time, under its row. */
-.unavrow > :is(.daychipset, .hourslider, .closedto) {
+[data-layout] .unavrow > :is(.daychipset, .hourslider, .closedto) {
   box-sizing: border-box;
   padding: 0 var(--space-4) var(--space-2);
 }
@@ -76,12 +76,20 @@
   flex-wrap: wrap;
 }
 
-/* First run in the flows' frame: it fills the window, its buttons at the foot on phone, its step in a reading column. */
-.pane > .flowframe {
+/* First run in the flows' frame: it fills the window, edge to edge, its buttons at the foot on phone, its step in a
+   reading column. */
+[data-layout] .pane:has(> .flowframe) {
+  padding: 0;
+}
+[data-layout] .pane > .flowframe {
+  flex: 1 0 auto;
   min-height: 100%;
 }
 .pane > .flowframe > .flowpanel {
   flex: 1;
+}
+[data-layout='phone'] .pane > .flowframe > .flowbottom {
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
 }
 [data-layout='desktop'] .setupstep {
   max-width: 560px;
@@ -210,7 +218,6 @@
 [data-layout] .closedto {
   min-width: 0;
   margin: 0;
-  padding: 0;
   border: 0;
 }
 [data-layout] .closedto legend {

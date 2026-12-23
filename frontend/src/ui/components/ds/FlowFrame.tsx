@@ -3,7 +3,7 @@
 // current one strong over a 2px rule, the pinned fit line, and the buttons: an ActionBar pinned at the bottom on phone,
 // and on desktop the primary at the end of the pinned tab row.
 
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useApp } from '../../app/store';
 import { ActionBar, PinnedBar } from './Bars';
@@ -38,6 +38,9 @@ export function FlowFrame(props: {
   const { layout } = useApp();
   const phone = layout === 'phone';
   const id = useId();
+  // Where the steps don't all fit, as at the largest text, the current one is brought into view.
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => tabs.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), [props.step]);
   // One tab stop: the arrows, Home and End go to a step and open it.
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = props.steps.findIndex((s) => s.id === props.step);
@@ -60,7 +63,7 @@ export function FlowFrame(props: {
           {props.add && <Button icon="plus" label={props.add.label} variant="icon" outlined type="button" onClick={props.add.run} />}
         </div>
         <div className="flowtabrow">
-          <div className="flowtabs" role="tablist" aria-label="Steps" onKeyDown={onKey}>
+          <div ref={tabs} className="flowtabs" role="tablist" aria-label="Steps" onKeyDown={onKey}>
             {props.steps.map((s) => (
               <button
                 key={s.id}

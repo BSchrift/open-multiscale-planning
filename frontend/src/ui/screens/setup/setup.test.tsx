@@ -36,7 +36,7 @@ describe('first-run setup', () => {
       await click('Next');
 
       expect(await heading('Google Calendar')).toBeVisible();
-      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Google Calendar');
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Calendar');
       await click('Skip');
 
       expect(await heading('Unavailable hours')).toBeVisible();
@@ -66,7 +66,7 @@ describe('first-run setup', () => {
   it.each(['desktop', 'phone'] as const)("draws in the flows' frame on %s, its buttons in one place: Back, Skip, then the one primary last", async (layout) => {
     const t = await renderScreen('setup', { layout, firstRun: true, sync: fakeSync() });
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Set up Multiscale');
-    expect(within(screen.getByRole('tablist', { name: 'Steps' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Welcome', 'Unavailable hours', 'Start']);
+    expect(within(screen.getByRole('tablist', { name: 'Steps' })).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Welcome', 'Hours', 'Start']);
     const footer = () => {
       const bar = t.container.querySelector(layout === 'phone' ? '.actionbar' : '.flowtabrow')!;
       return within(bar as HTMLElement).getAllByRole('button').map((b) => (b.classList.contains('pri') ? `[${b.textContent}]` : b.textContent));
@@ -89,7 +89,7 @@ describe('first-run setup', () => {
     await click('Skip');
     // Connecting needs a sign-in, so there's no calendar step.
     expect(await heading('Unavailable hours')).toHaveFocus();
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Unavailable hours');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Hours');
     await click('Back');
     expect(await heading('Welcome')).toBeVisible();
   });
@@ -133,7 +133,7 @@ describe('first-run setup', () => {
 
     await act(() => t.write((w) => w.create('calendar', { connected: true }, CALENDAR_ID)));
     expect(await heading('Unavailable hours')).toBeVisible();
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Unavailable hours');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Hours');
   });
 
   it('skips the calendar step when it is already connected', async () => {

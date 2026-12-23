@@ -361,7 +361,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           : weekPlan?.finished_at
             ? // A planned week changes in planning, on Schedule, which places nothing for planning itself.
               { plan: { label: `Change ${name}'s plan`, run: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) } }
-            : !card || card.state === 'set'
+            : cardInput && (!card || card.state === 'set')
               ? { plan: { label: weekPlan?.planning_started_at ? 'Keep going' : 'Start planning', run: () => void planning.start(data.week) } }
               : {}),
         ...(offset <= 0 ? { analytics: { label: isThis ? "See this week's analytics" : "See that week's analytics", run: () => nav.go('analytics', { week: data.week }) } } : {}),

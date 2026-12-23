@@ -28,6 +28,12 @@
   overflow: clip;
 }
 
+/* Starting to open, before it's painted: where it eases from, so nothing eases to there. */
+.foldbox[data-moving='start'],
+.foldbox[data-moving='start'] > .foldin {
+  transition: none;
+}
+
 .foldin {
   align-self: start;
   min-height: 0;

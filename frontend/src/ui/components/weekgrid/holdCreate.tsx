@@ -11,7 +11,7 @@
 //   {hold.draft?.open && <DraftCapture layout={layout} close={hold.close} slot={hold.slot(overlap)} />}
 
 import { useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import type { EffectCallback, PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { endsAt, startsNext } from '../../../core/captureSlot';
 import { formatTimeOfDay } from '../../../core/dates';
@@ -128,6 +128,8 @@ export function useHoldToCreate(opts: {
   draws?: boolean;
   /** Held near the top or bottom of the screen, what the day is in scrolls, as on the phone's Today. */
   edges?: boolean;
+  /** A draft has begun, by a hold, a mouse or New task. What this returns runs once the draft has gone, saved or not. */
+  onDraft?: EffectCallback | undefined;
 }) {
   const { platform, layout } = useApp();
   const toast = useToast();
@@ -143,6 +145,8 @@ export function useHoldToCreate(opts: {
   const to = () => live.current.to ?? DRAWN_DAY.to;
 
   useEffect(() => () => pressing.current?.(), []);
+  const drafting = !!draft;
+  useEffect(() => (drafting ? live.current.onDraft?.() : undefined), [drafting]);
   useEffect(() => {
     if (!ring) return;
     const timer = setTimeout(() => setRing(null), RING_MS);

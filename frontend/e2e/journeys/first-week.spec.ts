@@ -156,8 +156,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   if (phone) {
     // Placed from Today, which draws the week on phone: Thursday, chosen on the strip.
     await actions.getByRole('button', { name: 'Choose a time' }).click();
-    await expect(pane(page, 'Today').getByText(/^Placing Write the opening scene, /)).toBeVisible();
-    await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Thu Nov 5/ }).click();
+    await expect(pane(page, 'Today').getByRole('region', { name: 'Placing Write the opening scene' })).toBeVisible();
+    await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Thursday Nov 5/ }).click();
     await expect(page.getByRole('heading', { name: 'Thursday', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Place here' }).click();
     const toast = page.getByText(/^Placed Write the opening scene, Thu Nov 5, /);

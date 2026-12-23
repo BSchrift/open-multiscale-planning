@@ -96,6 +96,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Under a page's title it's wide enough for a range across months, so the next arrow stays under the pointer. */
+.pageheadmeta .timenavlabel {
+  min-width: 8.5em;
+  text-align: center;
+}
+
 /* PageLayout: two columns from about 1100 CSS px, the aside under the main column below that. */
 .pagelayout {
   display: grid;
@@ -486,7 +492,7 @@ button.lrowtitle:focus-visible::after {
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
 }
 
-.barcols li {
+.barcols > * {
   padding-block-end: var(--space-1);
   display: flex;
   flex-direction: column;
@@ -522,6 +528,20 @@ button.lrowtitle:focus-visible::after {
   background: var(--oneoff);
 }
 
+/* A day's planned time in the week strip's shape, and its key, in the kind's colour. */
+.barcol .sl.planned,
+.skey.planned {
+  background: var(--project);
+}
+
+.barcol .sl.planned.practice {
+  background: var(--practice);
+}
+
+.barcol .sl.planned.maint {
+  background: var(--oneoff);
+}
+
 .barcollabel,
 .barcolsecond {
   max-width: 100%;
@@ -535,8 +555,31 @@ button.lrowtitle:focus-visible::after {
   color: var(--ink-3);
 }
 
-.barcols li[aria-current] {
+.barcols > :is(li[aria-current], [aria-pressed='true']) {
+  color: var(--current-ink);
+  font-weight: var(--fw-strong);
   box-shadow: inset 0 calc(-1 * var(--border-emphasis)) 0 var(--current-rule);
+}
+
+/* A column that's pressed to go to its day: a whole column tall, its figure's hours and minutes a line each where one
+   line can't hold them. */
+.barcol {
+  width: 100%;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.barcolmarks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
 }
 
 .barcols li[aria-current] :is(.barcollabel, .barcolsecond) {

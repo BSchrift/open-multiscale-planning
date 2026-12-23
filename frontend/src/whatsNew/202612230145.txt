@@ -1,0 +1,1 @@
+Week's name, planned and free time and actions share one row, with the arrows and dates under it.

@@ -40,21 +40,15 @@
 :where([data-layout='phone']) .weektop{position:sticky;top:-20px;z-index:calc(var(--z-raised) + 2);margin:calc(-1 * calc(var(--space-4) + var(--space-1))) calc(-1 * var(--space-4)) 0;padding:var(--space-3) var(--space-4) var(--space-2);background:var(--card);border-bottom:1px solid var(--hairline)}
 :where([data-layout='phone']) .wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
 :where([data-layout='phone']) .wday{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);width:100%;height:116px;padding:var(--space-1) 0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-caption)}
-/* The day on view: strong ink over the 2px rule. Today keeps a mark of its own, its figure on an ink disc, whichever day is
-   on view. */
-:where([data-layout='phone']) .wday.on{border-radius:0;color:var(--current-ink);font-weight:var(--fw-strong);box-shadow:inset 0 -2px 0 var(--current-rule)}
-:where([data-layout='phone']) .wday.tight .wfree{color:var(--warn);font-weight:var(--fw-strong)}
-:where([data-layout='phone']) .wday.nofit:not(.on){color:var(--ink-3)}
+:where([data-layout='phone']) .wday.tight .barcollabel{color:var(--warn);font-weight:var(--fw-strong)}
+:where([data-layout='phone']) .wday.nofit:not([aria-pressed='true']){color:var(--ink-3)}
 :where([data-layout='phone']) .wshape{display:flex;flex-direction:column;flex:1 1 auto;justify-content:flex-start;width:28px}
 /* The strip's day: free time a light track, as the time bar draws it; time closed or gone by, nothing. */
 :where([data-layout='phone']) .sl{display:block;height:2px;margin:0}
 :where([data-layout='phone']) .sl.free{background:var(--wash)}
 :where([data-layout='phone']) .sl.closed{background:transparent}
-:where([data-layout='phone']) .sl.planned{background:var(--accent)}
-:where([data-layout='phone']) .sl.planned.practice{background:var(--practice)}
-:where([data-layout='phone']) .sl.planned.maint{background:var(--oneoff)}
 :where([data-layout='phone']) .sl.busy{background:var(--line)}
-:where([data-layout='phone']) .wfree{font-size:var(--fs-caption);white-space:nowrap;font-variant-numeric:tabular-nums}
+:where([data-layout='phone']) .wday .barcollabel{font-size:var(--fs-caption);white-space:nowrap;font-variant-numeric:tabular-nums}
 :where([data-layout='phone']) .tlrow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 var(--space-2);align-items:start;margin-bottom:var(--space-1)}
 :where([data-layout='phone']) .tltime{padding-top:var(--space-1);font-size:var(--fs-caption);color:var(--ink-3);white-space:nowrap}
 :where([data-layout='phone']) .tlblock{display:block;width:100%;min-height:44px;padding:var(--space-1) var(--space-3);border-radius:var(--radius-control);text-align:left;overflow:hidden}
@@ -75,7 +69,6 @@
 :where([data-layout='phone']) .keyitem{white-space:nowrap}
 :where([data-layout='phone']) .skey{display:inline-block;width:10px;height:10px;margin:0 var(--space-1) 0 var(--space-2);border-radius:var(--radius-block);vertical-align:-1px;background:var(--line)}
 :where([data-layout='phone']) .skey:first-child{margin-left:0}
-:where([data-layout='phone']) .skey.planned{background:var(--accent)}
 :where([data-layout='phone']) .skey.busy{background:var(--line)}
 :where([data-layout='phone']) .skey.free{background:var(--wash)}
 /* Nothing is drawn there, so its key is an outline. */
@@ -186,9 +179,9 @@
   :where([data-layout='phone']) .trow{transition:none}
 }
 :where([data-layout='phone']) .wday.sched{height:132px}
-:where([data-layout='phone']) .wday.sched .wfree{font-size:var(--fs-caption)}
-:where([data-layout='phone']) .wsug{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
-:where([data-layout='phone']) .wday.nofit .wsug{color:var(--ink-3);font-weight:var(--fw-regular)}
+:where([data-layout='phone']) .wday.sched .barcollabel{font-size:var(--fs-caption)}
+:where([data-layout='phone']) .wday .barcolsecond{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
+:where([data-layout='phone']) .wday.nofit .barcolsecond{color:var(--ink-3);font-weight:var(--fw-regular)}
 :where([data-layout='phone']) .sl.draft{margin:0 calc(-1 * var(--space-1));background:var(--placing)}
 :where([data-layout='phone']) .sl.sug{margin:0 calc(-1 * var(--space-1));background:var(--project-tint)}
 :where([data-layout='phone']) .skey.draft{background:var(--placing)}

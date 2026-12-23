@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import { minutesSaid } from '../../../core/dayWords';
+import { Icon } from './Icon';
 import './parts.css';
 
 /** A kind of work, or the accent for an amount that isn't one kind's. */
@@ -80,33 +81,76 @@ export function Meter(props: {
 export interface BarColumn {
   /** The column's name in full, as read out: "Thursday, 3 hours 20 minutes". */
   name: string;
+  /** The day it stands for, over its bar: its letter and date. */
+  day?: { letter: string; date: number; today?: boolean };
+  /** A mark under the day, such as how many tasks it has: hidden, as the name says it. */
+  mark?: ReactNode;
+  /** Work waits for it: a clock beside the mark. */
+  waiting?: boolean;
+  /** Drawn in place of the bar, such as a day's hours. */
+  shape?: ReactNode;
+  value?: number;
   /** The column's label, under it: Caption, capped at its 23pt size. */
   label: ReactNode;
   /** A second line under the label, such as a total in short form. */
-  second?: string;
-  value: number;
+  second?: ReactNode;
   /** The one on view, in the current-place look: strong words over a 2px rule. */
   current?: boolean;
+  className?: string;
 }
 
-/** N equal fixed columns that never wrap: each named in full, its visible words capped so they can't run together. */
-export function BarColumns(props: { label: string; columns: readonly BarColumn[]; max?: number; kind?: MeterKind }) {
-  const max = Math.max(props.max ?? 0, ...props.columns.map((c) => c.value), 1);
+/**
+ * N equal fixed columns that never wrap: each named in full, its visible words capped so they can't run together. With
+ * `onPick` each is a button and the one on view is pressed; today, if it's among them, is its date on the ink disc.
+ */
+export function BarColumns(props: { label: string; columns: readonly BarColumn[]; max?: number; kind?: MeterKind; onPick?(index: number): void; className?: string }) {
+  const max = Math.max(props.max ?? 0, ...props.columns.map((c) => c.value ?? 0), 1);
+  const grid = { className: `barcols${props.className ? ` ${props.className}` : ''}`, 'aria-label': props.label, style: { gridTemplateColumns: `repeat(${props.columns.length}, minmax(0, 1fr))` } };
+  const drawn = (c: BarColumn) => (
+    <>
+      {c.day && (
+        <span aria-hidden="true">
+          {c.day.letter} <span className={c.day.today ? 'todayfigure' : undefined}>{c.day.date}</span>
+        </span>
+      )}
+      {(c.mark || c.waiting) && (
+        <span className="barcolmarks" aria-hidden="true">
+          {c.mark}
+          {c.waiting && <Icon name="clock" size={16} />}
+        </span>
+      )}
+      {c.shape ?? (
+        <span className="barcoltrack" aria-hidden="true">
+          <span className={`barcolfill ${props.kind ?? 'accent'}`} style={{ height: `${((c.value ?? 0) / max) * 100}%` }} />
+        </span>
+      )}
+      <span className="barcollabel" aria-hidden="true">
+        {c.label}
+      </span>
+      {c.second !== undefined && (
+        <span className="barcolsecond" aria-hidden="true">
+          {c.second}
+        </span>
+      )}
+    </>
+  );
+  const { onPick } = props;
+  if (onPick) {
+    return (
+      <div {...grid} role="group">
+        {props.columns.map((c, i) => (
+          <button key={c.name} type="button" className={`barcol${c.className ? ` ${c.className}` : ''}`} aria-label={c.name} aria-pressed={!!c.current} aria-current={c.day?.today ? 'date' : undefined} onClick={() => onPick(i)}>
+            {drawn(c)}
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
-    <ul className="barcols" aria-label={props.label} style={{ gridTemplateColumns: `repeat(${props.columns.length}, minmax(0, 1fr))` }}>
+    <ul {...grid}>
       {props.columns.map((c) => (
-        <li key={c.name} aria-current={c.current || undefined} aria-label={c.name}>
-          <span className="barcoltrack" aria-hidden="true">
-            <span className={`barcolfill ${props.kind ?? 'accent'}`} style={{ height: `${(c.value / max) * 100}%` }} />
-          </span>
-          <span className="barcollabel" aria-hidden="true">
-            {c.label}
-          </span>
-          {c.second && (
-            <span className="barcolsecond" aria-hidden="true">
-              {c.second}
-            </span>
-          )}
+        <li key={c.name} className={c.className} aria-current={c.current || undefined} aria-label={c.name}>
+          {drawn(c)}
         </li>
       ))}
     </ul>

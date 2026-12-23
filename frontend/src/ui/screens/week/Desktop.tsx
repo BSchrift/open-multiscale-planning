@@ -24,7 +24,6 @@ import { PlanningTimes } from '../../components/planning/PlanningTimes';
 import { cardWeek, planCard, planningWeekOf } from '../../../core/planning';
 import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
-import { TimeUse } from '../../components/week/TimeUse';
 import { loadPlanCard } from '../today/data';
 import { SinceLine } from '../../components/planning/SincePlanned';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
@@ -43,7 +42,10 @@ import { PracticeAsk } from './parts';
 import { ResetWeek, resetShown } from './reset';
 import { KeptFree, ShiftDays } from './shift';
 import type { ShiftShown } from './shift';
-import { Menu } from '../../components/Menu';
+import { CalendarPage, PlacingBar } from '../../components/ds/Calendar';
+import { PageHead } from '../../components/ds/PageHead';
+import { weekPageActions } from './pageActions';
+import { WeekSum } from '../../components/week/WeekSum';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
@@ -108,14 +110,17 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   // Shift days, in a panel beside the grid, and what it would do, which the grid draws.
   const [shifting, setShifting] = useState(false);
   const [shown, setShown] = useState<ShiftShown | null>(null);
-  const shiftBtn = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // PageHead draws the page's buttons, Shift days and More among them, which focus goes back to.
+  const headButton = (name: string) =>
+    [...(root.current?.querySelectorAll<HTMLButtonElement>('.pagehead button') ?? [])].find((b) => b.textContent === name || b.getAttribute('aria-label') === name) ?? null;
+  const shiftBtn = { get current() { return headButton('Shift days'); } };
   const closeShift = useCallback(() => {
     setShifting(false);
     shiftBtn.current?.focus();
   }, []);
-  // The header's ⋯ menu, which holds Reset, and Reset's confirm opened from it.
-  const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
-  const moreBtn = useRef<HTMLButtonElement>(null);
+  // Reset's confirm, opened from PageHead's More, or from its own button on next week, where it's all More would hold.
+  const moreBtn = { get current() { return headButton('More actions') ?? headButton("Reset next week's plan…"); } };
   const [resetAsking, setResetAsking] = useState(false);
   // What changed since this week was planned ends its summary card; Check in opens the missed blocks here.
   const missed = isThis ? missedBlocks(data.blocks, data.records.away, clock) : [];
@@ -318,13 +323,13 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     land(() => (title ? right.current?.querySelector<HTMLElement>(`[data-band-date="${date}"] input[aria-label="${CSS.escape(title)}"]`) : right.current?.querySelector<HTMLElement>('.collane .dlchip input')));
     void ticks.tick(row);
   };
-  // Each day's time ranges, as rails across their hours; a row whose first half hour a block shares keeps to the rail's
-  // side.
+  // Each day's time ranges, as rails across their hours; a row whose first half hour a block or an event shares keeps to
+  // the rail's side, so the event's name stays readable.
   const ranges = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => {
     const date = addDays(data.week, n);
     return rangesOn(data.records.tasks, date, clock).map((r) => {
       const [start, end] = [r.between.from ?? DRAWN_DAY.from, r.between.to ?? DRAWN_DAY.to];
-      const beside = model.blocks.some((b) => b.date === date && b.start < start + 30 && start < b.end);
+      const beside = [...model.blocks, ...model.ctx.busy].some((b) => b.date === date && b.start < start + 30 && start < b.end);
       return {
         key: r.task.id,
         date,
@@ -342,142 +347,115 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     .flat()
     .filter((r) => !seen.has(r.task.id) && !!seen.add(r.task.id));
 
+  // One list of the page's actions: PageHead draws the first two as buttons and the rest under More, and the phone's menu
+  // is the same list whole. Until the week is planned the card's Start planning or Keep going stands in for its own.
+  const weekPlan = data.weekPlans.find((p) => p.week_start === data.week);
+  const name = isThis ? 'this week' : 'next week';
+  const actions = placing
+    ? []
+    : weekPageActions({
+        ...(isThis && !props.gated ? { shift: { open: shiftOpen, run: () => (shiftOpen ? closeShift() : setShifting(true)) } } : {}),
+        ...(offset !== 0 && offset !== 1
+          ? {}
+          : weekPlan?.finished_at
+            ? // A planned week changes in planning, on Schedule, which places nothing for planning itself.
+              { plan: { label: `Change ${name}'s plan`, run: () => nav.openFlow('planning', { week: data.week, step: 'schedule' }) } }
+            : cardInput && (!card || card.state === 'set')
+              ? { plan: { label: weekPlan?.planning_started_at ? 'Keep going' : 'Start planning', run: () => void planning.start(data.week) } }
+              : {}),
+        ...(offset <= 0 ? { analytics: { label: isThis ? "See this week's analytics" : "See that week's analytics", run: () => nav.go('analytics', { week: data.week }) } } : {}),
+        ...(isThis && !data.nextPlanning.plan?.finished_at ? { next: () => void planning.start(addWeeks(model.current, 1)) } : {}),
+        ...(resetShown(data, offset, clock.now()) ? { reset: { label: `Reset ${name}'s plan…`, run: () => setResetAsking(true) } } : {}),
+      });
+  // The compact sticky head of the calendar page. A week gone by has no time ahead to count.
+  const head = (
+    <PageHead
+      title={props.title}
+      summary={!placing && offset >= 0 && <WeekSum numbers={model.numbers} />}
+      meta={
+        // Planning being placed goes to another week keeping its day and time, from this week to the week of its last day.
+        <TimeNav
+          unit="week"
+          at={props.week}
+          current={model.current}
+          label={props.label}
+          after={props.planningAt}
+          {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
+          onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
+        />
+      }
+      actions={actions}
+    />
+  );
+  // week-02 B: the placing bar, pinned to the foot of the calendar on both layouts.
+  const when = (slot: Slot) => `${dayName(slot.date)}, ${slotRange(slot)} (${formatMinutes(slot.end - slot.start)})`;
+  const placingBar =
+    plan && planAt ? (
+      <PlacingBar
+        name={plan.title}
+        meta={`${KIND_WORD.planning} · ${when(planAt)}`}
+        status={(late ? [`Too late: plan it by ${dayName(plan.last)}.`] : slotNotes({ ...planAt, id: 'draft' }, { kind: 'project' }, model.ctx)).join(' ')}
+        place="Place here"
+        canPlace={!late}
+        onPlace={() => void placePlanning()}
+        cancel={{ label: 'Cancel', run: cancelPlanning }}
+      />
+    ) : drafted && draft ? (
+      <PlacingBar
+        name={drafted.title}
+        meta={`${cur ? cur.context : KIND_WORD[drafted.kind]} · ${when(draft)}`}
+        status={[
+          ...slotNotes({ ...draft, id: 'draft' }, drafted.work, model.ctx),
+          ...(cur && draft.end - draft.start < cur.left ? [`${formatMinutes(cur.left - (draft.end - draft.start))} more of this task stays to place.`] : []),
+        ].join(' ')}
+        place="Place here"
+        onPlace={() => void place(drafted, draft)}
+        cancel={{
+          label: 'Cancel',
+          run: () => {
+            choose(null);
+            props.donePlacing();
+          },
+        }}
+      />
+    ) : movingBlock && moving ? (
+      <PlacingBar
+        name={movingBlock.title}
+        meta={`Moving · ${when(moving.at)}`}
+        status={slotNotes({ ...moving.at, id: movingBlock.id }, { kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).join(' ')}
+        place="Move here"
+        onPlace={() => void moveHere()}
+        cancel={{
+          label: 'Cancel',
+          run: () => {
+            setMoving(null);
+            props.donePlacing();
+          },
+        }}
+      />
+    ) : null;
+
   return (
-    <div className="wide stack24 week">
-      <div className="between">
-        <div className="row wkhead">
-          {/* Planning being placed goes to another week keeping its day and time, from this week to the week of its last day. */}
-          <TimeNav
-            unit="week"
-            at={props.week}
-            current={model.current}
-            {...(plan ? { first: model.current, last: weekStart(plan.last) } : {})}
-            onGo={(to) => props.goWeek(to, plan && planAt ? { ...planAt, date: addDays(planAt.date, diffDays(props.week, to)) } : undefined)}
-          />
-          <div>
-            <div className="date">{props.label}</div>
-            {props.planningAt && <div className="small quiet">{props.planningAt}</div>}
-            <h1>{props.title}</h1>
-          </div>
-        </div>
-        <div className="row">
-          {offset <= 0 && !placing && (
-            <button className="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
-              See this week's analytics
-            </button>
-          )}
-          {/* A planned week changes in planning, on Schedule, which places nothing for planning itself. */}
-          {isThis && model.thisPlanned && !placing && (
-            <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-              Change this week's plan
-            </Button>
-          )}
-          {isThis && !props.gated && !placing && (
-            <Button ref={shiftBtn} type="button" aria-expanded={shiftOpen} onClick={() => (shiftOpen ? closeShift() : setShifting(true))}>
-              Shift days
-            </Button>
-          )}
-          {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
-          {/* The card's Start planning stands in for it, except while its planning is set for later. */}
-          {(offset === 0 || offset === 1) && (!card || card.state === 'set') && !placing && (
-            <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
-              {model.thisPlanned ? 'Plan next week' : 'Start planning'}
-            </Button>
-          )}
-          {/* Last, in ⋯: Reset takes the plan out, after asking. */}
-          {!placing && resetShown(data, offset, clock.now()) && (
-            <Button
-              ref={moreBtn}
-              variant="icon"
-              icon="more"
-              label="More"
-              aria-haspopup="menu"
-              aria-expanded={!!moreAt}
-              type="button"
-              onClick={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                setMoreAt({ x: r.right - 240, y: r.bottom + 8 });
-              }}
-            />
-          )}
-          {moreAt && (
-            <Menu
-              label="More"
-              at={moreAt}
-              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo', tone: 'danger' }]}
-              onChoose={() => {
-                // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
-                moreBtn.current?.focus();
-                setMoreAt(null);
-                setResetAsking(true);
-              }}
-              onClose={() => {
-                setMoreAt(null);
-                moreBtn.current?.focus();
-              }}
-            />
-          )}
-          {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
-        </div>
-      </div>
+    <div ref={root} className="wide week">
+      <CalendarPage label="Calendar" head={head} placing={placingBar}>
+      {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
       {card && <PlanCard card={card} />}
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
-      {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
-
-      {/* A week gone by has no time ahead to count: its analytics say what happened. */}
-      {!placing && offset >= 0 && <TimeUse numbers={model.numbers} alerts={model.alerts} foot={since && <SinceLine since={since} onCheckIn={() => setChecking(true)} />} />}
+      {!placing &&
+        offset >= 0 &&
+        model.alerts.map((a) => (
+          <div key={a.title} className="warn" role="status">
+            <div>
+              <div className="strong">{a.title}</div>
+              <div>{a.text}</div>
+            </div>
+          </div>
+        ))}
+      {!placing && offset >= 0 && since && <SinceLine since={since} onCheckIn={() => setChecking(true)} />}
       {checking && missed.length > 0 && <MissedSheet blocks={missed} onClose={() => setChecking(false)} />}
 
       <div className="planlay">
         <div className="planright" ref={right}>
-          {plan && planAt && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${plan.title}`}>
-              <Placing
-                context={plan.title}
-                draft={planAt}
-                work={{ kind: 'project' }}
-                model={model}
-                problem={late ? `Too late: plan it by ${dayName(plan.last)}.` : undefined}
-                hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. The week arrows take it to another week. Hold its bottom edge and drag to change its length."
-                onPlace={() => void placePlanning()}
-                onCancel={cancelPlanning}
-              />
-            </div>
-          )}
-          {drafted && draft && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${drafted.title}`}>
-              <Placing
-                context={cur ? cur.context : drafted.title}
-                draft={draft}
-                work={drafted.work}
-                model={model}
-                {...(cur ? { left: cur.left } : {})}
-                hint="Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time."
-                onPlace={() => void place(drafted, draft)}
-                onCancel={() => {
-                  choose(null);
-                  props.donePlacing();
-                }}
-              />
-            </div>
-          )}
-          {movingBlock && moving && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${movingBlock.title}`}>
-              <Placing
-                context={movingBlock.title}
-                draft={moving.at}
-                work={{ kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }}
-                model={model}
-                verb="Move here"
-                hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. Hold its bottom edge and drag to change its length."
-                onPlace={() => void moveHere()}
-                onCancel={() => {
-                  setMoving(null);
-                  props.donePlacing();
-                }}
-              />
-            </div>
-          )}
           {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
           {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
           {item && (
@@ -516,12 +494,6 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     <span className="strong">To schedule</span>{' '}
                     <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                   </div>
-                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
-                  {model.cards.some((x) => !x.carried) && (
-                    <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-                      Schedule one at a time
-                    </Button>
-                  )}
                 </div>
                 {anyDay.length > 0 && (
                   <div className="lanerow">
@@ -673,6 +645,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           </div>
         )}
       </div>
+      </CalendarPage>
     </div>
   );
 }

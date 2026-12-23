@@ -383,9 +383,10 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   phone puts every one in its page menu, in the same order. A danger action goes last after a separator. On phone
   `onCapture` puts Capture first in the action slot, a secondary button with the plus icon, on every main page, so
   nothing floats over the content. It names the window after the page in view (`windowTitle` where a step says more).
-  Once the title has scrolled away it folds into one line at the top, but not at the accessibility text sizes.
+  Once the title has scrolled away it folds into one line at the top, but not at the accessibility text sizes. An action with `menu` is under More, and
+  one with `apart`, such as Week's Reset, is last after a separator, in ink. On desktop the one item More would hold is its own button.
 - **`TimeNav`**: the date label between its arrows, with This week or Today at the end of its row whenever another week
-  or day shows, so the arrows never move: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
+  or day shows, so the arrows never move; `after` puts more, such as a planning time, past them: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
   to 13" />`. It fills PageHead's `meta` line on Week, phone Today, Analytics and Done, and gives the planning flows their
   week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
   the arrows, and This week or Today goes under them.
@@ -409,7 +410,9 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   role=meter, valued 0 to the total (past full, the value for both, so it reads full). `bare` leaves the line out where
   words beside it say the same, and gives the track a 1px `--line`; `current` marks the one on view.
 - **`BarColumns`**: N equal fixed columns that never wrap, each named in full; their Caption caps at its 23pt size, with
-  an optional second line. The `current` one takes the current-place look and aria-current.
+  an optional second line. The `current` one takes the current-place look and aria-current. With `onPick` each column is a button, the one on view pressed; `day`
+  puts its letter and date over it, today's on the ink disc, `shape` stands in for the bar, and `waiting` adds a clock.
+  The week strip is one. **`WeekSum`** (`components/week`) is the week's `Meter` with its words from `numbersWords`.
 - **`Timeline`** and **`TimelineKey`**: for Plan, planning's Projects step and Goals: the weeks' axis, a track per row
   with its span in its kind, milestone diamonds (filled in this plan, hollow not, red overdue, ringed project end), the
   today line, the stretch being planned (`band`) and this week's column. Those two are different things in two looks,

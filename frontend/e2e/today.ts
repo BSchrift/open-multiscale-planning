@@ -67,7 +67,7 @@ export async function openBlock(page: Page, block: Locator, phone: boolean): Pro
  */
 export async function phoneView(
   page: Page,
-  choice: 'Zoom in' | 'Zoom out' | 'Show as a list' | 'Show as a calendar' | "Change this week's plan" | "Reset this week's plan" | "See this week's analytics" | "See that week's analytics" | 'Plan next week',
+  choice: 'Zoom in' | 'Zoom out' | 'Show as a list' | 'Show as a calendar' | "Change this week's plan" | "Reset this week's plan…" | "See this week's analytics" | "See that week's analytics" | 'Plan next week',
 ): Promise<void> {
   await page.getByRole('button', { name: 'View and week' }).click();
   await page.getByRole('menuitem', { name: choice }).click();
@@ -128,7 +128,7 @@ export async function openStrip(page: Page): Promise<Locator> {
  * among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
  */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ to schedule|missed blocks? to check in on|^Connect Google Calendar$/ }).click();
+  await page.getByRole('button', { name: /^\d+ (today|this week|next week|that week|to answer)|^Connect Google Calendar$/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan today' });
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
   await expect(plan.or(sheet)).toBeVisible();

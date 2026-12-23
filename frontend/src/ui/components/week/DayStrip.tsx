@@ -2,12 +2,16 @@
 // and a warning when the day looked at is packed. Week and planning's Schedule step use it. Free time counts from
 // now on, so a day gone by shows what happened and never free time.
 
-import { addDays, formatMinutes, formatTimeOfDay } from '../../../core/dates';
+import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekdayLong } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
+import { plural } from '../../../core/words';
 import { dayName } from '../weekgrid';
 import { Icon } from '../ds/Icon';
+import { BarColumns } from '../ds/Meter';
+import type { BarColumn } from '../ds/Meter';
 import './week.css';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
@@ -69,82 +73,63 @@ export function DayStrip(props: {
   hint?(date: LocalDate): DayHint;
   /** Names each day's suggested time on a line of its own, as Schedule does. */
   suggestions?: boolean;
-  /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. Its say
-   *  starts with its text: '2h planned' for '2h'. */
-  under?(date: LocalDate): { text: string; say: string };
   /** How many tasks are on each day's list with no time, shown under its date. */
   tasks?(date: LocalDate): number;
   onPick(date: LocalDate): void;
 }) {
   const { week, ctx, draft } = props;
   const today = ctx.earliest.date;
-  return (
-    <div className="wstrip" role="group" aria-label={props.label}>
-      {DAYS.map((i) => {
-        const date = addDays(week, i);
-        const on = date === props.selected;
-        const tight = packed(date, ctx);
-        const freeText = date < today ? '' : formatMinutes(free(date, ctx));
-        const { suggested, noFit, waiting } = props.hint?.(date) ?? {};
-        const time = suggested && formatTimeOfDay(suggested.start);
-        const under = props.under?.(date);
-        const tasks = props.tasks?.(date) ?? 0;
-        // The figures it shows under its date, in order, each with the words for what it counts.
-        const freeFig = freeText ? { text: freeText, say: `${freeText} free` } : null;
-        const noSlot = noFit ? { text: 'No slot', say: 'no slot for this task' } : null;
-        const shown = props.suggestions ? [freeFig, time ? { text: time, say: `${time} suggested` } : noSlot] : [noSlot ?? under ?? freeFig];
-        const figures = [tasks ? { text: String(tasks), say: `${tasks} task${tasks === 1 ? '' : 's'}` } : null, ...shown].filter((f): f is { text: string; say: string } => !!f?.text);
-        const last = figures.at(-1);
-        // The day in full, then what it shows, in the order shown (WCAG 2.5.3 Label in Name), so a figure before the last
-        // is said bare there and in words after: 'Tue Nov 3, T 3, 1h 30m planned, 6h free'.
-        const said = [
-          dayName(date),
-          `${LETTERS[i]} ${Number(date.slice(8))}`,
-          ...figures.slice(0, -1).map((f) => f.text),
-          ...(last ? [last.say] : []),
-          ...figures.slice(0, -1).map((f) => f.say),
-          ...(freeFig && !figures.includes(freeFig) ? [freeFig.say] : []),
-          ...(tight ? ['packed'] : []),
-          ...(waiting ? [`${waiting} to schedule`] : []),
-        ].join(', ');
-        return (
-          <button
-            key={date}
-            type="button"
-            className={`wday${props.suggestions ? ' sched' : ''}${on ? ' on' : ''}${date === today ? ' today' : ''}${tight ? ' tight' : ''}${noFit ? ' nofit' : ''}`}
-            aria-pressed={on}
-            aria-current={date === today ? 'date' : undefined}
-            aria-label={said}
-            onClick={() => props.onPick(date)}
-          >
-            {/* Spaces between the figures, so a check that reads the button's text run together finds them apart; between
-                flex items, they're not drawn. */}
-            <span>
-              <span>{LETTERS[i]} </span>
-              <span className={date === today ? 'todayfigure' : undefined}>{Number(date.slice(8))}</span>
-            </span>{' '}
-            {tasks > 0 && (
-              <span className="wtasks" aria-hidden="true">
-                <Icon name="list" size={16} />
-                {tasks}
-              </span>
-            )}{' '}
-            {!!waiting && <span className="wwait" aria-hidden="true" />}
-            {/* A suggestion at the block's own time is the block. */}
-            <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
-            {props.suggestions ? (
+  const columns = DAYS.map((i): BarColumn => {
+    const date = addDays(week, i);
+    const tight = packed(date, ctx);
+    const freeText = date < today ? '' : formatMinutes(free(date, ctx));
+    const { suggested, noFit, waiting } = props.hint?.(date) ?? {};
+    const time = suggested && formatTimeOfDay(suggested.start);
+    const tasks = props.tasks?.(date) ?? 0;
+    const noSlot = noFit && !time ? ['no slot for this task'] : [];
+    return {
+      // What it shows, spelled out in the order shown: 'Tuesday Nov 3, 2 tasks, 14 hours 30 minutes free, 1 to schedule'.
+      name: [
+        `${formatWeekdayLong(date)} ${formatDate(date)}`,
+        ...(tasks ? [plural(tasks, 'task')] : []),
+        ...(props.suggestions ? [] : noSlot),
+        ...(freeText ? [`${minutesSaid(free(date, ctx))} free`] : []),
+        ...(tight ? ['packed'] : []),
+        ...(props.suggestions ? (time ? [`${time} suggested`] : noSlot) : []),
+        ...(waiting ? [`${waiting} to schedule`] : []),
+      ].join(', '),
+      day: { letter: LETTERS[i]!, date: Number(date.slice(8)), today: date === today },
+      mark: tasks > 0 && (
+        <span className="wtasks">
+          <Icon name="list" size={16} />
+          {tasks}
+        </span>
+      ),
+      waiting: !!waiting,
+      // A suggestion at the block's own time is the block.
+      shape: <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />,
+      label: noFit && !props.suggestions ? 'No slot' : freeText,
+      ...(props.suggestions
+        ? {
+            // At the largest text a time breaks before am or pm, rather than run into the next day's.
+            second: time ? (
               <>
-                <span className="wfree">{freeText}</span>{' '}
-                <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
+                {time.slice(0, -2)}
+                <wbr />
+                {time.slice(-2)}
               </>
+            ) : noFit ? (
+              'No slot'
             ) : (
-              <span className="wfree">{noFit ? 'No slot' : under ? under.text : freeText}</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
+              ''
+            ),
+          }
+        : {}),
+      current: date === props.selected,
+      className: `wday${props.suggestions ? ' sched' : ''}${date === today ? ' today' : ''}${tight ? ' tight' : ''}${noFit ? ' nofit' : ''}`,
+    };
+  });
+  return <BarColumns className="wstrip" label={props.label} columns={columns} onPick={(i) => props.onPick(addDays(week, i))} />;
 }
 
 /** Says when a day is packed, as its button in the strip does. */

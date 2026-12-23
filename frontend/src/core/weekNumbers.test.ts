@@ -162,8 +162,8 @@ describe('aimMinutes', () => {
 describe('numbersWords', () => {
   it('says planned, then free of the available hours, or how far over', () => {
     const planned = { project: 0, practice: 0, one_off: 0, total: 465 };
-    expect(numbersWords({ planned, free: 4935, available: 5880 })).toEqual({ planned: '7h 45m planned', rest: '82h 15m free of 98h' });
-    expect(numbersWords({ planned, free: -120, available: 5880 })).toEqual({ planned: '7h 45m planned', rest: '2h over' });
+    expect(numbersWords({ planned, free: 4935, available: 5880 })).toEqual({ planned: '7h 45m planned', rest: '82h 15m free of 98h', free: '82h 15m free' });
+    expect(numbersWords({ planned, free: -120, available: 5880 })).toEqual({ planned: '7h 45m planned', rest: '2h over', free: '2h over' });
   });
 });
 

@@ -88,7 +88,7 @@ test('Choose another time: the block waits on the calendar to drag beside what i
   await expect(sheet).toHaveCount(0);
   let when: string;
   if (phone) {
-    await expect(page.getByText('Placing Plan the week of Nov 9, 30m')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Placing Plan the week of Nov 9' })).toBeVisible();
     const handle = page.getByRole('slider', { name: /^Time for Plan the week of Nov 9/ });
     await expect(handle).toBeFocused();
     // Saturday, beside Quiz night, then a quarter hour later by key.

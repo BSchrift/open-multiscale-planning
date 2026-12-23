@@ -37,7 +37,7 @@ const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStar
 /** Opens Plan today: on phone from the strip footer's count, on desktop from Today's header. */
 async function plan(layout: 'phone' | 'desktop') {
   if (layout === 'phone') {
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^\d+ (today|this week|next week)/ }));
     return dialog('Plan today');
   }
   // Today's header has it, as does To schedule above the day.
@@ -185,7 +185,7 @@ describe('Plan today', () => {
       // On phone the sheet goes while the block waits on the day; on desktop the panel says what's being placed.
       if (layout === 'phone') {
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan today' })).toBeNull());
-        expect(await screen.findByText('Placing Renew the passport, 45m')).toBeVisible();
+        expect(await screen.findByText('Placing · 45m')).toBeVisible();
       } else {
         expect(await screen.findByRole('group', { name: 'Placing Renew the passport' })).toBeVisible();
       }
@@ -270,15 +270,15 @@ describe('Plan today', () => {
   it("on phone, the footer's row waits on today while the card to plan the week is full size, shows on the other days, and on today once it's skipped", async () => {
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: morning });
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^\d+ (today|this week|next week)/ })).toBeNull();
     // The card is only on today, so another day's footer keeps its way to the week's To schedule.
     const strip = await screen.findByRole('group', { name: 'Choose a day' });
-    await userEvent.click(within(strip).getByRole('button', { name: /^Tue Nov 3/ }));
-    expect(await screen.findByRole('button', { name: /^This week: \d+ to schedule/ })).toBeVisible();
-    await userEvent.click(within(strip).getByRole('button', { name: /^Mon Nov 2/ }));
+    await userEvent.click(within(strip).getByRole('button', { name: /^Tuesday Nov 3/ }));
+    expect(await screen.findByRole('button', { name: /^\d+ this week/ })).toBeVisible();
+    await userEvent.click(within(strip).getByRole('button', { name: /^Monday Nov 2/ }));
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^\d+ (today|this week|next week)/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
-    expect(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^\d+ (today|this week|next week)/ })).toBeVisible();
   });
 });

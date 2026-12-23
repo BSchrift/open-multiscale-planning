@@ -93,7 +93,9 @@ describe('this week before it is planned, on desktop', () => {
 
   it('Plan next week starts planning it, with a block from now', async () => {
     const t = await open({ seed: planned });
-    await userEvent.click(await screen.findByRole('button', { name: 'Plan next week' }));
+    // Third in the page's actions, so under PageHead's More.
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Plan next week' }));
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } });
     await waitFor(async () =>
       expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'planning:week:2026-11-09')).toMatchObject([{ started_at: '2026-11-02T20:00:00Z' }]),
@@ -138,7 +140,10 @@ describe("next week's planning task", () => {
     await t.write((w) => w.create('time_block', { task_id: 'planning:week:2026-11-09', start: at('17:00', '2026-11-08'), end: at('17:30', '2026-11-08'), tz: ZONE }));
     expect(await screen.findByRole('button', { name: /^Plan the week of Nov 9, Sun Nov 8, 5pm to 5:30pm, Planning\./ })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText('Planning: Sun Nov 8, 5pm')).toBeVisible();
+    // Past the arrows, so stepping through weeks never moves the next arrow.
+    const when = await screen.findByText('Planning: Sun Nov 8, 5pm');
+    expect(when.previousElementSibling).toContainElement(screen.getByRole('button', { name: 'Next week' }));
+    expect(when.nextElementSibling).toBe(screen.getByRole('button', { name: 'This week' }));
   });
 });
 
@@ -255,15 +260,16 @@ describe('Week on desktop', () => {
   it('shows this week: blocks in their colours, calendar events behind, a conflict named, and the time left', async () => {
     await open();
     expect(await screen.findByRole('heading', { name: 'This week' })).toBeVisible();
-    expect(screen.getByText('Nov 2 to Nov 8')).toBeVisible();
+    expect(screen.getByText('Nov 2 to 8')).toBeVisible();
     const report = await screen.findByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm, Project\. Conflicts with Quiz night\./ });
     expect(report).toHaveClass('k-project');
     expect(screen.getByRole('button', { name: /^Piano practice, Wed/ })).toHaveClass('k-practice');
     expect(screen.getByRole('button', { name: /^Paint the fence/ })).toHaveClass('k-oneoff');
     expect(screen.getByText('Quiz night')).toHaveClass('k-event');
     expect(screen.getByText('Street fair')).toHaveClass('k-info');
-    expect(screen.getByText(/ planned$/, { selector: '.capnum' })).toBeVisible();
-    expect(screen.getByText(/^\d+h( \d+m)? free of \d+h( \d+m)?$/)).toBeVisible();
+    // The week's fit, one Meter in the page's head.
+    const fit = screen.getByRole('meter', { name: "The week's time" });
+    expect(fit.getAttribute('aria-valuetext')).toMatch(/^\d+ hours( \d+ minutes)? planned of \d+ hours( \d+ minutes)?/);
   });
 
   it("zooms the grid with Today's buttons a step at a time, each stopping at its end, and keeps the level across weeks and moving a block", async () => {
@@ -291,10 +297,10 @@ describe('Week on desktop', () => {
 
     // Next week and back keep it, though each week draws afresh.
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
+    expect(await screen.findByText('Nov 9 to 15')).toBeVisible();
     expect(day()).toBe(`${17 * 96}px`);
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    await screen.findByText('Nov 2 to Nov 8');
+    await screen.findByText('Nov 2 to 8');
     expect(day()).toBe(`${17 * 96}px`);
 
     // Moving a block draws its taller hours at the same step: 2.4 times 48px.
@@ -307,23 +313,21 @@ describe('Week on desktop', () => {
 
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
     await midweek(open);
-    const used = await screen.findByRole('region', { name: "How this week's time is used" });
-    expect(within(used).getByText('6h 30m planned')).toBeVisible();
-    expect(within(used).getByText('42h 30m free of 49h')).toBeVisible();
     // Only what's still ahead: Monday's one off and this morning's piano session have gone by.
-    expect(within(used).getByRole('img', { name: 'Projects 4h 30m, Practices 2h, One offs 0m, 42h 30m free of 49h' })).toBeVisible();
-    expect(within(used).getByText('Practices 2h').querySelector('.seg-practice')).toBeInTheDocument();
-    expect(used.querySelector('.fitring')).toHaveClass('calm');
+    const fit = await screen.findByRole('meter', { name: "The week's time" });
+    expect(fit).toHaveAttribute('aria-valuetext', '6 hours 30 minutes planned of 49 hours, projects 4 hours 30 minutes, practices 2 hours');
+    expect(screen.getByText('6h 30m planned · 42h 30m free')).toBeVisible();
+    expect(fit.querySelectorAll('.meterfill').length).toBe(2);
     // Today has only its evening left, so it's packed; Monday was full, but it has gone by.
-    expect(within(used).getByText('Wed Nov 4 is packed')).toBeVisible();
-    expect(within(used).getByText('30m free of 5h available that day.')).toBeVisible();
-    expect(within(used).queryByText('Mon Nov 2 is packed')).toBeNull();
-    // A day gone by and today say what was finished instead, and open Done.
+    expect(screen.getByText('Wed Nov 4 is packed')).toBeVisible();
+    expect(screen.getByText('30m free of 5h available that day.')).toBeVisible();
+    expect(screen.queryByText('Mon Nov 2 is packed')).toBeNull();
+    // A day gone by with nothing finished has no figure, and today counts its free time.
     const heads = document.querySelectorAll('.colhead');
     expect(heads[0]).not.toHaveClass('tight');
-    expect(heads[0]!.querySelector('.free')).toHaveTextContent('Nothing done');
+    expect(heads[0]!.querySelector('.free')).toHaveTextContent('');
     expect(heads[2]).toHaveClass('tight');
-    expect(heads[2]!.querySelector('.free')).toHaveTextContent('Nothing done');
+    expect(heads[2]!.querySelector('.free')).toHaveTextContent('30m free');
     expect(heads[3]!.querySelector('.free')).toHaveTextContent('7h free');
     expect(screen.getByRole('button', { name: /^Paint the fence, Mon Nov 2, 5pm to 10pm, One off\./ })).toBeVisible();
   });
@@ -337,30 +341,46 @@ describe('Week on desktop', () => {
     });
     const tuesday = await screen.findByRole('button', { name: 'Done on Tue Nov 3: 2 done' });
     expect(tuesday).toHaveTextContent('Tue Nov 3 2 done');
-    expect(screen.getByRole('button', { name: 'Done on Wed Nov 4: nothing done' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Done on Thu Nov 5/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Done on / })).toEqual([tuesday]);
     await userEvent.click(tuesday);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 
-  it('never says Nearly full outside planning, and past full turns the ring red and says how far over', async () => {
+  it('never says Nearly full outside planning, and past full says how far over', async () => {
     // The summary's 42h pick, less its 5h 30m placed, with today's block and four piano sessions: 43h of 49h.
     const t = await midweek(open, { seed: (w) => setWeekPick(w, MON, 't1', 42 * 60) });
-    const used = await screen.findByRole('region', { name: "How this week's time is used" });
-    expect(await within(used).findByText('43h planned')).toBeVisible();
-    expect(used.querySelector('.fitring')).toHaveClass('calm');
-    expect(within(used).queryByText(/Nearly full/)).toBeNull();
+    const fit = () => screen.getByRole('meter', { name: "The week's time" });
+    await waitFor(() => expect(fit().getAttribute('aria-valuetext')).toMatch(/^43 hours planned of 49 hours, /));
+    expect(screen.queryByText(/Nearly full/)).toBeNull();
     await t.write((w) => setWeekPick(w, MON, 't1', 50 * 60));
-    expect(await within(used).findByText('2h over')).toHaveClass('weekover');
-    expect(within(used).getByText('2h over').querySelector('[data-icon="warning"]')).not.toBeNull();
-    expect(used.querySelector('.fitring')).toHaveClass('over');
+    // Past full, it reads full and says how far over.
+    const over = await screen.findByText('2h over');
+    expect(over).toHaveClass('weekover');
+    expect(over.parentElement).toHaveTextContent('51h planned · 2h over');
+    expect(fit()).toHaveAttribute('aria-valuenow', fit().getAttribute('aria-valuemax'));
+  });
+
+  it("is a calendar page: PageHead's two buttons and More from the page's one action list, the grid in its own scroller", async () => {
+    await open({ seed: planned });
+    await screen.findByRole('heading', { name: 'This week' });
+    const page = screen.getByRole('region', { name: 'Calendar' });
+    expect(page).toContainElement(screen.getByRole('group', { name: 'Week calendar' }));
+    expect(page).toHaveAttribute('tabindex', '0');
+    // The first two actions are buttons; the rest are in More, Reset last after a separator.
+    expect(screen.getByRole('button', { name: 'Shift days' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: "Change this week's plan" })).not.toHaveAttribute('aria-expanded');
+    await userEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const more = screen.getByRole('menu', { name: 'More actions' });
+    expect(within(more).getAllByRole('menuitem').map((el) => el.textContent)).toEqual(["See this week's analytics", 'Plan next week', "Reset this week's plan…"]);
+    expect(within(more).getAllByRole('separator')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
   });
 
   it('a past week has no time card, since none of its time is ahead, and still shows its blocks', async () => {
     await open({ now: '2026-11-09T20:00:00Z' });
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
-    expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
-    expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
+    expect(await screen.findByText('Nov 2 to 8')).toBeVisible();
+    expect(screen.queryByRole('meter')).toBeNull();
     expect(screen.getByRole('button', { name: /^Paint the fence, Mon Nov 2/ })).toBeVisible();
   });
 
@@ -368,15 +388,14 @@ describe('Week on desktop', () => {
     await midweek(open);
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
-    expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
-    expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill('Nothing done'));
+    expect(screen.queryByRole('meter')).toBeNull();
+    expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill(''));
 
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
+    expect(await screen.findByText('Nov 9 to 15')).toBeVisible();
     // Its seven piano sessions are still to place.
-    expect(screen.getByText('3h 30m planned', { selector: '.capnum' })).toBeVisible();
-    expect(screen.getByText('61h 30m free of 65h')).toBeVisible();
+    expect(screen.getByText('3h 30m planned · 61h 30m free')).toBeVisible();
   });
 
   it('arrows reach any week, This week comes back, and a past week is read only with its analytics', async () => {
@@ -384,13 +403,15 @@ describe('Week on desktop', () => {
     await screen.findByRole('heading', { name: 'This week' });
     expect(screen.queryByRole('button', { name: 'This week' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    expect(await screen.findByRole('heading', { name: 'Past week' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Last week' })).toBeVisible();
     expect(screen.getByText('Oct 26 to Nov 1')).toBeVisible();
-    expect(screen.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
+    expect(screen.queryByText(/can be viewed but not changed/)).toBeNull();
     expect(screen.queryByRole('button', { name: "Change this week's plan" })).toBeNull();
     for (let i = 0; i < 9; i++) await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    expect(await screen.findByText('Aug 24 to Aug 30')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: "See this week's analytics" }));
+    expect(await screen.findByText('Aug 24 to 30')).toBeVisible();
+    // The one thing More would hold is its own button.
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: "See that week's analytics" }));
     expect(t.nav().route).toMatchObject({ area: 'analytics', params: { week: '2026-08-24' } });
   });
 
@@ -399,7 +420,7 @@ describe('Week on desktop', () => {
     await screen.findByRole('heading', { name: 'This week' });
     const previous = screen.getByRole('button', { name: 'Previous week' });
     for (let i = 0; i < 3; i++) fireEvent.click(previous);
-    expect(await screen.findByText('Oct 12 to Oct 18')).toBeVisible();
+    expect(await screen.findByText('Oct 12 to 18')).toBeVisible();
   });
 
   it('left on this week, follows it when the week turns over; another week stays put', async () => {
@@ -407,15 +428,15 @@ describe('Week on desktop', () => {
     await screen.findByRole('heading', { name: 'This week' });
     t.clock.set('2026-11-09T15:00:00Z');
     await t.write((w) => w.create('task', { kind: 'inbox', title: 'Anything' }));
-    expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
+    expect(await screen.findByText('Nov 9 to 15')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'This week' })).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
-    expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
+    expect(await screen.findByText('Nov 2 to 8')).toBeVisible();
     t.clock.set('2026-11-16T15:00:00Z');
     await t.write((w) => w.create('task', { kind: 'inbox', title: 'Anything else' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next week' })).not.toHaveAttribute('aria-disabled'));
-    expect(screen.getByText('Nov 2 to Nov 8')).toBeVisible();
+    expect(screen.getByText('Nov 2 to 8')).toBeVisible();
   });
 
   it('next week offers to plan it, and a later week is a future week', async () => {
@@ -423,11 +444,11 @@ describe('Week on desktop', () => {
     await screen.findByRole('heading', { name: 'This week' });
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByRole('heading', { name: 'Next week' })).toBeVisible();
-    expect(screen.getByText('Nov 9 to Nov 15')).toBeVisible();
+    expect(screen.getByText('Nov 9 to 15')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByRole('heading', { name: 'Future week' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'In 2 weeks' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     expect(await screen.findByRole('heading', { name: 'This week' })).toBeVisible();
   });
@@ -528,16 +549,16 @@ describe('Week on desktop', () => {
     const t = await open({ seed: planned });
     const moving = await chooseTime(/^Draft the summary/);
     expect(screen.getByRole('heading', { name: 'This week' })).toBeVisible();
-    expect(screen.getByRole('group', { name: 'Placing Draft the summary' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Placing Draft the summary' })).toBeVisible();
     // Only the block being moved moves: the rest stay as they are drawn.
     expect(screen.getAllByRole('group', { name: /Arrow keys move it/ })).toEqual([moving]);
     await userEvent.keyboard('{ArrowDown}');
     // Nothing is saved until Move here.
     expect((await block('b1')(t))?.start).toBe(at('18:00', TUE));
-    expect(await screen.findByText('Tue Nov 3, 6:15pm to 7:15pm (1h)')).toBeVisible();
+    expect(await screen.findByText(/^Moving · Tue Nov 3, 6:15pm to 7:15pm \(1h\)$/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:15', TUE)));
-    expect(screen.queryByRole('group', { name: 'Placing Draft the summary' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Placing Draft the summary' })).toBeNull();
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:00', TUE)));
   });
@@ -660,7 +681,7 @@ describe('Week on desktop', () => {
     // 2pm is 8 hours after 6am, at 40px an hour.
     expect(line).toHaveStyle({ top: `${8 * 40}px` });
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
+    expect(await screen.findByText('Nov 9 to 15')).toBeVisible();
     expect(container.querySelectorAll('.nowline')).toHaveLength(0);
   });
 
@@ -670,11 +691,11 @@ describe('Week on desktop', () => {
     const draft = await screen.findByRole('group', { name: /^Draft the summary, .*Enter places it\.$/ });
     expect(draft).toHaveClass('evdraft');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('group', { name: 'Placing Draft the summary' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Placing Draft the summary' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText(/^Placed Draft the summary, /)).toBeVisible();
     await waitFor(async () => expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't1')).toHaveLength(2));
-    expect(screen.queryByRole('group', { name: 'Placing Draft the summary' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Placing Draft the summary' })).toBeNull();
   });
 
   it("Choose a time on a block from Today opens this week with that block to move", async () => {
@@ -871,12 +892,6 @@ describe('To schedule on Week', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Book the gas check, / })).toBeNull());
   });
 
-  it('Schedule one at a time opens planning on Schedule for the week', async () => {
-    const t = await open({ seed: picks });
-    await userEvent.click(await screen.findByRole('button', { name: 'Schedule one at a time' }));
-    expect(t.nav().flow).toMatchObject({ area: 'planning', params: { week: MON, step: 'schedule' } });
-  });
-
   it('a card offers suggested times; one places it, it leaves the list, and Undo brings it back', async () => {
     const t = await open({ seed: picks });
     await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary, 2h of 3h left, Project/ }));
@@ -923,7 +938,7 @@ describe('To schedule on Week', () => {
     await renderScreen('today', { zone: ZONE, layout: 'phone', seed: async (w) => (await week(w), await seed(w)) });
     const day = async (name: RegExp) => {
       await userEvent.click(within(await screen.findByRole('group', { name: 'Choose a day' }, { timeout: 5000 })).getByRole('button', { name }));
-      await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^\d+ (today|this week|next week)/ }));
       return screen.findByRole('dialog', { name: 'To schedule' });
     };
     let sheet = await day(/^Tue/);
@@ -1004,7 +1019,7 @@ describe('To schedule on Week', () => {
   it("Choose a time from Today places a set day's session by hand, for its own day", async () => {
     const close = vi.fn();
     const t = await open({ seed: picks, params: { place: 'pr:2026-11-05' }, close });
-    expect(await screen.findByRole('group', { name: 'Placing Piano practice' })).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Placing Piano practice' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await block('session:pr:2026-11-05')(t)).toBeTruthy());
     expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2);
@@ -1023,7 +1038,8 @@ describe('Since you planned, on desktop Week', () => {
 
   it("the summary card ends with what changed since the week was planned, with Check in and Process", async () => {
     const t = await open({ seed: since });
-    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    // On the calendar page, above the grid, now the time card has gone into the head.
+    const used = await screen.findByRole('region', { name: 'Calendar' });
     expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 missed block, 1 new in the Inbox')).toBeVisible();
     await userEvent.click(within(used).getByRole('button', { name: 'Check in on 1 missed block' }));
     expect(await screen.findByRole('dialog', { name: '1 missed block' })).toBeVisible();
@@ -1041,7 +1057,7 @@ describe('Since you planned, on desktop Week', () => {
         await w.create('block_outcome', { result: 'done', answered_at: at('09:00') }, outcomeId('b3'));
       },
     });
-    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    const used = await screen.findByRole('region', { name: 'Calendar' });
     expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 new in the Inbox')).toBeVisible();
     expect(within(used).queryByRole('button', { name: /^Check in/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
@@ -1108,7 +1124,7 @@ describe('placing planning from Choose another time, on desktop', () => {
     await handle();
     expect(screen.getByRole('button', { name: 'Previous week' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
+    expect(await screen.findByText('Nov 9 to 15')).toBeVisible();
     // It keeps its day of the week and its time.
     expect(await handle()).toHaveAccessibleName(/^Plan the week of Nov 9, Fri Nov 13, 6pm to 6:45pm, /);
     expect(screen.getByRole('button', { name: 'Next week' })).toHaveAttribute('aria-disabled', 'true');
@@ -1151,8 +1167,8 @@ describe('placing planning from Choose another time, on desktop', () => {
     await handle('Plan Oct 26 to Nov 7 and the week of Nov 9');
     expect(screen.getByRole('button', { name: 'Next week' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.keyboard('{ArrowRight}{ArrowRight}');
-    expect(await screen.findByText('Too late: plan it by Sat Nov 7.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Place here' })).toBeDisabled();
+    expect(await screen.findByText('Too late: plan it by Sat Nov 7.', { selector: '[role=status]' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Place here' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.keyboard('{ArrowLeft}');
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText(/^Planning scheduled for Sat /)).toBeVisible();

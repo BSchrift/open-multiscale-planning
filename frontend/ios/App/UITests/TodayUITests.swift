@@ -8,7 +8,7 @@ final class TodayUITests: ShellTestCase {
         let app = launchApp(seed: "Seed to schedule")
         // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time.
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
-        let waiting = app.webElement(startingWith: "This week: 1 to schedule")
+        let waiting = app.webElement(startingWith: "1 today")
         exists(waiting)
         // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
         scrollTodayToTop(app)
@@ -19,7 +19,7 @@ final class TodayUITests: ShellTestCase {
         let dayFrame = day.frame
         // Its own label, since the block it becomes is a button too once it's under way.
         let card = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "This week: 1 to schedule", until: card)
+        app.tapWeb(anyStartingWith: "1 today", until: card)
 
         // Held past the lift, the sheet steps aside, and it's let go on the day once the drag has caught up. Wherever
         // it's let go, it lands no earlier than now.
@@ -229,7 +229,7 @@ final class TodayUITests: ShellTestCase {
         // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
         // page. The card's name says why: its line is part of the name, not text of its own.
         scrollTodayToTop(app)
-        app.tapWeb(anyStartingWith: "This week: 1 to schedule")
+        app.tapWeb(anyStartingWith: "1 today")
         exists(app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
     }
 

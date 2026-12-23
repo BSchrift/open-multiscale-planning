@@ -62,9 +62,7 @@
     "screens/task/index.tsx": 1,
     "screens/today/ShiftPanel.tsx": 1,
     "screens/week/Desktop.tsx": 1,
-    "screens/week/Phone.tsx": 1,
-    "screens/week/lane.tsx": 1,
-    "screens/week/reset.tsx": 1
+    "screens/week/lane.tsx": 1
   },
   "confirm": {
     "components/blocks/BlockPrompts.tsx": 1,
@@ -95,12 +93,10 @@
     "screens/settings/index.tsx": 1,
     "screens/setup/index.tsx": 4,
     "screens/today/Phone.tsx": 1,
-    "screens/today/index.tsx": 1,
-    "screens/week/Desktop.tsx": 1
+    "screens/today/index.tsx": 1
   },
   "kind": {
     "components/editors/editors.css": 2,
-    "components/week/week.css": 1,
     "screens/analytics/analytics.css": 7,
     "screens/goals/goals.css": 1,
     "screens/plan/plan.css": 15,
@@ -112,7 +108,7 @@
     "screens/week/week.css": 8,
     "styles/base.css": 15,
     "styles/desktop.css": 16,
-    "styles/phone.css": 22
+    "styles/phone.css": 20
   },
   "label": {
     "components/EstimateSlider.tsx": 1,
@@ -218,7 +214,6 @@
     "screens/today/PlanToday.tsx": 1,
     "screens/today/ToSchedule.tsx": 1,
     "screens/week/Phone.tsx": 1,
-    "screens/week/reset.tsx": 1,
     "screens/week/shift.tsx": 1
   },
   "tint": {

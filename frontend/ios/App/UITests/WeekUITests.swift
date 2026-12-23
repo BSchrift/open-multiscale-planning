@@ -17,9 +17,8 @@ final class WeekUITests: ShellTestCase {
         scrollIntoReach(previous, in: app)
         exists(app.webText(styled: "This week"))
         exists(app.webText(styled: weekLabel(monday)))
-        app.tap(previous, until: app.webText(styled: "Past week"))
+        app.tap(previous, until: app.webText(styled: "Last week"))
         exists(app.webText(styled: weekLabel(shifted(monday, days: -7))))
-        exists(app.labeled("Past weeks can be viewed but not changed."))
         // The Today button beside the day's title comes back to this week.
         let back = todayButton(app)
         scrollIntoReach(back, in: app)
@@ -71,10 +70,10 @@ final class WeekUITests: ShellTestCase {
     func testPickedWorkWaitingOnTodayGoesAtASuggestedTimeThenTheDrawerAddsATaskWithUndoAndTheMenuChangesThePlan() {
         let app = launchApp(seed: "Seed week", toastsStay: true)
         // The week's picked work with no time waits in the sheet behind the count at the foot of the week's strip, which
-        // goes up with the week as Today opens scrolled down its day. The count says first which week it counts. It opens
+        // goes up with the week as Today opens scrolled down its day. It opens
         // a sheet, so iOS can type it as a pop-up button: matched by its label alone.
         let waiting = app.page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'This week: ' AND label CONTAINS ' to schedule'")).firstMatch
+            .matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ (today|this week).*")).firstMatch
         exists(waiting)
         scrollIntoReach(waiting, in: app)
         // The card's own label, since the block it becomes is a button too.
@@ -118,7 +117,7 @@ final class WeekUITests: ShellTestCase {
 private let offerPattern = "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}(:[0-9]{2})?(am|pm)"
 
 /**
- * A day of the strip over Today's day, as "Tue Nov 24, T 24, 11h free", which goes on with its figures and hints. A day just
+ * A day of the strip over Today's day, as "Tuesday Nov 24, 11 hours free", which goes on with its figures and hints. A day just
  * chosen keeps its time of day, which can scroll the page and fold the strip into its slim bar, so the bar opens the days
  * again when they're folded away.
  */
@@ -132,7 +131,7 @@ private func stripDay(_ date: Date, in app: XCUIApplication, file: StaticString 
     exists(days, file: file, line: line)
     // Pressed or not, which iOS can give as a toggle or a switch.
     let pressable = [XCUIElement.ElementType.button, .toggle, .switch].map(\.rawValue)
-    return app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", written(date, "EEE MMM d") + ", ", pressable)).firstMatch
+    return app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", written(date, "EEEE MMM d"), pressable)).firstMatch
 }
 
 /**
@@ -192,5 +191,9 @@ private func written(_ date: Date, _ format: String) -> String {
     return formatter.string(from: date)
 }
 
-/// The week's dates beside its title over the strip: "Nov 16 to Nov 22".
-private func weekLabel(_ monday: Date) -> String { "\(written(monday, "MMM d")) to \(written(shifted(monday, days: 6), "MMM d"))" }
+/// The week's dates beside its title over the strip: "Nov 16 to 22", or "Nov 30 to Dec 6" across months.
+private func weekLabel(_ monday: Date) -> String {
+    let sunday = shifted(monday, days: 6)
+    let sameMonth = written(monday, "MMM") == written(sunday, "MMM")
+    return "\(written(monday, "MMM d")) to \(written(sunday, sameMonth ? "d" : "MMM d"))"
+}

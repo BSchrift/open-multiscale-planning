@@ -332,7 +332,8 @@ export function WeekGrid(props: WeekGridProps) {
           }
           return (
             <div key={date}>
-              {count !== undefined ? (
+              {/* What was finished that day, which opens Done; nothing at 0, and free time instead on today. */}
+              {count ? (
                 <button
                   type="button"
                   className={`colhead dnhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}

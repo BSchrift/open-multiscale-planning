@@ -98,7 +98,9 @@ test('the back button above Analytics, opened from Week, or on phone from Today,
   if (phone) await phoneView(page, "See this week's analytics");
   else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
-    await page.getByRole('button', { name: "See this week's analytics" }).click();
+    // In Week's More, after its two buttons.
+    await pane(page, 'Week').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menu', { name: 'More actions' }).getByRole('menuitem', { name: "See this week's analytics" }).click();
   }
   const back = page.getByRole('button', { name: phone ? 'Back to Today' : 'Back to Week' });
   const title = pane(page, 'Analytics').getByRole('heading', { name: 'Analytics', level: 1 });

@@ -141,3 +141,22 @@
 /* A day kept free on Today: its date and chip above the timeline, and a plain wash behind its hours. */
 [data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 [data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }
+
+/* week-01 B: Week is a calendar page. The pane holds still while the calendar scrolls under its compact head, the day
+   headings sticking to its top; the grid itself scrolls sideways in the same region, so nothing inside it scrolls on
+   its own. */
+[data-layout='desktop'] .pane:has(> .week > .calpage) { overflow: hidden; padding-bottom: var(--space-4); }
+[data-layout='desktop'] .week:has(> .calpage) { height: 100%; }
+/* The head keeps one height with or without actions, so the arrows stay put from week to week, and one section gap under it. */
+[data-layout='desktop'] .week .pageheadrow { min-height: var(--tap); }
+[data-layout='desktop'] .week .calgrid { display: flex; flex-direction: column; gap: var(--space-4); padding-top: calc(var(--gap-section) - var(--space-2)); }
+[data-layout='desktop'] .week .calgrid:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-layout='desktop'] .week .calgrid .gridbox { overflow: visible; }
+[data-layout='desktop'] .week .calgrid .colhead { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--card); }
+/* week-02 B on phone: the placing bar sits where the tray did, clear of the tab bar, at the screen's width, and the +
+   steps aside while it's up. */
+[data-layout='phone'] .week .placingbar { position: fixed; inset: auto var(--space-4) calc(60px + max(8px, env(safe-area-inset-bottom)) + var(--space-4)); z-index: calc(var(--z-nav) + 1); margin: 0; }
+[data-layout='phone']:has(.week .placingbar) .fab { display: none; }
+[data-layout='phone'] .week .placingbar .placingtext { flex-basis: 100%; }
+[data-layout='phone'] .week .placingbar .placingbtns { flex: 1 1 100%; }
+[data-layout='phone'] .week .placingbar .placingbtns > * { flex: 1 1 0; }

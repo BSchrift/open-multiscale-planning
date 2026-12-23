@@ -49,13 +49,12 @@ final class RemindersUITests: ShellTestCase {
 
         // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
         // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip. The
-        // count is 2, as what's left of Shape the dough after its Partly waits there too, as a card of its own. Its name
-        // says first which week it counts, as the strip above it shows.
+        // count is 2, as what's left of Shape the dough after its Partly waits there too, as a card of its own.
         back(after: answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app), in: app)
         gone(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."))
         scrollTodayToTop(app)
         let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "This week: 2 to schedule", until: waiting)
+        app.tapWeb(anyStartingWith: "2 today", until: waiting)
     }
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {

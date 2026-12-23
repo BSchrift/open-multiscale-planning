@@ -30,27 +30,12 @@
   font-weight: var(--fw-strong);
 }
 
-/* A day with work waiting for it in To schedule, such as a set day's practice session. */
-[data-layout] .wday {
-  position: relative;
-}
-
-[data-layout] .wwait {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-circle);
-  background: var(--practice);
-}
-
-/* How many tasks are on a day's list with no time, under its date. */
+/* How many tasks are on a day's list with no time, under its date. The icon's own margin keeps its figure closer to it
+   than to a clock beside them. */
 [data-layout] .wtasks {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
   color: var(--ink-2);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
@@ -107,7 +92,7 @@
   top: 0;
   z-index: var(--z-sticky);
   flex: none;
-  height: 100px;
+  height: var(--strip-row);
   margin-inline: calc(-1 * var(--space-4));
   pointer-events: none;
 }
@@ -138,7 +123,7 @@
 [data-layout='phone'] .sfbg {
   left: 0;
   right: 0;
-  height: 100px;
+  height: var(--strip-row);
   background: var(--ground);
   will-change: transform;
 }
@@ -146,7 +131,7 @@
 [data-layout='phone'] .sfcard {
   left: var(--space-4);
   right: var(--space-4);
-  height: 100px;
+  height: var(--strip-row);
   border-left: 1px solid var(--hairline);
   border-right: 1px solid var(--hairline);
   background: var(--card);
@@ -208,16 +193,43 @@
   }
 }
 
-/* Shorter than Week's days, so the day row fits its 100pt: each day's shape takes what's left of its button. */
+/* Shorter than Week's days, so the day row fits: each day's shape takes what's left of its button. */
 [data-layout='phone'] .sfdays .wday {
-  height: 96px;
+  height: calc(var(--strip-row) - var(--space-1));
   line-height: var(--lh-caption);
 }
 
+[data-layout='phone'] .wstrip {
+  gap: 1px;
+}
+
 /* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
-[data-layout='phone'] .sfdays .wfree {
+[data-layout='phone'] .wstrip :is(.barcollabel, .barcolsecond) {
+  flex: none;
+  overflow: visible;
   white-space: normal;
-  text-align: center;
+}
+
+[data-layout='phone'] .wday[aria-pressed='true']:not(.tight) .barcollabel {
+  font-weight: var(--fw-regular);
+}
+
+/* Today's disc is no wider than fits beside the day's letter on a 375pt phone, where a wider one wrapped under it. */
+[data-layout='phone'] .wstrip .todayfigure {
+  min-width: 1.5em;
+  margin-block: -0.25em;
+  padding-inline: 0.2em;
+  line-height: 1.5;
+}
+
+/* The gaps give way to the day's shape. */
+:root[data-text='large'] [data-layout='phone'] .sfdays .wday {
+  gap: 0;
+}
+
+[data-layout='phone'] .wday.sched {
+  height: auto;
+  min-height: 132px;
 }
 
 [data-layout='phone'] .sfdays .wshape {
@@ -312,6 +324,7 @@
 }
 
 [data-layout='phone'] .sffoot {
+  position: relative;
   margin-bottom: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--hairline);
@@ -319,6 +332,15 @@
   border-radius: 0 0 var(--radius-card) var(--radius-card);
   background: var(--card);
   box-shadow: var(--shadow-1);
+}
+
+/* The strip's card is drawn in pieces, so its foot covers the highlight --shadow-1 draws along a card's top in dark. */
+[data-layout='phone'] .sffoot::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--card);
 }
 
 [data-layout='phone'] .sffootrow {
@@ -333,20 +355,40 @@
   line-height: var(--lh-meta);
 }
 
-/* The week's figures, after the week-fit ring. */
-[data-layout='phone'] .sfsum .fitring {
-  margin-right: var(--space-2);
-  vertical-align: text-bottom;
+[data-layout='phone'] .sffootrow:empty {
+  display: none;
 }
 
-[data-layout='phone'] .sfwait {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+/* What waits, a ListRow the footer's whole width. */
+[data-layout='phone'] .sffootrow .sfwait {
+  flex: 1 1 100%;
   min-height: var(--tap);
-  color: var(--accent);
+  padding: 0;
+}
+
+/* The chevron stays at the row's end at large text, as the words stop growing. */
+:root[data-text='large'] [data-layout='phone'] .lrow.sfwait {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-text='large'] [data-layout='phone'] .lrow.sfwait > .lrowtrail {
+  grid-column: 2;
+  justify-self: end;
+}
+
+[data-layout='phone'] .sfwait .lrowtitle {
   font-weight: var(--fw-strong);
-  text-decoration: none;
+  text-wrap: balance;
+}
+
+/* At the accessibility sizes the strip's head and foot take its days' capped Caption, so the strip stays one bar. */
+:root[data-text='large'] [data-layout='phone'] :is(.sfweek, .sffoot) {
+  --fs-meta: var(--fs-caption);
+  --lh-meta: var(--lh-caption);
+  --fs-label: var(--fs-caption);
+  --lh-label: var(--lh-caption);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -414,4 +456,22 @@
 [data-layout] .weeknearly {
   color: var(--warn);
   font-weight: var(--fw-strong);
+}
+
+/* The week's figures with their Meter on one line (WeekSum.tsx). */
+[data-layout] .weeksum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout] .weeksum .meter {
+  flex: none;
+  width: 5em;
+}
+
+[data-layout='desktop'] .pageheadsum .meter {
+  --meter-on: var(--ground);
 }

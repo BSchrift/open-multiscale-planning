@@ -22,26 +22,34 @@ export interface PageAction {
   run(): void;
   /** Delete or Drop: last, after a separator, in danger ink. */
   danger?: boolean;
+  /** One that opens a panel beside the page, such as Week's Shift days: whether it's open, said on its button. */
+  expanded?: boolean;
+  /** Under More, however few buttons show, unless it's all More would hold. */
+  menu?: boolean;
+  /** Last, after a separator, in ink: one that isn't Delete or Drop but undoes a lot, such as Reset. */
+  apart?: boolean;
 }
 
 /** How many actions desktop shows as buttons before the rest go under More. */
 export const SHOWN_ON_DESKTOP = 2;
 
-/** The menu's entries: the actions in order, a danger one last after a separator. */
+/** The menu's entries: the actions in order, a danger one or one set apart last after a separator. */
 export function actionEntries(actions: readonly PageAction[]): MenuEntry[] {
-  const plain = actions.filter((a) => !a.danger);
-  const danger = actions.filter((a) => a.danger);
+  const plain = actions.filter((a) => !a.danger && !a.apart);
+  const last = actions.filter((a) => a.danger || a.apart);
   const icons = actions.every((a) => a.icon);
   const entry = (a: PageAction): MenuEntry => ({ id: a.id, label: a.label, ...(icons && a.icon ? { icon: a.icon } : {}), ...(a.danger ? { tone: 'danger' as const } : {}) });
-  return [...plain.map(entry), ...(plain.length && danger.length ? ['separator' as const] : []), ...danger.map(entry)];
+  return [...plain.map(entry), ...(plain.length && last.length ? ['separator' as const] : []), ...last.map(entry)];
 }
 
 function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [at, setAt] = useState<{ x: number; y: number; end: boolean } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
   if (!props.actions.length) return null;
   return (
     <>
       <Button
+        ref={button}
         variant="icon"
         type="button"
         icon="more"
@@ -50,7 +58,7 @@ function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
         aria-expanded={!!at}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setAt({ x: r.right, y: r.bottom });
+          setAt({ x: r.right, y: r.bottom, end: true });
         }}
       />
       {at && (
@@ -60,6 +68,8 @@ function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
           at={at}
           onChoose={(id) => {
             setAt(null);
+            // Back on More first, so a dialog the action opens gives focus back to it on closing.
+            button.current?.focus();
             props.actions.find((a) => a.id === id)?.run();
           }}
           onClose={() => setAt(null)}
@@ -98,8 +108,11 @@ export function PageHead(props: {
   const { layout } = useApp();
   const actions = props.actions ?? [];
   const phone = layout === 'phone';
-  const shown = phone ? [] : actions.filter((a) => !a.danger).slice(0, SHOWN_ON_DESKTOP);
-  const rest = actions.filter((a) => !shown.includes(a));
+  const first = phone ? [] : actions.filter((a) => !a.danger && !a.menu && !a.apart).slice(0, SHOWN_ON_DESKTOP);
+  const held = actions.filter((a) => !first.includes(a));
+  // On desktop, a menu that would hold one item is that item's button.
+  const lone = !phone && held.length === 1 && !held[0]!.danger;
+  const [shown, rest] = lone ? [[...first, held[0]!], []] : [first, held];
   useWindowTitle(props.windowTitle ?? (typeof props.title === 'string' ? props.title : undefined));
   const large = useLargeText();
   const row = useRef<HTMLDivElement>(null);
@@ -125,7 +138,7 @@ export function PageHead(props: {
               </Button>
             )}
             {shown.map((a) => (
-              <Button key={a.id} type="button" icon={shown.every((s) => s.icon) ? a.icon : undefined} onClick={a.run}>
+              <Button key={a.id} type="button" icon={shown.every((s) => s.icon) ? a.icon : undefined} aria-expanded={a.expanded} onClick={a.run}>
                 {a.label}
               </Button>
             ))}

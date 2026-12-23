@@ -329,8 +329,8 @@ describe('the missed blocks sheet', () => {
     cleanup();
     // The next day, they're from an earlier day; the practice, a day's own, has passed.
     await renderScreen('today', { now: localToInstant('2026-11-03', 14 * 60, ZONE), zone: ZONE, layout: 'phone', seed: morning });
-    await userEvent.click(await screen.findByRole('button', { name: '4 missed blocks to check in on' }));
-    // On today the count opens Plan today, which starts with them.
+    // With work to schedule too, the footer's row opens Plan today, which starts with them.
+    await userEvent.click(await screen.findByRole('button', { name: / this week · 4 to answer$/ }));
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Review' }));
     const dialog = await sheet(4);
     expect(dialog).toHaveAttribute('data-layer');

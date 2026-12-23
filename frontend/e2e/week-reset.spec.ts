@@ -47,22 +47,21 @@ const deleted = async (page: Page, type: string, id: string) => !!(await readRec
 test("Reset this week's plan asks first, takes out what's to come, and Undo puts it all back", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page, phone);
-  const dialog = page.getByRole('dialog', { name: "Reset this week's plan?" });
+  // Asked in place (ConfirmQuestion), in one line.
+  const dialog = page.getByRole('alertdialog', { name: "Reset this week's plan?" });
   // On desktop it's in Week's header ⋯, and on phone in Today's menu: focus comes back to the button that opened it.
   const week = pane(page, 'Week');
-  const opener = phone ? page.getByRole('button', { name: 'View and week' }) : week.getByRole('button', { name: 'More' });
+  const opener = phone ? page.getByRole('button', { name: 'View and week' }) : week.getByRole('button', { name: 'More actions' });
   const reset = async () => {
-    if (phone) return phoneView(page, "Reset this week's plan");
+    if (phone) return phoneView(page, "Reset this week's plan…");
     await opener.click();
-    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: "Reset this week's plan" }).click();
+    await page.getByRole('menu', { name: 'More actions' }).getByRole('menuitem', { name: "Reset this week's plan…" }).click();
   };
   await reset();
 
-  await expect(dialog).toContainText('2 tasks picked for this week.');
-  await expect(dialog).toContainText('2 blocks still to come, 1 of them a practice session.');
-  await expect(dialog).toContainText('1 block already started, answered or gone by.');
+  await expect(dialog).toHaveAccessibleDescription('Takes out 2 picked tasks and 2 blocks to come.');
   if (phone) {
-    await expectTapTarget(dialog.getByRole('button', { name: 'Reset plan' }));
+    await expectTapTarget(dialog.getByRole('button', { name: 'Yes, reset' }));
     await expectTapTarget(dialog.getByRole('button', { name: 'Cancel' }));
   }
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -71,13 +70,12 @@ test("Reset this week's plan asks first, takes out what's to come, and Undo puts
   expect(await deleted(page, 'time_block', 'b1')).toBe(false);
 
   await reset();
-  await dialog.getByRole('button', { name: 'Reset plan' }).click();
+  await dialog.getByRole('button', { name: 'Yes, reset' }).click();
   await expect(page.getByText("Reset this week's plan: 2 tasks and 2 blocks removed.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   // The week asks to be planned again: the card to plan, on desktop Week and on phone Today.
   const asks = (phone ? pane(page, 'Today') : week).getByRole('region', { name: 'Plan Nov 2 to 8' });
   await expect(asks).toBeVisible();
-  if (!phone) await expect(opener).toBeHidden();
   expect(await deleted(page, 'week_pick', 'pick:2026-11-02:t1')).toBe(true);
   expect(await deleted(page, 'time_block', 'b1')).toBe(true);
   expect(await deleted(page, 'time_block', 'b2')).toBe(true);

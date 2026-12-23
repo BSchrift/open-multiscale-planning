@@ -386,8 +386,8 @@ p {
   }
 }
 
-/* Add day, Add end date, Add time, Add end time and Add to milestone: quiet, each on a line of its own under what it adds to, flush with
-   the labels. The line keeps the button its own width, rather than the column's. */
+/* Add day, Add end date, Add time, Add end time and Add to milestone: quiet, each on a line of its own under what it
+   adds to, flush with the labels. The line keeps the button its own width, rather than the column's. */
 .whenadd {
   display: flex;
 }

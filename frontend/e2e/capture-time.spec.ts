@@ -575,6 +575,43 @@ test('phone at every text size: Day, Starts at and Ends at show their whole date
   await shoot(page, info, 'every-size-largest');
 });
 
+for (const size of ['usual', 'largest'] as const) {
+  test(`a task with a day, a time and a milestone, at the ${size} text: each fits with its × at the same edge, and Save keeps all three`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(size === 'largest' && !phone, "the phone's text sizes");
+    await open(page, phone);
+    if (size === 'largest') await textSize(page, 53);
+    await capture(page, phone);
+    const s = sheet(page);
+    await name(page).fill('Measure the wall');
+    await dayAndTime(page, '2026-12-02', '09:00');
+    await s.getByRole('button', { name: 'Add details' }).click();
+    await s.getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+    // With a day and time given, it still starts with no milestone.
+    const add = s.getByRole('button', { name: 'Add to milestone' });
+    const choice = s.getByRole('combobox', { name: 'Milestone' });
+    await expect(add).toBeVisible();
+    await expect(choice).toHaveCount(0);
+    await shoot(page, info, `milestone-none-${size}`);
+    await add.click();
+    await expect(choice).toBeFocused();
+    await choice.selectOption('Order the cabinets');
+    await shoot(page, info, `milestone-${size}`);
+
+    const box = async (l: Locator) => (await l.boundingBox())!;
+    const off = await box(s.getByRole('button', { name: 'Remove from milestone' }));
+    const clearTime = await box(s.getByRole('button', { name: 'Clear time' }));
+    expect(Math.abs(off.x + off.width - (clearTime.x + clearTime.width)), 'the two × end at one edge').toBeLessThanOrEqual(1);
+    const field = await box(choice);
+    if (size === 'usual') expect(Math.abs(off.y - field.y), '× beside the choice').toBeLessThanOrEqual(1);
+    else expect(off.y, '× under the choice').toBeGreaterThanOrEqual(field.y + field.height);
+    expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth), 'no sideways scroll').toBeLessThanOrEqual(1);
+
+    await s.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.toast')).toContainText('Saved to Kitchen renovation, Order the cabinets, Tomorrow, 9am to 9:30am');
+  });
+}
+
 test('desktop with a long project and milestone in Send to and the row open: Cancel and Save stay on one line', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', "the desktop's foot");
   await open(page, false);

@@ -296,6 +296,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [editing, setEditing] = useState<Editing>(null);
   // What's typed in the card's open title, date or description and not yet saved, which goes with its item as it moves on.
   const pending = useRef<(() => Promise<boolean>) | null>(null);
+  // Whether the last press on the desktop card was Enter, rather than another key or the pointer.
+  const entered = useRef(false);
   const focusTitle = () => titleRef.current?.focus();
   const focusPicker = () => pickRef.current?.focus();
   const dests = data.groups.flatMap((g) => g.dests);
@@ -329,12 +331,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     refocus.current = form?.opener ?? null;
     setForm(null);
   };
-  // A field on the card closes with focus back on the title, where the keys work again.
-  const closeEditing = () => {
+  // A field on the card closes with focus back on the title, where the keys work again. Saved with Enter, focus goes to
+  // the place field instead, as on a new card, so the next Enter adds the item rather than editing the field again:
+  // not while the delete question is open, whose Enter deletes, or a chooser is in the place field's stead.
+  const closeEditing = (saved = false) => {
     // Unless focus has moved on from the field meanwhile, as it can while a change saves.
     const active = document.activeElement;
     const movedOn = !!active && !!ref.current?.contains(active) && !active.closest('.pxtitleform, .pxdateform, .pxnotes, .tagfieldsec');
-    if (!movedOn) refocus.current = editing === 'date' ? 'date' : 'title';
+    const onward = saved && entered.current && !delAsk && pickRef.current;
+    if (!movedOn) refocus.current = onward ? 'pick' : editing === 'date' ? 'date' : 'title';
     setEditing(null);
   };
   const ref = useDialogFocus<HTMLDivElement>(() => {
@@ -851,7 +856,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       setMore(false);
       fn();
     };
-    if (delAsk && !command && ((k === 'd' && (keysOn || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON'))) return run(remove);
+    // Typed in a field, D and Enter are the field's, so saving a name never deletes the item.
+    if (delAsk && !command && ((k === 'd' && ((keysOn && !isField(target)) || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON' && !isField(target)))) return run(remove);
     // In Add to, Cmd or Ctrl and Z steps back only while nothing is typed, else it's the field's own undo.
     if (delAsk || (isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
     if (command) return k === 'z' && !event.shiftKey && !event.altKey ? run(undo) : undefined;
@@ -882,8 +888,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Enter adds the item, as the filled button does, from Time or the card itself, or opens the place list while no place
   // is shown. Caught on its way down, before Time's own Enter. A field keeps its Enter: in the title, date or
   // description, Enter or Cmd Enter saves only that field, since someone editing a name means to keep it, not file the
-  // item. A button keeps Enter too, as does the place field, whose own Enter adds.
+  // item; the next Enter does that. A button keeps Enter too, as does the place field, whose own Enter adds. Held down,
+  // Enter counts once, so it never saves a field and then adds the item, but for new lines in a description.
   const onEnter = (event: ReactKeyboardEvent) => {
+    entered.current = event.key === 'Enter';
+    if (entered.current && event.repeat && (event.target as HTMLElement).tagName !== 'TEXTAREA') {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
     if (form || phone || delAsk || choosing || latering || allKeys || !item) return;
     const target = event.target as HTMLElement;
@@ -1059,7 +1072,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         task={current}
         phone={phone}
         editing={editing}
-        setEditing={(next) => (next ? setEditing(next) : closeEditing())}
+        setEditing={(next, saved) => (next ? setEditing(next) : closeEditing(saved))}
         titleRef={titleRef}
         dateRef={dateRef}
         detailsRef={detailsRef}
@@ -1267,6 +1280,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}
         onKeyDownCapture={onEnter}
+        onPointerDownCapture={() => void (entered.current = false)}
         onKeyDown={onKeyDown}
         onFocus={(event) => setInField(isField(event.target))}
       >

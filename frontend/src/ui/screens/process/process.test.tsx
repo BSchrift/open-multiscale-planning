@@ -1770,7 +1770,7 @@ describe('Editing the item on the card', () => {
   /** The title, a button in the heading that edits it. */
   const pen = () => within(title()).getByRole('button');
 
-  it('edits the title in place from its pencil or Option E, with Save and Cancel, and focus back on the title', async () => {
+  it('edits the title in place from its pencil or Option E, with Save and Cancel, and focus back on the title unless Enter saved it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(pen()).toHaveAccessibleName('Call the bank');
@@ -1799,7 +1799,7 @@ describe('Editing the item on the card', () => {
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), 'Call the bank about the loan{Enter}');
     await waitFor(async () => expect((await task(t.db, 'i1'))?.title).toBe('Call the bank about the loan'));
     await waitFor(() => expect(title()).toHaveTextContent('Call the bank about the loan'));
-    expect(pen()).toHaveFocus();
+    expect(picker()).toHaveFocus();
     // The toast names it as it is now.
     await addTo('One offs');
     expect(toast()).toHaveTextContent('Added Call the bank about the loan to One offs.');
@@ -2114,11 +2114,11 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
 
-    // The new name is kept and focus goes back to the title; nothing is added.
+    // The new name is kept and focus goes where a new card has it; nothing is added.
     await userEvent.click(pen());
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' now{Enter}');
     await waitFor(() => expect(title()).toHaveTextContent(/^Call the bank now$/));
-    await waitFor(() => expect(pen()).toHaveFocus());
+    await waitFor(() => expect(picker()).toHaveFocus());
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
     expect(within(card()).queryByRole('textbox', { name: 'Title' })).toBeNull();
 
@@ -2142,6 +2142,161 @@ describe('Editing the item on the card', () => {
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', title: 'Call the bank now', notes: 'Second class\nA book of ten' });
+  });
+
+  const field = (name: string) => within(card()).queryByRole('textbox', { name });
+
+  it.each([
+    ['from the Inbox', {}],
+    ['planning a stretch', { stretchStart: '2027-01-01', stretchEnd: '2027-03-31' }],
+  ])('adds the item with a second Enter once Enter has saved its title, %s', async (_, params) => {
+    const t = await open({ params });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' about the loan{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(field('Title')).toBeNull();
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank about the loan' });
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', title: 'Call the bank about the loan' });
+    expect(toast()).toHaveTextContent('Added Call the bank about the loan to One offs.');
+
+    // A name left as it was counts as saved. The place carries, so the next Enter adds this one too.
+    await userEvent.click(pen());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', title: 'Fix the gate' });
+  });
+
+  it('opens the place list with a second Enter while no place is shown, as on a new card', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(picker()).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}');
+    expect(picker()).toHaveAttribute('aria-expanded', 'true');
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('takes a second press to add the item: Enter held down after it saves the title does nothing more', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    for (let i = 0; i < 3; i++) expect(fireEvent.keyDown(picker(), { key: 'Enter', repeat: true })).toBe(false);
+    expect(picker()).toHaveAttribute('aria-expanded', 'false');
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    // Nor does it add the item once it has set a typed time.
+    await userEvent.click(within(card()).getByRole('button', { name: /, edit time$/ }));
+    await userEvent.keyboard('1h{Enter}');
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveFocus();
+    fireEvent.keyDown(within(card()).getByRole('slider', { name: 'Time' }), { key: 'Enter', repeat: true });
+    await waitFor(async () => expect(await task(t.db, 'i2')).toMatchObject({ kind: 'inbox', estimate_min: 60 }));
+    expect(title()).toHaveTextContent('Fix the gate');
+    // Held in a description, it goes on making new lines.
+    await addDetail('Description');
+    expect(fireEvent.keyDown(field('Description')!, { key: 'Enter', repeat: true })).toBe(true);
+  });
+
+  it('adds the item with a second Enter once Enter has saved its date, or Cmd or Ctrl Enter its description', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await addDetail('Description');
+    await userEvent.type(field('Description')!, 'Ask about rates');
+    fireEvent.keyDown(field('Description')!, { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(picker()).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', notes: 'Ask about rates' });
+
+    await addDetail('Date');
+    fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
+    await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    // Cleared with Enter on Clear date, it's the same.
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Update date, Nov 13' }));
+    btn('Clear date').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Update date/ })).toBeNull());
+    expect(picker()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', next_due: null });
+  });
+
+  it('gives focus back to what opened the field after Esc, Cancel or a click on Save', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    const edit = async (typed: string) => {
+      // Opened with Enter, which isn't the press that closes it.
+      pen().focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.type(field('Title')!, typed);
+    };
+    await edit(' now{Escape}');
+    expect(pen()).toHaveFocus();
+    await edit(' now');
+    btn('Cancel').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(pen()).toHaveFocus();
+    expect((await task(t.db, 'i1'))?.title).toBe('Call the bank');
+    pen().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(btn('Save'));
+    await waitFor(() => expect(pen()).toHaveFocus());
+    await edit(' now');
+    await userEvent.click(btn('Save'));
+    await waitFor(() => expect(title()).toHaveTextContent('Call the bank now'));
+    expect(pen()).toHaveFocus();
+    await addDetail('Description');
+    await userEvent.type(field('Description')!, 'Ask about rates');
+    await userEvent.click(btn('Save'));
+    await waitFor(() => expect(pen()).toHaveFocus());
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('keeps focus in the field when Enter fails to save it, so the next Enter tries again', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await userEvent.click(pen());
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(toast()).toBeVisible());
+    expect(field('Title')).toHaveFocus();
+    expect(field('Title')).toHaveValue('Call the bank now');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
+  });
+
+  it('with the delete question or a chooser open, Enter in the title only saves it, with focus back on the title', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await askDelete();
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(pen()).toHaveFocus());
+    await userEvent.click(btn('Cancel'));
+    await userEvent.click(btn('Later'));
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' please{Enter}');
+    await waitFor(() => expect(pen()).toHaveFocus());
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now please' });
+    expect((await task(t.db, 'i1'))?.deleted_at ?? null).toBeNull();
   });
 
   it('takes Enter on the card itself to the place list while no place is shown, and leaves a field its own Enter', async () => {

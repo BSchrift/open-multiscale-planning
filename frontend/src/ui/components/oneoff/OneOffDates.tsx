@@ -31,7 +31,8 @@ export function OneOffDateForm(props: {
   onSave?(): void;
   /** For a caller that can move on with the form still open, as Process's card does: set to save the dates typed, if whole. */
   pending?: { current: (() => Promise<boolean>) | null };
-  onClose(): void;
+  /** saved: it closed because the dates saved. */
+  onClose(saved?: boolean): void;
 }) {
   const { task, onClose } = props;
   const { clock, layout } = useApp();
@@ -63,7 +64,7 @@ export function OneOffDateForm(props: {
   // A save that fails stays open, with the toast saying so, so nothing typed is lost.
   const apply = async (from: LocalDate | null, to: LocalDate | null) => {
     props.onSave?.();
-    if (await commit(from, to)) onClose();
+    if (await commit(from, to)) onClose(true);
   };
   const to = ed.ranged && ed.to ? ed.to : null;
   const invalid = ed.from ? validateSchedule(setOnceDates(ed.from, to).schedule!) : 'Pick a date.';
@@ -119,7 +120,7 @@ export function OneOffDateForm(props: {
             {phone ? 'Clear' : 'Clear date'}
           </Button>
         )}
-        <Button size="compact" type="button" onClick={onClose}>
+        <Button size="compact" type="button" onClick={() => onClose()}>
           Cancel
         </Button>
       </div>

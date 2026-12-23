@@ -90,9 +90,10 @@ export function DayListBand(props: {
       // Less what's on its way out: a ticked row as it fades, with the row after it already showing, and "1 done" or No
       // day yet as it closes.
       const going = [...el.querySelectorAll<HTMLElement>('.dlrow.leaving, .foldbox[data-shut]')].reduce((sum, part) => sum + part.offsetHeight, 0);
-      const height = el.offsetHeight - going;
+      const height = el.offsetHeight - (was ? going : 0);
       over = fold + height > window.innerHeight / 3;
-      const fits = !big && (!over || (was && !third.current && height <= (window.innerHeight - fold) / 2));
+      // Unpinned, it pins again once it fits with nothing left to go, not for the moment a row takes to fade.
+      const fits = !big && (over ? was && !third.current && height <= (window.innerHeight - fold) / 2 : was || !going);
       setPinned(fits);
       pane.style.setProperty('--day-list', `${fits ? el.offsetHeight : 0}px`);
       // What a tap opens is held to the third until it has eased open.

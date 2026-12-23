@@ -277,6 +277,33 @@ test.describe('phone', () => {
         await expectOnTop(list(page).getByRole('button', { name: /^For today/ }));
       });
 
+      test('"1 done" is tapped, and a tick under it doesn\'t pin it again while it\'s past the third', async ({ page }) => {
+        const some = new Set(['t-parcel', 't-books', 't-plants']);
+        await open(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+        await settled(page);
+        await list(page).getByRole('button', { name: '1 done' }).tap();
+        await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        const before = await placed(page);
+        await list(page).getByRole('checkbox', { name: 'Return the library books done' }).tap();
+        await expect(list(page).getByRole('button', { name: '2 done' })).toBeVisible();
+        const after = await placed(page);
+        expect([after.pinned, after.tall]).toEqual([false, before.tall]);
+        same(after.scroll, before.scroll);
+        // Closed again, it fits, and pins.
+        await list(page).getByRole('button', { name: '2 done' }).tap();
+        await expect(list(page)).toHaveClass(/\bpinned\b/);
+      });
+
+      test('"1 more" is tapped, and a tick brings it back within the third', async ({ page }) => {
+        await scrolled(page, ['Buy stamps', 'Call the bank', 'Water the plants']);
+        await list(page).getByRole('button', { name: '1 more' }).tap();
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        await list(page).getByRole('checkbox', { name: 'Buy stamps done' }).tap();
+        await expect(list(page).getByRole('button', { name: '1 done' })).toBeVisible();
+        await expect(list(page)).toHaveClass(/\bpinned\b/);
+      });
+
       test('Today shows again from another tab, where the page was', async ({ page }) => {
         const { scroll, nine } = await past(page);
         const nav = page.getByRole('navigation', { name: 'Main' });

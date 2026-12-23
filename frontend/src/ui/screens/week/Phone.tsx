@@ -10,7 +10,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { ReactNode } from 'react';
 import { addDays, diffDays, formatDate, formatDay, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { fitState, numbersWords } from '../../../core/weekNumbers';
-import { FitBar } from '../../components/week/FitBar';
+import { FitRing } from '../../components/week/FitRing';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -529,7 +529,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
               {/* A week gone by has no time ahead to count. */}
               {stripWeek >= stripModel.current && (
                 <span className="sfsum">
-                  {!gated && <FitBar numbers={stripModel.numbers} state={fitState(stripModel.numbers, false)} apart />}
+                  {!gated && <FitRing share={stripModel.numbers.share} state={fitState(stripModel.numbers, false)} />}
                   <span className="strong">{gated ? 'Not planned yet' : numbersWords(stripModel.numbers).planned}</span>{' '}
                   <span className={stripModel.numbers.free < 0 ? 'weekover' : 'quiet'}>
                     {stripModel.numbers.free < 0 && <Icon name="warning" size={16} className="fwarn" />}

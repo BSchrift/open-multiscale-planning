@@ -179,7 +179,7 @@
 @media (prefers-reduced-motion:reduce){
   :where([data-layout='phone']) .trow{transition:none}
 }
-:where([data-layout='phone']) .wday.sched{height:132px}
+:where([data-layout='phone']) .wday.sched{height:auto;min-height:150px}
 :where([data-layout='phone']) .wday.sched .wfree{font-size:var(--fs-caption)}
 :where([data-layout='phone']) .wsug{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
 :where([data-layout='phone']) .wday.nofit .wsug{color:var(--ink-3);font-weight:var(--fw-regular)}
@@ -221,7 +221,7 @@
 :where([data-layout='phone']) .pltrack{position:relative;height:28px;border-radius:var(--radius-block);background:var(--wash)}
 :where([data-layout='phone']) .pltrack .pspan{top:11px}
 :where([data-layout='phone']) .pltrack .gdia{top:9px}
-:where([data-layout='phone']) .pldate{flex:none;padding:0 0 0 var(--space-2)}
+:where([data-layout='phone']) .pldate{flex:none;padding:0 var(--space-3)}
 :where([data-layout='phone']) .plitem{display:flex;align-items:center;border-top:1px solid var(--hairline)}
 :where([data-layout='phone']) .plitem.off .plname{color:var(--ink-3)}
 :where([data-layout='phone']) .plname{display:flex;align-items:center;flex:1;min-width:0;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-meta);text-align:left}

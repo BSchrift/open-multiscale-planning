@@ -55,6 +55,8 @@
 [data-layout='phone'] .flowpane.big .planframe .framedates .wkdates{white-space:normal}
 :where([data-layout='phone']) .flowpane.big .planframe .framepanel{flex:1 0 auto}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar{position:sticky;bottom:0;z-index:calc(var(--z-raised) + 6)}
+/* Less room beside the words, so the pinned buttons take fewer lines and the step keeps half the screen. */
+[data-layout='phone'] .flowpane.big .planframe .framebar .btn{padding-inline:var(--space-2)}
 :where([data-layout='phone']) .flowpane.big .planframe .frameheld{margin:var(--space-4)}
 
 /* Does it fit's one line (FitLine.tsx): how it stands and its figures, then the bar for the eye. */

@@ -2,7 +2,7 @@
 // cards over the page; a single row opens them on that item. The tag filter's slot shows only the items with the chosen
 // tags, and Process then walks only those. On desktop the title, Tags and Select share one row, with Process under it; on
 // phone Tags and Select share the row under the title, and Process is the bar over the tab bar, where the floating +
-// steps aside for it, so the row ends with Capture. An empty Inbox shows only its title and Inbox clear.
+// steps aside for it, so the title's row ends with Capture. An empty Inbox shows only its title and Inbox clear.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -84,12 +84,15 @@ export default function Screen(props: ScreenProps) {
   }
 
   if (phone) {
-    // While Process's bar shows, the + steps aside for it, so the row under the title ends with Capture.
+    // While Process's bar shows, the + steps aside for it, so the title's row ends with Capture.
     const capture = n > 0 && <Button icon="plus" label="Capture a task" type="button" onClick={() => nav.openOverlay('capture')} />;
     return (
       <div className="stack inboxdocked" style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
-        {title}
-        <InboxList rows={shown} phone onOpen={process} colourOf={tagColour} filter={filter} lead={(selecting) => !selecting && slot} trail={capture} />
+        <div className="inboxhead">
+          {title}
+          {capture}
+        </div>
+        <InboxList rows={shown} phone onOpen={process} colourOf={tagColour} filter={filter} lead={(selecting) => !selecting && slot} />
         {nothing}
         {n > 0 && (
           <Button ref={start} variant="primary" className="tray go" type="button" label={startName} onClick={() => process()}>

@@ -6,8 +6,8 @@
   padding-bottom: calc(var(--tray, var(--tap)) + var(--space-4) + var(--space-1));
 }
 
-/* Process's bar takes the page's width, and the + steps aside for it; Capture is then the last button of the row under
-   the title. The ground fills its margins down to the tab bar, which it sits behind, as two solid shadows, so no row
+/* Process's bar takes the page's width, and the + steps aside for it; Capture is then at the end of the title's
+   row. The ground fills its margins down to the tab bar, which it sits behind, as two solid shadows, so no row
    shows around it. */
 [data-layout='phone'] .inboxdocked > .tray.go {
   right: var(--space-4);
@@ -23,8 +23,21 @@
   display: none;
 }
 
-/* While selecting, the list's own actions are the ones to use, so Process steps aside. */
-[data-layout='phone'] .inboxdocked:has(.inboxsel) > .tray {
+/* The title's row keeps the title's own height, with or without Capture. */
+.inboxhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.inboxhead > .btn {
+  margin-block: calc(-1 * var(--space-2));
+}
+
+/* While selecting, the list's own actions are the ones to use, so Process and Capture step aside. */
+[data-layout='phone'] .inboxdocked:has(.inboxsel) > .tray,
+[data-layout='phone'] .inboxdocked:has(.inboxsel) > .inboxhead > .btn {
   display: none;
 }
 

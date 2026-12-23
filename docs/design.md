@@ -384,6 +384,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`KindMark`** and **`CalendarKey`**: a kind's edge as a small mark beside its name, and the key that lists every
   kind's edge and, with `strip`, the day strip's free, planned, busy, unavailable, this task and suggested. **`TimelineKey`**
   is a project timeline's, for its diamonds: in plan, done, overdue and a one off's.
+- **`Checkbox`**: a tick that chooses something, such as a row in Select or an option in a form, never work done, which is the
+  check circle's. A box in `--line` on `--radius-block`, as tall as its label's text and at least 20px, filled with the accent
+  under a tick, its label or its row the target: `<Checkbox checked={on} onChange={...} />`. The system's own square shows only
+  with forced colours.
 - **`ActionBar`**: a row of actions, quiet, then outlined, then the primary last; one to a line with the primary first in the
   large-text layout and wherever they don't fit. The DOM's order is the one drawn. Every button in it is `--tap` tall.
 - **`Pill`**: a state after a name, its tone and mark from `STATES` (States). `reason` says why something is shown (Overdue,

@@ -32,6 +32,7 @@ import { OneOffDateForm } from '../../components/oneoff';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { ActionBar } from '../../components/ds/ActionBar';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
@@ -327,14 +328,19 @@ export function Item(props: {
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
         {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
             press and move the button out from under the tap. */}
-        <div className="row" onPointerDown={(event) => event.preventDefault()}>
-          <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
-            Save
-            {plainCap(saveNotesKey())}
-          </Button>
-          <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={() => setEditing(null)}>
-            Cancel
-          </Button>
+        <div onPointerDown={(event) => event.preventDefault()}>
+          <ActionBar
+            primary={
+              <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
+                Save
+                {plainCap(saveNotesKey())}
+              </Button>
+            }
+          >
+            <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+          </ActionBar>
         </div>
       </div>
     ) : (
@@ -342,7 +348,7 @@ export function Item(props: {
     );
   const onCalendar = props.when && (
     <p className="pxwhen">
-      <Icon name="week" size={16} />
+      <Icon name="week" size="text" />
       <span>{props.when}</span>
     </p>
   );
@@ -443,15 +449,18 @@ function TitleForm(props: {
           {error}
         </div>
       )}
-      <div className="row">
-        <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit" keys={phone ? undefined : 'return'}>
-          Save
-        </Button>
+      {!phone && <span className="small quiet">{`Up to ${number.format(MAX_TITLE)} characters.`}</span>}
+      <ActionBar
+        primary={
+          <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit" keys={phone ? undefined : 'return'}>
+            Save
+          </Button>
+        }
+      >
         <Button size="compact" className={phone ? 'grow' : undefined} type="button" keys={phone ? undefined : 'esc'} onClick={props.onClose}>
           Cancel
         </Button>
-        {!phone && <span className="small quiet">{`Up to ${number.format(MAX_TITLE)} characters.`}</span>}
-      </div>
+      </ActionBar>
     </form>
   );
 }

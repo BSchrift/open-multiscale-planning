@@ -17,8 +17,8 @@ import type { QueueItem } from '../../../core/queue';
 import type { BlockRow } from '../../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { onceOverlaps } from '../../../core/schedule';
-import { backOnList, bandRows, onDayList } from '../../../core/dayList';
-import type { DayListRow } from '../../../core/dayList';
+import { backOnList, bandRows, canHaveDay, onDayList } from '../../../core/dayList';
+import type { DayBlock, DayListRow, NoDayRow } from '../../../core/dayList';
 import { oneOffWhy, setTimeFit } from '../../../core/setTimes';
 import type { SetTimeWhy } from '../../../core/setTimes';
 import { closestFit, fits, infoSpans, offers, practicesLeft, practiceSlots, practiceTime, sessionOffers, skippedSessionKey, slotContext } from '../../../core/slots';
@@ -341,6 +341,7 @@ export function weekModel(d: WeekData, device: Clock) {
             return { ...item, line: carriedLine(q), offers: offered, carried: q };
           });
   const pushback = pushbackLately(d.weekPlans, records, clock);
+  const waiting = [...leftover, ...cards];
 
   return {
     ctx,
@@ -356,8 +357,13 @@ export function weekModel(d: WeekData, device: Clock) {
     /** To schedule's cards: planning's, then work that didn't get done, then the week's work with no day. */
     cards: [...planning, ...leftover, ...cards],
     /** To schedule's cards on Today: the week's cards but planning's. */
-    waiting: [...leftover, ...cards],
-    toSchedule: toSchedule([...leftover, ...cards], queue),
+    waiting,
+    /**
+     * Of those, the tasks, which a day's list offers under No day yet. A practice's session takes a time, never a day
+     * alone, and a set day's has its day, so sessions wait in To schedule only.
+     */
+    noDay: waiting.filter((x) => !!x.task),
+    toSchedule: toSchedule(waiting, queue),
     /** Each day's band of tasks given that day with no time. */
     days,
     /** A task as To schedule shows it, with its suggested times: its own card there, or one for all its time left. */
@@ -377,6 +383,13 @@ export function weekModel(d: WeekData, device: Clock) {
 }
 
 export type WeekModel = ReturnType<typeof weekModel>;
+
+/** The week's tasks with no day, as the end of `day`'s list shows them. `blocks` are the ones that list is drawn from. */
+export const noDayRows = (items: readonly LaneItem[], blocks: readonly DayBlock[], day: LocalDate): NoDayRow[] =>
+  items.map(({ task, line, carried }) => {
+    const can = canHaveDay(task!, blocks);
+    return { task: task!, reason: 'own', day, done: false, news: carried ? carried.reason : can ? '' : line, canHaveDay: can };
+  });
 
 /** A card's line for work that didn't get done: '1h · Not done Nov 1', 'Partly done today, 30m left', '1h · Still want this?'. */
 const carriedLine = (q: QueueItem) =>

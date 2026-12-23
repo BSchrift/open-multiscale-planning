@@ -53,6 +53,7 @@ import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
+import { weekSaid } from '../../../core/dayWords';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
@@ -108,9 +109,10 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   // can't; the calendar is still a choice from the menu, kept for those sizes on its own.
   const big = useLargeText();
   // Each day's list of tasks with no time, under the day row and counted in the strip.
-  const listOf = (date: LocalDate) => dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock);
+  const held = [...data.recent, ...data.ahead];
+  const listOf = (date: LocalDate) => dayList(data.tasks, held, data.completions, date, clock);
   // What's left from before this week, one row on Today's list.
-  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
+  const before = beforeThisWeek(data.tasks, held, clock);
   const [usual, setUsual] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
   const [large, setLarge] = useStickyState<'calendar' | 'list'>('today.largeView', 'list');
   const [view, setView] = big ? [large, setLarge] : [usual, setUsual];
@@ -342,7 +344,10 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
+        band: (date, week) =>
+          date >= data.date && (
+            <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} noDay={week.noDay} blocks={held} day={date} today={data.date} big={big} />
+          ),
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
@@ -549,10 +554,6 @@ function TodayFoot(props: {
     </>
   );
 }
-
-/** The week a count or sheet speaks of: "this week", "next week", or "the week of Nov 16". */
-const weekSaid = (week: LocalDate, current: LocalDate) =>
-  week === current ? 'this week' : week === addWeeks(current, 1) ? 'next week' : `the week of ${formatDate(week)}`;
 
 /** For screen readers, after the title: the block selected, as its card says it. */
 function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined; blocks: TodayData['blocks'] }) {

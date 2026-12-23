@@ -3,17 +3,22 @@
 // screen: two rows and Add task, then "3 more" on the heading's line. Past that, or at the accessibility text sizes, it
 // scrolls with the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this
 // device. On Today, what's left from before this week is one row above the list that opens planning, counted in the
-// heading. Today has its list with nothing on it too, open on Add task; a coming day's shows once it has something.
+// heading. The week's tasks with no day fold away under No day yet (useNoDay), at the end of Add task's line, so closed
+// they take no row's place; opened, they go under the list, which unpins past the third as it does for "3 more". Today
+// has its list with nothing on it too, open on Add task; a coming day's shows once it or No day yet has something.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import type { DayListRow } from '../../../core/dayList';
+import type { DayBlock, DayListRow } from '../../../core/dayList';
 import { dayListTitle, listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import { useStickyState } from '../../app/store';
 import { useDayRows } from '../../components/day/useDayRows';
+import { useNoDay } from '../../components/day/useNoDay';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { noDayRows } from '../week/data';
+import type { LaneItem } from '../week/data';
 import { AddLine } from './AddLine';
 import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
@@ -21,8 +26,17 @@ import { useRowActions } from './useRowActions';
 /** How many open rows show before "N more": with Add task under them, the three rows that fit pinned. */
 const SHOWN_ROWS = 2;
 
-export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean }) {
-  const { rows, before = [], day, today, big } = props;
+export function DayListBand(props: {
+  rows: DayListRow[];
+  before?: DayListRow[];
+  /** The week's tasks with no day, and the blocks the list is drawn from. */
+  noDay: readonly LaneItem[];
+  blocks: readonly DayBlock[];
+  day: LocalDate;
+  today: LocalDate;
+  big: boolean;
+}) {
+  const { rows, before = [], blocks, day, today, big } = props;
   const titleId = useId();
   const listId = useId();
   const band = useRef<HTMLElement>(null);
@@ -37,6 +51,12 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   const [all, setAll] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [pinned, setPinned] = useState(!big);
+  // Given the day from No day yet: shown past the two rows, so each is seen to move up.
+  const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
+
+  const actions = useRowActions(day, blocks);
+  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
+  const noDay = useNoDay({ rows: noDayRows(props.noDay, blocks, day), day, today, head, actions, onGiven: (id) => setGiven((s) => new Set(s).add(id)) });
 
   // Pinned while the day row and the list fit in a third of the screen. Where Today lands the day, and what the day brings
   // into view, stop clear of it then (--day-list).
@@ -49,6 +69,9 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
       if (!el.offsetHeight) return;
       const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
       const fits = !big && fold + el.offsetHeight <= window.innerHeight / 3;
+      // On the list now, as well as on its next draw: opened with No day yet kept open, Today lands with the list in view
+      // when it isn't pinned (place.ts), in this same draw.
+      el.classList.toggle('pinned', fits);
       setPinned(fits);
       pane.style.setProperty('--day-list', `${fits ? el.offsetHeight : 0}px`);
     };
@@ -66,19 +89,18 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
   // Grown past a third of the screen, by "3 more", "1 done" or, on a small phone, a task added from it, it unpins, and its
   // heading comes back from under the day row.
   useLayoutEffect(() => {
-    if (!pinned && (all || showDone || band.current?.contains(document.activeElement))) head.current?.scrollIntoView?.({ block: 'nearest' });
+    if (!pinned && (all || showDone || noDay.opened || band.current?.contains(document.activeElement))) head.current?.scrollIntoView?.({ block: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinned]);
 
-  const actions = useRowActions(day);
-  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
   // The row for what's left from before this week takes a row's place, so the list still fits pinned.
-  const shown = all ? listed : listed.slice(0, SHOWN_ROWS - (before.length ? 1 : 0) + fading);
+  const fit = SHOWN_ROWS - (before.length ? 1 : 0) + fading;
+  const shown = all ? listed : listed.filter((r, i) => i < fit || (noDay.open && given.has(r.task.id)));
   const more = listed.length - shown.length;
   const count = listCount([...rows, ...before]);
   const title = dayListTitle(day, today);
 
-  if (empty && day !== today) return null;
+  if (empty && day !== today && !noDay.turn) return null;
   return (
     <section ref={band} className={`dlband${pinned ? ' pinned' : ''}${big ? ' dlbig' : ''}${empty ? ' dlempty' : ''}`} aria-labelledby={titleId}>
       <div className="card">
@@ -110,7 +132,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
               className="dlmore"
               type="button"
               onClick={() => {
-                const first = listed[shown.length];
+                const first = listed.find((r) => !shown.includes(r));
                 setAll(true);
                 if (first) focus(first.task.title);
               }}
@@ -123,15 +145,21 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
             <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             <AddLine day={day} today={today}>
-              {done.length > 0 && more === 0 && (
-                <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-                  {done.length} done
-                </Button>
+              {(noDay.turn || (done.length > 0 && more === 0)) && (
+                <div className="dlends">
+                  {done.length > 0 && more === 0 && (
+                    <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+                      {done.length} done
+                    </Button>
+                  )}
+                  {noDay.turn}
+                </div>
               )}
             </AddLine>
             <Fold open={showDone && more === 0 && done.length > 0}>
               <ul className="dllist">{done.map(draw)}</ul>
             </Fold>
+            {noDay.list}
         </Fold>
       </div>
       {actions.shown}

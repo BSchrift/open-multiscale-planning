@@ -17,8 +17,8 @@ const LEAVE_MS = 1000;
 export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>, actions?: RowActions) {
   const ticks = useDayTick();
   const land = useFocusLanding();
-  // Rows just ticked, by where they were.
-  const [leaving, setLeaving] = useState<ReadonlyMap<string, number>>(new Map());
+  // Rows just ticked, and where they were.
+  const [leaving, setLeaving] = useState<ReadonlyMap<string, { at: number; row: DayListRow }>>(new Map());
   // Each fade's timer, cleared when the list goes, so none sets state after.
   const timers = useRef(new Set<number>());
   useEffect(() => {
@@ -28,10 +28,10 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
 
   const open = rows.filter((r) => !r.done);
   const listed = [...open];
-  for (const [id, at] of [...leaving].sort((a, b) => a[1] - b[1])) {
-    // Back already, by Undo, it's open again in its own place.
-    const row = rows.find((r) => r.task.id === id && r.done);
-    if (row) listed.splice(at, 0, row);
+  for (const [id, { at, row }] of [...leaving].sort((a, b) => a[1].at - b[1].at)) {
+    // Back already, by Undo, it's open again in its own place. A list that keeps no ticked rows, as a task with no day
+    // has none to stay on, still shows it till it has faded.
+    if (!open.some((r) => r.task.id === id)) listed.splice(at, 0, rows.find((r) => r.task.id === id) ?? { ...row, done: true });
   }
   const left = (id: string) =>
     setLeaving((m) => {
@@ -45,7 +45,7 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     const at = listed.findIndex((r) => r.task.id === row.task.id);
     const after = open[open.indexOf(row) + 1] ?? open[open.indexOf(row) - 1];
     land(() => (after ? circle(after.task.title) : head.current));
-    setLeaving((m) => new Map(m).set(row.task.id, at));
+    setLeaving((m) => new Map(m).set(row.task.id, { at, row }));
     const timer = window.setTimeout(() => {
       timers.current.delete(timer);
       left(row.task.id);
@@ -65,6 +65,8 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     fading: listed.filter((r) => leaving.has(r.task.id)).length,
     /** The rows ticked on the day. */
     done: rows.filter((r) => r.done && !leaving.has(r.task.id)),
+    /** A row's circle, by its task's title. */
+    circle,
     /** Focuses a row's circle, by its task's title. */
     focus: (title: string) => land(() => circle(title)),
     draw: (row: DayListRow) => <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} onToggle={toggle} onLeft={() => left(row.task.id)} actions={row.done ? actions && { end: actions.end } : actions} />,

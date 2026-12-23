@@ -33,7 +33,7 @@ import { sincePlanned } from '../../../core/queue';
 import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
-import { landOn, rowItem } from './data';
+import { landOn, noDayRows, rowItem } from './data';
 import type { LaneItem, Placeable } from './data';
 import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
 import type { WeekProps } from './index';
@@ -629,7 +629,15 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               }}
             />
             {asking}
-            {moreDay && <DaySheet day={moreDay} rows={model.days[moreDay] ?? []} today={on} onClose={() => setMoreDay(null)} />}
+            {moreDay && (
+              <DaySheet
+                day={moreDay}
+                rows={model.days[moreDay] ?? []}
+                noDay={noDayRows(model.noDay, [...data.blocks, ...data.ahead], moreDay)}
+                today={on}
+                onClose={() => setMoreDay(null)}
+              />
+            )}
             {pop && <BlockPopup pop={pop} close={() => setPop(null)} section={popRow && <BlockSection block={popRow} {...popActions} />} />}
             {!placing && (
               <div className="legend wklegend">

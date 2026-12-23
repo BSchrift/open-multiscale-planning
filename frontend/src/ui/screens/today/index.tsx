@@ -158,8 +158,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
 
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
-  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
-  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
+  const held = [...data.recent, ...data.ahead];
+  const listRows = dayList(data.tasks, held, data.completions, data.date, clock);
+  const before = beforeThisWeek(data.tasks, held, clock);
   const planning = panel === 'plan';
   // Like the phone's row, it waits while the card to plan the week is full size.
   const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
@@ -174,7 +175,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} />
+        <DayListColumn rows={listRows} before={before} blocks={held} today={data.date} />
       )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />

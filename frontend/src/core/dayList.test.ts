@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { backOnList, bandRows, beforeThisWeek, rangesOn, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
+import { backOnList, bandRows, beforeThisWeek, canHaveDay, rangesOn, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
 import type { DayBlock } from './dayList';
 import type { Task, TaskCompletion, TaskSchedule } from './types';
 
@@ -371,6 +371,22 @@ describe('onDayList', () => {
     expect(onDayList(task('h', { ...on(WED), done_at: at(WED, '09:00') }), clock)).toBe(false);
     expect(onDayList(task('i', { kind: 'planning', ...on(WED) }), clock)).toBe(false);
     expect(onDayList(task('j', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: MON }, '2026-11-30')), clock)).toBe(true);
+  });
+});
+
+describe('canHaveDay', () => {
+  it("is a task that a day would put on that day's list: not a repeat, nor one a block keeps off it", () => {
+    const block = (id: string, result: DayBlock['result'] = null): DayBlock => ({ task_id: id, start: at(MON, '10:00'), end: at(MON, '11:00'), result });
+    const notes = task('notes');
+    expect(canHaveDay(notes, [])).toBe(true);
+    expect(canHaveDay(notes, [block('other')])).toBe(true);
+    expect(canHaveDay(notes, [block('notes', 'not'), block('notes', 'partly')])).toBe(true);
+    expect(canHaveDay(notes, [block('notes', 'not'), block('notes')])).toBe(false);
+    expect(canHaveDay(task('c', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: WED }, '2026-12-16')), [])).toBe(false);
+    // As the day's list has it.
+    for (const blocks of [[], [block('notes', 'not')], [block('notes')]]) {
+      expect(rows([{ ...notes, ...dayFields(WED) } as Task], { blocks }).length > 0).toBe(canHaveDay(notes, blocks));
+    }
   });
 });
 

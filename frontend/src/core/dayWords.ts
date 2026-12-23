@@ -3,7 +3,7 @@
 
 import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
 import type { LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
@@ -13,6 +13,13 @@ export function dayListTitle(day: LocalDate, today: LocalDate): string {
 
 /** What Add task on a day's list is called: 'Add task for today', 'Add task for tomorrow', 'Add task for Friday'. */
 export const addTaskFor = (day: LocalDate, today: LocalDate): string => `Add task for ${dayWords(day, today).said}`;
+
+/** The week a count or sheet speaks of: "this week", "next week", or "the week of Nov 16". */
+export const weekSaid = (week: LocalDate, current: LocalDate): string =>
+  week === current ? 'this week' : week === addWeeks(current, 1) ? 'next week' : `the week of ${formatDate(week)}`;
+
+/** What No day yet, at the end of a day's list, is called: 'No day yet, 5 tasks this week'. */
+export const noDaySaid = (n: number, week: LocalDate, current: LocalDate): string => `No day yet, ${n} task${n === 1 ? '' : 's'} ${weekSaid(week, current)}`;
 
 /** '15 minutes', '1 hour', '2 hours 30 minutes'. */
 export function minutesSaid(minutes: Minutes): string {
@@ -65,6 +72,7 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
     case 'run':
       return { meta: `${formatWeekday(row.from!)} to ${formatWeekday(row.day)}`, said: `any day ${formatWeekdayLong(row.from!)} to ${formatWeekdayLong(row.day)}`, ...none };
     default: {
+      if (row.news) return { meta: row.news, said: row.news, ...none };
       if (row.task.time != null) return { meta: formatTimeOfDay(row.task.time), said: `at ${formatTimeOfDay(row.task.time)}`, ...none };
       const minutes = minutesOf(row);
       return minutes ? { meta: formatMinutes(minutes), said: minutesSaid(minutes), ...none } : { meta: '', said: '', ...none };
@@ -92,7 +100,7 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
 }
 
 /** A day in a row's meta: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else 'Fri Dec 18'; said in full. */
-function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
+export function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
   if (d === today) return { shown: 'Today', said: 'today' };
   if (d === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
   if (d > today && d < addDays(today, 7)) return { shown: formatWeekday(d), said: formatWeekdayLong(d) };

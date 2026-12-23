@@ -43,8 +43,18 @@ export interface DayListRow {
   between?: Between;
   /** Ticked on the day, so it folds away under "N done". */
   done: boolean;
+  /** What it says in place of its estimate (NoDayRow). */
+  news?: string;
   /** A repeating one off's finish that day, which unticking it removes. */
   completion?: TaskCompletion;
+}
+
+/** A task with no day, as the end of a day's list shows it under No day yet: `day` is the day shown. */
+export interface NoDayRow extends DayListRow {
+  /** Why it's waiting, where that's news: 'Not done Nov 1', or '1h of 3h left' with the rest on the calendar. */
+  news: string;
+  /** Whether it can be given a day (canHaveDay). */
+  canHaveDay: boolean;
 }
 
 /** When a task is for, as of a day. */
@@ -261,6 +271,14 @@ export function onDayList(task: Task, clock: Clock): boolean {
   const todayDate = today(clock);
   const when = whenOf(task, todayDate, clock.zone());
   return !!when && when.to >= weekStart(todayDate);
+}
+
+/**
+ * Whether giving an open task a day would put it on that day's list: not a repeat, whose days are its schedule's, nor one
+ * with a block that keeps it off (held), as with part of its time on the calendar. Pass the blocks the list is drawn from.
+ */
+export function canHaveDay(task: Task, blocks: readonly DayBlock[]): boolean {
+  return !isRepeating(task) && !blocks.some((b) => b.task_id === task.id && b.result !== 'partly' && b.result !== 'not');
 }
 
 /**

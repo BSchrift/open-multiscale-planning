@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { addTaskFor, dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
+import { addTaskFor, dayListTitle, listCount, minutesSaid, noDaySaid, rowWords, weekSaid, whenWords } from './dayWords';
 import type { Task } from './types';
 
 const WED = '2026-12-09';
@@ -23,6 +23,14 @@ describe('dayListTitle', () => {
     expect(addTaskFor(WED, WED)).toBe('Add task for today');
     expect(addTaskFor('2026-12-10', WED)).toBe('Add task for tomorrow');
     expect(addTaskFor('2026-12-11', WED)).toBe('Add task for Friday');
+  });
+});
+
+describe('noDaySaid', () => {
+  it("counts a week's tasks with no day, saying which week", () => {
+    expect(noDaySaid(5, '2026-12-07', '2026-12-07')).toBe('No day yet, 5 tasks this week');
+    expect(noDaySaid(1, '2026-12-14', '2026-12-07')).toBe('No day yet, 1 task next week');
+    expect(weekSaid('2026-12-21', '2026-12-07')).toBe('the week of Dec 21');
   });
 });
 

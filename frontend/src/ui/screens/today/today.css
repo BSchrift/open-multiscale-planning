@@ -324,6 +324,17 @@
   align-items: center;
   justify-content: space-between;
 }
+/* What sits at the end of Add task's line: "N done", then No day yet, its chevron under the heading's. */
+.dlends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  margin-left: auto;
+}
+[data-layout='phone'] .dlends .dlnoday .btn {
+  padding-inline: 0;
+}
 [data-layout] .dladd .dldone {
   padding-inline: var(--space-3) 0;
 }
@@ -398,7 +409,8 @@
   grid-column: 2;
   grid-row: 2 / span 30;
   position: sticky;
-  top: var(--space-6);
+  /* Taller than the window, as with No day yet open, it scrolls to its end before it's held (--dlcol, DayListColumn.tsx). */
+  top: min(var(--space-6), calc(100vh - var(--dlcol, 0px) - var(--space-6)));
 }
 [data-layout='desktop'] .dlcol {
   padding: var(--space-3) var(--space-4) var(--space-4);

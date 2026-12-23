@@ -26,6 +26,9 @@ export interface RowActions {
   menuKey?(e: KeyboardEvent<HTMLElement>, row: DayListRow): void;
 }
 
+/** A press on the row itself, rather than on the control at its end or in what that opens, which is drawn over the page. */
+const own = (e: MouseEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest('.dlend');
+
 export function DayRow(props: {
   row: DayListRow;
   today: string;
@@ -46,8 +49,8 @@ export function DayRow(props: {
     <li
       className={`${cls}${props.actions?.press ? ' dldrag' : ''}`}
       onAnimationEnd={props.leaving ? props.onLeft : undefined}
-      onPointerDown={props.actions?.press && ((e) => props.actions!.press!(e, row))}
-      onContextMenu={props.actions?.menu && ((e) => props.actions!.menu!(e, row))}
+      onPointerDown={props.actions?.press && ((e) => own(e) && props.actions!.press!(e, row))}
+      onContextMenu={props.actions?.menu && ((e) => own(e) && props.actions!.menu!(e, row))}
     >
       <CheckCircle checked={done} label={`${task.title} done`} onChange={(_, box) => props.onToggle(row, box)} />
       <span className="dlrt">

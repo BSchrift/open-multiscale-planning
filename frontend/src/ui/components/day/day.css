@@ -166,6 +166,64 @@
   margin-left: calc(var(--tap) + var(--space-1));
 }
 
+/* No day yet, at the end of a day's list (useNoDay): on desktop its button is a line across the list, under a hairline; on
+   phone it ends Add task's line (today.css). */
+.dlnoday {
+  margin: 0;
+  font: inherit;
+}
+
+[data-layout='desktop'] .dlnoday {
+  margin-top: var(--space-3);
+  padding-top: var(--space-1);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout='desktop'] .dlnoday .btn {
+  justify-content: flex-start;
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+[data-layout='desktop'] .dlnoday .ico {
+  margin-left: auto;
+}
+
+.dlnoday .dlcount {
+  color: var(--ink-3);
+  font-weight: var(--fw-regular);
+}
+
+.dlnoday .ico {
+  color: var(--ink-3);
+}
+
+/* Its rows end with the day shown and the calendar for another, both quiet, since every row has them. That leaves the name
+   less room, so the meta follows it, on the next line where it doesn't fit. */
+.dlnodaylist .dlname {
+  flex: 0 1 auto;
+}
+
+.dlnodaylist .dlmeta {
+  margin-left: 0;
+}
+
+.dlnodaylist .dlend {
+  align-items: center;
+  min-width: 0;
+}
+
+.dlnodaylist .dlgive {
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+.dlnodaylist .giveday > .btn-icon {
+  border-color: transparent;
+  background: transparent;
+}
+
 /* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */
 .giveday > .qpop {
   left: auto;
@@ -451,6 +509,10 @@
 
 .dlrow.lifted {
   opacity: 0.4;
+}
+
+.dlrow.cardghost > .dlend {
+  display: none;
 }
 
 .dlrow.cardghost {

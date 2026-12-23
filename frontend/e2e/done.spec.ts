@@ -133,7 +133,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     // and a later day has none. Today's own is the evening's Done line.
     await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 13/ }).tap();
     await expect(page.getByRole('heading', { name: 'Tomorrow', level: 1 })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^\d+ done/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: / on Fri Nov 13$/ })).toHaveCount(0);
     // The strip, opened again if the day scrolled it away.
     await (await openStrip(page)).getByRole('button', { name: /^Wed Nov 11/ }).tap();
     const row = page.getByRole('button', { name: '1 done, 1 hour 30 minutes worked on Wed Nov 11' });

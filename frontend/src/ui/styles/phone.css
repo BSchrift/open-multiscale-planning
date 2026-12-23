@@ -179,8 +179,9 @@
 @media (prefers-reduced-motion:reduce){
   :where([data-layout='phone']) .trow{transition:none}
 }
-:where([data-layout='phone']) .wday.sched{height:auto;min-height:150px}
-:where([data-layout='phone']) .wday.sched .wfree{font-size:var(--fs-caption)}
+:where([data-layout='phone']) .wday.sched{height:auto;min-height:132px;padding-bottom:var(--space-2)}
+:where([data-layout='phone']) .wday.sched .wfree{letter-spacing:-.02em;text-align:center;white-space:normal}
+:where([data-layout='phone']) .wday.sched .wsug{margin-top:auto}
 :where([data-layout='phone']) .wsug{min-height:var(--lh-caption);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);color:var(--accent-text);white-space:nowrap}
 :where([data-layout='phone']) .wday.nofit .wsug{color:var(--ink-3);font-weight:var(--fw-regular)}
 :where([data-layout='phone']) .sl.draft{margin:0 calc(-1 * var(--space-1));background:var(--placing)}

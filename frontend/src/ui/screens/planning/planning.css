@@ -12,6 +12,8 @@
 :where([data-layout]) .planning h3{color:var(--ink-2)}
 :where([data-layout]) .planning .card>:first-child{border-top:0}
 :where([data-layout='phone']) .planning .card>.morerow{padding:var(--space-2) var(--space-4)}
+/* Seven days' hours fit side by side, 12h 30m next to 11h 30m. */
+:where([data-layout='phone']) .planning .wstrip{margin-inline:calc(-1 * var(--space-2))}
 /* Does it fit's sheet on phone: what's planned, then a row for each figure it's worked out from. */
 :where([data-layout]) .fitbig{font-size:var(--fs-title);font-weight:var(--fw-strong)}
 :where([data-layout]) .fitrows{margin:0}

@@ -198,7 +198,7 @@ for (const px of [17, 53]) {
     await form.getByRole('button', { name: 'Cancel' }).click();
 
     await pane(page, 'One offs').getByRole('button', { name: 'Sat, update day for Return the drill' }).click();
-    const buttons = pane(page, 'One offs').getByRole('form', { name: 'Dates for Return the drill' }).locator('.btnrow > button');
+    const buttons = pane(page, 'One offs').getByRole('form', { name: 'Dates for Return the drill' }).locator('.actionbtns button');
     await whole(buttons);
     const boxes = await Promise.all((await buttons.all()).map((b) => b.boundingBox()));
     // On one line, Cancel first; at the largest text a line each at one width, Update day first.

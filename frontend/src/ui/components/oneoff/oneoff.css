@@ -113,6 +113,11 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+/* At the large text sizes its ends hang past the words, so a day such as Wed Oct 28 keeps to one line. */
+:root[data-text='large'] .oodayword {
+  margin-inline-end: calc(-1 * var(--space-2));
+  border-radius: var(--radius-card);
+}
 .ooday:is(:hover, :active) > .oodayword {
   background: var(--pressed);
 }

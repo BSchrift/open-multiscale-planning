@@ -85,7 +85,7 @@ describe("Later in a goal's backlog", () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Try a sourdough class done' }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Look at bread ovens done' })).toHaveFocus());
     await userEvent.click(screen.getByRole('checkbox', { name: 'Look at bread ovens done' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Done, 2: Learn to bake bread, No project' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show 2 done in Learn to bake bread, No project' })).toHaveFocus());
   });
 
   it("in the Mac app, a row's menu and its handle's are macOS's own", async () => {

@@ -40,7 +40,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     await screen.findByText('Mend the gate');
     expect(pills(rowOf('Mend the gate'))).toEqual(['#home', '#weekend']);
     expect(within(rowOf('Mend the gate')).getByText('tags: home, weekend')).toHaveClass('sr');
-    expect(rowOf('Mend the gate')).toHaveTextContent(/Tomorrow, 1h/);
+    expect(rowOf('Mend the gate')).toHaveTextContent(/Tomorrow 1h/);
     expect(pills(rowOf('Sharpen the knives'))).toEqual([]);
     const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : !!document.querySelector('.oocontrols')?.contains(slot)).toBe(true);

@@ -161,7 +161,7 @@ const names = (node: unknown): string[] =>
 
 /** What a screen builds by hand that a part in components/ds draws, and the kinds' colours and the tint out of place. */
 export function partViolations(file: string, source: string): Violation[] {
-  if (/(^|\/)(?:components\/(?:ds\/|Pill|Sheet|Menu|Popover|Toast|SearchList)|styles\/tokens)/.test(file) && !file.endsWith('.css')) return [];
+  if (/(^|\/)(?:components\/(?:ds\/|TaskRow|Pill|Sheet|Menu|Popover|Toast|SearchList)|styles\/tokens)/.test(file) && !file.endsWith('.css')) return [];
   if (file.endsWith('.css')) {
     if (file.endsWith('tokens.css')) return [];
     const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));

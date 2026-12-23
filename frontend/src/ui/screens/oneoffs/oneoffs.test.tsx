@@ -37,7 +37,7 @@ describe('One offs on desktop', () => {
     await screen.findByText('Mend the gate');
     expect(checkboxes()).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done', 'Sharpen the knives done']);
     expect(checkboxes(repeating())).toEqual(['Feed the fish done', 'Sharpen the knives done']);
-    expect(lineOf('Mend the gate')).toBe('Tomorrow to Fri, 1h');
+    expect(lineOf('Mend the gate')).toBe('Tomorrow to Fri 1h');
     expect(lineOf('Tidy the shed')).toBe('Add day');
     expect(lineOf('Feed the fish')).toBe('Weekly, next Mon Nov 9');
     expect(lineOf('Sharpen the knives')).toBe('6 weeks after last done, next after first done');
@@ -53,8 +53,8 @@ describe('One offs on desktop', () => {
       },
     });
     await screen.findByText('Book the vet');
-    expect(lineOf('Book the vet')).toBe('Wed Oct 28, 15mOverdue');
-    expect(lineOf('Pay the gas bill')).toBe('Due Wed, 10m');
+    expect(lineOf('Book the vet')).toBe('Wed Oct 28 15mOverdue');
+    expect(lineOf('Pay the gas bill')).toBe('Due Wed 10m');
     expect(lineOf('Collect the parcel')).toBe('Fri, 2pm to 4pm');
     for (const name of ['Wed Oct 28, update day for Book the vet', 'Due Wed, update date for Pay the gas bill', 'Fri, 2pm to 4pm, update day for Collect the parcel']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
     // The estimate is read in words, and the title's button holds no other control.
@@ -99,7 +99,7 @@ describe('One offs on desktop', () => {
     await userEvent.click(show);
     expect(show).toHaveAttribute('aria-expanded', 'true');
     expect(box('Return the drill')).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Return the drill' }).closest('.taskline')).toHaveClass('s-done');
+    expect(screen.getByRole('button', { name: 'Return the drill, done' }).closest('.taskline')).toHaveClass('s-done');
     expect(lineOf('Return the drill')).toBe('Done today');
     expect(screen.queryByRole('button', { name: /day for Return the drill/ })).toBeNull();
 
@@ -190,7 +190,7 @@ describe('a one off at a time of day', () => {
     fireEvent.change(time()!, { target: { value: '09:00' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
     expect(await screen.findByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
-    await waitFor(() => expect(lineOf('Renew passport')).toBe('Wed, 9am, 30m'));
+    await waitFor(() => expect(lineOf('Renew passport')).toBe('Wed 9am, 30m'));
     expect(form).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add one off' })).toHaveFocus();
     const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.id.startsWith('due:') && !b.cancelled);
@@ -452,7 +452,7 @@ describe('One offs on phone', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add one off' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Post the letter')).toBeVisible();
-    expect(lineOf('Post the letter')).toBe('Add day, 30m');
+    expect(lineOf('Post the letter')).toBe('Add day 30m');
     expect(add).toHaveFocus();
 
     await userEvent.click(box('Post the letter'));

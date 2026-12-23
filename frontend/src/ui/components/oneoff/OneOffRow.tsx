@@ -74,13 +74,14 @@ export function OneOffRow(props: {
   const openTask = useOpenTask();
   const today = useToday();
   const words = oneOffLine(row, today);
+  const more = !!(props.line || words.rest.shown);
   const { control, editor } = useOneOffDay(row.task);
   const day = !row.checked && control;
   // A line given in place of the usual, such as Back's, follows the day.
   const line = day ? (
     <>
       {day}
-      {' '}
+      {more && ' '}
       {props.line ?? (words.rest.shown && <Said {...words.rest} />)}
     </>
   ) : (

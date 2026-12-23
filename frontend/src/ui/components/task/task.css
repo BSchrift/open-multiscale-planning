@@ -150,7 +150,7 @@ label.taskline {
 .taskline.picked {
   margin-inline: calc(-1 * var(--space-3));
   padding-inline: var(--space-3);
-  background: var(--accent-tint);
+  background: var(--wash);
 }
 
 /* A row's one trailing action, such as a Later row's Bring back, in a column of its own so it lines up row to row. At
@@ -158,6 +158,7 @@ label.taskline {
 .taskline > .rowtrail {
   flex: none;
   align-self: center;
+  margin-inline-start: var(--space-3);
   padding-block: var(--space-2);
 }
 
@@ -172,6 +173,7 @@ label.taskline {
 
 :root[data-text='large'] .taskline > .rowtrail {
   flex-basis: 100%;
+  margin-inline-start: 0;
 }
 
 :root[data-text='large'] .taskline > .rowtrail > .btn {
@@ -193,5 +195,5 @@ label.taskline {
 :root[data-text='large'] .taskline .tagpill {
   padding-inline: 0.5em;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; min-width: 0;
 }

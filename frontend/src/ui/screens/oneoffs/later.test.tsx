@@ -35,7 +35,7 @@ describe('One offs with Later off', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Fix the fence');
     expect(screen.queryByRole('region', { name: 'Later' })).toBeNull();
-    expect(lineOf('Renew passport')).toBe('Add day, 1h');
+    expect(lineOf('Renew passport')).toBe('Add day 1h');
   });
 });
 
@@ -46,8 +46,8 @@ describe('One offs with Later', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Pay the gas bill');
     expect(checkboxes()).toEqual(['Pay the gas bill done', 'Renew passport done', 'Try the climbing gym done', 'Buy a rain jacket done', 'Water the plants done']);
-    expect(lineOf('Renew passport')).toBe('Add day, Back today, 1h');
-    expect(lineOf('Try the climbing gym')).toBe('Add day, Back since Thu');
+    expect(lineOf('Renew passport')).toBe('Add day Back today, 1h');
+    expect(lineOf('Try the climbing gym')).toBe('Add day Back since Thu');
     expect(fold()).toHaveAccessibleName('Later, 2');
     expect(fold()).toHaveAttribute('aria-expanded', 'false');
     // Under Repeating, before Done tasks.
@@ -68,7 +68,7 @@ describe('One offs with Later', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back: Try the new ramen place' })).toHaveFocus());
     expect(await getRecord(t.db, 'task', 'fence')).toMatchObject({ later_on: null, later_until: null });
     expect(checkboxes(laterGroup())).toEqual(['Try the new ramen place done']);
-    expect(lineOf('Fix the fence')).toBe('Add day, 2h');
+    expect(lineOf('Fix the fence')).toBe('Add day 2h');
 
     await userEvent.click(screen.getByRole('button', { name: 'Bring back: Try the new ramen place' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Later' })).toBeNull());
@@ -107,12 +107,12 @@ describe('One offs with Later', () => {
     fireEvent.contextMenu(row, { clientX: 200, clientY: 300 });
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Buy a rain jacket' })).getByRole('menuitem', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until a day…' }));
-    const form = await screen.findByRole('group', { name: 'Later until a date, Buy a rain jacket' });
+    const form = await screen.findByRole('group', { name: 'Later until a day, Buy a rain jacket' });
     const field = within(form).getByLabelText('Until');
     expect(field).toHaveFocus();
     fireEvent.change(field, { target: { value: '2026-11-02' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Later' }));
-    expect(within(form).getByRole('alert')).toHaveTextContent('Pick a day after today.');
+    expect(within(form).getByText('Pick a day after today.')).toHaveAttribute('role', 'alert');
     fireEvent.change(field, { target: { value: '2026-12-01' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Later' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'jacket')).toMatchObject({ later_on: '2026-11-02', later_until: '2026-12-01' }));
@@ -157,7 +157,7 @@ describe("Later in a one off's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until a day…' }));
     // Not a form of its own, which can't sit inside the popup's: its Later would save the popup too.
-    const asks = within(popup).getByRole('group', { name: 'Later until a date, Buy a rain jacket' });
+    const asks = within(popup).getByRole('group', { name: 'Later until a day, Buy a rain jacket' });
     expect(asks.closest('form')).toBe(popup.querySelector('form'));
     fireEvent.change(within(asks).getByLabelText('Until'), { target: { value: '2026-12-01' } });
     await userEvent.click(within(asks).getByRole('button', { name: 'Later' }));

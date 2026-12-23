@@ -299,13 +299,13 @@ describe('useOneOffDay', () => {
     await userEvent.click(toggle);
     expect(screen.getByLabelText('Day')).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick a day.');
+    expect(screen.getByText('Pick a day.')).toHaveAttribute('role', 'alert');
 
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-20' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add end day' }));
     fireEvent.change(screen.getByLabelText('End day'), { target: { value: '2026-11-10' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('The end is before the start.');
+    expect(screen.getByText('The end is before the start.')).toHaveAttribute('role', 'alert');
 
     fireEvent.change(screen.getByLabelText('End day'), { target: { value: '2026-11-25' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
@@ -353,11 +353,11 @@ describe('OneOffDateForm', () => {
     await inApp(<OneOffDateForm task={t} commit={commit} onClose={onClose} />);
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-09' } });
     await userEvent.keyboard('{Escape}');
-    expect(screen.getByRole('alert')).toHaveTextContent("This day isn't set yet.");
+    expect(screen.getByText(/This day isn't set yet/)).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('button', { name: 'Update day' })).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
     // Its foot is the add form's: Cancel, then what saves. Clear day is above them, by Add end day.
-    expect([...document.querySelectorAll('.oodate .btnrow > button')].map((b) => b.textContent)).toEqual(['Cancel', 'Update day']);
+    expect([...document.querySelectorAll('.oodate .actionbtns button')].map((b) => b.textContent)).toEqual(['Cancel', 'Update day']);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(commit).not.toHaveBeenCalled();

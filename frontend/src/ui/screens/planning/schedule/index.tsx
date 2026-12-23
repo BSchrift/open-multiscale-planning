@@ -1098,12 +1098,17 @@ function WeekPage(props: { head: ReactNode; placing: ReactNode; children: ReactN
     const measure = () => {
       el.style.setProperty('--week-top', `${el.getBoundingClientRect().top + pane.scrollTop}px`);
       el.style.setProperty('--pin-top', `${(pin?.offsetHeight ?? 0) - parseFloat(getComputedStyle(pane).paddingTop || '0')}px`);
+      // For the list, whose rows stop clear of it as the keys go through them.
+      pane.style.setProperty('--planpin-h', `${pin?.offsetHeight ?? 0}px`);
     };
     measure();
     const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     if (pin) sized?.observe(pin);
     sized?.observe(pane);
-    return () => sized?.disconnect();
+    return () => {
+      sized?.disconnect();
+      pane.style.removeProperty('--planpin-h');
+    };
   }, []);
   return (
     <div ref={ref} className="planright">

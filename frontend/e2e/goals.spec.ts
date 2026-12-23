@@ -293,7 +293,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(rows.getByLabel('Friday', { exact: true })).toBeFocused();
   await rows.getByLabel('Friday', { exact: true }).fill('09:30');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(/^Changed Stretch to 15m on Mon and Tue at 7am, Fri around 9:30am, /)).toBeVisible();
+  await expect(page.getByText(/^Changed Stretch to 15m on Mon and Tue at 7am, Fri at 9:30am/)).toBeVisible();
 
   // Reopened, it reads as it was saved.
   await page.getByRole('button', { name: /^Stretch/ }).click();

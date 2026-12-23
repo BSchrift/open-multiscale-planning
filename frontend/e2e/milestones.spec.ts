@@ -60,7 +60,7 @@ test("a milestone's popover renames and re-dates it with the project's status pr
   await expect(editor.getByRole('alert')).toHaveText("Your changes aren't saved.");
   await expect(editor.getByRole('button', { name: 'Save' })).toBeFocused();
   await expect(editor.getByLabel('Name')).toHaveValue('First two loaves');
-  if (phone) for (const name of ['Save', 'Cancel', 'Drop milestone']) await expectTapTarget(editor.getByRole('button', { name, exact: true }));
+  if (phone) for (const name of ['Save', 'Cancel', 'Drop milestone…']) await expectTapTarget(editor.getByRole('button', { name, exact: true }));
   await page.screenshot({ path: info.outputPath(`milestone-edit-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor).toHaveCount(0);

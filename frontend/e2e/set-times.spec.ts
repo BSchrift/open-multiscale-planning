@@ -145,7 +145,7 @@ test('Today shows the session at its usual time, and Remove from calendar puts i
   await openBlock(page, block, info.project.name === 'phone');
   const popup = page.getByRole('dialog', { name: 'Morning run' });
   await expect(popup.getByText(/^Taken off/)).toHaveCount(0);
-  await expect(popup.getByRole('button', { name: 'Change set time' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^30 minutes .*, at 7 AM$/ })).toHaveAttribute('aria-expanded', 'false');
   await shoot(page, info, 'remove');
   await popup.getByRole('button', { name: 'Remove from calendar' }).click();
   await expect(page.getByText("Removed Morning run from Tue, 7am and moved it to To schedule.")).toBeVisible();

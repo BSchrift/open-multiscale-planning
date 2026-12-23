@@ -146,8 +146,7 @@
     "screens/plan/Cadence.tsx": 3,
     "screens/plan/Flow.tsx": 1,
     "screens/planning/schedule/index.tsx": 2,
-    "screens/settings/Availability.tsx": 1,
-    "screens/settings/Retention.tsx": 1
+    "screens/settings/Availability.tsx": 1
   },
   "select": {
     "components/editors/HomeForm.tsx": 1,

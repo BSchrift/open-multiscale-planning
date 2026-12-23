@@ -17,6 +17,11 @@
   margin-top: 0;
 }
 
+/* The largest text leaves a pill's words no room beside it, so they drop under it. */
+:root[data-text='large'] [data-layout] .pillrow {
+  flex-wrap: wrap;
+}
+
 [data-layout] .badgeline {
   margin-top: var(--space-1);
 }

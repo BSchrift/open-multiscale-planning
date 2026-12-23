@@ -304,14 +304,17 @@ function DesktopNav() {
   const count = useInboxCount();
   const { shortcut } = useCaptureShortcut();
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
-  // While a planning flow is open its own Save and exit is the way out, so the places are dimmed: still in the Tab order,
-  // read as dimmed, and a press does nothing. Capture and Search stay, as both open over the flow.
-  const held = nav.flow ? true : undefined;
   return (
     <nav className="side" aria-label="Main">
-      <button className="brand" type="button" aria-disabled={held} onClick={() => !held && nav.selectTab('today')}>
-        Multiscale
-      </button>
+      {/* While a planning flow is open its own Save and exit is the way out, so the places hide, as the phone hides its tab
+          bar, and the wordmark is only a name. Capture and Search stay, as both open over the flow. */}
+      {nav.flow ? (
+        <span className="brand">Multiscale</span>
+      ) : (
+        <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
+          Multiscale
+        </button>
+      )}
       <div className="stack8">
         <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
@@ -322,25 +325,26 @@ function DesktopNav() {
           <span className="key">{SEARCH_KEY()}</span>
         </Button>
       </div>
-      <div className="nav">
-        {nav.tabs.map((tab) => {
-          const on = tab === lit;
-          return (
-            <button
-              key={tab}
-              type="button"
-              className={on ? 'on' : ''}
-              aria-current={on ? 'page' : undefined}
-              aria-disabled={held}
-              aria-keyshortcuts={mac ? (tab === 'settings' ? 'Meta+,' : `Meta+${DESKTOP_TABS.indexOf(tab) + 1}`) : undefined}
-              onClick={(e) => !held && selectTab(nav, tab, e)}
-            >
-              <span>{tabLabel(tab)}</span>
-              {tab === 'inbox' && count > 0 && <span className="navcount">{count}</span>}
-            </button>
-          );
-        })}
-      </div>
+      {!nav.flow && (
+        <div className="nav">
+          {nav.tabs.map((tab) => {
+            const on = tab === lit;
+            return (
+              <button
+                key={tab}
+                type="button"
+                className={on ? 'on' : ''}
+                aria-current={on ? 'page' : undefined}
+                aria-keyshortcuts={mac ? (tab === 'settings' ? 'Meta+,' : `Meta+${DESKTOP_TABS.indexOf(tab) + 1}`) : undefined}
+                onClick={(e) => selectTab(nav, tab, e)}
+              >
+                <span>{tabLabel(tab)}</span>
+                {tab === 'inbox' && count > 0 && <span className="navcount">{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {/* Only the Mac app offers a download or replaces itself. */}
       {(updates?.download || updates?.app) && <UpdateNotice updates={updates} />}
     </nav>
@@ -421,7 +425,7 @@ function Frame() {
       const place = platform.kind === 'electron' ? (key === ',' ? 'settings' : DESKTOP_TABS.slice(0, 9)[Number(key) - 1]) : undefined;
       if (place) {
         event.preventDefault();
-        // As the sidebar's places, dimmed while a planning flow is open.
+        // As the sidebar's places, out of the way while a planning flow is open.
         return nav.flow ? undefined : selectTab(nav, place, event);
       }
       if (key === 'k' && !typing(event.target)) {

@@ -110,17 +110,15 @@ describe('shell on desktop', () => {
     await screen.findByText('2');
   });
 
-  it('lights the tab a flow belongs to: Week while planning the week, Plan while planning ahead', async () => {
+  it('hides its places while a flow is open, with Capture and Search kept, and shows them again after it', async () => {
     await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     await showsPane('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
-    await waitFor(() => expect(tab('Week')).toHaveAttribute('aria-current', 'page'));
-    expect(tab('Today')).not.toHaveAttribute('aria-current');
-    await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
-    await waitFor(() => expect(tab('Plan')).not.toHaveAttribute('aria-disabled'));
-    await userEvent.click(tab('Plan'));
-    await userEvent.click(await screen.findByRole('button', { name: /^Plan now|^Plan (the next|your first) stretch/ }));
-    await waitFor(() => expect(tab('Plan')).toHaveAttribute('aria-current', 'page'));
+    const side = screen.getByRole('navigation', { name: 'Main' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save and exit' }));
+    await waitFor(() => expect(within(side).getAllByRole('button')).toHaveLength(13));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep going' }));
+    await waitFor(() => expect(within(side).getAllByRole('button').map((b) => b.querySelector('span')?.textContent)).toEqual(['Capture', 'Search']));
   });
 
   it("Today's prompt to plan the next stretch opens planning ahead itself", async () => {

@@ -619,7 +619,7 @@ describe('the Review step', () => {
     });
   });
 
-  // While a flow is open the app around it is dimmed (PF6), so its own Save and exit is the way out: the minutes are added,
+  // While a flow is open the sidebar's places are hidden (PF6), so its own Save and exit is the way out: the minutes are added,
   // the block under way ends at that minute, and the step is kept.
   describe('the app around it', () => {
     const WEEK = '2026-11-02';
@@ -650,18 +650,10 @@ describe('the Review step', () => {
       expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.planning_min).toBe(4);
       expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
     };
-    it('dims every place, in the sidebar, on its ⌘ key and in Search, while Capture and Search open over the flow', async () => {
+    it('hides the sidebar’s places, with their ⌘ keys and Search’s places off, while Capture and Search open over the flow', async () => {
       const t = await open();
       const steps = () => screen.getByRole('tablist', { name: 'Planning steps' });
-      const places = [...document.querySelectorAll<HTMLElement>('.side .nav button, .side .brand')];
-      expect(places).toHaveLength(11);
-      for (const place of places) {
-        // Dimmed, not gone from the Tab order.
-        expect(place).toHaveAttribute('aria-disabled', 'true');
-        expect(place.tabIndex).toBe(0);
-        await userEvent.click(place);
-        expect(steps()).toBeInTheDocument();
-      }
+      expect(document.querySelectorAll('.side .nav button, .side button.brand')).toHaveLength(0);
       for (const key of ['5', ',']) fireEvent.keyDown(document.body, { key, metaKey: true });
       expect(steps()).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: /^Search/ }));
@@ -676,7 +668,7 @@ describe('the Review step', () => {
       // Its own exit is the way out, and the places come back.
       await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
       await saved(t);
-      expect(screen.getByRole('button', { name: 'Goals' })).not.toHaveAttribute('aria-disabled');
+      expect(screen.getByRole('button', { name: 'Goals' })).toBeInTheDocument();
     });
     it('a notification tapped stays in the flow, with its block’s question over it', async () => {
       const t = await open();

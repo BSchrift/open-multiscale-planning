@@ -75,7 +75,8 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .prog span{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
 .prog i{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink)}
 .day{position:relative;border-left:1px solid var(--hairline)}
-.cev.compact{display:flex;align-items:center;padding:0 var(--space-2);font-size:var(--fs-caption);line-height:1.1}
+.cev.compact{display:flex;align-items:center;padding:0 var(--space-2);font-size:var(--fs-caption);line-height:1.1;white-space:nowrap}
+.cev.compact>:is(.cevt,.blktitle){min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* +N more beside blocks at the same time, for those with no room: over the day, under one being dragged. */
 .cev.cevmore{z-index:calc(var(--z-raised) + 1);display:block;padding:var(--space-1);border:1px solid var(--hairline);background:var(--card);color:var(--project-ink);font:inherit;font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2;text-align:center;white-space:normal;cursor:pointer}
 .zoombtn:disabled{opacity:.35;cursor:default}

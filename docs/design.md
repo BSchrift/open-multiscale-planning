@@ -210,7 +210,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
 | Raised: selected on the phone's Today, or held and dragged on any calendar | The block itself, lifted: its state's look on its own radius and edge, where it was, with `--shadow-3`. Selected, it grows down to hold what it can do now, in `--dur-medium` on `--ease`, at once with reduced motion, and the block in the lane hides under it. |
 
-Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
+Only Done is ever struck through. The current-time line passes behind blocks and events, with only its dot in front.
 
 No block is drawn under 24px on any calendar, and one whose box then meets the next goes beside it, as two at the same time
 do: `dayLayout` and `drawnHeight` (`components/weekgrid/columns.ts`), which Today, Week and the Schedule step share. On desktop

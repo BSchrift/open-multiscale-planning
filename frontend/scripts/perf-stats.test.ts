@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { compare, inTurn, mannWhitney, percentile, summarize } from './perf-stats';
+import { compare, inTurn, mannWhitney, percentile, summarize, untilDone } from './perf-stats';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+describe('waiting for a long setup', () => {
+  /** What's left each time it's asked, a second apart by its own clock, the last over and over. */
+  const asked = (...left: number[]) => {
+    let at = 0;
+    const clock = { now: () => at * 1000, wait: async () => void at++ };
+    return { left: async () => left[Math.min(at, left.length - 1)]!, clock, seconds: () => at };
+  };
+
+  it('goes on for as long as less is left, however long that takes', async () => {
+    // On 23 December 2026 a first launch on five years took a slow runner over its two minutes, still getting on.
+    const slow = asked(...Array.from({ length: 300 }, (_, i) => 60 - Math.floor(i / 5)), 0);
+    await untilDone('The first launch', slow.left, { stuckMs: 10_000, ...slow.clock });
+    expect(slow.seconds()).toBe(300);
+  });
+
+  it("gives up once nothing more has gone for its time, saying what's left", async () => {
+    const stuck = asked(60, 40, 25, 25);
+    await expect(untilDone("base's first launch", stuck.left, { stuckMs: 10_000, ...stuck.clock })).rejects.toThrow("base's first launch got no further in 10 s: 25 of 60 left");
+    expect(stuck.seconds()).toBe(12);
+  });
+});
 
 describe('percentiles', () => {
   it('takes the nearest rank, so p99 of 100 samples is the 99th', () => {

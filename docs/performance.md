@@ -148,8 +148,8 @@ every record's expiry and removes what retention no longer keeps (`core/expiry.t
 over half of five years', which leaves about 18,500. Today stays empty until that's done: about 35 seconds in CI's
 desktop Chromium on five years, and over two minutes with the phone's CPU slowed. A device does that once, the first
 time it launches with records from before retention, so it isn't a KPI. The runner launches each build once on the data
-at full speed and waits for a record that launch removes to be gone (`openLaunched` in `e2e/perf/harness.ts`), and the
-KPIs time the actions and launches after it, as the Mac app's do.
+at full speed and waits for what that launch removes to be gone (`openLaunched` in `e2e/perf/harness.ts`), however long
+it takes, unless it gets no further for a minute. The KPIs time the actions and launches after it, as the Mac app's do.
 
 ### The runner
 

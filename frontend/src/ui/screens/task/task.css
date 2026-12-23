@@ -8,6 +8,10 @@
   gap: 0;
   padding: 0;
   overflow: hidden;
+  /* The space a phone sheet keeps above its buttons as it scrolls (shell.css) is for what scrolls in here instead
+     (below). Kept on the sheet too, WebKit slid the whole popup up to make it, leaving a blank under it at the
+     accessibility text sizes. */
+  scroll-padding-bottom: 0;
 }
 
 [data-layout] .taskpopform {

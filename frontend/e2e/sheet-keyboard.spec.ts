@@ -6,7 +6,7 @@
 // screenshots. The iPhone's own versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded } from './seed';
+import { openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -218,15 +218,38 @@ test("Capture's description keeps the line being typed above Save and the keyboa
   await page.screenshot({ path: info.outputPath('capture-description.png') });
 });
 
-test("Add task's and the task popup's descriptions keep the line being typed above their buttons", async ({ page }) => {
+test("Add task's description keeps the line being typed above its buttons", async ({ page }) => {
   await openProject(page);
   await page.getByRole('button', { name: 'Add task to Make a starter' }).click();
   const add = page.getByRole('dialog', { name: 'Add task' });
   await add.getByLabel('Title').fill('Proof the dough');
   await typeLines(page, add, add.getByRole('button', { name: 'Add' }).locator('..'));
-  await add.getByRole('button', { name: 'Cancel' }).click();
+});
 
+// On a page of its own, so the popup opens with the keyboard down, as it does for a person. Opened after Add task, with
+// the keyboard still up, its lines could land clear of the bar without the popup keeping them there.
+test("the task popup's description keeps the line being typed above its buttons", async ({ page }) => {
+  await openProject(page);
   await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
   await typeLines(page, popup, popup.getByRole('button', { name: 'Save' }).locator('..'));
+});
+
+test('at the largest text, the task popup keeps the line being typed just above the keyboard, with no blank under it', async ({ page }) => {
+  await openProject(page);
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  const popup = page.getByRole('dialog', { name: 'Feed the starter' });
+  const description = popup.getByRole('textbox', { name: 'Description' });
+  await description.click();
+  const top = await keyboardUp(page);
+  await inReach(popup, top, []);
+  for (const line of ['Which is best', 'or the station', 'on weekends']) {
+    await page.keyboard.type(line);
+    await page.keyboard.press('Enter');
+    // Its buttons scroll with the rest at this size, so the keyboard is what the line stays above.
+    await expect.poll(() => caretShows(description, page.locator('#standin-keyboard'), top), { message: `after typing "${line}"` }).toBe('shows');
+  }
+  // The popup's form scrolls in the sheet, down to its foot; the sheet itself stays put.
+  expect(await popup.evaluate((el) => el.scrollTop)).toBe(0);
 });

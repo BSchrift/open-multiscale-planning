@@ -72,6 +72,7 @@
 :where([data-layout]) .planning .msl .msub{padding-left:calc(var(--space-8) + var(--space-1));color:var(--ink-2)}
 :where([data-layout]) :is(.msl,.ovrow) .acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 :where([data-layout='phone']) :is(.msl,.ovrow) .acts{flex-direction:column;align-items:flex-start}
+:where([data-layout]) .ovrow .acts{padding-top:var(--space-1)}
 :where([data-layout]) :is(.msl,.ovrow) .confirmq{flex:1 1 100%}
 :where([data-layout]) .planning .msl > .planform{flex:1 1 100%}
 :where([data-layout]) .planning .tk .tm.late{color:var(--danger)}
@@ -191,7 +192,7 @@
 :where([data-layout='phone']) .planning .pkt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 :where([data-layout='phone']) .planning .pkt .small{color:var(--ink-2)}
 :where([data-layout='phone']) .planning .plede{padding:var(--space-1) var(--space-2) var(--space-1) var(--space-3)}
-:where([data-layout='phone']) .planning .needstrip{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border-top:1px solid var(--hairline);background:var(--card);color:var(--ink-2)}
+:where([data-layout='phone']) .planning .needstrip{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:var(--space-1) var(--space-4);border-top:1px solid var(--hairline);background:var(--card);color:var(--ink-2)}
 :where([data-layout='phone']) .planning .needstrip .needw{flex:1 1 auto;min-width:0}
 :where([data-layout='phone']) .planning .needstrip strong{color:var(--ink)}
 :where([data-layout='phone']) .planning .needstrip .btn{flex:none}
@@ -226,6 +227,8 @@
 :where([data-layout]) .planning .tk.done .lrowtitle{color:var(--ink-3);text-decoration:line-through}
 :where([data-layout='phone']) .planning .ntrow .lrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout='phone']) .planning .ntrow .lrowtrail{grid-column:2;justify-self:start}
+:where([data-layout='phone']) .planning .ntrow .ntacts{justify-content:flex-start}
+:where([data-layout]) .planning :is(.pn,.lrowmeta) .kindmark{margin-right:var(--space-2);vertical-align:middle}
 :where([data-layout]) .planning .wsr{min-height:30px;padding:var(--space-1) 0;font-size:var(--fs-meta)}
 :where([data-layout]) .planning .wsr .lrowtrail{color:var(--ink-2);white-space:nowrap}
 :where([data-layout]) .planning .tk.on{background:var(--accent-tint)}

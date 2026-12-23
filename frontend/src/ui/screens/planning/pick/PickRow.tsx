@@ -172,10 +172,14 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
         title={
           <>
             {r.title}
-            {r.c.task.notes && <NoteMark />}
+            {r.c.task.notes && (
+              <span aria-hidden="true">
+                <NoteMark />
+              </span>
+            )}
           </>
         }
-        states={done ? ['done'] : []}
+        states={[r.c.task.notes ? 'has details' : '', done ? 'done' : ''].filter(Boolean)}
         meta={<Why row={r} selecting={selecting} pills={pills} />}
         onOpen={() => openTask(r.c.task.id, r.note)}
         trailing={

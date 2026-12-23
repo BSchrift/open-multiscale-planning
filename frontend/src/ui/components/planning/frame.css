@@ -31,8 +31,6 @@
 :where([data-layout='phone']) .planframe .framerow{flex:none;gap:0 var(--space-2);padding:var(--space-1) var(--space-4) 0;background:var(--ground)}
 :where([data-layout='phone']) .planframe .framerow h1{flex:1 1 0;font-size:var(--fs-heading);font-weight:var(--fw-strong);line-height:1.25}
 :where([data-layout='phone']) .planframe .framedates{flex:1 0 100%}
-:where([data-layout='phone']) .planframe .framedates .wkarrows{flex-wrap:wrap;margin-left:calc(-1 * var(--space-3))}
-:where([data-layout='phone']) .planframe .framedates .datesbtn{padding-left:0}
 :where([data-layout='phone']) .planframe .framepin{flex:none;display:flex;flex-direction:column;padding:0 var(--space-4) var(--space-1);border-bottom:1px solid var(--hairline);background:var(--ground)}
 :where([data-layout='phone']) .planframe .frametabrow{margin:0 calc(-1 * var(--space-2))}
 [data-layout='phone'] .planframe .flowstep{display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:var(--space-1) var(--space-2);line-height:var(--lh-caption)}
@@ -41,9 +39,9 @@
 :where([data-layout='phone']) .planframe .tabdone{margin-left:0}
 :where([data-layout='phone']) .planframe .framepanel{display:flex;flex:1 1 auto;flex-direction:column;min-height:0}
 :where([data-layout='phone']) .planframe .framebar{position:relative;flex:none;padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border-top:1px solid var(--hairline);background:var(--card)}
-:where([data-layout='phone']) .planframe .framebtns > :last-child{flex:1 0 auto}
+:where([data-layout='phone']) .planframe .framebar .actionslot:last-child > .btn{flex:1 1 auto}
 /* Three share the line, as Finish's do, with less room inside each. */
-[data-layout='phone'] .planframe .framebtns:has(> :nth-child(3)) > .btn{padding-inline:var(--space-2)}
+[data-layout='phone'] .planframe .framebar .actionbtns:has(> :nth-child(3)) .btn{padding-inline:var(--space-2)}
 :where([data-layout='phone']) .planframe .frameheld.floating{position:absolute;left:var(--space-4);right:var(--space-4);bottom:calc(100% + var(--space-4));z-index:calc(var(--z-raised) + 6)}
 
 /* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css): the frame grows with the step, the
@@ -52,9 +50,9 @@
 /* Save and exit wraps beside Add, and the dates between their arrows, so each keeps its line. */
 [data-layout='phone'] .flowpane.big .planframe .frameexit{flex:0 1 calc(100% - var(--tap) - var(--space-4))}
 [data-layout='phone'] .flowpane.big .planframe .framerow h1{flex:1 0 100%}
-[data-layout='phone'] .flowpane.big .planframe .framedates .wkarrows{display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%;margin-right:calc(-1 * var(--space-3))}
+[data-layout='phone'] .flowpane.big .planframe .framedates .timenav{flex-wrap:wrap;width:100%}
+[data-layout='phone'] .flowpane.big .planframe .framedates .timenavstep{display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%}
 [data-layout='phone'] .flowpane.big .planframe .framedates .wkdates{white-space:normal}
-[data-layout='phone'] .flowpane.big .planframe .framedates .wkarrows > :nth-child(4){grid-column:1/-1;justify-self:start}
 :where([data-layout='phone']) .flowpane.big .planframe .framepanel{flex:1 0 auto}
 :where([data-layout='phone']) .flowpane.big .planframe .framebar{position:sticky;bottom:0;z-index:calc(var(--z-raised) + 6)}
 :where([data-layout='phone']) .flowpane.big .planframe .frameheld{margin:var(--space-4)}
@@ -63,19 +61,13 @@
 [data-layout] .planframe .fitline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);width:100%;min-height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-label);text-align:left;cursor:pointer}
 [data-layout] .planframe .fitline .fittext{min-width:0}
 [data-layout] .planframe .fitline .fitlead{font-weight:var(--fw-strong)}
-[data-layout] .planframe .fitline .fitmeter{display:flex;flex:1 1 6em;max-width:240px}
-[data-layout] .planframe .fitline .meter{--meter-surface:var(--ground)}
-/* The gap between two kinds goes beside a small one, never over it. */
-[data-layout] .planframe .fitline .meterfill{box-sizing:content-box}
+[data-layout] .planframe .fitline .meter{flex:1 1 6em;max-width:240px}
 [data-layout] .planframe .fitline.nearly .fitlead{color:var(--warn)}
 [data-layout] .planframe .fitline.over .fitlead{color:var(--danger)}
 [data-layout] .planframe .fitline .fwarn{margin-right:var(--space-1);color:var(--danger);vertical-align:middle}
 [data-layout] .planframe .fdelta{font-weight:var(--fw-strong);color:var(--ink);animation:fitin var(--dur-medium) var(--ease)}
 @media (prefers-reduced-motion:reduce){[data-layout] .planframe .fdelta{animation:none}}
 [data-layout='phone'] .planframe .fitline{flex-wrap:nowrap;font-size:var(--fs-meta)}
-[data-layout='phone'] .planframe .fitline .fitmeter{flex:1 1 2em;min-width:2em}
+[data-layout='phone'] .planframe .fitline .meter{flex:1 1 2em;min-width:2em}
 [data-layout='phone'] .flowpane.big .planframe .fitline{flex-wrap:wrap}
-/* In the sheet, the same bar at the sheet's width. */
-[data-layout] .fitwhole .fitmeter:has(> .meter){display:flex;width:auto}
-[data-layout] .fitwhole .meterfill{box-sizing:content-box}
 @keyframes fitin{from{opacity:0}to{opacity:1}}

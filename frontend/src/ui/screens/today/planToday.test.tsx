@@ -185,9 +185,9 @@ describe('Plan today', () => {
       // On phone the sheet goes while the block waits on the day; on desktop the panel says what's being placed.
       if (layout === 'phone') {
         await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Plan today' })).toBeNull());
-        expect(await screen.findByText('Placing Renew the passport, 45m')).toBeVisible();
+        expect(await screen.findByRole('region', { name: 'Placing Renew the passport' })).toHaveTextContent('(45m)');
       } else {
-        expect(await screen.findByRole('group', { name: 'Placing Renew the passport' })).toBeVisible();
+        expect(await screen.findByRole('region', { name: 'Placing Renew the passport' })).toBeVisible();
       }
       const handle = await screen.findByRole('slider', { name: /^Time for Renew the passport, being placed/ });
       expect(handle).toHaveFocus();

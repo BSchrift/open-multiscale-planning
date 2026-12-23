@@ -3,8 +3,8 @@
 
 import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
-import type { LocalDate, Minutes, Task } from './types';
+import { addDays, formatDate, formatMinutes, formatTime, formatTimeOfDay, formatWeekday, formatWeekdayLong, instantMs, isDay } from './dates';
+import type { CalendarEvent, Instant, LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
 export function dayListTitle(day: LocalDate, today: LocalDate): string {
@@ -118,3 +118,50 @@ export function whenWords(
   if (task.deadline === true) return { shown: `Due ${from.said === 'today' || from.said === 'tomorrow' ? from.said : from.shown}`, said: `due ${from.said}`, clock: false };
   return { ...from, clock: false };
 }
+
+/** A stretch of time, in instants' milliseconds or a day's minutes. */
+interface Stretch {
+  start: number;
+  end: number;
+}
+
+/** Stretches in time order, those that touch or overlap joined. */
+function joined(list: readonly Stretch[]): Stretch[] {
+  const out: Stretch[] = [];
+  for (const r of [...list].sort((a, b) => a.start - b.start)) {
+    const last = out[out.length - 1];
+    if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+    else out.push({ start: r.start, end: r.end });
+  }
+  return out;
+}
+
+/** Calendar events as the time they take; all-day events leave time free. */
+const timed = (events: readonly CalendarEvent[]) => events.filter((e) => !e.all_day).map((e) => ({ start: instantMs(e.start), end: instantMs(e.end) }));
+
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
+/** 'Busy 12:30pm to 1:30pm and 4pm to 4:30pm': each busy range still to come, or null with none. */
+export function busyWords(events: readonly CalendarEvent[], now: number, zone: string): string | null {
+  const left = joined(timed(events)).filter((r) => r.end > now);
+  if (!left.length) return null;
+  return `Busy ${listed(left.map((r) => `${formatTime(r.start, zone)} to ${formatTime(r.end, zone)}`))}`;
+}
+
+/**
+ * What the time from now holds, with nothing under way: busy until the end of the event on now, joined with any that
+ * touch it, or free until the next block or event, whichever comes first.
+ */
+export function untilWords(busy: readonly Stretch[], nextBlock: number | null, now: number, at: (time: number) => string): { busy: boolean; shown: string; until: number | null } {
+  const ranges = joined(busy);
+  const on = ranges.find((r) => r.start <= now && now < r.end);
+  if (on) return { busy: true, shown: `Busy until ${at(on.end)}`, until: on.end };
+  const ahead = [...ranges.filter((r) => r.start > now).map((r) => r.start), ...(nextBlock === null ? [] : [nextBlock])];
+  if (!ahead.length) return { busy: false, shown: 'Free for the rest of the day', until: null };
+  const until = Math.min(...ahead);
+  return { busy: false, shown: `Free until ${at(until)}`, until };
+}
+
+/** untilWords for a day's calendar events and next block, on the clock's time. */
+export const freeOrBusy = (events: readonly CalendarEvent[], nextBlock: Instant | null, now: number, zone: string) =>
+  untilWords(timed(events), nextBlock ? instantMs(nextBlock) : null, now, (t) => formatTime(t, zone));

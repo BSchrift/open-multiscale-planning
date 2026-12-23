@@ -110,7 +110,7 @@ test("desktop: a block moved by hand has a bottom edge that snaps its length to 
   await page.mouse.move(x, edge.y + edge.height / 2 + (hour * 20) / 60, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7:15pm/ })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Placing Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7:15pm (1h 15m)');
+  await expect(page.getByRole('region', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7:15pm (1h 15m)');
 
   await page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7:15pm/ }).focus();
   for (const end of ['7:30pm', '7:15pm', '7pm', '6:45pm', '6:30pm', '6:15pm']) {
@@ -241,7 +241,7 @@ test("a past week can be read but not changed: its blocks don't move, open their
     const analytics = page.getByRole('menuitem', { name: "See that week's analytics" });
     await expectTapTarget(analytics);
     await analytics.click();
-  } else await page.getByRole('button', { name: "See this week's analytics" }).click();
+  } else await page.getByRole('button', { name: "See that week's analytics" }).click();
   const a = pane(page, 'Analytics');
   await expect(a.getByText('Oct 26 to Nov 1')).toBeVisible();
   await expect(a.getByText('Past week')).toBeVisible();

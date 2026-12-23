@@ -11,7 +11,7 @@ import { NowLine } from '../../components/NowLine';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
-import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, useWidth } from '../../components/weekgrid';
+import { clearLane, columnStyle, dayLayout, dayName, drawnHeight, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapNote, shownColumns, slotRange, useWidth } from '../../components/weekgrid';
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -72,13 +72,15 @@ export function DragDay(props: {
   const { date, ctx, floor, moving, ghosts = [], hour = HOUR_PX } = props;
   const y = (m: number) => ((m - DAY_FROM) * hour) / 60;
   const { clock, layout, platform } = useApp();
+  /** Where the day's blocks end: at its edge on phone, and 4px in on desktop (phone.css, today.css). */
+  const edge = layout === 'phone' ? '0px' : '4px';
   const nowMin = localMinutes(clock.now(), clock.zone());
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
   // A dropped block stays where it landed until the saved position comes back.
   const [preview, setPreview] = useLanded(props.blocks);
   // Blocks at the same time sit side by side, laid out where they're saved, so a block being dragged keeps its column.
   const [measure, width] = useWidth<HTMLDivElement>();
-  const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
+  const groups = dayLayout(props.blocks, hour).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
   const live = (b: PlacedBlock) => props.editing && b.start >= floor && !b.past;
   const bounds = { from: floor, to: DAY_TO };
   const zones: { top: number; h: number; lock?: boolean }[] = [];
@@ -205,7 +207,7 @@ export function DragDay(props: {
         aria-valuemax={DAY_TO - floor}
         aria-valuenow={DAY_TO - shown.start}
         aria-valuetext={`${dayName(date)}, ${slotRange(shown)}`}
-        style={{ top: y(shown.start), height: Math.max(24, y(shown.end) - y(shown.start)), ...column?.style }}
+        style={{ top: y(shown.start), height: drawnHeight(shown, hour), ...column?.style }}
         onPointerDown={drag('move')}
         onKeyDown={step}
       >
@@ -246,14 +248,14 @@ export function DragDay(props: {
         {ctx.busy
           .filter((e) => e.date === date && !props.blocks.some((b) => b.id === e.id))
           .map((e, i) => (
-            <div key={`b${i}`} className={`cev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: Math.max(13, y(e.end) - y(e.start)) }}>
+            <div key={`b${i}`} className={`cev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: drawnHeight(e, hour) }}>
               {e.title || 'Busy'}
             </div>
           ))}
         {props.info
           .filter((e) => e.date === date)
           .map((e, i) => (
-            <div key={`i${i}`} className={`cev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }}>
+            <div key={`i${i}`} className={`cev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: drawnHeight(e, hour) }}>
               {e.title}
             </div>
           ))}
@@ -262,14 +264,14 @@ export function DragDay(props: {
           const drawn = group.items
             .filter((c) => c.col < shown)
             .map(({ item: b, col, with: others }) => {
-              const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? MORE_INSET : '0px'), others } : undefined;
+              const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? `(${edge} + ${MORE_INSET})` : edge), others } : undefined;
               if (live(b)) {
                 const unschedule = props.onUnschedule && (() => props.onUnschedule!(b));
                 return handle(b.id, b.title, b.kind, b, b.id !== props.selected, { change: (s) => props.onChange(b, s), commit: true, open: () => props.onOpen(b.id), enter: () => props.onOpen(b.id), ...(unschedule ? { unschedule } : {}) }, column);
               }
-              const h = Math.max(13, y(b.end) - y(b.start));
+              const h = y(b.end) - y(b.start);
               return (
-                <div key={b.id} className={`cev ${fixedLook(b, h < 24)}${h < 24 ? ' compact' : ''}`} style={{ top: y(b.start), height: h, ...column?.style }}>
+                <div key={b.id} className={`cev ${fixedLook(b, h < 24)}${h < 24 ? ' compact' : ''}`} style={{ top: y(b.start), height: drawnHeight(b, hour), ...column?.style }}>
                   <BlockMarks state={blockState({ result: b.result, ended: b.ended, now: b.now })} short={h < 24} look={LOOK[b.kind]} />
                   <OutcomeTag result={b.result} />
                   <span className="blktitle">{b.title}</span>
@@ -284,7 +286,7 @@ export function DragDay(props: {
               group={group}
               shown={shown}
               className="cev cevmore"
-              style={{ top: y(group.start), height: Math.max(44, y(group.end) - y(group.start)), left: 'auto', right: 0, width: MORE_PX }}
+              style={{ top: y(group.start), height: Math.max(44, y(group.end) - y(group.start)), left: 'auto', right: edge, width: MORE_PX }}
               canOpen={live}
               onOpen={(b) => props.onOpen(b.id)}
             />,
@@ -298,7 +300,7 @@ export function DragDay(props: {
               type="button"
               className={`cev ghost ${blockClass('project', 'suggested')}`}
               aria-label={`Suggested ${g.label}: use this time`}
-              style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)), ...(together(g) ? columnStyle(0, 2, '4px') : {}) }}
+              style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)), ...(together(g) ? columnStyle(0, 2, '4px', edge) : {}) }}
               onClick={g.onAccept}
             >
               <span className="cevt">Suggested {formatTimeOfDay(g.start)}</span>
@@ -307,7 +309,7 @@ export function DragDay(props: {
         {sug && (
           <div
             className={`cev sugblock ${blockClass(LOOK[sug.kind], 'suggested', { short: sugH < 24 })}${sugH < 24 ? ' compact' : ''}`}
-            style={{ top: y(sug.slot.start), height: Math.max(13, sugH), ...(sugBeside ? columnStyle(1, 2, '4px') : {}) }}
+            style={{ top: y(sug.slot.start), height: Math.max(13, sugH), ...(sugBeside ? columnStyle(1, 2, '4px', edge) : {}) }}
             role="img"
             aria-label={`${sug.title}, suggested, ${slotRange(sug.slot)}`}
           >

@@ -67,7 +67,7 @@ const spills = (controls: Locator) =>
   );
 
 for (const width of [390, 375]) {
-  test(`at ${width}pt wide, each day of Today's week strip keeps its hours planned inside it at the accessibility text sizes`, async ({ page }) => {
+  test(`at ${width}pt wide, each day of Today's week strip keeps its free time inside it at the accessibility text sizes`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     for (const body of [28, 53]) {
@@ -75,9 +75,9 @@ for (const width of [390, 375]) {
       // Today opens at the current time with the strip folded into its slim bar, so it's opened at each size.
       const days = (await openStrip(page)).getByRole('button');
       await expect(days).toHaveCount(7);
-      // Every day says its hours planned in full, to a screen reader too.
-      await expect(days.first()).toHaveText(/3h 15m$/);
-      await expect(days.first()).toHaveAccessibleName(/3h 15m planned/);
+      // Every day to come says its free time in full, to a screen reader too.
+      await expect(days.first()).toHaveText(/5h 15m$/);
+      await expect(days.first()).toHaveAccessibleName(/5h 15m free/);
       expect(await spills(days), `at ${body}pt`).toEqual([]);
       for (const day of await days.all()) await expectTapTarget(day);
     }
@@ -675,4 +675,27 @@ test("at the largest text, Needs a new time's week pills wrap their dates inside
   for (const pill of boxes) expect(pill.x + pill.width, 'a pill ends inside the group').toBeLessThanOrEqual(card!.x + card!.width + 0.5);
   expect(await spills(pills), 'words outside a pill').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-new-time-53.png') });
+});
+
+test('at the largest text, a block tapped low on the calendar comes clear of the tab bar and the +, both its buttons in reach', async ({ page }) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...week, block('later', 2, '18:00', '19:00')]);
+  await todayRead(page, true);
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'View and week' }).click();
+  await page.getByRole('menuitem', { name: 'Show as a calendar' }).click();
+  const later = page.locator('[data-block="later"]');
+  // Low on the screen, so its card would grow under the tab bar.
+  await later.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  const box = (await later.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + 12);
+  const card = page.locator('[data-raised="later"]:not(.settling)');
+  await expect(card.getByRole('button', { name: 'Details' })).toBeVisible();
+  const plus = page.locator('.fab');
+  await expect
+    .poll(async () => {
+      const c = (await card.boundingBox())!;
+      return c.y + c.height - (await plus.boundingBox())!.y;
+    })
+    .toBeLessThanOrEqual(0);
 });

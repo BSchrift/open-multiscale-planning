@@ -35,9 +35,9 @@ async function planned(w: Writer) {
 }
 
 const open = (options: HarnessOptions = {}) => renderScreen('week', { zone: ZONE, seed: planned, ...options });
-const more = () => screen.findByRole('button', { name: 'More' });
-/** Reset is in the header's ⋯. */
-async function reset(name = "Reset this week's plan") {
+const more = () => screen.findByRole('button', { name: 'More actions' });
+/** Reset is last in PageHead's More, after a separator. */
+async function reset(name = "Reset this week's plan…") {
   await userEvent.click(await more());
   await userEvent.click(screen.getByRole('menuitem', { name }));
 }
@@ -51,13 +51,13 @@ describe("Reset this week's plan, on desktop", () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('Past weeks can be viewed but not changed.');
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
   });
 
   it('is not there with nothing planned: only what has already happened', async () => {
     await open({ seed: async (w) => w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't1').then(() => w.create('time_block', { task_id: 't1', start: at(WEEK, '07:30'), end: at(WEEK, '08:30'), tz: ZONE })) });
     await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
   });
 
   it('asks first, saying what goes and what stays, and Cancel changes nothing', async () => {
@@ -94,7 +94,7 @@ describe("Reset this week's plan, on desktop", () => {
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.finished_at ?? null).toBeNull();
     // The week asks to be planned again, and planning opens on its first step.
     expect(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('0');
 
     await userEvent.click(undo);
@@ -104,7 +104,7 @@ describe("Reset this week's plan, on desktop", () => {
     expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ finished_at: at(WEEK, '08:00') });
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
     // ⋯ comes back, with focus.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'More' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More actions' })).toHaveFocus());
   });
 
   it("offers Reset next week's plan on next week, which leaves this week alone", async () => {
@@ -117,7 +117,7 @@ describe("Reset this week's plan, on desktop", () => {
     });
     await more();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    await reset("Reset next week's plan");
+    await reset("Reset next week's plan…");
     const dialog = screen.getByRole('dialog', { name: "Reset next week's plan?" });
     expect(dialog).toHaveAccessibleDescription(
       'This takes out: 1 task picked for next week. It keeps: Your tasks and practices themselves. ' +

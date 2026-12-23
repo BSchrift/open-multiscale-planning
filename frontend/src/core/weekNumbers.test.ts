@@ -5,7 +5,7 @@ import { practicesLeft, slotContext } from './slots';
 import type { Span } from './slots';
 import { ONE_OFFS_BUCKET } from './types';
 import type { AvailabilityBlock, Practice, Task, TaskKind } from './types';
-import { aimMinutes, fitState, numbersWords, weekNumbers } from './weekNumbers';
+import { aimMinutes, fitState, freeNote, numbersWords, weekNumbers } from './weekNumbers';
 
 // The week of Monday Dec 7, in UTC. Awake 7am to 10pm: 15 hours a day, 105 a week.
 const MON = '2026-12-07';
@@ -175,5 +175,12 @@ describe('fitState', () => {
     expect(fitState({ free: 0, share: 1 }, true)).toBe('nearly');
     expect(fitState({ free: -30, share: 1.05 }, true)).toBe('over');
     expect(fitState({ free: -30, share: 1.05 }, false)).toBe('over');
+  });
+});
+
+describe('freeNote', () => {
+  it("says what's left of the week, or what it's over by, short and in full", () => {
+    expect(freeNote({ free: 4935 })).toEqual({ shown: '82h 15m free', said: '82 hours 15 minutes free' });
+    expect(freeNote({ free: -90 })).toEqual({ shown: '1h 30m over', said: '1 hour 30 minutes over' });
   });
 });

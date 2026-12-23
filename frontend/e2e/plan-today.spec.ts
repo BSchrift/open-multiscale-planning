@@ -40,11 +40,11 @@ const MORNING: Seed[] = [
   },
 ];
 
-async function open(page: Page) {
+async function open(page: Page, more: readonly Seed[] = []) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
-  await openSeeded(page, MORNING);
+  await openSeeded(page, [...MORNING, ...more]);
   return errors;
 }
 
@@ -101,7 +101,7 @@ test('Choose a time lowers Plan today to the day, where the block drags to any t
   let plan = await planToday(page, phone);
   await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
   if (phone) await expect(page.getByRole('dialog', { name: 'Plan today' })).toHaveCount(0);
-  else await expect(plan.getByRole('group', { name: 'Placing Buy stamps' })).toBeVisible();
+  else await expect(page.getByRole('region', { name: 'Placing Buy stamps' })).toBeVisible();
   const block = page.getByRole('slider', { name: /^Time for Buy stamps, being placed/ });
   await expect(block).toBeFocused();
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -264,4 +264,15 @@ test('at the largest text on phone, it scrolls as one list with nothing sideways
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
   for (const target of await plan.getByRole('button', { name: /^\d[\d:]*[ap]m: |^Any time: |^Choose a time: |^Buy stamps$/ }).all()) await expectTapTarget(target);
   expect(errors).toEqual([]);
+});
+
+test("on desktop, while a row is placed by hand, blocks side by side end where the day's others do", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', "The phone's day runs to its edge");
+  const placed = (id: string, task: string, from: string, to: string): Seed => ({ type: 'time_block', id, fields: { task_id: task, start: at(19, from), end: at(19, to), tz: 'America/Chicago' } });
+  await open(page, [placed('one', 'passport', '18:00', '19:00'), placed('two', 'tiler', '19:30', '19:45'), placed('three', 'flour', '19:45', '20:00')]);
+  const plan = await planToday(page, false);
+  await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
+  const right = (title: string) => page.locator('.ptday .cev', { hasText: title }).first().evaluate((el) => el.getBoundingClientRect().right);
+  await expect(page.locator('.ptday .cev', { hasText: 'Buy rye flour' })).toBeVisible();
+  expect(await right('Buy rye flour')).toBeCloseTo(await right('Renew the passport'), 0);
 });

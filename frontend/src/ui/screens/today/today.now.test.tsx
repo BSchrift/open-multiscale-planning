@@ -405,7 +405,9 @@ describe('the Now card', () => {
     await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).not.toHaveClass('inlane'));
     now = await raisedCard();
     expect(block).toHaveAccessibleName(/Selected\./);
-    expect(parseFloat(now.style.top)).toBeLessThan(parseFloat(block.style.top));
+    // The block itself, lifted: where it was, and it hides under it.
+    expect(now.style.top).toBe(block.style.top);
+    expect(block).toHaveClass('underraised');
     expect(within(now).queryByRole('button', { name: 'Mark done now' })).toBeNull();
     expect(within(now).queryByRole('button', { name: 'Stop for now' })).toBeNull();
     await userEvent.click(within(now).getByRole('button', { name: 'Start' }));

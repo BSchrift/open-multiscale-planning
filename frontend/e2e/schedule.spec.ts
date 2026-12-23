@@ -62,7 +62,7 @@ test('desktop: drag the task to a time, place it, then place the rest with Undo'
   // The row in the list, rather than the same task's name under Now, which opens its popup.
   await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Write chapter one/ })).toHaveAttribute('aria-current', 'step');
   // Now moves on to the next task, and focus with it, at the top of the list rather than falling to the page.
-  await expect(page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Write chapter one' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Placing Write chapter one' }).getByRole('button', { name: 'Place here' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   await expect(page.getByText('Nothing left to place · 2 at their set times')).toBeVisible();
@@ -105,7 +105,7 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
   await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y - 328, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 7am to 9am, Project\. Being placed\./ })).toBeVisible();
-  await expect(page.getByText(/^Overlaps Morning stretch, /)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Placing Collect the sources' }).getByRole('status')).toContainText('Overlaps Morning stretch, ');
   expect(await session.boundingBox()).toEqual(was);
   await page.screenshot({ path: info.outputPath('schedule-overlap-desktop.png') });
 
@@ -140,7 +140,7 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
   await page.mouse.move(box.x + box.width / 2, box.y - 12, { steps: 3 });
   await page.mouse.up();
   await expect(handle).toHaveAttribute('aria-valuetext', 'Tue Nov 3, 7am to 9am');
-  await expect(page.getByText(/^Overlaps Morning stretch, /)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Placing Collect the sources' }).getByRole('status')).toContainText('Overlaps Morning stretch, ');
   expect(await session.boundingBox()).toEqual(was);
   await page.screenshot({ path: info.outputPath('schedule-overlap-phone.png') });
 
@@ -251,12 +251,12 @@ const longWeek: Seed[] = [
   ]),
 ];
 
-test('desktop: in a long list the one being placed stays at the top under Now, and nothing moves under the pointer', async ({ page }, info) => {
+test('desktop: in a long list the placing bar stays at the foot of the week, and nothing moves under the pointer', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The list beside the week is the desktop layout');
   await page.setViewportSize({ width: 1280, height: 800 });
   const errors = await openSchedule(page, false, longWeek);
-  const now = page.getByRole('region', { name: 'Now' });
-  const title = now.getByRole('heading', { level: 4 });
+  const now = page.getByRole('region', { name: /^Placing / });
+  const title = now.locator('.placingname');
   // Practices are up first, in a list of their own above the tasks, and those at their set times are ticked below them.
   await expect(page.getByText('19 to place · 2 at their set times')).toBeVisible();
   await expect(title).toHaveText('Evening walk');
@@ -265,7 +265,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   expect((await practices.boundingBox())!.y).toBeLessThan((await page.getByRole('list', { name: 'Tasks' }).boundingBox())!.y);
   await page.screenshot({ path: info.outputPath('schedule-practices-desktop.png') });
 
-  // Placing one task after another, Place here stays where it is, at the top, and focus moves on with Now. Evening walk
+  // Placing one task after another, Place here stays where it is, at the foot of the week, and keeps focus. Evening walk
   // lands at its set time, so it joins the group.
   const place = now.getByRole('button', { name: 'Place here' });
   await place.click();
@@ -274,14 +274,14 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   for (let n = 3; n <= 11; n++) {
     await place.click();
     await expect(page.getByText(`${20 - n} to place · 3 at their set times`)).toBeVisible();
-    await expect(title).toBeFocused();
+    await expect(place).toBeFocused();
     expect((await place.boundingBox())!.y).toBe(first.y);
   }
   await expect(title).toHaveText('Email the team');
   await page.screenshot({ path: info.outputPath('schedule-long-desktop.png') });
 
   // Down the list, a row clicked opens its task's popup, stays under the pointer, gets focus back as the popup closes,
-  // and Now, pinned at the top, shows it.
+  // and the bar shows it.
   const far = page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Write the summary/ });
   await far.scrollIntoViewIfNeeded();
   const before = (await far.boundingBox())!;
@@ -293,11 +293,12 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   await expect(title).toHaveText('Write the summary');
   expect((await far.boundingBox())!.y).toBe(before.y);
   await expect(far).toBeFocused();
-  await expect(now).toBeInViewport();
-  // Going back up the list by keys, past rows scrolled under Now, each stops clear of it rather than behind it.
+  await expect(now).toBeInViewport({ ratio: 0.9 });
+  // Going back up the list by keys, past rows scrolled under the pinned Does it fit bar, each stops clear of it rather
+  // than behind it.
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press('Shift+Tab');
-    const pinned = (await now.boundingBox())!;
+    const pinned = (await page.locator('.planpin:visible').boundingBox())!;
     expect((await page.locator(':focus').boundingBox())!.y).toBeGreaterThanOrEqual(pinned.y + pinned.height - 1);
   }
   // Two stops a row, the row and its Remove: ten rows up.
@@ -310,7 +311,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   const ask = page.getByRole('dialog', { name: 'Remove Email the team from this week' });
   await expect(ask).toContainText("Remove Email the team from this week's plan? It stays in its project.");
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  // Scrolled up to Now, it's still drawn over it.
+  // Scrolled up to the pinned bar, it's still drawn over it.
   for (const button of await ask.getByRole('button').all()) await expectOnTop(button);
   await page.screenshot({ path: info.outputPath('schedule-remove-desktop.png') });
   await page.keyboard.press('Escape');
@@ -371,6 +372,7 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
 test('desktop: a task moved by hand stays where it was put when it is clicked, and a click on a task or its block opens its popup', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await openSchedule(page, false);
+  const placing = page.getByRole('region', { name: /^Placing / });
   const now = page.getByRole('region', { name: 'Now' });
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\. Being placed\./ });
   // One column right and 48px down: a day later and an hour later, at 48px an hour.
@@ -392,10 +394,10 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
   await expect(popup).toHaveCount(0);
   await expect(row).toBeFocused();
   await expect(moved).toBeVisible();
-  await expect(now.getByText('Tue Nov 3, 3pm to 5pm (2h)')).toBeVisible();
+  await expect(placing).toContainText('Tue Nov 3, 3pm to 5pm (2h)');
 
   // Placed there, a click on its block opens its popup, and the block stays.
-  await now.getByRole('button', { name: 'Place here' }).click();
+  await placing.getByRole('button', { name: 'Place here' }).click();
   const placed = page.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 3pm to 5pm, Project\. Arrow keys move it.*Enter opens it\.$/ });
   await expect(placed).toBeVisible();
   const at = (await placed.boundingBox())!;
@@ -536,8 +538,8 @@ test("Mark done on a placed task's card finishes the task and takes its block of
 test('desktop: a right-click on empty time offers New task here while a task waits, and Capture saves it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout; phone has New task');
   const errors = await openSchedule(page, false);
-  const now = page.getByRole('region', { name: 'Now' });
-  await expect(now.getByRole('heading', { name: 'Collect the sources' })).toBeVisible();
+  const waiting = page.getByRole('region', { name: 'Placing Collect the sources' });
+  await expect(waiting).toBeVisible();
   // Wednesday on the editing grid, 4pm: ten hours after 6am at 48px an hour.
   await page.locator('.colbody[data-drop-date="2026-11-04"]').click({ button: 'right', position: { x: 20, y: 481 } });
   const menu = page.getByRole('menu', { name: 'Wed Nov 4, 4pm' });
@@ -551,8 +553,7 @@ test('desktop: a right-click on empty time offers New task here while a task wai
   await expect(capture).toHaveCount(0);
   await expect(page.locator('.ev').filter({ hasText: 'Book dentist' }).first()).toBeVisible();
   // The step's task still waits where it was.
-  await expect(now.getByRole('heading', { name: 'Collect the sources' })).toBeVisible();
-  await expect(now.getByRole('button', { name: 'Place here' })).toBeVisible();
+  await expect(waiting.getByRole('button', { name: 'Place here' })).toBeVisible();
 
   // From the keys: Shift-F10 on a day opens the same menu there, and Esc puts focus back on the day.
   const thursday = page.getByRole('group', { name: /^Thu Nov 5\./ });
@@ -584,4 +585,33 @@ test("phone: + in the step's bar is New task, opening Capture at the first free 
   // The step's task still waits in the dock.
   await expect(page.locator('.flowdock').getByRole('button', { name: 'Place here' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("desktop: a placed block's × waits for the pointer or its focus, so a short block beside another has the room for its name", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  const half = (id: string, task: string, from: string, to: string): Seed => ({ type: 'time_block', id, fields: { task_id: task, start: `2026-11-05T${from}:00Z`, end: `2026-11-05T${to}:00Z`, tz: 'America/Chicago' } });
+  // Quarter hours back to back on Thursday, from 9am in Chicago, drawn side by side.
+  await openSchedule(page, false, [...records, half('h1', 't1', '15:00', '15:15'), half('h2', 't2', '15:15', '15:30')]);
+  const block = page.locator('[data-id="h1"]');
+  const cross = block.getByRole('button', { name: 'Remove Collect the sources from the calendar' });
+  const other = (await page.locator('[data-id="h2"]').boundingBox())!;
+  expect((await block.boundingBox())!.x + (await block.boundingBox())!.width).toBeLessThanOrEqual(other.x);
+  await expect(cross).toHaveCSS('opacity', '0');
+  await expect(cross).toHaveCSS('position', 'absolute');
+  await block.hover();
+  await expect(cross).toHaveCSS('opacity', '1');
+  await expect(cross).toHaveCSS('position', 'relative');
+  await page.mouse.move(2, 2);
+  await expect(cross).toHaveCSS('opacity', '0');
+  await cross.focus();
+  await expect(cross).toHaveCSS('opacity', '1');
+});
+
+test("desktop: the placing bar sits 16px in from the week's card on each side, as on Week and Today", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  await openSchedule(page, false);
+  const card = (await page.locator('.schedweek').boundingBox())!;
+  const bar = (await page.locator('.schedweek .placingbar').boundingBox())!;
+  expect(Math.round(bar.x - card.x)).toBe(16);
+  expect(Math.round(card.x + card.width - bar.x - bar.width)).toBe(16);
 });

@@ -37,7 +37,7 @@ function motion() {
   const ms = parseFloat(css.getPropertyValue('--dur-medium')) || 200;
   return { duration: ms, easing: css.getPropertyValue('--ease').trim() || 'ease-out' };
 }
-const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof Element.prototype.animate !== 'function';
+export const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || typeof Element.prototype.animate !== 'function';
 
 /** The transform that draws a box at `to` while it's laid out at `from`, from its top left corner. */
 function between(from: DOMRect, to: DOMRect) {
@@ -186,7 +186,11 @@ export function CardBody(props: CardProps) {
     return (
       <>
         <div className="rcmeta" aria-hidden="true">
-          <span className="nexttag">Next</span> in {minutesWords(until)}, {range}
+          <span className="nexttag">Next</span>{' '}
+          <span>
+            in {minutesWords(until)}
+            <span className="rcrange">, {range}</span>
+          </span>
         </div>
         {title}
         <div className="rcacts">

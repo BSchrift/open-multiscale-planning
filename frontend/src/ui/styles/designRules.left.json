@@ -61,8 +61,6 @@
     "screens/setup/index.tsx": 1,
     "screens/task/index.tsx": 1,
     "screens/today/ShiftPanel.tsx": 1,
-    "screens/week/Desktop.tsx": 1,
-    "screens/week/Phone.tsx": 1,
     "screens/week/lane.tsx": 1,
     "screens/week/reset.tsx": 1
   },
@@ -95,8 +93,7 @@
     "screens/settings/index.tsx": 1,
     "screens/setup/index.tsx": 4,
     "screens/today/Phone.tsx": 1,
-    "screens/today/index.tsx": 1,
-    "screens/week/Desktop.tsx": 1
+    "screens/today/index.tsx": 1
   },
   "kind": {
     "components/editors/editors.css": 2,
@@ -241,11 +238,10 @@
     "components/day/DayRow.tsx": 1,
     "components/day/RangeRail.tsx": 1,
     "components/notes/NotesField.tsx": 1,
-    "components/weekgrid/WeekGrid.tsx": 6,
+    "components/weekgrid/WeekGrid.tsx": 2,
     "components/weekgrid/holdCreate.tsx": 1,
     "screens/analytics/index.tsx": 3,
     "screens/plan/ProjectsStep.tsx": 1,
-    "screens/today/DayTimeline.tsx": 2,
     "styles/desktop.css": 4
   }
 }

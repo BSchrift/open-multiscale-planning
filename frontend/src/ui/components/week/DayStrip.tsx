@@ -69,9 +69,9 @@ export function DayStrip(props: {
   hint?(date: LocalDate): DayHint;
   /** Names each day's suggested time on a line of its own, as Schedule does. */
   suggestions?: boolean;
-  /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. Its say
+  /** What a day says under its shape, in place of its free time: on the phone's Today, a day gone by says its hours planned. Its say
    *  starts with its text: '2h planned' for '2h'. */
-  under?(date: LocalDate): { text: string; say: string };
+  under?(date: LocalDate): { text: string; say: string } | undefined;
   /** How many tasks are on each day's list with no time, shown under its date. */
   tasks?(date: LocalDate): number;
   onPick(date: LocalDate): void;

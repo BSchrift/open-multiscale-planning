@@ -47,29 +47,30 @@ const card = (page: Page) => page.locator('.cev.raised:not(.settling)');
 /** Every animation on the page that ends has ended. */
 const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
 
-test('the block in progress stays within its own times and right of the hour labels, raised and a little wider, until a tap selects it', async ({ page }) => {
+test('the block in progress stays within its own times and right of the hour labels, raised, until a tap selects it', async ({ page }) => {
   await open(page, '14:10', day);
   const now = card(page);
   await expect(now).toContainText('Write chapter two');
   await expect(now).toContainText('50 min left');
-  // Not tapped: exactly its block's times, its left edge clear of the hour labels and ticks, a little wider to the right.
+  // Not tapped: exactly its block's times and edges, clear of the hour labels and ticks.
   const lane = (await page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
   const gutter = (await page.locator('.day').boundingBox())!;
   let raised = (await now.boundingBox())!;
   expect(Math.abs(raised.y - lane.y)).toBeLessThan(1);
   expect(Math.abs(raised.y + raised.height - (lane.y + lane.height))).toBeLessThan(1);
   expect(raised.x).toBeGreaterThanOrEqual(gutter.x);
-  expect(raised.x + raised.width).toBeGreaterThan(lane.x + lane.width);
+  expect(Math.abs(raised.x + raised.width - (lane.x + lane.width))).toBeLessThan(1);
   // Its actions wait for the tap.
   await expect(now.getByRole('button', { name: 'Mark done now' })).toHaveCount(0);
 
-  // Tapped, it's selected: it grows past its times and over the gutter, with its actions, each a whole tap target.
+  // Tapped, it's selected: the block itself, grown down past its times as far as it needs, with its actions, each a
+  // whole tap target.
   await now.click();
   await settled(page);
   raised = (await card(page).boundingBox())!;
-  expect(raised.y).toBeLessThan(lane.y);
-  expect(raised.y + raised.height).toBeGreaterThan(lane.y + lane.height);
-  expect(raised.x).toBeLessThan(gutter.x);
+  expect(Math.abs(raised.y - lane.y)).toBeLessThan(1);
+  expect(raised.y + raised.height).toBeGreaterThanOrEqual(lane.y + lane.height - 1);
+  expect(Math.abs(raised.x - lane.x)).toBeLessThan(1);
   for (const name of ['Mark done now', 'Stop for now']) await expectTapTarget(card(page).getByRole('button', { name }));
   await expectTapTarget(card(page).getByRole('button', { name: /^Pause, / }));
 });
@@ -154,7 +155,9 @@ test('in the morning the next block is selected when it starts within the hour, 
   await settled(page);
   await expect(card(page)).toContainText('Next in 20 min, 3:30pm to 4pm');
   await expect(card(page)).not.toHaveClass(/inlane/);
-  expect((await card(page).boundingBox())!.y).toBeLessThan((await lane.boundingBox())!.y);
+  const [grown, was] = [(await card(page).boundingBox())!, (await lane.boundingBox())!];
+  expect(Math.abs(grown.y - was.y)).toBeLessThan(1);
+  expect(grown.height).toBeGreaterThan(was.height);
   // Back to Today's own selection, it keeps to its times again, and its Start early starts it.
   await page.locator('.day').click({ position: { x: 150, y: 10 } });
   await settled(page);

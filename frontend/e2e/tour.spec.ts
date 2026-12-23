@@ -270,7 +270,7 @@ test('the links between areas reach their page and come back', async ({ page }, 
     await lane.getByRole('button', { name: /, (Not|Partly) done .*, to schedule$/ }).first().click();
     const card = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) });
     await card.getByRole('button', { name: 'Choose a time' }).click();
-    await expect(shown('Today').getByText(/^Placing /)).toBeVisible();
+    await expect(shown('Today').getByRole('region', { name: /^Placing / })).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(shown('Today')).toBeVisible();
     // Back where it was left: the card's sheet over the sheet it came from.
@@ -282,7 +282,9 @@ test('the links between areas reach their page and come back', async ({ page }, 
   if (phone) await phoneView(page, "See this week's analytics");
   else {
     await tab(page, phone, 'Week');
-    await page.getByRole('button', { name: "See this week's analytics" }).click();
+    // In Week's More, after its two buttons.
+    await pane(page, 'Week').getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menu', { name: 'More actions' }).getByRole('menuitem', { name: "See this week's analytics" }).click();
   }
   await expect(shown('Analytics')).toBeVisible();
   await expect(shown('Analytics').getByText('Nov 2 to Nov 8', { exact: true })).toBeVisible();

@@ -209,8 +209,8 @@
 :where([data-layout='desktop']) .evx:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--card)}
 /* With a pointer that hovers, × and the bar wait for it on the block, where they're wanted, so a full week isn't a field of marks. The grip stays, showing that editing is on. */
 @media (hover:hover){:where([data-layout='desktop']) .evdrag:not(:hover):not(:focus-within) :is(.evx,.evbar){opacity:0}}
-:where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
-:where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
+:where([data-layout='desktop']) .ev.blk.evdraft{z-index:calc(var(--z-raised) + 2);background:linear-gradient(var(--placing-tint),var(--placing-tint)),var(--card);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .evdraft .evh{opacity:0}
 :where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
 :where([data-layout='desktop']) .steptab{min-height:36px;padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .steptab:hover{background:var(--wash)}
@@ -275,3 +275,5 @@
   :where([data-layout='desktop']) .tlbusy{grid-template-columns:96px minmax(0,1fr)}
   :where([data-layout='desktop']) .hbar{grid-template-columns:96px minmax(0,1fr) 96px}
 }
+/* week-03 B: in the answer strip at the top of Today, Week and Done, the block question is part of the page. */
+:where([data-layout='desktop']) .prompt.instrip{position:static;width:auto;max-width:none;box-shadow:none;border:0;padding:0;background:transparent}

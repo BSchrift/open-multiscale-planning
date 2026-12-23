@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { laneRows, overlapGroups, overlapNote, shownColumns } from './columns';
+import { laneRows, overlapGroups, overlapNote, shownColumns, BLOCK_MIN_PX, dayLayout, drawnHeight } from './columns';
 
 const b = (title: string, from: string, to: string) => {
   const m = (t: string) => Number(t.split(':')[0]) * 60 + Number(t.split(':')[1] ?? 0);
@@ -79,5 +79,36 @@ describe('rows above the week', () => {
 
   it('takes no room with nothing waiting', () => {
     expect(laneRows([])).toEqual({ rows: [], count: 0 });
+  });
+});
+
+describe('a day as every calendar draws it', () => {
+  const at = (id: string, start: number, end: number) => ({ id, start, end });
+  const nine = 9 * 60;
+
+  it('draws a block for its time, and none under 24px', () => {
+    expect(drawnHeight(at('a', nine, nine + 60), 40)).toBe(40);
+    // Today leaves a pixel between one block and the next.
+    expect(drawnHeight(at('a', nine, nine + 60), 40, 1)).toBe(39);
+    expect(drawnHeight(at('a', nine, nine + 15), 40)).toBe(BLOCK_MIN_PX);
+    expect(drawnHeight(at('a', nine, nine + 15), 128)).toBe(32);
+  });
+
+  it('puts short blocks whose boxes would meet side by side, until the zoom draws them clear', () => {
+    const quarters = [at('a', nine, nine + 15), at('b', nine + 15, nine + 30)];
+    const [group] = dayLayout(quarters, 40);
+    expect(group!.items.map((c) => [c.item.id, c.col])).toEqual([
+      ['a', 0],
+      ['b', 1],
+    ]);
+    // They share no time, so neither is said to overlap the other.
+    expect(group!.items.every((c) => c.with.length === 0)).toBe(true);
+    expect(dayLayout(quarters, 128).map((g) => g.cols)).toEqual([1, 1]);
+  });
+
+  it('keeps two that only just touch in one column', () => {
+    // Half an hour is 24px at 48px an hour.
+    const halves = [at('a', nine, nine + 30), at('b', nine + 30, nine + 60)];
+    expect(dayLayout(halves, 48).map((g) => g.cols)).toEqual([1, 1]);
   });
 });

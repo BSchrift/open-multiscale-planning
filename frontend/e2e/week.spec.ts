@@ -148,6 +148,7 @@ test("desktop: Move…'s Choose a time drags a block to another day and time and
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
 
   // The bottom edge makes it longer: half an hour, 24px at 48px an hour.
+  await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const edge = (await block.locator('.evh').boundingBox())!;
   await grabMouse(page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 });
   await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 + 24, { steps: 4 });
@@ -188,7 +189,7 @@ test('a block moved by hand shows its grip and its bottom edge, with nothing to 
     await expect(fence.locator('.evgrip')).toBeVisible();
     await expect(fence.getByRole('img')).toHaveCount(0);
     await expect(fence.getByRole('button')).toHaveCount(0);
-    const past = page.locator('.colbody .ev[title^="Draft the summary, Mon Nov 2, 8am"]');
+    const past = page.locator('.colbody .ev[aria-label^="Draft the summary, Mon Nov 2, 8am"]');
     await expect(past).toBeVisible();
     await expect(past.locator('[data-icon="drag"], [data-icon="close"], .evh')).toHaveCount(0);
     await expect(page.getByRole('group', { name: /Arrow keys move it/ })).toHaveCount(1);
@@ -385,7 +386,7 @@ test("phone: Today's strip of days, a block's sheet, and Move to another day", a
   await expectTapTarget(sheet.getByRole('button', { name: 'Move…', exact: true }));
   await sheet.getByRole('button', { name: 'Move…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7pm (1h)');
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await handle.focus();
   await page.keyboard.press('ArrowDown');
@@ -500,7 +501,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   await expect(block).toHaveAccessibleName(/Selected\.$/);
   await nowCard(page, true).getByRole('button', { name: 'Move' }).tap();
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Moving Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7pm (1h)');
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
   await expect(thursday).toContainText('No slot');
   const contrast = await thursday.locator('.wfree').evaluate((el) => {

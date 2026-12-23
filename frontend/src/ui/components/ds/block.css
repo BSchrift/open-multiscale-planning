@@ -52,10 +52,12 @@
 }
 
 /* Another calendar's event: grey stripes with a line-coloured edge. Information only: a dashed outline. */
+/* On the card, so the now line passes behind its words too, with a gap round it where the hours beside it are hatched as well. */
 .blk.k-event {
   border: 0;
+  box-shadow: 0 0 0 var(--border-emphasis) var(--card);
   border-left: 3px solid var(--line);
-  background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px);
+  background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px), var(--card);
   color: var(--ink-2);
 }
 
@@ -108,6 +110,12 @@
   background: var(--placing-tint);
   color: var(--ink);
   box-shadow: var(--shadow-2), inset 0 0 0 var(--border-emphasis) var(--placing);
+}
+
+/* Raised, on every calendar: the block itself, lifted. Its radius and edge stay, and its shadow goes up. */
+[data-layout] .blk:is(.raised, .lifted) {
+  border-radius: var(--radius-block);
+  box-shadow: var(--shadow-3);
 }
 
 .blk.s-drop {

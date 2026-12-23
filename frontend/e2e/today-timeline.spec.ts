@@ -240,19 +240,19 @@ test('the block under way keeps its start and changes only its end, from its edg
   await settled(page);
   // Under way, it's a button on phone too, since it no longer moves.
   const b = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm, One off\./ });
-  // Mid-screen on phone, clear of the edges where a drag scrolls the day on.
-  await b.evaluate((el, phone) => el.scrollIntoView({ block: phone ? 'center' : 'nearest' }), phone);
+  // Mid-screen, clear of the edges where a drag scrolls the day on.
+  await b.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   if (phone) {
     // Half an hour at the phone's 72pt.
     const grip = b.locator('.rz');
     const box = (await grip.boundingBox())!;
     await touchDrag(page, grip, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 36 });
   } else {
-    // Pressed in the middle, it doesn't move.
+    // Pressed in the middle, it doesn't move. Let go past its end, so it's no click either.
     const mid = (await b.boundingBox())!;
     await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height / 2);
     await page.mouse.down();
-    await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height / 2 + 30, { steps: 4 });
+    await page.mouse.move(mid.x + mid.width / 3, mid.y + mid.height + 8, { steps: 4 });
     await page.mouse.up();
     await expect(page.getByText(/^Paint the fence is now/)).toHaveCount(0);
     const edge = (await b.locator('.evh').boundingBox())!;
@@ -647,4 +647,13 @@ test('a press held on time gone by drafts nothing, and a toast says why; a quick
   await expect(page.locator('.cev.holddraft')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('the now line ends with the event it runs behind', async ({ page }) => {
+  const lunch: Seed = { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'g', title: 'Lunch with Ana', start: at('13:30'), end: at('14:30') }] } as Seed['fields'] };
+  await open(page, [planned, project, report, block('b1', { task_id: 't1' }, '16:00', '17:00'), lunch]);
+  await settled(page);
+  const right = (selector: string) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().right);
+  await expect(page.locator('.day > .nowline')).toHaveCount(1);
+  expect(await right('.day > .nowline')).toBeCloseTo(await right('.day > .cev:has-text("Lunch with Ana")'), 0);
 });

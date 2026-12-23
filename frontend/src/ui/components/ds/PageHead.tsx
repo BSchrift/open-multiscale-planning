@@ -22,6 +22,8 @@ export interface PageAction {
   run(): void;
   /** Delete or Drop: last, after a separator, in danger ink. */
   danger?: boolean;
+  /** One that opens a panel beside the page, such as Week's Shift days: whether it's open, said on its button. */
+  expanded?: boolean;
 }
 
 /** How many actions desktop shows as buttons before the rest go under More. */
@@ -38,10 +40,12 @@ export function actionEntries(actions: readonly PageAction[]): MenuEntry[] {
 
 function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
   if (!props.actions.length) return null;
   return (
     <>
       <Button
+        ref={button}
         variant="icon"
         type="button"
         icon="more"
@@ -60,6 +64,8 @@ function MoreMenu(props: { label: string; actions: readonly PageAction[] }) {
           at={at}
           onChoose={(id) => {
             setAt(null);
+            // Back on More first, so a dialog the action opens gives focus back to it on closing.
+            button.current?.focus();
             props.actions.find((a) => a.id === id)?.run();
           }}
           onClose={() => setAt(null)}
@@ -125,7 +131,7 @@ export function PageHead(props: {
               </Button>
             )}
             {shown.map((a) => (
-              <Button key={a.id} type="button" icon={shown.every((s) => s.icon) ? a.icon : undefined} onClick={a.run}>
+              <Button key={a.id} type="button" icon={shown.every((s) => s.icon) ? a.icon : undefined} aria-expanded={a.expanded} onClick={a.run}>
                 {a.label}
               </Button>
             ))}

@@ -126,10 +126,9 @@
 :where([data-layout='phone']) button.cev{overflow:visible}
 :where([data-layout='phone']) button.cev::before{content:'';position:absolute;left:0;right:0;top:min(0px,calc((100% - var(--tap)) / 2));bottom:min(0px,calc((100% - var(--tap)) / 2))}
 :where([data-layout='phone']) .cev.dragblock.calm{font-weight:var(--fw-regular);box-shadow:none}
-:where([data-layout='phone']) .cev.dragblock.draft{background:var(--placing);color:var(--on-kind);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
+:where([data-layout='phone']) .cev.dragblock.draft{background:linear-gradient(var(--placing-tint),var(--placing-tint)),var(--card);box-shadow:var(--shadow-2),inset 0 0 0 var(--border-emphasis) var(--placing)}
 :where([data-layout='phone']) .cev.dragblock.beside{left:50%}
 /* Held, a block lifts before it drags; until then a swipe across it scrolls the day. */
-:where([data-layout='phone']) .cev.dragblock.lifted{box-shadow:var(--shadow-3)}
 :where([data-layout='phone']) .rz{position:absolute;right:0;bottom:-22px;z-index:var(--z-raised);display:flex;align-items:center;justify-content:center;width:44px;height:44px;touch-action:pan-y;cursor:ns-resize}
 :where([data-layout='phone']) .rz i{display:block;width:24px;height:6px;border-radius:var(--radius-block);background:currentColor;border:1px solid var(--card)}
 :where([data-layout='phone']) .tlbtn{width:100%;border:0;border-top:1px solid var(--hairline);background:transparent;text-align:left}
@@ -159,6 +158,7 @@
 :where([data-layout='phone']) .flowdock{padding:var(--space-2) var(--space-4);border-top:1px solid var(--hairline);background:var(--card)}
 :where([data-layout='phone']) .flowbot{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border-top:1px solid var(--hairline);background:var(--card)}
 :where([data-layout='phone']) .flowcap{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border:0;border-radius:var(--radius-circle);background:var(--accent);color:var(--on-accent)}
+:where([data-layout='phone']) .flowcap.outlined{border:1px solid var(--line);background:var(--card);color:var(--ink)}
 :where([data-layout='phone']) .flowcap svg{width:var(--icon-lg);height:var(--icon-lg)}
 :where([data-layout='phone']) .flowsum{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-1) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .pkaxis{position:sticky;top:-20px;z-index:calc(var(--z-raised) + 2);margin:0 calc(-1 * var(--space-4));padding:var(--space-2) var(--space-4) var(--space-1);background:var(--card);border-bottom:1px solid var(--hairline)}

@@ -53,8 +53,8 @@ test('the Now card: Start counts down, Mark done now frees the time, and Undo pu
   if (phone) await expectTapTarget(done);
   await done.click();
   await expect(page.getByText("Marked done. You're free until 4pm.")).toBeVisible();
-  // On phone the now line says it, with the next block marked Next on the day.
-  await expect((phone ? page : now).getByText('Free until 4pm', { exact: true })).toBeVisible();
+  // On phone the now line's name says it, since the block finished early is still drawn across now.
+  await expect(phone ? page.getByRole('img', { name: 'Now, 2pm, free until 4pm' }) : now.getByText('Free until 4pm', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('today-free.png') });
 
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -545,7 +545,8 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   const b = page.getByRole('button', { name: /^Write the report, 4pm to 4:15pm/ });
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
-  expect(box.height).toBeLessThan(24);
+  // The least a block is drawn, though a quarter hour is 10px here.
+  expect(box.height).toBe(24);
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;

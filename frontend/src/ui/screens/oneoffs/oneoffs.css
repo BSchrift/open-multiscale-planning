@@ -55,3 +55,6 @@
 .oneoffs .taskfoot > .tasksdone {
   margin-left: 0;
 }
+.oneoffs .showcompleted {
+  text-align: start;
+}

@@ -115,12 +115,19 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   const state = fitState(numbers, true);
   const { preview } = props;
   // The ring sweeps to each change; a preview shows pale after the fill until it's made.
-  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
+  const change = !preview && delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null;
   const words = numbersWords(numbers);
   const said = [state === 'nearly' ? 'Nearly full' : '', words.planned, words.rest].filter(Boolean).join(', ');
   const body = (
     <>
-      <span className="strong fitname">Does it fit?</span>
+      <span className="fitslot">
+        <span className="strong fitname">Does it fit?</span>
+        {change && (
+          <span key={change} className="fdelta" aria-hidden="true">
+            {change}
+          </span>
+        )}
+      </span>
       <FitRing share={numbers.share} state={state} extra={preview ? preview.minutes / (open || 1) : 0} />
       <span>
         {state === 'nearly' && <span className="weeknearly">Nearly full · </span>}
@@ -130,9 +137,9 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
           {words.rest}
         </span>
       </span>
-      {note && (
-        <span key={note} className="fdelta" aria-hidden="true">
-          {note}
+      {preview && (
+        <span key={preview.text} className="fdelta" aria-hidden="true">
+          {preview.text}
         </span>
       )}
     </>

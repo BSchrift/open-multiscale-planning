@@ -3,7 +3,7 @@
 // inside, and returns to where it was.
 //
 // Given a title, it draws its head: the title at Heading in ink at the start, the way out at the end (a × named Close,
-// the chrome icon button at a tap's size, or the word Close, per CLOSE_AS), a hairline under it only while the body
+// the icon button at a tap's size, or the word Close, per CLOSE_AS), a hairline under it only while the body
 // scrolls. Given a footer, it pins it to the foot on --raised, marked data-dock so a toast docks above it. A sheet whose
 // form has unsaved changes (dirty) stays open on the ×, Esc, the scrim and a drag, saying so in the footer.
 
@@ -15,10 +15,10 @@ import { useApp } from '../app/store';
 import { dragToClose } from './dragToClose';
 import { Button } from './ds/Button';
 import { useDialogFocus } from './useDialogFocus';
+import { UNSAVED } from './editors/useLeave';
 
 /** How a sheet's head offers the way out, per pc-05's answer: a × named Close, or the word Close. */
 export const CLOSE_AS: 'icon' | 'word' = 'icon';
-export const UNSAVED = "Your changes aren't saved.";
 
 export function Sheet(props: {
   /** Its name, when it draws no title of its own. */
@@ -32,17 +32,29 @@ export function Sheet(props: {
   footer?: ReactNode;
   /** Closing would lose unsaved changes: the ways out leave it open and say so. */
   dirty?: boolean;
+  /** On phone it draws its own top, grabber and all, that drags it closed, such as Capture's with its field's label. */
+  ownTop?: boolean;
+  /** Out of the way while something held in it is dragged onto the page behind, which is live meanwhile to be let go on. */
+  aside?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
+  /** Out of sight while a dialog it opened takes its place, such as Project settings' close dialog. */
+  hidden?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
   const [unsaved, setUnsaved] = useState(false);
-  const leave = () => (props.dirty ? setUnsaved(true) : props.onClose());
+  // Changes not saved keep it open, with the line that says so over Cancel and Save, and focus on Save.
+  const leave = () => {
+    if (!props.dirty) return props.onClose();
+    setUnsaved(true);
+    ref.current?.querySelector<HTMLElement>('.sheetfoot .btn.pri')?.focus();
+  };
   // Out of sight with the pane it opened from, it holds its layer back, so the pane in view stays live.
-  const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false });
+  const ref = useDialogFocus<HTMLDivElement>(leave, { layer: shown !== false && !props.aside });
+  const pressed = useRef(false);
   const headingId = useId();
   const head = useRef<HTMLDivElement>(null);
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
@@ -65,12 +77,12 @@ export function Sheet(props: {
     if (!props.dirty) setUnsaved(false);
   }, [props.dirty]);
   // Out of sight with the pane it opened from, as it was when it was drawn inside it.
-  const hide = shown === false ? { visibility: 'hidden' as const } : undefined;
+  const hide = shown === false || props.hidden ? { visibility: 'hidden' as const } : undefined;
   const phone = layout === 'phone';
   const sheet = (
     <div
       ref={ref}
-      className={`sheet stack8${props.tall ? ' tall' : ''}${props.title ? ' headed' : ''}${props.className ? ` ${props.className}` : ''}`}
+      className={`sheet stack8${props.tall ? ' tall' : ''}${props.title ? ' headed' : ''}${props.aside ? ' aside' : ''}${props.className ? ` ${props.className}` : ''}`}
       role="dialog"
       aria-label={props.title ? undefined : props.label}
       aria-labelledby={props.title ? headingId : undefined}
@@ -79,7 +91,7 @@ export function Sheet(props: {
       style={hide}
       onClick={(event) => event.stopPropagation()}
     >
-      {phone && (
+      {phone && !props.ownTop && (
         <div className="sheetgrab" onPointerDown={(event) => dragToClose(event, leave)}>
           <div className="grabber" aria-hidden="true" />
         </div>
@@ -88,7 +100,7 @@ export function Sheet(props: {
         <div ref={head} className="sheethead">
           <h2 id={headingId}>{props.title}</h2>
           {CLOSE_AS === 'icon' ? (
-            <Button variant="chrome" type="button" icon="close" label="Close" onClick={leave} />
+            <Button variant="icon" type="button" icon="close" label="Close" onClick={leave} />
           ) : (
             <Button variant="quiet" type="button" onClick={leave}>
               Close
@@ -111,7 +123,17 @@ export function Sheet(props: {
   );
   const drawn = phone ? (
     <>
-      <button className="scrim" type="button" aria-hidden="true" tabIndex={-1} style={hide} onClick={leave} />
+      <button
+        className="scrim"
+        type="button"
+        aria-hidden="true"
+        tabIndex={-1}
+        style={hide}
+        onPointerDown={() => (pressed.current = true)}
+        // Only a press that began on it: one that opened the sheet as the finger lifted, as a hold on the day does, is
+        // followed by a click where the finger was, over the scrim while the sheet is still on its way up.
+        onClick={() => pressed.current && leave()}
+      />
       {sheet}
     </>
   ) : (

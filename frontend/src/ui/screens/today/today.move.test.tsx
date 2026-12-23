@@ -41,7 +41,7 @@ describe('moving a block on the timeline', () => {
         // 22 minutes lands on a quarter past.
         await drag(el, 22, layout);
         fireEvent.click(el);
-        expect(await screen.findByText('Write the report is now 4:15pm to 5:15pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:15pm to 5:15pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('16:15'), end: at('17:15') });
         expect(await movable(/^Write the report, 4:15pm to 5:15pm/)).toBeVisible();
         expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull();
@@ -59,7 +59,7 @@ describe('moving a block on the timeline', () => {
         const now = vi.spyOn(Date, 'now').mockReturnValue(later);
         fireEvent.click(el);
         now.mockRestore();
-        expect(await screen.findByText('Write the report is now 4:15pm to 5:15pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:15pm to 5:15pm.')).toBeVisible();
         expect(screen.queryByRole('dialog')).toBeNull();
       });
 
@@ -76,7 +76,7 @@ describe('moving a block on the timeline', () => {
           return all(sql, params);
         });
         await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-        expect(await screen.findByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
         await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:00') }));
         slow = false;
@@ -93,7 +93,7 @@ describe('moving a block on the timeline', () => {
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
         el.focus();
         await userEvent.keyboard('{ArrowDown}');
-        expect(await screen.findByText('Write the report is now 4:15pm to 5:15pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:15pm to 5:15pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('16:15'), end: at('17:15') });
       });
 
@@ -111,14 +111,30 @@ describe('moving a block on the timeline', () => {
         expect(screen.queryByText('Suggested 5pm')).toBeNull();
       });
 
+      it('a block grabbed again before its last drop is saved stays lifted when that save lands', async () => {
+        const t = await open(day, { layout });
+        const now = (name: RegExp) => screen.getByRole(layout === 'phone' ? 'slider' : 'button', { name });
+        await drag(await movable(), 30, layout);
+        // Its bottom edge, grabbed where it landed before that drop's save is back.
+        press(edge(now(/^Write the report, 4:30pm to 5:30pm/), layout), layout);
+        fireEvent.pointerMove(window, { clientY: 300 + dayPx(30, layout) });
+        expect(now(/^Write the report, 4:30pm to 6pm/)).toHaveClass('lifted');
+        // The drop's save lands, and the day draws it, while the edge is still held.
+        await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:30') }));
+        await act(() => wait(50));
+        expect(now(/^Write the report, 4:30pm to 6pm/)).toHaveClass('lifted');
+        fireEvent.pointerUp(window, { clientY: 300 + dayPx(30, layout) });
+        await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('18:00') }));
+      });
+
       it('the bottom edge changes its length, and a time outside available hours says so', async () => {
         const t = await open(day, { layout });
         await drag(edge(await movable(), layout), 30, layout);
-        expect(await screen.findByText('Write the report is now 4pm to 5:30pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4pm to 5:30pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:30') });
         // Five and a half hours: 9:30pm, running past 10pm when the day closes.
         await drag(await movable(/^Write the report, 4pm to 5:30pm/), 330, layout);
-        expect(await screen.findByText("Write the report is now 9:30pm to 11pm. That's outside your available hours.")).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 9:30pm to 11pm, outside your available hours.')).toBeVisible();
       });
 
       it('arrow keys move it, Shift and arrows change its length, and Undo takes the steps back together', async () => {
@@ -129,7 +145,7 @@ describe('moving a block on the timeline', () => {
         }, { layout });
         (await movable()).focus();
         await userEvent.keyboard('{ArrowDown}{ArrowDown}{Shift>}{ArrowDown}{/Shift}');
-        expect(await screen.findByText('Write the report is now 4:30pm to 5:45pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:30pm to 5:45pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:45') });
         // Now after Paint the fence, and still the one with focus.
         expect(await movable(/^Write the report, 4:30pm to 5:45pm/)).toHaveFocus();
@@ -142,11 +158,11 @@ describe('moving a block on the timeline', () => {
         const el = await movable();
         el.focus();
         await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-        expect(await screen.findByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
         act(() => el.blur());
         el.focus();
         await userEvent.keyboard('{ArrowDown}');
-        expect(await screen.findByText('Write the report is now 4:45pm to 5:45pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:45pm to 5:45pm.')).toBeVisible();
         expect((await t.history.undo()).kind).toBe('done');
         expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:30') });
         expect((await t.history.undo()).kind).toBe('done');
@@ -170,7 +186,7 @@ describe('moving a block on the timeline', () => {
         expect(await movable(/^Write the report, 4:15pm to 5:15pm/)).toBe(el);
         fireEvent.keyDown(el, { key: 'ArrowDown' });
         release();
-        expect(await screen.findByText('Write the report is now 4:45pm to 5:45pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:45pm to 5:45pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('16:45'), end: at('17:45') });
         await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
         await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:00') }));
@@ -181,11 +197,11 @@ describe('moving a block on the timeline', () => {
         const el = await movable();
         el.focus();
         await userEvent.keyboard('{ArrowDown}');
-        expect(await screen.findByText('Write the report is now 4:15pm to 5:15pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:15pm to 5:15pm.')).toBeVisible();
         act(() => el.blur());
         el.focus();
         await userEvent.keyboard('{ArrowDown}');
-        expect(await screen.findByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 4:30pm to 5:30pm.')).toBeVisible();
         await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
         await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:15'), end: at('17:15') }));
       });
@@ -226,7 +242,7 @@ describe('moving a block on the timeline', () => {
         expect(screen.queryByText(/is now/)).toBeNull();
 
         await drag(edge(el, layout), 30, layout);
-        expect(await screen.findByText('Write the report is now 1pm to 3:30pm.')).toBeVisible();
+        expect(await screen.findByText('Moved Write the report to 1pm to 3:30pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('13:00'), end: at('15:30') });
         const longer = await report(/^Now, Write the report, 1pm to 3:30pm/);
         longer.focus();
@@ -262,7 +278,7 @@ describe('moving a block on the timeline', () => {
     // VoiceOver's swipe up sends Up, which raises the value and moves the block earlier.
     el.focus();
     await userEvent.keyboard('{ArrowUp}');
-    expect(await screen.findByText('Write the report is now 3:45pm to 4:45pm.')).toBeVisible();
+    expect(await screen.findByText('Moved Write the report to 3:45pm to 4:45pm.')).toBeVisible();
     expect(await saved(t)).toMatchObject({ start: at('15:45'), end: at('16:45') });
     const moved = await report(/^Write the report, 3:45pm to 4:45pm/, 'slider');
     expect(moved).toHaveAttribute('aria-valuetext', '3:45pm to 4:45pm');
@@ -319,7 +335,7 @@ describe('moving a block on the timeline', () => {
     await pass(100);
     fireEvent.pointerUp(window, { clientY: 300 });
     fireEvent.click(el);
-    expect(await screen.findByRole('button', { name: 'Details' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Open' })).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(el);
     await taskPopup('Write the report');
@@ -333,7 +349,7 @@ describe('moving a block on the timeline', () => {
     await drag(el, 22, 'phone');
     fireEvent.click(el);
     expect(t.platform.haptics).toEqual(['light']);
-    expect(await screen.findByText('Write the report is now 4:15pm to 5:15pm.')).toBeVisible();
+    expect(await screen.findByText('Moved Write the report to 4:15pm to 5:15pm.')).toBeVisible();
     expect(await saved(t)).toMatchObject({ start: at('16:15'), end: at('17:15') });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -352,12 +368,12 @@ describe('moving a block on the timeline', () => {
       expect(el).toHaveAccessibleDescription('Drag it to move it. Up and down arrow keys move it, and Shift and arrows change its length.');
       // Half an hour: start and end both move.
       await drag(el, 30, 'desktop');
-      expect(await screen.findByText('Write the report is now 4:30pm to 4:45pm.')).toBeVisible();
+      expect(await screen.findByText('Moved Write the report to 4:30pm to 4:45pm.')).toBeVisible();
       expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('16:45') });
       const moved = await report(/^Write the report, 4:30pm to 4:45pm/);
       moved.focus();
       await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
-      expect(await screen.findByText('Write the report is now 4:30pm to 5pm.')).toBeVisible();
+      expect(await screen.findByText('Moved Write the report to 4:30pm to 5pm.')).toBeVisible();
     });
 
     it('under way on desktop, says Shift and arrows change its length', async () => {
@@ -376,7 +392,7 @@ describe('moving a block on the timeline', () => {
       expect(el.querySelector('.rz')).toBeNull();
       expect(el).toHaveAccessibleDescription('Tap to select it, and again to open it. Hold it, then drag to move it.');
       await drag(el, 30, 'phone');
-      expect(await screen.findByText('Write the report is now 4:30pm to 4:45pm.')).toBeVisible();
+      expect(await screen.findByText('Moved Write the report to 4:30pm to 4:45pm.')).toBeVisible();
       expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('16:45') });
     });
   });

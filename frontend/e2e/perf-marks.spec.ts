@@ -1,7 +1,7 @@
 // The KPI marks (src/core/perf.ts, docs/performance.md): each action makes exactly one measure of its name, so the
 // performance runner can count on them. Nothing here is timed.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { openSeeded, pane } from './seed';
 
@@ -29,7 +29,7 @@ test('each action makes one measure: Today interactive, opening capture, typing,
   await expect.poll(() => counts(page)).toEqual({ 'capture.key': 3 });
   await clear(page);
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/Saved to Inbox/).first()).toBeVisible();
+  await expect(page.getByText(/Saved .+ to Inbox/).first()).toBeVisible();
   await expect.poll(() => counts(page)).toEqual({ 'capture.save': 1 });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);

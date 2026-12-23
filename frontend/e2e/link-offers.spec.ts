@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
@@ -13,7 +13,7 @@ const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm.
 const SLEEP = 'https://www.sleepfoundation.org/sleep-hygiene';
 const NAME = `Read ${SLEEP} before bed`;
 // The item's row in the Inbox, named by its title and that it has details.
-const row = (page: Page) => pane(page, 'Inbox').getByRole('button', { name: `${NAME} Has details`, exact: true });
+const row = (page: Page) => pane(page, 'Inbox').getByRole('button', { name: `${NAME}, has details`, exact: true });
 
 const records: Seed[] = [
   { type: 'task', id: 'i1', fields: { kind: 'inbox', title: NAME, notes: 'Also https://www.cdc.gov/sleep/about/index.html' } },
@@ -46,7 +46,7 @@ test('Process takes an address: the link and the site’s name, and its Undo tak
   }
   await add.click();
   await expect(card(page).getByRole('heading', { name: 'Read sleepfoundation.org before bed', level: 1 })).toBeVisible();
-  await expect(toast(page)).toContainText('Link added.');
+  await expect(toast(page)).toContainText('Added a link to Read sleepfoundation.org before bed.');
   await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeFocused();
   // The description's address is next.
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
@@ -54,7 +54,7 @@ test('Process takes an address: the link and the site’s name, and its Undo tak
   // The card's Undo puts the item back as it arrived, link and all, and only then would it step back.
   const undo = card(page).getByRole('button', { name: phone ? 'Undo' : 'Undo and go back' });
   await undo.click();
-  await expect(toast(page)).toContainText(`${NAME} is back as it arrived.`);
+  await expect(toast(page)).toContainText(`Put ${NAME} back as it arrived.`);
   await expect(card(page).getByRole('heading', { name: NAME, level: 1 })).toBeVisible();
   await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
   await expect(add).toBeVisible();
@@ -70,7 +70,7 @@ test('Process dismisses an address, and the popup then never offers it', async (
   await expect(card(page).getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(card(page).getByRole('heading', { name: 'Buy stamps', level: 1 })).toBeVisible();
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close' }).click();
   await expect(card(page)).toHaveCount(0);
 
   await row(page).click();
@@ -93,7 +93,7 @@ test('the popup takes an address: the link at once, and the site’s name with S
   await expect(section.getByRole('link', { name: 'sleepfoundation.org' })).toHaveAttribute('href', SLEEP);
   await expect(popup.getByRole('button', { name: 'Rename Read sleepfoundation.org before bed' })).toBeVisible();
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(toast(page)).toContainText('Saved Read sleepfoundation.org before bed.');
+  await expect(toast(page)).toContainText('Changed Read sleepfoundation.org before bed.');
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ title: 'Read sleepfoundation.org before bed', link_offers_answered: [expect.stringMatching(/^[0-9a-f]{12}$/)] });
 });
 

@@ -83,6 +83,7 @@ import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
+import { oneSentence } from '../../../core/sentence';
 
 export default function Screen(props: ScreenProps) {
   const { stretchStart, stretchEnd } = props.params;
@@ -131,8 +132,8 @@ interface Entry {
   step: Step;
   reverse: PlanChange | null;
   home?: HomeUndo;
-  /** The item's title then, for the toast once it's back. */
-  title: string;
+  /** What its toast said, for the one that says it's undone. */
+  words: string;
   /** Each change it saved, as the undo history takes them once Process closes. */
   changes: UndoStep[];
 }
@@ -165,15 +166,8 @@ function keyOf(event: ReactKeyboardEvent): string {
 
 /** What the toast says once a home is made: made and kept on the card, or what the item became. */
 function homeLine(home: Home, item: string, goal: string | null): string {
-  if (home.keep) return `Created ${home.title}${goal ? `, under ${goal}` : ''}.`;
-  return `${item} is now ${home.title === item ? `a ${home.kind}` : `the ${home.kind} ${home.title}`}.`;
-}
-
-/** What the toast says once a home is undone, or kept because another device has put tasks in it since. */
-function undoneLine(home: HomeUndo, kept: boolean): string {
-  const back = home.left ? ` ${home.item} is back.` : '';
-  if (kept) return `Kept ${home.title}, it has other tasks now.${back}`;
-  return `Undone: ${home.goal ? `${home.goal} and ` : ''}${home.title} removed.${back}`;
+  if (home.keep) return `Added ${home.title}${goal ? ` under ${goal}` : ''}.`;
+  return `Made ${item} ${home.title === item ? `a ${home.kind}` : `the ${home.kind} ${home.title}`}.`;
 }
 
 function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | undefined }) {
@@ -283,7 +277,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const near = day === 'Today' || day === 'Tomorrow';
   const onCalendar = block && `On the calendar ${near ? day!.toLowerCase() : day}, ${formatRange(block.start, block.end, zone)}.`;
   const blockAt = block && `${day === 'Today' ? '' : ` ${near ? day!.toLowerCase() : `on ${day}`}`} at ${formatTime(block.start, zone)}`;
-  const stays = block ? ` Its block${blockAt} stays.` : '';
+  const stays = block && `Kept its block${blockAt}.`;
   /** Runs what closes the item, noting whether that took its block off. */
   let freed = false;
   const closing = (run: (w: Writer) => Promise<PlanChange>) => async (w: Writer) => {
@@ -291,7 +285,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     freed = reverse.writes.some((r) => r.type === 'time_block');
     return reverse;
   };
-  const cameOff = () => (freed ? ` Its block${blockAt} came off the calendar.` : '');
+  const cameOff = () => freed && `Removed its block${blockAt}.`;
   const est = s.est ?? current?.estimate_min ?? item?.estimate_min ?? 0;
   const itemEdits = (item && edits[item.id]) || [];
   const [editing, setEditing] = useState<Editing>(null);
@@ -398,7 +392,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const done = await edit.run(id, fields);
     if (!done) return false;
     for (const reverse of done.reverse.writes) keepReverse(id, reverse);
-    const words = `Saved ${fields.title ?? name}.`;
+    const words = `Changed ${fields.title ?? name}.`;
     log.current.push({ item: id, change: { name: 'Save', words, subject: { type: 'task', id }, ...done, ...(control ? { control } : {}) } });
     return true;
   };
@@ -434,7 +428,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       log.current = log.current.filter((l) => l.item !== item.id);
       setEditing(null);
       refocus.current = 'pick';
-      return toast.show(`${item?.title} is back as it arrived.`);
+      return toast.show(`Put ${item?.title} back as it arrived.`);
     }
     if (!back) return;
     busy.current = true;
@@ -450,7 +444,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setNaming(false);
     refocus.current = 'pick';
     refocusFor.current = queue[back.step.idx]?.id;
-    toast.show(back.home ? undoneLine(back.home, kept) : `${back.title} is back.`);
+    toast.show(back.home && kept ? `Undid: Added ${back.home.item} to ${back.home.title}, kept as it has other tasks now.` : `Undid: ${back.words}`);
   };
   const undoRef = useRef(undo);
   undoRef.current = undo;
@@ -514,10 +508,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           step: prev.step,
           reverse: { writes: [...(reverse?.writes ?? []), ...(prev.reverse?.writes ?? [])] },
           home: { ...merged, left: true },
-          title: prev.title,
+          words: prev.words,
           changes: [...prev.changes, ...changes],
         }
-      : { step: s, reverse, title: name, changes, ...(options.home ? { home: options.home() } : {}) };
+      : { step: s, reverse, words: says(), changes, ...(options.home ? { home: options.home() } : {}) };
     setHistory((h) => [...(merged ? h.slice(0, -1) : h), entry]);
     setS(step);
     setDelAsk(false);
@@ -545,7 +539,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const done = step.sorted + step.closed;
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
-    if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
+    if (left > 0) toast.check(items, `${left} to sort`, false);
     else toast.check('Inbox clear', items, true, INBOX_CHECK);
     close();
   };
@@ -646,8 +640,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
-      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
-      return `${added()}${repeatGoes}${stays}`;
+      return oneSentence(added(), dest && latest && isRepeating(latest) && 'Stopped it repeating.', stays);
     };
     const change = { name: 'Add', words: added };
     return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
@@ -677,8 +670,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     });
     const says = () =>
       filing
-        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
-        : `${homeLine(home, name, goal)}${cameOff()}`;
+        ? oneSentence(`Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.`, once && 'Cleared its date.', stays)
+        : oneSentence(homeLine(home, name, goal), cameOff());
     const done = await commit(
       run,
       () =>
@@ -722,7 +715,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       return s.week ? addToWeek(w, minutes, filed) : filed;
     };
     const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
-    const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
+    const says = () => oneSentence(added(), once && 'Cleared its date.', stays);
     setChoosing(false);
     const change = { name: 'Add', words: added };
     return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
@@ -747,7 +740,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     });
     const added = () => `Added ${name} to Later in One offs.`;
     // Like a goal's backlog, it leaves the place carried to the next card as it was.
-    void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
+    void commit(run, () => ({ sorted: s.sorted + 1 }), () => oneSentence(added(), cameOff()), {
       change: { name: 'Later', words: added },
       look: () => ({ look: 'one_off', text: 'Later, in One offs' }),
     });
@@ -764,13 +757,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     openForm(kind, made.name, made.keep);
   };
 
-  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`, { look: () => ({ look: 'skip' }) });
+  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}.`, { look: () => ({ look: 'skip' }) });
   // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
   // shortcut: an item that repeats, which only a field-by-field merge from another device can make, fails to finish as
   // done and says so; give Done a repeat's own finish if that ever turns up.
   const markDone = () =>
     item &&
-    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`, {
+    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => oneSentence(`Marked ${name} done.`, cameOff()), {
       change: { name: 'Mark done', words: () => `Marked ${name} done.` },
       look: () => ({ look: 'done' }),
     });
@@ -787,11 +780,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (!item) return;
     const home: MemoHome | null = option.home;
     setNoting(false);
-    const saved = () => `Saved ${name} ${home ? `as a note on ${option.label}` : 'in Notes'}.`;
+    const saved = () => `Saved ${name} to ${home ? `${option.label}'s notes` : 'Notes'}.`;
     void commit(
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
-      () => `${saved()}${s.week ? " Notes aren't added to the week." : ''}${cameOff()}`,
+      () => oneSentence(saved(), cameOff()),
       { change: { name: 'Save as a note', words: saved }, look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
     );
   };
@@ -922,7 +915,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   const exit = (
     <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
-      {stretch ? 'Back to planning' : 'Exit'}
+      {stretch ? 'Back to planning' : 'Close'}
     </Button>
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
@@ -1072,7 +1065,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           keepReverse(current.id, reverse);
           // One added is a change for the undo history too, which has only to find it still there. One removed has its own
           // toast's Undo.
-          const change = { name: 'Save', words: `Saved ${name}.`, subject: { type: 'task' as const, id: current.id }, reverse: { writes: [reverse] } };
+          const change = { name: 'Save', words: `Changed ${name}.`, subject: { type: 'task' as const, id: current.id }, reverse: { writes: [reverse] } };
           if (reverse.fields.deleted_at) log.current.push({ item: current.id, change: { ...change, wrote: [{ ...reverse, fields: { deleted_at: null } }] } });
         }}
         undo={() => void undoRef.current()}
@@ -1201,7 +1194,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 // With Later, its four choices sit two by two.
                 <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
                   {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                  <Button label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
                   {laterButton}

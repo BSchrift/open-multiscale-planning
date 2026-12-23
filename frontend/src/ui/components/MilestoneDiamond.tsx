@@ -1,4 +1,5 @@
-// A milestone always shows as one: a diamond, solid when in the plan and hollow when not. TimelineKey names them.
+// A milestone always shows as one: a diamond, solid when in the plan and hollow when not. The one set of them, and the
+// one key every project timeline shows under it.
 
 export interface DiamondState {
   /** Solid: in the plan. */
@@ -54,10 +55,10 @@ export function TimelineKey(props: { marks: Iterable<DiamondState>; today?: bool
   const drawn = new Set<KeyMark>(props.today ? ['today'] : []);
   for (const m of props.marks) for (const k of keyMarks(m)) drawn.add(k);
   return (
-    <div className="tlkey small" aria-hidden="true">
+    <div className="timekey small" aria-hidden="true">
       {KEY.filter(([k]) => drawn.has(k)).map(([k, word]) => (
         <span key={k}>
-          {k === 'today' ? <i className="tlkeytoday" /> : <MilestoneDiamond state={KEY_STATE[k]} />}
+          {k === 'today' ? <i /> : <MilestoneDiamond state={KEY_STATE[k]} />}
           {word}
         </span>
       ))}

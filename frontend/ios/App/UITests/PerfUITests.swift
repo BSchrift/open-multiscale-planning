@@ -102,7 +102,7 @@ final class PerfUITests: XCTestCase {
         for _ in 0..<2 {
             exists(app.webButton("Sync now"), timeout: 600)
             app.tapWeb("Sync now")
-            XCTAssertTrue(app.webButton("Syncing…").waitForNonExistence(timeout: 600), "The catch-up sync never finished")
+            synced(app, timeout: 600)
         }
         exists(app.webButton("Sync now"))
         app.show(tab: "Today")
@@ -126,15 +126,15 @@ final class PerfUITests: XCTestCase {
             app.tapWeb("Mark done")
             exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked \(title) done.")).firstMatch)
         }
-        app.tapWeb("Exit")
+        app.tapWeb("Close")
         // A tap grows the block into a card with Start early and Details, which opens its popup, where Move… is. The tap
         // is on the block's left, clear of the Start early it shows on itself.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
         onTab("Today", block, in: app)
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         // Move… opens a menu, so iOS may call it a pop-up button rather than a button.
-        app.tapWeb("Details", until: app.webElement("Move…"))
-        app.tapWeb(anyStartingWith: "Move…", until: app.webElement(startingWith: "Next free time"))
+        app.tapWeb("Open", until: app.webElement("Move to…"))
+        app.tapWeb(anyStartingWith: "Move to…", until: app.webElement(startingWith: "Next free time"))
         app.tapWeb(anyStartingWith: "Next free time")
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
         // The move saved as it was chosen, so the popup closes with nothing left to save.
@@ -142,8 +142,7 @@ final class PerfUITests: XCTestCase {
         app.tapWeb("More")
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")
-        // It says Syncing… until the sync is answered.
-        exists(app.webButton("Sync now"))
+        synced(app, timeout: 60)
 
         // The soak: the app left in the background, the one fixed wait in the tests, since the time is what's measured.
         XCUIDevice.shared.press(.home)
@@ -158,5 +157,11 @@ final class PerfUITests: XCTestCase {
         let line = checks.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'battery:'")).firstMatch
         exists(line)
         print("PERF battery \(line.label.dropFirst("battery:".count))")
+    }
+
+    /// Waits for a sync to end: Sync now is busy, and so off, while one runs.
+    private func synced(_ app: XCUIApplication, timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: app.webButton("Sync now"))
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: timeout), .completed, "The sync never finished", file: file, line: line)
     }
 }

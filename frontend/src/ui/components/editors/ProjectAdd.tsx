@@ -33,7 +33,7 @@ export function ProjectAdd(props: {
   save?(fields: Fields<'project'> & { title: string }): Promise<boolean>;
   /** Goals to put it under, which shows a Goal field. */
   goals?: readonly Objective[];
-  /** How many backlog tasks go in it, which makes it "New project from 2 tasks". */
+  /** How many backlog tasks go in it, which makes it "Add project from 2 tasks". */
   fromTasks?: number;
 }) {
   const { clock } = useApp();
@@ -57,7 +57,7 @@ export function ProjectAdd(props: {
   });
   const goalLine = useId();
   const from = props.fromTasks;
-  const label = from ? `New project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
+  const label = from ? `Add project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
   const { saveRef, leave } = useLeave(!!from && !!title.trim(), props.onClose, setError, "This project isn't made yet. Make it, or Cancel to drop it.");
 
   const save = async (event: FormEvent) => {
@@ -75,7 +75,7 @@ export function ProjectAdd(props: {
     else {
       const added = await add.run(fields);
       id = added?.id;
-      if (added) toast.show(`Project added, ${formatDate(start)} to ${formatDate(end)}.`, { step: { name: 'Add project', words: `Added project ${name}.`, subject: { type: 'project', id: added.id }, ...added.undo } });
+      if (added) toast.show(`Added ${name}, ${formatDate(start)} to ${formatDate(end)}.`, { step: { name: 'Add project', words: `Added ${name}.`, subject: { type: 'project', id: added.id }, ...added.undo } });
     }
     if (!id) return;
     props.onAdded?.(id);

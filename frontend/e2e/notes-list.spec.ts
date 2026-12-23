@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
@@ -60,10 +60,10 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   expect((await readRecord(page, 'task', 'i1'))?.deleted_at ?? null).toBeNull();
   await page.screenshot({ path: info.outputPath('picked.png'), fullPage: true, animations: 'disabled' });
   await saveNote.click();
-  await expect(page.locator('.toast')).toContainText('Saved Émile’s gate code in Notes. Its block at 4pm came off the calendar.');
+  await expect(page.locator('.toast')).toContainText('Saved Émile’s gate code to Notes and removed its block at 4pm.');
   await expect(card(page).getByRole('heading', { level: 1, name: 'Book the boiler service' })).toBeVisible();
   expect((await readRecord(page, 'time_block', 'b1'))?.cancelled).toBe(true);
-  await card(page).getByRole('button', { name: 'Exit' }).click();
+  await card(page).getByRole('button', { name: 'Close' }).click();
 
   const notes = await openNotes(page, phone);
   const search = notes.getByRole('searchbox', { name: 'Search notes' });
@@ -94,7 +94,7 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await popup(page).getByRole('button', { name: /^Belongs to/ }).click();
   await page.getByRole('option', { name: 'Inbox, Make it a task' }).click();
   await popup(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText('Moved Émile’s gate code to your Inbox.');
+  await expect(page.locator('.toast')).toContainText('Moved Émile’s gate code to Inbox.');
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 2 to sort' : /^Inbox/ }).click();
   await expect(page.locator(".pane[aria-label='Inbox']:visible").getByText('Émile’s gate code')).toBeVisible();
 });
@@ -116,7 +116,7 @@ test("a note attached to a project shows on its goal's card and its page, and on
   await page.getByRole('combobox', { name: 'Attach note to' }).fill('kitchen');
   await page.keyboard.press('Enter');
   await card(page).getByRole('button', { name: 'Save as a note on Kitchen redo' }).click();
-  await expect(page.locator('.toast')).toContainText('Saved Tiles: 10x10 white, matt as a note on Kitchen redo.');
+  await expect(page.locator('.toast')).toContainText("Saved Tiles: 10x10 white, matt to Kitchen redo's notes.");
 
   // Shown on Today on a day chosen in its popup.
   const notes = await openNotes(page, phone);

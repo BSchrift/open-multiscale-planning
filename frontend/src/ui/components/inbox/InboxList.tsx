@@ -192,7 +192,7 @@ export function InboxList(props: {
             {selecting ? 'Cancel' : 'Select'}
           </Button>
         </div>
-        {selecting && <SelectBar selected={selected} total={rows.length} phone={phone} onDone={done} />}
+        {selecting && <SelectBar selected={selected} total={rows.length} onDone={done} />}
       </div>
       <div ref={list} className="card inboxlist">
         {rows.map((i) => {

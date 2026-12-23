@@ -40,7 +40,7 @@ import { RetentionPage } from './Retention';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
-import { Button } from '../../components/ds/Button';
+import { Button, Keys } from '../../components/ds/Button';
 import { Segmented } from '../../components/ds/Controls';
 
 function Section(props: { title: string; children: ReactNode }) {
@@ -65,9 +65,9 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
   sign_in_expired: { pill: 'Signed out', tone: 'amber', line: 'Sign in to sync your devices. Your work here is kept.' },
   sign_in_failed: { pill: 'Signed out', tone: 'amber', line: "Sign-in didn't finish. Try again." },
   clock_ahead: { pill: 'Not synced', tone: 'red', line: "This device's clock is ahead. Set the right time to sync." },
-  other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account. Erase it to sign in, or sign out to keep it.' },
+  other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account.' },
   too_large: { pill: 'Partly synced', tone: 'amber', line: 'One item is too long to sync. Everything else syncs, and it will too once shortened.' },
-  account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, and erased from this device.' },
+  account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, here too.' },
   update_required: { pill: 'Not synced', tone: 'red', line: 'Update Multiscale to sync.' },
   error: { pill: 'Not synced', tone: 'red', line: "Sync didn't work. It will try again." },
 };
@@ -77,13 +77,16 @@ const noSyncs = () => () => {};
 function Account(props: { layout: Layout }) {
   const { sync, clock, history } = useApp();
   const nav = useNav();
-  const { data: status } = useQuery((sql) => syncStatus(sql), []);
+  const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;
   // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
-    ? (SYNC_STATE[status.lastError] ?? SYNC_STATE.error)
+    ? // Never signed in on this device, a sign-in that failed left it not signed in rather than signed out.
+      status.lastError === 'sign_in_failed' && !status.lastSyncAt
+      ? { ...SYNC_STATE.sign_in_failed, pill: 'Not signed in' }
+      : (SYNC_STATE[status.lastError] ?? SYNC_STATE.error)
     : status.lastSyncAt
       ? { pill: 'Synced', tone: 'green' as const, line: null }
       : { pill: 'Not synced yet', tone: 'grey' as const, line: null };
@@ -107,9 +110,12 @@ function Account(props: { layout: Layout }) {
               </Button>
             ) : (
               <>
-                <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
-                  {syncing ? 'Syncing…' : 'Sync now'}
+                <Button {...btn} type="button" busy={syncing} onClick={() => void sync.syncNow()}>
+                  Sync now
                 </Button>
+                <span className="sr" role="status">
+                  {syncing ? 'Syncing.' : ''}
+                </span>
                 <Button
                   {...btn}
                   type="button"
@@ -173,7 +179,7 @@ function AvailableHours(props: { layout: Layout }) {
       {summary && <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>{summary}</p>}
       <UnavailableList layout={props.layout} />
       {settings && (
-        <div className={`${props.layout === 'phone' ? 'rowline' : 'setrow'} mhead`}>
+        <div className={props.layout === 'phone' ? 'rowline' : 'setrow'}>
           <EstimateSlider kind="aim" label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
         </div>
       )}
@@ -264,15 +270,15 @@ function Calendar(props: { layout: Layout }) {
           <div className="row">
             {calendar?.connected ? (
               <>
-                <Button {...btn} type="button" disabled={busy} onClick={() => void call(sync.refreshCalendar)}>
+                <Button {...btn} type="button" pending={busy} onClick={() => void call(sync.refreshCalendar)}>
                   Refresh
                 </Button>
-                <Button {...btn} variant="destructive" type="button" disabled={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
+                <Button {...btn} variant="destructive" type="button" pending={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
                   Disconnect
                 </Button>
               </>
             ) : (
-              <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
+              <Button {...btn} variant="primary" type="button" pending={busy} onClick={() => void call(sync.connectCalendar)}>
                 Connect
               </Button>
             )}
@@ -286,7 +292,7 @@ function Calendar(props: { layout: Layout }) {
             <Button
               {...btn} variant="destructive" filled
               type="button"
-              disabled={busy}
+              pending={busy}
               onClick={() => void call(sync.disconnectCalendar).then(() => setConfirming(false))}
             >
               Disconnect Google Calendar
@@ -611,7 +617,7 @@ function Diagnostics(props: { layout: Layout }) {
       await (platform.saveFile ?? downloadFile)(`multiscale-diagnostics-${today(clock)}.json`, text);
     } catch (error) {
       console.error('Exporting the diagnostic log failed', error);
-      toast.show("Couldn't export the diagnostic log. Try again.");
+      toast.show("Couldn't export the diagnostic log.");
     } finally {
       setBusy(false);
     }
@@ -620,7 +626,7 @@ function Diagnostics(props: { layout: Layout }) {
     <Section title="Diagnostics">
       <div className={phone ? 'stack8' : 'setrow'}>
         <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
-        <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
+        <Button size="compact" type="button" pending={busy} onClick={() => void save()}>
           Export diagnostic log
         </Button>
       </div>
@@ -630,7 +636,7 @@ function Diagnostics(props: { layout: Layout }) {
 
 const UPDATE_LINE: Record<UpdateStatus['state'], string | null> = {
   idle: null,
-  checking: 'Checking…',
+  checking: 'Checking for updates.',
   current: 'Up to date.',
   failed: "Couldn't check for updates. It tries again later.",
   ready: 'An update is ready. It starts the next time Multiscale opens.',
@@ -697,12 +703,12 @@ function appCard(status: UpdateStatus, place: AppPlace | null): UpdateCard | nul
 function CaptureKeys() {
   const { shortcut, change } = useCaptureShortcut();
   const [listening, setListening] = useState(false);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState<ReactNode>(null);
   if (!shortcut) return null;
   const choose = async (accelerator: string) => {
     setListening(false);
-    const label = shortcutLabel(accelerator);
-    setSaid((await change(accelerator)) ? `Capture opens with ${label} now.` : `${label} is taken by another app. Try other keys.`);
+    const keys = <Keys keys={shortcutLabel(accelerator)} />;
+    setSaid((await change(accelerator)) ? <>Capture opens with {keys} now.</> : <>{keys} is taken by another app. Try other keys.</>);
   };
   const onKeyDown = (event: ReactKeyboardEvent) => {
     event.preventDefault();
@@ -716,7 +722,7 @@ function CaptureKeys() {
       <div className="setrow">
         <div className="stack8">
           <span>
-            Opens capture from anywhere: <span className="strong">{shortcutLabel(shortcut.accelerator)}</span>
+            Opens capture from anywhere: <Keys keys={shortcutLabel(shortcut.accelerator)} />
           </span>
           {!shortcut.registered && <span className="small">Another app is using these keys, so they don't open capture. Choose others.</span>}
           <span className="small quiet" role="status">
@@ -734,7 +740,7 @@ function CaptureKeys() {
               size="compact"
               type="button"
               onClick={() => {
-                setSaid('');
+                setSaid(null);
                 setListening(true);
               }}
             >
@@ -743,7 +749,7 @@ function CaptureKeys() {
           )}
           {shortcut.accelerator !== DEFAULT_SHORTCUT && (
             <Button size="compact" type="button" onClick={() => void choose(DEFAULT_SHORTCUT)}>
-              Use {shortcutLabel(DEFAULT_SHORTCUT)}
+              Use <Keys keys={shortcutLabel(DEFAULT_SHORTCUT)} />
             </Button>
           )}
         </div>
@@ -778,11 +784,12 @@ function Updates(props: { layout: Layout; updates: Updater }) {
     switch (kind) {
       case 'restart':
         return (
-          <Button key={kind} {...btn} variant="primary" type="button" disabled={restarting} onClick={() => {
+          <Button key={kind} {...btn} variant="primary" type="button" busy={restarting} onClick={() => {
             setRestarting(true);
+            setSaid('Restarting to update.');
             void (app && status.state !== 'ready' ? app.restart() : updates.apply());
           }}>
-            {restarting ? 'Restarting…' : 'Restart to update'}
+            Restart to update
           </Button>
         );
       case 'move':
@@ -832,7 +839,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
         <div className="row">
           {actions.map(action)}
           {check && (
-            <Button {...btn} type="button" disabled={status.state === 'checking'} onClick={() => void updates.check()}>
+            <Button {...btn} type="button" busy={status.state === 'checking'} onClick={() => void updates.check()}>
               Check for updates
             </Button>
           )}

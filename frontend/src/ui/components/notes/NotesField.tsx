@@ -114,7 +114,7 @@ export function NotesField(props: {
               className={`notestool ${tool.className}`}
               type="button"
               aria-label={tool.label}
-              title={tool.label}
+              data-tip={tool.label}
               // Keeps the field's focus and selection, and the phone's keyboard up.
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => use(tool.make)}

@@ -99,7 +99,7 @@ public struct WeekView: View {
                     Text("This week isn't planned yet").font(Type.heading).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                LinkButton(title: "Plan your week", url: WidgetLink.plan, filled: true)
+                LinkButton(title: "Start planning", url: WidgetLink.plan, filled: true)
             case .newWeek:
                 if layout.header { header }
                 message("Open Multiscale to show this week here", layout)

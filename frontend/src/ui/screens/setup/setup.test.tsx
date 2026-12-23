@@ -79,7 +79,7 @@ describe('first-run setup', () => {
       await setMeta(t.db, META.signingIn, '1');
       t.db.notifyChanged({ source: 'remote' });
     });
-    expect((await screen.findByText('Signing in…')).closest('[role=status]')).toBeVisible();
+    expect((await screen.findByText('Signing in.')).closest('[role=status]')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     await act(async () => {
       await t.db.run('DELETE FROM meta WHERE key = :key', { key: META.signingIn });

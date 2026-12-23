@@ -96,7 +96,7 @@
   min-width: 260px;
 }
 
-[data-layout] .planflow .tlkey {
+[data-layout] .planflow .timekey {
   margin-top: var(--space-2);
 }
 
@@ -418,8 +418,10 @@
 }
 
 [data-layout] .planflow .goalpick .pickrow[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
+  font-weight: var(--fw-strong);
 }
 
 [data-layout] .planflow .planadd {
@@ -478,15 +480,15 @@
 }
 
 [data-layout] .planflow .projblock:hover {
-  border-color: var(--project-ink);
+  border-color: var(--ink);
 }
 
 /* A goal's backlog: goal work, so blue, with a thin solid edge where a project has its thick stripe. */
 [data-layout] .planflow .projblock.ev-backlog,
 [data-layout] .planflow .projblock.c-backlog {
-  border: 1px solid var(--project);
-  background: var(--accent-tint);
-  color: var(--project-ink);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
 }
 
 [data-layout] .planflow .projblock .pillrow {
@@ -512,13 +514,13 @@
 
 /* One offs' Later tasks after the goals: one off work, so in its purple, with the backlog's thin solid edge. */
 [data-layout] .planflow .projblock.ev-later {
-  border: 1px solid var(--oneoff);
-  background: var(--oneoff-tint);
-  color: var(--oneoff-ink);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
 }
 
 [data-layout] .planflow .projblock.ev-later:hover {
-  border-color: var(--oneoff-ink);
+  border-color: var(--ink);
 }
 
 /* A Later row and the sheet's heading: the name keeps room to read, and once the buttons leave too little, as at the
@@ -688,7 +690,7 @@
 }
 
 /* The key sits directly under the rows. */
-[data-layout] .stproj .tlkey {
+[data-layout] .stproj .timekey {
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--hairline);
 }
@@ -829,7 +831,8 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--wash);
+  border-inline: var(--border-hairline) solid var(--line);
 }
 
 /* Two caption lines: This week's name over the months. */
@@ -944,7 +947,7 @@
   text-align: right;
 }
 
-@media (max-width: 880px) {
+@media (max-width: 1099px) {
   [data-layout='desktop'] .sttop,
   [data-layout='desktop'] .stpair,
   [data-layout='desktop'] .sthead,

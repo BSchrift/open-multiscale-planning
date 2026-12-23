@@ -1,7 +1,7 @@
 // Week: on desktop its grid, and on phone the week Today draws over its day, with the strip's days and the day shown,
 // and placing as Week did on phone before Today drew the week.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -53,7 +53,7 @@ const dayShown = (page: Page) => page.getByRole('heading', { level: 1 });
  */
 async function moveByHand(page: Page, block: Locator, title: string) {
   await block.click();
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
   await expect(moving).toBeFocused();
@@ -172,7 +172,7 @@ test('a block moved by hand shows its grip and its bottom edge, with nothing to 
   await expect(page.getByText('Hold and drag', { exact: true })).toHaveCount(0);
   if (phone) {
     await openBlock(page, page.getByLabel(/^Paint the fence, 5pm to 6pm/), true);
-    await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move to…', exact: true }).click();
     await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
     const fence = page.getByRole('slider', { name: /^Time for Paint the fence/ });
     await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -188,7 +188,7 @@ test('a block moved by hand shows its grip and its bottom edge, with nothing to 
     await expect(fence.locator('.evgrip')).toBeVisible();
     await expect(fence.getByRole('img')).toHaveCount(0);
     await expect(fence.getByRole('button')).toHaveCount(0);
-    const past = page.locator('.colbody .ev[title^="Draft the summary, Mon Nov 2, 8am"]');
+    const past = page.locator('.colbody .ev[data-tip^="Draft the summary, Mon Nov 2, 8am"]');
     await expect(past).toBeVisible();
     await expect(past.locator('[data-icon="drag"], [data-icon="close"], .evh')).toHaveCount(0);
     await expect(page.getByRole('group', { name: /Arrow keys move it/ })).toHaveCount(1);
@@ -215,7 +215,7 @@ test('phone: at the largest text, a grip grows with its title and leaves room fo
     });
 
   await openBlock(page, page.getByLabel(/^Paint the fence, 5pm to 6pm/), true);
-  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const fence = page.getByRole('slider', { name: /^Time for Paint the fence/ });
   await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -230,7 +230,7 @@ test('phone: at the largest text, a grip grows with its title and leaves room fo
   // title keeps the room.
   await (await openStrip(page)).getByRole('button').nth(1).tap();
   await openBlock(page, page.getByLabel(/^Draft the summary, 6pm to 7pm/), true);
-  await page.getByRole('dialog', { name: 'Draft the summary' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Draft the summary' }).getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await expect(handle).toHaveClass(/\bbeside\b/);
@@ -296,7 +296,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   // focus goes back to.
   const block = page.getByRole(phone ? 'slider' : 'button', { name: /^Draft the summary, (Tue Nov 3, )?6pm to 7pm/ });
   await expect(block).toHaveAttribute('aria-haspopup', 'dialog');
-  const details = nowCard(page, true).getByRole('button', { name: 'Details' });
+  const details = nowCard(page, true).getByRole('button', { name: 'Open' });
   if (phone) await block.tap();
   const open = () => (phone ? details.tap() : block.click());
   await open();
@@ -314,7 +314,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   else expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
   // Today's popup on phone changes the block's time from Move…; its length is the day's to change, from the block's
   // edge, and while editing the week, from the popup's Length (week-blocks.spec.ts).
-  if (phone) for (const name of ['Move…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
+  if (phone) for (const name of ['Move to…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
   await page.screenshot({ path: info.outputPath(`week-popup-${info.project.name}.png`) });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.screenshot({ path: info.outputPath(`week-popup-${info.project.name}-dark.png`) });
@@ -327,7 +327,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   await open();
   await section.getByRole('button', { name: 'Remove from calendar' }).click();
   // Today's popup, on phone, says where the block's task waits now.
-  await expect(page.getByText(phone ? /^Removed Draft the summary from the calendar\./ : 'Removed Draft the summary')).toBeVisible();
+  await expect(page.getByText(phone ? /^Removed Draft the summary from the calendar/ : 'Removed Draft the summary')).toBeVisible();
   // The block's section goes with it; the task stays open.
   await expect(section).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -381,10 +381,10 @@ test("phone: Today's strip of days, a block's sheet, and Move to another day", a
   await openBlock(page, row, true);
   const sheet = page.getByRole('dialog', { name: 'Draft the summary' });
   await expect(sheet.getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
-  await expectTapTarget(sheet.getByRole('button', { name: 'Move…', exact: true }));
-  await sheet.getByRole('button', { name: 'Move…', exact: true }).click();
+  await expectTapTarget(sheet.getByRole('button', { name: 'Move to…', exact: true }));
+  await sheet.getByRole('button', { name: 'Move to…', exact: true }).click();
   await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
   const handle = page.getByRole('slider', { name: /^Time for Draft the summary/ });
   await handle.focus();
   await page.keyboard.press('ArrowDown');
@@ -476,7 +476,7 @@ test("phone: a block held on Today's day, then dragged later in the evening, mov
   // Let go two hours and a half lower, over the free evening after it, on the day drawn 72pt an hour.
   const box = (await block.boundingBox())!;
   await touchDrag(page, block, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 72 * 2.5 });
-  await expect(page.getByText(/^Paint the fence is now (6|7|8)/)).toBeVisible();
+  await expect(page.getByText(/^Moved Paint the fence to .*(6|7|8)/)).toBeVisible();
   await expect(page.getByRole('slider', { name: /^Paint the fence, 4pm to 5pm/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('slider', { name: /^Paint the fence, 4pm to 5pm/ })).toBeVisible();
@@ -499,7 +499,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
   await expect(block).toHaveAccessibleName(/Selected\.$/);
   await nowCard(page, true).getByRole('button', { name: 'Move' }).tap();
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
-  await expect(page.getByText('Moving Draft the summary, 1h, from Tue 6pm')).toBeVisible();
+  await expect(page.getByText('Moving Draft the summary, 1h, from Tue, 6pm')).toBeVisible();
   const thursday = (await openStrip(page)).getByRole('button', { name: /^Thu.*no slot for this task/ });
   await expect(thursday).toContainText('No slot');
   const contrast = await thursday.locator('.wfree').evaluate((el) => {
@@ -618,7 +618,7 @@ test("phone: add a task from the drawer, from the sheet of what's waiting", asyn
   await expectTapTarget(offer);
   await page.screenshot({ path: info.outputPath('week-phone-drawer.png') });
   await offer.click();
-  await expect(page.getByText(/^Placed Paint the fence, /)).toBeVisible();
+  await expect(page.getByText(/^Placed Paint the fence on /)).toBeVisible();
   await expect(drawer).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -638,7 +638,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   await card.click();
   const panel = phone ? page.getByRole('dialog', { name: 'Draft the summary' }) : page.getByRole('group', { name: 'Draft the summary' });
   const first = panel.getByRole('group', { name: 'Suggested times' }).getByRole('button').first();
-  await expect(first).toHaveAccessibleName(/^\w{3} \d/);
+  await expect(first).toHaveAccessibleName(/^\w{3}, \d/);
   await first.click();
   await expect(card).toHaveCount(0);
   await expect(lane.getByText('6 · 3h')).toBeVisible();
@@ -758,8 +758,8 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await lane.getByRole('button', { name: friday }).click();
   const panel = phone ? page.getByRole('dialog', { name: 'Morning run' }) : page.getByRole('group', { name: 'Morning run' });
   await expect(panel.getByText('Practice, 30m on Friday, usually 9:30am')).toBeVisible();
-  await panel.getByRole('button', { name: 'Fri 9:30am to 10am' }).click();
-  await expect(page.getByText('Placed Morning run, Fri Nov 6, 9:30am')).toBeVisible();
+  await panel.getByRole('button', { name: 'Fri, 9:30am to 10am' }).click();
+  await expect(page.getByText('Placed Morning run on Fri Nov 6, 9:30am.')).toBeVisible();
   await expect(lane.getByRole('button', { name: friday })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   // On phone the sheet of what's waiting is still open, drawn again once the card's own sheet closed.
@@ -768,7 +768,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
 
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
   await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
-  await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue 7am to 7:30am' }).click();
+  await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue, 7am to 7:30am' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.
   for (const time of ['7:15', '7:30', '7:45', '8', '8:15', '8:30']) {
@@ -777,9 +777,9 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   }
   await page.keyboard.press('Enter');
   const ask = page.getByRole('group', { name: 'Use 8:30am in future weeks too?' });
-  await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue 8:30am.');
+  await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue, 8:30am.');
   await expect(ask.getByText("The last one replaces Friday's 9:30am.")).toBeVisible();
   await ask.getByRole('button', { name: 'Yes, on Tuesdays' }).click();
-  await expect(page.getByText('Morning run is now 8:30am on Tuesdays.')).toBeVisible();
+  await expect(page.getByText('Changed Morning run to 8:30am on Tuesdays.')).toBeVisible();
   expect(errors).toEqual([]);
 });

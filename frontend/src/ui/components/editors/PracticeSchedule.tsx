@@ -3,14 +3,18 @@
 // writes it as the practice's fields; practiceRule reads those fields back in plain words, and keepQuestion asks
 // whether a session's new time or length is for future weeks too.
 
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import type { Ref } from 'react';
-import { formatMinutes, formatTimeOfDay } from '../../../core/dates';
+import { formatMinutes, formatTimeOfDay, spokenMinutes } from '../../../core/dates';
 import type { PracticeKeep } from '../../../core/blocks';
 import { practiceDays, practiceTime, sessionLength, storedDayTimes, usualTime, weeklySessions } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes, Practice, TimeOfDay, Weekday } from '../../../core/types';
 import { DayChips } from '../DayChips';
 import { Button } from '../ds/Button';
+import { Stepper } from '../ds/Parts';
+
+const TIMES = [1, 2, 3, 4, 5, 6, 7];
+const timesWeek = (n: number) => `${n} ${n === 1 ? 'time' : 'times'} a week`;
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ALL: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
@@ -21,12 +25,6 @@ const isWeekends = (days: readonly Weekday[]) => same(days, [5, 6]);
 const list = (xs: readonly string[]) => new Intl.ListFormat('en-GB').format(xs);
 const sorted = (days: readonly Weekday[]) => [...new Set(days)].sort((a, b) => a - b);
 
-/** '30 minutes', '1 hour 30 minutes': what a screen reader says for formatMinutes. */
-export function sayMinutes(m: Minutes): string {
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return [h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '', r ? `${r} ${r === 1 ? 'minute' : 'minutes'}` : ''].filter(Boolean).join(' ') || '0 minutes';
-}
 
 /** '7 AM', '9:30 PM': what a screen reader says for formatTimeOfDay. */
 export function sayTime(t: TimeOfDay): string {
@@ -48,7 +46,7 @@ type Rule = Pick<Practice, 'per' | 'target_min' | 'days' | 'preferred_times' | '
  * around 6pm'. spoken: the form a screen reader gets, with words for days, lengths and times.
  */
 export function practiceRule(p: Rule, spoken = false): string {
-  const M = spoken ? sayMinutes : formatMinutes;
+  const M = spoken ? spokenMinutes : formatMinutes;
   const T = spoken ? sayTime : formatTimeOfDay;
   const days = sorted(practiceDays(p as Practice));
   const length = sessionLength(p as Practice);
@@ -148,18 +146,18 @@ export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOf
     return {
       what: `${p.title} is now ${minutes} on ${DAY_NAMES[day]}.`,
       question: `Use ${minutes} in future weeks too?`,
-      choices: [{ label: 'Yes, for every session', keep: { length: true }, done: `${p.title} is now ${minutes} each time.` }] as KeepChoice[],
+      choices: [{ label: 'Yes, for every session', keep: { length: true }, done: `Changed ${p.title} to ${minutes} each time.` }] as KeepChoice[],
       replaces: '',
     };
   }
-  const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)} ${at}.`;
+  const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)}, ${at}.`;
   const question = `Use ${at} in future weeks too?`;
   const days = sorted(practiceDays(p));
-  if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `${p.title} is now ${at} for every session.` }] as KeepChoice[], replaces: '' };
+  if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `Changed ${p.title} to ${at} for every session.` }] as KeepChoice[], replaces: '' };
   const plural = (d: Weekday) => `${DAY_NAMES[d]}s`;
   const where = isAll(days) ? 'every day' : isWeekdays(days) ? 'every weekday' : isWeekends(days) ? 'on weekends' : `on ${list(days.map(plural))}`;
-  const every: KeepChoice = { label: `Yes, ${where}`, keep: { time: 'every' }, done: `${p.title} is now ${at} ${where}.` };
-  const onDay: KeepChoice = { label: `Yes, on ${plural(day)}`, keep: { time: 'day' }, done: `${p.title} is now ${at} on ${plural(day)}.` };
+  const every: KeepChoice = { label: `Yes, ${where}`, keep: { time: 'every' }, done: `Changed ${p.title} to ${at} ${where}.` };
+  const onDay: KeepChoice = { label: `Yes, on ${plural(day)}`, keep: { time: 'day' }, done: `Changed ${p.title} to ${at} on ${plural(day)}.` };
   const choices = !days.includes(day) ? [every] : days.length > 1 ? [onDay, every] : [onDay];
   const own = storedDayTimes(p);
   const others = days.filter((d) => d !== day && own?.[d] != null && own[d] !== slot.start);
@@ -177,18 +175,10 @@ const toMinutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.
 export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: ScheduleDraft): void; daysError?: string; mondayRef?: Ref<HTMLInputElement> }) {
   const s = props.value;
   const id = useId();
-  const [said, setSaid] = useState('');
   const dayInputs = useRef<(HTMLInputElement | null)[]>([]);
   const set = (patch: Partial<ScheduleDraft>) => props.onChange({ ...s, ...patch });
   const setDay = (d: Weekday, t: TimeOfDay | null) => set({ dayTimes: s.dayTimes.map((x, i) => (i === d ? t : x)) });
   const sessions = s.mode === 'times' ? s.count : s.days.length;
-  const step = (by: number) => {
-    const count = s.count + by;
-    if (count < 1) return setSaid('1 time a week is the least.');
-    if (count > 7) return setSaid('7 times a week is the most.');
-    set({ count });
-    setSaid(`${count} ${count === 1 ? 'time' : 'times'} a week`);
-  };
   const radio = (name: string, checked: boolean, label: string, pick: () => void) => (
     <label className={checked ? 'seg on' : 'seg'}>
       <input type="radio" name={`${id}-${name}`} checked={checked} onChange={pick} />
@@ -214,13 +204,17 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           <div className="small quiet" id={`${id}-count`}>
             How many times
           </div>
-          <div className="stepper" role="group" aria-labelledby={`${id}-count`}>
-            <Button type="button" className="step" aria-label="One fewer time a week" aria-disabled={s.count <= 1} onClick={() => step(-1)} icon="minus" />
-            <span className="stepval">
-              <b>{s.count}</b> {s.count === 1 ? 'time' : 'times'} a week
-            </span>
-            <Button type="button" className="step" aria-label="One more time a week" aria-disabled={s.count >= 7} onClick={() => step(1)} icon="plus" />
-          </div>
+          <Stepper
+            labelledBy={`${id}-count`}
+            value={s.count}
+            steps={TIMES}
+            onChange={(count) => set({ count })}
+            shown={timesWeek}
+            said={timesWeek}
+            less="One fewer time a week"
+            more="One more time a week"
+            limits={['1 time a week is the least.', '7 times a week is the most.']}
+          />
           {chips('Preferred days')}
           <div className="small quiet">
             {isAll(s.days) || !s.days.length ? 'On any days.' : `${list(s.days.map((d) => dayWord(d, false)))} first.`} Planning spreads them out, one a day at
@@ -245,7 +239,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           max={240}
           step={5}
           value={s.length}
-          aria-valuetext={sayMinutes(s.length)}
+          aria-valuetext={spokenMinutes(s.length)}
           onChange={(event) => set({ length: Number(event.target.value) })}
         />
         <div className="small quiet">
@@ -323,9 +317,6 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
         </span>
         <span className="sr">{`Summary: ${scheduleRule(s, true)}`}</span>
       </p>
-      <div className="sr" aria-live="polite">
-        {said}
-      </div>
     </div>
   );
 }

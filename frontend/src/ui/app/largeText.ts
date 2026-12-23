@@ -8,7 +8,13 @@ import { useEffect, useState } from 'react';
  * iPhone app's text follows the phone's setting (docs/design.md); on the web it stays at 17px.
  */
 const LARGEST_USUAL_PX = 23;
-const largeText = () => parseFloat(getComputedStyle(document.querySelector('[data-layout]') ?? document.body).fontSize) > LARGEST_USUAL_PX;
+const largeText = () => {
+  const layout = document.querySelector<HTMLElement>('[data-layout]');
+  // Desktop's Larger is Body 23, the largest usual size on a phone, but its window has room for no more than that beside
+  // two columns, so it takes the large-text layout as well (textSize.ts).
+  if (layout?.dataset.layout === 'desktop' && document.documentElement.dataset.textsize === 'larger') return true;
+  return parseFloat(getComputedStyle(layout ?? document.body).fontSize) > LARGEST_USUAL_PX;
+};
 
 /**
  * Whether the text is at an accessibility size, kept up as the size changes: from Settings, or from Control Center with

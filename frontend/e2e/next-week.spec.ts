@@ -1,7 +1,7 @@
 // Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
 // week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
@@ -47,7 +47,7 @@ test('processes an item to next week, then plans next week and finds it already 
   // The next card starts with neither on.
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
   await expect(next).toHaveAttribute('aria-pressed', 'false');
-  if (phone) await card(page).getByRole('button', { name: 'Exit' }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Close' }).click();
   else {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
@@ -64,9 +64,9 @@ test('processes an item to next week, then plans next week and finds it already 
     await page.getByRole('button', { name: 'Next week' }).first().click();
     await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
   }
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
-  await steps.getByRole('button', { name: /Pick/ }).click();
+  await steps.getByRole('tab', { name: /Pick/ }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
   // Already in the week being planned, with its hour: its time button says so, and offers no Add.
   await expect(page.getByRole('button', { name: /^1h this week: Call the bank/ })).toBeVisible();
@@ -154,7 +154,7 @@ test("Capture's Add details offers the weeks once Send to is One offs, and the t
     await expect(capture.getByText('Saves to One offs, next week')).toBeVisible();
     await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
   }
-  await expect(phone ? page.locator('.toast') : capture.getByRole('status')).toContainText('Saved to One offs, next week');
+  await expect(phone ? page.locator('.toast') : capture.getByRole('status')).toContainText(/^\s*Saved .+ to One offs, next week\./);
   await expect(capture).toHaveCount(0);
 
   // Waiting in next week to be scheduled, not in this one.

@@ -324,7 +324,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   // stretch was begun and is never planned there, so it offers Keep planning the stretch, while staging's compat suite
   // finishes a plan on every run and then takes the next stretch's back, since a planned next stretch has no way in. So
   // staging's is the next stretch's: early from More for Plan mid-stretch, or the card's button in its last week.
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   await planStretch(page, page, NETWORK.timeout);
   const shown: [string, RegExp][] = [
     ['Goals', /^Step \d of \d, Goals\. (Are these still your goals|What are your goals)\?$/],
@@ -333,7 +333,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
     ['Inbox', /^Step \d of \d, Inbox\. Give each item a home$/],
   ];
   for (const [step, heading] of shown) {
-    await steps.getByRole('button', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
+    await steps.getByRole('tab', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible(NETWORK);
     await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
   }
@@ -341,7 +341,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await steps.getByRole('button', { name: /^(\d\. )?Finish/ }).click();
+  await steps.getByRole('tab', { name: /^(\d\. )?Finish/ }).click();
   await expect(page.getByRole('heading', { name: /^Step \d of \d, Finish\. Ready for / })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What changed' })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();

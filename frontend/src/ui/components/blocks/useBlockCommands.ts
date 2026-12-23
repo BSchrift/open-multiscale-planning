@@ -20,8 +20,10 @@ import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
 import { landsOn, useBothAsk } from './BothAsk';
 import { dayName } from './describe';
-import { answerFor, saidOf } from './MissedSheet';
+import { answeredWords } from './answerWords';
+import { answerFor } from './MissedSheet';
 import { useBlockActions } from './useBlockActions';
+import { oneSentence } from '../../../core/sentence';
 
 const MINUTE_MS = 60_000;
 
@@ -52,7 +54,7 @@ export function useBlockCommands(say?: Say) {
 
   /** One block's answer, as the missed blocks sheet saves a row. Resolves to whether it saved. */
   const answer = (block: BlockRow, choice: BlockAnswer['result'], minutes: Minutes = 0) =>
-    actions.answerAll([{ blockId: block.id, answer: answerFor(block, choice, minutes) }], (freed) => saidOf(block, choice, minutes, freed));
+    actions.answerAll([{ blockId: block.id, answer: answerFor(block, choice, minutes) }], (later) => answeredWords(block, answerFor(block, choice, minutes), later));
 
   /** Where a block sits on its day, in minutes. */
   const slotOf = (block: BlockRow): Slot => {
@@ -137,7 +139,7 @@ export function useBlockCommands(say?: Say) {
         // Today draws only today, so the new time's day is read for the ask.
         const there = await blocksInRange(db, dayRange(to.date, zone)).catch((error: unknown) => {
           console.error('Read failed', error);
-          toast.show("Couldn't move that. Try again.");
+          toast.show(`Couldn't move ${block.title ?? 'the block'}.`);
           return null;
         });
         const off = there && (await landing({ id: block.id, title: block.title ?? 'Time block' }, there, slotOf(block), to));
@@ -145,7 +147,7 @@ export function useBlockCommands(say?: Say) {
         if (!off || !done) return;
         const when = to.date === localDate(clock.now(), zone) ? '' : `${to.date === tomorrow ? 'tomorrow' : dayName(to.date)}, `;
         const moved = `Moved ${block.title ?? 'the block'} to ${when}${formatTimeOfDay(to.start)}.`;
-        return toast.show([moved, ...tookOff(off)].join(' '), { step: { name: 'Move', words: moved, subject: { type: 'time_block', id: block.id }, ...done } });
+        return toast.show(oneSentence(moved, ...tookOff(off)), { step: { name: 'Move', words: moved, subject: { type: 'time_block', id: block.id }, ...done } });
       }
       if (id === 'move:choose') choose();
     },

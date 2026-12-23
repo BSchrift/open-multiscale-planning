@@ -30,7 +30,7 @@
 /* In a column, a name wraps from the top of its block, rather than being cut to a few letters. */
 [data-layout='phone'] .tlcols > .tlblock { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; }
 [data-layout='phone'] .tlcols > .tlblock > * { flex-shrink: 0; }
-[data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--project-ink); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
+[data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--accent-text); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
 /* While dragging, the day keeps room below it for the tray. */
 [data-layout='phone'] .wkdrag > .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
 /* Place here keeps its words inside it: at the larger text sizes it takes a line of its own over Cancel rather than
@@ -78,7 +78,7 @@
 /* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }
 [data-layout='phone'] .tosched { background: var(--card); }
-[data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--project-tint); }
+[data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--wash); }
 [data-layout] .lanerow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 [data-layout='phone'] .lanerow { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
 [data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
@@ -93,7 +93,13 @@
 [data-layout] .collane .oochip { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* A set day's practice session, waiting above its own day. */
 [data-layout] .collane .oochip.pracchip { border-color: var(--practice); border-left-style: double; background: var(--practice-tint); color: var(--practice-ink); }
-[data-layout] .lanecard { -webkit-touch-callout: none; transition: transform var(--dur-fast); }
+[data-layout] .lanecard { -webkit-touch-callout: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout] .lanecard {
+    transition: transform var(--dur-fast);
+  }
+}
 /* Held long enough on phone: the card lifts out of the row. */
 [data-layout] .lanecard.lifted { opacity: .4; }
 /* Phone: a block on the day lifts the same way, to be let go on another row, so a hold brings up no menu. */
@@ -102,7 +108,7 @@
 /* The card following the pointer while it's dragged, with the time it would land at. A long block's stays short. */
 .cardghost { position: fixed; z-index: var(--z-toast); margin: 0; pointer-events: none; opacity: .95; box-shadow: var(--shadow-1); cursor: grabbing; transform: scale(1.04); }
 .cardghost.tlblock { max-height: calc(var(--tap) * 2); overflow: hidden; }
-.cardghost .ghostwhen { color: var(--project); }
+.cardghost .ghostwhen { color: var(--ink-2); }
 .cardghost .ghostwhen:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .lanecard { transition: none; }

@@ -22,9 +22,9 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const plan = pane(page, 'Plan');
   await plan.getByRole('button', { name: 'Plan your first stretch' }).click();
   await expect(page.getByText('Your first stretch: Dec 7 to Dec 31')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Finish$/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Finish$/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
-  await expect(page.getByText('Your plan for Dec 7 to Dec 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Dec 7 to Dec 31.')).toBeVisible();
 
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, goal, 'Bake a sourdough loaf', '2027-05-28');
@@ -44,7 +44,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await add.getByLabel('Usual time').fill('07:30');
   await add.getByRole('button', { name: 'Add practice' }).click();
   // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
-  await expect(page.getByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
+  await expect(page.getByText('Added Read about baking and placed 6 sessions at their set times.')).toBeVisible();
 
   // Do the starter's one task now, from Today's Next up, and answer the block. Started on the hour: the clock has run on
   // since 9am while the steps above took real time, and a block starts on the minute but counts from the second it was
@@ -71,7 +71,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // starting brings over that spot, and over + New goal under it.
   const planNow = plan.getByRole('button', { name: /^(Plan now|Plan the next stretch)/ }).first();
   await (phone ? planNow.tap() : planNow.click());
-  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const steps = page.getByRole('tablist', { name: 'Planning steps' });
   const next = (name: string) => (phone ? page.locator('.flowbot').getByRole('button', { name }) : page.getByRole('button', { name, exact: true })).click();
 
   // Goals: how the stretch went, and each goal on a card with what it got. A new goal is one change, with Undo.
@@ -81,8 +81,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(bread).toContainText('30m this stretch');
   await expect(bread.getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+\d+h\s+Your pace\s+\d+h/);
-  await page.getByRole('button', { name: 'New goal', exact: true }).click();
-  await page.getByRole('textbox', { name: 'New goal' }).fill('Keep fit');
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Goal name' }).fill('Keep fit');
   await page.getByRole('button', { name: 'Add goal' }).click();
   await expect(page.getByRole('region', { name: 'Keep fit' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo: Added goal Keep fit.' })).toBeVisible();
@@ -93,7 +93,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // which the flow opening can cut off.
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
-  await expect(steps.getByRole('button', { name: /Goals, done$/ })).toBeVisible();
+  await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
   await expect(flow.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit Read about baking' }).click();
   const editor = page.getByRole('group', { name: /^Edit Read about/ });
@@ -137,8 +137,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await rye.getByRole('button', { name: 'Add project' }).click();
   await page.getByRole('button', { name: 'Goal for Bake rye: No goal. Change' }).click();
   const picker = page.getByRole('dialog', { name: 'Goal for Bake rye' });
-  await picker.getByRole('button', { name: 'New goal', exact: true }).click();
-  await picker.getByRole('textbox', { name: 'New goal name' }).fill('Bake for friends');
+  await picker.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await picker.getByRole('textbox', { name: 'Goal name' }).fill('Bake for friends');
   await picker.getByRole('button', { name: 'Add and link' }).click();
   await expect(page.getByRole('button', { name: 'Goal for Bake rye: Bake for friends. Change' })).toBeVisible();
 
@@ -151,7 +151,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Buy a banneton');
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(capture).toHaveCount(0);
-  await expect(steps.getByRole('button', { name: /Inbox, 1 item$/ })).toBeVisible();
+  await expect(steps.getByRole('tab', { name: /Inbox, 1 item$/ })).toBeVisible();
   // Bake rye's Done is in the plan too, at the stretch's end.
   await next('Continue with 3 milestones');
 
@@ -164,7 +164,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(cards).toHaveCount(0);
   // Under the project's next milestone, which Process chooses unless another is picked.
   await expect(page.locator('.toast')).toContainText(/to Bake a sourdough loaf, under [^.]+\./);
-  await expect(page.getByText('1 sorted. Your Inbox is clear.')).toBeFocused();
+  await expect(page.getByText('1 sorted. Inbox clear.')).toBeFocused();
   await next('Continue to Finish');
 
   // Finish: whether it fits, a weekly aim, what changed with an Undo on each line, then on to the week.
@@ -178,13 +178,13 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const changed = page.getByRole('region', { name: 'What changed' });
   await expect(changed).toContainText('Added goal Keep fit.');
   await expect(changed).toContainText('Added Share a loaf to this plan');
-  await expect(changed).toContainText('Weekly aim changed: Bake a sourdough loaf');
+  await expect(changed).toContainText("Changed Bake a sourdough loaf's weekly aim.");
   await changed.getByRole('button', { name: 'Undo: Added project Bake rye, Dec 26 to Mar 31.' }).click();
   await expect(changed).not.toContainText('Added project Bake rye');
   await next('Finish and plan the week');
-  await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await expect(page.getByText('Planned Jan 1 to Mar 31.')).toBeVisible();
   // Nothing new has reached the Inbox since its step, so weekly planning starts on Pick tasks.
-  await expect(steps.getByRole('button', { name: phone ? 'Pick' : '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+  await expect(steps.getByRole('tab', { name: phone ? 'Pick' : '2. Pick tasks' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await tab(page, phone, 'Plan');
   const nextPlan = plan.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
@@ -208,7 +208,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // Today reads the new day before its card names this week: Start planning pressed before then plans the week it named.
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Plan Jan 4 to 10' })).toBeVisible();
   await startPlanningThenUndo(page);
-  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Schedule/ }).click();
+  await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: /Schedule/ }).click();
   if (phone) {
     await page.getByRole('button', { name: /^All picked tasks/ }).click();
     await expect(page.getByRole('dialog', { name: 'All picked tasks' })).toContainText('Read about bread');

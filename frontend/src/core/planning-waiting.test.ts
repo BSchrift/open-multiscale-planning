@@ -5,7 +5,7 @@ import type { BlockRow, QueueRow } from './queries';
 import { queueItems } from './queue';
 import type { AwayPeriod, WeekPick, WeekPlan } from './types';
 
-// Sunday, Dec 13: next week starts on the 14th.
+// Sunday Dec 13: next week starts on the 14th.
 const clock = fixedClock('2026-12-13T18:00:00Z');
 const NEXT = '2026-12-14';
 

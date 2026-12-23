@@ -335,7 +335,7 @@ export interface PlanCard {
   state: 'card' | 'skipped' | 'set';
   /** 'Plan Nov 16 to 22', from today once the week is under way: 'Plan Nov 18 to 22'. */
   title: string;
-  /** Each kept whole on its line: '3 in your Inbox', '4 need a new time', '2 one offs due'; once under way, '5 days left' first. */
+  /** Each kept whole on its line: '3 to sort in Inbox', '4 need a new time', '2 one offs due'; once under way, '5 days left' first. */
   counts: string[];
   /** Before the week starts, when a time can be chosen for it. */
   before: boolean;
@@ -369,7 +369,7 @@ export function planCard(input: PlanCardInput, clock: Clock): PlanCard | null {
   const due = oneOffCandidates(input.tasks, { weekStart: week, picks: [], blocks: [] }, ctx).filter((c) => taskDue(c.task, null, week, ctx).dueDay != null).length;
   const work = input.tasks.some((t) => t.kind !== 'planning' && !t.done_at && !t.cancelled_at && !t.deleted_at) || input.practices.some((x) => x.state === 'active' && !x.deleted_at);
   if (!input.inbox && !need && !missed && !work) return null;
-  const parts = [input.inbox ? `${input.inbox} in your Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} missed` : ''];
+  const parts = [input.inbox ? `${input.inbox} to sort in Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} to answer` : ''];
   const counts = on > week ? [plural(diffDays(on, addDays(week, 6)) + 1, 'day left', 'days left'), ...parts] : [...parts, due ? `${plural(due, 'one off', 'one offs')} due` : ''];
   return { ...base, state: 'card', title, counts: counts.filter(Boolean) };
 }
@@ -480,7 +480,7 @@ export function planningReminder(
     at: toInstant(instantMs(start) - REMIND_BEFORE_MS),
     title: "Next week isn't planned yet",
     // Counts only: the lock screen shows it.
-    body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)} ${formatTimeOfDay(slot.start)} is free.`,
+    body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)}, ${formatTimeOfDay(slot.start)} is free.`,
     actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
   };
 }

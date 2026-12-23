@@ -13,7 +13,7 @@ import type { PlanChange } from '../../../core/plan';
 import { weekPractices } from '../../../core/queries';
 import { newId, sessionDay } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { atSetTime, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
+import { atSetTime, followed, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
 import { backupTimes } from '../../../core/slots';
 import { endPractice } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
@@ -28,6 +28,7 @@ import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { oneSentence } from '../../../core/sentence';
 
 export { practiceRule };
 
@@ -121,7 +122,7 @@ export function GoalSelect(props: {
     <div className="row nowrap fieldandbtn">
       {select}
       <Button size="compact" icon="plus" type="button" onClick={props.onNew}>
-        New goal
+        Add goal
       </Button>
     </div>
   );
@@ -178,14 +179,14 @@ function scheduleChanges(p: Practice, before: ScheduleDraft, after: ScheduleDraf
 }
 
 /**
- * "Thursday's placed session stays.", for sessions still ahead this week on days the new set days leave out, which were
+ * "Kept Thursday's placed session.", for sessions still ahead this week on days the new set days leave out, which were
  * moved by hand. Those at their set time come off with the days.
  */
 function staysLine(placed: readonly { day: LocalDate; moved: boolean }[], s: ScheduleDraft): string {
   const days = s.mode === 'days' ? [...new Set(placed.filter((b) => b.moved && !s.days.includes(weekday(b.day))).map((b) => b.day))].sort() : [];
   if (!days.length) return '';
   const names = new Intl.ListFormat('en-GB').format(days.map((d) => `${DAY_NAMES[weekday(d)]}'s`));
-  return days.length === 1 ? ` ${names} placed session stays.` : ` ${names} placed sessions stay.`;
+  return `Kept ${names} placed ${days.length === 1 ? 'session' : 'sessions'}.`;
 }
 
 /**
@@ -253,15 +254,14 @@ export function usePracticeDraft(
     };
     if (!Object.keys(fields).length) return options.onClose();
     const scheduled = SCHEDULE_KEYS.some((k) => k in fields);
-    const first = scheduled ? `Saved ${next.title}: ${practiceRule({ ...p, ...fields })}.` : `Saved ${next.title}.`;
-    const text = scheduled ? `${first}${staysLine(ahead, next.schedule)}` : first;
+    const first = scheduled ? `Changed ${next.title} to ${practiceRule({ ...p, ...fields })}.` : `Changed ${next.title}.`;
+    const kept = scheduled && staysLine(ahead, next.schedule);
     // Its sessions follow a new schedule in the same write, and the same toast says what they did.
     const build = async (w: Writer): Promise<SaidChange> => {
       const back = await applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields }] });
-      if (!scheduled) return { ...back, said: text };
+      if (!scheduled) return { ...back, said: first };
       const follow = await followSetTimes(w, p, { ...p, ...fields }, clock);
-      const more = followMessage(follow);
-      return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text, words: first };
+      return { writes: [...follow.writes, ...back.writes], said: oneSentence(first, kept, ...followed(follow)), words: first };
     };
     // A failed save keeps the fields as they were, and has said so.
     if (await write(build)) options.onClose(fields);
@@ -392,7 +392,6 @@ export function PracticeAdd(props: {
 }) {
   const { clock } = useApp();
   const toast = useToast();
-  const { layout } = useApp();
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const [schedule, setSchedule] = useState(newSchedule);
@@ -422,10 +421,8 @@ export function PracticeAdd(props: {
     if (!made?.id) return;
     props.onAdded?.(made.id);
     if ('added' in made) {
-      // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
-      const waits = `Practice added. It waits in ${layout === 'phone' ? 'To schedule' : 'To schedule on Week'} until you give it a time.`;
-      toast.show(made.said ? `Practice added. ${made.said}` : waits, {
-        step: { name: 'Add', words: 'Practice added.', subject: { type: 'practice', id: made.id }, ...made.added },
+      toast.show(oneSentence(`Added ${name}${made.said ? '' : ' to To schedule'}.`, made.said), {
+        step: { name: 'Add', words: `Added ${name}.`, subject: { type: 'practice', id: made.id }, ...made.added },
       });
     }
     props.onClose();

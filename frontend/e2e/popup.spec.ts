@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, go, openSeeded } from './seed';
 import { openBlock } from './today';
@@ -56,7 +56,7 @@ test('Delete task takes the task and its block off Today, and Undo, which takes 
   await expect(block).toBeVisible();
 
   await openProject(page, phone);
-  await expect(page.getByRole('button', { name: 'Edit task Draft the summary, 2h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the summary, 2h' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -64,7 +64,7 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   await openProject(page, phone);
-  const row = page.getByRole('button', { name: 'Edit task Draft the summary, 2h' });
+  const row = page.getByRole('button', { name: 'Draft the summary, 2h' });
   const popup = popupOf(page, 'Draft the summary');
 
   // Unchanged, Esc just closes it. Once open, so Esc isn't pressed before the popup is there to hear it.
@@ -77,7 +77,7 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await popup.getByRole('textbox', { name: 'Description' }).fill('Start from the **Q3 numbers**.');
   await page.keyboard.press('Escape');
   const unsaved = popup.getByRole('alert');
-  await expect(unsaved).toHaveText("Your changes aren't saved. Save them, or Cancel to drop them.");
+  await expect(unsaved).toHaveText("Your changes aren't saved.");
   await expect(popup.getByRole('button', { name: 'Save' })).toBeFocused();
   // A tap outside keeps them too, as does the close button on desktop.
   await page.mouse.click(10, 10);
@@ -103,6 +103,6 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await expect(unsaved).toHaveText('Give it a title.');
   await popup.getByRole('textbox', { name: 'Name' }).fill('Draft the executive summary');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved Draft the executive summary.')).toBeVisible();
+  await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();
   expect(errors).toEqual([]);
 });

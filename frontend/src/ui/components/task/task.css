@@ -18,6 +18,11 @@
   }
 }
 
+/* Down to the name in a row, so a long word breaks inside it. */
+[data-layout] :has(> .taskname.rowname) {
+  min-width: 0;
+}
+
 /* In a row, the name fills its line, and on phone takes a whole tap target. */
 [data-layout] .taskname.rowname {
   display: block;

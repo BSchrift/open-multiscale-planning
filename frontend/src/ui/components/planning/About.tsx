@@ -1,6 +1,5 @@
-import { formatMinutes } from '../../../core/dates';
+import { formatMinutes, spokenMinutes } from '../../../core/dates';
 import type { Minutes } from '../../../core/types';
-import { spokenMinutes } from './usePlanning';
 
 /**
  * 'About 30m', and what follows it, which a screen reader hears as 'About 30 minutes' rather than letter by letter.

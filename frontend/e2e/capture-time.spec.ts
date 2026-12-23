@@ -228,14 +228,13 @@ test('the day and time line up: each field and its Clear button share a line and
     near(a.height, b.height, 'the same height');
   };
   const right = (b: { x: number; width: number }) => b.x + b.width;
-  /** Where a quiet button's plus starts, past only the button's own 1px border, as a field's text is past its border. */
-  const plus = (button: Locator) => box(button.locator('svg'));
-  const flush = async (button: Locator, x: number, what: string) => expect(Math.abs((await plus(button)).x - x), what).toBeLessThanOrEqual(1);
+  /** A quiet button's capsule starts where the field over it does. */
+  const flush = async (button: Locator, x: number, what: string) => near((await box(button)).x, x, what);
   const clearDay = sheet(page).getByRole('button', { name: 'Clear day' });
   const addTime = sheet(page).getByRole('button', { name: 'Add time', exact: true });
   const label = (words: string) => sheet(page).getByText(words, { exact: true });
   level(await box(day(page)), await box(clearDay));
-  // Add time under Day, its plus where Day's field starts.
+  // Add time under Day, starting where Day's field does.
   const [d0, cd0, a] = [await box(day(page)), await box(clearDay), await box(addTime)];
   expect(a.y).toBeGreaterThanOrEqual(d0.y + d0.height);
   await flush(addTime, d0.x, 'Add time flush with Day');

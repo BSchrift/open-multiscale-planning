@@ -87,6 +87,10 @@
 
 [data-layout='phone'] .caphead {
   margin-inline: calc(-1 * var(--space-4));
+}
+
+/* Its own room above and beside it, so a finger anywhere on the sheet's top drags it. */
+[data-layout='phone'] .caphead > .sheethead {
   padding: var(--space-2) var(--space-4) 0;
 }
 
@@ -225,6 +229,7 @@
    keeps one height while it's open, so the field stays put as matches come and go. Above the keyboard it gives way,
    down to a row, so the field and Save stay in view rather than the sheet scrolling them away. */
 [data-layout='phone'] .sheet > .capform.listing {
+  gap: var(--space-2);
   min-height: 0;
 }
 

@@ -47,6 +47,7 @@ import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
@@ -852,6 +853,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       {details ? 'Hide details' : 'Add details'}
     </Button>
   );
+  // Where it saves, until Send to shows, or the phone's list says it in its first row, which needs the room above the
+  // keyboard. At the largest text it scrolls with the fields, so only Cancel and Save are pinned.
+  const large = useLargeText();
+  const savesLine = !details && !(phone && listShown) && <span className="capsaves">Saves to {savesTo}</span>;
   // The foot: Cancel and Save in an ActionBar, pinned to the scroller's foot, the adders quiet before them on desktop.
   // Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar.
   const saveButton = (
@@ -911,6 +916,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {detailsToggle()}
             {addDayButton()}
           </div>
+          {large && savesLine}
           {details && (
             <>
               {detailsTime}
@@ -921,7 +927,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </>
           )}
           <PinnedBar edge="bottom" className="capfootp">
-            {!details && <span className="capsaves">Saves to {savesTo}</span>}
+            {!large && savesLine}
             <ActionBar secondary={cancel} primary={saveButton} />
           </PinnedBar>
         </form>

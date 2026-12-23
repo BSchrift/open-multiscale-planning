@@ -767,13 +767,13 @@ for (const [width, height, keyboard] of [
     const at = (await field.boundingBox())!.y;
     const tall = (await list.boundingBox())!.height;
     await page.screenshot({ path: info.outputPath(`capture-keyboard-${width}.png`) });
-    // Narrowed to one match, then to none, the list keeps its height and the field stays where it is.
+    // Narrowed to one match the list keeps its height and the field stays where it is; to none, the list closes.
     await field.pressSequentially(' bank');
     await expect(list.getByRole('option')).toHaveCount(2);
-    await field.pressSequentially(' and the post office');
-    await expect(list.getByRole('option')).toHaveCount(1);
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
+    await field.pressSequentially(' and the post office');
+    await expect(list).toHaveCount(0);
     // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
     await sheet.getByRole('button', { name: 'Add details' }).click();
     await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));

@@ -172,3 +172,6 @@ export async function answerLater(page: Page): Promise<void> {
   if ((await page.locator('[data-layout="phone"]').count()) > 0) return todayRead(page, true);
   await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Answer later' }).click();
 }
+
+/** The To schedule row a title is in, whichever list it's in. */
+export const rowOf = (title: Locator) => title.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " tsrow ")]');

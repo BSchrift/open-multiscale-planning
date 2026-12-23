@@ -34,7 +34,13 @@ async function open(page: Page, records: Seed[]) {
 async function expectClear(tip: Locator, kept: Locator) {
   const box = (await tip.boundingBox())!;
   for (const e of await kept.all()) {
-    const k = (await e.boundingBox())!;
+    // Words by what they take, since the countdown's own box is as wide as the card.
+    const k = await e.evaluate((x) => {
+      const words = document.createRange();
+      words.selectNodeContents(x);
+      const { x: left, y: top, width, height } = (x.matches('button') ? x : words).getBoundingClientRect();
+      return { x: left, y: top, width, height };
+    });
     const apart = k.x >= box.x + box.width || k.x + k.width <= box.x || k.y >= box.y + box.height || k.y + k.height <= box.y;
     expect(apart, `${await e.evaluate((x) => x.getAttribute('aria-label') ?? x.className)} shows beside it`).toBe(true);
   }

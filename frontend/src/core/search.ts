@@ -207,6 +207,8 @@ export class SearchList {
 
   /** Resolves once the list holds every change so far: built on first use, then patched. Only one refresh runs at a time. */
   async ready(): Promise<void> {
+    // A reader that hears of a change before this list does asks in the same turn: by the next, the list has heard too.
+    await Promise.resolve();
     while (this.refreshing) await this.refreshing;
     if (this.entries && (this.landing || (!this.stale && !this.pending.size))) return;
     this.refreshing = this.refresh().finally(() => (this.refreshing = null));

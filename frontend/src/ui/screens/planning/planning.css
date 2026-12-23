@@ -22,7 +22,8 @@
 @media (prefers-reduced-motion:reduce){:where([data-layout]) .planning .fdelta{animation:none}}
 /* The header, on one 16px gutter: Save and exit with the week, Does it fit, then the steps on the header's bottom line.
    Each row wraps rather than clipping at 320px or at 200% text, the week going to its own line at the right. */
-:where([data-layout='phone']) .planning .flowtop{flex-wrap:wrap;gap:0;padding-bottom:0}
+/* Until a step has read its week there's nothing between the header and the bottom bar, which stays at the foot. */
+:where([data-layout='phone']) .planning .flowtop{flex-wrap:wrap;gap:0;margin-bottom:auto;padding-bottom:0}
 :where([data-layout='phone']) .planning .flowtop>*{flex:1 0 100%}
 :where([data-layout='phone']) .planning .flowhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--space-2)}
 :where([data-layout='phone']) .planning .flowhead .btn.plain{padding:var(--space-2) 0;font-size:var(--fs-label);font-weight:var(--fw-regular)}

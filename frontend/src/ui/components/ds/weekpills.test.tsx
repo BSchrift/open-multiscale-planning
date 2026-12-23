@@ -53,6 +53,13 @@ describe('WeekPills', () => {
     for (const pill of screen.getAllByRole('button')) expect(pill.querySelector('.weekface')).toHaveAttribute('data-text', pill.textContent);
   });
 
+  it('given dates, shows each week by its name and says its dates after it, unless the dates are its name', () => {
+    render(<WeekPills value={null} onChange={() => undefined} names={['Next week', 'Nov 16 to 22']} dates={['Nov 9 to 15', 'Nov 16 to 22']} />);
+    const pills = screen.getAllByRole('button');
+    expect(pills.map((p) => p.textContent)).toEqual(['Next week', 'Nov 16 to 22']);
+    expect(pills.map((p) => p.getAttribute('aria-label'))).toEqual(['Add to next week, Nov 9 to 15', 'Add to Nov 16 to 22']);
+  });
+
   it('with letterKeys, takes W and N while a pill has focus, named by aria-keyshortcuts, and keeps them from the page', async () => {
     const onChange = vi.fn();
     const page = vi.fn();

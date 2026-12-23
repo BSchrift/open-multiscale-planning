@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
-import { openSeeded } from './seed';
+import { openSeeded, pane, planStretch } from './seed';
 import type { Seed } from './seed';
-import { phoneView, showNow } from './today';
+import { phoneView, showNow, waitingSheet } from './today';
 
 // A lived-in week, then every screen in turn: each renders without errors and without sideways scrolling.
 
@@ -226,10 +226,11 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   await page.clock.install({ time: NOW });
   await openSeeded(page, week);
 
-  // Next week's planning: from Week's next week, and on phone from the Plan tab's Next week card.
+  // Next week's planning: from Week's next week, and on phone from Today's menu.
   if (phone) {
-    await tab(page, phone, 'Plan');
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: /^Plan next week|^Start planning/ }).click();
+    await tab(page, phone, 'Today');
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await tab(page, phone, 'Week');
     await page.getByRole('button', { name: 'Next week' }).first().click();
@@ -243,8 +244,9 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   }
   await page.getByRole('button', { name: 'Save and exit' }).click();
 
+  // The stretch's planning, from its card or More for Plan.
   await tab(page, phone, 'Plan');
-  await page.getByRole('button', { name: /planning|Plan now|Plan (the next|your first) stretch/ }).first().click();
+  await planStretch(page, pane(page, 'Plan'));
   const planSteps = page.getByRole('navigation', { name: /steps/ });
   await expect(planSteps).toBeVisible();
   for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
@@ -263,13 +265,16 @@ test('the links between areas reach their page and come back', async ({ page }, 
   const shown = (label: string) => page.locator(`.pane[aria-hidden="false"][aria-label="${label}"]`);
 
   if (phone) {
-    // Today: work that needs a new time is placed on Today, which draws the week, and Cancel comes back.
-    await page.getByRole('button', { name: /\d+ to schedule/ }).click();
-    await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Place on calendar' }).first().click();
+    // Today: work that didn't get done is placed on Today, which draws the week, and Cancel comes back.
+    const lane = await waitingSheet(page);
+    await lane.getByRole('button', { name: /, (Not|Partly) done .*, to schedule$/ }).first().click();
+    const card = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) });
+    await card.getByRole('button', { name: 'Choose a time' }).click();
     await expect(shown('Today').getByText(/^Placing /)).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(shown('Today')).toBeVisible();
-    // Back where it was left, sheet and all.
+    // Back where it was left: the card's sheet over the sheet it came from.
+    await card.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Close' }).click();
   }
 
@@ -286,7 +291,7 @@ test('the links between areas reach their page and come back', async ({ page }, 
 
   // Inbox: one item straight into Process.
   await tab(page, phone, 'Inbox');
-  await shown('Inbox').getByRole('button', { name: phone ? /^Order more coffee beans/ : 'Assign' }).nth(phone ? 0 : 1).click();
+  await shown('Inbox').getByRole('button', { name: phone ? /^Order more coffee beans/ : 'Process Order more coffee beans', exact: !phone }).first().click();
   await expect(page.getByRole('dialog')).toContainText('Order more coffee beans');
   await page.keyboard.press('Escape');
   if (!phone) await page.keyboard.press('Escape');

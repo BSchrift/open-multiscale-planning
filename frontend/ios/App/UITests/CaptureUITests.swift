@@ -14,9 +14,10 @@ final class CaptureUITests: ShellTestCase {
             XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
         }
 
-        // Straight after Capture closes, as its sheet and the keyboard go, a tap on the tab can be lost, so one the Inbox
-        // didn't open for is tapped again.
-        app.tapWeb("Inbox, 2 to sort", until: app.webButton("Process 2 items"))
+        // Straight after Capture closes, as its sheet and the keyboard go, a tap on the tab can be lost, so show(tab:)
+        // taps again when the Inbox didn't open.
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
+        onTab("Inbox", label: "Inbox, 2 to sort", app.webButton("Process 2 items"), in: app)
         app.tapWeb("Process 2 items")
         // The card's title is a button, which edits it.
         exists(app.webButton("Buy a proofing basket"))
@@ -40,12 +41,11 @@ final class CaptureUITests: ShellTestCase {
         // Each landed where it was sent: the project's task under its Project end, which opens folded behind its
         // milestone. Each tap waits for what it brings and is made again if it brought nothing, as OfflineUITests'
         // landed() explains.
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
 
@@ -57,8 +57,7 @@ final class CaptureUITests: ShellTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
 
         // At the foot of the place list, in its sheet; Process closes itself on the last item, and its toast shows.
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 1 to sort")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
@@ -82,7 +81,7 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webText("Saved Gate code at the allotment in Notes."))
 
         // Notes is a row under More, and the note opens in its popup.
-        app.tapWeb("More")
+        onTab("More", app.webButton(startingWith: "Notes"), in: app)
         app.tapWeb(startingWith: "Notes")
         app.tapWeb(startingWith: "Gate code at the allotment")
         exists(app.webButton("Delete note"))
@@ -134,6 +133,95 @@ final class CaptureUITests: ShellTestCase {
         captureAboveTheKeyboard(app, saving: "Clean the banneton")
     }
 
+    /// Capture's own day and time at the largest text size, where the browser's stand-in for the phone can't show the
+    /// sheet's foot over the home indicator: a day and time typed in the name, once taken, fills Day and Starts at, each
+    /// with its Clear button, and the line says when; Save stays whole on screen at the sheet's foot, and Save places the
+    /// task, its toast saying when, with Undo. The offer rather than the fields themselves, whose wheels a test can't
+    /// turn reliably. The screen is kept with the result, to look for words scrolled under Save. Save above the keyboard
+    /// while the name is typed is testCaptureAtTheLargestTextKeepsSaveAboveTheKeyboard's.
+    func testCaptureWithADayAndTimeAtTheLargestTextKeepsSaveAtTheFoot() {
+        let app = launchApp(seed: "Seed plan", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Call the bank tomorrow 4pm", into: field)
+        // The sheet above the keyboard is short at this size, so the keyboard goes by its bar's Done first, as
+        // TaskPopupUITests does before Save. Then the offer fills Day and Starts at, and the line says when.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        app.tapWeb("Add this day and time: Tomorrow, 4pm", until: app.webButton("Clear day"))
+        exists(app.webButton("Clear time"))
+        exists(app.webElement(startingWith: "Tomorrow, 4pm to "))
+        let save = app.webButton("Save")
+        exists(save)
+        XCTAssertTrue(save.isHittable, "Save is out of reach at \(save.frame)")
+        XCTAssertLessThanOrEqual(save.frame.maxY, app.frame.maxY, "Save at \(save.frame) runs off the screen at \(app.frame)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with a day and time, largest text"
+        shot.lifetime = .keepAlways
+        add(shot)
+        save.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, Tomorrow, 4pm"))
+        exists(app.webButton("Undo"))
+    }
+
+    /// Capture's Time, chosen by its two buttons: a day and time taken from the name fills Day and Starts at on Set time,
+    /// Time range takes Starts at away for a range starting on its hours, the line says the range, and Save saves the
+    /// task with that day and range and no block, its toast saying so, with Undo.
+    func testCaptureWithBetweenTwoTimesSavesARangeWithNoBlock() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Buy a birthday card tomorrow 4pm", into: field)
+        // The keyboard goes by its bar's Done, so the row and its menu aren't under it.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        app.tapWeb("Add this day and time: Tomorrow, 4pm", until: app.webButton("Clear day"))
+        // Time range and Set time are pressed or not, so iOS calls them switches.
+        app.tap(app.page.switches["Time range"], until: app.webElement(startingWith: "Tomorrow, between 4pm and "))
+        XCTAssertFalse(app.webElement("Starts at").exists, "Starts at is still there with Time range")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with Time range"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.webButton("Save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, tomorrow, between 4pm and "))
+        exists(app.webButton("Undo"))
+    }
+
+    /// A deadline typed in the name is offered, and taken fills Day with Deadline on and no time, the line saying the day
+    /// it's due; Save saves it with no block, its toast saying when it's due, with Undo.
+    func testCaptureOffersADeadlineFoundInTheNameAndSavesIt() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Renew the car insurance by Friday", into: field)
+        // The keyboard goes by its bar's Done, so the offer and the row aren't under it.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        let offer = app.webButton(startingWith: "Add this deadline: Due ")
+        exists(offer)
+        offer.tap()
+        exists(app.webButton("Clear day"))
+        exists(app.webElement("Deadline"))
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Due '")).firstMatch)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with a deadline found in the name"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.webButton("Save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, due "))
+        exists(app.webButton("Undo"))
+    }
+
     /// A real finger in the web view, which the browser tests' made-up pointer events can't be: the sheet's top must take
     /// the drag rather than WebKit scrolling the sheet.
     func testCaptureSpringsBackFromAShortDragAndClosesWhenDraggedDownByItsTop() {
@@ -162,8 +250,7 @@ final class CaptureUITests: ShellTestCase {
         let field = app.captureField
         exists(field, file: file, line: line)
         let keyboard = app.keyboards.element
-        // The field asks for focus as it opens, which brings the keyboard up only where iOS allows it.
-        if !keyboard.waitForExistence(timeout: 5) { field.tap() }
+        // The field asks for focus as it opens, which brings the keyboard up.
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)", file: file, line: line)
         let save = app.webButton("Save")
         // shortcut: the Simulator (iOS 18.6 and 26.2) pans the page up to the focused field, so the field clears the
@@ -187,8 +274,7 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Capture a task", until: field)
         app.type("Fix the gate\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 1 to sort")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
         app.tapWeb("Process 1 item")
         exists(app.webButton("Fix the gate"))
@@ -205,10 +291,31 @@ final class CaptureUITests: ShellTestCase {
         app.tapWhenInReach(practice)
         let name = app.page.textFields["Name"]
         exists(name)
-        if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }
         let make = app.webButton("Make it a practice")
         app.clearOfTheKeyboard([name, make])
         make.tap()
         exists(app.webText("Fix the gate is now a practice."))
+    }
+
+    /// A web address typed into Capture's name is offered as a link once a space ends it. Taking it keeps the name in
+    /// focus and the keyboard up, with the site's name in place of the address, and Return still saves.
+    func testCaptureTakesALinkWithTheKeyboardUp() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Read https://www.sleepfoundation.org/sleep-hygiene before bed", into: field)
+        let keyboard = app.keyboards.element
+        let take = app.webButton("Add this link: sleepfoundation.org")
+        app.clearOfTheKeyboard([take])
+        take.tap()
+        exists(app.webButton("Remove link: sleepfoundation.org"))
+        XCTAssertTrue(keyboard.exists, "the keyboard went down as the link was taken")
+        XCTAssertEqual(field.value as? String, "Read sleepfoundation.org before bed")
+        let taken = XCTAttachment(screenshot: app.screenshot())
+        taken.name = "Capture with a link taken, the keyboard up"
+        taken.lifetime = .keepAlways
+        add(taken)
+        app.type("\n", into: field)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
     }
 }

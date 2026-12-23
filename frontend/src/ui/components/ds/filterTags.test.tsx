@@ -50,8 +50,12 @@ it.each([
   [1, () => screen.findByRole('heading', { level: 2, name: /^Pick tasks/ })],
   [2, () => screen.findByRole('button', { name: 'Continue to review' })],
 ])("Plan your week's step %i draws without waiting for the tag list, then reads it", async (step, drawn) => {
-  // Schedule with nothing picked, which says so and moves on.
-  await openPlanning({ ...(step < 2 ? { seed: seedWeek } : {}), step });
+  // The Inbox with an item, since an empty one passes to Pick tasks; Schedule with nothing picked, which says so and moves on.
+  const withInbox = async (w: Writer) => {
+    await seedWeek(w);
+    await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i9');
+  };
+  await openPlanning({ ...(step === 0 ? { seed: withInbox } : step === 1 ? { seed: seedWeek } : {}), step });
   expect(await drawn()).toBeInTheDocument();
   await waitFor(() => expect(tagReads.n).toBeGreaterThan(0));
 });

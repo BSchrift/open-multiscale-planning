@@ -20,6 +20,7 @@ import type { Platform } from '../../../config/perf';
 import { loadRetention } from '../../../config/retention';
 import { emptyAccount, historyChanges, keptHistory } from '../../src/core/history-testing';
 import type { RecordChange } from '../../src/core/types';
+import { inTurn, untilDone } from '../../scripts/perf-stats';
 import { openWithHistory, readRecord } from '../seed';
 
 const num = (name: string, fallback: number) => (process.env[name] ? Number(process.env[name]) : fallback);
@@ -55,17 +56,26 @@ export function scenarioData(scenario: string): RecordChange[] {
  * Opens the app on the account as its first launch leaves it. The records carry no expiry, as those from before retention
  * don't, so that launch works out each one's and then removes what has expired (core/expiry.ts): over half of five
  * years, with Today empty until it's done, which takes minutes on the slowed phone. A device does that once, so no KPI
- * times it: this launches once more and waits for a record that launch removes to be gone.
+ * times it: this launches once more and waits for what that launch removes to be gone, for as long as it gets on with it.
+ * Five years take 50 to 70 seconds in one page on CI's runners, and 90 to 130 in the nightly's three at once.
  */
 export async function openLaunched(page: Page, changes: readonly RecordChange[]): Promise<void> {
   await openWithHistory(page, changes);
   // The runner's builds are local's (scripts/test-perf.sh), whose deleted period says what that launch removes.
   const { deleted } = loadRetention('local', { read: (path) => readFileSync(path, 'utf8'), parse });
   const kept = new Set(keptHistory(deleted, Date.now(), [...changes]));
-  const gone = changes.find((change) => !kept.has(change));
-  if (!gone) return;
+  const gone = changes.filter((change) => !kept.has(change));
+  if (!gone.length) return;
   await page.reload();
-  await expect.poll(() => readRecord(page, gone.type, gone.id), { timeout: 120_000 }).toBeUndefined();
+  // It gives the records their expiries 100 at a time, then removes them all at once, so 20 spread through them show how
+  // far it has got: each has its expiry to come, then its removal.
+  const some = gone.filter((_, i) => i % Math.ceil(gone.length / 20) === 0);
+  const steps = async () => {
+    const found = await Promise.all(some.map((change) => readRecord(page, change.type, change.id)));
+    return found.reduce((n, record) => n + (!record ? 0 : record.expires_at ? 1 : 2), 0);
+  };
+  const build = targets().find((target) => page.url().startsWith(target.url))?.name;
+  await untilDone(`The first launch${build ? ` of ${build}` : ''}`, steps, { stuckMs: 60_000 });
 }
 
 /** Samples by KPI, for one build, platform and scenario. */
@@ -104,11 +114,13 @@ export async function slowCpu(page: Page, rate: number) {
 
 /**
  * Empties the OS file cache before a cold start, with PERF_PURGE=1 as the nightly sets it on runners that allow sudo:
- * purge on macOS, which covers the iPhone Simulator too, and drop_caches on Linux.
+ * purge on macOS, which covers the iPhone Simulator too, and drop_caches on Linux. Playwright's image, where the
+ * browser's rows run, is root already and has no sudo.
  */
 export function purgeFileCache() {
   if (process.env.PERF_PURGE !== '1') return;
-  execSync(process.platform === 'darwin' ? 'sudo purge' : 'sync && echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null');
+  const sudo = process.getuid?.() === 0 ? '' : 'sudo ';
+  execSync(process.platform === 'darwin' ? `${sudo}purge` : `sync && echo 3 | ${sudo}tee /proc/sys/vm/drop_caches >/dev/null`);
 }
 
 /** The page's JavaScript heap in MB, as Chromium counts it (JSHeapUsedSize). */
@@ -204,8 +216,8 @@ async function attempt(action: Action, page: Page, phone: boolean) {
 }
 
 /**
- * Warms each build up, then takes SAMPLES rounds' worth from them in turn, ROUND actions at a time, in alternating order
- * (ABBAAB...), so neither always goes first.
+ * Warms each build up, then takes SAMPLES rounds' worth from them in turn, ROUND actions at a time, each round starting
+ * with the next (AB BA, or ABC BCA CAB), so none always goes first.
  */
 export async function interleave(builds: { page: Page; results: Results }[], action: Action, phone: boolean) {
   const began = Date.now();
@@ -215,8 +227,7 @@ export async function interleave(builds: { page: Page; results: Results }[], act
     collect(page);
   }
   for (let round = 0; round * ROUND < SAMPLES; round++) {
-    const order = round % 2 === 0 ? builds : [...builds].reverse();
-    for (const { page, results } of order) {
+    for (const { page, results } of inTurn(builds, round)) {
       for (let i = 0; i < ROUND; i++) await attempt(action, page, phone);
       for (const [name, values] of Object.entries(collect(page))) results.add(name, values);
     }

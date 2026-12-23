@@ -17,6 +17,8 @@ export interface SelectOption {
   label: string;
   /** Why it can't be chosen. */
   off?: string | undefined;
+  /** Set apart from the rest by a line under it. */
+  split?: boolean;
 }
 
 export function SearchSelect(props: {
@@ -43,7 +45,7 @@ export function SearchSelect(props: {
 
   const typed = (q ?? '').trim();
   const found = typed ? options.filter((o) => o.label.toLowerCase().includes(typed.toLowerCase())) : options;
-  const choices: Choice[] = found.map((o) => ({ key: o.value, said: o.label, off: o.off, body: <span>{mark(o.label, typed)}</span> }));
+  const choices: Choice[] = found.map((o) => ({ key: o.value, said: o.label, off: o.off, ...(o.split ? { className: 'pksplit' } : {}), body: <span>{mark(o.label, typed)}</span> }));
   // Typed, the first that can be chosen; else the choice shown.
   const start = typed ? step(choices, -1, 1) : Math.max(0, found.findIndex((o) => o.value === props.value));
   const lit = at ?? start;

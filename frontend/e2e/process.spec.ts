@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
 import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
@@ -91,6 +91,60 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
   expect(errors).toEqual([]);
 });
 
+test('quick clicks on Mark done never close Process, though the next card is shorter and the backdrop is under the pointer; a click there afterwards does', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Process fills a phone: there is no backdrop.');
+  await page.clock.install({ time: NOW });
+  // The first card is taller than the next by its tags and its description.
+  await openSeeded(page, [
+    { type: 'task', id: 'a1', fields: { kind: 'inbox', title: 'Call the bank', tags: ['calls'], notes: 'Ask about the card fee.' } },
+    { type: 'task', id: 'a2', fields: { kind: 'inbox', title: 'Fix the gate' } },
+    { type: 'task', id: 'a3', fields: { kind: 'inbox', title: 'Buy stamps' } },
+  ]);
+  await nav(page).getByRole('button', { name: 'Inbox' }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  await expect(card(page).getByRole('combobox', { name: 'Tags' })).toBeVisible();
+  const b = (await card(page).getByRole('button', { name: 'Mark done', exact: true }).boundingBox())!;
+  const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  // Holds a card where it is on its way off, for a press while it still is, until let go.
+  await page.evaluate(() => {
+    const w = window as unknown as { letGo?: boolean };
+    const hold = () => {
+      const going = document.getAnimations().filter((a) => ((a.effect as KeyframeEffect).target as Element | null)?.classList.contains('pxghost'));
+      for (const a of going) if (w.letGo) a.finish(); else a.pause();
+      requestAnimationFrame(hold);
+    };
+    hold();
+  });
+
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(title(page, 'Fix the gate')).toBeVisible();
+  const under = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, at);
+  expect(await under(), 'the backdrop is where Mark done was').toBe('pxwrap');
+  // The next clicks of the run, counted as the system counts a double click, whatever speed it's set to.
+  for (const clickCount of [2, 3]) {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+    await expect(title(page, 'Fix the gate')).toBeVisible();
+  }
+  // One a hand or a trackpad nudged first, so the system counts it on its own, with the last card still on its way off.
+  await expect(page.locator('.pxghost')).toHaveCount(1);
+  await page.mouse.move(at.x + 6, at.y + 3);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(title(page, 'Fix the gate')).toBeVisible();
+  await page.evaluate(() => void ((window as unknown as { letGo?: boolean }).letGo = true));
+  await expect(page.locator('.pxghost')).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+
+  // Once the card has gone, a click on the backdrop in the same place closes Process, as Exit does.
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(card(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(2);
+});
+
 test("Skip keeps an item for later, Delete's Cancel keeps it too, and leaving part way, Process starts again on what's left", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
@@ -149,6 +203,23 @@ test('Undo steps back over each card in turn, a skip as well as an add, until th
   // Call the bank left the project and is in the Inbox again.
   await exit(page, phone);
   await expect(rows(page)).toHaveText([/Call the bank/, /Fix the gate/, /Buy stamps/]);
+  expect(errors).toEqual([]);
+});
+
+test('"note" in Where it goes lights Save as a note, and Enter or a tap goes on to Attach note to', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors = await open(page, phone);
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  const field = page.getByRole('combobox', { name: 'Where it goes' });
+  await field.click();
+  await field.fill('note');
+  const lit = page.getByRole('option', { selected: true });
+  await expect(lit).toHaveAccessibleName('Save as a note…');
+  if (phone) await lit.click();
+  else await field.press('Enter');
+  const attach = phone ? page.getByRole('dialog', { name: 'Attach note to' }) : card(page).getByRole('group', { name: 'Attach note to' });
+  await expect(attach.getByRole('combobox', { name: 'Attach note to' })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -232,7 +303,7 @@ test('This week is off again on each new card, and the item it adds waits in the
     lane = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' });
   } else await nav(page).getByRole('button', { name: 'Week' }).click();
   // With no estimate, an item added to a project counts as an hour.
-  await expect(lane.getByRole('button', { name: /^Call the bank, Project, 1h\b/ })).toBeVisible();
+  await expect(lane.getByRole('button', { name: /^Call the bank, 1h, Project\b/ })).toBeVisible();
   await expect(lane.getByRole('button', { name: /^Fix the gate,/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -369,6 +440,8 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     // Neutral: it finishes the task, and isn't the loudest thing on the card.
     await expect(done).toHaveCSS('color', await token('--ink'));
     await expect(done.locator('[data-icon="done"]')).toBeVisible();
+    // The Mac app draws More as macOS's own menu, in its own colours, so only the browser's is the page's to colour.
+    if (onMac) continue;
     await more.click();
     await expect(remove).toHaveCSS('color', await token('--danger'));
     await expect(remove.locator('[data-icon="bin"]')).toBeVisible();
@@ -378,7 +451,7 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
   }
   await page.emulateMedia({ colorScheme: 'light' });
   // A press outside the menu, on the card, puts it away and does nothing else.
-  if (!phone) {
+  if (!phone && !onMac) {
     const count = (await card(page).getByText('1 of 3').boundingBox())!;
     await more.click();
     await page.mouse.click(count.x + count.width / 2, count.y + count.height / 2);
@@ -394,8 +467,14 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     const end = (await more.boundingBox())!;
     expect(end.x + end.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   }
-  await more.click();
-  await remove.click();
+  if (onMac) {
+    await chooseFromMenu(page, 'Delete');
+    await more.click();
+    await expect.poll(() => menuShown(page)).toEqual(['Delete', '-', 'All Keys']);
+  } else {
+    await more.click();
+    await remove.click();
+  }
   const yes = card(page).getByRole('button', { name: 'Yes, delete' });
   // Outlined, so the filled button stays the one filled button.
   await expect(yes).toHaveCSS('border-color', await token('--danger'));
@@ -556,7 +635,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const capture = await openCapture(page, phone);
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   // Time shows before Add details, one Tab from the name on desktop.
-  const slider = capture.getByRole('slider', { name: 'Time' });
+  const slider = capture.getByRole('slider', { name: 'Time estimate' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   if (phone) await slider.focus();
   else await page.keyboard.press('Tab');
@@ -569,7 +648,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(1);
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(1);
   await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
@@ -644,7 +723,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   test.skip(info.project.name !== 'phone', "The thumb bar is the phone's.");
   const errors = await open(page, true);
   const thumb = card(page).locator('.pxthumb');
-  const field = card(page).getByRole('button', { name: 'Where it goes', exact: true });
+  const field = card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true });
   const go = card(page).getByRole('button', { name: 'Choose where it goes' });
   const bottom = ['Undo and go back', 'Skip', 'Mark done', 'More for Call the bank'].map((name) => card(page).getByRole('button', { name, exact: true }));
   /** Everything pinned is in view and in reach, and the bar doesn't cover the card's title. */
@@ -679,7 +758,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   await page.setViewportSize({ width: 390, height: 844 });
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   await expect(title(page, 'Call the bank')).toBeVisible();
-  await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toBeVisible();
+  await expect(thumb.getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true })).toBeVisible();
   await expect(thumb.getByRole('group', { name: 'Add to a week' })).toBeVisible();
   await pinnedInView();
   await page.screenshot({ path: info.outputPath('process-phone-full.png') });
@@ -702,8 +781,8 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
     if (body !== 17) await textSize(page, body);
     await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
     await expect(title(page, 'Call the bank')).toBeVisible();
-    await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toHaveCount(0);
-    await expect(card(page).locator('.pxscroll').getByRole('button', { name: 'Where it goes', exact: true })).toBeAttached();
+    await expect(thumb.getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true })).toHaveCount(0);
+    await expect(card(page).locator('.pxscroll').getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true })).toBeAttached();
     if (body !== 17) await followsCard();
     else await pinnedInView();
     await page.screenshot({ path: info.outputPath(`process-phone-compact-${size.width}x${size.height}-${body}.png`) });

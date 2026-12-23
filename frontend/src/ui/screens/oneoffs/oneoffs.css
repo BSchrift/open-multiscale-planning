@@ -28,7 +28,8 @@
   flex: none;
 }
 
-[data-layout='phone'] .oneoffs > section > .card {
+[data-layout='phone'] .oneoffs > section > .card,
+[data-layout='phone'] .oneoffs > section > .foldbox > .card {
   margin-top: var(--space-1);
 }
 

@@ -3,7 +3,7 @@
 import { resolve, sep } from 'node:path';
 import { captureTitle } from '../src/core/captureTitle';
 import type { SqlValue } from '../src/core/db';
-import type { NativeMenuItem } from '../src/platform/types';
+import type { NativeMenuItem, UndoItem } from '../src/platform/types';
 
 /** The file a request to the app's own scheme means, or null if it would leave the app's folder. */
 export function appFilePath(root: string, pathname: string): string | null {
@@ -91,6 +91,13 @@ export function menuItems(items: unknown, depth = 0): NativeMenuItem[] | null {
     out.push({ id, label, submenu: inner });
   }
   return out;
+}
+
+/** Edit › Undo as the page sets it: a label and whether it's on, nothing that could carry a role or a click. */
+export function undoItem(item: unknown): UndoItem | null {
+  if (typeof item !== 'object' || item === null || Object.keys(item).length !== 2) return null;
+  const { label, enabled } = item as Record<string, unknown>;
+  return isText(label) && typeof enabled === 'boolean' ? { label, enabled } : null;
 }
 
 export function contentSecurityPolicy(backendOrigins: readonly string[]): string {

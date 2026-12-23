@@ -66,6 +66,27 @@ describe('the matcher', () => {
     expect(marks('明日の会議資料', readQuery('会議'))).toEqual([[3, 5]]);
   });
 
+  it("finds a note's words in its title and description, as Notes searches", () => {
+    const notes = [
+      { title: 'Émile’s café', body: null },
+      { title: 'Bike tyres', body: '700x28c, 85 psi' },
+      { title: 'Gate code', body: 'Ask EMILE for the new one' },
+    ];
+    const find = (q: string) => notes.filter((n) => matcher(q).test([n.title, n.body])).map((n) => n.title);
+    expect(find('emile')).toEqual(['Émile’s café', 'Gate code']);
+    expect(find('CAFE')).toEqual(['Émile’s café']);
+    expect(find('85 PSI')).toEqual(['Bike tyres']);
+    expect(find('  ')).toEqual(['Émile’s café', 'Bike tyres', 'Gate code']);
+    expect(find('nothing')).toEqual([]);
+    expect(marks('Cafe or CAFÉ', readQuery('café'))).toEqual([
+      [0, 4],
+      [8, 12],
+    ]);
+    // Accents typed as separate marks, as NFD text has them.
+    expect(marks('E\u0301mile', readQuery('emile'))).toEqual([[0, 6]]);
+    expect(marks('Bike', readQuery(''))).toEqual([]);
+  });
+
   it('keeps a text as its folded words', () => {
     expect(words('Émile’s café, 6-ft')).toBe(' emile s cafe 6 ft');
     expect(words(null)).toBe('');
@@ -211,7 +232,7 @@ describe('the search list', () => {
 
   it("names a goal's backlog by its goal", async () => {
     await write(async (w) => {
-      await w.create('project', { title: 'New fence, Backlog', state: 'active', start: '2026-12-01', end: '2027-12-01', weekly_aim: 0 }, backlogId('goal'));
+      await w.create('project', { title: 'New fence, No project', state: 'active', start: '2026-12-01', end: '2027-12-01', weekly_aim: 0 }, backlogId('goal'));
       await w.create('task', { kind: 'project', project_id: backlogId('goal'), title: 'Ask the neighbours' }, 'ask');
     });
     const list = searchList(db);

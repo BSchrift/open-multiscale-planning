@@ -1,7 +1,7 @@
 // Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
 // week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
@@ -54,10 +54,11 @@ test('processes an item to next week, then plans next week and finds it already 
   }
   await expect(card(page)).toHaveCount(0);
 
-  // Next week's planning: from the Plan tab's Next week card on phone, from Week's next week on desktop.
+  // Next week's planning: from Today's menu on phone, from Week's next week on desktop.
   if (phone) {
-    await nav(page).getByRole('button', { name: 'Plan' }).click();
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: /^Plan next week|^Start planning/ }).click();
+    await nav(page).getByRole('button', { name: 'Today' }).click();
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await nav(page).getByRole('button', { name: 'Week' }).click();
     await page.getByRole('button', { name: 'Next week' }).first().click();

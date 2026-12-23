@@ -31,6 +31,11 @@ describe('the retired verbs', () => {
     expect(retired('ui/screens/planning/pick/PastEnd.tsx', 'Finish project')).toBe(true);
     expect(retired('ui/screens/goals/GoalsPage.tsx', 'Finish')).toBe(true);
   });
+
+  it("allow Keep them only as the answer that keeps a task's blocks when Pick takes it out of the week", () => {
+    expect(retired('ui/screens/planning/pick/UnpickAsk.tsx', 'Keep them')).toBe(false);
+    expect(retired('ui/components/inbox/SelectBar.tsx', 'Keep them')).toBe(true);
+  });
 });
 
 describe('the source check', () => {

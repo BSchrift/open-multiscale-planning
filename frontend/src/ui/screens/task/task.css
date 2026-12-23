@@ -1,5 +1,5 @@
 /* The task popup. One column: the name and the buttons stay put, and what's between scrolls once the popup reaches 70%
-   of the window's height. On phone it rises from the bottom with a grab handle; on desktop it's a 480px dialog in the
+   of the window's height (at the phone's accessibility text sizes, all of it scrolls). On phone it rises from the bottom with a grab handle; on desktop it's a 480px dialog in the
    middle of the dimmed window, as the missed blocks sheet is. */
 
 [data-layout] .sheet.taskpop {
@@ -8,6 +8,10 @@
   gap: 0;
   padding: 0;
   overflow: hidden;
+  /* The space a phone sheet keeps above its buttons as it scrolls (shell.css) is for what scrolls in here instead
+     (below). Kept on the sheet too, WebKit slid the whole popup up to make it, leaving a blank under it at the
+     accessibility text sizes. */
+  scroll-padding-bottom: 0;
 }
 
 [data-layout] .taskpopform {
@@ -117,6 +121,9 @@
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: var(--space-2) var(--space-4) var(--space-3);
+  /* The browser scrolls the line being typed only just into view, against the bar's edge or a part of a pixel past it.
+     It stops short of the bar instead, by the gap the other sheets leave (shell.css). */
+  scroll-padding-bottom: var(--space-4);
   border-top: 1px solid var(--hairline);
 }
 
@@ -157,14 +164,9 @@
   animation: taskpop-in var(--dur-medium) var(--ease);
 }
 
-/* Its toasts, with Undo, sit over the dimmed page rather than under it. */
-[data-layout='desktop']:has(.sheet.taskpop) .toast {
-  z-index: calc(var(--z-overlay) + 1);
-}
-
 /* On phone, above the keyboard and above any sheet it opened from, such as a block's. */
 [data-layout='phone'] .sheet.taskpop {
-  z-index: calc(var(--z-sticky) + 2);
+  z-index: calc(var(--z-overlay) + 3);
   max-height: min(70vh, var(--sheet-room));
   max-height: min(70dvh, var(--sheet-room));
   padding-bottom: 0;
@@ -172,7 +174,7 @@
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.taskpop) {
-  z-index: calc(var(--z-sticky) + 1);
+  z-index: calc(var(--z-overlay) + 2);
 }
 
 [data-layout='phone'] .taskpoptop {
@@ -200,6 +202,20 @@
 [data-layout='phone'] .taskpopbar .btn {
   flex-shrink: 0;
   min-width: 88px;
+}
+
+/* At the accessibility text sizes a pinned name and bar would leave the body a strip, so the whole popup scrolls as one
+   page, the name and the bar with the body, as planning and Process do at those sizes. */
+[data-layout='phone'] .sheet.taskpop.big .taskpopform {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: var(--space-4);
+}
+
+[data-layout='phone'] .sheet.taskpop.big .taskpopbody {
+  flex: none;
+  overflow: visible;
 }
 
 @keyframes taskpop-up {

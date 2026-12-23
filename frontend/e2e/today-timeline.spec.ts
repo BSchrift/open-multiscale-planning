@@ -1,7 +1,7 @@
 // Today's timeline beyond moving a block, which today.spec.ts has: Calendar or List, the calendar's zoom, and changing
 // a block's length, both one still to come and the one under way.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
@@ -238,7 +238,7 @@ test('the block under way keeps its start and changes only its end, from its edg
   const errors = await open(page, [planned, fence, block('b0', { task_id: 't2' }, '13:30', '15:00', { started_at: at('13:30') })]);
   await settled(page);
   // Under way, it's a button on phone too, since it no longer moves.
-  const b = page.getByRole('button', { name: /^Paint the fence, 1:30pm to 3pm, One off\. Now\./ });
+  const b = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm, One off\./ });
   // Mid-screen on phone, clear of the edges where a drag scrolls the day on.
   await b.evaluate((el, phone) => el.scrollIntoView({ block: phone ? 'center' : 'nearest' }), phone);
   if (phone) {
@@ -264,7 +264,7 @@ test('the block under way keeps its start and changes only its end, from its edg
   await expect(page.getByText('Paint the fence is now 1:30pm to 3:30pm.')).toBeVisible();
   await expect((await showNow(page, phone)).getByText(phone ? '1:30pm to 3:30pm' : 'Now, 1:30pm to 3:30pm')).toBeVisible();
   if (!phone) {
-    const longer = page.getByRole('button', { name: /^Paint the fence, 1:30pm to 3:30pm/ });
+    const longer = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3:30pm/ });
     await longer.focus();
     // Plain arrows would move a block still to come; this one stays where it started.
     await page.keyboard.press('ArrowDown');
@@ -279,7 +279,7 @@ test('an Inbox item’s block shows it isn’t sorted yet, on Today and on Week:
   const item: Seed = { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book dentist' } };
   const errors = await open(page, [planned, item, block('bi', { task_id: 'i1' }, '17:45', '18:45')]);
   await settled(page);
-  const drawn = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+  const drawn = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await drawn.scrollIntoViewIfNeeded();
   await expect(drawn).toHaveClass(/\bk-inbox\b/);
   await expect(drawn.locator('svg[data-icon="inbox"]')).toBeVisible();
@@ -503,7 +503,7 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
 
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, 5:45pm to 6:45pm');
   await expect(draft).toHaveCount(0);
-  const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+  const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(saved).toHaveCount(0);
@@ -554,7 +554,7 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
 
   await page.keyboard.press('Enter');
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, 6:45pm to 8:15pm');
-  await expect(page.getByRole('button', { name: 'Book dentist, 6:45pm to 8:15pm, Inbox.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Book dentist, Inbox, 6:45pm to 8:15pm.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -565,7 +565,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   // Waiting to be placed: above the day on desktop, and on phone behind Today's waiting row.
   const lane = page.getByRole('region', { name: 'To schedule' });
   const waiting = () =>
-    phone ? expect(page.getByRole('button', { name: /^\d+ to schedule/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, Project/ })).toBeVisible();
+    phone ? expect(page.getByRole('button', { name: /^This week: \d+ to schedule/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, .*, Project/ })).toBeVisible();
   await waiting();
   await settled(page);
   const capture = page.getByRole('dialog', { name: 'Capture' });
@@ -586,7 +586,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' })).toBeVisible();
   // The drafted time already gives the length, so Time waits in Add details.
-  await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(0);
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);

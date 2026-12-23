@@ -1,6 +1,6 @@
 // Filing into a goal's backlog from Capture and from a task's Belongs to, at desktop and phone sizes.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import { belongsTo, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
 
@@ -21,13 +21,13 @@ test("Capture saves straight to a goal's backlog, which it makes", async ({ page
   await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await capture.getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'Learn to bake bread, Backlog' });
+  await capture.getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'Learn to bake bread, No project' });
   await expect(capture.getByRole('combobox', { name: 'Milestone' })).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/capture-backlog-${info.project.name}.png` });
   await capture.getByRole('combobox', { name: /Capture to/ }).fill('Buy a banneton');
   await capture.getByRole('combobox', { name: /Capture to/ }).press('Enter');
-  await expect(page.getByText('Saved to the backlog for Learn to bake bread')).toBeVisible();
-  expect(await readRecord(page, 'project', 'backlog:g1')).toMatchObject({ objective_id: 'g1', state: 'active', title: 'Learn to bake bread, Backlog' });
+  await expect(page.getByText('Saved to Learn to bake bread, No project')).toBeVisible();
+  expect(await readRecord(page, 'project', 'backlog:g1')).toMatchObject({ objective_id: 'g1', state: 'active', title: 'Learn to bake bread, No project' });
 });
 
 test("Belongs to moves a dated one off into a goal's backlog, saying first that its date goes, with Undo", async ({ page }, info) => {
@@ -42,11 +42,11 @@ test("Belongs to moves a dated one off into a goal's backlog, saying first that 
   }
   await page.getByRole('button', { name: /Order rye flour/ }).first().click();
   const popup = page.getByRole('dialog', { name: 'Order rye flour' });
-  await belongsTo(page, popup, 'Learn to bake bread, Backlog');
-  await expect(popup.getByRole('status')).toHaveText('Backlog tasks have no date, so Fri Nov 20 will be cleared.');
+  await belongsTo(page, popup, 'Learn to bake bread, No project');
+  await expect(popup.getByRole('status')).toHaveText('Tasks with no project have no date, so Fri Nov 20 will be cleared.');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/belongs-to-backlog-${info.project.name}.png` });
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Moved Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
+  await expect(page.getByText('Moved Order rye flour to Learn to bake bread, No project.')).toBeVisible();
   expect(await readRecord(page, 'task', 'o1')).toMatchObject({ kind: 'project', project_id: 'backlog:g1', schedule: null });
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await readRecord(page, 'task', 'o1'))?.kind).toBe('one_off');

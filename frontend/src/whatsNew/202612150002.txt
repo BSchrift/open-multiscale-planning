@@ -1,0 +1,1 @@
+Each view has one filled button, Inbox rows open Process, and icons replace typed symbols.

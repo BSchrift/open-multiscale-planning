@@ -14,19 +14,20 @@ permissions:
   contents: read
 
 # A pull request's new push cancels its checks still running for the push before, so they don't hold macOS runners.
-# Each push to main gets a group of its own, so none is cancelled or left waiting behind another.
+# Pushes to main share one group: the run under way finishes, and a newer push replaces a run still waiting, so main's
+# queue holds at most one run behind the current one (owner, Dec 13).
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       # The browser jobs' image is the @playwright/test the frontend installs (docs/testing.md, "Playwright's image").
@@ -47,10 +48,10 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           cache-dependency-path: |
             backend/go.sum
             config/go.sum
@@ -59,13 +60,13 @@ jobs:
   infrastructure:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
       - run: npm ci
         working-directory: infrastructure
-      # ci-changes.test.ts reads the web app's import graph with the frontend's esbuild.
+      # The tests that run the frontend's own tools, such as Playwright's test list, read its packages.
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - run: make test-infra
@@ -75,23 +76,23 @@ jobs:
     runs-on: ubuntu-latest
     needs: [frontend, backend, infrastructure]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           cache-dependency-path: |
             backend/go.sum
             config/go.sum
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - run: make test-integration
 
   # The rest of make test-e2e, a part per job so they run side by side. The screens in desktop Chromium and phone
   # WebKit, in Playwright's image, which holds the browsers and their system libraries (scripts/playwright-image.sh).
-  # On one runner they took about 32 minutes, 20 more than any other required job, so they run as shards side by side,
+  # On one runner they took about 42 minutes, 29 more than any other required job, so they run as shards side by side,
   # each with its share of the tests, and the e2e-browser job below reports them as one.
   e2e-browser-shard:
     runs-on: ubuntu-latest
@@ -108,12 +109,12 @@ jobs:
       # sudo anyway, so it grants nothing more.
       options: --ipc=host --privileged
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The checkout belongs to the runner's user, not the container's root, so git would refuse to read it.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -121,7 +122,7 @@ jobs:
       - run: scripts/e2e.sh browser
         env:
           E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-browser-${{ matrix.shard }}
@@ -146,16 +147,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: [frontend, backend]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           cache-dependency-path: |
             backend/go.sum
             config/go.sum
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -164,7 +165,7 @@ jobs:
       # the runner's network (scripts/playwright-image.sh serve).
       - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - run: scripts/e2e.sh stack
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-stack
@@ -178,18 +179,18 @@ jobs:
     runs-on: ubuntu-latest
     needs: [frontend, backend]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           cache-dependency-path: |
             backend/go.sum
             config/go.sum
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -198,7 +199,7 @@ jobs:
       # the runner's network (scripts/playwright-image.sh serve).
       - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - run: scripts/e2e.sh compat
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-compat
@@ -214,18 +215,18 @@ jobs:
     runs-on: ubuntu-latest
     needs: [frontend, backend]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           cache-dependency-path: |
             backend/go.sum
             config/go.sum
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -236,7 +237,7 @@ jobs:
       - run: scripts/e2e.sh stack compat
         env:
           RETENTION: staging
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-staging-retention
@@ -251,16 +252,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: [frontend, backend]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
-          go-version: "1.25"
+          go-version: "1.26"
           cache-dependency-path: |
             backend/go.sum
             config/go.sum
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -272,7 +273,7 @@ jobs:
         run: echo "version=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
         working-directory: frontend
       - id: electron
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ steps.electron-version.outputs.version }}
@@ -280,12 +281,12 @@ jobs:
         run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
         working-directory: frontend
       - if: steps.electron.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/electron
           key: ${{ steps.electron.outputs.cache-primary-key }}
       - run: xvfb-run -a scripts/e2e.sh electron
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: e2e-electron
@@ -293,30 +294,62 @@ jobs:
             frontend/playwright-report
             frontend/test-results
 
+  # The browser's desktop screen specs in the Mac app, each test in a freshly launched app on a data folder of its own
+  # (scripts/e2e.sh electron-screens). Starting the app for every test is slow, so they're split across runners to end
+  # before e2e-browser, one app at a time on each: two apps on one display take the window focus from each other, which
+  # ends a drag part way. With a virtual display the size of a desktop screen.
+  e2e-electron-screens:
+    runs-on: ubuntu-latest
+    needs: [frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      # As e2e-electron fetches it.
+      - id: electron-version
+        run: echo "version=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
+        working-directory: frontend
+      - id: electron
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ steps.electron-version.outputs.version }}
+      - name: Download Electron
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
+        working-directory: frontend
+      - run: xvfb-run -a -s "-screen 0 1920x1200x24" npm run e2e:electron -- --project=desktop --shard=${{ matrix.shard }}/4
+        working-directory: frontend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: e2e-electron-screens-${{ matrix.shard }}
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+
   # Whether the iPhone and widgets jobs run, since they hold the few macOS runners: always on main and on a run started
-  # by hand, and for a pull request only when it changes something that job builds or runs natively, or has the ios
-  # label (scripts/ci-changes.sh, and "When the iPhone tests run" in docs/testing.md). The run's summary says which, and
-  # why.
+  # by hand, and for a pull request only when it changes that job's native code, its app shell or what runs its tests,
+  # or has the ios label (scripts/ci-changes.sh, and "When the iPhone tests run" in docs/testing.md). The run's summary
+  # says which, and why.
   changes:
     runs-on: ubuntu-latest
     outputs:
       ios: ${{ steps.paths.outputs.ios }}
       widgets: ${{ steps.paths.outputs.widgets }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # A pull request's checkout is the merge of the branch into its base, whose first parent is the base.
           fetch-depth: 2
-      # The web app's import graph is esbuild's (frontend/scripts/native-reach.mjs). Main's runs read no diff.
-      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 25
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        run: npm ci --ignore-scripts
-        working-directory: frontend
       - id: paths
         run: |
           case "$GITHUB_EVENT_NAME" in
@@ -339,7 +372,11 @@ jobs:
   # each has a Mac of its own, and the ios job below reports them as one. Skipped, which counts as passing, when the
   # changes job finds nothing it would test.
   ios-simulator:
-    runs-on: macos-15
+    # The Mac and Xcode that TestFlight uploads from (testflight.yml): the SDK an app is built with decides how the
+    # system draws around it, so the tests see the app as it ships. The Simulator is the newest that Xcode carries.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: [frontend, changes]
     if: needs.changes.outputs.ios == 'true'
     strategy:
@@ -347,15 +384,15 @@ jobs:
       fail-fast: false
       matrix:
         extensions: [NO, YES]
-    # About 30 minutes each: each test runs in one build only, Capture's and the task popup's with the extensions off to
-    # even the two out. Plus up to 11 when a test on the real clock reaches its seed in the last ten minutes of a day
-    # (UTC), which it waits out.
-    timeout-minutes: 60
+    # About 80 minutes each on the Xcode 27 image, its build about 13 of them: each test runs in one build only, a file's
+    # tests with the extensions off where it says so, to even the two out. Plus up to 11 when a test on the real clock
+    # reaches its seed in the last ten minutes of a day (UTC), which it waits out, and more on a slow runner.
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
@@ -366,7 +403,7 @@ jobs:
       # them as it starts, so a step of its own would only load the project twice. The cache is saved as soon as it's
       # filled, so a run whose tests fail still keeps it.
       - id: spm
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -377,7 +414,7 @@ jobs:
         run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
         working-directory: frontend
       - if: steps.spm.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -389,7 +426,7 @@ jobs:
           IOS_RESULTS: ${{ runner.temp }}/ios-results
       # Kept even when the job passes, since a test marked as an expected failure passes the job with its screenshots. The
       # job's summary lists them.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: ios-results-${{ matrix.extensions }}
@@ -415,17 +452,20 @@ jobs:
   # every text size, with the pictures kept for review. Skipped, which counts as passing, when the changes job finds
   # nothing of the widgets' changed: the package builds from its own folder, so most iPhone changes don't reach it.
   widgets:
-    runs-on: macos-15
+    # TestFlight's Mac and Xcode, as the iPhone tests' above.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: [changes]
     if: needs.changes.outputs.widgets == 'true'
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: make test-widgets
       - run: scripts/test-widget-renders.sh
         env:
           WIDGET_RENDERS_DIR: ${{ runner.temp }}/widget-renders
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: widget-renders
@@ -437,7 +477,7 @@ jobs:
   workflow-lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Docker Hub fails to resolve an image now and then.
       - run: scripts/retry.sh "actionlint's image" docker pull rhysd/actionlint:1.7.12
       - run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
@@ -445,7 +485,7 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: Scan the full history with gitleaks

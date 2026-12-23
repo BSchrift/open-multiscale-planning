@@ -111,6 +111,22 @@ describe('moving a block on the timeline', () => {
         expect(screen.queryByText('Suggested 5pm')).toBeNull();
       });
 
+      it('a block grabbed again before its last drop is saved stays lifted when that save lands', async () => {
+        const t = await open(day, { layout });
+        const now = (name: RegExp) => screen.getByRole(layout === 'phone' ? 'slider' : 'button', { name });
+        await drag(await movable(), 30, layout);
+        // Its bottom edge, grabbed where it landed before that drop's save is back.
+        press(edge(now(/^Write the report, 4:30pm to 5:30pm/), layout), layout);
+        fireEvent.pointerMove(window, { clientY: 300 + dayPx(30, layout) });
+        expect(now(/^Write the report, 4:30pm to 6pm/)).toHaveClass('lifted');
+        // The drop's save lands, and the day draws it, while the edge is still held.
+        await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:30') }));
+        await act(() => wait(50));
+        expect(now(/^Write the report, 4:30pm to 6pm/)).toHaveClass('lifted');
+        fireEvent.pointerUp(window, { clientY: 300 + dayPx(30, layout) });
+        await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('18:00') }));
+      });
+
       it('the bottom edge changes its length, and a time outside available hours says so', async () => {
         const t = await open(day, { layout });
         await drag(edge(await movable(), layout), 30, layout);
@@ -217,7 +233,7 @@ describe('moving a block on the timeline', () => {
           },
           { layout },
         );
-        const el = await report(/^Write the report, 1pm to 3pm/);
+        const el = await report(/^Now, Write the report, 1pm to 3pm/);
         expect(el).toHaveAccessibleDescription(layout === 'phone' ? 'Hold its handle and drag to change its length.' : 'Drag its bottom edge, or use Shift and the up and down arrow keys, to change its length.');
         await drag(el, 60, layout);
         el.focus();
@@ -228,7 +244,7 @@ describe('moving a block on the timeline', () => {
         await drag(edge(el, layout), 30, layout);
         expect(await screen.findByText('Write the report is now 1pm to 3:30pm.')).toBeVisible();
         expect(await saved(t)).toMatchObject({ start: at('13:00'), end: at('15:30') });
-        const longer = await report(/^Write the report, 1pm to 3:30pm/);
+        const longer = await report(/^Now, Write the report, 1pm to 3:30pm/);
         longer.focus();
         // Eight steps back from 3:30pm would be 1:30pm; it stops at 2pm, now.
         await userEvent.keyboard(`{Shift>}${'{ArrowUp}'.repeat(8)}{/Shift}`);
@@ -365,7 +381,7 @@ describe('moving a block on the timeline', () => {
         await task(w, 't1', 'Write the report');
         await block(w, 'b1', 't1', '13:45', '14:15');
       });
-      const el = await report(/^Write the report, 1:45pm to 2:15pm/);
+      const el = await report(/^Now, Write the report, 1:45pm to 2:15pm/);
       expect(el.querySelector('.evh')).toBeNull();
       expect(el).toHaveAccessibleDescription('Use Shift and the up and down arrow keys to change its length.');
     });

@@ -40,7 +40,7 @@ function listed(...args: string[]): string[] {
   return tests;
 }
 
-// The screens at desktop and phone sizes outlast every other required job by about 20 minutes on one runner, so they
+// The screens at desktop and phone sizes outlast every other required job by about 29 minutes on one runner, so they
 // run as shards side by side, each with a third of the tests.
 describe('the e2e-browser job in .github/workflows/ci.yml', () => {
   const shards = ci.jobs['e2e-browser-shard'];
@@ -113,11 +113,14 @@ describe('scripts/e2e.sh browser', () => {
     return r.stdout.trim();
   }
 
-  it('runs one shard when E2E_SHARD names it', () => {
+  const motionOnABuild = 'playwright test -c e2e/built/playwright.config.ts';
+
+  it('runs one shard when E2E_SHARD names it, with the motion spec on a build in the first only', () => {
+    assert.equal(playwrightArgs({ E2E_SHARD: '1/3' }), `${motionOnABuild}\nplaywright test --shard=1/3`);
     assert.equal(playwrightArgs({ E2E_SHARD: '2/3' }), 'playwright test --shard=2/3');
   });
 
   it('runs every test without it', () => {
-    assert.equal(playwrightArgs({}), 'playwright test');
+    assert.equal(playwrightArgs({}), `${motionOnABuild}\nplaywright test`);
   });
 });

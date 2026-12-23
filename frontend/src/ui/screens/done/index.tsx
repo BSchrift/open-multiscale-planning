@@ -14,7 +14,7 @@ import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../.
 import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
@@ -159,6 +159,7 @@ export default function DoneScreen(props: ScreenProps) {
   }, [marking, done, asked, land]);
 
   useDrawn('nav.done', !!done);
+  useDrawnMark('done', !!done);
   const className = phone ? 'stack donepage' : 'wrap stack24 donepage';
   if (!read || !all || !done) return <div className={className} />;
   const date = done.date;

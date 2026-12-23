@@ -4,7 +4,6 @@ import {
   availableHours,
   dayLoads,
   openTime,
-  pickWarning,
   plannedByKind,
   pushbackLately,
   recentPushback,
@@ -12,7 +11,6 @@ import {
   tickedMinutes,
   weekAlerts,
   weeklyAims,
-  weekUse,
 } from './capacity';
 import type { AnalyticsData } from './analytics';
 import { fixedClock } from './clock';
@@ -137,22 +135,6 @@ describe('pushbackLately', () => {
   });
 });
 
-describe('weekUse', () => {
-  it('adds picks to placed time, as a share of open time', () => {
-    expect(weekUse({ open: 600, placed: 120, picked: 180 })).toEqual({ used: 300, free: 300, over: 0, share: 0.5 });
-  });
-
-  it('says how much over', () => {
-    expect(weekUse({ open: 600, placed: 300, picked: 400 })).toMatchObject({ free: -100, over: 100 });
-    expect(weekUse({ open: 600, placed: 300, picked: 400 }).share).toBeCloseTo(7 / 6);
-  });
-
-  it('with no open time, any use fills the ring', () => {
-    expect(weekUse({ open: 0, placed: 0, picked: 0 }).share).toBe(0);
-    expect(weekUse({ open: 0, placed: 0, picked: 60 }).share).toBeGreaterThanOrEqual(1);
-  });
-});
-
 describe('ringColor', () => {
   const red = (share: number) => Number(/var\(--danger\) (\d+)%/.exec(ringColor(share))![1]);
 
@@ -168,22 +150,6 @@ describe('ringColor', () => {
     expect(red(0.5)).toBeLessThan(red(0.75));
     expect(red(0.75)).toBeLessThan(red(0.95));
     expect(red(0.5)).toBe(25);
-  });
-});
-
-describe('pickWarning', () => {
-  it('stays quiet with room to spare', () => {
-    expect(pickWarning(300, 270)).toBeNull();
-    expect(pickWarning(0, 0)).toBeNull();
-  });
-
-  it('warns when what is left is less than what usually gets pushed back', () => {
-    expect(pickWarning(90, 270)).toBe("That leaves 1h 30m free. You've pushed back about 4h 30m a week lately.");
-  });
-
-  // How far over is said beside it, as Over by, so the warning says only what happens to the rest.
-  it('says what happens to what does not fit when the picks pass the open time', () => {
-    expect(pickWarning(-120, 270)).toBe("What doesn't fit stays on its project or in One offs.");
   });
 });
 

@@ -6,13 +6,15 @@
 // Pick's project names stay put rather than spill over the tasks under them, and its time popover's week pills wrap
 // inside it, above Save; and the task popup's bottom bar wraps
 // rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
-// grows with its words. The day's menu at 200% text fits the screen, each item's words inside it.
+// grows with its words. The day's menu at 200% text fits the screen, each item's words inside it. In Settings, a reminder
+// slider's value stays inside its card.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
-import { openStrip, todayRead } from './today';
+import { NOW, SAMPLE } from './pick-sample';
+import { openBlock, openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -147,13 +149,13 @@ for (const width of [390, 375]) {
     }
   });
 
-  test(`at ${width}pt wide, Capture's Time, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
+  test(`at ${width}pt wide, Capture's Time estimate, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     await page.getByRole('button', { name: 'Capture a task' }).click();
     const sheet = page.getByRole('dialog', { name: 'Capture' });
-    const slider = sheet.getByRole('slider', { name: 'Time' });
-    const parts = [sheet.getByText('Time', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
+    const slider = sheet.getByRole('slider', { name: 'Time estimate' });
+    const parts = [sheet.getByText('Time estimate', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
     // The iPhone's text sizes as body text, from the smallest to the largest accessibility size.
     for (const body of [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53]) {
       await textSize(page, body);
@@ -164,6 +166,15 @@ for (const width of [390, 375]) {
         const at = (await part.boundingBox())!;
         expect(at.x, `at ${body}pt`).toBeGreaterThanOrEqual(box.x);
         expect(at.x + at.width, `at ${body}pt`).toBeLessThanOrEqual(box.x + box.width);
+      }
+      // At the usual size, the label on one line beside the slider and No estimate.
+      if (body === 17) {
+        const lines = await parts[0]!.evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+        });
+        expect(lines, 'Time estimate on one line at 17pt').toBe(1);
       }
       await expectTapTarget(slider);
     }
@@ -186,20 +197,30 @@ test("at the largest text, an icon button's icon sits in the middle of its box",
   await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
 });
 
-test("at the largest text, a Plan card's dates drop under its heading rather than squeeze beside it", async ({ page }, info) => {
-  await open(page);
+test("at the largest text, Plan's month labels end above the first project's dividing line", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
+  await todayRead(page, true);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  const card = pane(page, 'Plan').getByRole('region', { name: 'This week' });
-  await expect(card).toBeVisible();
+  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
+  const row = projects.getByRole('button', { name: /^The book, / });
+  await expect(row).toBeVisible();
   await textSize(page, 53);
-  const heading = (await card.getByRole('heading', { name: 'This week' }).boundingBox())!;
-  const dates = card.getByText('Nov 2 to Nov 8');
-  const box = (await dates.boundingBox())!;
-  expect(box.y, 'the dates start under the heading').toBeGreaterThanOrEqual(heading.y + heading.height - 0.5);
-  // Its own line, at most two: squeezed beside the heading the dates took three.
-  const lines = await dates.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
-  expect(lines).toBeLessThanOrEqual(2.1);
-  await page.screenshot({ path: info.outputPath('plan-card-53.png') });
+  await row.scrollIntoViewIfNeeded();
+  // The row's top edge is its dividing line.
+  const line = (await row.boundingBox())!.y;
+  const labels = await projects.locator('.staxis span').all();
+  expect(labels.length).toBeGreaterThan(0);
+  for (const label of labels) {
+    const box = (await label.boundingBox())!;
+    expect(box.y + box.height, `${await label.textContent()} ends above the line`).toBeLessThanOrEqual(line + 0.5);
+  }
+  // This week's name, over the months, ends above them.
+  const thisWeek = (await projects.locator('.staxisweek').boundingBox())!;
+  for (const label of labels) {
+    expect(thisWeek.y + thisWeek.height, `This week ends above ${await label.textContent()}`).toBeLessThanOrEqual((await label.boundingBox())!.y + 0.5);
+  }
+  await page.screenshot({ path: info.outputPath('plan-axis-53.png') });
 });
 
 /**
@@ -246,13 +267,32 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   await expect(steps).toBeVisible();
   await textSize(page, 53);
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    const tab = steps.getByRole('button', { name: step, exact: true });
+    const tab = steps.getByRole('button', { name: new RegExp(`^${step}`) });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-current', 'step');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
     await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
     await inReach(page.locator('[data-continue]'));
   }
+  // Review's day rows keep each day's time on one line.
+  const times = page.getByRole('region', { name: 'Week by day' }).locator('.rvdt > :first-child');
+  await expect(times).toHaveCount(7);
+  const lines = await times.evaluateAll((els) =>
+    els.map((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return `${el.textContent} ${new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size}`;
+    }),
+  );
+  expect(lines.filter((l) => !l.endsWith(' 1'))).toEqual([]);
+  // Does it fit's sheet keeps to the screen's width, each figure inside its row.
+  await page.locator('.flowtop .fitline').click();
+  const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
+  await expect(sheet.getByRole('term')).toHaveCount(6);
+  expect(await spills(sheet.locator('.fitrows > div'))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('planning-fit-sheet-53.png') });
+  await inReach(sheet.getByRole('button', { name: 'Close' }));
 });
 
 test('at the largest text, each step of stretch planning keeps at least half the screen for the step, and the bottom bar in reach', async ({ page }, info) => {
@@ -265,7 +305,7 @@ test('at the largest text, each step of stretch planning keeps at least half the
     { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
   ]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
   await textSize(page, 53);
@@ -279,6 +319,44 @@ test('at the largest text, each step of stretch planning keeps at least half the
   }
 });
 
+/** The words of each task name in Pick broken across two lines, as "chap-ter", each with the name it's in. */
+const brokenWords = (page: Page) =>
+  page.locator('.planning .tk .tt').evaluateAll((names) =>
+    names.flatMap((name) => {
+      const text = [...name.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+      return [...text.textContent!.matchAll(/\S+/g)].flatMap((word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        return lines.size > 1 ? [`${word[0]} in ${text.textContent}`] : [];
+      });
+    }),
+  );
+
+for (const size of [0, 53]) {
+  test(`${size ? 'at the largest text' : 'at the usual text'}, Pick's time button sits ${size ? 'under' : 'beside'} the task name, and no word of a name breaks`, async ({ page }, info) => {
+    await page.clock.install({ time: new Date(at(2, '14:10')) });
+    await openSeeded(page, toPlan);
+    await startPlanningOnToday(page);
+    await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
+    if (size) await textSize(page, size);
+    const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Edit task Write chapter two', exact: true }) });
+    await expect(row).toBeVisible();
+    const name = (await row.locator('.tt').boundingBox())!;
+    const time = (await row.locator('.tp').boundingBox())!;
+    if (size) {
+      expect(time.y, 'the time button starts below the name').toBeGreaterThanOrEqual(name.y + name.height - 0.5);
+      expect(time.x, 'the time button lines up with the name').toBeCloseTo(name.x, 0);
+    } else {
+      expect(time.x, 'the time button is right of the name').toBeGreaterThanOrEqual(name.x + name.width);
+      expect(time.y, "the time button is on the name's first line").toBeLessThan(name.y + name.height);
+    }
+    expect(await brokenWords(page), 'a word of a name broken across lines').toEqual([]);
+    await page.screenshot({ path: info.outputPath(`pick-${size || 'usual'}.png`) });
+  });
+}
+
 test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
   await open(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
@@ -289,6 +367,45 @@ test("at the largest text, a status pill's words stay inside its tint", async ({
   await pills.first().scrollIntoViewIfNeeded();
   expect(await spills(pills)).toEqual([]);
   await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
+});
+
+test("at the largest text, a reminder slider's value stays inside its card", async ({ page }, info) => {
+  // A browser that may show notifications, so the heads-up's switch shows, and it's on, with its Before slider.
+  await page.addInitScript(() => {
+    class Allowed {
+      static permission = 'granted';
+      static requestPermission = async () => 'granted';
+      onclick = null;
+      close() {}
+    }
+    Object.defineProperty(window, 'Notification', { value: Allowed, configurable: true });
+    localStorage.setItem('multiscale.headsUp', 'true');
+  });
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  const reminders = pane(page, 'Settings').getByRole('region', { name: 'Reminders' });
+  const before = reminders.getByRole('slider', { name: 'Before block start and end' });
+  await expect(before).toBeVisible();
+  await textSize(page, 53);
+  await before.scrollIntoViewIfNeeded();
+  expect(await spills(reminders)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('settings-reminders-53.png') });
+});
+
+test("at the largest text, Add suggested's sheet scrolls whole, its list with it, rather than in a box of its own", async ({ page }, info) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await textSize(page, 53);
+  await page.getByRole('button', { name: /^Add suggested/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Add suggested' });
+  await expect(sheet.getByRole('button', { name: /^Add \d+$/ })).toBeAttached();
+  const [list, whole] = await sheet.evaluate((el) => [el.querySelector('.sgbody')!, el].map((e) => ({ scroll: e.scrollHeight, client: e.clientHeight })));
+  expect(list!.scroll, 'the list scrolls on its own').toBeLessThanOrEqual(list!.client + 1);
+  expect(whole!.scroll, 'the sheet scrolls').toBeGreaterThan(whole!.client);
+  await page.screenshot({ path: info.outputPath('add-suggested-53.png') });
 });
 
 /** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */
@@ -315,6 +432,7 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await textSize(page, 53);
   await page.getByRole('button', { name: /^Edit task Write chapter two/ }).click();
   const task = page.getByRole('dialog', { name: 'Write chapter two' });
+  expect(await scrollingShareIn(task), "the task popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(task, 'the task popup');
   await page.screenshot({ path: info.outputPath('task-popup-bar-53.png') });
   await task.getByRole('button', { name: 'Cancel' }).click();
@@ -324,8 +442,44 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await page.getByRole('button', { name: /^Notes/ }).click();
   await page.getByRole('button', { name: /^Gift ideas for Mum/ }).click();
   const note = page.getByRole('dialog', { name: /^Note: / });
+  expect(await scrollingShareIn(note), "the note popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(note, 'the note popup');
   await page.screenshot({ path: info.outputPath('note-popup-bar-53.png') });
+});
+
+/** The share of a popup's height that shows what scrolls, sampled down its middle, as `scrollingShare` does the screen's. */
+const scrollingShareIn = (popup: Locator) =>
+  popup.evaluate(async (sheet) => {
+    // Measured once it has finished sliding up: partway, most of it is still below the screen.
+    await Promise.all(sheet.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)));
+    const box = sheet.getBoundingClientRect();
+    let rows = 0;
+    let all = 0;
+    for (let y = Math.max(box.top, 0) + 0.5; y < Math.min(box.bottom, innerHeight); y++, all++) {
+      for (let el = document.elementFromPoint(box.left + box.width / 2, y); el && sheet.contains(el); el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (/auto|scroll/.test(css.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+          rows++;
+          break;
+        }
+        if (/sticky|fixed/.test(css.position)) break;
+      }
+    }
+    return all ? rows / all : 0;
+  });
+
+test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
+  await open(page);
+  await textSize(page, 53);
+  await openBlock(page, page.getByRole('button', { name: /^(Now, )?Write chapter two, 1:30pm to 4:45pm/ }), true);
+  const popup = page.getByRole('dialog', { name: 'Write chapter two' });
+  await expect(popup.locator('.blocksec')).toBeVisible();
+  expect(await scrollingShareIn(popup), "the block popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
+  await page.screenshot({ path: info.outputPath('block-popup-53.png') });
+  // Its own section, under the name, and the bar's buttons can each be scrolled to, whole.
+  await inReach(popup.getByRole('button', { name: 'Mark done' }).first());
+  for (const button of await popup.locator('.taskpopbar').getByRole('button').all()) await inReach(button);
+  await page.screenshot({ path: info.outputPath('block-popup-end-53.png') });
 });
 
 test("at the largest text with the keyboard up, the page panned to the name as on iOS: Capture's sheet ends at the keyboard, the name and Save above it", async ({ page }, info) => {
@@ -426,6 +580,9 @@ test("at the largest text, Pick's project names keep their words inside them and
   await startPlanningOnToday(page);
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
   await textSize(page, 53);
+  // Planning answers the size a moment later by letting the names wrap. Measured before then, a name is still on one
+  // line held to 44pt, which its larger words spill out of.
+  await expect(page.locator('.flowpane.big')).toBeVisible();
   const names = page.locator('.planning .pph');
   await expect(names.first()).toBeVisible();
   /** The project names, each a box over a task row, by the name. */
@@ -451,4 +608,77 @@ test("at the largest text, Pick's project names keep their words inside them and
   expect(await spills(names), 'words outside a project name, scrolled').toEqual([]);
   expect(await over(), 'a project name over a task, scrolled').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-53-scrolled.png') });
+});
+
+test('at the largest text, the close dialog takes the screen and scrolls as one, its rows whole and its buttons in reach', async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [
+    { type: 'objective', id: 'home', fields: { title: 'Home', state: 'active' } },
+    { type: 'project', id: 'k', fields: { objective_id: 'home', title: 'Kitchen renovation', state: 'active', start: '2026-09-01', end: '2026-12-31' } },
+    { type: 'task', id: 'k1', fields: { kind: 'project', project_id: 'k', title: 'Ask neighbours for fitter recommendations', estimate_min: 30 } },
+    { type: 'task', id: 'k2', fields: { kind: 'project', project_id: 'k', title: 'Measure the walls', estimate_min: 60 } },
+    // A word no hyphenation can break, as a long word is wherever the system has no hyphenation for its language.
+    { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get quotes for the 3000x600x38mm worktop', estimate_min: 90 } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: /^Home/ }).first().click();
+  await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
+  await page.getByRole('button', { name: 'Project settings' }).click();
+  await textSize(page, 53);
+  await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: 'Mark done', exact: true }).click();
+  // Named by its heading, which the follow-up changes.
+  const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 3 tasks go)\?$/ });
+  await expect(dialog).toBeVisible();
+  // The screen's height, less the status bar's room.
+  const height = (await dialog.boundingBox())!.height;
+  expect(height).toBeGreaterThan(844 * 0.9);
+  const rows = dialog.locator('.clrow');
+  expect(await spills(rows)).toEqual([]);
+  for (const row of await rows.all()) await inReach(row);
+  await inReach(dialog.getByRole('button', { name: 'Cancel' }));
+  await inReach(dialog.getByRole('button', { name: 'Yes, mark done' }));
+  await page.screenshot({ path: info.outputPath('close-dialog-53.png') });
+  await dialog.getByRole('button', { name: 'Yes, mark done' }).click();
+  // The follow-up's buttons stack, each whole and in reach.
+  await expect(dialog.getByRole('heading', { name: 'Where do these 3 tasks go?' })).toBeVisible();
+  const buttons = dialog.locator('.clfoot').getByRole('button');
+  expect(await spills(buttons)).toEqual([]);
+  for (const button of await buttons.all()) await inReach(button);
+});
+
+test("at the largest text, the Inbox's last row scrolls clear of the Process button docked over the list", async ({ page }, info) => {
+  await openSeeded(page, [
+    { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book the car service', estimate_min: 15, tags: ['errands', 'calls'] } },
+    { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Pick up the dry cleaning', tags: ['errands'] } },
+    { type: 'task', id: 'i3', fields: { kind: 'inbox', title: 'Email Dana about the offsite', tags: ['work'] } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await textSize(page, 53);
+  const tray = page.getByRole('button', { name: 'Process 3 items' });
+  const last = page.locator('.inboxrow').last();
+  await expect(last).toContainText('Email Dana about the offsite');
+  // Scrolled to the end on each look: the list's room grows a frame after the button does, once the page has measured
+  // it, and a scroll made before that stops short of the end.
+  const room = async () => {
+    await pane(page, 'Inbox').evaluate((inbox) => inbox.scrollTo(0, inbox.scrollHeight));
+    const [row, button] = [(await last.boundingBox())!, (await tray.boundingBox())!];
+    return Math.round(button.y - (row.y + row.height));
+  };
+  await expect.poll(room, { message: "room between the last row's foot and the Process button's top" }).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: info.outputPath('inbox-53-end.png') });
+});
+
+test("at the largest text, Needs a new time's week pills wrap their dates inside the row", async ({ page }, info) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await textSize(page, 53);
+  const group = page.getByRole('region', { name: 'Needs a new time' });
+  const pills = group.locator('.weekpill');
+  await expect(pills.first()).toBeVisible();
+  const [card, ...boxes] = await group.evaluate((el) => [el, ...el.querySelectorAll('.weekpill')].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  for (const pill of boxes) expect(pill.x + pill.width, 'a pill ends inside the group').toBeLessThanOrEqual(card!.x + card!.width + 0.5);
+  expect(await spills(pills), 'words outside a pill').toEqual([]);
+  await page.screenshot({ path: info.outputPath('pick-new-time-53.png') });
 });

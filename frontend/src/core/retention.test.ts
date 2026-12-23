@@ -182,6 +182,21 @@ describe('expiryFor', () => {
     expect(expiry('task', { kind: 'one_off', title: 'x', ...when })).toBeNull();
   });
 
+  // A Later mark is a field of its task, so a Later task is an open task, kept until it's done or deleted, and a done one
+  // goes when it would without it.
+  it('gives a task marked Later the expiry it has without the mark', () => {
+    const mark = { later_on: '2020-01-06', later_until: '2020-02-03' };
+    for (const data of [
+      { kind: 'one_off', title: 'x' },
+      { kind: 'project', project_id: 'backlog:g', title: 'x' },
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'one_off', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...mark })).toBe(expiry('task', data));
+    }
+    expect(expiry('task', { kind: 'one_off', title: 'x', ...mark })).toBeNull();
+  });
+
   it('keeps practices, settings and the calendar records', () => {
     for (const type of ['practice', 'settings', 'calendar', 'calendar_source']) expect(expiry(type, { state: 'ended', end: '2026-11-02T15:00:00Z' })).toBeNull();
   });

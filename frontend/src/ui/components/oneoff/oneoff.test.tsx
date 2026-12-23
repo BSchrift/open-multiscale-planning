@@ -47,8 +47,11 @@ describe('a draft becomes a schedule', () => {
       schedule: { type: 'once', from: null, to: null },
       next_due: null,
       estimate_min: 30,
-      // The form owns the time of day, so it writes none rather than leaving another's.
+      // The form owns the time of day, deadline and time range, so it writes none rather than leaving another's.
       time: null,
+      deadline: null,
+      between_from: null,
+      between_to: null,
     });
   });
 
@@ -103,15 +106,16 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Collect the parcel');
-    fireEvent.change(field('Date (optional)'), { target: { value: '2026-11-04' } });
-    await userEvent.click(screen.getByRole('button', { name: '+ End date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    fireEvent.change(field('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
     fireEvent.change(field('End date'), { target: { value: '2026-11-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
     expect(onSave).not.toHaveBeenCalled();
 
     fireEvent.change(field('End date'), { target: { value: '2026-11-05' } });
-    fireEvent.change(field('Time'), { target: { value: String(EST_STEPS.indexOf(45)) } });
+    fireEvent.change(field('Time estimate'), { target: { value: String(EST_STEPS.indexOf(45)) } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave).toHaveBeenCalledWith({
       kind: 'one_off',
@@ -121,8 +125,11 @@ describe('OneOffForm', () => {
       schedule: { type: 'once', from: '2026-11-04', to: '2026-11-05' },
       next_due: '2026-11-04',
       estimate_min: 45,
-      // A range has no one day for a time of day.
+      // A range has no one day for a time of day, a deadline or a time range.
       time: null,
+      deadline: null,
+      between_from: null,
+      between_to: null,
     });
     expect(field('Title')).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -217,7 +224,7 @@ describe('OneOffForm', () => {
     const onCancel = vi.fn();
     await inApp(<OneOffForm onSave={onSave} onCancel={onCancel} />);
     await userEvent.type(field('Title'), 'Collect the parcel');
-    await typeTime(document.body, 'Time', '45', () => {
+    await typeTime(document.body, 'Time estimate', '45', () => {
       expect(onSave).not.toHaveBeenCalled();
       expect(onCancel).not.toHaveBeenCalled();
     });
@@ -255,7 +262,7 @@ describe('OneOffDates', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Pick a date.');
 
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
-    await userEvent.click(screen.getByRole('button', { name: '+ End date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-10' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');

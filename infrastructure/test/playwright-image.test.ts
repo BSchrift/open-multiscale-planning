@@ -106,9 +106,10 @@ describe("CI's browser jobs", () => {
       assert.ok(ci.jobs[job].steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')), job);
     }
     assert.deepEqual(parse(read('perf.yml')).jobs.time.container, { image, options: '--ipc=host' });
-    for (const name of ['perf-main.yml', 'perf-nightly.yml']) {
+    // The nightly empties the file cache before a cold start, which only a privileged container may do.
+    for (const [name, options] of [['perf-main.yml', '--ipc=host'], ['perf-nightly.yml', '--ipc=host --privileged']]) {
       // The Mac app's rows drive Electron, which brings its own Chromium, on the runner.
-      assert.deepEqual(parse(read(name)).jobs.time.container, { image: `\${{ matrix.platform != 'mac' && '${image}' || '' }}`, options: '--ipc=host' }, name);
+      assert.deepEqual(parse(read(name!)).jobs.time.container, { image: `\${{ matrix.platform != 'mac' && '${image}' || '' }}`, options }, name);
     }
     for (const job of ['sync', 'battery']) {
       assert.ok(parse(read('perf-nightly.yml')).jobs[job].steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')), job);

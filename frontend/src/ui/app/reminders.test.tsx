@@ -81,6 +81,24 @@ describe('reminders', () => {
     expect(times).toEqual(times.toSorted());
   });
 
+  it("answers a UI test's ask with the mark reminders:set, once a list read after the ask is set", async () => {
+    performance.clearMarks('reminders:set');
+    const marks = () => performance.getEntriesByName('reminders:set', 'mark').length;
+    const t = await open();
+    await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+    await waitFor(async () => expect(await t.scheduled()).toHaveLength(6));
+    // Unasked, setting the reminders makes no mark.
+    expect(marks()).toBe(0);
+
+    // Asked as a change lands, the mark waits for the list that has it.
+    act(() => {
+      void t.write((w) => w.create('time_block', { task_id: 't1', start: at(19), end: at(20), tz: ZONE }, 'b3'));
+      window.dispatchEvent(new Event('multiscale-settle-reminders'));
+    });
+    await waitFor(() => expect(marks()).toBe(1));
+    expect(await t.scheduled()).toHaveLength(9);
+  });
+
   it('follows the records: an answer from anywhere clears that block', async () => {
     const t = await open();
     await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: NOW }, outcomeId('b1'))));
@@ -113,6 +131,56 @@ describe('reminders', () => {
       await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
       await waitFor(async () => expect((await t.scheduled()).some((r) => r.block_id === 'b2')).toBe(true));
       expect(t.cancel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a heads-up, turned on for this device', () => {
+    const withHeadsUp = async (min = 10) => {
+      localStorage.setItem('multiscale.headsUp', 'true');
+      localStorage.setItem('multiscale.headsUpMin', String(min));
+      const t = await renderApp({ now: NOW, zone: ZONE, seed });
+      await waitFor(async () => expect((await t.platform.notifications.scheduled()).map((r) => r.kind)).toContain('before_start'));
+      return t;
+    };
+
+    it('comes before the start at the lead time kept on this device, and is off unless turned on', async () => {
+      const t = await withHeadsUp(10);
+      const first = (await t.platform.notifications.scheduled())[0]!;
+      expect(first).toMatchObject({ kind: 'before_start', block_id: 'b1', at: at(14, 50), until: at(15), title: 'Write the report', body: 'Starts at 3pm' });
+      cleanup();
+      localStorage.clear();
+      const off = await open();
+      expect((await off.scheduled()).map((r) => r.kind)).toEqual(['block_start', 'check_in', 'block_end']);
+    });
+
+    it('closes once its block starts, and once the start it came before has passed', async () => {
+      const t = await withHeadsUp();
+      const headsUp = (await t.platform.notifications.scheduled())[0]!;
+      const cancel = vi.spyOn(t.platform.notifications, 'cancel');
+      t.clock.set(at(14, 52));
+      await act(() => t.write((w) => startBlock(w, 'b1', t.clock)));
+      await waitFor(() => expect(cancel).toHaveBeenCalledWith([headsUp.id]));
+
+      cleanup();
+      const again = await withHeadsUp();
+      const cancelAgain = vi.spyOn(again.platform.notifications, 'cancel');
+      again.clock.set(at(15, 1));
+      await act(() => again.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+      await waitFor(() => expect(cancelAgain).toHaveBeenCalledWith([headsUp.id]));
+    });
+
+    it('says the time where the device is now, as the list is rebuilt on waking after travel', async () => {
+      const t = await withHeadsUp();
+      vi.spyOn(t.clock, 'zone').mockReturnValue('America/New_York');
+      act(() => t.platform.wake());
+      await waitFor(async () => expect((await t.platform.notifications.scheduled())[0]).toMatchObject({ kind: 'before_start', body: 'Starts at 4pm' }));
+    });
+
+    it('clicked, opens Today with focus on its block', async () => {
+      const t = await withHeadsUp();
+      const headsUp = (await t.platform.notifications.scheduled())[0]!;
+      await act(() => t.platform.notifications.respond({ reminder_id: headsUp.id, block_id: 'b1', action_id: null }));
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('data-block', 'b1'));
     });
   });
 
@@ -174,10 +242,27 @@ describe('reminders', () => {
 
     it('comes 3 hours before the time the row offers, and Choose a time opens Today on next week’s times', async () => {
       const t = await renderApp({ now: FRIDAY, zone: ZONE, seed });
-      await waitFor(async () => expect(await weekly(t)).toMatchObject({ at: localToInstant('2026-11-06', 14 * 60, ZONE), title: "Next week isn't planned yet", body: 'About 30m. Fri 5pm is free.' }));
+      await waitFor(async () => expect(await weekly(t)).toMatchObject({ at: localToInstant('2026-11-06', 14 * 60, ZONE), title: "Next week isn't planned yet", body: 'About 30m. 1 missed. Fri 5pm is free.' }));
       const r = (await weekly(t))!;
       await act(() => t.platform.notifications.respond({ reminder_id: r.id, block_id: r.block_id, action_id: REMINDER_ACTION.choosePlanningTime }));
       expect(await screen.findByRole('dialog', { name: 'When will you plan next week?' })).toBeVisible();
+    });
+
+    it('carries the counts line of the card to plan, as Today shows it', async () => {
+      const thursday = (h: number) => localToInstant('2026-11-05', h * 60, ZONE);
+      const t = await renderApp({
+        now: FRIDAY,
+        zone: ZONE,
+        seed: async (w) => {
+          await seed(w);
+          await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the budget', estimate_min: 60 }, 't2');
+          await w.create('time_block', { task_id: 't2', start: thursday(10), end: thursday(11), tz: ZONE }, 'b2');
+          await w.create('block_outcome', { result: 'not', answered_at: thursday(11) }, outcomeId('b2'));
+        },
+      });
+      await waitFor(async () => expect((await weekly(t))?.body).toBe('About 30m. 1 needs a new time · 1 missed. Fri 5pm is free.'));
+      expect(await screen.findByText('1 needs a new time')).toBeVisible();
+      expect(document.querySelector('.plancounts')).toHaveTextContent('1 needs a new time · 1 missed');
     });
 
     it('once showing, stays until next week’s planning has a time, then closes', async () => {

@@ -3,12 +3,11 @@ import XCTest
 /// Done, through the real app.
 final class DoneUITests: ShellTestCase {
     func testFromTodaysLineToDoneABlockNotMarkedYetIsMarkedDoneWithUndoThenADayGoneByOnTodaysStripAndMoreOpenDone() {
-        // Read before the launch, which shifts the app's clock to the same 10am.
+        let app = launchApp(seed: "Seed done", toastsStay: true)
         let today = appToday()
         let todayTitle = written(today, "EEEE, MMM d")
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today)!
         let lastMonday = Calendar.current.date(byAdding: .day, value: -7, to: monday(of: today))!
-        let app = launchApp(seed: "Seed done", toastsStay: true)
 
         // Nothing is left on the day, so what got done leads Today, above the week's strip. Shape the dough's block ended
         // with no answer, which it asks on itself on the day, and Done lists it meanwhile.
@@ -70,9 +69,9 @@ final class AnalyticsUITests: ShellTestCase {
     override class var withTheExtensions: Bool { false }
 
     func testAnalyticsReadsAWeekMovesBetweenWeeksAndStopsSuggestingAPatternWithUndo() {
+        let app = launchApp(seed: "Seed analytics", toastsStay: true)
         let today = appToday()
         let monday = monday(of: today)
-        let app = launchApp(seed: "Seed analytics", toastsStay: true)
 
         // More's row reads this week so far: this morning's two blocks, one done. show(tab:) taps again if the first tap
         // after a launch is lost, and the tree can hold More as first read, before its lines arrive; onTab reads it once
@@ -107,12 +106,6 @@ final class AnalyticsUITests: ShellTestCase {
         gone(avoided)
         exists(app.labeled("Stop suggesting them"))
     }
-}
-
-/// The seeded app's date: its clock runs from the next 10am (launchApp), so this is read just before the launch.
-private func appToday() -> Date {
-    let now = Date()
-    return now.addingTimeInterval(clockShift(now: now))
 }
 
 /// The Monday of a date's week, where the app's weeks start.

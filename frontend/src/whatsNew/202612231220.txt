@@ -1,0 +1,1 @@
+Reminders in Settings says when notifications are off, with the way to turn them on.

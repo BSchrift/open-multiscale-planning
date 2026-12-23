@@ -23,7 +23,7 @@ final class SettingsUITests: ShellTestCase {
         exists(lunch)
         exists(app.labeled("98h a week for projects and 98h for one offs."))
         // Each unavailable row has its own Days and One offs, so these are the new row's.
-        select("Weekdays", in: app.labeled("Days", in: lunch), of: app)
+        app.tap(app.labeled("Weekdays", in: lunch))
         exists(app.labeled("100h a week for projects and 100h for one offs."))
         app.tap(app.labeled("One offs", in: lunch))
         exists(app.labeled("100h a week for projects and 105h for one offs."))
@@ -80,7 +80,6 @@ final class SettingsUITests: ShellTestCase {
         exists(app.labeled(containing: "100h a week for projects, \(aimed) One offs aim"))
         app.tapWeb(startingWith: "Settings")
         exists(app.labeled("100h a week for projects and 105h for one offs."))
-        reads(app.labeled("Days", in: lunch), "Weekdays")
         reads(aim, aimed)
         // Once Reminders has drawn, the delay is still gone.
         exists(app.labeled("Notify at block start"))
@@ -162,20 +161,8 @@ final class SettingsUITests: ShellTestCase {
         return CGFloat(sum) / CGFloat(side * side * 3 * 255)
     }
 
-    /// As XCUIApplication.choose, for a select found in a scope, such as one row's of several with the same label.
-    private func select(_ option: String, in select: XCUIElement, of app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        exists(select, file: file, line: line)
-        select.tap()
-        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
-        exists(item, file: file, line: line)
-        item.tap()
-        // The select shows what's saved, so it reads the old value until the save lands.
-        reads(select, option, file: file, line: line)
-    }
-
     /**
-     * Ticks or unticks a checkbox and waits for it to read the other way, as WebKit gives it 1 or 0 once the save lands.
+     * Turns a switch on or off and waits for it to read the other way, as WebKit gives it 1 or 0 once the save lands.
      * The control, not the text beside it, though a tap on either would do. Tapped once only: a second, for a save that
      * came slowly, would put it back.
      */

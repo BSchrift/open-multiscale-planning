@@ -18,6 +18,7 @@ import { useTitle } from './title';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
 import { useUndoKeys } from './undoKeys';
+import { tookRestart, wantUpdatesRow } from './updatesRow';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
@@ -201,17 +202,17 @@ const READY_LINE = 'Installs when Multiscale quits or your Mac restarts.';
 /**
  * An update that needs the Mac app replaced, at the foot of the sidebar, since a login-item app is rarely quit and
  * Settings alone would hide it for weeks: on today's apps, the new app to install by hand; on an app that replaces
- * itself, a ready update to restart into. Later hides it until the app next opens. Its text goes into a status region
- * that's always there, once, as it appears.
+ * itself, a ready update to restart into. Its button is secondary, since it shows over every page's own primary, and its ×
+ * hides it until the app next opens. Its text goes into a status region that's always there, once, as it appears.
  */
 function UpdateNotice(props: { updates: Updater }) {
   const { updates } = props;
   const status = useSyncExternalStore(updates.subscribe, updates.status);
-  const [later, setLater] = useState(false);
+  const [closed, setClosed] = useState(false);
   const [howTo, setHowTo] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [said, setSaid] = useState('');
-  const kind = later ? null : status.state === 'app-ready' && updates.app ? 'ready' : status.state === 'needs-app' && updates.download ? 'new-app' : null;
+  const kind = closed ? null : status.state === 'app-ready' && updates.app ? 'ready' : status.state === 'needs-app' && updates.download ? 'new-app' : null;
   const [title, line] = kind === 'ready' ? [READY_TITLE, READY_LINE] : [NEW_APP_TITLE, NEW_APP_LINE];
   useEffect(() => {
     if (kind) setSaid(`${title}. ${line}`);
@@ -224,36 +225,36 @@ function UpdateNotice(props: { updates: Updater }) {
       </div>
       {kind && (
         <div className="updnote">
-          <span className="strong">{title}</span>
-          <span className="small">{line}</span>
-          <div className="row">
-            {kind === 'ready' ? (
-              <Button variant="primary" size="compact" type="button" busy={restarting} onClick={() => {
-                setRestarting(true);
-                setSaid('Restarting to update.');
-                void updates.app?.restart();
-              }}>
-                Restart to update
-              </Button>
-            ) : (
-              <Button variant="primary" size="compact" type="button" onClick={() => setHowTo(true)}>
-                How to update
-              </Button>
-            )}
+          <div className="updhead">
+            <span className="strong">{title}</span>
             <Button
+              variant="icon"
               size="compact"
+              icon="close"
+              label="Close update notice"
               type="button"
-              aria-label="Later, hide the update notice until Multiscale next opens"
               onClick={(event) => {
                 // The button goes with the notice, so focus goes to the page someone was on.
                 event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-                setLater(true);
+                setClosed(true);
                 setSaid('Hidden until Multiscale next opens.');
               }}
-            >
-              Later
-            </Button>
+            />
           </div>
+          <span className="small">{line}</span>
+          {kind === 'ready' ? (
+            <Button size="compact" type="button" busy={restarting} onClick={() => {
+              setRestarting(true);
+              setSaid('Restarting to update.');
+              void updates.app?.restart();
+            }}>
+              Restart to update
+            </Button>
+          ) : (
+            <Button size="compact" type="button" onClick={() => setHowTo(true)}>
+              How to update
+            </Button>
+          )}
         </div>
       )}
       {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}
@@ -263,15 +264,21 @@ function UpdateNotice(props: { updates: Updater }) {
 
 /**
  * "Updated Multiscale." the first time the window shows after the app replaced itself, since it may open hidden at
- * login, on Settings when Restart to update was pressed there. And, after a move to Applications, that the disk image
- * can go.
+ * login, on Settings' Version and updates row after Restart to update. And, after a move to Applications, that the disk
+ * image can go.
  */
 function useUpdatedToast() {
   const { updates } = useApp();
   const nav = useNav();
   const toast = useToast();
   useEffect(() => {
-    const app = updates?.app;
+    if (!updates) return;
+    const land = () => {
+      wantUpdatesRow();
+      nav.go('settings');
+    };
+    if (tookRestart()) land();
+    const app = updates.app;
     if (!app) return;
     let message = '';
     let stop = false;
@@ -283,7 +290,7 @@ function useUpdatedToast() {
     };
     void Promise.all([app.updated(), app.moved()]).then(([updated, moved]) => {
       if (stop) return;
-      if (updated?.settings) nav.selectTab('settings');
+      if (updated?.settings) land();
       message = updated ? 'Updated Multiscale.' : moved ? 'Moved Multiscale to Applications.' : '';
       show();
       document.addEventListener('visibilitychange', show);

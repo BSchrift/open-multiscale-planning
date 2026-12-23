@@ -334,7 +334,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   card lands on and fades onto. Hidden from screen readers; the words beside it say it.
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
-  week" />`. Its name stays the same; on or off says the rest.
+  week" />`. Its name stays the same; on or off says the rest. `describedBy` ties a line about it to it.
+- **Settings' rows** (`screens/settings/Rows.tsx`): `SettingRow` is what a setting is, a meta line, then its control in one
+  column at the card's end, under the words where both don't fit and at the large text sizes. `SwitchRow` is an on-off
+  setting, its meta line read with its switch; `PageRow` goes to a page and has the chevron; `RowButton` shows a short word,
+  Change, and is named in full, "Change capture shortcut". Each group of settings is a `Card` with its title inside. On the
+  page one button is filled: the first that needs doing, of Sign in, Connect and Restart to update.
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the

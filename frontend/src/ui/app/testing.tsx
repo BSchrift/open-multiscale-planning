@@ -19,7 +19,7 @@ import { transact, updateSettings } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
 import type { TestPlatform } from '../../platform/testing';
-import type { BrowserPermission, CaptureShortcut, Platform, PlatformKind, Widgets } from '../../platform/types';
+import type { NotificationAccess, CaptureShortcut, Platform, PlatformKind, Widgets } from '../../platform/types';
 import { HOLD_MS } from '../components/weekgrid';
 import { ToastProvider } from '../components/Toast';
 import { NavProvider, useNav, useOverlay } from './nav';
@@ -67,7 +67,7 @@ export interface HarnessOptions {
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
   /** As in a browser that can show a page's notifications. */
-  notificationPermission?: BrowserPermission;
+  notificationPermission?: NotificationAccess;
   /** When the running bundle was built, in seconds, as main.tsx passes it. */
   build?: number;
 }

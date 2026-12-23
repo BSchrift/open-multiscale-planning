@@ -55,7 +55,7 @@ test('connecting Google Calendar reads its calendars, whose events take time fro
   await signIn(a.page);
   const settings = pane(a.page, 'Settings');
   const calendar = settings.getByRole('region', { name: 'Google Calendar' });
-  const hours = settings.getByRole('region', { name: 'Unavailable hours' });
+  const hours = settings.getByRole('group', { name: 'Unavailable hours' });
   await expect(calendar.getByText('Not connected.')).toBeVisible();
 
   await connect(a.page);

@@ -2,7 +2,7 @@
 // immediate once its safeguards are through: an export offered first, what goes said plainly, a sign-in of the last few
 // minutes, and DELETE typed. The server checks the last two again.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { protocol } from '@multiscale/config';
 import { ExportError } from '../../../core/account';
 import { SyncError } from '../../../core/sync';
@@ -10,7 +10,9 @@ import type { Layout } from '../../app/registry';
 import { useApp, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { TextField } from '../../components/ds/Controls';
+import { Card } from '../../components/ds/Layout';
 import { useToast } from '../../components/Toast';
+import { RowButton, SettingRow } from './Rows';
 
 /** A sign-in this recent can delete the account, with a minute's margin under what the server takes. */
 const FRESH_MS = (protocol.account.maxSignInAgeMinutes - 1) * 60_000;
@@ -26,12 +28,12 @@ function exportFailure(error: unknown): string {
 }
 
 /** Export my data: the server builds the zip, then the device downloads it its own way. */
-export function ExportButton(props: { layout: Layout; primary?: boolean }) {
+function useExport() {
   const { sync, platform } = useApp();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  if (!sync) return null;
   const run = async () => {
+    if (!sync) return;
     setBusy(true);
     try {
       const url = await sync.exportData();
@@ -43,23 +45,32 @@ export function ExportButton(props: { layout: Layout; primary?: boolean }) {
     }
     setBusy(false);
   };
+  return { busy, run, said: busy ? 'Preparing your export. It can take a few minutes.' : '' };
+}
+
+/** Settings › About's row. */
+export function ExportRow() {
+  const { busy, run, said } = useExport();
+  return (
+    <SettingRow
+      name="Export my data"
+      meta={<span role="status">{said}</span>}
+      trailing={<RowButton word="Export" name="Export my data" pending={busy} onClick={() => void run()} />}
+    />
+  );
+}
+
+/** The delete page's button. */
+function ExportButton() {
+  const { busy, run, said } = useExport();
   return (
     <>
-      <Button
-        size="compact"
-        variant={props.primary ? 'primary' : 'secondary'}
-        className={props.layout === 'phone' ? 'grow' : undefined}
-        type="button"
-        pending={busy}
-        onClick={() => void run()}
-      >
+      <Button type="button" pending={busy} onClick={() => void run()}>
         Export my data
       </Button>
-      {busy && (
-        <span className="small quiet" role="status">
-          Preparing your export. It can take a few minutes.
-        </span>
-      )}
+      <span className="small quiet" role="status">
+        {said}
+      </span>
     </>
   );
 }
@@ -78,7 +89,6 @@ function useNow(every: number): number {
 export function DeleteAccountPage(props: { layout: Layout }) {
   const { sync } = useApp();
   const toast = useToast();
-  const id = useId();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   // Opened from a button on the page underneath, which is hidden now, so focus starts at this page's heading.
@@ -118,56 +128,46 @@ export function DeleteAccountPage(props: { layout: Layout }) {
         {target?.sameAccount && target.email ? `This deletes the account ${target.email}` : 'This deletes your account'} and everything in it, from Multiscale's servers and
         from every device you're signed in on. It can't be undone.
       </p>
-      <section className="stack8" aria-labelledby={`${id}what`}>
-        <h2 id={`${id}what`}>What's deleted</h2>
-        <div className="card stack8">
-          <ul className={`stack8 ${text ?? ''}`}>
-            <li>Your goals, projects, milestones, tasks, practices, notes, time blocks and your answers to them, and your settings.</li>
-            <li>The photos and files on your tasks and notes.</li>
-            <li>Your Google Calendar connection. Its Time blocks calendar is removed from your Google account; your other calendars aren't touched.</li>
-            <li>Your sign-in. You can't sign in to this account again.</li>
-          </ul>
+      <Card title="What's deleted" className="stack8">
+        <ul className={`stack8 ${text ?? ''}`}>
+          <li>Your goals, projects, milestones, tasks, practices, notes, time blocks and your answers to them, and your settings.</li>
+          <li>The photos and files on your tasks and notes.</li>
+          <li>Your Google Calendar connection. Its Time blocks calendar is removed from your Google account; your other calendars aren't touched.</li>
+          <li>Your sign-in. You can't sign in to this account again.</li>
+        </ul>
+        <p className={text}>
+          Copies in Multiscale's backups are kept for {BACKUP_DAYS} days, then they're gone too. Nothing is restored from them into an account.
+        </p>
+      </Card>
+      <Card title="1. Export your data first" className="stack8">
+        <p className={text}>A zip of everything: your records as JSON, your notes as Markdown, and your photos and files.</p>
+        <div className="row">
+          <ExportButton />
+        </div>
+      </Card>
+      <Card title="2. Sign in again" className="stack8">
+        {fresh && target && !target.sameAccount ? (
           <p className={text}>
-            Copies in Multiscale's backups are kept for {BACKUP_DAYS} days, then they're gone too. Nothing is restored from them into an account.
+            You're signed in to another account than the one whose data is on this device, so it can't be deleted here. Sign in again as the account
+            you mean to delete.
           </p>
-        </div>
-      </section>
-      <section className="stack8" aria-labelledby={`${id}export`}>
-        <h2 id={`${id}export`}>1. Export your data first</h2>
-        <div className="card stack8">
-          <p className={text}>A zip of everything: your records as JSON, your notes as Markdown, and your photos and files.</p>
-          <div className="row">
-            <ExportButton layout={props.layout} />
-          </div>
-        </div>
-      </section>
-      <section className="stack8" aria-labelledby={`${id}sign`}>
-        <h2 id={`${id}sign`}>2. Sign in again</h2>
-        <div className="card stack8">
-          {fresh && target && !target.sameAccount ? (
-            <p className={text}>
-              You're signed in to another account than the one whose data is on this device, so it can't be deleted here. Sign in again as the account
-              you mean to delete.
-            </p>
-          ) : null}
-          {fresh && target?.sameAccount ? (
-            <p className={text}>You've signed in recently enough to delete.</p>
-          ) : (
-            <>
-              <p className={text}>To make sure it's you, sign in again. You then have {protocol.account.maxSignInAgeMinutes} minutes to delete.</p>
-              <div className="row">
-                <Button {...btn} variant="primary" type="button" disabled={!sync} onClick={() => void sync?.signIn({ again: true })}>
-                  Sign in again
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      </section>
-      <section className="stack8" aria-labelledby={`${id}confirm`}>
-        <h2 id={`${id}confirm`}>3. Delete</h2>
+        ) : null}
+        {fresh && target?.sameAccount ? (
+          <p className={text}>You've signed in recently enough to delete.</p>
+        ) : (
+          <>
+            <p className={text}>To make sure it's you, sign in again. You then have {protocol.account.maxSignInAgeMinutes} minutes to delete.</p>
+            <div className="row">
+              <Button {...btn} variant="primary" type="button" disabled={!sync} onClick={() => void sync?.signIn({ again: true })}>
+                Sign in again
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+      <Card title="3. Delete">
         <form
-          className="card stack8"
+          className="stack8"
           onSubmit={(event) => {
             event.preventDefault();
             void remove();
@@ -188,7 +188,7 @@ export function DeleteAccountPage(props: { layout: Layout }) {
             </Button>
           </div>
         </form>
-      </section>
+      </Card>
     </div>
   );
 }

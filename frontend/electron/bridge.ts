@@ -5,7 +5,7 @@ import type { Row, SqlValue } from '../src/core/db';
 import type { Energy } from '../src/core/telemetry';
 import type { Reminder } from '../src/core/types';
 import type { NativeUpdates } from '../src/core/updates';
-import type { Appearance, CaptureShortcut, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { Appearance, CaptureShortcut, NativeMenuItem, NotificationAccess, ReminderResponse, UndoItem } from '../src/platform/types';
 
 export interface ElectronBridge {
   signInRedirectUri: string;
@@ -22,6 +22,8 @@ export interface ElectronBridge {
     clear?(): Promise<void>;
     scheduled(): Promise<Reminder[]>;
     onResponse(listener: (response: ReminderResponse) => void): () => void;
+    /** Whether macOS lets the app notify. Apps from before it lack it. */
+    permission?: NotificationAccess;
   };
   tokens: {
     get(key: string): Promise<string | null>;

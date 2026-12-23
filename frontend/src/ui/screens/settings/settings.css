@@ -1,31 +1,134 @@
 [data-layout] .settings {
+  gap: var(--space-4);
+}
+[data-layout='desktop'] .settings {
   gap: var(--space-6);
 }
-/* Each section is a card, its heading a small label on the ground above it. Setup's unavailable list is a card too. */
-[data-layout] .settings h2 {
-  padding: 0 var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--fs-label);
-}
-[data-layout='phone'] .settings h2 {
-  padding: 0;
-}
-[data-layout='desktop'] .settings h2 {
-  font-size: var(--fs-meta);
-}
-[data-layout] :is(.settings, .setup) .card {
+/* Each group is a card with its title inside. Its rows space themselves, a hairline between each. */
+[data-layout] .settinggroup,
+[data-layout] .settings > .card.stack8 {
   padding: var(--space-4);
 }
-/* The card's gap spaces its rows, so a row keeps only the padding below its hairline. */
-[data-layout] :is(.settings, .setup) .card > :is(.setrow, .rowline) {
-  padding-bottom: 0;
+[data-layout] .settinggroup {
+  display: flex;
+  flex-direction: column;
 }
-[data-layout] :is(.settings, .setup) .card > :first-child {
+[data-layout] .settings > .card > .cardhead {
+  padding: 0 0 var(--space-1);
+}
+/* A part of a group, such as Planning's Away dates: its rows are its own, set as the group's are. */
+[data-layout] .settingpart > h3 {
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+/* A settings row: its words, then its control in one column at the card's end, under them where both don't fit. Marks,
+   ticks and switches are sized by the row's text. */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+:is(.settinggroup, .settingpart) > :is(.setting, .cardhead):first-child,
+.cardhead + .setting {
   border-top: 0;
+}
+.settinggroup > .setting:first-child {
   padding-top: 0;
 }
-[data-layout] .settings h3 {
-  margin-top: var(--space-2);
+.settinggroup > .setting:last-child,
+.settingpart > .setting:last-child {
+  padding-bottom: 0;
+}
+.settingline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.settingwords {
+  display: flex;
+  flex: 1 1 9em;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.settingmeta {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.settingmeta:empty,
+.settingmeta > :empty {
+  display: none;
+}
+.settingtrail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-left: auto;
+}
+.setting > .switch {
+  width: 100%;
+}
+.setting:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-block);
+}
+/* A row that goes to a page of its own. */
+.settingpage {
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap);
+  border-width: var(--border-hairline) 0 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.settingpage .chev {
+  flex: none;
+  color: var(--ink-3);
+}
+/* The aim's slider takes the rest of its row on desktop. */
+[data-layout='desktop'] .setting > .estslider {
+  flex: none;
+  max-width: none;
+}
+:root[data-text='large'] .settingtrail {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+:root[data-text='large'] .settingtrail > .seg {
+  width: 100%;
+}
+
+/* First run: the step's content from the top, and its buttons at the foot. */
+.setup > form {
+  flex: 1;
+}
+[data-layout] .setup .actionbar {
+  margin-top: auto;
+  padding-top: var(--space-4);
+}
+/* On desktop the panel is the card. */
+[data-layout='desktop'] .setup > .card {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
 }
 
 /* A time slider: its label above on phone, beside it on desktop. */
@@ -118,10 +221,6 @@
 }
 [data-layout='phone'] .settings .delay input[type='range'] {
   display: block;
-  color: var(--ink-3);
-}
-[data-layout='phone'] .settings .delay input[type='range'] {
-  display: block;
   width: 100%;
   min-height: 44px;
 }
@@ -129,17 +228,12 @@
 [data-layout='phone'] .settings .delay .between {
   flex-wrap: wrap;
 }
-/* A slider takes a line of its own under its switch, however short the switch's words. */
 [data-layout='desktop'] .settings .delay {
-  flex-basis: 100%;
   flex-direction: row;
   align-items: center;
 }
 [data-layout='desktop'] .settings .delay .between {
   flex-wrap: nowrap;
-}
-[data-layout='phone'] .settings .rowline select.field {
-  width: 100%;
 }
 [data-layout='desktop'] .settings form.row .field {
   width: auto;
@@ -155,8 +249,7 @@
   align-items: center;
   min-height: 44px;
 }
-/* A block's Projects and One offs ticks, under the Closed to that says what a tick means: beside them on desktop, above
-   them on phone. */
+/* A time's Projects and One offs ticks, under the Closed to that says what a tick means. */
 [data-layout] .closedto {
   min-width: 0;
   margin: 0;
@@ -165,15 +258,17 @@
 }
 [data-layout] .closedto legend {
   padding: 0;
-  color: var(--ink-2);
 }
-[data-layout='desktop'] .closedto legend {
-  float: left;
-  margin-right: var(--space-1);
+[data-layout] .closedto input[type='checkbox'] {
+  width: max(20px, 1em);
+  height: max(20px, 1em);
 }
 /* A Mac app update downloading: a plain bar, which doesn't animate. */
 .settings .updbar {
+  display: block;
+  width: 100%;
   height: 6px;
+  margin-top: var(--space-1);
   max-width: 320px;
   border-radius: var(--radius-block);
   background: var(--hairline);
@@ -189,7 +284,7 @@
 /* Settings › Tags: a row per tag, its pill and count, then its colour button, pen and bin. When the text is large for
    the list's width, as at the accessibility sizes, the buttons go on a line under the pill and count. The list
    measures itself in its own text's size. */
-[data-layout] .settings .card.tagset {
+[data-layout] .settings .tagset {
   container-type: inline-size;
   gap: 0;
   padding-block: 0;

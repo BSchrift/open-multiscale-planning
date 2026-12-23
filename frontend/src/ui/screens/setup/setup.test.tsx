@@ -32,6 +32,7 @@ describe('first-run setup', () => {
 
       await syncState(t, '2026-11-02T20:00:00Z', null);
       expect(await screen.findByText('Signed in')).toBeVisible();
+      expect(screen.queryByText('Sign in to sync your plans between your devices.')).toBeNull();
       await click('Next');
 
       expect(await heading('Google Calendar')).toBeVisible();
@@ -60,6 +61,25 @@ describe('first-run setup', () => {
     await syncState(t, null, 'account_deleted');
     expect(await screen.findByText('Your account and its data were deleted, from Multiscale and from this device.')).toHaveAttribute('role', 'status');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  });
+
+  it('has one footer on every step: Back, Skip, then the one primary last', async () => {
+    const t = await renderScreen('setup', { firstRun: true, sync: fakeSync() });
+    const footer = () => {
+      const bar = t.container.querySelector('.actionbar')!;
+      return within(bar as HTMLElement).getAllByRole('button').map((b) => (b.classList.contains('pri') ? `[${b.textContent}]` : b.textContent));
+    };
+    await heading('Welcome');
+    expect(footer()).toEqual(['Skip', '[Sign in]']);
+    await syncState(t, '2026-11-02T20:00:00Z', null);
+    await waitFor(() => expect(footer()).toEqual(['[Next]']));
+    await click('Next');
+    expect(footer()).toEqual(['Back', 'Skip', '[Connect]']);
+    await click('Skip');
+    expect(footer()).toEqual(['Back', '[Next]']);
+    await click('Next');
+    expect(footer()).toEqual(['Back', 'Skip', '[Add goal]']);
+    expect(t.container.querySelectorAll('.actionbar')).toHaveLength(1);
   });
 
   it('can skip sign-in, and go back a step', async () => {

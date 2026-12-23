@@ -6,7 +6,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
+import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, settingSwitch, syncNow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -650,20 +650,20 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
     await go(page, 'Settings');
-    const weekly = () => pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" });
+    const weekly = () => settingSwitch(page, "Remind me when next week's planning has no time");
     await weekly().click();
     await expect(weekly()).not.toBeChecked();
 
     // The bundle before writes the reminders back whole when it changes one.
     page = await relaunch(page, 'old', errors);
     await go(page, 'Settings');
-    await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await settingSwitch(page, 'Ask at block end').click();
+    await expect(settingSwitch(page, 'Ask at block end')).not.toBeChecked();
 
     page = await relaunch(page, 'new', errors);
     await go(page, 'Settings');
     await expect(weekly()).not.toBeChecked();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await expect(settingSwitch(page, 'Ask at block end')).not.toBeChecked();
     expect(errors).toEqual([]);
   });
 
@@ -809,8 +809,8 @@ test.describe('one device', () => {
     await expect(page.locator('.toast')).toContainText('Added Buy a bike lock to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^(Exit|Close)$/ }).click();
     await go(page, 'Settings');
-    await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await settingSwitch(page, 'Ask at block end').click();
+    await expect(settingSwitch(page, 'Ask at block end')).not.toBeChecked();
     // Each change landed, and every tag and colour is still there.
     expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ kind: 'one_off' });
     expect(await readRecord(page, 'task', 'tp1')).toMatchObject({ title: 'Outline chapters six and seven' });

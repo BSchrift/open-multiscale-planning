@@ -74,7 +74,7 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
 
   // The weekly reminder can be switched off in Settings › Reminders.
   await tab(page, phone, 'Settings');
-  const weekly = pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" });
+  const weekly = pane(page, 'Settings').getByRole('switch', { name: "Remind me when next week's planning has no time" });
   await expect(weekly).toBeChecked();
   await weekly.click();
   await expect(weekly).not.toBeChecked();

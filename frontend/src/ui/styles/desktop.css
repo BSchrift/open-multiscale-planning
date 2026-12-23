@@ -97,10 +97,9 @@
 :where([data-layout='desktop']) h1{font-size:var(--fs-title);font-weight:var(--fw-strong);line-height:1.25}
 :where([data-layout='desktop']) h2{font-size:var(--fs-heading);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .stack{display:flex;flex-direction:column;gap:var(--space-4)}
-/* First-run setup sits in the middle of the window, in a column narrow enough to read as one. */
-:where([data-layout='desktop']) .setup{max-width:560px;min-height:100%;margin-inline:auto;justify-content:center}
-/* Welcome is a line and two buttons, so its column shrinks to them to sit in the middle too. */
-:where([data-layout='desktop']) .setup.welcome{width:fit-content}
+/* First-run setup is one panel in the middle of the window, tall enough for its longest step as it opens, so nothing but
+   its content moves from step to step: its foot holds the buttons. */
+:where([data-layout='desktop']) .setup{box-sizing:border-box;width:100%;max-width:560px;min-height:min(620px,100%);margin:auto;padding:var(--space-6);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--card)}
 :where([data-layout='desktop']) .stack24{display:flex;flex-direction:column;gap:var(--space-6)}
 :where([data-layout='desktop']) .stack32{display:flex;flex-direction:column;gap:var(--space-6)}
 :where([data-layout='desktop']) .between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}

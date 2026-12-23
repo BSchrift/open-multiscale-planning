@@ -1,0 +1,1 @@
+First run keeps its buttons in one place on every step.

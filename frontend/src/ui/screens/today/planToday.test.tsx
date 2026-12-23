@@ -50,7 +50,7 @@ async function plan(layout: 'phone' | 'desktop') {
     await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ unscheduled/ }));
     return dialog('Plan today');
   }
-  // Today's header has it, as does To schedule above the day.
+  // Today's header has it, as does Unscheduled above the day.
   await userEvent.click((await screen.findAllByRole('button', { name: 'Plan today' }))[0]!);
   return screen.findByRole('region', { name: 'Plan today' });
 }
@@ -368,7 +368,7 @@ describe('Plan today', () => {
     await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: morning });
     expect(await screen.findByRole('button', { name: 'Start planning' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^(This|Next) week: \d+ unscheduled/ })).toBeNull();
-    // The card is only on today, so another day's footer keeps its way to the week's To schedule.
+    // The card is only on today, so another day's footer keeps its way to the week's Unscheduled.
     const strip = await screen.findByRole('group', { name: 'Choose a day' });
     await userEvent.click(within(strip).getByRole('button', { name: /^Tue Nov 3/ }));
     expect(await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ })).toBeVisible();

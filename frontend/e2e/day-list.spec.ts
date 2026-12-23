@@ -658,7 +658,7 @@ test("a task left from before this week is unscheduled until the week is planned
     await expect((await waitingSheet(page)).getByRole('button', { name: 'Return the drill, Project, 20 minutes, Was for Tue Dec 1' })).toBeVisible();
     return;
   }
-  await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText('20m · Was for Tue Dec 1')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText('Was for Tue Dec 1')).toBeVisible();
   await expect(list(page).getByText('Return the drill')).toHaveCount(0);
 });
 

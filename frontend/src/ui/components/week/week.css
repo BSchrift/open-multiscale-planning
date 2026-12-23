@@ -30,7 +30,7 @@
   font-weight: var(--fw-strong);
 }
 
-/* A day with work waiting for it in To schedule, such as a set day's practice session. */
+/* A day with work waiting for it in Unscheduled, such as a set day's practice session. */
 [data-layout] .wday {
   position: relative;
 }

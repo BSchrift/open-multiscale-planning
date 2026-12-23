@@ -264,7 +264,7 @@ describe('Add practice', () => {
     const added = (await t.db.all<{ data: string }>("SELECT data FROM records WHERE type = 'practice'")).map((r) => JSON.parse(r.data) as Practice);
     expect(added[0]).toMatchObject({ title: 'Stretching', objective_id: 'g1', per: 'week', sessions: 3, target_min: 90, preferred_times: [420], state: 'active' });
     // A count waits to be placed.
-    expect(await screen.findByText('Practice added. It waits in To schedule on Week until you give it a time.')).toBeVisible();
+    expect(await screen.findByText('Practice added. It waits in Unscheduled on Week until you give it a time.')).toBeVisible();
   });
 
   it('places one at set times on the days still ahead, with Undo', async () => {

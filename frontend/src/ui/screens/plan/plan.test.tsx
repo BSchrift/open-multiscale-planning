@@ -361,10 +361,10 @@ describe('This week on Plan', () => {
     });
   });
 
-  it('on phone, a This week row says the week, what is due and what was missed, and opens Today with To schedule', async () => {
+  it('on phone, a This week row says the week, what is due and what was missed, and opens Today with Unscheduled', async () => {
     const t = await page('phone', { seed: week });
     const row = await screen.findByRole('button', { name: /^This week, / });
-    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 missed block. Today, with To schedule');
+    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 missed block. Today, with Unscheduled');
     expect(row).toHaveTextContent('Nov 2 to 8 · Planned');
     expect(row).toHaveTextContent('Due: Bake a test loaf, Fri Nov 6');
     expect(row).toHaveTextContent('1 missed block');

@@ -238,10 +238,8 @@ describe('a task left from before this week', () => {
   it("is unscheduled while the week isn't planned, and nowhere on Today once it is", async () => {
     const lane = async () => screen.findByRole('region', { name: 'Unscheduled' });
     await renderScreen('today', { now: NOW, zone: ZONE, seed: left });
-    expect(await within(await lane()).findByRole('button', { name: 'Return the drill, 20m, Was for Fri Oct 30, One off, to schedule' })).toBeVisible();
-    expect(within(await lane()).getByRole('button', { name: 'Pay the gas bill, 10m, Was due Thu Oct 29, One off, to schedule' })).toBeVisible();
-    await userEvent.click(within(await lane()).getByRole('button', { name: /^Return the drill, / }));
-    expect(within(screen.getByRole('group', { name: 'Return the drill' })).getByText('One off, 20m · Was for Fri Oct 30')).toBeVisible();
+    expect(await within(await lane()).findByRole('button', { name: 'Return the drill, One off, 20 minutes, Was for Fri Oct 30' })).toBeVisible();
+    expect(within(await lane()).getByRole('button', { name: 'Pay the gas bill, One off, 10 minutes, Was due Thu Oct 29' })).toBeVisible();
     // Schedule places what's picked, which these aren't.
     expect(within(await lane()).queryByRole('button', { name: 'Schedule one at a time' })).toBeNull();
     cleanup();

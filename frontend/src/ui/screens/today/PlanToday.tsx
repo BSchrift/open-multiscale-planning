@@ -40,7 +40,7 @@ import type { HostWeek } from '../week/Phone';
 import { useWeekActions } from '../week/useWeekActions';
 import type { TodayData } from './data';
 import { useToSchedule } from './ToSchedule';
-import { startOf, Unscheduled, useDayTimes } from './Unscheduled';
+import { startOf, timeSaid, Unscheduled, useDayTimes } from './Unscheduled';
 
 /** A time offered on the day, which desktop's timeline and the phone's day line draw dashed. */
 export interface Offered {
@@ -107,13 +107,17 @@ function ForToday(props: { plan: PlanTodayModel; head: RefObject<HTMLElement | n
   const rows = useWaitingRows({
     rows: listed.map((r) => ({ ...r, news: '', canHaveDay: !isRepeating(r.task) })),
     day,
+    week: props.plan.week,
     today: day,
     label: 'Tasks for today',
     className: 'dltimes',
     head: props.head,
     given: true,
     times: {
-      of: (row) => times.get(row.task.id)?.start,
+      of: (row) => {
+        const slot = times.get(row.task.id);
+        return slot && timeSaid(slot, day, props.plan.week);
+      },
       place: (row, undone) => void act.place(of(row)!, times.get(row.task.id)!, undone),
       choose: (row) => props.onChoose(of(row)!),
     },

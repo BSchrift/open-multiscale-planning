@@ -1,34 +1,24 @@
-// To schedule, on both layouts: work in the week waiting for a time, as cards that drag onto a day or open their
-// suggested times.
+// The week's unscheduled work: its count, what a chip above the week's days says, and what can be done with a practice's
+// session, opened.
 
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekday, weekStart } from '../../../core/dates';
-import { whySaid } from '../../../core/setTimes';
+import { addDays, formatMinutes, formatTimeOfDay, today, weekday, weekStart } from '../../../core/dates';
 import { practiceTime } from '../../../core/slots';
-import type { Slot, SlotContext } from '../../../core/slots';
+import type { Slot } from '../../../core/slots';
 import { useApp } from '../../app/store';
-import { dragCard } from '../../components/weekgrid';
-import { KIND_WORD } from '../../components/blocks/describe';
 import { DAY_NAMES, sayMinutes, sayTime } from '../../components/editors/PracticeSchedule';
-import { TaskName } from '../../components/task/TaskName';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { dayName } from '../../components/weekgrid';
 import type { LaneItem } from './data';
-import type { LocalDate } from '../../../core/types';
-// The card styles, for Today too.
+// The panel's styles, for Today too.
 import './week.css';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 
-const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
-
-/** '5 · 4h 30m', after To schedule: a practice counts its sessions, anything else counts once. */
+/** '5 · 4h 30m', after Unscheduled: a practice counts its sessions, anything else counts once. */
 export const laneCount = (items: readonly LaneItem[]) =>
   `${items.reduce((n, x) => n + (x.sessions ?? 1), 0)} · ${formatMinutes(items.reduce((sum, x) => sum + x.left, 0))}`;
 
 /** Whether Schedule has any of these to place: the week's picks and practices, not work that's left over. */
 export const canSchedule = (items: readonly LaneItem[]) => items.some((x) => x.picked || x.practice);
-
-const datesText = (d: LaneItem['dates']) => (!d ? '' : d.from === d.to ? formatDate(d.from) : `${formatDate(d.from)} to ${formatDate(d.to)}`);
 
 /** A set day's session: its day and the time it aims for there. */
 const sessionDay = (item: LaneItem) => {
@@ -37,118 +27,43 @@ const sessionDay = (item: LaneItem) => {
   return { day, time: practiceTime(item.practice, day) };
 };
 
-/** What a chip on Week's days says to a screen reader after its name: '30 minutes on Friday around 9:30 AM', or its
- *  line and dates. */
-export function laneWords(item: LaneItem): string {
-  const s = sessionDay(item);
-  if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
-  if (s) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
-  if (item.practice || item.carried) return item.line.replace(' · ', ', ');
-  const when = datesText(item.dates);
-  const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';
-  return `${item.line}${when ? `, ${when}` : ''}${why}`;
+/** What a set day's session, a chip above its day, says to a screen reader after its name: '30 minutes on Friday around 9:30 AM'. */
+export function sessionWords(item: LaneItem): string {
+  const s = sessionDay(item)!;
+  const at = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : s.time === null ? '' : ` around ${sayTime(s.time)}`;
+  return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${at}`;
 }
 
-/**
- * A card's name: what it shows, in the order shown, then its kind and what its line leaves out, such as 'Piano, 30m,
- * Practice on Friday, to schedule' or 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' (WCAG 2.5.3 Label
- * in Name).
- */
-function laneName(item: LaneItem): string {
-  const s = sessionDay(item);
-  const when = datesText(item.dates);
-  const warned = item.dates && item.why;
-  const shown = warned ? `${formatWeekday(item.dates!.from)}, ${whySaid(warned, false)}` : item.line.replaceAll(' · ', ', ');
-  const rest = warned
-    ? `, ${s ? formatMinutes(item.length) : [item.line, when].filter(Boolean).join(', ')}`
-    : s
-      ? ` on ${DAY_NAMES[s.day]}`
-      : `${when ? `, ${when}` : ''}${item.why ? `, ${whySaid(item.why, false)}` : ''}`;
-  return `${item.title}, ${shown}, ${KIND_WORD[item.kind]}${rest}, to schedule`;
-}
-
-export function LaneCard(props: {
-  item: LaneItem;
-  ctx: SlotContext;
-  open: boolean;
-  /** Off for weeks other than this one: the card only opens. */
-  draggable: boolean;
-  onToggle(): void;
-  onPreview(slot: Slot | null): void;
-  onDrop(slot: Slot): void;
-  /** Let go over a day's band on Week, which gives it that day with no time. */
-  onBand?(date: LocalDate): void;
-}) {
-  const { item } = props;
-  const { platform } = useApp();
-  return (
-    <button
-      type="button"
-      className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
-      aria-expanded={props.open}
-      aria-label={laneName(item)}
-      onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
-      onClick={props.onToggle}
-    >
-      <span className="strong lanet">{item.title}</span>{' '}
-      {item.why && item.dates ? (
-        <span className="small quiet lanewarn">
-          <Icon name="warning" size={16} />
-          {`${formatWeekday(item.dates.from)} · ${whySaid(item.why, false)}`}
-        </span>
-      ) : (
-        <span className="small quiet">{item.line}</span>
-      )}
-    </button>
-  );
-}
-
-/** An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week, Drop and Mark done. */
+/** An opened session: its suggested times, Choose a time, Skip a set day and Remove from this week. */
 export function LaneActions(props: {
   item: LaneItem;
   /** Off for weeks other than this one, which plan through Schedule. */
   canPlace: boolean;
   onPlace(slot: Slot): void;
-  onChoose?(): void;
+  onChoose(): void;
   /** A set day's session: skips that one session this week. */
-  onSkipDay?(): void;
+  onSkipDay(): void;
   onTakeOut(): void;
-  /** Work that didn't get done: gives it up, its history kept. */
-  onDrop?(): void;
-  onDone(): void;
   onClose(): void;
 }) {
-  const { item } = props;
+  const { item, canPlace } = props;
   const { clock, layout } = useApp();
-  const { canPlace } = props;
   // Next week's time, offered when nothing fits this one, says its date.
   const lastDay = addDays(weekStart(today(clock)), 6);
   const openPractice = useOpenPractice();
   const btn = { size: 'compact' as const };
-  const when = datesText(item.dates);
   const s = sessionDay(item);
   const sub = s
     ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
-    : item.practice
-      ? `Practice, ${item.line.replace(' · ', ', ')}`
-      : item.carried || !(item.picked || item.dates)
-        ? // Work left over says why it's here.
-          `${KIND_WORD[item.kind]}, ${laneWords(item)}`
-        : `${KIND_WORD[item.kind]}, ${item.line} to schedule${when ? `, ${when}` : ''}`;
+    : `Practice, ${item.line.replace(' · ', ', ')}`;
   return (
     <>
       <div>
-        {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
+        {/* Its name opens its popup, with no block yet. */}
         <div className="strong mhead">
-          {item.task ? (
-            <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
-          ) : item.practice ? (
-            <button className="taskname" type="button" onClick={() => openPractice({ practice: item.practice!.id })}>
-              {item.title}
-            </button>
-          ) : (
-            item.title
-          )}
+          <button className="taskname" type="button" onClick={() => openPractice({ practice: item.practice!.id })}>
+            {item.title}
+          </button>
         </div>
         <div className="small quiet">{sub}</div>
       </div>
@@ -166,31 +81,19 @@ export function LaneActions(props: {
       )}
       {canPlace && item.note && <p className="small quiet">{item.note}</p>}
       <div className="row">
-        {canPlace && props.onChoose && (
+        {canPlace && (
           <Button {...btn} type="button" onClick={props.onChoose}>
             Choose a time
           </Button>
         )}
-        {s && props.onSkipDay && (
+        {s && (
           <Button {...btn} type="button" onClick={props.onSkipDay}>
             Skip {DAY_NAMES[s.day]}
           </Button>
         )}
-        {(item.practice || (item.picked && !item.dates)) && (
-          <Button {...btn} type="button" onClick={props.onTakeOut}>
-            Remove from this week
-          </Button>
-        )}
-        {item.carried && props.onDrop && (
-          <Button {...btn} type="button" onClick={props.onDrop}>
-            Drop
-          </Button>
-        )}
-        {item.task && (
-          <Button {...btn} type="button" onClick={props.onDone}>
-            Mark done
-          </Button>
-        )}
+        <Button {...btn} type="button" onClick={props.onTakeOut}>
+          Remove from this week
+        </Button>
         <Button {...btn} type="button" onClick={props.onClose}>
           Close
         </Button>

@@ -288,8 +288,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
   match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
-- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as Week's cards
-  are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
+- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
   and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
   the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
@@ -316,7 +315,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   such as Not done Nov 17: an open time that day, the one outlined button, then the day shown with a plus, then the calendar for another day, Remove from this week
   and Choose a time. Every row with a one-line name is one height. A repeat has no day to give, so its calendar places it
   by hand. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the tasks
-  under Practices. With no open time that day the list says so once, above it.
+  under Practices. With no open time that day the list says so once, above it. On desktop, Unscheduled above the day and
+  the week is these rows in columns at least 320px wide (`dlcols`), the name over its line with its time and calendar at
+  the end, six before Show N more, and a mouse drags one onto the calendar. Week's times say their day, Tue 5pm.
 - **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
   Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
   toast over one goes unheard. Around the sheet and what changes things in it; on desktop the toast says it.
@@ -371,7 +372,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
 | Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week or from its day, a milestone from this plan, a tag, an attachment, away dates |
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to a day or another milestone |
-| Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
+| Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} unscheduled. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |

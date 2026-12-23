@@ -1,6 +1,6 @@
 // "What about the other 30m?" after a task's placed block was made shorter: on Week while editing, in planning's
 // Schedule step and on Today, in the place a practice's session asks KeepAsk's question. Split it keeps the rest of the
-// task to schedule, as a shorter block always did, so leaving the question unanswered is the same. Change the estimate
+// task unscheduled, as a shorter block always did, so leaving the question unanswered is the same. Change the estimate
 // takes the rest off the task's estimate and its plan for the week instead. It never blocks: it's announced as it
 // appears rather than taking focus, and from inside it, Escape is Split it. A task with no estimate never asks.
 
@@ -68,7 +68,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
     // Nothing is written: Undo puts the block back to its length before the shortening.
     const back = { ...ask.slot, end: ask.slot.start + ask.wasMin };
     const reverse: PlanChange = { writes: [{ type: 'time_block', id: ask.blockId, fields: slotInstants(back, clock.zone()) }] };
-    await withUndo(async () => reverse, `Split ${ask.title}: ${rest} stays to schedule.`, { name: 'Split', subject: { type: 'time_block', id: ask.blockId } });
+    await withUndo(async () => reverse, `Split ${ask.title}: ${rest} stays unscheduled.`, { name: 'Split', subject: { type: 'time_block', id: ask.blockId } });
   };
   const change = async () => {
     props.onDone();
@@ -106,7 +106,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
           Change the estimate
         </Button>
       </div>
-      <div className="small quiet">Split it keeps {rest} to schedule. Change the estimate takes it off the task.</div>
+      <div className="small quiet">Split it keeps {rest} unscheduled. Change the estimate takes it off the task.</div>
       <div className="sr" role="status">
         {said}
       </div>

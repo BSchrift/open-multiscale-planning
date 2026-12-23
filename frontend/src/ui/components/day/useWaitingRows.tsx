@@ -5,10 +5,10 @@
 
 import { useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { formatTimeOfDay, weekDates, weekStart } from '../../../core/dates';
+import { weekDates } from '../../../core/dates';
 import type { DayListRow, NoDayRow } from '../../../core/dayList';
 import { dayWords } from '../../../core/dayWords';
-import type { LocalDate, TimeOfDay } from '../../../core/types';
+import type { LocalDate } from '../../../core/types';
 import { useWeekActions } from '../../screens/week/useWeekActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -17,7 +17,7 @@ import type { RowActions } from './DayRow';
 import { GiveDay } from './GiveDay';
 import { useDayRows } from './useDayRows';
 
-/** How many rows show before Show more, as in Review's Unscheduled. */
+/** How many rows show before Show more, as in Review's Unscheduled, unless the list says. */
 const SHOWN_ROWS = 12;
 /** How soon after a press takes a row away another there is taken as the same one, pressed twice. */
 const TWICE_MS = 400;
@@ -46,8 +46,8 @@ type Control = 'time' | 'give' | 'giveday';
 
 /** What gives a row a time, for a list that offers them. */
 export interface RowTimes {
-  /** Its open time that day, which one press places it at. */
-  of(row: DayListRow): TimeOfDay | undefined;
+  /** Its open time, which one press places it at: '5pm', or with the day where the list is a week's, 'Tue 5pm'. */
+  of(row: DayListRow): string | undefined;
   /** Places it there. undone: once Undo has put it back. */
   place(row: DayListRow, undone: () => void): void;
   /** Places it by hand. */
@@ -67,8 +67,10 @@ export function ChooseTime(props: { title: string; onClick(): void }) {
 
 export function useWaitingRows(props: {
   rows: readonly NoDayRow[];
-  /** The day its rows are given. */
-  day: LocalDate;
+  /** The day its rows are given in one press; null for a list with none, whose calendar gives any. */
+  day: LocalDate | null;
+  /** The week whose other days a row can have, by its Monday. */
+  week: LocalDate;
   today: LocalDate;
   /** What the list is called. */
   label: string;
@@ -83,17 +85,18 @@ export function useWaitingRows(props: {
   /** They have the day already, so it isn't offered again. */
   given?: boolean;
   times?: RowTimes;
+  /** How many rows show before Show more. */
+  first?: number;
 }) {
-  const { rows, day, today, head, times } = props;
+  const { rows, day, week, today, head, times, first = SHOWN_ROWS } = props;
   const act = useWeekActions();
   const land = useFocusLanding();
   const list = useRef<HTMLUListElement>(null);
   const { twice, press } = useOncePress();
   const [all, setAll] = useState(false);
-  const words = dayWords(day, today);
-  const said = words.said.charAt(0).toUpperCase() + words.said.slice(1);
+  const words = day && dayWords(day, today);
   // On the week's last day there's no other to give.
-  const others = weekDates(weekStart(day)).some((d) => d >= today && d !== day);
+  const others = weekDates(week).some((d) => d >= today && d !== day);
 
   const control = (row: DayListRow, which: Control) => list.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(row.task.id)}"] [data-${which}]`);
   /**
@@ -117,26 +120,26 @@ export function useWaitingRows(props: {
   });
   const end = (row: DayListRow): ReactNode => {
     const { task } = row;
-    const start = times?.of(row);
+    const time = times?.of(row);
     const canHaveDay = (row as NoDayRow).canHaveDay;
     if (!canHaveDay && !times) return null;
     const takeOut = times?.takeOut?.(row);
     const back = () => land(() => control(row, 'giveday'));
     return (
       <>
-        {start !== undefined && (
-          <Button className="dltime" aria-label={`${formatTimeOfDay(start)}: ${task.title}`} {...once(row, 'time', () => times!.place(row, () => land(() => control(row, 'time'))))}>
-            {formatTimeOfDay(start)}
+        {time !== undefined && (
+          <Button className="dltime" aria-label={`${time}: ${task.title}`} {...once(row, 'time', () => times!.place(row, () => land(() => control(row, 'time'))))}>
+            {time}
           </Button>
         )}
-        {canHaveDay && !props.given && (
+        {canHaveDay && words && !props.given && (
           <Button
             className="dlgive"
             variant="quiet"
-            aria-label={`${said}, add day: ${task.title}`}
+            aria-label={`${words.said.charAt(0).toUpperCase()}${words.said.slice(1)}, add day: ${task.title}`}
             {...once(row, 'give', () => {
               props.onGiven?.(task.id);
-              void act.giveDay(task, day, undefined, () => land(() => control(row, 'give')));
+              void act.giveDay(task, day!, undefined, () => land(() => control(row, 'give')));
             })}
           >
             <Icon name="plus" size={16} />
@@ -147,7 +150,7 @@ export function useWaitingRows(props: {
           ? (others || times) && (
               <GiveDay
                 task={task}
-                week={weekStart(day)}
+                week={week}
                 today={today}
                 icon
                 timeOnly={!canHaveDay}
@@ -177,7 +180,7 @@ export function useWaitingRows(props: {
     );
   };
   const { listed, fading, focus, draw } = useDayRows(rows, today, list, head, { ...props.actions, end });
-  const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);
+  const shown = all ? listed : listed.slice(0, first + fading);
   const more = listed.length - shown.length;
   return {
     /** Whether anything is here, a row just ticked too, while it fades. */

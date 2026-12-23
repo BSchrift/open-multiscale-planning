@@ -327,7 +327,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
     await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Added to Unscheduled.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back

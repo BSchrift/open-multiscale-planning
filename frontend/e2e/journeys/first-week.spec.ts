@@ -147,7 +147,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
   await slide(left, 9, '45m');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Added to Unscheduled.')).toBeVisible();
 
   // It's unscheduled again: give it a new time. On phone, from the sheet behind the strip's count.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' });
@@ -165,8 +165,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
   } else {
-    await lane.getByRole('button', { name: 'Write the opening scene, Partly done today, 45m left, Project, to schedule' }).click();
-    await page.getByRole('group', { name: 'Suggested times for Write the opening scene' }).getByRole('button').first().click();
+    await lane.getByRole('button', { name: /^\d\S*[ap]m: Write the opening scene$/ }).click();
     const toast = page.getByText(/^Placed Write the opening scene, /);
     const label = (await toast.textContent())!.replace('Placed Write the opening scene, ', '');
     await expect(lane.getByRole('button', { name: /^Write the opening scene, / })).toHaveCount(0);

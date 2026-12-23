@@ -25,11 +25,11 @@ import { plural } from '../../../core/words';
 import { resetWeek } from '../../../core/weekReset';
 import type { Placeable } from './data';
 
-/** "Moved 2 blocks. 1 to schedule.", or with nothing to move, "Kept 2 days free." */
+/** "Moved 2 blocks. 1 unscheduled.", or with nothing to move, "Kept 2 days free." */
 export function shiftMessage(c: ShiftCounts, days: number): string {
   return [
     c.moved ? `Moved ${plural(c.moved, 'block')}.` : `Kept ${plural(days, 'day')} free.`,
-    c.toSchedule ? `${c.toSchedule} to schedule.` : '',
+    c.toSchedule ? `${c.toSchedule} unscheduled.` : '',
     c.nextWeek ? `${c.nextWeek} to next week.` : '',
     c.dropped ? `Dropped ${c.dropped}.` : '',
   ]
@@ -88,10 +88,10 @@ export function useWeekActions() {
       toast.show(`Placed ${item.title}, ${at(slot)}`, { step: { name: 'Place', subject: itemOf(item), ...done, after: undone } });
       return done.reverse;
     },
-    /** Off the calendar and back to schedule, still in the week. */
+    /** Off the calendar and unscheduled, still in the week. */
     unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, { name: 'Remove from calendar', subject: block(id) }, { focusUndo: true }),
     /**
-     * A task given a day with no time, dropped on that day's band: a card from To schedule, or a block, which comes off
+     * A task given a day with no time, dropped on that day's band: a card from Unscheduled, or a block, which comes off
      * the calendar. A deadline or a time range keeps to the new day. Also a row's own day control (GiveDay), where null
      * takes its day off, and its deadline or time range with it. undone: once Undo has put it back.
      */

@@ -39,7 +39,7 @@ export interface ShiftPreview {
   sessions: BlockRow[];
 }
 
-/** For each block that doesn't fit: this week's To schedule (the default), next week, Drop, or null to leave it be. */
+/** For each block that doesn't fit: this week's Unscheduled (the default), next week, Drop, or null to leave it be. */
 export type StuckChoice = 'this' | 'next' | 'drop' | null;
 
 export interface ShiftChoices {

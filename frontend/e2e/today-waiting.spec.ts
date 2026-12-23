@@ -68,27 +68,24 @@ test("work that didn't get done is unscheduled: a suggested time places it with 
     block('b3', 't3', october(28, '09:00'), october(28, '10:00')),
     notDone('b3', october(28, '10:00')),
   ]);
-  // On phone, a row in the sheet behind the strip's count; on desktop, a card above the day.
+  // On phone, in the sheet behind the strip's count; on desktop, above the day.
   if (phone) await expect(page.getByRole('button', { name: '1 unscheduled' })).toBeVisible();
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' });
-  const reportRow = lane.getByRole('button', { name: phone ? 'Write the report, Project, 1 hour, Not done today' : 'Write the report, 1h, Not done today, Project, to schedule' });
+  const reportRow = lane.getByRole('button', { name: 'Write the report, Project, 1 hour, Not done today' });
   await expect(reportRow).toBeVisible();
   await expect(lane.getByText('Read the notes')).toHaveCount(0);
   await expect(page.getByText('Still want this?')).toHaveCount(0);
-  const times = () => (phone ? lane.getByRole('button', { name: /^\d\S*[ap]m: Write the report$/ }) : page.getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first());
-
-  if (!phone) await reportRow.click();
-  if (phone) await expectTapTarget(times());
-  await times().click();
+  const time = lane.getByRole('button', { name: /^\d\S*[ap]m: Write the report$/ });
+  if (phone) await expectTapTarget(time);
+  await time.click();
   await expect(page.getByText(/^Placed Write the report, /)).toBeVisible();
   await expect(reportRow).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(reportRow).toBeVisible();
 
-  // Drop keeps the task in history as dropped, as Drop in planning does, rather than deleting it. On phone it's in the
-  // task's popup.
+  // Drop, in the task's popup, keeps the task in history as dropped, as Drop in planning does, rather than deleting it.
   await reportRow.click();
-  const actions = phone ? page.getByRole('dialog', { name: 'Write the report' }) : page.getByRole('group', { name: 'Write the report' });
+  const actions = page.getByRole('dialog', { name: 'Write the report' });
   if (phone) await expectTapTarget(actions.getByRole('button', { name: 'Drop', exact: true }));
   await actions.getByRole('button', { name: 'Drop', exact: true }).click();
   await expect(page.getByText('Dropped Write the report.')).toBeVisible();

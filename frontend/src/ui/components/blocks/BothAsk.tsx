@@ -1,5 +1,5 @@
 // "Schedule both at the same time?" when a block lands on another block: a drag on Week or Today, Move here or Place
-// here, or a card dropped from To schedule. Keep both, the default and Enter's choice, leaves both, side by side.
+// here, or a card dropped from Unscheduled. Keep both, the default and Enter's choice, leaves both, side by side.
 // Replace sends the blocks landed on back to be placed again. Cancel changes nothing, and Esc is Cancel. Other
 // calendars' events never ask, and a block under way or gone by can only be kept. On desktop it hangs under what
 // has focus, the block let go or the button pressed; on phone it's a sheet, as the app's Popover is. Hold to create

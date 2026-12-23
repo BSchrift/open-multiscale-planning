@@ -265,7 +265,7 @@ export function rangesOn(tasks: readonly Task[], day: LocalDate, clock: Clock): 
 
 /**
  * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
- * of whose days is from this week's start on. To schedule and Needs a new time leave such a task to the list. A day
+ * of whose days is from this week's start on. Unscheduled and Needs a new time leave such a task to the list. A day
  * before this week counts as none, so the task waits there for a new time.
  */
 export function onDayList(task: Task, clock: Clock): boolean {

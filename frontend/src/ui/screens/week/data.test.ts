@@ -105,7 +105,7 @@ describe('the tasks a day\'s list offers under No day yet', () => {
     await w.create('practice', { title: 'Run', target_min: 30, per: 'day', days: [3], state: 'active' }, 'run');
   };
 
-  it("are To schedule's, all but practices' sessions, which take a time rather than a day", async () => {
+  it("are Unscheduled's, all but practices' sessions, which take a time rather than a day", async () => {
     const { model, rows } = await read(seed);
     expect(model.noDay.map((x) => x.id).sort()).toEqual(['bank', 'gate', 'notes', 'plants', 'slides']);
     expect(model.waiting.filter((x) => !model.noDay.includes(x)).every((x) => x.practice)).toBe(true);
@@ -242,6 +242,29 @@ describe('work passed over when the week was planned', () => {
       await finish(w, NEXT, '2026-11-20T21:00:00Z');
     }, friday);
     expect(ids).toEqual(['since']);
+  });
+
+  describe("missed work's suggested times", () => {
+    const offered = async (seed: (w: Writer) => Promise<unknown>, at = clock) => {
+      const { model } = await read(async (w) => (await finish(w, WEEK, SUNDAY), await missed(w, 'since', '2026-11-18'), seed(w)), at);
+      return model.waiting.find((x) => x.id === 'since')!.offers.map((o) => o.date);
+    };
+    const late = fixedClock('2026-11-23T03:30:00Z', 'America/Chicago'); // Sunday at 9:30pm, too late for an hour.
+
+    it("come before its milestone is due, not just on the emptiest day", async () => {
+      const dates = await offered(async (w) => {
+        await w.create('project', { title: 'Bread', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
+        await w.create('milestone', { project_id: 'p', title: 'A starter that rises', due: '2026-11-20' }, 'm');
+        await w.set('task', 'since', { kind: 'project', project_id: 'p', milestone_id: 'm' });
+        for (const day of ['2026-11-19', '2026-11-20']) await w.create('time_block', { task_id: 'x', start: `${day}T22:00:00Z`, end: `${day}T23:00:00Z`, tz: 'America/Chicago' });
+      });
+      expect(dates[0]! <= '2026-11-20').toBe(true);
+    });
+
+    it("are next week's first once nothing fits this one, off the days Shift days kept free", async () => {
+      expect(await offered(async () => undefined, late)).toEqual([NEXT]);
+      expect(await offered((w) => w.create('week_plan', { week_start: NEXT, kept_free_days: [NEXT] }, `week:${NEXT}`), late)).toEqual(['2026-11-24']);
+    });
   });
 
   // Once a row of its own on Today, "4 need a new time".

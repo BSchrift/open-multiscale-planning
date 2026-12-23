@@ -74,7 +74,7 @@ describe('this week before it is planned, on Today', () => {
 
   it('asks before its estimate is read, so nothing under the question moves when the estimate arrives', async () => {
     // The estimate is its own read, which on a long history waits behind the week's: on 19 November it came seconds
-    // after To schedule, and the question it brought moved a card from under the finger.
+    // after Unscheduled, and the question it brought moved a card from under the finger.
     estimate.read = false;
     await open();
     const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' }, FIRST);
@@ -149,7 +149,7 @@ describe("a block moved by hand landing on another, on Today", () => {
     return screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
   };
 
-  it('asks, and Replace sends the block landed on back to To schedule', async () => {
+  it('asks, and Replace sends the block landed on back to Unscheduled', async () => {
     const t = await open({ seed });
     await userEvent.click(within(await step()).getByRole('button', { name: 'Replace' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:15', TUE)));
@@ -214,11 +214,11 @@ describe("a task's block made shorter from its popup on Today", () => {
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ estimate_min: 60 }));
   });
 
-  it('Split it keeps the rest to schedule, as leaving it does, and Undo puts the block back', async () => {
+  it('Split it keeps the rest unscheduled, as leaving it does, and Undo puts the block back', async () => {
     const t = await open({ seed: fence });
     const ask = await shorten();
     await userEvent.click(within(ask).getByRole('button', { name: 'Split it' }));
-    expect(await screen.findByText('Split Paint the fence: 30m stays to schedule.')).toBeVisible();
+    expect(await screen.findByText('Split Paint the fence: 30m stays unscheduled.')).toBeVisible();
     expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ estimate_min: 60 });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b4')(t))?.end).toBe(at('18:00')));
@@ -230,7 +230,7 @@ describe("a task's block made shorter from its popup on Today", () => {
     await waitFor(async () => expect((await block('b4')(t))?.end).toBe(at('18:15')));
     expect(screen.queryByRole('group', { name: /^What about the other/ })).toBeNull();
 
-    // Wednesday's session a quarter hour shorter: a practice has no rest to schedule.
+    // Wednesday's session a quarter hour shorter: a practice has no rest to leave.
     await userEvent.click((await strip())[2]!);
     await lengthOf(/^Piano practice, 7am to 7:30am/, 'Piano practice', 15);
     await waitFor(async () => expect((await block('b2')(t))?.end).toBe(at('07:15', WED)));
@@ -537,7 +537,7 @@ describe("the week's blocks on Today's day", () => {
     const popup = await screen.findByRole('dialog', { name: 'Paint the fence' });
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     await userEvent.click(within(asks).getByRole('button', { name: 'Not done' }));
-    expect(await screen.findByText("Paint the fence: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Paint the fence: not done. It's in Unscheduled.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b3')))?.result).toBe('not'));
     // Answered, the question goes and the section says how it went.
     await waitFor(() => expect(within(popup).queryByRole('group', { name: 'How did it go?' })).toBeNull());
@@ -630,7 +630,7 @@ describe("the week's blocks on Today's day", () => {
     fireEvent.change(length, { target: { value: '45' } });
     await waitFor(async () => expect((await block('b1')(t))?.end).toBe(at('18:45', '2026-11-07')));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Draft the summary' })).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Draft the summary from the calendar. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Draft the summary from the calendar. It's in Unscheduled.")).toBeVisible();
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBeNull());

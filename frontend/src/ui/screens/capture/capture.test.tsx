@@ -678,7 +678,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     await screen.findByRole('textbox', { name: /Capture to/ });
     return { ...t, close };
   };
-  // What a calendar's finder offers: two tasks to schedule and a practice that can't go here, then, once typed, a one off.
+  // What a calendar's finder offers: two unscheduled tasks and a practice that can't go here, then, once typed, a one off.
   const todo: FoundTask[] = [
     { key: 't1', title: 'Write the report', kind: 'project', meta: 'Project · 1h', tag: 'Fits' },
     { key: 'r1', title: 'Morning run', kind: 'practice', meta: 'Practice · 30m', off: 'Already on Monday, 7am' },
@@ -696,7 +696,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       find: (typed) => {
         const has = (x: FoundTask) => x.title.toLowerCase().includes(typed.toLowerCase());
         return [
-          { label: 'To schedule · 1h 15m free here', tasks: todo.filter(has) },
+          { label: 'Unscheduled · 1h 15m free here', tasks: todo.filter(has) },
           { label: 'One offs', tasks: typed ? [flights].filter(has) : [] },
         ].filter((g) => g.tasks.length);
       },
@@ -789,7 +789,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
   });
 
   describe('with a finder of tasks you have', () => {
-    it('is one search field whose list starts on the new Inbox task, lit, then the tasks to schedule, best fit first', async () => {
+    it('is one search field whose list starts on the new Inbox task, lit, then the unscheduled tasks, best fit first', async () => {
       await find();
       await waitFor(() => expect(search()).toHaveFocus());
       expect(search()).toHaveAttribute('aria-expanded', 'true');
@@ -802,7 +802,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       ]);
       expect(lit()).toHaveAccessibleName('New Inbox task');
       expect(search()).toHaveAttribute('aria-activedescendant', lit()!.id);
-      expect(screen.getByRole('group', { name: 'To schedule · 1h 15m free here' })).toBeVisible();
+      expect(screen.getByRole('group', { name: 'Unscheduled · 1h 15m free here' })).toBeVisible();
       expect(options()[2]).toHaveAttribute('aria-disabled', 'true');
       // Nothing on screen says how to use it: the list and the field show it.
       expect(screen.getByRole('listbox').querySelector('.pkempty')).toBeNull();
@@ -814,7 +814,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       await userEvent.type(search(), 'B');
       expect(lit()).toHaveAccessibleName('New Inbox task: B');
       expect(within(screen.getByRole('group', { name: 'One offs' })).getByRole('option', { name: 'Book flights, One off · 30m, Fits' })).toBeVisible();
-      expect(screen.queryByRole('group', { name: /^To schedule/ })).toBeNull();
+      expect(screen.queryByRole('group', { name: /^Unscheduled/ })).toBeNull();
       expect(await screen.findByText('1 match')).toBeInTheDocument();
       await userEvent.type(search(), 'ook dentist');
       // With nothing that matches, the list holds the new task alone.

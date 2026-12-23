@@ -317,7 +317,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
         type="button"
         className="card stweekrow"
         // The words shown, in their order (WCAG 2.5.3 Label in Name).
-        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with To schedule' : ''}`}
+        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with Unscheduled' : ''}`}
         onClick={toToday}
       >
         <span className="stweektext">

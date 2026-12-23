@@ -1,6 +1,6 @@
 // Capture on a time drafted on a calendar, which can take a task you already have as well as a new one. It reads the
 // draft's week as Week does and offers what existing.ts finds. Picking one places it there by Week's own paths, a new
-// block as a To schedule card's drop makes or a block moved as a drag moves it, so it asks "Schedule both at the same
+// block as an Unscheduled card's drop makes or a block moved as a drag moves it, so it asks "Schedule both at the same
 // time?" first where it lands on a block, and its toast has Undo. A new task's draft never asks: it keeps its overlap.
 // Apart from Capture, which the app's first chunk carries, so Week's data loads only with a calendar.
 

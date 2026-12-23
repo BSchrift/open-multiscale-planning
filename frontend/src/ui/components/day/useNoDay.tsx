@@ -1,4 +1,4 @@
-// No day yet, at the end of a day's list: the week's tasks with neither a time nor a day, the ones To schedule counts.
+// No day yet, at the end of a day's list: the week's tasks with neither a time nor a day, the ones Unscheduled counts.
 // Closed until its button is pressed, and kept open or closed on this device, as the list's own fold is. Each row ticks,
 // opens and drags as the day's own rows do, and ends with the day shown, which one press gives it, and the week's calendar
 // for another (useWaitingRows). A task given the day shown moves up into the day's list. Days gone by have none.
@@ -33,7 +33,7 @@ export function useNoDay(props: {
   const listId = useId();
   const [open, setOpen] = useStickyState('today.noDayOpen', false);
   const rows = day < today ? [] : props.rows;
-  const waiting = useWaitingRows({ rows, day, today, label: 'No day yet', className: 'dlnodaylist', head, rest: turn, actions: props.actions, onGiven: props.onGiven });
+  const waiting = useWaitingRows({ rows, day, week: weekStart(day), today, label: 'No day yet', className: 'dlnodaylist', head, rest: turn, actions: props.actions, onGiven: props.onGiven });
 
   // A row just ticked is still here as it fades.
   if (!waiting.any) return { turn: null, list: null, open: false };

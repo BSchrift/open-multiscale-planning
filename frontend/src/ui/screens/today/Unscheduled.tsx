@@ -1,11 +1,12 @@
-// Unscheduled: the week's work with no time, as rows on a day's list, in Plan today and in the sheet the phone's strip
-// opens. The tasks come first, each to tick, to place at an open time that day or to give the day; then the practices'
-// sessions, which take a time. Desktop's cards above the day and the week, which drag, are ToSchedule.tsx and week/lane.
+// Unscheduled: the week's work with no time, as rows on a day's list, everywhere it shows: in Plan today, the sheet the
+// phone's strip opens, and above the day and the week on desktop (ToSchedule.tsx, week/Desktop.tsx), where the rows drag
+// onto the calendar and run in columns. The tasks come first, each to tick, to place at an open time or to give a day;
+// then the practices' sessions, which take a time.
 
 import { useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import type { Clock } from '../../../core/clock';
-import { formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today } from '../../../core/dates';
+import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekDates } from '../../../core/dates';
 import type { DayBlock, DayListRow } from '../../../core/dayList';
 import { whySaid } from '../../../core/setTimes';
 import { dayOffer, DRAWN_DAY, fits, GRID } from '../../../core/slots';
@@ -13,6 +14,7 @@ import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { SessionRow } from '../../components/day/DayRow';
 import { ChooseTime, useOncePress, useWaitingRows } from '../../components/day/useWaitingRows';
+import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { noDayRows } from '../week/data';
@@ -20,13 +22,15 @@ import type { LaneItem } from '../week/data';
 import { useWeekActions } from '../week/useWeekActions';
 
 type Times = ReadonlyMap<string, Slot>;
+const COLUMN_ROWS = 6;
 
 /**
  * Each one's open time on the day, none overlapping another: the time it had before while that's still open, so the rest
- * hold still as one goes, then in order, each kept clear of those before. A practice takes its own time first, as Week
- * offers it. `elsewhere` are the sessions that can't go that day, offered their own days' times.
+ * hold still as one goes, then in order, each kept clear of those before. A practice takes its own time first.
+ * `elsewhere` are the sessions that can't go that day, offered their own days' times. With no day, as for a week's list,
+ * each has the best time the week offers it, then the first open one left.
  */
-export function dayTimes(items: readonly LaneItem[], ctx: SlotContext, day: LocalDate, was: Times, elsewhere: ReadonlySet<string> = new Set()): Times {
+export function dayTimes(items: readonly LaneItem[], ctx: SlotContext, day: LocalDate | null, was: Times, elsewhere: ReadonlySet<string> = new Set()): Times {
   const held: Span[] = [...ctx.placed];
   const c = { ...ctx, placed: held };
   const out = new Map<string, Slot>();
@@ -41,21 +45,29 @@ export function dayTimes(items: readonly LaneItem[], ctx: SlotContext, day: Loca
   }
   for (const x of items) {
     if (out.has(x.id)) continue;
-    const away = elsewhere.has(x.id);
-    const own = x.practice && x.offers.find((o) => (away || o.date === day) && open(o, x));
+    const away = !day || elsewhere.has(x.id);
+    const own = (x.practice || away) && x.offers.find((o) => (away || o.date === day) && open(o, x));
     if (own) take(x, own);
-    if (own || away) continue;
-    const start = dayOffer(day, x.length, x.work, c);
-    if (start !== null) take(x, { date: day, start, end: start + x.length });
+    if (own || (x.practice && away)) continue;
+    for (const date of day ? [day] : weekDates(ctx.week)) {
+      const start = dayOffer(date, x.length, x.work, c);
+      if (start === null) continue;
+      take(x, { date, start, end: start + x.length });
+      break;
+    }
   }
   return out;
 }
 
 /** The times offered, held from one draw to the next so they stay put (dayTimes). */
-export function useDayTimes(items: readonly LaneItem[], ctx: SlotContext | undefined, day: LocalDate, elsewhere?: ReadonlySet<string>): Times {
+export function useDayTimes(items: readonly LaneItem[], ctx: SlotContext | undefined, day: LocalDate | null, elsewhere?: ReadonlySet<string>): Times {
   const was = useRef<Times>(new Map());
   return (was.current = ctx ? dayTimes(items, ctx, day, was.current, elsewhere) : was.current);
 }
+
+/** A time offered: '5pm', with its day when that isn't the list's: 'Tue 5pm', or next week 'Mon Nov 9 8am'. */
+export const timeSaid = (slot: Slot, day: LocalDate | null, week: LocalDate) =>
+  `${slot.date === day ? '' : `${slot.date > addDays(week, 6) ? dayName(slot.date) : formatWeekday(slot.date)} `}${formatTimeOfDay(slot.start)}`;
 
 /** Where Choose a time starts a block: at the time offered, or else on the day, at the next quarter hour from now or 9am. */
 export function startOf(x: LaneItem, slot: Slot | undefined, day: LocalDate, clock: Clock): Slot {
@@ -66,7 +78,7 @@ export function startOf(x: LaneItem, slot: Slot | undefined, day: LocalDate, clo
 }
 
 /** What a row says beside its name and under it: how long it takes, and why it's here where that's news. */
-function rowLines(x: LaneItem, day: LocalDate): { meta: string; why: string } {
+function rowLines(x: LaneItem, day: LocalDate | null): { meta: string; why: string } {
   if (x.carried?.result === 'partly') return { meta: `${formatMinutes(x.left)} left`, why: x.carried.reason.split(',')[0]! };
   // '45m · Not done Nov 1' and '30m · usually 7am' lead with it, and '2 more this week · 30m each' ends with it.
   const [first, second = ''] = x.line.split(' · ') as [string, string?];
@@ -80,20 +92,25 @@ export function Unscheduled(props: {
   items: readonly LaneItem[];
   blocks: readonly DayBlock[];
   week: LocalDate;
-  /** The day its rows are given: the one shown, or today once that has gone by. */
-  day: LocalDate;
+  /** The day its rows are given: the one shown, or today once that has gone by. Null for the week's, given any day. */
+  day: LocalDate | null;
   today: LocalDate;
   times: Times;
   /** The list's heading, where focus goes once nothing is left here. */
   head: RefObject<HTMLElement | null>;
-  /** The heading over the practices, a level under the list's. */
-  sub: 'h3' | 'h4';
+  /** The heading over the practices, a level under the list's. None where the rows run in columns. */
+  sub?: 'h3' | 'h4';
+  /**
+   * In columns, for a list as wide as the page over a calendar: each row its name over its line, with its time and
+   * calendar at the end, and six tasks, two lines of them on most windows, before Show more.
+   */
+  columns?: boolean;
   onChoose(item: LaneItem): void;
   onSession(item: LaneItem): void;
   /** A press on a row that drags it onto the day, for those that can go there. */
   press?(e: ReactPointerEvent<HTMLElement>, item: LaneItem): void;
 }) {
-  const { items, day, times, head, press } = props;
+  const { items, day, times, head, press, columns } = props;
   const act = useWeekActions();
   const land = useFocusLanding();
   const { press: once } = useOncePress();
@@ -101,19 +118,26 @@ export function Unscheduled(props: {
   const tasks = items.filter((x) => x.task);
   const sessions = items.filter((x) => x.practice);
   const of = (row: DayListRow) => tasks.find((x) => x.id === row.task.id);
+  const layout = columns ? '' : 'dltimes';
   const waiting = useWaitingRows({
-    rows: noDayRows(tasks, props.blocks, day).map((r, i) => {
+    rows: noDayRows(tasks, props.blocks, day ?? props.today).map((r, i) => {
       const { meta, why } = rowLines(tasks[i]!, day);
       return { ...r, news: meta, why };
     }),
-    day,
+    // In columns there's no room for it, so the calendar gives it.
+    day: columns ? null : day,
+    week: props.week,
     today: props.today,
     label: 'Unscheduled tasks',
-    className: 'dltimes',
+    className: layout,
     head,
+    ...(columns ? { first: COLUMN_ROWS } : {}),
     ...(press ? { actions: { press: (e, row) => of(row) && press(e, of(row)!) } } : {}),
     times: {
-      of: (row) => times.get(row.task.id)?.start,
+      of: (row) => {
+        const slot = times.get(row.task.id);
+        return slot && timeSaid(slot, day, props.week);
+      },
       place: (row, undone) => void act.place(of(row)!, times.get(row.task.id)!, undone),
       choose: (row) => props.onChoose(of(row)!),
       takeOut: (row) => {
@@ -125,16 +149,16 @@ export function Unscheduled(props: {
   const Sub = props.sub;
   /** A session's time, or its calendar with none offered. */
   const time = (x: LaneItem) => box.current?.querySelector<HTMLElement>(`[data-row="${CSS.escape(x.id)}"] .dlend button`);
-  return (
+  const lists = (
     <>
       {waiting.any && waiting.list}
       {sessions.length > 0 && (
         <>
-          <Sub className="dlsub">Practices</Sub>
-          <ul ref={box} role="list" aria-label="Practices" className="dllist dlwaiting dltimes">
+          {Sub && <Sub className="dlsub">Practices</Sub>}
+          <ul ref={box} role="list" aria-label="Practices" className={`dllist dlwaiting ${layout}`}>
             {sessions.map((x, i) => {
               const slot = times.get(x.id);
-              const at = slot && `${slot.date === day ? '' : `${formatWeekday(slot.date)} `}${formatTimeOfDay(slot.start)}`;
+              const at = slot && timeSaid(slot, day, props.week);
               return (
                 <SessionRow
                   key={x.id}
@@ -172,4 +196,5 @@ export function Unscheduled(props: {
       )}
     </>
   );
+  return columns ? <div className="dlcols">{lists}</div> : lists;
 }

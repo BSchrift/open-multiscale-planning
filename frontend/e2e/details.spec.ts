@@ -219,17 +219,11 @@ test("the Now card, or on phone a selected block's Details, an unscheduled task 
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
 
-  // On phone, a row in the sheet behind the strip's count opens it at once.
-  if (phone) await (await waitingSheet(page)).getByRole('button', { name: /^Check the totals, Project, / }).click();
-  const actions = page.getByRole('group', { name: 'Check the totals' });
-  if (!phone) {
-    await page.getByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ }).click();
-    await actions.getByRole('button', { name: 'Check the totals', exact: true }).click();
-  }
+  // On phone, in the sheet behind the strip's count.
+  await (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' })).getByRole('button', { name: /^Check the totals, Project, / }).click();
   await expect(popupOf(page, 'Check the totals')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popupOf(page, 'Check the totals')).toHaveCount(0);
-  if (!phone) await actions.getByRole('button', { name: 'Close' }).click();
 
   // A block on the timeline opens it itself, on the calendar and in the list. On phone a block still to come is a slider.
   if (phone) await closeWaiting(page);

@@ -5,7 +5,7 @@ final class TodayUITests: ShellTestCase {
     func testAnUnscheduledRowHeldThenDraggedOntoTheDayIsPlacedOnToday() throws {
         // Work dropped on today lands no earlier than now and ends by 11pm, which the seeded app's morning clock leaves
         // room for at any hour.
-        let app = launchApp(seed: "Seed to schedule")
+        let app = launchApp(seed: "Seed unscheduled")
         // What's unscheduled waits in the sheet behind the strip footer's count, which on today opens Plan today first,
         // with a link to it.
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.

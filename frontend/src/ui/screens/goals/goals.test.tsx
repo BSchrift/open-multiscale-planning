@@ -1185,7 +1185,7 @@ describe('Goals', () => {
       expect(row).toHaveAttribute('aria-haspopup', 'dialog');
       await userEvent.click(row);
       const popup = await screen.findByRole('dialog', { name: 'Stretch' });
-      // As from To schedule: no block, so its actions are the practice's own, then its fields and Drop practice.
+      // As from Unscheduled: no block, so its actions are the practice's own, then its fields and Drop practice.
       expect(within(within(popup).getByRole('region', { name: 'Actions' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pause practice']);
       expect(within(popup.querySelector<HTMLElement>('.taskpopbar')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Drop practice', 'Cancel', 'Save']);
       fireEvent.change(within(popup).getByRole('slider', { name: 'Each session' }), { target: { value: '30' } });

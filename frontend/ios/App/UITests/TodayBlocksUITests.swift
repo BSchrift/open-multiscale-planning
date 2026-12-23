@@ -62,18 +62,18 @@ final class TodayBlocksUITests: ShellTestCase {
         let app = launchApp(seed: "Seed today", toastsStay: true)
 
         // The block that began six minutes ago without a Start asks Have you started in a sheet of its own, whose Skip
-        // takes it off the calendar into To schedule. Its Yes, started is TodayUITests'
+        // takes it off the calendar into Unscheduled. Its Yes, started is TodayUITests'
         // testTodayAsksWhetherTheCurrentBlockHasStartedAndAFinishedOneAsksOnItself.
-        app.tapWeb("Skip, choose a new time later", until: app.webText("Removed Shape the dough from the calendar. It's in To schedule."))
+        app.tapWeb("Skip, choose a new time later", until: app.webText("Removed Shape the dough from the calendar. It's in Unscheduled."))
         // Under way, though not started, its name starts with the Now it shows.
         let block = app.labeled(startingWith: "Now, Shape the dough, ")
         gone(block)
         app.tapLabeled("Undo", until: block)
 
         // The block that ended half an hour ago asks on itself: a tap selects it with its answers, and Not done sends the
-        // task to To schedule.
+        // task to Unscheduled.
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
-        app.tapWeb("Not done", until: app.webText("Added to To schedule."))
+        app.tapWeb("Not done", until: app.webText("Added to Unscheduled."))
         // Its name starts with the Not done it shows.
         let answered = app.webElement(startingWith: "Not done, Feed the starter, ")
         exists(answered)
@@ -183,7 +183,7 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapLabeled("Save 2 answers", until: app.labeled("2 missed blocks"))
 
         // A swipe down from the sheet's top strip, above its heading, puts it away, as Later does, and the footer's row,
-        // which now counts what's to schedule first, brings it back.
+        // which now counts what's unscheduled first, brings it back.
         let sheet = app.labeled(startingWith: "2 missed blocks,")
         exists(sheet)
         let strip = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8))

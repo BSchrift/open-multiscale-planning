@@ -69,7 +69,7 @@ describe('Shift days, on desktop', () => {
     for (const day of [/^Today/, /^Tue/, /^Wed/]) await userEvent.click(within(panel).getByRole('button', { name: day }));
     await userEvent.click(within(panel).getByRole('button', { name: 'Move 2 blocks' }));
 
-    expect(await screen.findByText('Moved 2 blocks. 1 to schedule.')).toBeVisible();
+    expect(await screen.findByText('Moved 2 blocks. 1 unscheduled.')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Shift days' })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
     const block = (id: string) => getRecord(t.db, 'time_block', id);

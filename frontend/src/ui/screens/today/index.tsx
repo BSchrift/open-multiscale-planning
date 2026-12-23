@@ -187,7 +187,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
         <NowCard blocks={data.blocks} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />
+      {/* Plan today, open beside the day, has the same rows. */}
+      {!planning && <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} />}
       <NotesToday />
       {placing ? (
         <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />

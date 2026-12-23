@@ -123,7 +123,7 @@ test("Unscheduled and Done: a practice's name opens the same popup, with Pause p
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
   // On phone, it's in the sheet behind the strip's count, where a session opens a sheet of its own.
-  await (phone ? (await waitingSheet(page)).getByRole('button', { name: /^Stretch, Practice, / }).first() : page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: /^Stretch, .*, Practice/ })).click();
+  await (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' })).getByRole('button', { name: /^Stretch, Practice, / }).first().click();
   const card = phone ? page.getByRole('dialog', { name: 'Stretch' }) : page.getByRole('group', { name: 'Stretch' });
   await card.getByRole('button', { name: 'Stretch', exact: true }).click();
   const stretch = page.getByRole('dialog', { name: 'Stretch' }).and(page.locator('.taskpop'));

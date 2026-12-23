@@ -357,7 +357,7 @@ describe('rangesOn', () => {
   });
 });
 
-// What a day's list shows somewhere this week or later, To schedule and Needs a new time leave out.
+// What a day's list shows somewhere this week or later, Unscheduled and Needs a new time leave out.
 describe('onDayList', () => {
   it("is an open task with a day, a run, a deadline or a range from this week on, a day before it counting as none", () => {
     const clock = clockAt();

@@ -1,4 +1,4 @@
-// A row of a day's list, plain as To schedule's cards are: the kind's edge, the check circle, the name and a short meta
+// A row of a day's list, plain as Unscheduled's cards are: the kind's edge, the check circle, the name and a short meta
 // line. No tint, since a tint is for what holds time. The phone's list and the desktop column draw it, and Week's band
 // draws it as a chip.
 

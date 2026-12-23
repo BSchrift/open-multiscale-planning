@@ -340,15 +340,42 @@
 }
 
 /* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */
+:is(.dltimes, .dlcols) .dlend {
+  gap: var(--space-1);
+}
+
 .dltimes .dlend {
   position: relative;
   flex-wrap: wrap;
-  gap: var(--space-1);
 }
 
 .dlbig .dltimes .dlend {
   flex: 1 1 calc(100% - var(--tap) - 2 * var(--space-1));
   min-width: 0;
+}
+
+/* In columns, for a list as wide as the page (Unscheduled.tsx): as many as fit, the tasks and then the practices in one
+   grid. A row's name is over its line, and its time and calendar are at the end. */
+.dlcols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  column-gap: var(--space-6);
+}
+
+.dlcols > .dllist {
+  display: contents;
+}
+
+.dlcols .dlrow {
+  border-top: 0;
+}
+
+.dlcols .dlname {
+  flex-basis: 100%;
+}
+
+.dlcols .dlrow :is(.dlmeta, .dlwhy) {
+  flex: 0 1 auto;
 }
 
 /* The practices, after the tasks. */
@@ -369,7 +396,7 @@
   padding-inline-end: var(--space-1);
 }
 
-[data-layout] .dltimes .dltime {
+[data-layout] .dlwaiting .dltime {
   padding-inline: var(--space-2);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);

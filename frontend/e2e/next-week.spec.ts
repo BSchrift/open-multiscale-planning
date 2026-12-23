@@ -160,9 +160,9 @@ test("Capture's Add details offers the weeks once Send to is One offs, and the t
   // Waiting in next week to be scheduled, not in this one.
   if (!phone) {
     await nav(page).getByRole('button', { name: 'Week' }).click();
-    await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Return the library books/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: /^Return the library books/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Next week' }).first().click();
-    await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Return the library books/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: /^Return the library books/ })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

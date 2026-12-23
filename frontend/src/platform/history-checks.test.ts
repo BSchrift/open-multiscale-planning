@@ -216,7 +216,7 @@ describe('the history on a device', () => {
     // Each change has every open screen read again, through the one queue to the database (core/db.ts), so a statement
     // sent once another has answered joins the back of it, behind what every other screen has sent since. In rounds,
     // Week's read-back on prod's shared test user waited behind the rest that many times over, the sync's own changes
-    // landed in it and threw it away, and its card stayed in To schedule 15 seconds after it was placed
+    // landed in it and threw it away, and its card stayed in Unscheduled 15 seconds after it was placed
     // (e2e/stack/history-journey.spec.ts).
     let answered = false;
     const late: string[] = [];

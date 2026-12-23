@@ -404,7 +404,7 @@ button('Energy', async () => {
 button('Erase', () => erase(platform));
 button('Seed plan', () => seed(platform.db, []));
 // Picked for this week with nothing placed, so it's unscheduled on Today.
-button('Seed to schedule', () => seed(platform.db, [], ['Mix the dough']));
+button('Seed unscheduled', () => seed(platform.db, [], ['Mix the dough']));
 // One block ended half an hour ago and one started six minutes ago, unstarted, so both of Today's questions are due.
 button('Seed today', () =>
   seed(platform.db, [

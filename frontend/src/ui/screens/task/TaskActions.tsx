@@ -86,7 +86,7 @@ export function TaskActions(props: { task: Task }) {
     return weekModel(await loadWeek(sql, clock, thisWeek(clock)), clock);
   }, [!!menuAt]).data;
   const item = menuAt && model ? model.itemFor(task) : undefined;
-  // None before its date: dated after this week, it has no time here, as To schedule would leave it out.
+  // None before its date: dated after this week, it has no time here, as Unscheduled would leave it out.
   const from = task.schedule?.type === 'once' ? task.schedule.from : null;
   const offers = item ? item.offers.filter((o) => !from || o.date >= from) : [];
   // A time as Move… says one: Today or Tomorrow by name, another day by its date, and when it starts.

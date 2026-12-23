@@ -104,7 +104,7 @@ describe('the timeline', () => {
       // 3h estimated, 1h spent.
       expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Added to To schedule.')).toBeVisible();
+      expect(await screen.findByText('Added to Unscheduled.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });
   });
@@ -135,11 +135,11 @@ describe('the timeline', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.deleted_at).toBeTruthy());
   });
 
-  it("Remove from calendar in a block's popup takes it off and into To schedule, with Undo", async () => {
+  it("Remove from calendar in a block's popup takes it off and into Unscheduled, with Undo", async () => {
     const t = await open(day);
     await userEvent.click(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }));
     await userEvent.click(within(await taskPopup('Write the report')).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in Unscheduled on Week.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
@@ -237,7 +237,7 @@ describe('the timeline', () => {
     expect(popup).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00') });
 
-    // Replace sends the fence back to To schedule, with one Undo for both.
+    // Replace sends the fence back to Unscheduled, with one Undo for both.
     await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Replace' }));
     expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00', TOMORROW) });
@@ -691,7 +691,7 @@ describe('a block landing on another on the timeline', () => {
     return screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
   };
 
-  it('asks, and Replace sends the block landed on back to To schedule, with one Undo for both', async () => {
+  it('asks, and Replace sends the block landed on back to Unscheduled, with one Undo for both', async () => {
     const t = await open(day);
     await userEvent.click(within(await step()).getByRole('button', { name: 'Replace' }));
     expect(await screen.findByText(/^Write the report is now 4:15pm to 5:15pm\. Removed Paint the fence from the calendar\./)).toBeVisible();

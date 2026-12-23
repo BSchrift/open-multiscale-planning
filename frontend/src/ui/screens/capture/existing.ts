@@ -1,6 +1,6 @@
 // The tasks you have that a time drafted on a calendar can take instead of a new one, for Capture's search. First this
-// week's To schedule, the same work Week's card lists: the ones that fit the free time from the draft, soonest due
-// first and then in To schedule's own order, then the longer ones, least over first, and last a practice that already
+// week's Unscheduled, the same work Week's card lists: the ones that fit the free time from the draft, soonest due
+// first and then in Unscheduled's own order, then the longer ones, least over first, and last a practice that already
 // has its session that day, which can't go there. A practice with a session waiting on several days lists once, for
 // the draft's own day's if it's waiting. Then, once something is typed, every other open task in a project, One offs
 // or the Inbox, under where it lives. A task with time left gets a new block; one whose time is all placed has its next
@@ -41,7 +41,7 @@ export interface Findable<T extends Listed = Found> {
   other: T[];
 }
 
-export const TO_SCHEDULE = 'To schedule';
+export const TO_SCHEDULE = 'Unscheduled';
 export const PRACTICES = 'Practices';
 /** A project Capture searches the tasks of: its heading, the name typing finds it by, and whether it's a goal's backlog. */
 interface Home {
@@ -175,7 +175,7 @@ export function openFindable(tasks: readonly Task[], projects: readonly Project[
 const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * What matches the words typed (core/search.ts), in Capture's groups: To schedule, then the other tasks, only once
+ * What matches the words typed (core/search.ts), in Capture's groups: Unscheduled, then the other tasks, only once
  * something is typed, and last the practices from either. Each word must start a word of its title, description or tags,
  * or of its project's or goal's name. A draft's free time heads the first group. A form that adds to one place lists
  * that place's group first.

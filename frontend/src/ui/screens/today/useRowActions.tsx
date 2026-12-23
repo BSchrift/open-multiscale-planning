@@ -1,6 +1,6 @@
 // What a row of a day's list does besides its tick. Dragged onto the day, held first on phone and at once with a mouse,
-// it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as To
-// schedule's cards do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
+// it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as Unscheduled's
+// rows do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
 // (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup). A
 // row under No day yet does the same, with Today to move to. One that can't have a day has no Move to, such as a repeating
 // task, whose days are its schedule's: a day would replace the repeat.

@@ -126,6 +126,8 @@ test('Stop for now asks how much is left, ends the block with that, and Undo bri
   await left();
   const stop = now.getByRole('button', { name: 'Stop for now' });
   if (phone) for (const button of [stop, now.getByRole('button', { name: 'Mark done now' })]) await expectTapTarget(button);
+  // Each of its three buttons keeps its words on one line.
+  if (phone) for (const button of await now.getByRole('button', { name: /^(Mark done now|Stop for now|Pause)$/ }).all()) expect((await button.boundingBox())!.height).toBeLessThan(50);
   // Reached from the keyboard, as the rest of the card is.
   await stop.focus();
   await page.keyboard.press('Enter');

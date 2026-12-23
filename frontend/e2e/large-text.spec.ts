@@ -587,6 +587,7 @@ test("at the largest text, Delete… in Select and in a row's menu brings its wh
   await row.scrollIntoViewIfNeeded();
   const box = (await row.boundingBox())!;
   await row.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + 40, clientY: box.y + box.height / 2 });
+  await page.clock.runFor(500);
   const menu = page.getByRole('menu', { name: 'Item 5' });
   await expect(menu).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })));

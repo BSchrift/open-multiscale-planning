@@ -449,9 +449,11 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
   });
 
   // The iPhone widgets' job holds a macOS runner too, so it runs only when the changes job finds something of its own.
+  // e2e-browser, the screens' shards' one result, is skipped only when the run is cancelled.
   it('leaves every other job to run whatever changed', () => {
     const conditional = Object.entries(ci.jobs).filter(([, job]) => job.if).map(([name]) => name);
-    assert.deepEqual(conditional, ['ios-simulator', 'ios', 'widgets']);
+    assert.deepEqual(conditional, ['e2e-browser', 'ios-simulator', 'ios', 'widgets']);
+    assert.equal(ci.jobs['e2e-browser']!.if, '${{ !cancelled() }}');
     assert.deepEqual(ci.jobs.widgets!.needs, ['changes']);
     assert.equal(ci.jobs.widgets!.if, "needs.changes.outputs.widgets == 'true'");
   });

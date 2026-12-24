@@ -84,7 +84,7 @@ flowchart LR
     direction TB
     pr1["frontend, backend, infrastructure"]
     pr2["local-suite: Go integration on Docker stand-ins"]
-    pr3["e2e-browser, e2e-stack, e2e-compat,<br/>e2e-staging-retention, e2e-electron"]
+    pr3["e2e-browser in three shards, e2e-stack,<br/>e2e-compat, e2e-staging-retention, e2e-electron"]
     pr4["ios-simulator NO and YES, widgets:<br/>only when the change reaches them"]
     pr5["perf: KPIs beside the base, report-only"]
   end
@@ -207,7 +207,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | backend | yes | `make test-backend`: Go tests in `config` and `backend` | 1.0 min | 1.1 min |
 | infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth` | 3.3 min | 4.4 min |
 | local-suite | yes | `make test-integration`: the Go integration suite on Docker stand-ins | 11.0 min | 12.5 min |
-| e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit | 32.2 min | 41.0 min |
+| e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit, now as three shards (see below) | 32.2 min on one runner | 41.0 min on one runner |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |
 | e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one | 4.0 min | 4.3 min |
 | e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes | 10.5 min | 11.8 min |
@@ -220,6 +220,13 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | changes | no | decides whether the iPhone and widgets jobs run | seconds | seconds |
 | workflow-lint | no | actionlint and shellcheck over the workflows | seconds | seconds |
 | perf | no | the browser KPIs beside the base, report-only (`perf.yml`) | — | — |
+
+e2e-browser outlasted every other required job by about 20 minutes, so its tests now run as three shards side by
+side, `e2e-browser-shard` 1 to 3, each on a runner of its own with a third of the tests (`E2E_SHARD=<n>/3 scripts/e2e.sh
+browser`, Playwright's `--shard`); the first also runs the motion spec on a production build. The e2e-browser check is their one result, as `ios` is the iPhone builds': it passes
+only when every shard did, so branch protection still names one check. `infrastructure/test/e2e-browser.test.ts`
+checks that the shards together run every test exactly once. Their times aren't in the table yet: about a third of the
+32 minutes each, plus the two minutes or so every job spends setting up.
 
 The iPhone ran in 33 of those 40 runs and the widgets in 26. With free runners, a PR's checks take about 40 minutes:
 the frontend job, then the longer iPhone build. On busy days the wait for a macOS runner is longer than the run.

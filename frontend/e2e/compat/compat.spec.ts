@@ -6,7 +6,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
+import { account, changeDay, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -626,12 +626,10 @@ test.describe('one device', () => {
     await expect(page.getByText('Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
     expect(await readRecord(page, 'time_block', 'due:pass:2026-11-05')).toMatchObject({ start: at(5, '09:00'), end: at(5, '09:30') });
 
-    // The bundle before moves it to Friday with its own date control, which writes only the dates.
+    // The bundle before moves it to Friday in its own popup, which writes only what changed.
     page = await relaunch(page, 'old', errors);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Renew passport$/ }).click();
-    await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-06');
-    await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+    await changeDay(page, 'Renew passport', '2026-11-06');
     await expect.poll(async () => ((await readRecord(page, 'task', 'pass'))?.schedule as { from?: string })?.from).toBe('2026-11-06');
     expect((await readRecord(page, 'task', 'pass'))?.time).toBe(540);
     await everyScreen(page);
@@ -907,9 +905,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Pay the gas bill$/ }).click();
-    await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-13');
-    await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+    await changeDay(page, 'Pay the gas bill', '2026-11-13');
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
@@ -1274,42 +1270,46 @@ test('an old device changing a task keeps the link offers a new device answered'
 });
 
 // A deadline and a time range as the update stores them reach the server, which checks them, and a device on the last
-// release, which shows neither and keeps both through its own change of date and its sync. The update never writes a
-// deadline and a range together; one record carries both here so that every new field goes through.
+// release, which keeps each through its own change of date and its sync. A task has one or the other, never both.
 test('an old device changing a task keeps the deadline and time range a new device wrote', async ({ browser }) => {
   test.setTimeout(180_000);
   const run = randomUUID().slice(0, 8);
-  const id = `e2e-${run}-gas`;
-  const title = `Pay the gas bill ${run}`;
+  const tasks = [
+    { id: `e2e-${run}-gas`, title: `Pay the gas bill ${run}`, when: { deadline: true } },
+    { id: `e2e-${run}-parcel`, title: `Pick up the parcel ${run}`, when: { between_from: 900, between_to: 1020 } },
+  ];
   const oldDevice = await device(browser, `e2e-${run}`, on('old'));
   const newDevice = await device(browser, `e2e-${run}`, on('new'));
   consoleErrors(oldDevice.page, oldDevice.errors, 'old');
   consoleErrors(newDevice.page, newDevice.errors, 'new');
-  const task = oneOff(id, title);
   const day = daysAhead(5);
-  const when = { deadline: true, between_from: 900, between_to: 1020 };
-  await seed(newDevice.page, [{ ...task, fields: { ...task.fields, schedule: { type: 'once', from: day, to: null }, next_due: day, ...when } }]);
+  await seed(newDevice.page, tasks.map(({ id, title, when }) => {
+    const task = oneOff(id, title);
+    return { ...task, fields: { ...task.fields, schedule: { type: 'once', from: day, to: null }, next_due: day, ...when } };
+  }));
   await signIn(oldDevice.page);
   await signIn(newDevice.page);
   await syncNow(newDevice.page);
   await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
   await syncNow(oldDevice.page);
-  expect(await readRecord(oldDevice.page, 'task', id)).toMatchObject(when);
+  for (const { id, when } of tasks) expect(await readRecord(oldDevice.page, 'task', id)).toMatchObject(when);
 
   const later = daysAhead(10);
   await go(oldDevice.page, 'One offs');
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: new RegExp(`^(Change|Update) date for ${title}$`) }).click();
-  await pane(oldDevice.page, 'One offs').getByLabel('Date', { exact: true }).fill(later);
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: 'Set date' }).click();
-  await expect(dated(oldDevice.page, title, later)).toBeVisible();
+  for (const { title } of tasks) {
+    await changeDay(oldDevice.page, title, later);
+    await expect(dated(oldDevice.page, title, later)).toBeVisible();
+  }
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
-  await expect(dated(newDevice.page, title, later)).toBeVisible();
-  expect(await readRecord(newDevice.page, 'task', id)).toMatchObject(when);
+  for (const { id, title, when } of tasks) {
+    await expect(dated(newDevice.page, title, later)).toBeVisible();
+    expect(await readRecord(newDevice.page, 'task', id)).toMatchObject(when);
+  }
 
   // A deployment's test user keeps nothing live.
-  await seed(oldDevice.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);
+  await seed(oldDevice.page, tasks.map(({ id }) => ({ type: 'task' as const, id, fields: { deleted_at: new Date().toISOString() } })));
   await syncNow(oldDevice.page);
   await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
 

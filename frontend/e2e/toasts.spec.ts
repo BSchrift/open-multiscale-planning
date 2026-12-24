@@ -170,8 +170,6 @@ declare global {
   interface Window {
     /** Each toast that faded out since the page opened, as its copy was put in. */
     faded: { words: string; box: number[]; ms: number; apart: boolean }[];
-    /** Where the toast on screen last was, as each frame was drawn. */
-    toastAt: number[];
   }
 }
 
@@ -179,17 +177,10 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
   const phone = info.project.name === 'phone';
   await page.addInitScript(() => {
     window.faded = [];
-    window.toastAt = [];
     const at = (el: Element) => {
       const r = el.getBoundingClientRect();
       return [r.left, r.top, r.width, r.height].map(Math.round);
     };
-    const look = () => {
-      const el = document.querySelector('.toast');
-      if (el) window.toastAt = at(el);
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
     new MutationObserver((changes) => {
       for (const el of changes.flatMap((c) => [...c.addedNodes])) {
         if (!(el instanceof HTMLElement) || !el.classList.contains('toastgone')) continue;
@@ -219,7 +210,11 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
     return last;
   };
   /** Where the toast on screen is, to check what fades is there too: its width is rounded up, so its words never wrap. */
-  const where = () => page.evaluate(() => window.toastAt);
+  const where = () =>
+    toast(page).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height].map(Math.round);
+    });
   const inPlace = (box: number[], was: number[]) => {
     for (const [i, n] of box.entries()) expect(Math.abs(n - was[i]!), `${box} against ${was}`).toBeLessThanOrEqual(1);
   };

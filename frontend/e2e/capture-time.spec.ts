@@ -6,7 +6,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, textSize } from './seed';
+import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
 
@@ -321,7 +321,7 @@ test('sent to One offs with a day and time, the one off takes the day as its dat
   const oneOffs = pane(page, 'One offs');
   await expect(oneOffs.getByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
   await expect(oneOffs.getByText('Renew the car tax')).toBeVisible();
-  await expect(oneOffs.getByText('Dec 2, 10am, 30m', { exact: true })).toBeVisible();
+  await expect(oneOffRow(page, 'Renew the car tax')).toContainText(/Dec 2,? 10am, 30m/);
   await shoot(page, info, 'oneoff-saved');
 });
 

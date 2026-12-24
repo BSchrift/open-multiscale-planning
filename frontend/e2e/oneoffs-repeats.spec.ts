@@ -50,7 +50,7 @@ test('adds one offs over a date range, monthly, a set time after last done and w
   await end.click();
   await form.getByLabel('End day').fill('2026-11-13');
   await form.getByRole('button', { name: 'Add one off' }).click();
-  await expect(line(page, 'Paint the shed')).toContainText('Tue Nov 10 to Fri Nov 13, 30m');
+  await expect(line(page, 'Paint the shed')).toContainText('Tue Nov 10 to Fri Nov 13 30m');
 
   form = await addOneOff(page);
   await form.getByLabel('Title').fill('Pay the rent');

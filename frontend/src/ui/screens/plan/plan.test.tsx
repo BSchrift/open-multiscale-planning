@@ -96,8 +96,8 @@ describe('Plan page', () => {
   const more = () => screen.getByRole('button', { name: 'More for Plan' });
 
   describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
-    it('opens on the stretch card, then every project in its plan on one timeline, what needs you first', async () => {
-      const t = await page(layout, { seed: withOneOff });
+    it('opens on the stretch card, then every project on one timeline, what needs you first and those with nothing in its plan last', async () => {
+      await page(layout, { seed: withOneOff });
       expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
       const card = await screen.findByRole('region', { name: 'This stretch' });
       expect(within(card).getByRole('heading', { level: 2, name: 'Oct 1 to Dec 31' })).toBeVisible();
@@ -109,19 +109,19 @@ describe('Plan page', () => {
       expect(within(card).queryByRole('button')).toBeNull();
       expect(screen.queryByText('Plan the next stretch.')).toBeNull();
 
-      const projects = screen.getByRole('region', { name: 'Projects in this stretch' });
+      const projects = screen.getByRole('region', { name: 'Projects' });
       const rows = within(projects).getAllByRole('button', { name: /^[^,]+, \d+ tasks?\. / });
       expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual([
         'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, 8 days late. Runs past Dec 31',
         'Train for the race, 1 task. Past end date. End date Oct 20 · 3h left. Ended Tue Oct 20',
+        'Fix the bike, 0 tasks. Paused. Project end, Wed Jun 30. Runs past Dec 31',
       ]);
       expect(rows[0]).toHaveTextContent('3 tasks');
       // The timeline says nothing to a screen reader: each row's name has its words.
       expect(projects.querySelector('.sttrack')).toHaveAttribute('aria-hidden', 'true');
       expect(projects.querySelector('.stlegend')).toHaveAttribute('aria-hidden', 'true');
       expect(projects.querySelector('.sttoday')).not.toBeNull();
-      await userEvent.click(within(projects).getByRole('button', { name: '1 more project in Goals' }));
-      expect(t.nav().route.area).toBe('goals');
+      expect(within(projects).queryByRole('button', { name: /in Goals$/ })).toBeNull();
     });
 
     it('a one off opens its popup and a practice opens the practice', async () => {
@@ -357,7 +357,7 @@ describe('This week on Plan', () => {
   describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
     it("shows the week's column across the timeline, each aim's time this week and each practice's", async () => {
       await page(layout, { seed: week });
-      const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+      const projects = await screen.findByRole('region', { name: 'Projects' });
       expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / })).toHaveAccessibleName(
         'Bake a sourdough loaf, 3 tasks. Overdue. Make a starter, 8 days late. 2h of 4h this week · 1h more planned. Runs past Dec 31',
       );
@@ -365,7 +365,7 @@ describe('This week on Plan', () => {
       // A project with no aim has no week line.
       expect(within(projects).getByRole('button', { name: /^Train for the race, / }).getAttribute('aria-label')).not.toMatch(/this week/);
       expect(projects.querySelector('.staxis')).toHaveTextContent('This week');
-      expect(projects.querySelectorAll('.sttrack .stweek')).toHaveLength(2);
+      expect(projects.querySelectorAll('.sttrack .stweek')).toHaveLength(3);
       expect(within(screen.getByRole('region', { name: 'Practices' })).getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName(
         'Stretch, 15m every day, around 7am · 15m of 1h 45m this week',
       );
@@ -382,7 +382,7 @@ describe('This week on Plan', () => {
     // Under the stretch card, before the projects.
     const card = screen.getByRole('region', { name: 'This stretch' });
     expect(card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(row.compareDocumentPosition(screen.getByRole('region', { name: 'Projects in this stretch' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(screen.getByRole('region', { name: 'Projects' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(row);
     expect(t.nav().route).toMatchObject({ area: 'today', params: { open: 'to-schedule' } });
   });
@@ -416,7 +416,7 @@ describe('This week on Plan', () => {
 
   it("on desktop, Plan is wide, and each aim's week is a This week column after the timeline", async () => {
     await page('desktop', { seed: week });
-    const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+    const projects = await screen.findByRole('region', { name: 'Projects' });
     expect(projects.closest('.planpage')).toHaveClass('wide');
     const head = [...projects.querySelector('.sthead')!.children];
     expect(head.map((c) => c.textContent)).toEqual(['Projects', expect.stringContaining('Oct'), 'This week']);
@@ -434,7 +434,7 @@ describe('This week on Plan', () => {
 
   it('on desktop, with no aims there is no This week column', async () => {
     await page('desktop');
-    const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+    const projects = await screen.findByRole('region', { name: 'Projects' });
     expect(projects.querySelector('.sthead')!.children).toHaveLength(2);
     expect([...within(projects).getByRole('button', { name: /^Train for the race, / }).children]).toHaveLength(2);
   });

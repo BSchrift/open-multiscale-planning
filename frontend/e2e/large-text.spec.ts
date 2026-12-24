@@ -202,7 +202,7 @@ test("at the largest text, Plan's month labels end above the first project's div
   await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
   await todayRead(page, true);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
+  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects', exact: true });
   const row = projects.getByRole('button', { name: /^The book, / });
   await expect(row).toBeVisible();
   await textSize(page, 53);

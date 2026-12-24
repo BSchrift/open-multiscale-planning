@@ -45,7 +45,15 @@ const later = () => {
 };
 const day = async (name: RegExp) => userEvent.click(within(screen.getByRole('group', { name: 'Choose a day' })).getByRole('button', { name }));
 
-describe.each(['phone', 'desktop'] as const)("No day yet on today's list, on %s", (layout) => {
+// Desktop's Today has none: Unscheduled, above the day there, has the same tasks.
+it('is not on desktop, where Unscheduled has them', async () => {
+  await open(week, { layout: 'desktop' });
+  const waiting = await screen.findByRole('region', { name: 'Unscheduled' });
+  await waitFor(() => expect(names(waiting).sort()).toEqual(['Fix the gate done', 'Put up the shelf done', 'Read the chapter 2 notes done']));
+  expect(within(await region()).queryByRole('button', { name: /^No day yet, / })).toBeNull();
+});
+
+describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) => {
   it("is closed at the list's end with its count, opens on the week's tasks with no day, and is kept so on this device", async () => {
     await open(week, { layout });
     const list = await region();
@@ -338,27 +346,4 @@ describe("No day yet on Week's day sheet", () => {
     await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Tomorrow, add day: Fix the gate' })).toBeNull());
     expect(names(sheet)).toContain('Fix the gate done');
   });
-});
-
-it('on desktop, a right-click on a row offers Today too, and one that repeats has no day to move to', async () => {
-  const t = await open(async (w) => {
-    await week(w);
-    await w.create('task', { kind: 'one_off', title: 'Water the plants', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: DAY }, next_due: DAY }, 'plants');
-  });
-  const list = await region();
-  await userEvent.click(await noDay(list));
-  const menuOf = async (title: string, name: RegExp) => {
-    fireEvent.contextMenu(within(list).getByRole('button', { name }), { clientX: 50, clientY: 50 });
-    return screen.findByRole('menu', { name: title });
-  };
-  const plants = await menuOf('Water the plants', /^Water the plants, /);
-  expect(within(plants).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Mark done', 'Schedule']);
-  await userEvent.keyboard('{Escape}');
-  await userEvent.click(within(await menuOf('Fix the gate', /^Fix the gate, /)).getByRole('menuitem', { name: 'Move to' }));
-  const days = await screen.findByRole('menu', { name: 'Move to' });
-  expect(within(days).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Today', 'Tomorrow', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Pick a day…']);
-  await userEvent.click(within(days).getByRole('menuitem', { name: 'Today' }));
-  await waitFor(async () => expect((await getRecord(t.db, 'task', 'gate'))?.next_due).toBe(DAY));
-  // Focus goes on to another row's name.
-  await waitFor(() => expect(document.activeElement).toHaveClass('dlname'));
 });

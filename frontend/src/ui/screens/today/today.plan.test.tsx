@@ -419,7 +419,7 @@ describe('Google Calendar', () => {
     );
     await signIn(t);
     expect(await screen.findByRole('button', { name: 'Connect Google Calendar' })).toBeVisible();
-    expect(within(await weekSheet('This week: 1 to schedule')).queryByText('Connect Google Calendar')).toBeNull();
+    expect(within(await weekSheet('This week: 1 unscheduled')).queryByText('Connect Google Calendar')).toBeNull();
   });
 
   it('is not asked once connected, or before signing in', async () => {

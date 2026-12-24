@@ -83,7 +83,7 @@ describe('the week under Today', () => {
   // meantime waited for them (capture.save in e2e/perf/web.spec.ts).
   it('is read once for a change, and worked out once, for everything that shows it', async () => {
     const t = await open({ seed: planned });
-    await screen.findByRole('button', { name: /^This week: \d+ to schedule/ }, FIRST);
+    await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ }, FIRST);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     weeks.read = [];
     weeks.modelled = [];
@@ -98,7 +98,7 @@ describe('the week under Today', () => {
   // saved, which waited for it.
   it('waits while Capture is open over it, and is worked out once Capture closes', async () => {
     const t = await renderApp({ zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
-    await screen.findByRole('button', { name: /^This week: \d+ to schedule/ }, FIRST);
+    await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ }, FIRST);
     await userEvent.click(screen.getByRole('button', { name: 'Capture a task' }));
     await screen.findByRole('dialog', { name: 'Capture' });
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -118,7 +118,7 @@ describe('Today behind Capture on phone', () => {
   // up to 0.1 seconds for it on a slowed-down phone (capture.key in e2e/perf/web.spec.ts).
   it("isn't drawn again as the reminders are worked out for a change", async () => {
     const t = await renderApp({ zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
-    await screen.findByRole('button', { name: /^This week: \d+ to schedule/ }, FIRST);
+    await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ }, FIRST);
     await userEvent.click(screen.getByRole('button', { name: 'Capture a task' }));
     await screen.findByRole('dialog', { name: 'Capture' });
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));

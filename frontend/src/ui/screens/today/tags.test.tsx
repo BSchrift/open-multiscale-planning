@@ -115,23 +115,23 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
 });
 
 describe.each(['desktop', 'phone'] as const)('tags on Today’s list of the day, on %s', (layout) => {
-  it("For today keeps only the items with the chosen tag, what's left from before this week too, with their other tags", async () => {
+  it("For today keeps only the items with the chosen tag, with their other tags, and what's left from before this week waits in Unscheduled", async () => {
     filtered({ tags: ['home'], match: 'any' });
     await open(
       async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Mend the gate', schedule: { type: 'once', from: DAY }, next_due: DAY, tags: ['home', 'weekend'] }, 'o1');
         await w.create('task', { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once', from: DAY }, next_due: DAY, tags: ['errands'] }, 'o2');
-        // Left from before this week, one with the tag and one without.
+        // Left from before this week.
         await w.create('task', { kind: 'one_off', title: 'Oil the hinges', schedule: { type: 'once', from: '2026-10-30' }, next_due: '2026-10-30', tags: ['home'] }, 'o3');
-        await w.create('task', { kind: 'one_off', title: 'Post the parcel', schedule: { type: 'once', from: '2026-10-30' }, next_due: '2026-10-30', tags: ['errands'] }, 'o4');
       },
       { layout },
     );
     const list = await screen.findByRole('region', { name: 'For today' });
     expect(within(list).getByText('Mend the gate')).toBeInTheDocument();
     expect(within(list).queryByText('Return the drill')).toBeNull();
-    // Its count is what the filter shows: Mend the gate, and one of the two left over.
-    expect(list.querySelector('.dlcount')).toHaveTextContent(/^2$/);
+    expect(within(list).queryByText('Oil the hinges')).toBeNull();
+    // Its count is what the filter shows.
+    expect(list.querySelector('.dlcount')).toHaveTextContent(/^1$/);
     expect([...list.querySelectorAll('.tagpill')].map((p) => p.textContent)).toEqual(['#weekend']);
   });
 });

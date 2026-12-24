@@ -1,0 +1,39 @@
+# CI's iPhone tests alone, on the branch they're started on, for a pull request whose own CI skips them ("When the iPhone
+# tests run" in docs/testing.md). It holds two Macs and nothing else:
+#   gh workflow run ios-by-hand.yml --ref <branch>
+# A workflow of its own, since a ci.yml run without its other jobs would report their required checks as skipped, which
+# passes. Its checks are ios-by-hand (NO) and ios-by-hand (YES), names no required check has, so its result never stands
+# in for one of CI's.
+# It doesn't wait for the frontend job as CI's does: the tests build the app themselves and use nothing of that job's,
+# which the pull request's own CI runs. The widgets' tests aren't here: a pull request that changes what they build from
+# runs them itself.
+name: iPhone tests by hand
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Starting it again on a branch cancels the branch's run before it, so that doesn't hold two more Macs.
+concurrency:
+  group: ios-by-hand-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ci.yml's ios-simulator job, which says why each value is what it is. infrastructure/test/ci-changes.test.ts keeps the
+  # two the same.
+  ios-by-hand:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      matrix:
+        extensions: [NO, YES]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/ios-simulator
+        with:
+          extensions: ${{ matrix.extensions }}

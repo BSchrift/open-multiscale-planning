@@ -18,6 +18,11 @@
 :where([data-layout]) .planning :is(.fitbar,.fitline){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--fs-label)}
 :where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--project-ink);animation:fitin var(--dur-medium) var(--ease)}
 :where([data-layout]) .planning :is(.fitbar,.fitline) .over{font-weight:var(--fw-strong);color:var(--danger)}
+/* What just changed takes the place of Does it fit? while it shows, against the ring, so nothing in the row moves. */
+:where([data-layout]) .planning .fitslot{position:relative;flex:none}
+:where([data-layout]) .planning .fitslot .fdelta{position:absolute;top:0;right:0;white-space:nowrap}
+:where([data-layout]) .planning .fitslot:has(.fdelta) .fitname{opacity:0}
+@media (max-width:359px){:where([data-layout='phone']) .planning .fitslot .fdelta{display:none}}
 @keyframes fitin{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){:where([data-layout]) .planning .fdelta{animation:none}}
 /* The header, on one 16px gutter: Save and exit with the week, Does it fit, then the steps on the header's bottom line.

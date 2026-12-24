@@ -10,7 +10,7 @@ import { shiftPreview } from '../../../core/shiftDays';
 import type { ShiftPreview, StuckChoice } from '../../../core/shiftDays';
 import type { LocalDate } from '../../../core/types';
 import { plural } from '../../../core/words';
-import { useApp, useQuery } from '../../app/store';
+import { useApp } from '../../app/store';
 import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
@@ -19,8 +19,8 @@ import { Icon } from '../../components/ds/Icon';
 import { WeekPills } from '../../components/ds/WeekPills';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
-import { loadWeek, weekModel } from './data';
 import type { WeekData, WeekModel } from './data';
+import { useWeek } from './useWeek';
 import { useWeekActions } from './useWeekActions';
 import './week.css';
 
@@ -197,13 +197,10 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
   );
 }
 
-/** Shift days opened away from Week, as from Today's strip on phone: it reads the week itself. */
+/** Shift days opened away from Week, as from Today's strip on phone. */
 export function ShiftDaysSheet(props: { week: LocalDate; onClose(): void }) {
-  const { clock } = useApp();
-  const data = useQuery((sql, c) => loadWeek(sql, c, props.week), [props.week]).data;
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
-  if (!data || !model) return null;
-  return <ShiftDays data={data} model={model} onClose={props.onClose} />;
+  const read = useWeek(props.week);
+  return read && <ShiftDays {...read} onClose={props.onClose} />;
 }
 
 /** The chip on a day kept free, whose × releases it, with Undo. */

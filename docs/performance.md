@@ -87,6 +87,11 @@ What the runs showed beside the numbers:
   read a change lands in stops, sending none of its statements still waiting. Before, every query read again after each
   sync, and a read made stale still ran to its end, so an Undo made just after a sync and a move on desktop Week waited
   behind two rounds of every screen's reads: 15 seconds on CI's slowed browser, the deployed journey's whole limit.
+  That let the phone's Today catch up between two captures made one after the other, where before its reads kept being
+  overtaken, and catching up was slow: its strip, footer and day's list each read the week and worked it out again, with
+  the page held for 0.2 to 0.6 seconds each time on CI's runner, and the next save waited for it. Since 22 December 2026
+  the week is read and worked out once for everything on the page (`screens/week/useWeek.ts`), and the page behind Capture
+  on the phone waits until Capture closes (`Db.hold` in `core/db.ts`).
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first

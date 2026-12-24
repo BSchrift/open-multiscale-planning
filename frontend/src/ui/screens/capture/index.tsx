@@ -20,7 +20,8 @@
 // block will be and what it overlaps, and Save places it as a hold's does, with Undo. Time can instead be a Time range,
 // which saves a range on the day and no block. An emptied Starts at, or a range with neither end, is the day alone. A day and time, a deadline (by Friday) or a time range (between 3 and 5, after 2pm) found in
 // the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the
-// row is for the new task, and picking another would drop its day.
+// row is for the new task, and picking another would drop its day. Add task on a day's list opens it on that day, as Add
+// day would once the day is chosen.
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -157,6 +158,9 @@ type TimeKind = 'none' | TimeChoice;
  */
 type RowFields = WhenFields & { kind: TimeKind; from: string; to: string; deadline: boolean; note?: string | undefined };
 
+/** A day with no time, or '' for one still to be chosen. */
+const dayAloneOn = (date: LocalDate): RowFields => ({ date, at: '', kind: 'none', from: '', to: '', deadline: false });
+
 /** Starts at emptied, or a range with neither end: the day alone. */
 const emptied = (f: RowFields) => (f.kind === 'at' && fieldTime(f.at) === null) || (f.kind === 'between' && fieldTime(f.from) === null && fieldTime(f.to) === null);
 
@@ -176,10 +180,16 @@ function fieldsFor(title: string, where: string, milestone: string, est: Minutes
 
 /** Capture on its own: picking a task you have opens it in Capture's place. */
 export default function Screen(props: ScreenProps) {
-  return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} />;
+  const { db } = useApp();
+  const phone = props.layout === 'phone';
+  // On phone Capture covers the page, which reads and draws the task just saved for longer than it takes to open Capture
+  // for the next one. That held up its keys and its save, so the page catches up once Capture closes.
+  useEffect(() => (phone ? db.hold() : undefined), [db, phone]);
+  return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} day={props.params.day} />;
 }
 
-export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined }) {
+/** `day` is the day it opens on, as from Add task on a day's list, which is still there to take focus back. */
+export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined; day?: LocalDate | undefined }) {
   const { layout, close, slot } = props;
   const today = useToday();
   const toast = useToast();
@@ -218,8 +228,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     ).data ?? [];
   const [estimate, setEstimate] = useState<Minutes>(0);
   // Its own day and time, as the row's fields hold them, and why the last change moved them; null until Add day, as each
-  // time Capture opens.
-  const [sched, setSched] = useState<RowFields | null>(null);
+  // time Capture opens but for a day.
+  const [sched, setSched] = useState<RowFields | null>(props.day ? dayAloneOn(props.day) : null);
   // What Time comes to: an emptied Starts at, or a range with neither end, is no time, the day alone.
   const timeKind: TimeKind | null = sched && (emptied(sched) ? 'none' : sched.kind);
   // Add time turned No estimate into the length a task with none is given, which taking the time away gives back,
@@ -405,7 +415,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setRowSetTime(false);
   };
   const addDay = () => {
-    setSched({ date: '', at: '', kind: 'none', from: '', to: '', deadline: false });
+    setSched(dayAloneOn(''));
     sayIn.current = null;
     setWhenStatus('');
     setFocusTo('day');
@@ -535,9 +545,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       if (slot) toast.show(message, { step });
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
-        // and a screen reader hears what was placed, and beside what.
+        // and a screen reader hears what was placed, and beside what. Opened for a day, focus goes back to what opened it,
+        // and the toast still stays for the next tap.
         const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
+        toast.show(message, { step, focusUndo: !props.day, stay: !!props.day, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
       }
       perf.stopAfterPaint('capture.save');
       close();

@@ -49,8 +49,8 @@ test("a one off dated today is on the day's list, and its popup's Schedule… pl
   await expect(page.getByText(/^Placed Paint the fence, /)).toBeVisible();
   // Placed, it's on the calendar, so no longer on the day's list.
   await tab(page, 'Today');
-  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  await expect(list).toHaveCount(0);
+  await expect(list).toBeVisible();
+  await expect(list.getByRole('checkbox')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

@@ -219,7 +219,10 @@ test('the morning is drawn above where the day opens, and a block there still to
   await open(page, '14:10', [...day, task('t0', 'Write chapter one'), block('b0', 't0', '09:00', '10:30')]);
   const morning = page.getByRole('button', { name: /^Write chapter one, 9am to 10:30am/ });
   await expect(page.getByRole('button', { name: /^Earlier, / })).toHaveCount(0);
-  await expect(morning).not.toBeInViewport();
+  // Up behind the day row and the day's list pinned under it.
+  const list = (await page.getByRole('region', { name: 'For today' }).boundingBox())!;
+  const up = (await morning.boundingBox())!;
+  expect(up.y + up.height).toBeLessThanOrEqual(list.y + list.height);
   const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
   await expectTapTarget(cue);
   await cue.click();

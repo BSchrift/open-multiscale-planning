@@ -316,6 +316,14 @@ describe('the task popup', () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Moved Water the plants to Report, Project end. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
     expect(await record(repeating.t, 'o2')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
+    cleanup();
+
+    // The Inbox holds no repeat either.
+    await open('o2');
+    popup = await screen.findByRole('dialog', { name: 'Water the plants' });
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText("Moved Water the plants to Inbox. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
   });
 
   it('keeps the date an Inbox item has as it becomes a one off', async () => {

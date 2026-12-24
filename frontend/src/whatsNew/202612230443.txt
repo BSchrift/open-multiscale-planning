@@ -1,0 +1,1 @@
+New project tasks go to Project end, unless you press Add to milestone.

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, screenStill } from './seed';
+import { addDay, expectTapTarget, openSeeded, pane, screenStill } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -114,9 +114,7 @@ test('adds one offs of each kind, and dates one in place', async ({ page }, info
   await expect(pane(page, 'One offs').getByText(/on the last weekday, next Dec 31/)).toBeVisible();
   if (phone) await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await pane(page, 'One offs').getByRole('button', { name: 'Add date for Tidy the shed' }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-04');
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, 'Tidy the shed', '2026-11-04');
   await expect(pane(page, 'One offs').getByText('Nov 4', { exact: true })).toBeVisible();
   const names = await boxes(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(names.slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);

@@ -56,7 +56,7 @@ final class PlanningUITests: ShellTestCase {
         let day = dayName(days(nextMonday(), mixAt.label.hasPrefix("Sat") ? 6 : 5))
         // Compare days' days are each named for their day, then how free it is and its suggested time: "Sat Nov 28, 15h
         // free, suggested 9am". The time being placed starts the same way, as text.
-        app.tap(compareDay(day, in: app), until: app.labeled("Move to \(day)"))
+        tapCompareDay(day, in: app, until: app.labeled("Move to \(day)"))
         app.tapLabeled("Move to \(day)", until: app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH '(2h)'", "\(day), ")).firstMatch)
         app.tapLabeled("Place here", until: summary(2))
     }
@@ -72,19 +72,17 @@ final class PlanningUITests: ShellTestCase {
         exists(placed)
 
         // A session at its set time isn't in the list, so it's chosen by its block, on Monday, which Compare days shows.
-        // Chosen, it's the block being changed, with its time in the dock. On this phone the day shows only while nothing
-        // is being placed, between the sticky week and the dock, so the block is chosen once the picks are placed and the
-        // step's word on them, over the day until a tap, has gone: the tap on Monday puts it away.
+        // Chosen, it's the block being changed, with its time in the dock. The step's word on the picks placed stays over
+        // the day until a tap, so the block is chosen once that has gone: the tap on Monday puts it away.
         let monday = dayName(nextMonday())
-        app.tap(compareDay(monday, in: app), until: app.labeled(monday))
+        tapCompareDay(monday, in: app, until: app.labeled(monday))
         gone(app.labeled("Placed 2 blocks"))
         let session = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Morning stretch.'")).firstMatch
         scrollIntoTheDay(session, above: placed, in: app)
         app.tap(session, until: app.labeled("\(monday), 7am to 7:30am (30m)"))
-        // Chosen, the dock covers the day, so the session is moved by Compare days, to Tuesday at the same time, for this
-        // week only.
+        // The session is moved by Compare days, back up over the day, to Tuesday at the same time, for this week only.
         let tuesday = dayName(days(nextMonday(), 1))
-        app.tap(compareDay(tuesday, in: app), until: app.labeled("Move to \(tuesday)"))
+        tapCompareDay(tuesday, in: app, until: app.labeled("Move to \(tuesday)"))
         app.tapLabeled("Move to \(tuesday)", until: app.labeled("Moved Monday's Morning stretch to Tue 7am, this week only."))
         exists(app.labeled("\(tuesday), 7am to 7:30am (30m)"))
 
@@ -246,19 +244,38 @@ private extension PlanningUITests {
         return app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType IN %@", "\(day), ", pressable)).firstMatch
     }
 
+    /// The foot of planning's steps, where what a step scrolls goes out of sight.
+    func stepsFoot(in app: XCUIApplication) -> CGFloat { app.webElement(startingWith: "Planning steps").frame.maxY }
+
+    /**
+     * Taps a day of Compare days, which scrolls away with the day as a block is chosen, so it's first scrolled back below
+     * the steps, by the day's left margin where nothing is held.
+     */
+    func tapCompareDay(_ day: String, in app: XCUIApplication, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let week = app.labeled("Compare days")
+        exists(week, file: file, line: line)
+        let inReach = { week.frame.minY >= self.stepsFoot(in: app) }
+        for _ in 0..<6 where !inReach() {
+            let from = stepsFoot(in: app) + 24
+            let margin = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.03, dy: from))
+            let by = min(300, from - week.frame.minY)
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(inReach(), "Compare days at \(week.frame) is still under the steps, down to \(stepsFoot(in: app)). On screen:\n\(app.debugDescription)", file: file, line: line)
+        app.tap(compareDay(day, in: app), until: effect, file: file, line: line)
+    }
+
     /**
      * Scrolls Schedule's day, by its left margin where nothing is held, until an element of it is in reach: below the
-     * week's card with Compare days, which stays over the day as it scrolls, and above the dock, whose first control is
-     * `dock`. The tree still places, and calls hittable, an element gone under either, where a tap lands on them, so the
-     * band is measured. Each drag goes from the band's middle by the distance to it, and stops before letting go, so the
-     * day doesn't fly on; a busy Simulator that flung it anyway is brought back by the next.
+     * steps, and above the dock, whose first control is `dock`. The tree still places, and calls hittable, an element gone
+     * under either, where a tap lands on them, so the band is measured. Each drag goes from the band's middle by the
+     * distance to it, and stops before letting go, so the day doesn't fly on; a busy Simulator that flung it anyway is
+     * brought back by the next.
      */
     func scrollIntoTheDay(_ element: XCUIElement, above dock: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         exists(element, file: file, line: line)
-        let week = app.labeled("Compare days")
-        exists(week, file: file, line: line)
-        // The card's and the sticky week's own padding below Compare days, and the dock's above its first control.
-        let top = { week.frame.maxY + 24 }
+        // The dock's own padding above its first control, and as much below the steps.
+        let top = { self.stepsFoot(in: app) + 12 }
         let bottom = { dock.frame.minY - 12 }
         let inReach = { element.isHittable && element.frame.minY >= top() && element.frame.maxY <= bottom() }
         for _ in 0..<6 where !inReach() {

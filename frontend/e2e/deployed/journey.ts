@@ -11,6 +11,9 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { GRAB_PX } from '../../src/ui/components/weekgrid/holdMs';
 
+/** Week's work with no time, as this release calls it and as the one before does. */
+const UNSCHEDULED = /^(Unscheduled|To schedule)$/;
+
 /**
  * The time zone the page runs in: the runner's own, unless it's late on Sunday there. The journey asks for a suggested
  * half hour later this week, and suggestions end at the default closed hours from 10pm, so late on Sunday the week has
@@ -100,15 +103,22 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // The second check is on the card now, for the cleanup below to delete.
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
 
-  // Week: it waits in To schedule; a suggestion places it, and Undo brings it back.
+  // Week: it's unscheduled; a time offered places it, and Undo brings it back. In this release it's a row, its kind before
+  // its line, with the time on it; in the release before, a To schedule card, its kind after, which opens to its times.
+  // Prod's Test step takes the journey on the web app prod still serves, so it takes either.
   await nav.getByRole('button', { name: 'Week' }).click();
-  const lane = page.getByRole('region', { name: 'To schedule' });
-  // The card's name as this release says it, its line before its kind, or as the release before does, after it: prod's
-  // Test step takes the journey on the web app prod still serves.
-  const card = lane.getByRole('button', { name: new RegExp(`^${title}, (30m, One off|One off, 30m), to schedule$`) });
+  const lane = page.getByRole('region', { name: UNSCHEDULED });
+  const card = lane.getByRole('button', { name: new RegExp(`^${title}, (One off, 30 minutes|30m, One off, to schedule)$`) });
+  // On a long history the check comes after what's left over, past the first of them.
+  await expect(card.or(moreOf(lane)).first()).toBeVisible();
+  await showAll(lane);
   await expect(card).toBeVisible();
-  await card.click();
-  await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  const time = lane.getByRole('button', { name: new RegExp(`\\d[ap]m: ${title}$`) });
+  if (await time.count()) await time.click();
+  else {
+    await card.click();
+    await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  }
   // The toast with Undo shows once the change is saved, and goes after 5 seconds. Week takes the card away only once it
   // has read the change back, which on prod's shared test user's history can take longer than that (see the expect
   // timeout in playwright.config.ts), so waiting for the card first can leave no Undo to press. As soon as Undo shows,
@@ -128,20 +138,33 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   const placed = page.getByRole('button', { name: new RegExp(`^${title}, .* One off\\.`) });
   await expect(placed).toBeVisible();
 
-  // Remove from calendar in its popup takes it off, back to To schedule.
+  // Remove from calendar in its popup takes it off, back to Unscheduled.
   await removeFromCalendar(page, placed, title);
   await expect(placed).toHaveCount(0);
   await expect(card).toBeVisible();
 
   // Marked done, it leaves.
+  await markDone(page, lane, card, title);
+  await expect(card).toHaveCount(0);
+}
+
+/** What shows the rest of Week's unscheduled work, which this release lists the first of. */
+const moreOf = (lane: Locator) => lane.getByRole('button', { name: /^Show \d+ more$/ });
+async function showAll(lane: Locator): Promise<void> {
+  if (await moreOf(lane).count()) await moreOf(lane).click();
+}
+
+/** By its row's circle in this release, and in the one before by Mark done on its opened card. */
+async function markDone(page: Page, lane: Locator, card: Locator, title: string): Promise<void> {
+  const circle = lane.getByRole('checkbox', { name: `${title} done`, exact: true });
+  if (await circle.count()) return circle.first().click();
   await card.click();
   await page.getByRole('group', { name: title }).getByRole('button', { name: 'Mark done' }).click();
-  await expect(card).toHaveCount(0);
 }
 
 /**
  * Remove from calendar in a block's popup on Week, which both releases have: the block comes off the calendar, and a one
- * off picked for the week goes back to To schedule. The popup stays open, with the block's section gone, so it's closed.
+ * off picked for the week goes back to Unscheduled. The popup stays open, with the block's section gone, so it's closed.
  * Its click event is sent to the block itself: blocks at the same time are drawn side by side, each half as wide, and a
  * real click can land on the one beside it.
  */
@@ -159,7 +182,7 @@ const rowButton = (title: string) => new RegExp(`^(Assign|Process) ${title.repla
 
 /**
  * Takes away the checks a journey leaves, which a run that fails part way leaves for the next: Inbox items are
- * deleted, a check on the calendar from now on is taken off it, and a one off still waiting in this week's To schedule
+ * deleted, a check on the calendar from now on is taken off it, and a one off still waiting in this week's Unscheduled
  * is marked done. A check left on the calendar changes what the next run meets: on prod, on 19 November, one left at
  * 7pm on the last day, the time the journey drags to, was drawn beside the journey's own block, and the journey's press
  * landed on that block's ×; this checkout's web app asks before putting a second block there at all. A check that has
@@ -208,7 +231,7 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   // Week draws its heading with its blocks, once it has read the week. Read before then, there's nothing to take off.
   await expect(page.getByRole('heading', { name: 'This week', level: 1 })).toBeVisible();
   // Remove from calendar in its popup takes a block from now on off the calendar, and puts a one off picked for the week
-  // back in To schedule. One that has begun or ended has no Remove there, and stays.
+  // back in Unscheduled. One that has begun or ended has no Remove there, and stays.
   const blocks = page.getByRole('button', { name: new RegExp(`^${checks}.*, One off\\.`) });
   const kept = new Set<string>();
   for (;;) {
@@ -227,11 +250,11 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     await popup.getByRole('button', { name: 'Cancel' }).click();
     await expect(popup).toHaveCount(0);
   }
-  const lane = page.getByRole('region', { name: 'To schedule' });
-  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (.*, One off(, .*)?|One off, .*), to schedule$`) }); await left.count(); ) {
+  const lane = page.getByRole('region', { name: UNSCHEDULED });
+  await showAll(lane);
+  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (One off, .*|.*, One off(, .*)?, to schedule)$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
-    await left.first().click();
-    await page.getByRole('group', { name: name.split(', ')[0] }).getByRole('button', { name: 'Mark done' }).click();
+    await markDone(page, lane, left.first(), name.split(', ')[0]!);
     await expect(lane.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 }
@@ -257,7 +280,8 @@ async function dragTo(page: Page, from: Locator, grip: (box: Box) => { x: number
   // held, and only then lets it follow. Either way it's lifted before it moves on, and the drop is read from where it's
   // let go. Twice the wobble, since a move of exactly that much can come out a hair short in the page's arithmetic.
   await page.mouse.move(start.x, start.y + 2 * GRAB_PX, { steps: 2 });
-  await expect(from).toContainClass('lifted');
+  // It's the card itself in the release before, and in this one the row its name is in.
+  await expect(from.locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " lifted ")]')).toHaveCount(1);
   await to.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const end = at((await to.boundingBox())!);
   await page.mouse.move(end.x, end.y, { steps: 10 });

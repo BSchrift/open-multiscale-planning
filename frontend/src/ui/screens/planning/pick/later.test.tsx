@@ -85,7 +85,6 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks with Later, on %s', (la
     const band = await screen.findByRole('region', { name: 'No project' }, { timeout: 5000 });
     const group = within(band).getByRole('button', { name: /Learn to bake bread/ });
     expect(group).toHaveTextContent('1 task, 1h');
-    await userEvent.click(group);
     expect(within(band).getByText('Watch a shaping video')).toBeInTheDocument();
     expect(within(band).queryByText('Try a sourdough class')).toBeNull();
     await userEvent.click(within(band).getByRole('button', { name: 'Later, 1 task' }));

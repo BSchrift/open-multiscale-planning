@@ -168,7 +168,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         {untouched.length > 0 && (
           <div className="stack8" role="group" aria-labelledby={untouchedId}>
             <h3 id={untouchedId} className="small strong" tabIndex={-1}>
-              Untouched since {formatDate(oldest!)}
+              {`Untouched since ${formatDate(oldest!)}`}
             </h3>
             {untouched.map((t) => row(t, 'keep', 'untouched'))}
           </div>

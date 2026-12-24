@@ -90,11 +90,11 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     const popup = await popupOf('Piano practice');
     const section = sectionOf(popup);
-    expect(within(section).getByText("Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.")).toBeVisible();
+    expect(within(section).getByText("Taken off, it waits in Unscheduled for another time today. Next Monday it's back at 4pm.")).toBeVisible();
     await userEvent.click(within(section).getByRole('button', { name: 'Change its set times' }));
     expect(popup.querySelector('.schedfields')).toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(within(section).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 4pm. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon 4pm. It's in Unscheduled.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'bp'))?.cancelled).toBe(true));
   });
 
@@ -167,9 +167,9 @@ describe("a practice's popup", () => {
     expect(within(sectionOf(popup)).getByText('Done')).toBeVisible();
   });
 
-  it('opens from its name in To schedule with no block, where its actions are Pause practice, with Undo', async () => {
+  it('opens from its name in Unscheduled with no block, where its actions are Pause practice, with Undo', async () => {
     const t = await open('today', piano);
-    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, .*, Practice.*, to schedule$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Practice, / }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
@@ -267,6 +267,8 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }));
     const popup = await popupOf('Piano practice');
     expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.').childNodes).toHaveLength(1);
     expect(within(popup).queryByRole('button', { name: 'Drop practice' })).toBeNull();
   });
 });

@@ -248,10 +248,30 @@ describe('Pick: what this stretch means', () => {
     expect(titles(old.needYou.newTime)).toEqual(['Measure the walls']);
   });
 
-  it('a shown project with no aim, nothing suggested and nothing that needs you is quiet, for Other projects', async () => {
+  it('a project with no aim, nothing suggested and nothing that needs you is quiet, for Other projects, in this stretch or not', async () => {
     const v = await viewOf(sample);
-    // Behind pace and new since you planned aren't things to answer, so those fold too; one with a task in the week doesn't.
-    expect(v.projects.filter((p) => p.quiet).map((p) => p.plan.project.title).sort()).toEqual(['Kitchen renovation', 'Learn the guitar', 'Plan the garden']);
+    // Behind pace and new since you planned aren't things to answer, so those are too; one with a task in the week isn't.
+    expect(v.projects.filter((p) => p.quiet).map((p) => p.plan.project.title).sort()).toEqual(['Kitchen renovation', 'Learn the guitar', 'Plan the garden', 'Write a cookbook']);
+  });
+
+  it("lists this stretch's own projects and what needs you first, then the rest, each part soonest first", async () => {
+    const v = await viewOf(async (w) => {
+      await sample(w);
+      // In this stretch, but its first date is after the guitar's and the garden's.
+      await w.create('project', { title: 'Repaint the hall', state: 'active', start: '2026-10-01', end: '2027-06-30' }, 'hall');
+      await w.create('milestone', { project_id: 'hall', title: 'Choose the paint', stretch: '2026-10-01' }, 'paint');
+      await task(w, 'h1', 'hall', 'paint', 'Buy testers', 30);
+    });
+    expect(v.projects.map((p) => p.plan.project.title)).toEqual([
+      'Sort the photo albums',
+      'Write the quarterly report',
+      'Kitchen renovation',
+      'Build the garden shed',
+      'Repaint the hall',
+      'Learn the guitar',
+      'Plan the garden',
+      'Write a cookbook',
+    ]);
   });
 
   it('two overdue milestones are listed once, for the line over the list', async () => {
@@ -290,14 +310,14 @@ describe('Pick: what this stretch means', () => {
     expect(titles(group(v, 'Build the garden shed', /^Lay the base/).rows)).toEqual(['Draw the plans', 'Order the timber']);
     expect(group(v, 'Build the garden shed', /^Raise the walls/)).toMatchObject({ head: 'Raise the walls, due Mar 20', folded: true, counts: '2 tasks, 1h 30m' });
     expect(project(v, 'Build the garden shed').reason).toMatchObject({ long: 'In this week, outside this stretch', sr: '1 task in this week, outside this stretch' });
-    // Nothing of the cookbook needs you, so it's hidden whole, and the toggle counts it by project.
+    // Nothing of the cookbook needs you, so the toggle hides it whole, and counts it by project.
     expect(project(v, 'Write a cookbook')).toMatchObject({ shown: false, more: 4 });
     expect(v.outside.n).toBe(1 + 2 + 3 + 4);
     expect(v.outside.folded).toBe(1 + 2 + 3);
     expect(v.outside.where).toEqual([
       { id: 'kitchen', title: 'Kitchen renovation', n: 1, hidden: false },
-      { id: 'guitar', title: 'Learn the guitar', n: 3, hidden: false },
       { id: 'shed', title: 'Build the garden shed', n: 2, hidden: false },
+      { id: 'guitar', title: 'Learn the guitar', n: 3, hidden: false },
       { id: 'cookbook', title: 'Write a cookbook', n: 4, hidden: true },
     ]);
     expect(v.outside.earliest).toBe('2027-01-15');
@@ -478,7 +498,8 @@ describe("Pick's lists with the tag filter", () => {
   it("leaves the week's time as it was: what's planned for each project and for One offs", async () => {
     const all = await viewOf(tagged);
     const v = await viewOf(tagged, NOW, WEEK, calls);
-    expect(v.projects.map((p) => p.planned)).toEqual(all.projects.map((p) => p.planned));
+    const planned = (x: PickView) => Object.fromEntries(x.projects.map((p) => [p.plan.project.title, p.planned]));
+    expect(planned(v)).toEqual(planned(all));
     expect(v.oneOffs.planned).toBe(all.oneOffs.planned);
     expect(all.oneOffs.planned).toBeGreaterThan(0);
   });

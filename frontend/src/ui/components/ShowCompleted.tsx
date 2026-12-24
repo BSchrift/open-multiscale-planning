@@ -9,7 +9,10 @@ import { useToast } from './Toast';
 import type { ToastStep } from './Toast';
 import { useFocusLanding } from './useFocusLanding';
 
-/** Nothing while the list has nothing done. `list` names the list for screen readers, as a page can have several. */
+/**
+ * Nothing while the list has nothing done. `list` names the list for screen readers, as a page can have several. It goes
+ * in the list's own box (.dllist), at the end of its last line, beside Add task where it has that.
+ */
 export function ShowCompleted(props: { count: number; list: string }) {
   const { layout } = useApp();
   const [shown, setShown] = useShowCompletedState();
@@ -23,14 +26,14 @@ export function ShowCompleted(props: { count: number; list: string }) {
   if (!props.count) return null;
   const text = shown ? 'Hide done' : `Show ${props.count} done`;
   return (
-    <div ref={box}>
+    <div ref={box} className="tasksdone">
       <button
         className={`${layout === 'phone' ? 'link' : 'link small'} showcompleted`}
         type="button"
         aria-expanded={shown}
         aria-label={`${text} in ${props.list}`}
         onClick={() => {
-          const list = box.current?.parentElement;
+          const list = box.current?.closest<HTMLElement>('.dllist');
           if (!shown && list) arrived.current = arrivals(list);
           setShown(!shown);
         }}
@@ -56,12 +59,14 @@ export function useTickAway(): TickAway {
   const toast = useToast();
   const land = useFocusLanding();
   return async (box, title, tick) => {
-    const list = box.closest('.taskline, .maintrow')?.parentElement;
+    const list = box.closest('.dllist');
     const boxes = () => [...(list?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
     const all = boxes();
     // Past any that can't be ticked, such as cancelled ones.
     const next = all.slice(all.indexOf(box) + 1).find((c) => !c.disabled);
-    land(() => next ?? list?.querySelector<HTMLElement>('.showcompleted'));
+    // A Later group has no Show done of its own: what's ticked there waits behind the main list's.
+    const home = list?.querySelector('.taskfoot') ? list : box.closest('.pane, [data-layout]');
+    land(() => next ?? home?.querySelector<HTMLElement>('.showcompleted'));
     const done = await tick();
     if (!done) return;
     const back = () => land(() => boxes().find((c) => c.getAttribute('aria-label') === `${title} done`));

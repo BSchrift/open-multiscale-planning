@@ -9,6 +9,8 @@ import { Fold } from './Fold';
 let moving = false;
 let pending: (() => void)[] = [];
 let cut: (() => void)[] = [];
+/** What was asked of its motion: to hold, then to run. */
+let asked: string[] = [];
 const land = () => act(async () => {
   for (const done of pending.splice(0)) done();
 });
@@ -34,6 +36,7 @@ beforeEach(() => {
   moving = false;
   pending = [];
   cut = [];
+  asked = [];
   Object.defineProperty(Element.prototype, 'getAnimations', {
     configurable: true,
     value(this: Element) {
@@ -44,7 +47,7 @@ beforeEach(() => {
         pending.push(resolve);
         cut.push(() => reject(new DOMException('The transition was cancelled', 'AbortError')));
       });
-      return [{ finished, finish: () => finish() }];
+      return [{ finished, finish: () => finish(), pause: () => asked.push('hold'), play: () => asked.push('run') }];
     },
   });
 });
@@ -118,6 +121,26 @@ describe('Fold', () => {
     expect(screen.getByRole('link', { name: 'Buy milk' })).toBeInTheDocument();
   });
 
+  it("starts its motion's time only once the browser has drawn it where it starts, since a slow phone can take longer than all of it to", async () => {
+    render(<Toggle start />);
+    moving = true;
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame'] });
+    await act(async () => toggle().click());
+    expect(asked).toEqual(['hold']);
+    // This frame draws it.
+    vi.advanceTimersToNextFrame();
+    expect(asked).toEqual(['hold']);
+    vi.advanceTimersToNextFrame();
+    expect(asked).toEqual(['hold', 'run']);
+    // Turned around before then, only its latest motion is started.
+    await act(async () => toggle().click());
+    await act(async () => toggle().click());
+    vi.advanceTimersToNextFrame();
+    vi.advanceTimersToNextFrame();
+    expect(asked.slice(2)).toEqual(['hold', 'hold', 'run']);
+    vi.useRealTimers();
+  });
+
   it('still ends open when its motion is cut short, as when its page is hidden while it moves', async () => {
     render(<Toggle start={false} />);
     moving = true;
@@ -158,6 +181,43 @@ describe('Fold', () => {
     moving = true;
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('button', { name: 'Disconnect' })).toHaveFocus();
+  });
+
+  it('named by a button that goes as it closes, it lets focus go rather than give it to another section', async () => {
+    function Gone() {
+      const [open, setOpen] = useState(true);
+      return (
+        <div>
+          <button type="button" aria-expanded={false}>Other</button>
+          {open && <button type="button" aria-expanded aria-controls="done-list">1 done</button>}
+          <Fold id="done-list" open={open}>
+            <button type="button" onClick={() => setOpen(false)}>Untick</button>
+          </Fold>
+        </div>
+      );
+    }
+    render(<Gone />);
+    moving = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Untick' }));
+    expect(document.body).toHaveFocus();
+  });
+
+  it('as a notice with no button of its own, leaves other buttons alone as it closes with focus in it', async () => {
+    const page = (open: boolean) => (
+      <>
+        <button type="button" aria-expanded={false}>Other</button>
+        <Fold open={open} notice>
+          <button type="button">Dismiss</button>
+        </Fold>
+      </>
+    );
+    const { rerender } = render(page(true));
+    screen.getByRole('button', { name: 'Dismiss' }).focus();
+    const focused = vi.fn();
+    screen.getByRole('button', { name: 'Other' }).addEventListener('focus', focused);
+    rerender(page(false));
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(focused).not.toHaveBeenCalled();
   });
 
   it('keeps showing what it showed while it closes, though what it is given has gone', async () => {
@@ -203,6 +263,8 @@ describe('Fold', () => {
     expect(fold()).not.toHaveAttribute('hidden');
     await act(async () => toggle().click());
     expect(fold()).toHaveAttribute('hidden');
+    // Ended, not held: started after that, it would run again from its start.
+    expect(asked).not.toContain('hold');
     tall.mockRestore();
   });
 

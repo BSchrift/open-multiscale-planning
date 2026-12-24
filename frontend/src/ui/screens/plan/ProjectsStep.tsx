@@ -39,6 +39,7 @@ import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } f
 import type { Closing } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
+import { PauseInfo } from '../../components/planning/PauseInfo';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
@@ -430,9 +431,12 @@ function ProjectRow(props: RowProps) {
       ) : (
         <>
           <div className={phone ? 'stack8' : 'row'}>
-            <Button size="compact" type="button" onClick={pause}>
-              {project.state === 'paused' ? 'Resume' : 'Pause'}
-            </Button>
+            <div className="row nowrap">
+              <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={pause}>
+                {project.state === 'paused' ? 'Resume' : 'Pause'}
+              </Button>
+              <PauseInfo />
+            </div>
             <Button ref={finishRef} size="compact" type="button" onClick={() => askClose('finished')}>
               Mark done
             </Button>
@@ -980,13 +984,13 @@ export function ProjectsStep(props: {
   return (
     <div className="stack planstep">
       <div ref={headRef} className="stack8">
-        <StepHead head={props.head}>What will you reach by {formatDate(st.end)}?</StepHead>
+        <StepHead head={props.head}>{`What will you reach by ${formatDate(st.end)}?`}</StepHead>
         <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
         {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
       </div>
       {calls.length > 0 && (
         <section className="stack8" aria-label={`Overdue (${calls.length})`}>
-          <h3>Overdue ({calls.length})</h3>
+          <h3>{`Overdue (${calls.length})`}</h3>
           <div ref={callsRef} className="card">
             {calls.map((call) => (
               <CallRow key={call.key} call={call} st={st} ctx={ctx} phone={phone} act={act} leaving={() => landAfter(call)} />

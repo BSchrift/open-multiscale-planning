@@ -559,12 +559,12 @@ export function projectCandidates(plan: ProjectPlan, week: WeekInput, ctx: PlanC
 
 /** The week's open one offs, those due this week first. withPicked also keeps picked or placed ones whose time is all placed. */
 export function oneOffCandidates(tasks: readonly Task[], week: WeekInput, ctx: PlanContext, withPicked = false): Candidate[] {
-  const due = (c: Candidate) => (taskDue(c.task, null, week.weekStart, ctx).dueDay != null ? 0 : 1);
-  return tasks
+  const found = tasks
     .filter((t) => t.kind === 'one_off' && isOpen(t) && !t.deleted_at)
     .map((t) => candidate(t, week, ctx))
-    .filter((c) => toPlace(c) || (withPicked && (c.picked || c.placed)))
-    .sort((a, b) => due(a) - due(b));
+    .filter((c) => toPlace(c) || (withPicked && (c.picked || c.placed)));
+  const due = new Set(found.filter((c) => taskDue(c.task, null, week.weekStart, ctx).dueDay != null));
+  return [...due, ...found.filter((c) => !due.has(c))];
 }
 
 const inWeek = (dates: { from: LocalDate; to: LocalDate | null }, weekStart: LocalDate) =>

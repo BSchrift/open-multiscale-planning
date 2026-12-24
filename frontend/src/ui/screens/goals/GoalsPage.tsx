@@ -108,7 +108,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
 
   return (
     <Sheet label={`Delete ${goal.title}?`} describedBy={id} onClose={props.onClose}>
-      <h2>Delete {goal.title}?</h2>
+      <h2>{`Delete ${goal.title}?`}</h2>
       <div id={id}>
         {data &&
           (projects.length + practices.length ? (
@@ -117,14 +117,11 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
               <ul>
                 {projects.length > 0 && (
                   <li>
-                    {plural(projects.length, 'project')}: {projects.map((p) => p.title).join(', ')}, with {plural(total('milestones'), 'milestone')} and{' '}
-                    {plural(total('tasks'), 'task')}
+                    {`${plural(projects.length, 'project')}: ${projects.map((p) => p.title).join(', ')}, with ${plural(total('milestones'), 'milestone')} and ${plural(total('tasks'), 'task')}`}
                   </li>
                 )}
                 {practices.length > 0 && (
-                  <li>
-                    {plural(practices.length, 'practice')}: {practices.map((p) => p.title).join(', ')}
-                  </li>
+                  <li>{`${plural(practices.length, 'practice')}: ${practices.map((p) => p.title).join(', ')}`}</li>
                 )}
               </ul>
             </>
@@ -368,7 +365,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <span className="kring" aria-hidden="true" />
             <span className="row grow">
               <span className="strong">No project</span>
-              <span className="small quiet">{summary}</span>
+              {/* Open, its list's own head says how many. */}
+              {!open[key] && <span className="small quiet">{summary}</span>}
             </span>
           </button>
         </div>

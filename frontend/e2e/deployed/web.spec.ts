@@ -352,6 +352,23 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   await expect(page.getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
 });
 
+// The five-year history tags three in ten tasks. Choosing one on Week reads the week again for the veil and the slot's
+// count: on a long history that read-back takes seconds, which extra read rounds on mounted screens once stretched (#374).
+test('Week shows only a tag on the long history, once its read-back comes in', async ({}, info) => {
+  test.skip(info.project.name !== 'history', 'Staging only: the history project, whose five years hold tags');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week', exact: true }).click();
+  // Today has one too, and stays drawn out of sight.
+  const slot = page.locator('.pane[aria-label="Week"] .tagslot');
+  await slot.getByRole('button', { name: 'Tags, showing all' }).click(NETWORK);
+  const picker = page.getByRole('dialog', { name: 'Show only a tag' });
+  await picker.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
+  await expect(slot.getByText(/^\d+ of \d+ blocks$/)).toBeVisible(NETWORK);
+  // The filter is this device's until Show all, which the rest of the run starts from.
+  await slot.getByRole('button', { name: 'Show all' }).click();
+  await expect(slot.getByRole('button', { name: 'Tags, showing all' })).toBeVisible(NETWORK);
+});
+
 test('reports no console errors or content blocked by the security policy', () => {
   expect(problems).toEqual([]);
 });

@@ -11,6 +11,7 @@ import type { Writer } from '../../../core/records';
 import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
 
 const maxEvery = (unit: CadenceUnit) => (unit === 'weeks' ? 26 : 12);
 
@@ -137,7 +138,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
   return (
     <div className="stack8" role="group" aria-label="Change planning cadence">
       <label className="taskrow small">
-        <input type="checkbox" checked={scheduled} onChange={() => setScheduled(!scheduled)} />
+        <Checkbox checked={scheduled} onChange={() => setScheduled(!scheduled)} />
         <span>Remind me to plan on a schedule</span>
       </label>
       {!scheduled && <p className="small quiet">{cur ? `No stretches or reminders after ${formatDate(cur.end)}.` : 'No stretches or reminders.'}</p>}
@@ -149,7 +150,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
               <legend className="small">When should it start?</legend>
               <label className="taskrow small">
                 <input type="radio" name={name} checked={!now} onChange={() => setWhen('end')} />
-                <span>When this plan ends, {formatDate(cur.end)}</span>
+                <span>{`When this plan ends, ${formatDate(cur.end)}`}</span>
               </label>
               <label className="taskrow small">
                 <input type="radio" name={name} checked={now} onChange={() => setWhen('now')} />
@@ -157,9 +158,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
               </label>
             </fieldset>
           )}
-          <p className="small">
-            {now ? 'New stretch' : 'Next stretch'}: {formatDate(first.start)} to {formatDate(first.end)}
-          </p>
+          <p className="small">{`${now ? 'New stretch' : 'Next stretch'}: ${formatDate(first.start)} to ${formatDate(first.end)}`}</p>
         </>
       )}
       <div className="row">

@@ -12,7 +12,7 @@ import { leaveCopy, leaveScreen, showScreen } from './motion';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
-import { useKeyboardInset } from './keyboard';
+import { typing, useKeyboardInset } from './keyboard';
 import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
@@ -207,10 +207,6 @@ function openCapture(nav: ReturnType<typeof useNav>, event: Input) {
 const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 export const SEARCH_KEY = () => (onMac() ? '⌘K' : 'Ctrl+K');
 
-/** Whether keys go to a field someone is typing in, where ⌘K makes a link. */
-const typing = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)));
-
 const NEW_APP_TITLE = 'Install the new Mac app';
 const NEW_APP_LINE = 'One last install by hand. After this, Multiscale updates itself.';
 const READY_TITLE = 'Update ready';
@@ -380,9 +376,15 @@ function PhoneNav() {
           );
         })}
       </nav>
-      <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
-        <Icon name="plus" />
+      {/* Search, at the end of the tab bar as iOS puts it, opens a page of its own, where + has no place. */}
+      <button className="tabsearch" type="button" aria-label="Search" aria-current={nav.tab === 'search' ? 'page' : undefined} onClick={() => nav.selectTab('search')}>
+        <Icon name="search" />
       </button>
+      {nav.tab !== 'search' && (
+        <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
+          <Icon name="plus" />
+        </button>
+      )}
     </>
   );
 }
@@ -390,13 +392,12 @@ function PhoneNav() {
 function Frame() {
   const { layout, platform } = useApp();
   const nav = useNav();
-  useReminders();
   useShareImport();
   useKeyboardInset();
   useUpdatedToast();
-  useSetTimes();
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(
@@ -455,6 +456,7 @@ function Frame() {
       </main>
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
+      <OutOfSight />
       {(platform.widgets || platform.onAppLink) && (
         <Suspense fallback={null}>
           <WidgetSync />
@@ -467,6 +469,16 @@ function Frame() {
       )}
     </>
   );
+}
+
+/**
+ * What reads and runs with nothing to show. Its own component, so what it reads, as the reminders do after every change,
+ * never draws the screens again.
+ */
+function OutOfSight() {
+  useReminders();
+  useSetTimes();
+  return null;
 }
 
 /** Its own component, so only it renders when an overlay opens or closes. */

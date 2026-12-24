@@ -1,0 +1,1 @@
+Typing in Search no longer moves the page: the field and the tab bar rise above the keyboard.

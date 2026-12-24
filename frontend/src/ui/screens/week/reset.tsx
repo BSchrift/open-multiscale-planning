@@ -103,14 +103,14 @@ export function ResetWeek(props: {
       )}
       {asking && (
         <Sheet label={`${label}?`} describedBy={describedBy} onClose={() => setAsking(false)}>
-          <h2>{label}?</h2>
+          <h2>{`${label}?`}</h2>
           <div id={describedBy} className="stack8">
             {goes.length > 0 && (
               <>
                 <p>This takes out:</p>
                 <ul className="stack8 resetlist">
                   {goes.map((line) => (
-                    <li key={line}>{line}.</li>
+                    <li key={line}>{`${line}.`}</li>
                   ))}
                 </ul>
               </>
@@ -120,12 +120,12 @@ export function ResetWeek(props: {
                 <p>It keeps:</p>
                 <ul className="stack8 resetlist">
                   {stays.map((line) => (
-                    <li key={line}>{line}.</li>
+                    <li key={line}>{`${line}.`}</li>
                   ))}
                 </ul>
               </>
             )}
-            <p>{cap(name)} then shows as not planned, so you can plan it again. You can undo this.</p>
+            <p>{`${cap(name)} then shows as not planned, so you can plan it again. You can undo this.`}</p>
           </div>
           <div className="row">
             <Button {...btn} variant="destructive" filled type="button" onClick={confirm}>

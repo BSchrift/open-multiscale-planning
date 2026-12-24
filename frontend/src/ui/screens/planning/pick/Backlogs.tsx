@@ -1,6 +1,6 @@
-// Goal backlogs in Pick tasks: one band after the projects, a group per goal, every group closed at first, at both
-// sizes. Rows work as a project's do: the time to add, Mark done, and Add or Remove. Nothing here is suggested, since
-// nothing in a backlog is due.
+// Goal backlogs in Pick tasks: one band after the projects, a group per goal, every group open until its name closes it,
+// at both sizes, as all of it can be picked now. Rows work as a project's do: the time to add, Mark done, and Add or
+// Remove. Nothing here is suggested, since nothing in a backlog is due.
 
 import { Rows } from './Cards';
 import type { ListProps } from './Cards';
@@ -18,10 +18,10 @@ export function BacklogsSection(props: ListProps) {
         <span className="ppr small">For a goal, not part of a project</span>
       </h3>
       {view.backlogs.map((b) => {
-        const open = out.backlogOpen(b.goalId);
+        const open = !out.closed(b.goalId);
         return (
           <div key={b.goalId} className="pgroup">
-            <button className="blfold" type="button" aria-expanded={open} onClick={() => out.toggleBacklog(b.goalId)}>
+            <button className="blfold" type="button" aria-expanded={open} onClick={() => out.toggleClosed(b.goalId)}>
               <span className="caret" aria-hidden="true">
                 <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
               </span>

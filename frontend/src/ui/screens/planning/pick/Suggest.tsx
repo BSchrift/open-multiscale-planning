@@ -17,6 +17,7 @@ import { Sheet } from '../../../components/Sheet';
 import { WeekGrid } from '../../../components/weekgrid';
 import type { GridBlock } from '../../../components/weekgrid';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { Chip } from '../../../components/ds/Controls';
 import { Fold } from '../../../components/ds/Fold';
 import { Icon } from '../../../components/ds/Icon';
@@ -71,8 +72,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
               const others = first && times === id ? otherOffers(first, work(i), { ...model.slot, placed: placedBut(id) }) : [];
               return (
                 <li key={id} className="sgrow">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={r.title}
                     checked={!off.includes(id)}
                     onChange={(event) => setOff((now) => (event.target.checked ? now.filter((x) => x !== id) : [...now, id]))}
@@ -149,7 +149,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
         <div className="sgtitle">
           <h2>Add suggested</h2>
           <p className="small quiet">
-            {ticked.length} of {rows.length} · {formatMinutes(sum)}
+            {`${ticked.length} of ${rows.length} · ${formatMinutes(sum)}`}
           </p>
         </div>
         <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
@@ -160,11 +160,10 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
       </div>
       <div className="sgfoot">
         <p className="small">
-          +{formatMinutes(sum)}
+          {`+${formatMinutes(sum)}${need.n > 0 ? ' · ' : ''}`}
           {need.n > 0 && (
             <>
-              {' · '}
-              <strong>{need.n} need you</strong>{' '}
+              <strong>{`${need.n} need you`}</strong>{' '}
               <button className="link small" type="button" aria-haspopup="dialog" aria-label={`Show the ${need.n} that need you`} onClick={() => setNeeds(true)}>
                 Show
               </button>

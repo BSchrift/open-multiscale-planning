@@ -56,7 +56,7 @@ export function DragDay(props: {
   onDone(): void;
   /** A save that resolves to nothing has been called off or has failed, and the block goes back to where it was. */
   onChange(b: PlacedBlock, slot: Slot): unknown;
-  /** A block let go over To schedule, which takes it off the calendar. */
+  /** A block let go over Unscheduled, which takes it off the calendar. */
   onUnschedule?(b: PlacedBlock): void;
   onOpen(id: string): void;
   /** An hour's height: Week's pinch zoom, or the usual. */
@@ -161,7 +161,8 @@ export function DragDay(props: {
     const step = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        on.enter();
+        // Held down since it chose Choose a time, it mustn't place the block too.
+        if (!e.repeat) on.enter();
         return;
       }
       const delta = ({ ArrowUp: -GRID, ArrowDown: GRID } as Record<string, number>)[e.key];

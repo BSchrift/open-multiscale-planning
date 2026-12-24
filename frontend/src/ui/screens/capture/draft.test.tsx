@@ -17,7 +17,7 @@ async function seed(w: Writer) {
   await planned(w);
   await w.create('project', { title: 'Report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
   const task = (id: string, title: string, extra: Record<string, unknown>) => w.create('task', { kind: 'project', project_id: 'p', title, ...extra }, id);
-  // To schedule: two picks, one longer than the free time, a one off dated Wednesday, Thursday's stretch, and a count
+  // Unscheduled: two picks, one longer than the free time, a one off dated Wednesday, Thursday's stretch, and a count
   // practice whose session today is already placed.
   await task('t1', 'Write the report', { estimate_min: 60 });
   await setWeekPick(w, DAY, 't1', 60);
@@ -57,9 +57,9 @@ const groups = () => screen.queryAllByRole('group').map((g) => g.getAttribute('a
 const live = async (t: Harness) => (await listRecords(t.db, 'time_block')).filter((b) => !b.deleted_at);
 
 describe('Capture on a calendar’s draft, with the tasks you have', () => {
-  it('lists this week’s To schedule: ones that fit first, soonest due first, then longer ones, then its practices in that order', async () => {
+  it('lists this week’s Unscheduled: ones that fit first, soonest due first, then longer ones, then its practices in that order', async () => {
     await open();
-    expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Practices']);
+    expect(groups()).toEqual(['Unscheduled · 1h 15m free here', 'Practices']);
     // A practice's row doesn't repeat its heading, which a screen reader hears in its name.
     expect(names()).toEqual([
       'New Inbox task',
@@ -81,35 +81,35 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     expect(await getRecord(t.db, 'time_block', `session:piano:${DAY}`)).toMatchObject({ start: at('17:45'), end: at('18:15') });
   });
 
-  it('puts the free time on the first group shown, so it stays when To schedule has nothing that matches', async () => {
+  it('puts the free time on the first group shown, so it stays when Unscheduled has nothing that matches', async () => {
     await open();
     await userEvent.type(field(), 'climb');
-    expect(groups()).toEqual(['Practices · 1h 15m free here']);
+    await waitFor(() => expect(groups()).toEqual(['Practices · 1h 15m free here']));
   });
 
   it('puts practices after every other match, so a task named as a practice comes first', async () => {
     await open();
     await userEvent.type(field(), 'stretch');
-    expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']);
+    await waitFor(() => expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']));
     expect(names()).toEqual(['New Inbox task: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits"]);
   });
 
   it('typing finds other open tasks too, under where they live, by name or project, and leaves out finished ones', async () => {
     await open();
     await userEvent.type(field(), 'renew');
-    expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Inbox']);
+    await waitFor(() => expect(groups()).toEqual(['Unscheduled · 1h 15m free here', 'Inbox']));
     expect(names()).toEqual(['New Inbox task: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox, No estimate, so 30m, Fits']);
     await userEvent.clear(field());
     await userEvent.type(field(), 'report');
-    expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Report']);
+    await waitFor(() => expect(groups()).toEqual(['Unscheduled · 1h 15m free here', 'Report']));
     expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, Project · 1h, all placed, Moves from 7pm']);
     // Not by the Inbox's name: "box" would otherwise list every Inbox item.
     await userEvent.clear(field());
     await userEvent.type(field(), 'box');
-    expect(groups()).toEqual([]);
+    await waitFor(() => expect(groups()).toEqual([]));
   });
 
-  it('picking a task to schedule places a block of its length at the draft’s start, with Undo', async () => {
+  it('picking an unscheduled task places a block of its length at the draft’s start, with Undo', async () => {
     const t = await open();
     await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(await screen.findByText(/^Placed Renew the passport, .*5:45pm$/)).toBeVisible();

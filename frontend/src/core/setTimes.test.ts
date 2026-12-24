@@ -248,7 +248,7 @@ describe('placing once', () => {
     expect((await t.place()).placed).toEqual([]);
   });
 
-  it('Undo takes each one off, so it waits in To schedule and is never placed again', async () => {
+  it('Undo takes each one off, so it waits in Unscheduled and is never placed again', async () => {
     const t = await setup();
     const done = await t.place();
     await t.run((w) => applyPlanChange(w, done));
@@ -332,7 +332,7 @@ describe('a practice made or edited', () => {
       const follow = await followSetTimes(w, before, { ...before, preferred_times: [7 * 60 + 30] }, t.clock);
       return { ...follow, writes: [...follow.writes, ...back.writes] };
     });
-    expect(followMessage(done)).toBe('Moved 4 sessions to 7:30am. 1 waits in To schedule.');
+    expect(followMessage(done)).toBe('Moved 4 sessions to 7:30am. 1 waits in Unscheduled.');
     const starts = Object.fromEntries((await t.sessions()).map((s) => [s[0], s[1]]));
     expect(starts['session:run:2026-11-30']).toBe(at('2026-11-30', '07:30'));
     expect(starts['session:run:2026-12-01']).toBe(at('2026-12-01', '06:00'));
@@ -558,7 +558,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const taken = await change(t, { time: 7 * 60 });
-    expect(taken.said).toBe("Removed Renew passport from Wed 9am. It's in To schedule.");
+    expect(taken.said).toBe("Removed Renew passport from Wed 9am. It's in Unscheduled.");
     await t.run((w) => applyPlanChange(w, taken));
     const cleared = await change(t, { time: null });
     expect(cleared.said).toBe('');

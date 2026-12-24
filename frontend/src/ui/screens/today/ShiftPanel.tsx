@@ -30,11 +30,12 @@ export function useConflict(data: TodayData): [ShiftPlan | null, () => void, Ref
     if (!shift) return;
     const { conflict } = shift;
     setDismissed([...shift.dismissed, conflictKey(conflict)]);
-    // Its button goes with the row, so focus goes to Undo, and from Undo, which goes with its toast, back to the button.
+    // Its button goes with the row, so focus goes to Undo, and from Undo, which goes with its toast, back to the button,
+    // the page staying where it's scrolled to.
     toast.show(`Dismissed the conflict with ${'event' in conflict ? conflict.event.title : conflict.running.title}.`, {
       undo: () => {
         setDismissed(dismissed);
-        requestAnimationFrame(() => button.current?.focus());
+        requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
       },
       focusUndo: true,
     });
@@ -68,7 +69,8 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
         {plan.moves.map((m) => {
           const times = (
             <>
-              <span className="done">{formatRange(m.block.start, m.block.end, zone)}</span> now {formatRange(m.start, m.end, zone)}
+              <span className="done">{formatRange(m.block.start, m.block.end, zone)}</span>
+              {` now ${formatRange(m.start, m.end, zone)}`}
             </>
           );
           return phone ? (
@@ -84,7 +86,7 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
           );
         })}
       </ul>
-      {plan.runs_past !== null && <p className="small">That runs past {formatTimeOfDay(plan.runs_past)}.</p>}
+      {plan.runs_past !== null && <p className="small">{`That runs past ${formatTimeOfDay(plan.runs_past)}.`}</p>}
       <div className="row">
         <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={write.pending} onClick={() => void apply()}>
           Apply

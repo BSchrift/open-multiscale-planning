@@ -945,13 +945,14 @@ export class MultiscaleStack extends Stack {
           }),
         ],
         [
-          // Each active minute sends one app.sync.count, so 60 of them make an hour. A sync loop shows here first.
+          // Each app.sync.count says how many minutes with the app open it covers, so 60 of those make an hour. Lines from
+          // before the API wrote the minutes are left out. A sync loop shows here first.
           appEvents('Syncs per active hour, by platform', LogQueryVisualizationType.LINE,
-            'filter event = "app.sync.count"',
-            'stats sum(`sync.count`) * 60 / count(*) as syncs_per_hour by bin(1h), `app.platform`'),
+            'filter event = "app.sync.count" and ispresent(`sync.minutes`)',
+            'stats sum(`sync.count`) * 60 / sum(`sync.minutes`) as syncs_per_hour by bin(1h), `app.platform`'),
           appEvents('Syncs per active hour, by platform and version', LogQueryVisualizationType.TABLE,
-            'filter event = "app.sync.count"',
-            'stats sum(`sync.count`) * 60 / count(*) as syncs_per_hour, sum(`sync.bytes`) * 60 / count(*) / 1048576 as mb_per_hour, count_distinct(`device.id`) as devices by `app.platform`, `service.version`',
+            'filter event = "app.sync.count" and ispresent(`sync.minutes`)',
+            'stats sum(`sync.count`) * 60 / sum(`sync.minutes`) as syncs_per_hour, sum(`sync.bytes`) * 60 / sum(`sync.minutes`) / 1048576 as mb_per_hour, count_distinct(`device.id`) as devices by `app.platform`, `service.version`',
             'sort `service.version` desc'),
         ],
         [

@@ -225,6 +225,60 @@ describe('Search in the app', () => {
   });
 });
 
+describe('Search on phone', () => {
+  it('is a page: its title, the chips and the field, nothing lit until a key is used, and the keyboard’s Search key opens the first row', async () => {
+    await renderScreen('search', { seed, layout: 'phone' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Search' })).toBeInTheDocument();
+    await waitFor(() => expect(field()).toHaveFocus());
+    expect(field()).toHaveAttribute('enterkeyhint', 'search');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.type(field(), 'neighbours');
+    await waitFor(() => expect(options()).toEqual([expect.stringMatching(/^Neighbours, note/)]));
+    expect(within(list()).queryByRole('option', { selected: true })).toBeNull();
+    expect(field()).not.toHaveAttribute('aria-activedescendant');
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Note: Neighbours' })).toBeInTheDocument();
+  });
+
+  it('lights a row once a key is used', async () => {
+    await renderScreen('search', { seed, layout: 'phone' });
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Search' }), 'fence');
+    await waitFor(() => expect(options().length).toBeGreaterThan(1));
+    await userEvent.keyboard('{ArrowDown}');
+    expect(lit()).toHaveAccessibleName('Fence paint, Inbox task, tags: errands');
+  });
+
+  it('opens from the circle at the end of the tab bar, after More, which shows as selected; + goes, and another tab leaves', async () => {
+    await renderApp({ seed, layout: 'phone' });
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    const circle = screen.getByRole('button', { name: 'Search' });
+    // After More in reading order, and outside the tab bar's own buttons.
+    const order = [...document.querySelectorAll('button')];
+    expect(order.indexOf(circle as HTMLButtonElement)).toBe(order.indexOf(within(nav).getByRole('button', { name: 'More' }) as HTMLButtonElement) + 1);
+    expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
+    await userEvent.click(circle);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
+    expect(circle).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).queryByRole('button', { current: 'page' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Capture a task' })).toBeNull();
+    await userEvent.click(within(nav).getByRole('button', { name: 'Today' }));
+    expect(circle).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
+  });
+
+  it('lets the list go when the app goes to the background', async () => {
+    const t = await renderScreen('search', { seed, layout: 'phone' });
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Search' }), 'fence');
+    await waitFor(() => expect(options().length).toBeGreaterThan(1));
+    const { searchList } = await import('../../../core/search');
+    expect(searchList(t.db).find('fence')).not.toEqual([]);
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(searchList(t.db).find('fence')).toEqual([]);
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+});
+
 describe('a row’s line in context', () => {
   it('starts at the line the match is on, or a few words before it in a long line', () => {
     expect(excerpt('First line\nCedar posts, 6 ft', readQuery('cedar'))).toBe('Cedar posts, 6 ft');

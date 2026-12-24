@@ -4,16 +4,18 @@
 // this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add. It
 // starts with no day unless it has one: Add day shows the week as a one-row calendar to give it a day from, for that
 // day's list, and once it has a day Add time gives it a time range on it. Each has its Clear, and both wait for Save
-// too. A repeat has neither here.
+// too. A repeat has neither here. Until one is changed here it says what the task has, so a change made elsewhere while
+// it's open, or an Undo still being read back as it opens, shows and is never put back by Save.
 
-import { useId, useRef, useState } from 'react';
-import { addDays, formatMinutes, formatWeekday, today } from '../../../../core/dates';
+import { useId, useState } from 'react';
+import { addDays, formatMinutes, today } from '../../../../core/dates';
 import { betweenOf, validateBetween } from '../../../../core/dayList';
 import type { Between } from '../../../../core/dayList';
 import { minutesLeft } from '../../../../core/plan';
 import { isRepeating } from '../../../../core/schedule';
 import type { LocalDate, Minutes } from '../../../../core/types';
 import { useApp } from '../../../app/store';
+import { WeekCalendar } from '../../../components/day/WeekCalendar';
 import { useLeave } from '../../../components/editors';
 import { EstimateSlider } from '../../../components/EstimateSlider';
 import { Popover } from '../../../components/Popover';
@@ -28,53 +30,6 @@ const dayOf = (row: PickTask): LocalDate | '' => (row.c.task.schedule?.type === 
 /** A time range's ends as <input type="time"> values, '' for an open end, and back. */
 const hhmm = (t: number | null) => (t === null ? '' : `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
 const minutesOf = (text: string) => (text ? Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5)) : null);
-
-/** 'Monday, November 16': each day of the calendar named in full, since it shows only the day's letter and date. */
-const dayName = (d: LocalDate) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
-const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
-
-/** The week as a one-row calendar, Monday to Sunday, each day's letter over its date, today ringed and the chosen day
- * filled. A radio group: the arrows move round the days, choosing each, and the chosen day tapped again is no day. */
-function WeekCalendar(props: { days: readonly LocalDate[]; today: LocalDate; value: LocalDate | ''; labelledBy: string; autoFocus: boolean; onChange(day: LocalDate | ''): void }) {
-  const { days, value } = props;
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  // One stop in the Tab order: the chosen day, else today, else the first.
-  const stop = Math.max(0, days.indexOf(value || props.today));
-  return (
-    // At the larger text sizes, where seven would run into each other, they wrap four and three.
-    <div className="pickcalbox">
-      <div className="pickcal" role="radiogroup" aria-labelledby={props.labelledBy}>
-        {days.map((d, i) => (
-          <button
-            key={d}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={d === value}
-            aria-current={d === props.today ? 'date' : undefined}
-            aria-label={dayName(d)}
-            tabIndex={i === stop ? 0 : -1}
-            autoFocus={props.autoFocus && i === stop}
-            onClick={() => props.onChange(d === value ? '' : d)}
-            onKeyDown={(e) => {
-              const step = ARROWS[e.key];
-              if (!step) return;
-              e.preventDefault();
-              const next = (i + step + days.length) % days.length;
-              props.onChange(days[next]!);
-              refs.current[next]?.focus();
-            }}
-          >
-            <span className="pickcalwd">{formatWeekday(d)[0]}</span>
-            <span className="pickcalnum">{Number(d.slice(8))}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** What Save changes about its day: a key is there only when it changed. A time range goes only on a day. */
 export interface DayChange {
@@ -98,13 +53,16 @@ export function TimePopover(props: {
   onClose(): void;
 }) {
   const { row } = props;
+  // Each is undefined until it's changed here, and the task's own until then.
   const had = dayOf(row);
-  const [day, setDay] = useState<LocalDate | ''>(had);
+  const [ownDay, setDay] = useState<LocalDate | ''>();
+  const day = ownDay ?? had;
   // Add day shows the calendar before one is chosen, and it stays when the chosen day is tapped again.
   const [dayOpen, setDayOpen] = useState(false);
   const hadBetween = betweenOf(row.c.task);
-  // null until Add time, then each end as typed.
-  const [range, setRange] = useState<{ from: string; to: string } | null>(hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) });
+  // null for no time, until Add time, then each end as typed.
+  const [ownRange, setRange] = useState<{ from: string; to: string } | null>();
+  const range = ownRange !== undefined ? ownRange : hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) };
   // Which Clear was pressed last, so focus lands on the Add it brings back.
   const [cleared, setCleared] = useState<'day' | 'time' | null>(null);
   const [error, setError] = useState('');
@@ -112,12 +70,14 @@ export function TimePopover(props: {
   // A day outside the week stays a choice, before Monday, so opening this never changes it.
   if (had && !days.includes(had)) days.unshift(had);
   const now = minutesLeft(row.c.task);
-  const [estimate, setEstimate] = useState(now);
+  const [ownEstimate, setEstimate] = useState<Minutes>();
+  const estimate = ownEstimate ?? now;
   // What's already on this week's calendar comes off whatever the estimate becomes.
   const left = Math.max(0, estimate - row.c.ahead);
   const full = !left && row.c.ahead > 0;
   // Added here, or all of it already, it follows the estimate until its own slider moves.
-  const [week, setWeek] = useState<Minutes | null>(row.c.picked && row.c.week < row.c.left ? row.c.week : null);
+  const [ownWeek, setWeek] = useState<Minutes>();
+  const week = ownWeek ?? (row.c.picked && row.c.week < row.c.left ? row.c.week : null);
   // All on the calendar, the week isn't asked, so Save leaves its share as it was.
   const shown = full ? (row.c.picked ? row.c.week : 0) : week === null ? left : Math.min(week, left);
   const stops = weekStops(left);
@@ -149,7 +109,7 @@ export function TimePopover(props: {
     <Popover label={row.title} onClose={leave}>
       <h2>{row.title}</h2>
       {full ? (
-        <p className="small">{estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.</p>
+        <p className="small">{`${estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.`}</p>
       ) : (
         <>
           <div className="estslider">
@@ -175,7 +135,7 @@ export function TimePopover(props: {
           </div>
           {row.c.ahead > 0 && (
             <p id={`${id}-ahead`} className="small quiet">
-              {ahead} already on your calendar
+              {`${ahead} already on your calendar`}
             </p>
           )}
         </>

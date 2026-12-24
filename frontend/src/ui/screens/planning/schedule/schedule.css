@@ -7,9 +7,9 @@
 [data-layout='phone'] .schlines { white-space: pre-line; }
 [data-layout='phone'] .flowpane.big .schsum { flex-wrap: wrap; }
 /* At the largest text Undo goes under what the step says, as in the app's toast, rather than off the screen's edge. */
-[data-layout='phone'] .pktoast { flex-wrap: wrap; }
-[data-layout='phone'] .pktoast > span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
-[data-layout='phone'] .pktoast > button { margin-left: auto; }
+[data-layout='phone'] :is(.pktoast, .pktoastgone) { flex-wrap: wrap; }
+[data-layout='phone'] :is(.pktoast, .pktoastgone) > span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+[data-layout='phone'] :is(.pktoast, .pktoastgone) > button { margin-left: auto; }
 [data-layout] .schday { margin-top: var(--space-1); }
 [data-layout='phone'] .schlen { flex-wrap: nowrap; }
 /* A placed task's three choices sit two to a row, so none is squeezed onto three lines. */

@@ -152,8 +152,8 @@ export function useHoldToCreate(opts: {
     const timer = setTimeout(() => setRing(null), RING_MS);
     return () => clearTimeout(timer);
   }, [ring]);
-  // On phone, Capture's sheet rises from the bottom, so the draft goes up the page, above it, and below the week's top,
-  // which stays stuck over Week's day and the Schedule step's.
+  // On phone, Capture's sheet rises from the bottom, so the draft goes up the page, above it, and below the week's top
+  // while that's in view.
   const open = !!draft?.open;
   useEffect(() => {
     const el = draftRef.current;

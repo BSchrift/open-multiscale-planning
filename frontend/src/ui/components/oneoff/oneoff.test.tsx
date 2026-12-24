@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { fixedClock } from '../../../core/clock';
-import { getRecord, transact } from '../../../core/records';
+import { transact } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { firstDue, scheduleLabel } from '../../../core/schedule';
 import type { Task } from '../../../core/types';
@@ -13,7 +13,7 @@ import { AppProvider } from '../../app/store';
 import { typeTime } from '../../app/testing';
 import { EST_STEPS } from '../EstimateSlider';
 import { ToastProvider } from '../Toast';
-import { draftSchedule, emptyDraft, oneOffFields, OneOffDateForm, OneOffDates, OneOffForm } from '.';
+import { draftSchedule, emptyDraft, oneOffFields, OneOffDateForm, OneOffForm } from '.';
 
 afterEach(cleanup);
 
@@ -240,60 +240,6 @@ describe('OneOffForm', () => {
   });
 });
 
-describe('OneOffDates', () => {
-  const task = (schedule: Task['schedule'], extra: Partial<Task> = {}): Task => ({ id: 't', kind: 'one_off', title: 'Tidy the shed', schedule, ...extra });
-  const saved = (t: Task) => (w: Writer) => w.create('task', { kind: t.kind, title: t.title, schedule: t.schedule }, t.id);
-
-  it('is offered only on one off tasks that do not repeat and are still to do', async () => {
-    await inApp(<OneOffDates task={task({ type: 'recurring', every: 1, unit: 'week', anchor: TODAY })} />);
-    expect(screen.queryByRole('button')).toBeNull();
-    cleanup();
-    await inApp(<OneOffDates task={task({ type: 'once' }, { done_at: '2026-11-02T10:00:00Z' })} />);
-    expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  it('adds a date in place, refuses a missing or backwards one, and returns focus on close', async () => {
-    const t = task({ type: 'once' });
-    const { db } = await inApp(<OneOffDates task={t} />, 'desktop', saved(t));
-    const toggle = screen.getByRole('button', { name: 'Add date for Tidy the shed' });
-    await userEvent.click(toggle);
-    expect(screen.getByLabelText('Date')).toHaveFocus();
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Pick a date.');
-
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-10' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
-
-    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-25' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    await waitFor(() => expect(screen.queryByLabelText('Date')).toBeNull());
-    expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: '2026-11-20', to: '2026-11-25' });
-    expect(toggle).toHaveFocus();
-    expect(screen.getByText('Tidy the shed, Nov 20 to Nov 25.')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once' }));
-  });
-
-  it('changes or clears a date, and Escape closes it', async () => {
-    const t = task({ type: 'once', from: '2026-11-03', to: '2026-11-06' });
-    const { db } = await inApp(<OneOffDates task={t} />, 'desktop', saved(t));
-    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
-    expect(screen.getByLabelText('End date')).toHaveValue('2026-11-06');
-    await userEvent.keyboard('{Escape}');
-    expect(screen.queryByLabelText('Date')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
-    await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: null, to: null }));
-    expect(screen.getByText('Tidy the shed, no date.')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: '2026-11-03', to: '2026-11-06' }));
-  });
-});
-
 describe('OneOffDateForm', () => {
   const t: Task = { id: 't', kind: 'one_off', title: 'Tidy the shed', schedule: { type: 'once', from: '2026-11-03' } };
 
@@ -323,16 +269,19 @@ describe('OneOffDateForm', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('stays open with the date typed when the save fails', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { platform } = await inApp(<OneOffDates task={{ ...t, schedule: { type: 'once' } }} />);
-    vi.spyOn(platform.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
-    await userEvent.click(screen.getByRole('button', { name: 'Add date for Tidy the shed' }));
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
+  it('refuses a missing or backwards date, and clears one', async () => {
+    const commit = vi.fn().mockResolvedValue(true);
+    await inApp(<OneOffDateForm task={t} commit={commit} onClose={() => undefined} />);
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20');
-    error.mockRestore();
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a date.');
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-10' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
+    expect(commit).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
+    expect(commit).toHaveBeenCalledWith(null, null);
   });
-
 });

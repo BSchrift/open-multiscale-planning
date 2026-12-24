@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { MAX_NOTES } from '../../../core/notes';
-import { getRecord, listRecords } from '../../../core/records';
+import { getRecord, listRecords, outcomeId } from '../../../core/records';
 import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
 import type { Fields } from '../../../core/types';
@@ -316,6 +316,14 @@ describe('the task popup', () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Moved Water the plants to Report, Project end. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
     expect(await record(repeating.t, 'o2')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
+    cleanup();
+
+    // The Inbox holds no repeat either.
+    await open('o2');
+    popup = await screen.findByRole('dialog', { name: 'Water the plants' });
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText("Moved Water the plants to Inbox. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
   });
 
   it('keeps the date an Inbox item has as it becomes a one off', async () => {
@@ -401,7 +409,7 @@ describe('the same popup wherever a task opens', () => {
     cleanup();
 
     await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit task Draft the summary/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary/ }));
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
@@ -461,19 +469,34 @@ describe("the popup's links", () => {
 describe("the popup's actions", () => {
   const actions = async (title: string) => within(await screen.findByRole('dialog', { name: title })).getByRole('region', { name: 'Actions' });
 
-  it('Mark done finishes the task and takes its actions away, with Undo', async () => {
+  it('Mark done finishes the task and turns its actions into Unmark done, with Undo', async () => {
     const { t, close } = await open('t1');
     await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Mark done' }));
     expect(await screen.findByText('Draft the summary done')).toBeVisible();
     await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeTruthy());
     // It saves at once and stays open, as a block's Mark done does, with focus back on its name.
     const popup = screen.getByRole('dialog', { name: 'Draft the summary' });
-    await waitFor(() => expect(within(popup).queryByRole('region', { name: 'Actions' })).toBeNull());
-    await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
+    await waitFor(async () => expect(buttonsIn(await actions('Draft the summary'))).toEqual(['Unmark done']));
+    await waitFor(async () => expect(await actions('Draft the summary')).toHaveFocus());
     expect(close).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeNull());
-    expect(await within(popup).findByRole('region', { name: 'Actions' })).toBeVisible();
+    await waitFor(() => expect(within(within(popup).getByRole('region', { name: 'Actions' })).getByRole('button', { name: 'Mark done' })).toBeVisible());
+  });
+
+  it('Unmark done opens the task again, with the time marking it freed, and has its own Undo', async () => {
+    const { t, close } = await open('t1');
+    const ahead = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't1' && !b.cancelled).map((b) => b.id).sort();
+    const before = await ahead();
+    await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Mark done' }));
+    await userEvent.click(await within(await actions('Draft the summary')).findByRole('button', { name: 'Unmark done' }));
+    expect(await screen.findByText('Unmarked Draft the summary')).toBeVisible();
+    expect((await record(t, 't1'))?.done_at).toBeNull();
+    expect(await ahead()).toEqual(before);
+    await waitFor(async () => expect(within(await actions('Draft the summary')).getByRole('button', { name: 'Mark done' })).toBeVisible());
+    expect(close).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeTruthy());
   });
 
   it("an Inbox item's actions start with Process, which opens Process on it in the popup's place", async () => {
@@ -499,6 +522,44 @@ describe("the popup's actions", () => {
     expect(within(await actions('Water the plants')).getByRole('button', { name: 'Mark done' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await listRecords(t.db, 'task_completion')).filter((c) => !c.deleted_at)).toHaveLength(0));
+  });
+
+  it("Drop gives up work that didn't get done, and for a repeat its missed time only, each with Undo; nothing else has it", async () => {
+    const missed = async (w: Writer) => {
+      await report(w);
+      for (const id of ['t1', 'o2']) {
+        await w.create('time_block', { task_id: id, start: '2026-11-01T15:00:00Z', end: '2026-11-01T16:00:00Z', tz: 'UTC' }, `b-${id}`);
+        await w.create('block_outcome', { result: 'not', answered_at: '2026-11-01T17:00:00Z' }, outcomeId(`b-${id}`));
+      }
+    };
+    const first = await open('t1', { seed: missed });
+    await userEvent.click(await within(await actions('Draft the summary')).findByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Draft the summary.')).toBeVisible();
+    await waitFor(async () => expect((await record(first.t, 't1'))?.cancelled_at).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await record(first.t, 't1'))?.cancelled_at).toBeNull());
+    cleanup();
+
+    const { t } = await open('o2', { seed: missed });
+    await userEvent.click(await within(await actions('Water the plants')).findByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Water the plants on Sun Nov 1.')).toBeVisible();
+    expect((await record(t, 'o2'))?.cancelled_at).toBeFalsy();
+    await waitFor(async () => expect(within(await actions('Water the plants')).queryByRole('button', { name: 'Drop' })).toBeNull());
+    cleanup();
+
+    await open('o1', { seed: missed });
+    expect(within(await actions('Return the drill')).queryByRole('button', { name: 'Drop' })).toBeNull();
+    cleanup();
+
+    // A day from last week that's gone by is left over too.
+    const last = async (w: Writer) => {
+      await report(w);
+      await w.set('task', 'o1', { schedule: { type: 'once', from: '2026-10-28' }, next_due: '2026-10-28' });
+    };
+    const left = await open('o1', { seed: last });
+    await userEvent.click(within(await actions('Return the drill')).getByRole('button', { name: 'Drop' }));
+    expect(await screen.findByText('Dropped Return the drill.')).toBeVisible();
+    await waitFor(async () => expect((await record(left.t, 'o1'))?.cancelled_at).toBeTruthy());
   });
 
   it('Start now puts it on the clock from now, with Undo', async () => {
@@ -534,7 +595,7 @@ describe("the popup's actions", () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'drill'))?.ended_at).toBeNull());
   });
 
-  it("Schedule… offers To schedule's times for it this week, placing one with Undo, and Choose a time… opens Week to place it", async () => {
+  it("Schedule… offers Unscheduled's times for it this week, placing one with Undo, and Choose a time… opens Week to place it", async () => {
     const { t, close } = await open('t1');
     await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Schedule…' }));
     const menu = await screen.findByRole('menu', { name: 'Schedule' });

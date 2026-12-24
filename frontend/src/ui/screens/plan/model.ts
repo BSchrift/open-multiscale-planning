@@ -307,14 +307,16 @@ export interface StretchRow {
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /**
- * Every project with milestones in a stretch's plan, a Project end counting as one: those overdue or past their end
- * first, the rest in the order they were added.
+ * Every project still going, and any other with milestones in the stretch's plan, a Project end counting as one: those
+ * overdue or past their end first, then those in the plan, then the rest, each in the order they were added.
  */
 export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext): StretchRow[] {
   const on = today(ctx.clock);
   const inside = (d: LocalDate) => d >= stretch.start && d <= stretch.end;
+  const inPlan = (plan: ProjectPlan) => plan.milestones.some((m) => msInPlan(plan, m, stretch)) || doneInPlan(plan, stretch);
+  const going = ({ project }: ProjectPlan) => project.state === 'active' || project.state === 'paused';
   const rows = data.plans
-    .filter((plan) => plan.milestones.some((m) => msInPlan(plan, m, stretch)) || doneInPlan(plan, stretch))
+    .filter((plan) => inPlan(plan) || going(plan))
     .map((plan): StretchRow => {
       const { project } = plan;
       const st = status(plan, ctx);
@@ -338,7 +340,8 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
     });
   const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
-  return [...rows.filter(needsYou), ...rows.filter((r) => !needsYou(r))];
+  const order = (r: StretchRow) => (needsYou(r) ? 0 : inPlan(r.plan) ? 1 : 2);
+  return rows.toSorted((a, b) => order(a) - order(b));
 }
 
 export interface WeekAim {

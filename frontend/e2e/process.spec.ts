@@ -1,6 +1,6 @@
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
-import type { Page } from '@playwright/test';
-import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
+import type { Locator, Page } from '@playwright/test';
+import { addDetail, deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
 import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
@@ -296,14 +296,14 @@ test('This week is off again on each new card, and the item it adds waits in the
   await expect(toast(page)).toContainText('Added Fix the gate to Paint the fence.');
   await exit(page, phone);
 
-  // Waiting in the week: in To schedule on Week, and on phone in the sheet behind the count on Today's strip.
-  let lane = page.getByRole('region', { name: 'To schedule' });
+  // Waiting in the week: in Unscheduled on Week, and on phone in the sheet behind the count on Today's strip.
+  let lane = page.getByRole('region', { name: 'Unscheduled' });
   if (phone) {
     await nav(page).getByRole('button', { name: 'Today' }).click();
-    lane = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' });
+    lane = await waitingSheet(page);
   } else await nav(page).getByRole('button', { name: 'Week' }).click();
   // With no estimate, an item added to a project counts as an hour.
-  await expect(lane.getByRole('button', { name: /^Call the bank, 1h, Project\b/ })).toBeVisible();
+  await expect(lane.getByRole('button', { name: /^Call the bank, Project, 1 hour\b/ })).toBeVisible();
   await expect(lane.getByRole('button', { name: /^Fix the gate,/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -331,7 +331,7 @@ test('Time shows on the card with no tap, saves the estimate as it moves, even f
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(slider).toHaveAttribute('aria-valuetext', '2h');
   await slider.focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('PageUp');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(title(page, 'Buy stamps')).toBeVisible();
@@ -496,20 +496,20 @@ test('desktop: Enter adds the item from Time and the place field, and in the tit
   await fromPlaceList(page, false, 'One offs');
   const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('PageUp');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
   await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
 
-  // In the title field, Enter only keeps the new name, with focus back on the title; Enter in the place field adds it.
+  // In the title field, Enter only keeps the new name, with focus going to the place field, where a second Enter adds it.
   await fromPlaceList(page, false, 'One offs');
   await title(page, 'Buy stamps').getByRole('button').click();
   const field = card(page).getByRole('textbox', { name: 'Title' });
   await field.fill('Buy stamps for the cards');
   await page.keyboard.press('Enter');
   await expect(field).toHaveCount(0);
-  await expect(title(page, 'Buy stamps for the cards').getByRole('button')).toBeFocused();
-  await card(page).getByRole('combobox', { name: 'Where it goes' }).focus();
+  await expect(title(page, 'Buy stamps for the cards')).toBeVisible();
+  await expect(card(page).getByRole('combobox', { name: 'Where it goes' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });
@@ -518,6 +518,48 @@ test('desktop: Enter adds the item from Time and the place field, and in the tit
   await nav(page).getByRole('button', { name: 'One offs' }).click();
   await expect(oneOffRow(page, 'Fix the gate')).toContainText('2h 30m');
   await expect(oneOffRow(page, 'Buy stamps for the cards')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('desktop: a second Enter adds the item once Enter has saved its title, date or description, and Enter held down stops at the save', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
+  const errors = await open(page, false);
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  const place = card(page).getByRole('combobox', { name: 'Where it goes' });
+  await fromPlaceList(page, false, 'One offs');
+  await title(page, 'Call the bank').getByRole('button').click();
+  await card(page).getByRole('textbox', { name: 'Title' }).fill('Call the bank about the loan');
+  // Held down, it saves the name and no more: each keydown after the first is a repeat, until it's let go.
+  await page.keyboard.down('Enter');
+  await expect(place).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(title(page, 'Call the bank about the loan')).toBeVisible();
+  await expect(place).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(toast(page)).toContainText('Added Call the bank about the loan to One offs.');
+
+  await expect(title(page, 'Fix the gate')).toBeVisible();
+  await fromPlaceList(page, false, 'One offs');
+  await addDetail(page, 'Description');
+  await card(page).getByRole('textbox', { name: 'Description' }).fill('Hinges');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(card(page).locator('.pxdesc')).toContainText('Hinges');
+  await expect(place).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
+
+  await expect(title(page, 'Buy stamps')).toBeVisible();
+  await fromPlaceList(page, false, 'One offs');
+  await addDetail(page, 'Date');
+  await card(page).getByLabel('Date', { exact: true }).fill('2026-11-13');
+  await page.keyboard.press('Enter');
+  await expect(card(page).getByRole('button', { name: 'Update date, Nov 13' })).toBeVisible();
+  await expect(place).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });
+  await expect(toast(page)).toContainText('Added Buy stamps to One offs, for Nov 13.');
   expect(errors).toEqual([]);
 });
 
@@ -710,6 +752,20 @@ test('a shared description that was cut to fit says so under it', async ({ page 
   expect((await said.boundingBox())!.y).toBeGreaterThanOrEqual(lines.y + lines.height);
   const all = card(page).getByRole('button', { name: 'Show all of the description' });
   if (phone) await expectTapTarget(all);
+  // Its words start where the description's do, and the pencil sits in the middle of its button.
+  const ink = (target: Locator) =>
+    target.evaluate((el) => {
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      return words.getBoundingClientRect().left;
+    });
+  expect(Math.abs((await ink(all)) - (await ink(card(page).locator('.pxdesc .pxclamp'))))).toBeLessThan(2);
+  const pen = card(page).getByRole('button', { name: 'Edit description' });
+  const middle = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  if (!phone) expect(Math.abs((await middle(pen)) - (await middle(pen.locator('svg'))))).toBeLessThanOrEqual(1);
   await all.click();
   await expect(card(page).locator('.pxdesc .pxclamp')).toHaveCount(0);
   // The same button, now Show less, which keeps focus on desktop (a phone's tap doesn't focus a button).

@@ -51,7 +51,7 @@ describe('editors after a failed save', () => {
 
   it('Edit milestone stays open when Save fails', async () => {
     const t = await project();
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Buy the paint/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Milestone: Buy the paint/ }));
     const editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     await userEvent.clear(within(editor).getByLabelText('Name'));
     await userEvent.type(within(editor).getByLabelText('Name'), 'Buy white paint');
@@ -65,7 +65,7 @@ describe('editors after a failed save', () => {
 
   it('Edit milestone stays open when Mark done fails', async () => {
     const t = await project();
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Prime the wood/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Milestone: Prime the wood/ }));
     const editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     failNextSave(t);
     await userEvent.click(within(editor).getByRole('button', { name: 'Mark done' }));
@@ -200,7 +200,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
 describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) => {
   const open = async () => {
     const t = await renderScreen('goals', { layout, seed: paint, params: { project: 'p1' } });
-    const opener = await screen.findByRole('button', { name: /^Edit milestone Buy the paint/ });
+    const opener = await screen.findByRole('button', { name: /^Milestone: Buy the paint/ });
     await userEvent.click(opener);
     return { t, opener, editor: () => screen.getByRole('dialog', { name: 'Edit milestone' }) };
   };
@@ -246,8 +246,10 @@ describe("What about the other 30m? in the undo history", () => {
 
   it('undoes Split it from the history, giving the block its length back', async () => {
     const t = await renderInApp(<SplitAsk ask={ask} onDone={() => undefined} />, { seed });
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect((await screen.findByText('Split it keeps 30m unscheduled. Change the estimate takes it off the task.')).childNodes).toHaveLength(1);
     await userEvent.click(await screen.findByRole('button', { name: 'Split it' }));
-    expect(await screen.findByText('Split Paint the fence: 30m stays to schedule.')).toBeVisible();
+    expect(await screen.findByText('Split Paint the fence: 30m stays unscheduled.')).toBeVisible();
     expect(t.history.next().undo).toBe('Split');
     expect((await t.history.undo()).kind).toBe('done');
     expect(instantMs((await getRecord(t.db, 'time_block', 'b1'))!.end)).toBe(Date.parse('2026-11-03T00:00:00Z'));

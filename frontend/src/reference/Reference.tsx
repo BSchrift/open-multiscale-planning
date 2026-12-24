@@ -6,12 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { BlockTags } from '../ui/components/blocks/BlockTags';
+import { AnswerBadge, blockClass, BlockMarks, Button, Card, Checkbox, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { CheckCircle, SelectRow, TaskRow } from '../ui/components/TaskRow';
 import { TimeFields } from '../ui/components/TimeFields';
 import type { TimeChoice } from '../ui/components/TimeFields';
 
@@ -161,16 +163,29 @@ function DayAndTime() {
   );
 }
 
-function Block(props: { kind: BlockLook; state: BlockState; short?: boolean }) {
-  const { kind, state, short } = props;
+function Block(props: { kind: BlockLook; state: BlockState; short?: boolean; veiled?: boolean; tags?: string[] }) {
+  const { kind, state, short, tags = [] } = props;
   const result = RESULT[state as keyof typeof RESULT] ?? null;
-  return (
-    <div className={blockClass(kind, state, { short })}>
+  const marks = (
+    <>
       <BlockMarks state={state} short={short} look={kind} />
       {!short && <OutcomeTag result={result} />}
       <span className="blktitle">
         {kind} {state}
+        {props.veiled ? ' veiled' : ''}
       </span>
+    </>
+  );
+  return (
+    <div className={`${blockClass(kind, state, { short })}${props.veiled ? ' veiled' : ''}${tags.length ? ' tagged' : ''}`}>
+      {tags.length ? (
+        <>
+          <span className="blktop">{marks}</span>
+          <BlockTags tags={tags} colourOf={tagColourOf} />
+        </>
+      ) : (
+        marks
+      )}
     </div>
   );
 }
@@ -281,6 +296,30 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
       </Part>
 
+      <Part title="Ticks and task rows">
+        <div className="refgrid">
+          <CheckCircle checked={false} label="Call the bank done" onChange={() => {}} />
+          <CheckCircle checked label="Fix the gate done" onChange={() => {}} />
+          <Checkbox checked={false} aria-label="Remind me" onChange={() => {}} />
+          <Checkbox checked aria-label="Ask at block end" onChange={() => {}} />
+        </div>
+        <div className="card tasklist dllist">
+          <TaskRow title="Collect the sources" kind="project" checked={false} line="Nov 12, 1h" onOpen={() => {}} onToggle={() => {}} />
+          <TaskRow
+            title="Ask the library which of the older reports can be borrowed and for how long"
+            kind="project"
+            checked={false}
+            line="30m"
+            pills={<TagPills tags={['errands', 'calls']} colourOf={tagColourOf} size="meta" />}
+            details
+            onOpen={() => {}}
+            onToggle={() => {}}
+          />
+          <TaskRow title="Post the letter" kind="one_off" checked line="Done today" onOpen={() => {}} onToggle={() => {}} />
+          <SelectRow title="Return the drill" kind="one_off" picked line="20m" onPick={() => {}} />
+        </div>
+      </Part>
+
       <DayAndTime />
 
       <Tags phone={props.layout === 'phone'} />
@@ -303,6 +342,22 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <div className="refblocks">
           {STATES.map((state) => (
             <Block key={state} kind="project" state={state} short />
+          ))}
+        </div>
+        {/* Tags on blocks, then outside the tag filter: each kind and state under the veil. */}
+        <div className="refblocks">
+          <Block kind="project" state="planned" tags={['finance', 'work', 'calls']} />
+          <Block kind="oneoff" state="planned" tags={['errands', 'home']} />
+          <Block kind="practice" state="done" tags={['music']} />
+          <Block kind="project" state="planned" tags={['errands', 'home']} veiled />
+          <Block kind="practice" state="done" tags={['music']} veiled />
+        </div>
+        <div className="refblocks">
+          {KINDS.map((kind) => (
+            <Block key={kind} kind={kind} state="planned" veiled />
+          ))}
+          {(['done', 'partly', 'notdone', 'goneby'] as BlockState[]).map((state) => (
+            <Block key={state} kind="oneoff" state={state} veiled />
           ))}
         </div>
       </Part>

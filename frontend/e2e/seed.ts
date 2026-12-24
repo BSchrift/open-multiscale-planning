@@ -123,6 +123,13 @@ export async function settled(page: Page): Promise<void> {
 }
 
 /**
+ * A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last tests
+ * in motion.spec.ts check the wait, and motion.test.ts the deadline). A slow machine can take longer than that, so with
+ * this the wait is long enough for every page to slide, for a test of how it does.
+ */
+export const waitForPages = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+
+/**
  * Waits until a change of screen has stopped moving: the page shown has slid in and the page left has gone. Pages slide
  * as the screen changes (app/motion.ts), so a page measured, or pressed at a point measured, before then is part way.
  */
@@ -148,6 +155,29 @@ export async function expectOnTop(target: Locator): Promise<void> {
     return 'nothing over it';
   });
   expect(covered, 'what the browser hits on it').toBe('nothing over it');
+}
+
+/**
+ * Capture's sheet is inside the window, with Cancel and Save whole in it wherever its fields are scrolled to, and its
+ * first and last fields scroll clear of them.
+ */
+export async function expectCaptureFits(page: Page): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: 'Capture' });
+  const inside = () => sheet.evaluate((e) => ({ top: e.getBoundingClientRect().top >= 0, bottom: e.getBoundingClientRect().bottom <= innerHeight }));
+  await expect.poll(inside, { message: 'Capture is inside the window' }).toEqual({ top: true, bottom: true });
+  const foot = async () => {
+    for (const name of ['Cancel', 'Save']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  };
+  await foot();
+  // Its fields are read once Add details has finished unfolding, which uncovers them a frame at a time.
+  await expect(sheet.locator('.foldbox[data-moving]')).toHaveCount(0);
+  for (const field of [sheet.getByRole('combobox', { name: /^Capture to/ }), sheet.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: 'Add link' })]) {
+    await field.focus();
+    await expectOnTop(field);
+    await foot();
+  }
+  // And once it has finished growing.
+  await expect.poll(inside, { message: 'Capture is still inside the window' }).toEqual({ top: true, bottom: true });
 }
 
 /** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
@@ -255,15 +285,42 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }
 
-/** A one off's row. */
+/** A task's row on Goals or One offs: its circle, its name, what's known about it, and its handle. */
+export const taskRow = (page: Page, title: string, scope: Page | Locator = page) =>
+  scope.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: `${title} done`, exact: true }) });
+
+/** A one off's row, in the last release's bundle too, which compat runs beside this one. */
 export const oneOffRow = (page: Page, title: string) =>
-  pane(page, 'One offs').locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+  pane(page, 'One offs').locator('.taskline, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+
+/** Opens a one off's popup from its row on One offs. */
+async function oneOffPopup(page: Page, title: string) {
+  await oneOffRow(page, title).getByRole('button', { name: title }).first().click();
+  return page.getByRole('dialog', { name: title, exact: true });
+}
+
+/** Gives a one off with no date one, in its popup, from its row on One offs. */
+export async function addDay(page: Page, title: string, date: string) {
+  await (await oneOffPopup(page, title)).getByRole('button', { name: 'Add day' }).click();
+  await saveDay(page, title, date);
+}
+
+/** Changes the date a one off has, in its popup, from its row on One offs. */
+export async function changeDay(page: Page, title: string, date: string) {
+  await oneOffPopup(page, title);
+  await saveDay(page, title, date);
+}
+
+async function saveDay(page: Page, title: string, date: string) {
+  const popup = page.getByRole('dialog', { name: title, exact: true });
+  await popup.getByLabel('Day', { exact: true }).fill(date);
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup).toHaveCount(0);
+}
 
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');
-  await pane(page, 'One offs').getByRole('button', { name: `Add date for ${title}` }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill(date);
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, title, date);
   // The row's line starts with the date, then its estimate if it has one.
   await expect(oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`))).toBeVisible();
 }

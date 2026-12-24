@@ -48,15 +48,13 @@ final class RemindersUITests: ShellTestCase {
         onToday(app.labeled(startingWith: "Partly, Shape the dough, 10:50am to 11:20am, Project."), in: app) { app.tapWeb("Save") }
 
         // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
-        // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip, through
-        // the link at the end of the Plan today the count opens on today. The
-        // count is 2, as what's left of Shape the dough after its Partly waits there too, as a card of its own. Its name
-        // says first which week it counts, as the strip above it shows.
-        back(after: answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app), in: app)
+        // the task is unscheduled again: in the sheet behind the count at the foot of the week's strip, through the link at
+        // the end of the Plan today the count opens on today. The count is 2, as what's left of Shape the dough after its
+        // Partly waits there too, a row of its own. Its name says first which week it counts, as the strip above it shows.
+        back(after: answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Mark done", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app), in: app)
         gone(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."))
         scrollTodayToTop(app)
-        let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.openToSchedule(app.webElement(startingWith: "This week: 2 to schedule"), until: waiting)
+        app.openToSchedule(app.webElement(startingWith: "This week: 2 unscheduled"), until: app.webButton(startingWith: "Bake the loaf, Project, "))
     }
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {
@@ -88,17 +86,17 @@ final class RemindersUITests: ShellTestCase {
         onTab("Today", shape, in: app)
 
         // So the check-in comes first. With 5 minutes it was already past, and the block's end at 10:24 would have come.
-        answer("Ask again in 10 minutes", alsoOffering: ["Yes, started", "Do next block instead", "Skip, choose a new time later"], notOffering: ["Start"], in: app)
+        answer("Ask again in 10 minutes", alsoOffering: ["Yes, started", "Mark done", "Do next block instead", "Skip, choose a new time later"], notOffering: ["Start"], in: app)
         app.activate()
         exists(shape)
 
         // Asked again. Do next block instead trades the work with Bake the loaf's, and each block keeps its times.
-        back(after: answer("Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app), in: app)
+        back(after: answer("Do next block instead", alsoOffering: ["Yes, started", "Mark done", "Ask again in 10 minutes"], notOffering: ["Start"], in: app), in: app)
         exists(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:24am, Project."))
         exists(app.labeled(startingWith: "Shape the dough, 10:40am to 11:10am, Project."))
 
         // The block's snoozed check-in, now about Bake the loaf. Yes, started puts it under way, its time left said.
-        back(after: answer("Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], in: app), in: app)
+        back(after: answer("Yes, started", alsoOffering: ["Mark done", "Ask again in 10 minutes", "Skip, choose a new time later"], in: app), in: app)
         exists(app.startedNow("Bake the loaf"))
 
         // Started, so its end comes next, with Mark done rather than a bare Done, as the app's verbs say it. Still going

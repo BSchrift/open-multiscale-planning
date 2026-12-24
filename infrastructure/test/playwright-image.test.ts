@@ -101,7 +101,7 @@ describe("CI's browser jobs", () => {
 
   it("run in Playwright's image, or drive its browsers from beside Docker", () => {
     const ci = parse(read('ci.yml'));
-    assert.deepEqual(ci.jobs['e2e-browser'].container, { image, options: '--ipc=host --privileged' });
+    assert.deepEqual(ci.jobs['e2e-browser-shard'].container, { image, options: '--ipc=host --privileged' });
     for (const job of ['e2e-stack', 'e2e-compat', 'e2e-staging-retention']) {
       assert.ok(ci.jobs[job].steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')), job);
     }

@@ -43,6 +43,9 @@ describe('switching accounts', () => {
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(within(dialog).getByText(QUESTION)).toBeVisible();
       expect(within(dialog).getByText("2 changes haven't synced and will be lost.")).toBeVisible();
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(within(dialog).getByText(QUESTION).childNodes).toHaveLength(1);
+      expect(within(dialog).getByText("2 changes haven't synced and will be lost.").childNodes).toHaveLength(1);
       // The dialog itself has focus, so Enter can't erase by accident, and the warning is read out with its name.
       expect(dialog).toHaveFocus();
       expect(dialog).toHaveAccessibleDescription(`${QUESTION} 2 changes haven't synced and will be lost.`);

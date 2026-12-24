@@ -1,21 +1,25 @@
 // What can be done to a task from its popup, in the place a calendar's block puts its own section, opened anywhere
-// else: Start now, a block for it from now, as Today's Next up starts one; Mark done, as To schedule's card does, a
-// repeating one off for this time only; and Schedule…, the times To schedule suggests for it this week, then Choose a
-// time… to place it by hand on Week, as a block's Move… offers new times. A one off without a repeat, or a task in a
-// goal's backlog, has Later, with its choices of when it comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's
-// attachments do, rather than on Save. An Inbox item has Process, which opens Process on it in the popup's place, and
-// Mark done: it gets a time once it has a home.
+// else: Start now, a block for it from now, as Today's Next up starts one; Mark done, as its row's circle does, a
+// repeating one off for this time only; and Schedule…, the times suggested for it this week, then Choose a time… to
+// place it by hand on Week, as a block's Move… offers new times. Work that didn't get done has Drop, for a repeat its
+// missed time only. A one off without a repeat, or a task in a goal's backlog, has Later, with its choices of when it
+// comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's attachments do, rather than
+// on Save. An Inbox item has Process, which opens Process on it in the popup's place, and Mark done: it gets a time once
+// it has a home. A done task has Unmark done alone, which opens it again.
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addDays, formatTimeOfDay, instantMs, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { beforeThisWeek } from '../../../core/dayList';
 import { canBeLater, isLater } from '../../../core/later';
-import { laterTask, taskBlocks } from '../../../core/queries';
+import { laterTask, needsNewTime, taskBlocks } from '../../../core/queries';
+import { queueItems } from '../../../core/queue';
+import { isRepeating } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
 import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
-import { LeavePopup } from '../../components/blocks/BlockSection';
+import { LeavePopup, UnmarkDone } from '../../components/blocks/BlockSection';
 import { dayName } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { Button } from '../../components/ds/Button';
@@ -40,7 +44,7 @@ export function TaskActions(props: { task: Task }) {
   const week = useWeekActions();
   const leave = useContext(LeavePopup);
   // A control that takes itself away, such as Start now once it's counting, lands focus on the section, or on the
-  // popup's name once the section has gone with the task done.
+  // popup's name once the section has gone with the task dropped.
   const land = useFocusLanding();
   const ref = useRef<HTMLElement>(null);
   const scheduleButton = useRef<HTMLButtonElement>(null);
@@ -67,6 +71,13 @@ export function TaskActions(props: { task: Task }) {
         : Promise.resolve(false),
     [timed, task.id],
   ).data;
+  // Its last time that didn't get done, which Drop gives up: for a repeat, that's all it gives up. A task whose day went by
+  // last week is left over too.
+  const missed = useQuery(
+    async (sql, clock) => (timed ? queueItems((await needsNewTime(sql)).filter((q) => q.id === task.id), [], [], clock).at(-1) : undefined),
+    [timed, task.id],
+  ).data;
+  const leftOver = timed && (!!missed || (!isRepeating(task) && beforeThisWeek([task], [], clock).length > 0));
   // The week is read only once Schedule… is pressed, for its suggested times, and its code loads then too, as Week's
   // does, rather than with the app.
   const model = useQuery(async (sql, clock) => {
@@ -75,7 +86,7 @@ export function TaskActions(props: { task: Task }) {
     return weekModel(await loadWeek(sql, clock, thisWeek(clock)), clock);
   }, [!!menuAt]).data;
   const item = menuAt && model ? model.itemFor(task) : undefined;
-  // None before its date: dated after this week, it has no time here, as To schedule would leave it out.
+  // None before its date: dated after this week, it has no time here, as Unscheduled would leave it out.
   const from = task.schedule?.type === 'once' ? task.schedule.from : null;
   const offers = item ? item.offers.filter((o) => !from || o.date >= from) : [];
   // A time as Move… says one: Today or Tomorrow by name, another day by its date, and when it starts.
@@ -95,7 +106,6 @@ export function TaskActions(props: { task: Task }) {
     toast.show(`No open time fits ${task.title} this week.`);
   }, [empty, task.title, toast]);
 
-  if (!open) return null;
   const landHere = () => {
     const name = ref.current?.closest('.taskpop')?.querySelector<HTMLElement>('h2') ?? null;
     land(() => ref.current ?? name);
@@ -135,6 +145,21 @@ export function TaskActions(props: { task: Task }) {
     const slot = offers[Number(id.slice('schedule:'.length))];
     if (item && slot) void week.place(item, slot);
   };
+
+  if (task.done_at)
+    return (
+      <section ref={ref} className="taskacts" aria-label="Actions" tabIndex={-1}>
+        <div className="row blocksecacts">
+          <UnmarkDone
+            onClick={() => {
+              landHere();
+              void week.unmarkDone(task);
+            }}
+          />
+        </div>
+      </section>
+    );
+  if (!open) return null;
 
   return (
     <section ref={ref} className="taskacts" aria-label="Actions" tabIndex={-1}>
@@ -191,6 +216,11 @@ export function TaskActions(props: { task: Task }) {
         {timed && (
           <Button ref={scheduleButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
             Schedule…
+          </Button>
+        )}
+        {leftOver && (
+          <Button size="compact" type="button" onClick={() => void week.drop(task, missed, landHere)}>
+            Drop
           </Button>
         )}
       </div>

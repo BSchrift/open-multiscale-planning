@@ -5,10 +5,11 @@ type Find = () => HTMLElement | null | undefined;
 /**
  * For a control that takes itself away, such as a row's Remove or a question's answer: call land() with where
  * focus should go. Once the control has gone and focus has fallen to the page (or to a container around that
- * place), it moves there. It's forgotten at the next key or press, so it never pulls focus later.
+ * place), it moves there. It's forgotten at the next key or press, so it never pulls focus later. With `still` the page
+ * doesn't scroll to it, for a place already in view that the browser would scroll to all the same, as one that's stuck.
  */
 export function useFocusLanding() {
-  const target = useRef<Find | null>(null);
+  const target = useRef<{ find: Find; still: boolean } | null>(null);
   useEffect(() => {
     const forget = () => {
       target.current = null;
@@ -22,17 +23,17 @@ export function useFocusLanding() {
     };
   }, []);
   useEffect(() => {
-    const find = target.current;
-    if (!find) return;
+    if (!target.current) return;
+    const { find, still } = target.current;
     // A tap on phone WebKit focuses the page around the control rather than the control, from the start, so the
     // place may not have arrived yet.
     const place = find();
     const active = document.activeElement;
     if (!place || (active && active !== document.body && !active.contains(place))) return;
     target.current = null;
-    place.focus();
+    place.focus({ preventScroll: still });
   });
-  return (find: Find) => {
-    target.current = find;
+  return (find: Find, { still = false } = {}) => {
+    target.current = { find, still };
   };
 }

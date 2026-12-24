@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { addDay, grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -219,7 +219,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await expect(week.getByRole('region', { name: /^This week, / })).toBeVisible();
-    await expect(week.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
+    await expect(week.getByRole('button', { name: /\d+ unscheduled/ })).toHaveCount(0);
   } else await expect(week.getByText('Everything this week is on the calendar.')).toBeVisible();
   // Its suggested time was Tuesday's first free one.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
@@ -327,7 +327,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
     await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Added to Unscheduled.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back
@@ -365,26 +365,26 @@ test("saves a task's popup offline, and Undo takes it back", async ({ page, cont
     await page.getByRole('button', { name: /^Report/ }).click();
   };
   const rename = async (from: string, to: string) => {
-    await page.getByRole('button', { name: new RegExp(`^Edit task ${from}`) }).click();
+    await page.getByRole('button', { name: from, exact: true }).click();
     const popup = page.getByRole('dialog', { name: from });
     await popup.getByRole('button', { name: `Rename ${from}` }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill(to);
     await popup.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(`Saved ${to}.`)).toBeVisible();
-    await expect(page.getByRole('button', { name: new RegExp(`^Edit task ${to}`) })).toBeVisible();
+    await expect(page.getByRole('button', { name: to, exact: true })).toBeVisible();
   };
   await openProject();
   await rename('Draft the summary', 'Draft the executive summary');
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ title: 'Draft the executive summary' });
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the summary', exact: true })).toBeVisible();
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ title: 'Draft the summary' });
   await rename('Draft the summary', 'Draft the short summary');
   await expectSaved(page, 'task', 't1', { title: 'Draft the short summary' });
 
   await reloadOnline(page, offline);
   await openProject();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the short summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the short summary', exact: true })).toBeVisible();
   expectOffline(offline);
 });
 
@@ -409,9 +409,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(p.getByText('In April and October, next in April, 30m')).toBeVisible();
 
-  await p.getByRole('button', { name: 'Add date for Tidy the shed' }).click();
-  await p.getByLabel('Date', { exact: true }).fill('2026-11-04');
-  await p.getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, 'Tidy the shed', '2026-11-04');
   await expect(p.getByText('Nov 4', { exact: true })).toBeVisible();
   expect(await readRecord(page, 'task', 'undated')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' } });
 
@@ -459,9 +457,9 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   const editor = page.getByRole('dialog', { name: 'Add task' });
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
-  await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
+  await expect(editor.getByText('Added Proof the dough to Make a starter.')).toBeVisible();
   await editor.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough', exact: true })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Feed the starter done' }).click();
   await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   expect(await readRecord(page, 'task', 't2')).toMatchObject({ done_at: expect.any(String) });
@@ -472,7 +470,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await page.getByRole('button', { name: /^Write a book/ }).click();
   await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
   await openProject();
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
   expectOffline(offline);
 });

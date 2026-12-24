@@ -67,7 +67,7 @@ export function LaterSheet(props: { choices: readonly LaterChoice[]; onChoose(id
   );
 }
 
-/** Until a date…'s field, in place of what opened it, as a one off's Add date opens: a day after today. */
+/** Until a date…'s field, in place of what opened it: a day after today. */
 export function LaterDateForm(props: { title: string; onSave(until: LocalDate): Promise<boolean>; onClose(): void }) {
   const { clock, layout } = useApp();
   const phone = layout === 'phone';

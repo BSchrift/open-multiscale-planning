@@ -9,6 +9,7 @@
 #   The config folder is $MULTISCALE_CONFIG_DIR, or config/ in the repo.
 #   With ENV=local, arguments pick the parts that run, all of them by default, so CI can give each a job of its own.
 #   scripts/e2e.sh [browser] [electron-screens] [stack] [electron] [compat]
+#   E2E_SHARD=<n>/<total> runs only that shard of the browser part's tests, as CI's e2e-browser-shard jobs do.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,8 +39,9 @@ if runs browser; then
   # A free port of its own, so a run started alongside this one never reuses, and loses, this run's dev server.
   export E2E_PORT="${E2E_PORT:-$(free_port)}"
   # First, and in seconds: the motion spec at phone size on a production build, which the dev server can't stand in for.
-  npx playwright test -c e2e/built/playwright.config.ts
-  npx playwright test
+  # Once is enough, so of several shards only the first runs it.
+  case "${E2E_SHARD:-1/1}" in 1/*) npx playwright test -c e2e/built/playwright.config.ts ;; esac
+  npx playwright test ${E2E_SHARD:+"--shard=$E2E_SHARD"}
 fi
 if runs electron-screens; then
   # The browser's desktop screen specs in the Mac app, which need no stack.

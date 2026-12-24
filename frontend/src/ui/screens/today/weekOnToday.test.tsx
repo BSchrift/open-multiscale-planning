@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick, transact, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdDown, holdTimers, pass, renderScreen } from '../../app/testing';
+import { holdDown, holdTimers, pass, renderApp, renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { placePlanningParams } from '../../components/planning/usePlanning';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
@@ -25,6 +25,22 @@ vi.mock('../../components/planning/usePlanning', async (actual) => {
   return { ...real, usePlanningTimes: (...args: Parameters<typeof real.usePlanningTimes>) => (estimate.read ? real.usePlanningTimes(...args) : null) };
 });
 afterEach(() => void (estimate.read = true));
+// The weeks read, and the weeks worked out from what was read, in order.
+const weeks = vi.hoisted(() => ({ read: [] as string[], modelled: [] as string[] }));
+vi.mock('../week/data', async (actual) => {
+  const real = await actual<typeof import('../week/data')>();
+  return {
+    ...real,
+    loadWeek: (...args: Parameters<typeof real.loadWeek>) => (weeks.read.push(args[2]), real.loadWeek(...args)),
+    weekModel: (...args: Parameters<typeof real.weekModel>) => (weeks.modelled.push(args[0].week), real.weekModel(...args)),
+  };
+});
+// How often the phone's Today has drawn.
+const today = vi.hoisted(() => ({ drawn: 0 }));
+vi.mock('./Phone', async (actual) => {
+  const real = await actual<typeof import('./Phone')>();
+  return { ...real, PhoneToday: (props: Parameters<typeof real.PhoneToday>[0]) => (today.drawn++, real.PhoneToday(props)) };
+});
 
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('today', { zone: ZONE, layout: 'phone', ...options, seed: async (w) => { await week(w); await options.seed?.(w); } });
@@ -61,6 +77,59 @@ const moveByHand = async (block: RegExp, title: string) => {
   return screen.getByRole('slider', { name: new RegExp(`^Time for ${title}`) });
 };
 
+describe('the week under Today', () => {
+  // The strip, its footer and the day's list each read the same week and worked it out again. On five years of data each
+  // took the slowed-down page about 200 ms, three times over after every capture, and the next one typed or saved in the
+  // meantime waited for them (capture.save in e2e/perf/web.spec.ts).
+  it('is read once for a change, and worked out once, for everything that shows it', async () => {
+    const t = await open({ seed: planned });
+    await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ }, FIRST);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    weeks.read = [];
+    weeks.modelled = [];
+    await act(() => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy milk' })));
+    await waitFor(() => expect(weeks.modelled).toContain(MON));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(weeks.read.filter((week) => week === MON)).toEqual([MON]);
+    expect(weeks.modelled.filter((week) => week === MON)).toEqual([MON]);
+  });
+
+  // Capturing one task after another, the week was read and drawn again for the last one while the next was typed and
+  // saved, which waited for it.
+  it('waits while Capture is open over it, and is worked out once Capture closes', async () => {
+    const t = await renderApp({ zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
+    await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ }, FIRST);
+    await userEvent.click(screen.getByRole('button', { name: 'Capture a task' }));
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    weeks.modelled = [];
+    await act(() => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy milk' })));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(weeks.modelled).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
+    await waitFor(() => expect(weeks.modelled.filter((week) => week === MON)).toEqual([MON]));
+  });
+});
+
+describe('Today behind Capture on phone', () => {
+  // The reminders are read again after every change, on any screen, and were read in the frame that holds every screen: so
+  // each task saved drew the whole app again, about as the first letters of the next one were typed, and the key waited
+  // up to 0.1 seconds for it on a slowed-down phone (capture.key in e2e/perf/web.spec.ts).
+  it("isn't drawn again as the reminders are worked out for a change", async () => {
+    const t = await renderApp({ zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
+    await screen.findByRole('button', { name: /^This week: \d+ unscheduled/ }, FIRST);
+    await userEvent.click(screen.getByRole('button', { name: 'Capture a task' }));
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const before = today.drawn;
+    const reminders = vi.spyOn(t.platform.notifications, 'replaceAll');
+    await act(() => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy milk' })));
+    await waitFor(() => expect(reminders).toHaveBeenCalled());
+    expect(today.drawn).toBe(before);
+  });
+});
+
 describe('this week before it is planned, on Today', () => {
   it('asks to plan with the card over the day instead of offering to edit, and Start planning opens planning', async () => {
     const t = await open();
@@ -74,7 +143,7 @@ describe('this week before it is planned, on Today', () => {
 
   it('asks before its estimate is read, so nothing under the question moves when the estimate arrives', async () => {
     // The estimate is its own read, which on a long history waits behind the week's: on 19 November it came seconds
-    // after To schedule, and the question it brought moved a card from under the finger.
+    // after Unscheduled, and the question it brought moved a card from under the finger.
     estimate.read = false;
     await open();
     const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' }, FIRST);
@@ -149,7 +218,7 @@ describe("a block moved by hand landing on another, on Today", () => {
     return screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
   };
 
-  it('asks, and Replace sends the block landed on back to To schedule', async () => {
+  it('asks, and Replace sends the block landed on back to Unscheduled', async () => {
     const t = await open({ seed });
     await userEvent.click(within(await step()).getByRole('button', { name: 'Replace' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:15', TUE)));
@@ -214,11 +283,11 @@ describe("a task's block made shorter from its popup on Today", () => {
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ estimate_min: 60 }));
   });
 
-  it('Split it keeps the rest to schedule, as leaving it does, and Undo puts the block back', async () => {
+  it('Split it keeps the rest unscheduled, as leaving it does, and Undo puts the block back', async () => {
     const t = await open({ seed: fence });
     const ask = await shorten();
     await userEvent.click(within(ask).getByRole('button', { name: 'Split it' }));
-    expect(await screen.findByText('Split Paint the fence: 30m stays to schedule.')).toBeVisible();
+    expect(await screen.findByText('Split Paint the fence: 30m stays unscheduled.')).toBeVisible();
     expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ estimate_min: 60 });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b4')(t))?.end).toBe(at('18:00')));
@@ -230,7 +299,7 @@ describe("a task's block made shorter from its popup on Today", () => {
     await waitFor(async () => expect((await block('b4')(t))?.end).toBe(at('18:15')));
     expect(screen.queryByRole('group', { name: /^What about the other/ })).toBeNull();
 
-    // Wednesday's session a quarter hour shorter: a practice has no rest to schedule.
+    // Wednesday's session a quarter hour shorter: a practice has no rest to leave.
     await userEvent.click((await strip())[2]!);
     await lengthOf(/^Piano practice, 7am to 7:30am/, 'Piano practice', 15);
     await waitFor(async () => expect((await block('b2')(t))?.end).toBe(at('07:15', WED)));
@@ -309,7 +378,7 @@ describe("the week's strip on Today", () => {
   });
 });
 
-describe("To schedule, from Today's strip footer", () => {
+describe("Unscheduled, from Today's strip footer", () => {
   // Draft the summary is picked for 3h with 1h on Tuesday, so 2h waits; Piano practice has only Wednesday's session.
   const picks = async (w: Writer) => {
     await planned(w);
@@ -323,21 +392,20 @@ describe("To schedule, from Today's strip footer", () => {
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ width: 100, height, top, left: 0, right: 100, bottom: top + height, x: 0, y: top, toJSON: () => ({}) });
   const waitingSheet = async () => {
     // On today the count opens Plan today, whose link leads to the week's sheet.
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
-    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
-    return screen.findByRole('dialog', { name: 'To schedule' });
+    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ unscheduled/ }));
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Unscheduled this week' }));
+    return screen.findByRole('dialog', { name: 'Unscheduled' });
   };
   afterEach(() => Reflect.deleteProperty(document, 'elementFromPoint'));
 
-  it("a card in the footer's sheet opens its suggested times in a sheet of its own, and one places it", async () => {
+  it("a session in the footer's sheet opens its suggested times in a sheet of its own, and one places it", async () => {
     const t = await open({ seed: picks });
-    // Today is Monday, so the sheet shows Monday's session first.
-    const waiting = within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' });
-    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' }));
+    // Today is Monday, so Monday's session says no day.
+    await userEvent.click(within(await waitingSheet()).getByRole('button', { name: 'Piano practice, Practice, 30 minutes' }));
     const sheet = await screen.findByRole('dialog', { name: 'Piano practice' });
     await userEvent.click(within(within(sheet).getByRole('group', { name: 'Suggested times for Piano practice' })).getAllByRole('button')[0]!);
     await waitFor(async () => expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Piano practice, (Practice, 30 minutes|30m.*, Practice) on Monday/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Piano practice, Practice, 30 minutes' })).toBeNull());
   });
 
   it("Choose a time from a card places a set day's session by hand, for its own day", async () => {
@@ -350,12 +418,12 @@ describe("To schedule, from Today's strip footer", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("a card in the footer's sheet held then dragged onto the day is placed at the time under the finger, which its ghost says", async () => {
+  it("a session in the footer's sheet held then dragged onto the day is placed at the time under the finger, which its ghost says", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const t = await open({ seed: picks });
       // Monday's, the day shown, which drags onto it.
-      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Piano practice, .*, Practice/ });
+      const card = within(await waitingSheet()).getByRole('button', { name: 'Piano practice, Practice, 30 minutes' });
       // jsdom has no layout: the day is drawn 450px tall from the minute it opens at to the one it ends at.
       const day = document.querySelector<HTMLElement>('.day[data-drop-date="2026-11-02"]')!;
       const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
@@ -405,7 +473,7 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
     await userEvent.click((await strip())[1]!);
     await heading('Yesterday');
-    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tue Nov 3: nothing done' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tuesday, nothing done, Nov 3' }));
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 
@@ -538,7 +606,7 @@ describe("the week's blocks on Today's day", () => {
     const popup = await screen.findByRole('dialog', { name: 'Paint the fence' });
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     await userEvent.click(within(asks).getByRole('button', { name: 'Not done' }));
-    expect(await screen.findByText("Paint the fence: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Paint the fence: not done. It's in Unscheduled.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b3')))?.result).toBe('not'));
     // Answered, the question goes and the section says how it went.
     await waitFor(() => expect(within(popup).queryByRole('group', { name: 'How did it go?' })).toBeNull());
@@ -631,7 +699,7 @@ describe("the week's blocks on Today's day", () => {
     fireEvent.change(length, { target: { value: '45' } });
     await waitFor(async () => expect((await block('b1')(t))?.end).toBe(at('18:45', '2026-11-07')));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Draft the summary' })).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Draft the summary from the calendar. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Draft the summary from the calendar. It's in Unscheduled.")).toBeVisible();
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBeNull());
@@ -642,11 +710,14 @@ describe("adding a task to this week on Today", () => {
   it("Add a task in the footer's sheet places one at a suggested time", async () => {
     const t = await open({ seed: async (w) => { await planned(w); await setWeekPick(w, MON, 't1', 180); } });
     // On today the count opens Plan today, whose link leads to the week's sheet.
-    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
-    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Add a task' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ unscheduled/ }));
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Unscheduled this week' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Unscheduled' })).getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));
+    // Shorter than what's left, it says what stays, in one text.
+    fireEvent.change(within(drawer).getByRole('slider', { name: 'Length' }), { target: { value: '15' } });
+    expect((await within(drawer).findByText('45m of 1h stays unslotted after this block.')).childNodes).toHaveLength(1);
     const offers = within(drawer).getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, / });
     await userEvent.click(offers[0]!);
     expect(await screen.findByText(/^Placed Paint the fence, /)).toBeVisible();

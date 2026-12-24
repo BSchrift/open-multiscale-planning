@@ -37,6 +37,7 @@ import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
 import { Fold } from '../../components/ds/Fold';
 
 function Section(props: { title: string; children: ReactNode }) {
@@ -93,7 +94,7 @@ function Account(props: { layout: Layout }) {
             <Pill tone={state.tone}>{state.pill}</Pill>
           </div>
           {state.line && <span className="small">{state.line}</span>}
-          {status.lastSyncAt && <span className="small quiet">Last synced {when(status.lastSyncAt, clock)}</span>}
+          {status.lastSyncAt && <span className="small quiet">{`Last synced ${when(status.lastSyncAt, clock)}`}</span>}
         </div>
         {sync && (
           <div className="row">
@@ -234,7 +235,7 @@ function Calendar(props: { layout: Layout }) {
         {calendar?.connected ? (
           <div>
             <div>Connected. Blocks go to your Time blocks calendar.</div>
-            {calendar.synced_at && <div className="small quiet">Last pushed {when(calendar.synced_at, clock)}</div>}
+            {calendar.synced_at && <div className="small quiet">{`Last pushed ${when(calendar.synced_at, clock)}`}</div>}
           </div>
         ) : (
           <span>Not connected.</span>
@@ -411,7 +412,7 @@ function HeadsUp(props: { row: string; switchRef: RefObject<HTMLInputElement | n
   return (
     <div className={props.row}>
       <label className="taskrow">
-        <input ref={props.switchRef} type="checkbox" checked={on} onChange={() => setOn(!on)} />
+        <Checkbox ref={props.switchRef} checked={on} onChange={() => setOn(!on)} />
         <span>Notify before block start and end</span>
       </label>
       <p className="small quiet">For this device only.</p>
@@ -457,7 +458,7 @@ function Reminders(props: { layout: Layout }) {
   const browser = platform.notifications.permission;
   const toggle = (key: 'block_start' | 'check_in' | 'block_end', label: string) => (
     <label className="taskrow">
-      <input type="checkbox" checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
+      <Checkbox checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
       <span>{label}</span>
     </label>
   );
@@ -470,7 +471,7 @@ function Reminders(props: { layout: Layout }) {
       <div className={row}>{toggle('block_start', 'Notify at block start')}</div>
       <div className={row}>
         {toggle('check_in', "Ask if I've started, unless I already tapped Start")}
-        {r.check_in && <p className="small quiet">A paused block also gets one reminder after {PAUSE_REMINDER_MIN} minutes.</p>}
+        {r.check_in && <p className="small quiet">{`A paused block also gets one reminder after ${PAUSE_REMINDER_MIN} minutes.`}</p>}
         {r.check_in && (
           <div className="stack8 delay">
             <div className="between">
@@ -495,7 +496,7 @@ function Reminders(props: { layout: Layout }) {
       <div className={row}>{toggle('block_end', 'Ask at block end')}</div>
       <div className={row}>
         <label className="taskrow">
-          <input type="checkbox" checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
+          <Checkbox checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
           <span>Remind me when next week's planning has no time</span>
         </label>
       </div>
@@ -538,7 +539,7 @@ function ProcessKeys() {
     <Section title="Keyboard">
       <div className="setrow">
         <label className="taskrow">
-          <input type="checkbox" checked={on} onChange={() => set(!on)} />
+          <Checkbox checked={on} onChange={() => set(!on)} />
           <span>Single-key shortcuts</span>
         </label>
       </div>
@@ -587,7 +588,7 @@ function Diagnostics(props: { layout: Layout }) {
   return (
     <Section title="Diagnostics">
       <div className={phone ? 'stack8' : 'setrow'}>
-        <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
+        <span className={phone ? 'small' : undefined}>{`This device's errors and syncs from the last ${MAX_LOG_AGE_DAYS} days.`}</span>
         <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
           Export diagnostic log
         </Button>
@@ -784,7 +785,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
     <Section title="Updates">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
         <div className="stack8">
-          <span>Version {updates.version}</span>
+          <span>{`Version ${updates.version}`}</span>
           {line && <span className="small quiet">{line}</span>}
           {status.state === 'app-downloading' && (
             <div className="updbar" role="progressbar" aria-label="Downloading an update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>

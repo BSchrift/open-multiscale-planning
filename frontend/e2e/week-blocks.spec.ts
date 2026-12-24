@@ -204,7 +204,7 @@ test("a past week can be read but not changed: its blocks don't move, open their
   await expect(phone ? page.getByRole('region', { name: /^Past week, / }) : page.getByRole('heading', { name: 'Past week' })).toBeVisible();
   await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
   await expect(page.getByRole('button', { name: "Change this week's plan" })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'To schedule' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Unscheduled' })).toHaveCount(0);
 
   if (phone) {
     // Today's menu has nothing to change it with either.
@@ -252,7 +252,7 @@ test("a past week can be read but not changed: its blocks don't move, open their
   expect(errors).toEqual([]);
 });
 
-test("Capture on Week's draft is a search too: it starts on a new Inbox task, typing finds the tasks you have, and one to schedule picked goes there, with Undo; Esc leaves nothing", async ({ page }, info) => {
+test("Capture on Week's draft is a search too: it starts on a new Inbox task, typing finds the tasks you have, and an unscheduled one picked goes there, with Undo; Esc leaves nothing", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const pick: Seed = { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 120 } };
   const errors = await openWeek(page, [...records, pick]);
@@ -281,7 +281,7 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
 
   await hold();
   await expect(field).toBeFocused();
-  // Typing narrows To schedule to what matches, under the new task, which stays first and lit.
+  // Typing narrows Unscheduled to what matches, under the new task, which stays first and lit.
   await page.keyboard.type('draft');
   await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: draft');
   await expect(list.getByRole('option')).toHaveCount(2);

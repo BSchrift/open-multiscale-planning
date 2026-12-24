@@ -7,7 +7,7 @@ Thanks for helping. Open an issue before starting anything large, so we can agre
 - Run the app and tests locally as the [README](README.md) describes. `make test` runs the full local suite and needs only Docker.
 - Write the failing test first, then the smallest change that makes it pass.
 - Never commit secrets, real names or emails, or personal data. Your own settings go in the gitignored files next to each `.example`.
-- A pull request needs CI to pass.
+- A pull request needs CI to pass. The `author` check fails on every pull request the maintainer didn't open, so nothing merges by itself; that isn't something for you to fix.
 
 ## Contributor License Agreement
 

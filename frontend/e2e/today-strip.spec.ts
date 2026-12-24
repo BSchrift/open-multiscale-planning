@@ -6,7 +6,8 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, planCard, seed } from './seed';
+import { signIn, standInApi } from './api';
+import { expectTapTarget, openSeeded, planCard, saved, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -62,7 +63,10 @@ const scrollTo = (page: Page, top: number) => page.evaluate((top) => document.qu
 const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('.pane')!.scrollTop);
 /** How tall the day row's band is drawn: 100pt open, 56pt folded. */
 const band = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().height);
-/** The screen y of a time of day on today's calendar, and the bottom of the strip's band, where the day shows from. */
+/**
+ * The screen y of a time of day on today's calendar, and the bottom of the strip's band, or of the day's list pinned under
+ * it, where the day shows from.
+ */
 const yOf = (page: Page, time: string) =>
   page.evaluate((time) => {
     const day = document.querySelector<HTMLElement>('.dppane:not(.dpside) .day')!;
@@ -71,7 +75,7 @@ const yOf = (page: Page, time: string) =>
     const box = day.getBoundingClientRect();
     return box.top + ((h! * 60 + (m ?? 0) - from) / (to - from)) * box.height;
   }, time);
-const bandBottom = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().bottom);
+const bandBottom = (page: Page) => page.evaluate(() => (document.querySelector('.dlband.pinned') ?? document.querySelector('.sfbg'))!.getBoundingClientRect().bottom);
 /** How tall an hour's label is drawn, centred on its hour's line. */
 const labelHeight = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.dppane:not(.dpside) .dayhr')!.offsetHeight);
 /**
@@ -285,6 +289,37 @@ test('with the conflict dismissed, Today opens where the day opens again, as wit
   await todayTab(page).click();
   await atBand(page, '13:00');
   await expect(heading(page)).not.toBeInViewport();
+});
+
+test('a conflict brought back by Undo, once the day has been scrolled to, leaves the day where it is, on every frame', async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Quiz night', start: at(2, '16:00'), end: at(2, '16:30') }] } },
+  ]);
+  await todayRead(page, true);
+  await settled(page);
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  const { height } = (await page.locator('.shiftwarn').boundingBox())!;
+  await dismiss.tap();
+  await expect(page.locator('.shiftwarn')).toHaveCount(0);
+  await scrollTo(page, (await yOf(page, '13:00')) - (await bandBottom(page)));
+  await still(page);
+  const [top, there] = [await scrollTop(page), await yOf(page, '13:00')];
+  // Where the day is each time the page has changed size and Today has answered it, just before it's painted.
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    Object.assign(window, { dayTops: seen });
+    new ResizeObserver(() => seen.push(document.querySelector('.dppane:not(.dpside) .day')!.getBoundingClientRect().top)).observe(document.querySelector('.tdphone')!);
+  });
+  await page.getByRole('button', { name: 'Undo' }).tap();
+  await expect(dismiss).toBeFocused();
+  // The conflict is back, above, the page scrolled by the room it takes.
+  await expect.poll(async () => (await scrollTop(page)) - top).toBeGreaterThan(height);
+  await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+  expect(Math.abs((await yOf(page, '13:00')) - there)).toBeLessThan(1);
+  const tops = await page.evaluate(() => (window as unknown as { dayTops: number[] }).dayTops);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
 });
 
 test("with the week to plan, Today opens with the card to plan just under the folded strip; skipped, where the day opens", async ({ page }) => {
@@ -536,4 +571,50 @@ test("Plan has no week cards, Today's menu changes the week's plan in planning, 
   await page.getByRole('button', { name: 'View and week' }).tap();
   await page.getByRole('menuitem', { name: "Change this week's plan" }).tap();
   await expect(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+});
+
+test('with no calendar connected, one row to connect it stays under the strip where Today opens, the day below it, until × puts it away', async ({ page, baseURL }, info) => {
+  await standInApi(page.context(), baseURL!);
+  await open(page);
+  // A block this morning, above where Today opens, is the first control after the row.
+  await seed(page, answeredAtNoon);
+  await saved(page, 'Rake the leaves');
+  await signIn(page);
+  await page.reload();
+  await todayRead(page, true);
+  const connect = page.getByRole('button', { name: 'Connect Google Calendar', exact: true });
+  await expect(connect).toBeVisible();
+  const row = page.locator('.tdcal');
+  const box = async () => (await row.boundingBox())!;
+  // An hour before now is just under the row, its label whole, as it is under the strip without one.
+  const underRow = () => expect.poll(async () => Math.abs((await yOf(page, '13:00')) - ((await box()).y + (await box()).height) - (await labelHeight(page)))).toBeLessThan(1);
+  await underRow();
+  expect(Math.abs((await box()).y - (await bandBottom(page))), 'the row is right under the strip').toBeLessThan(1);
+  expect((await box()).height, 'one row').toBeLessThanOrEqual(56);
+  const skip = page.getByRole('button', { name: 'Skip for now: Connect Google Calendar' });
+  await expectTapTarget(connect);
+  await expectTapTarget(skip);
+  await page.screenshot({ path: info.outputPath('connect-row.png') });
+
+  // At the largest text it takes several lines, so it scrolls with the page, and it stays inside the screen.
+  await textSize(page, 53);
+  await expect(row).not.toHaveClass(/pinned/);
+  expect(await row.evaluate((e) => [...e.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth))).toBe(true);
+  await page.screenshot({ path: info.outputPath('connect-row-largest.png') });
+  await textSize(page, 17);
+  await todayTab(page).tap();
+  await underRow();
+
+  // Where it's drawn, as a finger lands: Playwright's own tap first scrolls what's stuck clear of the page's padding.
+  const at = (await skip.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(connect).toHaveCount(0);
+  // Focus goes to something in view, so the day stays where it was.
+  await expect.poll(() => page.evaluate(() => (document.activeElement?.closest('.pane')?.contains(document.activeElement) ? document.activeElement.getBoundingClientRect().top : -1))).toBeGreaterThan(0);
+  await atBand(page, '13:00');
+  // Kept through a reload, for the week.
+  await page.reload();
+  await todayRead(page, true);
+  await atBand(page, '13:00');
+  await expect(connect).toHaveCount(0);
 });

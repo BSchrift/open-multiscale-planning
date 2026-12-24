@@ -42,7 +42,7 @@ async function addForm(page: Page, phone: boolean): Promise<Locator> {
   return page.getByRole('dialog', { name: 'Add a one off' });
 }
 
-const line = (page: Page, title: string) => oneOffRow(page, title).locator('.small').first();
+const line = (page: Page, title: string) => oneOffRow(page, title).locator('.dlmeta > span').first();
 
 test('adds one offs over a date range, monthly, a set time after last done and within a window, and a tick moves each by its own rule', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -106,39 +106,6 @@ test('adds one offs over a date range, monthly, a set time after last done and w
     await oneOffRow(page, title).getByRole('checkbox', { name: `${title} done` }).click();
     await expect(line(page, title)).toHaveText(was!);
   }
-  expect(errors).toEqual([]);
-});
-
-test("changes a one off's date in place to a range and clears it, each with Undo, and Esc keeps a date not yet set", async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  const errors = await openOneOffs(page, phone);
-  const p = pane(page, 'One offs');
-  const change = p.getByRole('button', { name: 'Update date for Return the drill' });
-  if (phone) await expectTapTarget(change);
-  await change.click();
-  const dates = p.getByRole('form', { name: 'Dates for Return the drill' });
-  await expect(dates.getByLabel('Date', { exact: true })).toHaveValue('2026-11-07');
-  await dates.getByLabel('Date', { exact: true }).fill('2026-11-09');
-  await page.keyboard.press('Escape');
-  await expect(dates.getByRole('alert')).toHaveText("This date isn't set yet. Set it, or Cancel to drop it.");
-  await expect(dates.getByRole('button', { name: 'Set date' })).toBeFocused();
-  await dates.getByRole('button', { name: 'Add end date', exact: true }).click();
-  await dates.getByLabel('End date').fill('2026-11-11');
-  await dates.getByRole('button', { name: 'Set date' }).click();
-  await expect(page.getByText('Return the drill, Nov 9 to Nov 11.')).toBeVisible();
-  await expect(line(page, 'Return the drill')).toHaveText('Nov 9 to Nov 11');
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(line(page, 'Return the drill')).toHaveText('Nov 7');
-
-  await change.click();
-  const clear = dates.getByRole('button', { name: phone ? 'Clear' : 'Clear date' });
-  if (phone) await expectTapTarget(clear);
-  await clear.click();
-  await expect(page.getByText('Return the drill, no date.')).toBeVisible();
-  await expect(line(page, 'Return the drill')).toHaveText('No date');
-  await expect(p.getByRole('button', { name: 'Add date for Return the drill' })).toBeVisible();
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(line(page, 'Return the drill')).toHaveText('Nov 7');
   expect(errors).toEqual([]);
 });
 

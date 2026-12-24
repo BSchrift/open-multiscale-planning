@@ -68,7 +68,7 @@ test('a link added in Process while planning shows in the task’s popup and ope
   // And after planning, so does the project's page.
   await page.getByRole('button', { name: 'Save and exit' }).click();
   const project = await openProject(page, phone, 'Keep the house', 'Paint the fence');
-  await project.getByRole('button', { name: /^Edit task Call the bank,/ }).click();
+  await project.getByRole('button', { name: /^Call the bank/ }).click();
   await expectLink(page);
   expect(errors).toEqual([]);
 });

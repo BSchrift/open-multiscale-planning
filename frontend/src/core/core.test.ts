@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { describe, expect, it, vi } from 'vitest';
-import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock } from './clock';
+import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock, systemClock } from './clock';
 import {
   addDays,
   addMonths,
@@ -93,6 +93,27 @@ const RELEASED = {
     practice: ['id', 'objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'state', 'deleted_at'],
   },
 };
+
+describe("the device's clock", () => {
+  // Working out the reminders asked for the zone once for each open task, after every change: 40 ms on a slowed-down phone
+  // with a year of data, which the letters being typed in Capture waited for.
+  it('asks the device for its zone once however often it is read in one go, and again the next time', async () => {
+    let zone = 'America/Chicago';
+    const asked = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      return { resolvedOptions: () => ({ timeZone: zone }) } as Intl.DateTimeFormat;
+    } as never);
+    try {
+      expect(Array.from({ length: 1000 }, () => systemClock.zone()).every((z) => z === zone)).toBe(true);
+      expect(asked).toHaveBeenCalledTimes(1);
+      // The Mac wakes somewhere else.
+      zone = 'Europe/Paris';
+      await Promise.resolve();
+      expect(systemClock.zone()).toBe('Europe/Paris');
+    } finally {
+      asked.mockRestore();
+    }
+  });
+});
 
 describe('hybrid clock', () => {
   it('round trips and sorts as text', () => {
@@ -544,6 +565,20 @@ describe('db', () => {
     expect(await Promise.all(waiting)).toEqual([[], undefined]);
     await expect(next).resolves.toEqual([{ 4: 4 }]);
     expect(log).toEqual(['SELECT 1', 'SELECT 4']);
+  });
+
+  it('holds back the reads of a screen behind while asked to, and nothing else', async () => {
+    const inner = nodeSqliteDriver();
+    const log: string[] = [];
+    const db = createDb({ ...inner, all: (sql, values) => (log.push(sql), inner.all(sql, values)) });
+    const release = db.hold();
+    const waiting = db.reading(new AbortController().signal, { behind: true }).all('SELECT 1');
+    await db.reading(new AbortController().signal).all('SELECT 2');
+    await db.transaction((tx) => tx.all('SELECT 3'));
+    expect(log).toEqual(['SELECT 2', 'SELECT 3']);
+    release();
+    await expect(waiting).resolves.toEqual([{ 1: 1 }]);
+    expect(log).toEqual(['SELECT 2', 'SELECT 3', 'SELECT 1']);
   });
 
   it("shares the tag list between screens' reads, so stopping one stops no other", async () => {

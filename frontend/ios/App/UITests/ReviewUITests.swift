@@ -49,7 +49,7 @@ final class DoneUITests: ShellTestCase {
         // Week has no tab on the phone: Today's strip is the week, and a day gone by there opens Done on it. Previous week
         // shows the week before on its Monday, which has always gone by, whatever day the test runs. Opened from Today,
         // this Done goes back to Today too.
-        let heading = app.labeled("Done on \(written(lastMonday, "EEE MMM d")): nothing done")
+        let heading = app.labeled("Done on Monday, nothing done, \(written(lastMonday, "MMM d"))")
         app.tapLabeled("Previous week", until: heading)
         app.tap(heading, until: app.labeled("Back to Today"))
         exists(app.labeled(written(lastMonday, "EEEE, MMM d")))

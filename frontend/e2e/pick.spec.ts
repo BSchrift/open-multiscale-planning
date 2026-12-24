@@ -1,5 +1,5 @@
 // Pick tasks, this stretch first, at desktop and phone size: every way a task could go unseen, walked on the proposal's
-// sample week, and the toggle that shows what's outside this stretch in place.
+// sample week, and the toggle that hides what's outside this stretch and shows it again in place.
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
@@ -21,20 +21,21 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
 
-test('walks every way a task could go unseen, and the toggle shows the rest in place', async ({ page }, info) => {
+test("walks every way a task could go unseen: every started project shows its tasks, and the toggle hides what's outside this stretch and shows it again", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openPick(page);
 
   // 1. Work that needs you from outside this stretch shows, with the reason, first by date.
   const photo = project(page, 'Sort the photo albums');
-  await expect(page.locator('.plist > section').first()).toHaveAttribute('aria-label', 'Sort the photo albums');
+  await expect(page.locator('.plist section').first()).toHaveAttribute('aria-label', 'Sort the photo albums');
   await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, last stretch, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdue, from last stretch, overdue from the last stretch, outside this stretch');
   await expect(photo.getByRole('button', { name: 'Add 1h 30m to this week: Scan the last box, Sort the photo albums, outside this stretch' })).toBeVisible();
 
-  // Projects with no aim, nothing suggested and nothing that needs you are open under Other projects, after One offs.
-  // Each can be closed to its name and task count, and opened again.
-  const others = page.getByRole('group', { name: 'Other projects · 3' });
-  await expect(others.getByRole('region')).toHaveCount(3);
+  // Projects with no aim, nothing suggested and nothing that needs you are open under Other projects, after One offs,
+  // this stretch's first. Each can be closed to its name and task count, and opened again.
+  const others = page.getByRole('group', { name: 'Other projects · 4' });
+  const inOrder = () => others.getByRole('region').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  expect(await inOrder()).toEqual(['Kitchen renovation', 'Learn the guitar', 'Plan the garden', 'Write a cookbook']);
   const gardenName = others.getByRole('button', { name: /^Plan the garden/ });
   await expect(gardenName).toHaveAttribute('aria-expanded', 'true');
   if (phone) await expectTapTarget(gardenName);
@@ -43,10 +44,15 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(row(page, 'Choose the beds')).toHaveCount(0);
   await gardenName.click();
 
-  // 4. Behind pace outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
+  // 4. Behind pace outside this stretch: shown with the reason and its tasks.
   const guitar = project(page, 'Learn the guitar');
   await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind pace');
-  await expect(guitar.getByRole('button', { name: 'Show 3 tasks in Learn the guitar, outside this stretch: Learn three songs, by Jan 31, 1h 30m, 1 with no estimate' })).toBeVisible();
+  await expect(row(page, 'Practise the chords')).toBeVisible();
+
+  // Started, with nothing that needs you and nothing in this stretch: its tasks show too, and no milestone starts closed.
+  await expect(project(page, 'Write a cookbook').getByRole('heading', { level: 3 })).toContainText('Outside this stretch');
+  await expect(row(page, 'List the recipes')).toBeVisible();
+  await expect(page.locator('.plist .fold')).toHaveCount(0);
 
   // 9. New since the stretch was planned: shown whole, tagged.
   const garden = project(page, 'Plan the garden');
@@ -57,7 +63,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(row(page, 'Make the charts')).toContainText('No estimate');
 
   // 8. A project in the list itself is a heading, never a button, so it can't be closed.
-  await expect(page.locator('.plist > section h3 button')).toHaveCount(0);
+  await expect(page.locator('.plist section:not(.pothers section) h3 button')).toHaveCount(0);
 
   // Two milestones are overdue, so one line over the list asks about both, and each is red text in its project.
   const overdue = page.getByRole('group', { name: '2 milestones overdue' });
@@ -77,24 +83,26 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   }
   await expect(project(page, 'Kitchen renovation').locator('li[data-task="k3"]')).toHaveCount(0);
 
-  // 6. A fold names its milestone, date and count; opened, it stays as Hide and focus moves to the task it showed.
+  // 6. A milestone outside this stretch closes to a line with its name, date and count, and opens again with focus on
+  // the task it shows.
   const kitchen = project(page, 'Kitchen renovation');
-  const fold = kitchen.getByRole('button', { name: 'Show 1 task in Kitchen renovation, outside this stretch: Book the fitters, due Jan 15, 30m' });
-  await expect(fold).toHaveText(/Show Book the fitters, due Jan 15 · 1 task, 30m/);
-  if (phone) await expectTapTarget(fold);
-  await fold.click();
-  await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeFocused();
   const hide = kitchen.getByRole('button', { name: 'Hide 1 task in Kitchen renovation' });
   await expect(hide).toHaveAttribute('aria-expanded', 'true');
   if (phone) await expectTapTarget(hide);
   await hide.click();
-  await expect(kitchen.getByRole('button', { name: /^Show 1 task in Kitchen renovation/ })).toBeFocused();
+  const fold = kitchen.getByRole('button', { name: 'Show 1 task in Kitchen renovation, outside this stretch: Book the fitters, due Jan 15, 30m' });
+  await expect(fold).toBeFocused();
+  await expect(fold).toHaveText(/Show Book the fitters, due Jan 15 · 1 task, 30m/);
+  if (phone) await expectTapTarget(fold);
+  await expect(row(page, 'Ask neighbours for fitter recommendations')).toHaveCount(0);
+  await fold.click();
+  await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeFocused();
 
-  // A milestone with a task in the week shows whole; the shed's other one folds.
+  // A milestone with a task in the week can't be hidden; the shed's other one can.
   const shed = project(page, 'Build the garden shed');
   await expect(shed.getByRole('heading', { level: 3 })).toContainText('In this week');
   await expect(row(page, 'Order the timber')).toBeVisible();
-  await expect(shed.getByRole('button', { name: /^Show 2 tasks in Build the garden shed, outside this stretch: Raise the walls, due Mar 20, 1h 30m$/ })).toBeVisible();
+  await expect(shed.getByRole('button', { name: /^Hide / })).toHaveText(['Hide 2 tasks']);
 
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
@@ -116,13 +124,23 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);
 
-  // The toggle: nothing of the cookbook needs you, so it's hidden whole until the lede shows it, in place.
-  await expect(project(page, 'Write a cookbook')).toHaveCount(0);
-  const lede = page.locator('.plede').getByRole('button', { name: 'Show 10 more tasks outside this stretch' });
-  await expect(lede).toHaveAttribute('aria-expanded', 'false');
+  // The toggle hides what's outside this stretch: nothing of the cookbook needs you, so it goes whole, and milestones
+  // elsewhere close to their lines, counted, with those of no estimate (10).
+  const lede = page.locator('.plede').getByRole('button');
+  await expect(lede).toHaveAccessibleName('Hide 10 tasks outside this stretch');
+  await expect(lede).toHaveAttribute('aria-expanded', 'true');
   await lede.click();
-  await expect(page.locator('.plede').getByRole('button', { name: 'Hide 10 tasks outside this stretch' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('[data-outside]')).toHaveText('Showing 10 more tasks, in date order: 1 in Kitchen renovation, 3 in Learn the guitar, 2 in Build the garden shed, 4 in Write a cookbook.');
+  await expect(lede).toHaveAccessibleName('Show 10 more tasks outside this stretch');
+  await expect(lede).toHaveAttribute('aria-expanded', 'false');
+  await expect(project(page, 'Write a cookbook')).toHaveCount(0);
+  await expect(project(page, 'Learn Spanish')).toHaveCount(0);
+  expect(await page.getByRole('group', { name: 'Other projects · 3' }).getByRole('region').count()).toBe(3);
+  await expect(guitar.getByRole('button', { name: 'Show 3 tasks in Learn the guitar, outside this stretch: Learn three songs, by Jan 31, 1h 30m, 1 with no estimate' })).toBeVisible();
+  await expect(row(page, 'Order the timber')).toBeVisible();
+  // And shows it again, in place, saying where.
+  await lede.click();
+  await expect(lede).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[data-outside]')).toHaveText('Showing 10 more tasks: 1 in Kitchen renovation, 2 in Build the garden shed, 3 in Learn the guitar, 4 in Write a cookbook.');
   await expect(project(page, 'Write a cookbook')).toBeVisible();
   await expect(project(page, 'Learn Spanish')).toContainText("Can't be planned while paused.");
   await page.getByRole('button', { name: 'Go to Write a cookbook' }).click();
@@ -152,7 +170,7 @@ test("on phone, tasks under Other projects don't show through a name that sticks
   await expect.poll(past).toEqual([]);
 });
 
-test('walk case 2: with the next stretch planned early, both plans count, and only work in neither folds', async ({ page }) => {
+test('walk case 2: with the next stretch planned early, both plans count, and only work in neither can be hidden', async ({ page }) => {
   const seed: Seed[] = [
     { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2027-01-01' } } },
     { type: 'project', id: 'kitchen', fields: { title: 'Kitchen renovation', state: 'active', start: '2026-09-01', end: '2027-06-30' } },
@@ -168,6 +186,9 @@ test('walk case 2: with the next stretch planned early, both plans count, and on
   const kitchen = project(page, 'Kitchen renovation');
   await expect(row(page, 'Choose the worktop')).toBeVisible();
   await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeVisible();
+  await expect(row(page, 'Pick the fridge')).toBeVisible();
+  await expect(kitchen.getByRole('button', { name: /^Hide / })).toHaveCount(1);
+  await kitchen.getByRole('button', { name: 'Hide 1 task in Kitchen renovation' }).click();
   await expect(row(page, 'Pick the fridge')).toHaveCount(0);
   await expect(kitchen.getByRole('button', { name: 'Show 1 task in Kitchen renovation, outside this stretch: Order the appliances, due Apr 10, 2h' })).toBeVisible();
 });
@@ -277,9 +298,9 @@ test('on desktop, a task near the bottom of the window opens its time popover ab
   await page.screenshot({ path: info.outputPath('pick-time-popover-bottom.png') });
 });
 
-test('until this stretch is planned, every project shows and one line says why', async ({ page }) => {
+test("until this stretch is planned nothing is outside it, and one line says it isn't planned", async ({ page }) => {
   await openPick(page, [...SAMPLE, { type: 'settings', id: 'settings', fields: { plan_stretch: {} } }]);
-  await expect(page.getByText("Oct 1 to Dec 31 isn't planned yet, so every project shows.")).toBeVisible();
+  await expect(page.getByText("Oct 1 to Dec 31 isn't planned yet.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Plan this stretch' })).toBeVisible();
   // With no aim and nothing to do this week, the cookbook and the kitchen are under Other projects.
   await expect(project(page, 'Write a cookbook')).toBeVisible();
@@ -324,9 +345,13 @@ test("a task's time popover starts with no day, and Add day and Add time give it
   }
   await pop.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
-  // Undo takes the day and time off the task. Read from the database: the popover takes the row as it was when opened, and
-  // opened at once after Undo, on a slow runner, before Pick had read the change back.
+  // Undo takes the day and time off the task, and off the popover opened at once after it, before Pick has read the
+  // change back.
   await page.getByRole('button', { name: 'Undo' }).click();
+  await open();
+  await expect(pop.getByRole('button', { name: 'Add day' })).toBeVisible();
+  await expect(pop.getByLabel('Start time')).toHaveCount(0);
+  await pop.getByRole('button', { name: 'Save' }).click();
   await expect
     .poll(async () => {
       const t = await readRecord(page, 'task', 'r1');

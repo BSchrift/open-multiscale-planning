@@ -14,9 +14,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(`/reference.html?theme=${theme}&layout=${layout}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Design system' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    // Every kind in every state it can be in, and a 15-minute block in each state.
-    await expect(page.locator('.refblocks .blk')).toHaveCount(5 * 9 + 2 + 9);
-    await expect(page.locator('.refblocks .ansbadge')).toHaveCount(5 * 4 + 4);
+    // Every kind in every state it can be in, and a 15-minute block in each state; then five blocks with tags, two of
+    // them outside the tag filter, and every kind and gone-by state under the veil.
+    await expect(page.locator('.refblocks .blk')).toHaveCount(5 * 9 + 2 + 9 + 5 + 7 + 4);
+    await expect(page.locator('.refblocks .ansbadge')).toHaveCount(5 * 4 + 4 + 2 + 4);
+    await expect(page.locator('.refblocks .blk.veiled')).toHaveCount(2 + 7 + 4);
     // Every tag colour at every size, then removable.
     await expect(page.locator('.refpills .tagpill')).toHaveCount(8 * 3 + 8);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

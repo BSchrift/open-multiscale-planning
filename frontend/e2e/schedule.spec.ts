@@ -157,6 +157,22 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
   expect(errors).toEqual([]);
 });
 
+test('phone: the week scrolls away with the day, which has the screen from the step to the dock', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
+  // An iPhone's size less its safe areas, where about 50pt of the day showed between the week and the dock.
+  await page.setViewportSize({ width: 393, height: 759 });
+  const errors = await openSchedule(page, true);
+  const room = () =>
+    page.evaluate(() => {
+      const top = document.querySelector('.pflow .scroll')!.getBoundingClientRect().top;
+      const block = document.querySelector('.dragblock:not(.calm)')!.getBoundingClientRect();
+      const dock = document.querySelector('.flowdock')!.getBoundingClientRect().top;
+      return { week: document.querySelector('.weektop')!.getBoundingClientRect().bottom <= top, day: dock - top > 250, block: block.top >= top && block.top < dock };
+    });
+  await expect.poll(room).toEqual({ week: true, day: true, block: true });
+  expect(errors).toEqual([]);
+});
+
 test('phone: compare days, move the task to another day, place it, and place the rest from All tasks', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip and dock are the phone layout');
   const errors = await openSchedule(page, true);
@@ -387,7 +403,7 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
   const row = page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Collect the sources/ });
   await row.click();
   const popup = page.getByRole('dialog', { name: 'Collect the sources' });
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(row).toBeFocused();
@@ -400,7 +416,7 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
   await expect(placed).toBeVisible();
   const at = (await placed.boundingBox())!;
   await placed.click();
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-block-popup-desktop.png') });
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
@@ -432,7 +448,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
   await expectTapTarget(row);
   await row.click();
   const popup = page.getByRole('dialog', { name: 'Collect the sources' });
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'All picked tasks' })).toHaveCount(0);
@@ -445,7 +461,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
   const placed = page.getByRole('slider', { name: /^Collect the sources\./ });
   await expect(placed).toHaveAttribute('aria-valuetext', 'Thu Nov 5, 8am to 10am');
   await placed.tap();
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-block-popup-phone.png') });
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
@@ -455,14 +471,14 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
 });
 
 /**
- * Phone: once Capture opens, a draft scrolls to just under the week's sticky top, above the dock and Capture's sheet, so
+ * Phone: once Capture opens, a draft scrolls to the top of the step, above the dock and Capture's sheet, so
  * it stays in sight behind the sheet's dimming.
  */
 async function expectDraftInSight(page: Page) {
   const inSight = () =>
     page.evaluate(() => {
       const draft = document.querySelector('.holddraft')!.getBoundingClientRect();
-      const top = document.querySelector('.weektop')!.getBoundingClientRect().bottom;
+      const top = document.querySelector('.pflow .scroll')!.getBoundingClientRect().top;
       const bottom = Math.min(...[...document.querySelectorAll('.pksum, .capsheet')].map((e) => e.getBoundingClientRect().top));
       return draft.top >= top && draft.bottom <= bottom;
     });

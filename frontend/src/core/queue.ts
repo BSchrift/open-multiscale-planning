@@ -1,4 +1,4 @@
-// What needs attention after plans meet the day: Needs a new time, Still want this?, the missed blocks after time away,
+// What needs attention after plans meet the day: Needs a new time, what planning passed over, the missed blocks after time away,
 // and Shift rest of today. All computed from records and never stored, so they can't drift from what happened.
 
 import { addDays, blockMinutes, formatDate, formatMinutes, instantMs, localDate, localToMs, nowInstant, today, toInstant, weekday } from './dates';
@@ -40,7 +40,7 @@ export interface QueueItem extends QueueRow {
   minutes: Minutes;
   /** A project id, or ONE_OFFS_BUCKET: the queue is never a place of its own. */
   bucket: string;
-  /** Passed over at the last planning, so ask "Still want this?" before offering a time. */
+  /** Passed over at the last planning: not this week's work, so only Pick tasks asks about it, as "Still want this?". */
   stale: boolean;
   reason: string;
 }
@@ -77,16 +77,7 @@ const NEW_TIME_DAYS = 28;
 export const askedInPlanning = (item: QueueItem, clock: Clock) => localDate(item.block_start, clock.zone()) > addDays(today(clock), -NEW_TIME_DAYS);
 
 /**
- * Answers "Still want this?" with yes: the answer is newer than the last plan, so the work reads as fresh again.
- * Returns the exact reverse, for Undo.
- */
-export async function keepWork(w: Writer, item: QueueItem, clock: Clock): Promise<PlanChange> {
-  const id = outcomeId(item.block_id);
-  return { writes: [{ type: 'block_outcome', id, fields: await w.set('block_outcome', id, { answered_at: nowInstant(clock) }) }] };
-}
-
-/**
- * Drop on a row, and the no to Still want this?. A repeating one off drops just this missed time: the task, its
+ * Drop on work that didn't get done. A repeating one off drops just this missed time: the task, its
  * schedule and the answer stay, so analytics still counts the miss, and a Partly answer's time left goes with it so the
  * next occurrence is its estimate. Other work is dropped, staying in history, as Drop in planning does. Returns the
  * exact reverse, for Undo.

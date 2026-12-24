@@ -38,7 +38,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
   const heading = (
     <div className="strong">
       <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
-      Milestone: {f.title}
+      {`Milestone: ${f.title}`}
     </div>
   );
 

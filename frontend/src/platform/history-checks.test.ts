@@ -216,7 +216,7 @@ describe('the history on a device', () => {
     // Each change has every open screen read again, through the one queue to the database (core/db.ts), so a statement
     // sent once another has answered joins the back of it, behind what every other screen has sent since. In rounds,
     // Week's read-back on prod's shared test user waited behind the rest that many times over, the sync's own changes
-    // landed in it and threw it away, and its card stayed in To schedule 15 seconds after it was placed
+    // landed in it and threw it away, and its card stayed in Unscheduled 15 seconds after it was placed
     // (e2e/stack/history-journey.spec.ts).
     let answered = false;
     const late: string[] = [];
@@ -341,7 +341,10 @@ describe('the history on a device', () => {
   it("times Search's list being made and a keystroke's work on it, and the same with an FTS5 index, leaving nothing behind", async () => {
     const tables = () => db.all("SELECT name FROM sqlite_temp_master UNION ALL SELECT name FROM sqlite_master WHERE name LIKE 'search%'");
     const before = await tables();
-    const { search_ready_ms, search_key_ms, search_hits, fts_ready_ms, fts_key_ms, fts_hits } = await timeSearch(db);
+    const { search_ready_ms, search_key_ms, search_hits, search_text_mb, fts_ready_ms, fts_key_ms, fts_hits } = await timeSearch(db);
+    // Its folded text, in megabytes: about 3 on this history.
+    expect(search_text_mb).toBeGreaterThan(1);
+    expect(search_text_mb).toBeLessThan(10);
     expect(search_ready_ms).toBeGreaterThan(0);
     expect(search_key_ms).toBeGreaterThan(0);
     expect(fts_ready_ms).toBeGreaterThan(0);

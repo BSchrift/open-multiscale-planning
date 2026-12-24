@@ -42,7 +42,7 @@ const main = (page: Page, phone: boolean, name: string) => (phone ? page.locator
 
 test("each project's timeline runs the width of the months over it", async ({ page }) => {
   await openPlan(page, [...records, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } }, planned]);
-  const projects = page.getByRole('region', { name: 'Projects in this stretch' });
+  const projects = page.getByRole('region', { name: 'Projects', exact: true });
   await expect(projects.getByRole('button', { name: /^Bake a sourdough loaf, / })).toBeVisible();
   const axis = (await projects.locator('.staxis').boundingBox())!;
   const track = (await projects.locator('.sttrack').first().boundingBox())!;
@@ -55,7 +55,7 @@ test("desktop: Plan is wide, and an aim's week is its own column after the timel
   test.skip(info.project.name === 'phone', 'Phone puts the week line under the name.');
   const aim: Seed = { type: 'project', id: 'p1', fields: { ...records[1]!.fields, weekly_aim: 240 } };
   await openPlan(page, [...records.filter((r) => r.id !== 'p1'), aim, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } }, planned]);
-  const projects = page.getByRole('region', { name: 'Projects in this stretch' });
+  const projects = page.getByRole('region', { name: 'Projects', exact: true });
   await expect(projects.getByText('0m of 4h this week')).toBeVisible();
   expect((await projects.boundingBox())!.width).toBeGreaterThan(1000);
   const track = (await projects.locator('.sttrack').first().boundingBox())!;
@@ -66,7 +66,7 @@ test("desktop: Plan is wide, and an aim's week is its own column after the timel
   expect(Math.abs(meter.y + meter.height / 2 - (track.y + track.height / 2))).toBeLessThan(24);
 });
 
-test("This week's missed blocks open Today's To schedule, where they wait to be checked in on", async ({ page }, info) => {
+test("This week's missed blocks open Today's Unscheduled, where they wait to be checked in on", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   // Wednesday: Monday's two blocks of Shape the dough ended with no answer, in a planned week.
   const block = (id: string, start: string, end: string): Seed => ({ type: 'time_block', id, fields: { task_id: 't1', start, end, tz: 'America/Chicago' } });
@@ -82,13 +82,13 @@ test("This week's missed blocks open Today's To schedule, where they wait to be 
   if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   if (phone) {
-    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with To schedule$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('Check in on 2 missed blocks')).toBeVisible();
+    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with Unscheduled$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Unscheduled' }).getByText('Check in on 2 missed blocks')).toBeVisible();
     return;
   }
   await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
-  // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
-  const card = page.getByRole('region', { name: 'To schedule' });
+  // Today lands on its Unscheduled card, where the missed blocks wait, rather than asking again by themselves.
+  const card = page.getByRole('region', { name: 'Unscheduled' });
   await expect(card).toBeFocused();
   await expect(card.getByText('Check in on 2 missed blocks')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -102,7 +102,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page);
   await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('Next planning Thu Dec 24');
-  await expect(page.getByRole('region', { name: 'Projects in this stretch' })).toContainText('No milestones in this plan.');
+  await expect(page.getByRole('region', { name: 'Projects', exact: true })).toContainText('Bake a sourdough loaf');
 
   await planEarly(page);
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeFocused();
@@ -179,7 +179,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   const stretch = page.getByRole('region', { name: 'This stretch', exact: true });
   await expect(stretch.getByRole('heading', { name: 'Nov 2 to Jan 31' })).toBeVisible();
   await expect(stretch).toContainText('Next planning Sun Jan 24');
-  await expect(page.getByRole('region', { name: 'Projects in this stretch' })).toContainText('First loaf');
+  await expect(page.getByRole('region', { name: 'Projects', exact: true })).toContainText('First loaf');
   expect(errors).toEqual([]);
 });
 

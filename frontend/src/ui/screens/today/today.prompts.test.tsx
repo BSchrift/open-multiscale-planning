@@ -66,7 +66,7 @@ describe('the end-of-block prompt', () => {
     expect(slider).toHaveAttribute('aria-valuetext', '2h');
     slideTo(slider, 90);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Added to To schedule.')).toBeVisible();
+    expect(await screen.findByText('Added to Unscheduled.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90);
   });
@@ -97,7 +97,7 @@ describe('the end-of-block prompt', () => {
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
   });
 
-  it('Not done sends it to To schedule, and Still going adds 30 minutes', async () => {
+  it('Not done sends it to Unscheduled, and Still going adds 30 minutes', async () => {
     const t = await open(async (w) => {
       await ended(w);
       await task(w, 't2', 'Paint the fence');
@@ -109,7 +109,7 @@ describe('the end-of-block prompt', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Not done: Write the report' }));
     await userEvent.click(within(await dialog('1 missed block')).getByRole('button', { name: 'Later' }));
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not');
-    expect(await within(screen.getByRole('region', { name: 'To schedule' })).findByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' })).toBeVisible();
+    expect(await within(screen.getByRole('region', { name: 'Unscheduled' })).findByRole('button', { name: 'Write the report, Project, 1 hour, Not done today' })).toBeVisible();
     const prompt = await dialog('Block ended');
     await userEvent.click(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25')));
@@ -161,7 +161,7 @@ describe('the end-of-block prompt', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('pb')))?.deleted_at).toBeTruthy();
   });
 
-  it('Select all then Not done sends every missed block to To schedule', async () => {
+  it('Select all then Not done sends every missed block to Unscheduled', async () => {
     const t = await open(async (w) => {
       await ended(w);
       await task(w, 't2', 'Paint the fence');
@@ -282,19 +282,19 @@ describe('the end-of-block prompt', () => {
     expect(await dialog('2 missed blocks')).toBeVisible();
   });
 
-  it('on desktop, missed blocks put off wait in the To schedule card, not an alert of their own', async () => {
+  it('on desktop, missed blocks put off wait in the Unscheduled card, not an alert of their own', async () => {
     await open(earlier);
     await userEvent.click(within(await dialog('2 missed blocks')).getByRole('button', { name: 'Later' }));
-    const card = await screen.findByRole('region', { name: 'To schedule' });
+    const card = await screen.findByRole('region', { name: 'Unscheduled' });
     expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
     expect(screen.queryAllByRole('status').filter((s) => /missed/.test(s.textContent ?? ''))).toEqual([]);
     await userEvent.click(within(card).getByRole('button', { name: 'Review' }));
     expect(await dialog('2 missed blocks')).toBeVisible();
   });
 
-  it("on desktop, opened from Plan for what this week missed, Today lands on the To schedule card and the missed blocks wait in it", async () => {
+  it("on desktop, opened from Plan for what this week missed, Today lands on the Unscheduled card and the missed blocks wait in it", async () => {
     await open(earlier, { params: { open: 'to-schedule' } });
-    const card = await screen.findByRole('region', { name: 'To schedule' });
+    const card = await screen.findByRole('region', { name: 'Unscheduled' });
     expect(await within(card).findByText('Check in on 2 missed blocks')).toBeVisible();
     await waitFor(() => expect(card).toHaveFocus());
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -318,7 +318,19 @@ describe('the start check-in', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
   });
 
-  it('Ask again in 10 minutes waits, and Skip takes it off the calendar into To schedule, with Undo', async () => {
+  it('Mark done finishes the task and ends the block now, with Undo', async () => {
+    const t = await open(late);
+    await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Mark done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW);
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(NOW);
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('done');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+  });
+
+  it('Ask again in 10 minutes waits, and Skip takes it off the calendar into Unscheduled, with Undo', async () => {
     const t = await open(late);
     await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Ask again in 10 minutes' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -326,7 +338,7 @@ describe('the start check-in', () => {
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));
     await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Skip, choose a new time later' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
-    // Not answered, so it isn't crossed off or sent to Needs a new time: it waits in To schedule.
+    // Not answered, so it isn't crossed off or sent to Needs a new time: it waits in Unscheduled.
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     expect(await getRecord(t.db, 'week_pick', weekPickId(DAY, 't1'))).toMatchObject({ minutes: 70 });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

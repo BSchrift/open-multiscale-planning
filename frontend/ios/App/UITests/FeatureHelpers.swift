@@ -38,13 +38,18 @@ extension XCUIApplication {
     func tapLabeled(startingWith prefix: String, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         tap(labeled(startingWith: prefix), until: effect, file: file, line: line)
     }
-    /// Opens the week's To schedule sheet from `count`, the count of what's waiting at the foot of the week's strip, and
-    /// waits for `effect` in it. On today the count opens Plan today, whose link at its end, To schedule this week, leads
-    /// there.
+    /// Opens the week's Unscheduled sheet from `count`, the count of what's unscheduled at the foot of the week's strip,
+    /// and waits for `effect` in it. On today the count opens Plan today, whose link at its end, Unscheduled this week,
+    /// leads there.
     func openToSchedule(_ count: XCUIElement, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        let week = webButton("To schedule this week")
+        let week = webButton("Unscheduled this week")
         tap(count, until: week, file: file, line: line)
         tap(week, until: effect, file: file, line: line)
+    }
+
+    /// The open time a row of the Unscheduled sheet offers, named for its time first: "5:45pm: Mix the dough".
+    func openTime(for title: String) -> XCUIElement {
+        page.buttons.matching(NSPredicate(format: "label MATCHES %@", "\\d[\\d:]*[ap]m: \(title)")).firstMatch
     }
 
     /// Opens a tab of the phone's bar (Today, Plan, Inbox, Goals, More), or a row under More (One offs, Notes, Analytics,

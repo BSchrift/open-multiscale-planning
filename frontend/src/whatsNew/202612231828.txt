@@ -1,0 +1,1 @@
+On iPhone, Capture's heading now takes two lines at most.

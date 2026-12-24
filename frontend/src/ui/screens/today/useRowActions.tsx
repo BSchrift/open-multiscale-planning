@@ -1,17 +1,21 @@
 // What a row of a day's list does besides its tick. Dragged onto the day, held first on phone and at once with a mouse,
-// it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as To
-// schedule's cards do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
-// (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup).
+// it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as Unscheduled's
+// rows do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
+// (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup). A
+// row under No day yet does the same, with Today to move to. One that can't have a day has no Move to, such as a repeating
+// task, whose days are its schedule's: a day would replace the repeat.
 
 import { useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { addDays, formatTimeOfDay, formatWeekdayLong, today, weekStart } from '../../../core/dates';
-import type { DayListRow } from '../../../core/dayList';
+import { canHaveDay, onDayList } from '../../../core/dayList';
+import type { DayBlock, DayListRow } from '../../../core/dayList';
 import type { Slot } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
 import { useDayTick } from '../../components/day/useDayTick';
+import { useFocusLanding } from '../../components/useFocusLanding';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { useOpenTask } from '../../components/task/TaskName';
@@ -23,12 +27,14 @@ import { useToSchedule } from './ToSchedule';
 /** Where the menu opens from the keys: this far in from the name's left, under it. */
 const MENU_INSET = 24;
 
-export function useRowActions(date: LocalDate) {
+/** `blocks` are the ones the list is drawn from. */
+export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
   const { clock, layout, platform } = useApp();
   const nav = useNav();
   const open = useOpenTask();
   const act = useWeekActions();
   const ticks = useDayTick();
+  const land = useFocusLanding();
   const lane = useToSchedule(date);
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(date));
   const [menu, setMenu] = useState<{ row: DayListRow; at: { x: number; y: number }; from: HTMLElement } | null>(null);
@@ -42,6 +48,11 @@ export function useRowActions(date: LocalDate) {
   const offers = (task: Task) => (lane ? lane.model.itemFor(task).offers.filter((o) => o.date >= on) : []);
   // Tomorrow, then the rest of the week after it.
   const days = Array.from({ length: 7 }, (_, n) => addDays(on, n + 1)).filter((d, n) => n === 0 || weekStart(d) === weekStart(on));
+  // A task with no day can be moved to today too.
+  const daysOf = (task: Task) => [
+    ...(onDayList(task, clock) ? [] : [{ id: `day:${on}`, label: 'Today' }]),
+    ...days.map((d, n) => ({ id: `day:${d}`, label: n === 0 ? 'Tomorrow' : formatWeekdayLong(d) })),
+  ];
   const entries = (task: Task): MenuEntry[] => [
     { id: 'done', label: 'Mark done', icon: 'done' },
     {
@@ -53,15 +64,16 @@ export function useRowActions(date: LocalDate) {
         { id: 'choose', label: 'Choose a time…' },
       ],
     },
-    {
-      id: 'move',
-      label: 'Move to',
-      icon: 'week',
-      submenu: [...days.map((d, n) => ({ id: `day:${d}`, label: n === 0 ? 'Tomorrow' : formatWeekdayLong(d) })), 'separator', { id: 'pick', label: 'Pick a day…' }],
-    },
+    ...(canHaveDay(task, blocks)
+      ? [{ id: 'move', label: 'Move to', icon: 'week' as const, submenu: [...daysOf(task), 'separator' as const, { id: 'pick', label: 'Pick a day…' }] }]
+      : []),
   ];
-  const choose = (row: DayListRow, id: string) => {
+  const choose = (row: DayListRow, id: string, from: HTMLElement) => {
     const { task } = row;
+    // Done, placed or moved, the row goes: focus goes on to the next one's name, or the one before.
+    const li = from.closest('li');
+    const next = li?.nextElementSibling ?? li?.previousElementSibling;
+    if (next && id !== 'choose' && id !== 'pick') land(() => next.querySelector<HTMLElement>('.dlname'));
     if (id === 'done') void ticks.tick(row);
     else if (id === 'choose') nav.go('week', { place: task.id });
     else if (id === 'pick') open(task.id);
@@ -71,7 +83,7 @@ export function useRowActions(date: LocalDate) {
     } else if (id.startsWith('day:')) void act.giveDay(task, id.slice(4));
   };
   const openMenu = (row: DayListRow, at: { x: number; y: number }, from: HTMLElement) => {
-    if (platform.showMenu) void platform.showMenu(nativeMenu(entries(row.task))).then((id) => id && choose(row, id));
+    if (platform.showMenu) void platform.showMenu(nativeMenu(entries(row.task))).then((id) => id && choose(row, id, from));
     else setMenu({ row, at, from });
   };
   const close = () => {
@@ -80,6 +92,8 @@ export function useRowActions(date: LocalDate) {
   };
 
   return {
+    /** The week's tasks with no day, for the end of the list (useNoDay). */
+    noDay: lane?.model.noDay ?? [],
     /**
      * A press on a row: dragged onto the day, it's placed there. A press on its circle is the tick's. None until the
      * week's free time is read, which a drop is measured against.
@@ -120,7 +134,7 @@ export function useRowActions(date: LocalDate) {
             onClose={close}
             onChoose={(id) => {
               close();
-              choose(menu.row, id);
+              choose(menu.row, id, menu.from);
             }}
           />
         )}

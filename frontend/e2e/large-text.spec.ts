@@ -1,8 +1,8 @@
 // The phone's chrome at the accessibility text sizes, 28pt body text and the largest, 53pt: the days of Today's week
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
-// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. At the largest, weekly and
-// stretch planning scroll whole, bars and all, so each step keeps most of the screen, as does Process, its card first;
+// text size; its pinned heading takes two lines at most; and with the keyboard up at the largest, its sheet ends where
+// the keyboard begins. At the largest, weekly and stretch planning scroll whole, bars and all, so each step keeps most of the screen, as does Process, its card first;
 // Pick's project names stay put rather than spill over the tasks under them, and its time popover's week pills wrap
 // inside it, above Save; and the task popup's bottom bar wraps
 // rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
@@ -202,7 +202,7 @@ test("at the largest text, Plan's month labels end above the first project's div
   await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
   await todayRead(page, true);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
+  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects', exact: true });
   const row = projects.getByRole('button', { name: /^The book, / });
   await expect(row).toBeVisible();
   await textSize(page, 53);
@@ -535,6 +535,38 @@ test("at the largest text with the keyboard up, the page panned to the name as o
   expect(field.y + field.height).toBeLessThanOrEqual(button.y);
   await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('capture-largest-keyboard.png') });
+});
+
+test("Capture's pinned heading takes two lines at most with a long project and milestone, at the usual and the largest text, and is read whole", async ({ page }, info) => {
+  const [project, milestone] = ['Renovate the kitchen and the downstairs bathroom', 'Order the cabinets, the worktop and the sink'];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [
+    ...week,
+    { type: 'project', id: 'p2', fields: { title: project, state: 'active', start: '2026-10-01', end: '2026-12-31' } },
+    { type: 'milestone', id: 'm2', fields: { project_id: 'p2', title: milestone, due: '2026-12-01' } },
+  ]);
+  await todayRead(page, true);
+  for (const body of [17, 53]) {
+    await textSize(page, body);
+    await page.getByRole('button', { name: 'Capture a task' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Capture' });
+    await sheet.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Measure the wall');
+    await sheet.getByRole('button', { name: 'Add details' }).click();
+    await sheet.getByRole('combobox', { name: 'Send to' }).selectOption(project);
+    await sheet.getByRole('button', { name: 'Add to milestone' }).click();
+    await sheet.getByRole('combobox', { name: 'Milestone' }).selectOption(milestone);
+    await expect(sheet.getByRole('combobox', { name: `Capture to ${project}, ${milestone}`, exact: true })).toBeAttached();
+    await settled(page);
+    await page.screenshot({ path: info.outputPath(`capture-heading-${body}.png`) });
+    const heading = sheet.locator('.capgrab label');
+    const lines = await heading.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+    expect(Math.round(lines), `the heading's lines at ${body}px text`).toBe(2);
+    expect((await sheet.locator('.capgrab').boundingBox())!.height, `the pinned strip at ${body}px text`).toBeLessThan((await sheet.boundingBox())!.height / 3);
+    expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet).toHaveCount(0);
+  }
 });
 
 test("at 200% text, the day's menu fits a 390pt screen with each item's words inside it", async ({ page }, info) => {

@@ -8,10 +8,9 @@
 // height, and the sum came to nothing, as it should; at larger text the field sits higher and the pan is shorter, and
 // sheets sat that much too low, Save under the keyboard.
 //
-// iOS's WebKit decides whether to pan the page from where a field is at the moment it takes focus, before there's a
-// keyboard to measure, and one already clear above it leaves the page where it is. So Search's field, docked at the foot
-// of the page, takes focus where it will stand once the keyboard is up (styles/shell.css): --keyboard-coming is what the
-// keyboard is about to cover, as the last one did, or shell.css's guess before the first.
+// Search's field, docked at the foot of the page, takes focus where it will stand once the keyboard is up
+// (styles/shell.css), so it's never under it: --keyboard-coming is what the keyboard is about to cover, as the last one
+// did, or shell.css's guess before the first. The page itself stays put because the field asks it to (screens/search).
 
 import { useEffect } from 'react';
 
@@ -49,6 +48,8 @@ export function useKeyboardInset(): void {
       root.setProperty('--keyboard', `max(0px, calc(${page} - ${Math.round(vv.offsetTop + vv.height)}px))`);
       root.setProperty('--viewport', `${Math.round(vv.height)}px`);
       measure();
+      // Search's field asks iOS not to move the page for it (screens/search); one that moves it all the same is put back.
+      if (vv.offsetTop > 0 && document.activeElement?.closest('.srdock')) window.scrollTo(0, 0);
     };
     const onFocus = (event: FocusEvent) => {
       measure();

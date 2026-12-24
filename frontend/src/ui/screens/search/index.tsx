@@ -140,11 +140,14 @@ export default function SearchScreen(props: ScreenProps) {
     return () => clearTimeout(timer);
   }, [status, empty]);
 
+  // iOS moves a page to put the field that takes focus in the middle of the room over the keyboard, though it's in full
+  // view, unless the page asks it not to. A tap's own focus can't ask, so on phone a tap focuses it the same way.
+  const focusField = () => input.current?.focus({ preventScroll: true });
   // Back from a task's or a note's popup, the field has focus again, with the same row lit; on phone, so it is each time
   // the page shows, with the keyboard up.
   const shown = useContext(PaneShown);
   useEffect(() => {
-    if (!opened && shown !== false) input.current?.focus();
+    if (!opened && shown !== false) focusField();
   }, [opened, shown]);
 
   // On phone the list goes when the app does, so it holds no memory in the background; Search builds it again.
@@ -220,7 +223,12 @@ export default function SearchScreen(props: ScreenProps) {
       <input
         ref={input}
         className="capinput srinput tagfillsfield"
-        autoFocus
+        autoFocus={!phone}
+        onMouseDown={(event) => {
+          if (!phone || event.currentTarget === document.activeElement) return;
+          event.preventDefault();
+          focusField();
+        }}
         role="combobox"
         aria-label="Search"
         aria-expanded={choices.length > 0}
@@ -251,7 +259,7 @@ export default function SearchScreen(props: ScreenProps) {
         id={opened.note}
         close={() => {
           setOpened(null);
-          input.current?.focus();
+          focusField();
         }}
       />
     ) : null;
@@ -263,7 +271,7 @@ export default function SearchScreen(props: ScreenProps) {
         setKind(k);
         setPages(1);
         setAt(start);
-        input.current?.focus();
+        focusField();
       }}
     />
   );

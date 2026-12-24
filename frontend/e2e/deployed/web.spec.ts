@@ -357,7 +357,8 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
 test('Week shows only a tag on the long history, once its read-back comes in', async ({}, info) => {
   test.skip(info.project.name !== 'history', 'Staging only: the history project, whose five years hold tags');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week', exact: true }).click();
-  const slot = page.locator('.tagslot');
+  // Today has one too, and stays drawn out of sight.
+  const slot = page.locator('.pane[aria-label="Week"] .tagslot');
   await slot.getByRole('button', { name: 'Tags, showing all' }).click(NETWORK);
   const picker = page.getByRole('dialog', { name: 'Show only a tag' });
   await picker.getByRole('option').first().click();

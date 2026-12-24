@@ -2,7 +2,7 @@
 // a block's length, both one still to come and the one under way.
 
 import { expect, test } from './platform';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectCaptureFits, expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
 import type { Seed } from './seed';
@@ -683,10 +683,10 @@ test("desktop: Capture beside a draft is narrow, so Send to and Milestone take a
   await capture.getByRole('combobox', { name: 'Milestone' }).selectOption('First draft');
   await settled(page);
   await page.screenshot({ path: info.outputPath('capture-draft-milestone.png') });
-  const box = async (l: Locator) => (await l.boundingBox())!;
-  const to = await box(capture.getByRole('combobox', { name: 'Send to' }));
-  const choice = await box(capture.getByRole('combobox', { name: 'Milestone' }));
-  const off = await box(capture.getByRole('button', { name: 'Remove from milestone' }));
+  // Read together, since Capture can still be moving to fit what was added.
+  const [to, choice, off] = await capture.evaluate((el) =>
+    [...el.querySelectorAll('.capplace select'), el.querySelector('[aria-label="Remove from milestone"]')!].map((x) => x.getBoundingClientRect().toJSON() as DOMRect),
+  ) as [DOMRect, DOMRect, DOMRect];
   expect(choice.y).toBeGreaterThan(to.y + to.height);
   expect(off.y).toBe(choice.y);
   expect(off.x).toBeGreaterThan(choice.x + choice.width);

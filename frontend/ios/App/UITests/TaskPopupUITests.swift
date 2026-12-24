@@ -56,7 +56,7 @@ final class TaskPopupUITests: ShellTestCase {
         XCTAssertFalse(keyboard.waitForExistence(timeout: 2), "the keyboard came up as the popup opened")
         let field = app.page.textViews["Description"]
         exists(field)
-        field.tap()
+        app.tap(field, until: keyboard)
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
         // With the keyboard, as type(_:into:) does, since the field can drop from the tree as the keyboard comes up.
         app.typeText("Use ")

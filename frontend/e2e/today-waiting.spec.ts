@@ -54,7 +54,7 @@ test("a one off dated today is on the day's list, and its popup's Schedule… pl
   expect(errors).toEqual([]);
 });
 
-test("work that didn't get done is a To schedule card: a suggested time places it with Undo, Drop gives it up with Undo, and work passed over at planning asks Keep or Drop first", async ({ page }, info) => {
+test("work that didn't get done is unscheduled: a suggested time places it with Undo, Drop gives it up with Undo, and work passed over at planning isn't there", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [
     planned,
@@ -68,51 +68,37 @@ test("work that didn't get done is a To schedule card: a suggested time places i
     block('b3', 't3', october(28, '09:00'), october(28, '10:00')),
     notDone('b3', october(28, '10:00')),
   ]);
-  // On phone, in the sheet behind Today's row of what's waiting for a time; on desktop, in To schedule above the day.
-  if (phone) await expect(page.getByRole('button', { name: '2 to schedule' })).toBeVisible();
-  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
-  await expect(page.getByText("2 tasks that didn't get done.")).toHaveCount(0);
-  const reportCard = lane.getByRole('button', { name: 'Write the report, 1h, Not done today, Project, to schedule' });
-  const notesCard = lane.getByRole('button', { name: 'Read the notes, 1h, Still want this?, Project, to schedule' });
-  await expect(reportCard).toBeVisible();
-  const actions = (title: string) => (phone ? page.getByRole('dialog', { name: title }) : page.getByRole('group', { name: title }));
-
-  // Passed over, it asks before offering a time.
-  await notesCard.click();
-  const asks = actions('Read the notes');
-  await expect(asks.getByText('Still want this?')).toBeVisible();
-  await expect(asks.getByRole('group', { name: 'Suggested times for Read the notes' })).toHaveCount(0);
-  if (phone) for (const name of ['Keep', 'Drop']) await expectTapTarget(asks.getByRole('button', { name, exact: true }));
-  await page.screenshot({ path: info.outputPath(`still-want-${info.project.name}.png`) });
-  await asks.getByRole('button', { name: 'Keep', exact: true }).click();
-  await expect(page.getByText('Kept Read the notes.')).toBeVisible();
-  await expect(asks.getByRole('group', { name: 'Suggested times for Read the notes' })).toBeVisible();
-  await asks.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(lane.getByRole('button', { name: 'Read the notes, 1h, Not done Oct 28, Project, to schedule' })).toBeVisible();
-
-  await reportCard.click();
-  const offer = actions('Write the report').getByRole('group', { name: 'Suggested times for Write the report' }).getByRole('button').first();
-  if (phone) await expectTapTarget(offer);
-  await offer.click();
+  // On phone, in the sheet behind the strip's count; on desktop, above the day.
+  if (phone) await expect(page.getByRole('button', { name: '1 unscheduled' })).toBeVisible();
+  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' });
+  const reportRow = lane.getByRole('button', { name: 'Write the report, Project, 1 hour, Not done today' });
+  await expect(reportRow).toBeVisible();
+  await expect(lane.getByText('Read the notes')).toHaveCount(0);
+  await expect(page.getByText('Still want this?')).toHaveCount(0);
+  const time = lane.getByRole('button', { name: /^\d\S*[ap]m: Write the report$/ });
+  if (phone) await expectTapTarget(time);
+  await time.click();
   await expect(page.getByText(/^Placed Write the report, /)).toBeVisible();
-  await expect(reportCard).toHaveCount(0);
+  await expect(reportRow).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(reportCard).toBeVisible();
+  await expect(reportRow).toBeVisible();
 
-  // Drop keeps the task in history as dropped, as Drop in planning does, rather than deleting it.
-  await reportCard.click();
-  await actions('Write the report').getByRole('button', { name: 'Drop', exact: true }).click();
+  // Drop, in the task's popup, keeps the task in history as dropped, as Drop in planning does, rather than deleting it.
+  await reportRow.click();
+  const actions = page.getByRole('dialog', { name: 'Write the report' });
+  if (phone) await expectTapTarget(actions.getByRole('button', { name: 'Drop', exact: true }));
+  await actions.getByRole('button', { name: 'Drop', exact: true }).click();
   await expect(page.getByText('Dropped Write the report.')).toBeVisible();
-  await expect(reportCard).toHaveCount(0);
+  await expect(reportRow).toHaveCount(0);
   await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.cancelled_at).toBeTruthy();
   expect((await readRecord(page, 'task', 't1'))?.deleted_at).toBeUndefined();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(reportCard).toBeVisible();
+  await expect(reportRow).toBeVisible();
   await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.cancelled_at ?? null).toBeNull();
   expect(errors).toEqual([]);
 });
 
-test("on a planned week, what changed since it was planned leads the phone's To schedule sheet and ends desktop Week's summary card", async ({ page }, info) => {
+test("on a planned week, what changed since it was planned leads the phone's Unscheduled sheet and ends desktop Week's summary card", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   // A version 7 id, as the app makes them, carries when it was made: one from before the plan was finished, one after.
   const madeAt = (iso: string) => {
@@ -153,8 +139,8 @@ test("on a planned week, what changed since it was planned leads the phone's To 
   expect(errors).toEqual([]);
 });
 
-test("on phone, To schedule's count is the week's, on Today's strip footer as on Plan's This week, and its sheet lists the day shown, leaving what has a day to the day's list", async ({ page }, info) => {
-  // Desktop's Today keeps the day's To schedule above the day, and its Plan has no This week card.
+test("on phone, the unscheduled count is the week's, on Today's strip footer as on Plan's This week, and its sheet leaves what has a day to the day's list", async ({ page }, info) => {
+  // Desktop's Today keeps the day's unscheduled work above the day, and its Plan has no This week card.
   test.skip(info.project.name !== 'phone', "the strip footer and Plan's week cards are the phone's");
   const shot = (name: string, scheme: string) => info.outputPath(`week-count-${name}-${info.project.name}-${scheme}.png`);
   const bill: Seed = { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Pay the bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-03' } } };
@@ -168,13 +154,13 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
     bank,
     // Picked for the week, with no day of its own.
     { type: 'week_pick', id: 'pick:2026-11-02:t3', fields: { week_start: '2026-11-02', task_id: 't3', minutes: 60 } },
-    // Not done this morning, so it needs a new time.
+    // Not done this morning.
     block('b1', 't1', at(2, '09:00'), at(2, '10:00')),
     notDone('b1', at(2, '10:00')),
   ]);
-  // The strip footer counts the week's, whichever day is shown: the pick and the work needing a new time. The one offs
+  // The strip footer counts the week's, whichever day is shown: the pick and the work not done. The one offs
   // with a day are on their days' lists instead.
-  const count = page.getByRole('button', { name: 'This week: 2 to schedule', exact: true });
+  const count = page.getByRole('button', { name: 'This week: 2 unscheduled', exact: true });
   await expect(count).toBeVisible();
   await (await openStrip(page)).getByRole('button', { name: /^Wed Nov 4/ }).tap();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday');
@@ -184,14 +170,13 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
     await page.screenshot({ path: shot('footer', scheme) });
   }
   await count.click();
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
   // The sheet's count is the footer's, with the time it all takes, the hour that didn't get done too.
   await expect(sheet.getByText('2 · 2h')).toBeVisible();
-  await expect
-    .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
-    .toEqual(['Waiting for Wednesday, Nov 4']);
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Write the report, 1h, Not done today, Project/ })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Read the notes, .*, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Write the report, Project, 1 hour, Not done today' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Read the notes, Project, 1 hour' })).toBeVisible();
+  // Its rows are given the day shown.
+  await expect(sheet.getByRole('button', { name: 'Wednesday, add day: Read the notes' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank), / })).toHaveCount(0);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });

@@ -111,7 +111,7 @@ describe('the missed blocks sheet', () => {
   it('Not done and Skipped save at once, each with its own words', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Not done: Email the editor' }));
-    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Email the editor: not done. It's in Unscheduled.")).toBeVisible();
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Skipped: Piano' }));
     expect(await screen.findByText('Piano: skipped.')).toBeVisible();
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
@@ -288,7 +288,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(focusedRow()).toBe('Email the editor');
     await userEvent.keyboard('3');
-    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Email the editor: not done. It's in Unscheduled.")).toBeVisible();
     await waitFor(() => expect(focusedRow()).toBe('Piano'));
 
     await userEvent.keyboard('i');
@@ -310,8 +310,8 @@ describe('the missed blocks sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await outcome(t, 'pb')).toBeUndefined();
 
-    // Put away, they wait in To schedule, beside the Needs a new time alert's own Review.
-    await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Review' }));
+    // Put away, they wait in Unscheduled.
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Unscheduled' })).getByRole('button', { name: 'Review' }));
     await sheet(4);
     await waitFor(() => expect(focusedRow()).toBe('Draft chapter five'));
     await userEvent.keyboard('s');
@@ -336,7 +336,7 @@ describe('the missed blocks sheet', () => {
     cleanup();
     // The next day, they're from an earlier day; the practice, a day's own, has passed.
     await renderScreen('today', { now: localToInstant('2026-11-03', 14 * 60, ZONE), zone: ZONE, layout: 'phone', seed: morning });
-    await userEvent.click(await screen.findByRole('button', { name: 'This week: 6 to schedule, 4 missed blocks to check in on' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'This week: 6 unscheduled, 4 missed blocks to check in on' }));
     // On today the count opens Plan today, which starts with them.
     await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Review' }));
     const dialog = await sheet(4);

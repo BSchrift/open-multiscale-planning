@@ -4,9 +4,9 @@
 
 import { actMidSlide, expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill, seed, settled } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill, seed, settled, skipPlanningOnToday } from './seed';
 import type { Seed } from './seed';
-import { openStrip } from './today';
+import { openStrip, waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
 
@@ -217,7 +217,7 @@ test.describe('phone', () => {
           }),
         body,
       );
-      // 9am, with a block at 11am, so there's a day to scroll down, and nothing to schedule, whose count comes in later.
+      // 9am, with a block at 11am, so there's a day to scroll down, and nothing unscheduled, whose count comes in later.
       const morning = SEEDS.filter((s) => s.type !== 'task' || s.id === 't-outline').map((s) => (s.id === 'b-outline' ? { ...s, fields: { ...s.fields, start: at(9, '11:00'), end: at(9, '12:00') } } : s));
       await open(page, [...morning, ...titles.map((title, i) => row(`a${i}`, title))], '09:00');
       await settled(page);
@@ -275,6 +275,33 @@ test.describe('phone', () => {
         await list(page).getByRole('button', { name: '1 more' }).tap();
         await expect(list(page)).not.toHaveClass(/\bpinned\b/);
         await expectOnTop(list(page).getByRole('button', { name: /^For today/ }));
+      });
+
+      test('"1 done" is tapped, and a tick under it doesn\'t pin it again while it\'s past the third', async ({ page }) => {
+        const some = new Set(['t-parcel', 't-books', 't-plants']);
+        await open(page, NOTHING.map((s) => (some.has(s.id!) ? SEEDS.find((x) => x.id === s.id)! : s)));
+        await settled(page);
+        await list(page).getByRole('button', { name: '1 done' }).tap();
+        await expect(list(page).locator('.foldbox[data-moving]')).toHaveCount(0);
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        const before = await placed(page);
+        await list(page).getByRole('checkbox', { name: 'Return the library books done' }).tap();
+        await expect(list(page).getByRole('button', { name: '2 done' })).toBeVisible();
+        const after = await placed(page);
+        expect([after.pinned, after.tall]).toEqual([false, before.tall]);
+        same(after.scroll, before.scroll);
+        // Closed again, it fits, and pins.
+        await list(page).getByRole('button', { name: '2 done' }).tap();
+        await expect(list(page)).toHaveClass(/\bpinned\b/);
+      });
+
+      test('"1 more" is tapped, and a tick brings it back within the third', async ({ page }) => {
+        await scrolled(page, ['Buy stamps', 'Call the bank', 'Water the plants']);
+        await list(page).getByRole('button', { name: '1 more' }).tap();
+        await expect(list(page)).not.toHaveClass(/\bpinned\b/);
+        await list(page).getByRole('checkbox', { name: 'Buy stamps done' }).tap();
+        await expect(list(page).getByRole('button', { name: '1 done' })).toBeVisible();
+        await expect(list(page)).toHaveClass(/\bpinned\b/);
       });
 
       test('Today shows again from another tab, where the page was', async ({ page }) => {
@@ -561,7 +588,7 @@ test.describe('phone', () => {
 
 test.describe('desktop', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', "the desktop's column"));
-  // The week's picks: one with a day, which the list has, and one without, which To schedule keeps.
+  // The week's picks: one with a day, which the list has, and one without, which Unscheduled keeps.
   const picks: Seed[] = [
     { type: 'task', id: 't-notes', fields: { title: 'Read the chapter 2 notes', kind: 'project', project_id: 'p1', estimate_min: 45 } },
     { type: 'week_pick', id: 'pick:2026-12-07:t-notes', fields: { week_start: '2026-12-07', task_id: 't-notes', minutes: 45 } },
@@ -581,8 +608,8 @@ test.describe('desktop', () => {
       // Beside the day: right of the timeline, from about the Now card's top.
       const [c, timeline] = [(await column.boundingBox())!, (await page.getByRole('region', { name: "Today's timeline" }).boundingBox())!];
       expect(c.x).toBeGreaterThanOrEqual(timeline.x + timeline.width);
-      // To schedule keeps the pick with no day; the one with a day is on the list.
-      const lane = page.getByRole('region', { name: 'To schedule' });
+      // Unscheduled keeps the pick with no day; the one with a day is on the list.
+      const lane = page.getByRole('region', { name: 'Unscheduled' });
       await expect(lane.getByText('Read the chapter 2 notes')).toBeVisible();
       await expect(lane.getByText('Email Sam the figures')).toHaveCount(0);
       await page.screenshot({ path: shots(`desktop-${theme}`) });
@@ -626,6 +653,7 @@ test.describe('desktop', () => {
     await column.getByRole('button', { name: '1 done' }).click();
     const plants = column.getByRole('checkbox', { name: 'Water the plants done' });
     await expect(plants).toBeChecked();
+    // Until it has eased open, a press on a row still cut off lands on the card behind it.
     await expect(column.locator('.foldbox[data-moving]')).toHaveCount(0);
     await plants.click();
     await expect(column.getByRole('button', { name: '1 done' })).toHaveCount(0);
@@ -647,46 +675,18 @@ test.describe('desktop', () => {
   });
 });
 
-test.describe('what is left from before this week', () => {
-  const left: Seed[] = [
-    { type: 'task', id: 't-drill', fields: { title: 'Return the drill', kind: 'project', project_id: 'p1', estimate_min: 20, ...once('2026-12-01') } },
-    { type: 'task', id: 't-water', fields: { title: 'Pay the water bill', kind: 'one_off', estimate_min: 10, deadline: true, ...once('2026-12-03') } },
-  ];
-
-  test('is one row of the list, counted in its heading, that opens planning at Pick tasks with them under Needs a new time', async ({ page }, info) => {
-    await open(page, [...SEEDS, ...left]);
-    const band = list(page);
-    const row = band.getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' });
-    await expect(row).toBeVisible();
-    await expect(band.getByText('8 · 1h 30m+')).toBeVisible();
-    await expect(band.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
-    if (info.project.name === 'phone') await expectTapTarget(row);
-    await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-light`) });
-    await row.click();
-    const group = page.getByRole('region', { name: 'Needs a new time' });
-    await expect(group.getByText('Write the report · Was for Tue Dec 1 · 20m')).toBeVisible();
-    await expect(group.getByText('One offs · Was due Thu Dec 3 · 10m')).toBeVisible();
-    await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-planning-light`) });
-  });
-
-  test('at the largest text the row fits the screen once the list is opened', async ({ page }, info) => {
-    test.skip(info.project.name !== 'phone', 'the iPhone text sizes');
-    await page.addInitScript(() =>
-      addEventListener('DOMContentLoaded', () => {
-        const style = document.createElement('style');
-        style.textContent = "[data-layout='phone'] { --pt: calc(53px / 17) !important; }";
-        document.head.append(style);
-      }),
-    );
-    await open(page, [...SEEDS, ...left]);
-    const band = list(page);
-    await expect(band.getByRole('button', { name: /^For today/ })).toHaveAccessibleName('For today, 8 tasks, 1 hour 30 minutes, 2 not estimated');
-    await band.getByRole('button', { name: /^For today/ }).click();
-    const row = band.getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' });
-    await expectTapTarget(row);
-    expect(await band.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await page.screenshot({ path: shots('phone-need-a-new-time-largest-text-light') });
-  });
+test("a task left from before this week is unscheduled until the week is planned, not a row of the day's list", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const drill: Seed = { type: 'task', id: 't-drill', fields: { title: 'Return the drill', kind: 'project', project_id: 'p1', estimate_min: 20, ...once('2026-12-01') } };
+  const unplanned = SEEDS.filter((s) => s.type !== 'week_plan');
+  await open(page, [...unplanned, drill]);
+  if (phone) {
+    await skipPlanningOnToday(page);
+    await expect((await waitingSheet(page)).getByRole('button', { name: 'Return the drill, Project, 20 minutes, Was for Tue Dec 1' })).toBeVisible();
+    return;
+  }
+  await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText('Was for Tue Dec 1')).toBeVisible();
+  await expect(list(page).getByText('Return the drill')).toHaveCount(0);
 });
 
 test('Inbox rows say the day or hours they were given, those items first', async ({ page }, info) => {

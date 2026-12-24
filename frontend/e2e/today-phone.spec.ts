@@ -230,14 +230,14 @@ test('the morning is drawn above where the day opens, and a block there still to
   await expect(morning).toBeInViewport();
 });
 
-test("what's waiting for a time is one row and one sheet; a card held there lifts out, and the sheet steps aside for the day", async ({ page }) => {
+test("what's waiting for a time is one row and one sheet; a row held there lifts out, and the sheet steps aside for the day", async ({ page }) => {
   await open(page, '14:10', [
     ...day,
     task('t4', 'Read the Q4 report', { estimate_min: 60 }),
     { type: 'week_pick', id: 'pick:2026-11-02:t4', fields: { week_start: '2026-11-02', task_id: 't4', minutes: 60 } },
   ]);
   const sheet = await waitingSheet(page);
-  const report = sheet.getByRole('button', { name: /^Read the Q4 report, .*, Project/ });
+  const report = sheet.getByRole('button', { name: /^Read the Q4 report, Project, / });
   await expect(report).toBeVisible();
   // Held and dragged over the day at 7pm, where nothing is.
   const hour = page.locator('.dayhr', { hasText: /^7pm$/ });

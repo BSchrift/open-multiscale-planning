@@ -46,7 +46,7 @@ test.describe('desktop', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', "Week's grid"));
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`every kind given a day is a chip on its band, with its circle, and not in To schedule, ${theme}`, async ({ page }) => {
+    test(`every kind given a day is a chip on its band, with its circle, and not in Unscheduled, ${theme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await openWeek(page);
       await expect(band(page, '2026-12-09').getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
@@ -60,7 +60,7 @@ test.describe('desktop', () => {
       const [chip, thu, fri] = [(await run.boundingBox())!, (await band(page, '2026-12-10').boundingBox())!, (await band(page, '2026-12-11').boundingBox())!];
       expect(chip.x).toBeCloseTo(thu.x, 0);
       expect(chip.x + chip.width).toBeCloseTo(fri.x + fri.width, 0);
-      const lane = page.getByRole('region', { name: 'To schedule' });
+      const lane = page.getByRole('region', { name: 'Unscheduled' });
       await expect(lane.getByText('Read the chapter 2 notes')).toBeVisible();
       await expect(lane.getByText('Email Sam the figures')).toHaveCount(0);
       await expect(page.locator('.wklegend').getByText('Inbox')).toBeVisible();
@@ -86,7 +86,7 @@ test.describe('desktop', () => {
 
   test("a card dragged onto a day's band is given that day, and a chip dragged onto the day's hours gets a time", async ({ page }) => {
     await openWeek(page);
-    const card = page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Read the chapter 2 notes/ });
+    const card = page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: /^Read the chapter 2 notes/ });
     const from = (await card.boundingBox())!;
     const fri = (await band(page, '2026-12-11').boundingBox())!;
     await grabMouse(page, { x: from.x + 20, y: from.y + 10 });
@@ -96,7 +96,7 @@ test.describe('desktop', () => {
     await page.mouse.up();
     await expect(page.getByText('Moved Read the chapter 2 notes to Friday, no set time')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 't-notes'))?.schedule).toEqual({ type: 'once', from: '2026-12-11', to: null });
-    await expect(page.getByRole('region', { name: 'To schedule' }).getByText('Read the chapter 2 notes')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText('Read the chapter 2 notes')).toHaveCount(0);
 
     // Thursday's chip onto Thursday's hours, 26px an hour from 6am: 8am.
     const chip = band(page, '2026-12-10').locator('.dlchip', { hasText: 'Order a present' });

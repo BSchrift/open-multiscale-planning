@@ -1,5 +1,5 @@
 // What changed since the week was planned (core/queue.ts sincePlanned): the missed blocks to check in on and what's new
-// in the Inbox. On phone it's the first group of To schedule's sheet, holding the check-in row as it was; on desktop,
+// in the Inbox. On phone it's the first group of Unscheduled's sheet, holding the check-in row as it was; on desktop,
 // the last line of Week's summary card. No new row anywhere, and nothing opens by itself.
 
 import type { ReactNode } from 'react';
@@ -26,7 +26,7 @@ function useProcess(since: SincePlanned | null) {
 }
 
 /**
- * The top of To schedule's sheet: on a planned week a Since you planned group of the check-in row and what's new in the
+ * The top of Unscheduled's sheet: on a planned week a Since you planned group of the check-in row and what's new in the
  * Inbox, each only when there's something; on a week placed without planning, the check-in row on its own. onLeave
  * closes the sheet before either opens what it leads to.
  */

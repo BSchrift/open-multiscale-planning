@@ -101,7 +101,7 @@ describe("a block's quick menu", () => {
     await userEvent.keyboard('{ArrowRight}');
     const sub = await screen.findByRole('menu', { name: 'Move to' });
     expect(move).toHaveAttribute('aria-expanded', 'true');
-    // The next free time after it, tomorrow at the same time, or back to To schedule; or Week, to place it by hand.
+    // The next free time after it, tomorrow at the same time, or back to Unscheduled; or Week, to place it by hand.
     expect(entries(sub)).toEqual(['Next free time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a time…']);
     expect(within(sub).getByRole('menuitem', { name: 'Next free time, 5pm' })).toHaveFocus();
     await userEvent.keyboard('{ArrowLeft}');
@@ -117,7 +117,7 @@ describe("a block's quick menu", () => {
     expect(await screen.findByRole('menu', { name: 'Write the report' })).toBeVisible();
   });
 
-  it("Remove from calendar puts a practice's session in To schedule, saying where it was, with Undo", async () => {
+  it("Remove from calendar puts a practice's session in Unscheduled, saying where it was, with Undo", async () => {
     const t = await open(async (w) => {
       await day(w);
       await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', preferred_times: [18 * 60], state: 'active' }, 'pr');
@@ -125,11 +125,11 @@ describe("a block's quick menu", () => {
     });
     rightClick(await screen.findByRole('button', { name: /^Piano practice, 6pm to 6:30pm/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Piano practice from Mon 6pm. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Piano practice from Mon 6pm. It's in Unscheduled.")).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'session:pr:2026-11-02')).toMatchObject({ cancelled: true });
-    // It waits in To schedule, with its set time first.
-    const lane = await screen.findByRole('region', { name: 'To schedule' });
-    expect(within(lane).getByText('30m · usually 6pm')).toBeVisible();
+    // It waits in Unscheduled, with its set time first.
+    const lane = await screen.findByRole('region', { name: 'Unscheduled' });
+    expect(within(lane).getByText('usually 6pm')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-02'))?.cancelled).toBeNull());
   });
@@ -158,7 +158,7 @@ describe("a block's quick menu", () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00')));
 
     await choose(['Remove from calendar']);
-    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in Unscheduled on Week.")).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
 
@@ -183,7 +183,7 @@ describe("a block's quick menu", () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00') });
 
-    // Replace sends the fence back to To schedule, with one Undo for both.
+    // Replace sends the fence back to Unscheduled, with one Undo for both.
     await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Replace' }));
     expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00', TOMORROW) });
@@ -231,7 +231,7 @@ describe("a block's quick menu", () => {
 
     rightClick(await report());
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in Unscheduled on Week.")).toBeVisible();
   });
 
   it('Partly on a block gone by asks for the time left, as the end of a block does', async () => {

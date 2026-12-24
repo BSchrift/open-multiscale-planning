@@ -219,7 +219,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Partly | Half filled with the kind's tint, showing how much got done, a half-circle badge and the word Partly. |
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
-| Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
+| Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. While a new task is drafted in planning's Schedule step, the block waiting there takes a suggestion's dashed outline, in `--placing`, and its suggested times go, so the draft stands alone. |
 | Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
 | Drop target | A 2px dashed accent outline over a faint accent wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
@@ -355,13 +355,40 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
   match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
-- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as To schedule's cards
-  are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
+- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
   and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
   the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
+  A row can hold a control at its end (`actions.end`), in a column of its own so the meta before it lines up, and under
+  the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
+- **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
+  a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
+  day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
+  Undo, and the chosen day pressed again, or Remove from Thursday, takes it off. The calendar is `WeekCalendar`, which
+  Pick's time popover draws too, where it waits for Save and the arrows choose; here they only move, for Enter to
+  choose. Neither is on the reference page, since they read the task; their component tests hold
+  them.
+- **No day yet** (`useNoDay`, in `components/day`): what ends a day's list, a `Fold` of the week's tasks with neither a
+  time nor a day, closed until pressed and kept so on the device. Desktop's Today has none, since Unscheduled, above the day there, has
+  the same tasks. Its button is quiet, with the count and a chevron: a line
+  across the list on desktop, and on phone the end of Add task's line, with "N done" on the heading's then, so it takes no
+  row from the pinned list. Its rows are plain day rows with the meta under the name, ending in the day shown with a plus,
+  "Today", which one press gives, and the calendar (`GiveDay`) for another, both quiet since every row has them. A task that
+  can't be given a day, one that repeats or has part of its time placed, has neither. Twelve show, then Show N more.
+- **Waiting rows** (`useWaitingRows`, in `components/day`): the rows No day yet and Plan today's lists share, for a task
+  with no day, or with a day and no time. Where the list offers times, as Unscheduled and For today do in Plan today, the
+  name has the row's width but its estimate's, and what gives it a time is on the line under it, beside why it's here,
+  such as Not done Nov 17: an open time that day, the one outlined button, then the day shown with a plus, then the calendar for another day, Remove from this week
+  and Choose a time. Every row with a one-line name is one height. A repeat has no day to give, so its calendar places it
+  by hand. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the tasks
+  under Practices. With no open time that day the list says so once, above it. On desktop, Unscheduled above the day and
+  the week is these rows in columns at least 320px wide (`dlcols`), the name over its line with its time and calendar at
+  the end, six before Show N more, and a mouse drags one onto the calendar. Week's times say their day, Tue 5pm.
+- **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
+  Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
+  toast over one goes unheard. Around the sheet and what changes things in it; on desktop the toast says it.
 - **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
   offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
   edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
@@ -444,13 +471,13 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Stop for a while | **Pause**, **Resume** | Paused | Paused {name}. | a project, practice or block |
 | Bring it back | **Restore** | | Restored {name}. | a goal or project from Archived, a note from Recently deleted |
 | Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
-| Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |
-| Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
-| Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
+| Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week or from its day, a milestone from this plan, a tag, an attachment, away dates |
+| Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to a day or another milestone |
+| Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} unscheduled. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
-| Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
+| Yes, still wanted | **Keep** | | Kept {name}. | an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
 | Leave a view | **Close** | | | popups, sheets and editors |
@@ -465,7 +492,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
   destructive.
-- **No to Still want this? is Drop,** which keeps the task in history, as Drop does everywhere.
+- **Unscheduled is what this week has with no time:** picked for it, missed since it was planned, or until it's planned,
+  left from the last. Work passed over when the week was planned isn't in it: Pick tasks' Needs a new time, One offs or
+  its project has it.
 - **A button names the kind of record only where kinds sit together,** as in planning: Mark project done, Drop
   milestone.
 - **A toast says what happened,** with the past-tense verb first where one fits: Deleted Renew passport.

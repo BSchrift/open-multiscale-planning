@@ -1,7 +1,7 @@
 // The desktop week: seven day columns from 6am to 11pm, with closed hours and calendar events behind the blocks, and
 // blocks at the same time side by side.
 // While editing, blocks drag on a 15-minute grid and snap to a suggested time within 20 minutes; the bottom edge
-// changes the length, on a block tall enough to have one. A move or resize is reported once, on drop; let go over To schedule, a block comes off the
+// changes the length, on a block tall enough to have one. A move or resize is reported once, on drop; let go over Unscheduled, a block comes off the
 // calendar through onUnschedule. Week and the planning Schedule step share it, as HoldWeekGrid (HoldWeekGrid.tsx), where
 // a press held on empty time drafts an hour there and opens Capture on it.
 //
@@ -147,7 +147,7 @@ export interface WeekGridProps {
    */
   onChange?(id: string, slot: Slot): unknown;
   onRemove?(id: string): void;
-  /** A block let go over To schedule, which takes it off the calendar, or over a day's band, which also gives it that day. */
+  /** A block let go over Unscheduled, which takes it off the calendar, or over a day's band, which also gives it that day. */
   onUnschedule?(id: string, date?: LocalDate): void;
   /** Time ranges, each drawn by `draw` across its hours on its day: blocks across one keep clear of its rail. */
   ranges?: readonly { key: string; date: LocalDate; from: number; to: number; draw(top: number, height: number): ReactNode }[];
@@ -317,7 +317,7 @@ export function WeekGrid(props: WeekGridProps) {
 
   return (
     <div className="gridbox">
-      <div ref={grid} className="grid" role="group" aria-label="Week calendar">
+      <div ref={grid} className={held ? 'grid drafting' : 'grid'} role="group" aria-label="Week calendar">
         <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
           {hours.map((h) => (
             <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
@@ -600,9 +600,9 @@ export function WeekGrid(props: WeekGridProps) {
 /** Empty time is a day itself and its closed hours, not a block, an event or a suggested time. */
 const empty = (target: EventTarget) => !(target as Element).closest('.ev:not(.ev-closed), button');
 
-/** The blocks and calendar events on a draft's day at its time. */
+/** The blocks and calendar events on a draft's day at its time, a placed block being changed too, where it's placed. */
 export const sharedWith = (held: Slot, blocks: readonly GridBlock[], ctx: SlotContext) =>
-  [...blocks.filter((b) => !b.draft), ...ctx.busy].filter((o) => o.date === held.date && o.start < held.end && held.start < o.end);
+  [...blocks.filter((b) => !b.draft || ctx.placed.some((p) => p.id === b.id && same(p, b))), ...ctx.busy].filter((o) => o.date === held.date && o.start < held.end && held.start < o.end);
 
 /** Closed hours for project work, merged into runs of half hours. */
 function closedZones(date: LocalDate, ctx: SlotContext, y: (m: number) => number) {

@@ -3,7 +3,7 @@
 
 import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
 import type { LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
@@ -14,6 +14,13 @@ export function dayListTitle(day: LocalDate, today: LocalDate): string {
 /** What Add task on a day's list is called: 'Add task for today', 'Add task for tomorrow', 'Add task for Friday'. */
 export const addTaskFor = (day: LocalDate, today: LocalDate): string => `Add task for ${dayWords(day, today).said}`;
 
+/** The week a count or sheet speaks of: "this week", "next week", or "the week of Nov 16". */
+export const weekSaid = (week: LocalDate, current: LocalDate): string =>
+  week === current ? 'this week' : week === addWeeks(current, 1) ? 'next week' : `the week of ${formatDate(week)}`;
+
+/** What No day yet, at the end of a day's list, is called: 'No day yet, 5 tasks this week'. */
+export const noDaySaid = (n: number, week: LocalDate, current: LocalDate): string => `No day yet, ${n} task${n === 1 ? '' : 's'} ${weekSaid(week, current)}`;
+
 /** '15 minutes', '1 hour', '2 hours 30 minutes'. */
 export function minutesSaid(minutes: Minutes): string {
   const h = Math.floor(minutes / 60);
@@ -21,6 +28,10 @@ export function minutesSaid(minutes: Minutes): string {
   const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
   return [h ? part(h, 'hour') : '', m || !h ? part(m, 'minute') : ''].filter(Boolean).join(' ');
 }
+
+/** A line's times in words, for a screen reader: '45m' is '45 minutes', '2h of 3h left' is '2 hours of 3 hours left'. */
+export const timesSaid = (line: string): string =>
+  line.replace(/\b(?:(\d+)h(?: (\d+)m)?|(\d+)m)\b/g, (_, h?: string, m?: string, only?: string) => minutesSaid(Number(h ?? 0) * 60 + Number(m ?? only ?? 0)));
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -65,12 +76,17 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
     case 'run':
       return { meta: `${formatWeekday(row.from!)} to ${formatWeekday(row.day)}`, said: `any day ${formatWeekdayLong(row.from!)} to ${formatWeekdayLong(row.day)}`, ...none };
     default: {
+      if (row.news) return { meta: row.news, said: timesSaid(row.news), ...none };
       if (row.task.time != null) return { meta: formatTimeOfDay(row.task.time), said: `at ${formatTimeOfDay(row.task.time)}`, ...none };
       const minutes = minutesOf(row);
       return minutes ? { meta: formatMinutes(minutes), said: minutesSaid(minutes), ...none } : { meta: '', said: '', ...none };
     }
   }
 }
+
+/** The day a task left from before the week had: 'Was for Thu Nov 12', or for a deadline or a time range, 'Was due Fri Nov 13'. */
+export const leftWords = (row: Pick<DayListRow, 'reason' | 'day'>): string =>
+  `${row.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatWeekday(row.day)} ${formatDate(row.day)}`;
 
 /**
  * The heading's count of the open rows and the time they add up to: '6 · 1h', with a plus when some have no estimate,
@@ -92,7 +108,7 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
 }
 
 /** A day in a row's meta: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else 'Fri Dec 18'; said in full. */
-function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
+export function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
   if (d === today) return { shown: 'Today', said: 'today' };
   if (d === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
   if (d > today && d < addDays(today, 7)) return { shown: formatWeekday(d), said: formatWeekdayLong(d) };

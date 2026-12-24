@@ -1,10 +1,10 @@
-// A row of a day's list, plain as To schedule's cards are: the kind's edge, the check circle, the name and a short meta
+// A row of a day's list, plain as Unscheduled's cards are: the kind's edge, the check circle, the name and a short meta
 // line. No tint, since a tint is for what holds time. The phone's list and the desktop column draw it, and Week's band
 // draws it as a chip.
 
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { DayListRow } from '../../../core/dayList';
-import { rowWords } from '../../../core/dayWords';
+import { rowWords, timesSaid } from '../../../core/dayWords';
 import type { TaskKind } from '../../../core/types';
 import { useOpenTask } from '../task/TaskName';
 import { Icon } from '../ds/Icon';
@@ -19,10 +19,15 @@ const KIND: Partial<Record<TaskKind, { cls: string; name: string }>> = {
 
 /** What a row does besides its tick (useRowActions): a press that drags it onto the day, and its menu on desktop. */
 export interface RowActions {
+  /** A control at the row's end, such as its day (GiveDay). */
+  end?: ((row: DayListRow) => ReactNode) | undefined;
   press?(e: ReactPointerEvent<HTMLElement>, row: DayListRow): void;
   menu?(e: MouseEvent<HTMLElement>, row: DayListRow): void;
   menuKey?(e: KeyboardEvent<HTMLElement>, row: DayListRow): void;
 }
+
+/** A press on the row itself, rather than on the control at its end or in what that opens, which is drawn over the page. */
+const own = (e: MouseEvent<HTMLElement>) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest('.dlend');
 
 export function DayRow(props: {
   row: DayListRow;
@@ -45,16 +50,17 @@ export function DayRow(props: {
   return (
     <li
       className={`${cls}${props.actions?.press ? ' dldrag' : ''}`}
+      data-row={task.id}
       onAnimationEnd={props.leaving ? props.onLeft : undefined}
-      onPointerDown={props.actions?.press && ((e) => props.actions!.press!(e, row))}
-      onContextMenu={props.actions?.menu && ((e) => props.actions!.menu!(e, row))}
+      onPointerDown={props.actions?.press && ((e) => own(e) && props.actions!.press!(e, row))}
+      onContextMenu={props.actions?.menu && ((e) => own(e) && props.actions!.menu!(e, row))}
     >
       <CheckCircle checked={done} label={`${task.title} done`} onChange={(_, box) => props.onToggle(row, box)} />
       <span className="dlrt">
         <button
           className="dlname"
           type="button"
-          aria-label={[task.title, kind.name, words.said].filter(Boolean).join(', ')}
+          aria-label={[task.title, kind.name, words.said, row.why].filter(Boolean).join(', ')}
           onClick={() => open(task.id)}
           onKeyDown={props.actions?.menuKey && ((e) => props.actions!.menuKey!(e, row))}
         >
@@ -77,7 +83,57 @@ export function DayRow(props: {
           )
         )}
         {props.pills && <span className="dlmeta">{props.pills}</span>}
+        {row.why && (
+          <span className="dlwhy" aria-hidden="true">
+            {row.why}
+          </span>
+        )}
       </span>
+      {/* It stays while a ticked row fades, out of use, so nothing in the row moves. */}
+      {props.actions?.end && (
+        <div className="dlend" inert={done}>
+          {props.actions.end(row)}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * A practice's session waiting for a time, drawn as the tasks above it are, with its own edge. It has no circle, since
+ * a session is answered from its block, so its name starts where theirs do.
+ */
+export function SessionRow(props: {
+  id: string;
+  title: string;
+  /** How long it takes: '30m', or '30m each'. */
+  meta: string;
+  /** Its line: 'Thu, usually 7am', or with warn why its set time can't be used, 'Thu, 7am is taken'. */
+  why: string;
+  warn?: boolean;
+  onOpen(): void;
+  press?: ((e: ReactPointerEvent<HTMLElement>) => void) | undefined;
+  end: ReactNode;
+}) {
+  const { press } = props;
+  return (
+    <li className={`dlrow k-practice s-planned${press ? ' dldrag' : ''}`} data-row={props.id} onPointerDown={press && ((e) => own(e) && press(e))}>
+      <span className="dlnocheck" />
+      <span className="dlrt">
+        <button className="dlname" type="button" aria-label={[props.title, 'Practice', timesSaid(props.meta), props.why].filter(Boolean).join(', ')} onClick={props.onOpen}>
+          <span className="blktitle">{props.title}</span>
+        </button>
+        <span className="dlmeta" aria-hidden="true">
+          {props.meta}
+        </span>
+        {props.why && (
+          <span className="dlwhy" aria-hidden="true">
+            {props.warn && <Icon name="warning" size={16} className="dlwarn" />}
+            {props.why}
+          </span>
+        )}
+      </span>
+      <div className="dlend">{props.end}</div>
     </li>
   );
 }

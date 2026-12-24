@@ -84,7 +84,7 @@ describe('hold to create on the timeline', () => {
         expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toEqual([]);
       });
 
-      it('Capture’s search lists To schedule, and picking a task there places it in the drafted time instead, with Undo', async () => {
+      it('Capture’s search lists Unscheduled, and picking a task there places it in the drafted time instead, with Undo', async () => {
         const t = await open(
           async (w) => {
             await day(w);
@@ -94,7 +94,7 @@ describe('hold to create on the timeline', () => {
           },
           { layout },
         );
-        // With work to schedule, the phone's blocks are buttons, so the day is ready once the block is drawn at all.
+        // With unscheduled work, the phone's blocks are buttons, so the day is ready once the block is drawn at all.
         await screen.findByLabelText(/^Write the report, 4pm to 5pm/, {}, { timeout: 5000 });
         press('17:46', layout);
         await pass(450);

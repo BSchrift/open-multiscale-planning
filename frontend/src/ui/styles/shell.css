@@ -291,7 +291,7 @@ p {
    Over a sheet it still drops from the top. */
 [data-layout]:not(:has(.sheet)) .toast[data-docked] {
   top: auto;
-  bottom: calc(var(--dock) + var(--space-2));
+  bottom: calc(max(var(--dock), env(safe-area-inset-bottom)) + var(--space-2));
   /* At the largest text sizes it scrolls rather than run off the top of the screen. */
   max-height: calc(100vh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
   max-height: calc(100dvh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
@@ -335,6 +335,27 @@ p {
      shortcut: buttons that wrap onto a second row at the largest text still cover the line's foot; measure the bar if
      that's seen. */
   scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
+}
+
+/* What was just done in a sheet, with Undo, held at its foot (SheetSays.tsx), over the padding below it. */
+.sheetsaid:not(:empty) {
+  --foot: max(var(--space-8), env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--foot));
+  padding: var(--space-1) var(--space-4) var(--foot);
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: var(--raised);
+}
+
+/* Its words wrap beside Undo, or over it at the largest text. */
+.sheetsaid > span {
+  flex: 1 1 8em;
 }
 
 /* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
@@ -614,13 +635,16 @@ p {
   overflow-wrap: anywhere;
 }
 
+/* Kept in sight at the foot of a toast that scrolls, as one above a tall bar does at the largest text sizes. */
 .toastact {
+  position: sticky;
+  bottom: 0;
   flex: none;
   margin-left: auto;
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: 0;
-  background: transparent;
+  background: var(--ink);
   color: var(--ink-action);
   font-weight: var(--fw-strong);
 }

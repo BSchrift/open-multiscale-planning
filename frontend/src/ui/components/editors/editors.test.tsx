@@ -247,9 +247,9 @@ describe("What about the other 30m? in the undo history", () => {
   it('undoes Split it from the history, giving the block its length back', async () => {
     const t = await renderInApp(<SplitAsk ask={ask} onDone={() => undefined} />, { seed });
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
-    expect((await screen.findByText('Split it keeps 30m to schedule. Change the estimate takes it off the task.')).childNodes).toHaveLength(1);
+    expect((await screen.findByText('Split it keeps 30m unscheduled. Change the estimate takes it off the task.')).childNodes).toHaveLength(1);
     await userEvent.click(await screen.findByRole('button', { name: 'Split it' }));
-    expect(await screen.findByText('Split Paint the fence: 30m stays to schedule.')).toBeVisible();
+    expect(await screen.findByText('Split Paint the fence: 30m stays unscheduled.')).toBeVisible();
     expect(t.history.next().undo).toBe('Split');
     expect((await t.history.undo()).kind).toBe('done');
     expect(instantMs((await getRecord(t.db, 'time_block', 'b1'))!.end)).toBe(Date.parse('2026-11-03T00:00:00Z'));

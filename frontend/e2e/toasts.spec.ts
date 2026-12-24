@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
-import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
+import { expectOnTop, openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 // A toast never covers a bar docked at the foot of the screen: Process's buttons, or a flow's bottom bar with Continue
@@ -33,6 +33,15 @@ async function expectAbove(page: Page, bar: Locator) {
   expect(t.y + t.height).toBeLessThanOrEqual(b.y);
 }
 
+/** The toast comes to sit just above the bar, by the next frame or so. */
+const expectFollows = (page: Page, bar: Locator) =>
+  expect
+    .poll(async () => {
+      const [t, b] = [(await toast(page).boundingBox())!, (await bar.boundingBox())!];
+      return Math.round(b.y - (t.y + t.height));
+    })
+    .toBe(8);
+
 test('phone: a toast sits above Process\'s buttons, from the Inbox or from planning, at any text size', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "The thumb bar is the phone's.");
   await page.clock.install({ time: NOW });
@@ -60,9 +69,66 @@ test('phone: a toast sits above Process\'s buttons, from the Inbox or from plann
     await expect(toast(page)).toContainText(/^Skipped/);
     await expectAbove(page, thumb);
     await page.screenshot({ path: info.outputPath(`process-toast-${body}.png`) });
-    await card(page).getByRole('button', { name: /^Back to planning|^Exit$/ }).click();
+    // At the largest, Process scrolls whole: up at Exit its buttons are off the screen, and the toast is at the foot.
+    const exit = card(page).getByRole('button', { name: /^Back to planning|^Exit$/ });
+    await exit.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await toast(page).boundingBox())!.y).toBeGreaterThan(100);
+    await expectOnTop(exit);
+    await exit.click();
     await expect(card(page)).toHaveCount(0);
   }
+});
+
+test("phone: Today's toast goes with planning's bottom bar as planning opens slowly: the bar late, then its step, then as it moves and grows", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "The bottom bar is the phone's.");
+  // Planning's code waits until the test lets it come, as on a slow first load.
+  let release!: () => void;
+  const coming = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/screens\/planning\/index\.tsx/, async (route) => {
+    await coming;
+    await route.continue();
+  });
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  // From the keys, so the toast stays until the next action however long this takes.
+  await page.getByRole('button', { name: /Start planning/ }).first().focus();
+  await page.keyboard.press('Enter');
+  await expect(toast(page)).toContainText('Planning until ');
+  const bar = page.locator('.flowbot');
+  await expect(bar).toHaveCount(0);
+  // Where its top is, frame by frame from here, so a moment up over the steps isn't missed.
+  await page.evaluate(() => {
+    const tops: number[] = [];
+    Object.assign(window, { tops });
+    const look = () => {
+      const top = document.querySelector('.toast')?.getBoundingClientRect().top;
+      if (top !== undefined) tops.push(top);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // The step's rows are held back too, as while it reads its week.
+  const held = await page.addStyleTag({ content: '.pflow .scroll { display: none !important; }' });
+  release();
+  await expect(bar).toBeVisible();
+  const foot = async () => {
+    const b = (await bar.boundingBox())!;
+    return b.y + b.height;
+  };
+  const { height } = page.viewportSize()!;
+  expect(await foot()).toBe(height);
+  await expectFollows(page, bar);
+  await held.evaluate((el) => (el as Element).remove());
+  await expect(page.getByRole('button', { name: 'Process 3 items' })).toBeVisible();
+  expect(await foot()).toBe(height);
+  await expectFollows(page, bar);
+  expect(Math.min(...(await page.evaluate(() => (window as unknown as { tops: number[] }).tops)))).toBeGreaterThan(height / 2);
+  // Moved, then grown, with nothing on the page coming or going.
+  await page.addStyleTag({ content: '.flowbot { margin-bottom: 200px; }' });
+  await expect.poll(foot).toBe(height - 200);
+  await expectFollows(page, bar);
+  await page.addStyleTag({ content: '.flowbot { padding-top: 90px !important; }' });
+  await expectFollows(page, bar);
 });
 
 test("phone: a toast sits above planning's bottom bar at any text size", async ({ page }, info) => {
@@ -70,8 +136,8 @@ test("phone: a toast sits above planning's bottom bar at any text size", async (
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   const bar = page.locator('.flowbot');
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   for (const body of [17, 28, 53]) {
     if (body !== 17) await textSize(page, body);
     await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
@@ -104,8 +170,6 @@ declare global {
   interface Window {
     /** Each toast that faded out since the page opened, as its copy was put in. */
     faded: { words: string; box: number[]; ms: number; apart: boolean }[];
-    /** Where the toast on screen last was, as each frame was drawn. */
-    toastAt: number[];
   }
 }
 
@@ -113,17 +177,10 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
   const phone = info.project.name === 'phone';
   await page.addInitScript(() => {
     window.faded = [];
-    window.toastAt = [];
     const at = (el: Element) => {
       const r = el.getBoundingClientRect();
       return [r.left, r.top, r.width, r.height].map(Math.round);
     };
-    const look = () => {
-      const el = document.querySelector('.toast');
-      if (el) window.toastAt = at(el);
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
     new MutationObserver((changes) => {
       for (const el of changes.flatMap((c) => [...c.addedNodes])) {
         if (!(el instanceof HTMLElement) || !el.classList.contains('toastgone')) continue;
@@ -153,7 +210,11 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
     return last;
   };
   /** Where the toast on screen is, to check what fades is there too: its width is rounded up, so its words never wrap. */
-  const where = () => page.evaluate(() => window.toastAt);
+  const where = () =>
+    toast(page).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height].map(Math.round);
+    });
   const inPlace = (box: number[], was: number[]) => {
     for (const [i, n] of box.entries()) expect(Math.abs(n - was[i]!), `${box} against ${was}`).toBeLessThanOrEqual(1);
   };

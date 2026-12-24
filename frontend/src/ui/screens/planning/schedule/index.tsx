@@ -7,9 +7,9 @@
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
-// while one waits: on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time
-// makes one once none waits. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags,
-// and the week's blocks without them go under the veil, as on Week.
+// while one waits, by a hold on empty time as on Today and Week, on desktop also by a mouse dragged on it or a right-click,
+// on phone also from + in the step's bar; the one waiting stays where it is. The tag filter's slot at the top keeps to the
+// list only the picked tasks with the chosen tags, and the week's blocks without them go under the veil, as on Week.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -23,7 +23,7 @@ import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { colourOf, tagsOf } from '../../../../core/tags';
-import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
+import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, isTaken, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../../core/slots';
 import type { LocalDate, Minutes } from '../../../../core/types';
@@ -102,6 +102,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Where each task's block was moved before it's placed, by task and what's left to place, so choosing another task or
   // block, or the same one again, never sends it back to its suggested time.
   const [drafts, setDrafts] = useState<Readonly<Record<string, Slot | undefined>>>({});
+  /** The suggested time a task waited at when a new one was made, by the same key, which holds while it's free. */
+  const [kept, setKept] = useState<{ key: string; slot: Slot } | null>(null);
   // Forgotten on leaving the step, so the guided list starts fresh.
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
@@ -191,7 +193,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const draftKey = cur && !editB ? `${cur.id}:${cur.toPlace}` : '';
   // A practice is suggested on its own days at its usual time, as Place the rest would put it.
   const usual = cur?.practice && !editB ? practiceSlots(cur.practice, ctx, model.weekPlan?.skipped_sessions ?? []) : null;
-  const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
+  // A new task fills its day a little, which would move the suggested time to an emptier one, so the task waiting stays
+  // where it was drawn, unless the new one took its time.
+  const stays = kept?.key === draftKey && !isTaken(kept.slot.date, kept.slot.start, kept.slot.end, ctx) ? kept.slot : null;
+  const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? stays ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
   const setDraft = (slot: Slot) => setDrafts((d) => ({ ...d, [draftKey]: slot }));
   const b: Slot | null = editB ?? draftSlot;
   // Placing takes what the draft overlaps off the calendar, to place again. Until then it only floats over them, and
@@ -241,6 +246,19 @@ export function ScheduleStep(props: ScheduleStepProps) {
   };
   // Desktop: placing, skipping or finishing with a task moves Now on to the next, so focus lands on it there, at the top.
   const landOnCurrent = () => !phone && land(() => nowRef.current ?? noneRef.current);
+  /**
+   * As a new task is drafted, the one waiting and the day in view are kept where they are. Once the draft has gone, saved
+   * or not, the one waiting is current again, and takes the focus a press on empty time leaves on the page or its pane.
+   */
+  const onNewDraft = () => {
+    if (draftSlot) setKept({ key: draftKey, slot: draftSlot });
+    setLook({ key: curKey, date: day });
+    return () => {
+      landOnCurrent();
+      const place = (phone ? dockRef : nowRef.current ? nowRef : noneRef).current;
+      if (place && document.activeElement?.contains(place)) place.focus({ preventScroll: true });
+    };
+  };
   const skip = () => {
     landOnCurrent();
     if (cur) setSkipped([...skipped, cur.id]);
@@ -301,9 +319,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setSelected(null);
     reset();
   };
-  /** A practice's session waits in To schedule for its day, so it says where it was. */
+  /** A practice's session waits in Unscheduled for its day, so it says where it was. */
   const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
-  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in To schedule.`;
+  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in Unscheduled.`;
   const remove = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (!done) return;
@@ -356,7 +374,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     notify([choice.done, followed].filter(Boolean).join(' '), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
   };
   const togglePractice = (id: string, off: boolean) => void run((w) => skipPractice(w, week, id, off, clock));
-  /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
+  /** A session at its set time, off the calendar from the group's list: it waits in Unscheduled. */
   const takeOff = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (done) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done }, true);
@@ -742,9 +760,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
               ghosts={ghosts}
               editing
               lockPast
-              // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
-              holdOff={!!b}
+              // Hold to create, and New task here, even while the step's task waits: one nearly always does.
               newTaskMenu
+              onDraft={onNewDraft}
               onChange={(id, slot) => {
                 const x = blockOf(id);
                 if (id === 'draft') setDraft(slot);
@@ -854,9 +872,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 .filter((o) => o.date === day)
                 .map((o) => ({ ...o, end: o.start + len, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }))}
               selected={editB?.id ?? null}
-              // Never while the step's task is being placed or a placed block is chosen. New task, always.
-              holdToCreate={!b}
+              // Even while the step's task waits: one nearly always does.
+              holdToCreate
               newAt={newAt}
+              onDraft={onNewDraft}
               onMoving={setDraft}
               onDone={() => void place()}
               onChange={changeBlock}
@@ -891,13 +910,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>
           </button>
           {none ? (
-            <div>
+            <div ref={dockRef} role="group" aria-label={noneTitle} tabIndex={-1}>
               <div className="strong">{noneTitle}</div>
               {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls}>
+              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (
@@ -1022,9 +1041,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
 }
 
 /**
- * A new task or day brings its block, or else a suggested time, into view once, just below the sticky day strip. Opened
- * by Open the day, Add suggested's time comes first, on the task and day it opened on, and nearer the strip, since
- * between the strip and the dock a phone may show only a line of the day: that line then holds its hour and its name.
+ * A new task or day brings its block, or else a suggested time, into view once, at the top of the step: the week over the
+ * day scrolls away. Opened by Open the day, Add suggested's time comes first, on the task and day it opened on.
  * Scrolling after that stays with the person.
  */
 function BringIntoView(props: { watch: string; opened: boolean; children: ReactNode }) {
@@ -1035,9 +1053,8 @@ function BringIntoView(props: { watch: string; opened: boolean; children: ReactN
     const target = opened ?? ref.current?.querySelector('.dragblock:not(.calm), .ghost');
     const scroller = ref.current?.closest('.scroll');
     if (!target || !scroller) return;
-    const below = scroller.querySelector('.weektop')?.getBoundingClientRect().bottom ?? scroller.getBoundingClientRect().top;
-    // Half an hour label, which sits across its line, keeps the opened time's hour clear of the strip.
-    scroller.scrollTop += target.getBoundingClientRect().top - below - (opened ? 8 : 24);
+    // Half an hour label, which sits across its line, keeps the opened time's hour clear of the top.
+    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - (opened ? 8 : 24);
   }, [props.watch]);
   return (
     <div ref={ref} className="card">

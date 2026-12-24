@@ -296,14 +296,14 @@ test('This week is off again on each new card, and the item it adds waits in the
   await expect(toast(page)).toContainText('Added Fix the gate to Paint the fence.');
   await exit(page, phone);
 
-  // Waiting in the week: in To schedule on Week, and on phone in the sheet behind the count on Today's strip.
-  let lane = page.getByRole('region', { name: 'To schedule' });
+  // Waiting in the week: in Unscheduled on Week, and on phone in the sheet behind the count on Today's strip.
+  let lane = page.getByRole('region', { name: 'Unscheduled' });
   if (phone) {
     await nav(page).getByRole('button', { name: 'Today' }).click();
-    lane = (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' });
+    lane = await waitingSheet(page);
   } else await nav(page).getByRole('button', { name: 'Week' }).click();
   // With no estimate, an item added to a project counts as an hour.
-  await expect(lane.getByRole('button', { name: /^Call the bank, 1h, Project\b/ })).toBeVisible();
+  await expect(lane.getByRole('button', { name: /^Call the bank, Project, 1 hour\b/ })).toBeVisible();
   await expect(lane.getByRole('button', { name: /^Fix the gate,/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

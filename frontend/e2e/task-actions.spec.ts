@@ -99,7 +99,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(actions.getByRole('button', { name: 'Start now' })).toBeVisible();
 
-  // Schedule… offers To schedule's times for it this week, none before its date, then Choose a time….
+  // Schedule… offers Unscheduled's times for it this week, none before its date, then Choose a time….
   await actions.getByRole('button', { name: 'Schedule…' }).click();
   const menu = page.getByRole('menu', { name: 'Schedule' });
   await expect(menu.getByRole('menuitem', { name: 'Choose a time…' })).toBeVisible();

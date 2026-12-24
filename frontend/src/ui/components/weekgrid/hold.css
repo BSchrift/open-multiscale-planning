@@ -58,6 +58,27 @@
   animation: holdring calc(var(--dur-slow) * 2) var(--ease) forwards;
 }
 
+/* While a new task is drafted in the Schedule step, the task waiting there steps back: its suggested times go, and its
+   block is outlined as a suggestion is, under the draft, which nothing shows through. */
+[data-layout] .drafting :is(.ev-ghost, .cev.ghost) {
+  visibility: hidden;
+}
+
+[data-layout] .drafting :is(.evdraft, .dragblock.draft) {
+  z-index: var(--z-raised);
+  border-color: transparent;
+  background: var(--card);
+  color: var(--ink-2);
+  box-shadow: none;
+  outline: 1.5px dashed var(--placing);
+  outline-offset: -1.5px;
+  pointer-events: none;
+}
+
+[data-layout] :is(.evdraft, .dragblock.draft) ~ .holddraft {
+  background: linear-gradient(var(--placing-tint), var(--placing-tint)), var(--card);
+}
+
 /* A press held on the day selects nothing and brings up no menu, on iPhone too: Today's and the Schedule step's drawn
    day, and Week's day of rows. */
 [data-layout='phone'] :is(.day, .wkdaycard) {

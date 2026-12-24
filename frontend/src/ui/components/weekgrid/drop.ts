@@ -1,4 +1,4 @@
-// Dragging between To schedule and the calendar. A drop lands on whatever carries data-drop-date: a drawn day, whose
+// Dragging between Unscheduled and the calendar. A drop lands on whatever carries data-drop-date: a drawn day, whose
 // height runs from data-drop-from to data-drop-to in minutes (DRAWN_DAY without them). A block let go over
 // data-unscheduled comes off the calendar. Week, its phone day and Today use it, and holdToDrag, the press every block
 // and card that moves shares.
@@ -69,7 +69,7 @@ export function edgeScroll(el: Element, scrolled: () => void) {
   };
 }
 
-/** The drop target under a point: a day to place on, or To schedule. */
+/** The drop target under a point: a day to place on, or Unscheduled. */
 function under(x: number, y: number) {
   const el = document.elementFromPoint?.(x, y);
   return { day: el?.closest<HTMLElement>('[data-drop-date]') ?? null, lane: el?.closest<HTMLElement>('[data-unscheduled]') ?? null };
@@ -85,7 +85,7 @@ function slotAt(x: number, y: number, length: number, ctx: SlotContext, targets:
   return dropSlot(day.dataset.dropDate!, from + ((y - r.top) / (r.height || 1)) * (to - from), length, ctx, targets);
 }
 
-/** Whether a point is over To schedule, which lights up while something is dragged over it. */
+/** Whether a point is over Unscheduled, which lights up while something is dragged over it. */
 export function overLane(x: number, y: number): boolean {
   const { lane } = under(x, y);
   for (const el of document.querySelectorAll('[data-unscheduled].drop')) if (el !== lane) el.classList.remove('drop');

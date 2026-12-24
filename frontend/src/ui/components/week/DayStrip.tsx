@@ -53,7 +53,7 @@ function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: Loca
 export interface DayHint {
   suggested?: Slot | null;
   noFit?: boolean;
-  /** Work waiting in To schedule for that day, such as a set day's practice session. */
+  /** Unscheduled work for that day, such as a set day's practice session. */
   waiting?: number;
 }
 
@@ -109,7 +109,7 @@ export function DayStrip(props: {
           ...figures.slice(0, -1).map((f) => f.say),
           ...(freeFig && !figures.includes(freeFig) ? [freeFig.say] : []),
           ...(tight ? ['packed'] : []),
-          ...(waiting ? [`${waiting} to schedule`] : []),
+          ...(waiting ? [`${waiting} unscheduled`] : []),
         ].join(', ');
         return (
           <button

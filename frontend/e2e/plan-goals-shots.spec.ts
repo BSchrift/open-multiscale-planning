@@ -241,3 +241,21 @@ for (const option of ['a', 'b']) {
     await shot(page, `${LABEL[option]}-${info.project.name}-empty`);
   });
 }
+
+test("links to Goals from Search open Plan: a goal, a project, a practice and a goal's own tasks", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, records, 'a');
+  const find = async (words: string) => {
+    await page.getByRole('button', { name: phone ? 'Search' : /^Search/, exact: phone }).first().click();
+    await page.getByRole('combobox', { name: 'Search' }).fill(words);
+    await page.getByRole('option', { name: new RegExp(words) }).first().click();
+    await screenStill(page);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
+  };
+  await find('Cook more at home');
+  await expect(pane(page).locator('[data-goal="g4"] h2')).toBeInViewport();
+  await find('Twelve dinners');
+  await expect(page.getByRole('heading', { level: 1, name: 'Twelve dinners by heart' })).toBeVisible();
+  await find('Easy run');
+  await expect(page.getByRole('dialog', { name: 'Easy run' })).toBeVisible();
+});

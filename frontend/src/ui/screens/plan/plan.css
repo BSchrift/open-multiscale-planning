@@ -1220,8 +1220,14 @@
   border-top: 0;
 }
 
+/* Add goal and Archived stand on the ground in line with the goals' names. */
 [data-layout] .pgfoot {
   align-items: flex-start;
+  padding-left: var(--space-3);
+}
+
+[data-layout] .planpage .archived .seclabel {
+  padding-left: calc(var(--space-4) + var(--border-hairline));
 }
 
 [data-layout] .pglist > .sttitle {

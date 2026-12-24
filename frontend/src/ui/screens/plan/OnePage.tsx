@@ -522,20 +522,25 @@ function GoalHead(props: { goal: Objective; ctx: PlanContext; open: boolean; con
 function useShown(props: OnePageProps, openGoal: (id: string) => void, openProject: (id: string) => void) {
   const openPractice = useOpenPractice();
   const { homeOf } = goalsOf(props.data);
-  const reveal = (find: string) => requestAnimationFrame(() => document.querySelector(find)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  // Once the page has slid in: in the page shown, since Plan as it was left stays drawn behind it.
+  const reveal = (find: string, frames = 2) =>
+    requestAnimationFrame(() => {
+      if (frames > 0 || document.querySelector('.pane[data-enter]')) reveal(find, frames - 1);
+      else document.querySelector(`.pane[aria-hidden="false"] ${find}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
   useEffect(() => {
     const id = props.jump?.id;
     if (!id) return;
     openGoal(homeOf(props.data.plans.find((p) => p.project.id === id)?.project.objective_id));
     openProject(id);
-    reveal(`.planpage [data-project="${CSS.escape(id)}"]`);
+    reveal(`[data-project="${CSS.escape(id)}"]`);
   }, [props.jump]);
   useEffect(() => {
     if (!props.show) return;
     const practice = going(props.data).find((p) => p.id === props.show);
     const goal = practice ? homeOf(practice.objective_id) : props.show;
     openGoal(goal);
-    reveal(`.planpage [data-goal="${CSS.escape(goal)}"]`);
+    reveal(`[data-goal="${CSS.escape(goal)}"]`);
     if (practice) openPractice({ practice: practice.id });
   }, [props.show]);
 }
@@ -689,13 +694,15 @@ export function ByWhen(props: OnePageProps) {
   return (
     <>
       <div className="pgtools">
-        {goals.length > 0 && <MenuButton label="Show" entries={choices} onChoose={(to) => setOnly(to === 'all' ? null : to)}>
-          {(openMenu, on) => (
-            <Button variant="quiet" iconEnd="chevron-down" type="button" aria-haspopup="menu" aria-expanded={on} onClick={openMenu}>
-              {chosen?.title ?? (only ? 'No goal' : 'All goals')}
-            </Button>
-          )}
-        </MenuButton>}
+        {goals.length > 0 && (
+          <MenuButton label="Show" entries={choices} onChoose={(to) => setOnly(to === 'all' ? null : to)}>
+            {(openMenu, on) => (
+              <Button variant="quiet" iconEnd="chevron-down" type="button" aria-haspopup="menu" aria-expanded={on} onClick={openMenu}>
+                {chosen?.title ?? (only ? 'No goal' : 'All goals')}
+              </Button>
+            )}
+          </MenuButton>
+        )}
         <MenuButton
           label="Add"
           entries={[

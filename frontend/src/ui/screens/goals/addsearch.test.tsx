@@ -119,7 +119,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
       expect(once).toBeGreaterThan(0);
       await userEvent.type(title, '{Backspace}{Backspace}');
       await waitFor(() => expect(names()).toHaveLength(6));
-      expect(onList()).toBeGreaterThan(once);
+      await waitFor(() => expect(onList()).toBeGreaterThan(once));
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }

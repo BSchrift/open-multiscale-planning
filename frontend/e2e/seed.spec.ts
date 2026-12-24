@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import { expectTapTarget, openSeeded, settled } from './seed';
+import { expectTapTarget, openSeeded, settled, waitForPages } from './seed';
 
 test('seeded records reach the screens without a reload', async ({ page }) => {
   await openSeeded(page, [{ type: 'task', fields: { kind: 'inbox', title: 'Paint the fence' } }]);
@@ -26,6 +26,7 @@ test('a click on a page still sliding in waits until it rests', async ({ page })
   // Every screen's code loaded, so the page slides in on a first visit. It moves five times a second, as a busy machine
   // draws it, and looks still in between.
   await settled(page);
+  await waitForPages(page);
   await page.addStyleTag({ content: '.pane[data-enter], .pane[data-leave] { animation-duration: 2s !important; animation-timing-function: steps(10) !important; }' });
   await page.evaluate(() =>
     addEventListener('pointerdown', (e) => {

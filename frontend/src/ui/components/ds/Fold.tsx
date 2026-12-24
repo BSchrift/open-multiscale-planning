@@ -81,8 +81,9 @@ export function Fold(props: { open: boolean; children: ReactNode; id?: string; c
     if (still()) return setPhase(end);
     if (phase === 'start' || phase === 'closing') el.style.setProperty('--fold-gap', `${gapBeside(el)}px`);
     if (phase === 'start') {
-      // Shut with its gap taken back, and its style read, so that's where the browser eases it from.
-      void getComputedStyle(el).transitionProperty;
+      // Shut with its gap taken back, and laid out, so that's where the browser eases it from. Reading a style alone isn't
+      // enough: on a busy machine WebKit then sometimes had nowhere to ease from, and opened it at once.
+      void el.offsetHeight;
       return setPhase('opening');
     }
     const moving = [el, el.firstElementChild].flatMap((box) => box?.getAnimations?.() ?? []);

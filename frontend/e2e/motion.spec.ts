@@ -10,7 +10,7 @@
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
+import { openSeeded, pane, startPlanningOnToday, textSize, waitForPages } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -487,13 +487,6 @@ test('done tasks Show done brings fade in, in that list only, and Hide done take
   expect(await page.evaluate(() => window.motion.arrived.length)).toBe(1);
 });
 
-/**
- * A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last tests
- * here check the wait, and motion.test.ts the deadline). A slow machine can take longer than that going back to a page,
- * so with this the wait is long enough for every page to slide, for a test of how it does.
- */
-const waitForPages = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
-
 /** Enough to sort that Inbox scrolls. */
 const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task', id: `in${i}`, fields: { kind: 'inbox', title: `Sort thing ${i + 1}` } }));
 
@@ -651,8 +644,7 @@ test('into a page the new one pushes in from the right over the page left, which
 test("phone: Search, whose circle is past More at the tab bar's end, slides in from the right and back out to it, its field going with it", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Search on desktop is a dialog');
   await openGoals(page);
-  // Long enough for a page to slide whatever the machine, as above.
-  await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+  await waitForPages(page);
   const screens = () => page.evaluate(() => window.motion.screens);
   const circle = page.getByRole('button', { name: 'Search', exact: true });
   const field = page.getByRole('combobox', { name: 'Search' });
@@ -663,8 +655,7 @@ test("phone: Search, whose circle is past More at the tab bar's end, slides in f
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click();
     await expect(pane(page, from)).toBeVisible();
     await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
-    await circle.click();
-    const coming = await holdPages(page);
+    const coming = await holdPages(page, () => circle.click());
     await expect(field).toBeFocused();
     const [at, on] = [await placed(page, '.pane[aria-label="Search"]'), (await dock.boundingBox())!];
     await coming.go();
@@ -676,8 +667,7 @@ test("phone: Search, whose circle is past More at the tab bar's end, slides in f
     // It slides, and nothing on it fades as well.
     expect(await page.locator('.pane[aria-label="Search"] .srpage').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
 
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click();
-    const going = await holdPages(page);
+    const going = await holdPages(page, () => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click());
     const [left, off] = [await placed(page, '.pane[data-leave]'), (await dock.boundingBox())!];
     expect(left.x).toBeGreaterThan(0);
     expect(Math.abs(off.y - rest.y)).toBeLessThan(1);

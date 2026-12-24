@@ -114,7 +114,7 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
       <ProjectProgress plan={plan} ctx={ctx} st={st} />
       <div className="row">
         <Button {...btn} type="button" aria-describedby={noteId} onClick={props.onOpen}>
-          Open project in Goals
+          Open project in Plan
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>
           Close
@@ -305,14 +305,14 @@ function BacklogPreview(props: {
         {!open.length && <p className="small quiet">No tasks left in it.</p>}
         <div className="row">
           <Button {...btn} type="button" data-open aria-describedby={noteId} onClick={props.onOpen}>
-            Open in Goals
+            Open in Plan
           </Button>
           <Button {...btn} type="button" onClick={props.onClose}>
             Close
           </Button>
         </div>
         <p id={noteId} className="small quiet">
-          Opening Goals saves planning first, as Save and exit does.
+          Opening Plan saves planning first, as Save and exit does.
         </p>
       </div>
     </Sheet>

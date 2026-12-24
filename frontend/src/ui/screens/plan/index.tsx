@@ -12,8 +12,8 @@ import './plan.css';
 export default function PlanScreen(props: ScreenProps) {
   const flow = props.presentation === 'flow';
   const { data } = useQuery((sql, clock) => loadPlan(sql, clock, flow), [flow]);
-  // On phone a project opens on Plan's own stack, as Goals' page for it, so Back comes back here.
-  if (props.params.project && !flow) {
+  // A project's page and a goal's own tasks', opened from here on phone and by a link from anywhere.
+  if ((props.params.project || props.params.backlog) && !flow) {
     const Goals = AREAS.goals.Screen;
     return <Goals {...props} />;
   }

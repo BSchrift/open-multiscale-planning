@@ -83,15 +83,15 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
 export type TabId = AreaId | 'more';
 
 /** Side navigation on desktop, in order. */
-export const DESKTOP_TABS: readonly TabId[] = ['today', 'inbox', 'week', 'plan', 'goals', 'oneoffs', 'notes', 'analytics', 'done', 'settings'];
+export const DESKTOP_TABS: readonly TabId[] = ['today', 'inbox', 'week', 'plan', 'oneoffs', 'notes', 'analytics', 'done', 'settings'];
 
 /**
  * The fixed tab bar on phone. Anything else is a row under More. Week has no tab of its own: the phone's Today draws the
  * week over its day, and Plan has the week's cards.
  */
-export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'goals', 'more'];
+export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'oneoffs', 'more'];
 
-export const MORE_ROWS: readonly AreaId[] = ['oneoffs', 'notes', 'analytics', 'done', 'settings'];
+export const MORE_ROWS: readonly AreaId[] = ['notes', 'analytics', 'done', 'settings'];
 
 /** On desktop a flow covers the main area and lights the tab it belongs to. */
 export const FLOW_TABS: Partial<Record<AreaId, TabId>> = { planning: 'week', plan: 'plan' };
@@ -102,9 +102,11 @@ export function tabLabel(tab: TabId): string {
 
 /**
  * Where an area opens. On phone, Week is Today's: a link to Week, from the app, a widget, a notification or `#/week`,
- * opens Today on that week, with the same params, such as a task to place.
+ * opens Today on that week, with the same params, such as a task to place. Goals is Plan's on both layouts: a link to a
+ * goal, a project or a goal's own tasks opens it there, with the same params.
  */
-export function areaOn<A extends TabId>(area: A, layout: Layout): A | 'today' {
+export function areaOn<A extends TabId>(area: A, layout: Layout): A | 'today' | 'plan' {
+  if (area === 'goals') return 'plan';
   return layout === 'phone' && area === 'week' ? 'today' : area;
 }
 

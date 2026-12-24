@@ -40,7 +40,7 @@ const live = (plan: ProjectPlan) => plan.project.state === 'active' || plan.proj
 type Adding = { kind: 'project' | 'practice'; goal: string | null };
 
 /** A goal's title as a name field, with Save, Cancel (or Esc) and Delete goal. A blank name is never saved. */
-function RenameGoal(props: { goal: Objective; save(title: string): Promise<unknown>; onDone(): void; onDelete(): void }) {
+export function RenameGoal(props: { goal: Objective; save(title: string): Promise<unknown>; onDone(): void; onDelete(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
   const tie = useFieldError(error);
@@ -86,7 +86,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
 }
 
 /** Asks before deleting a goal, naming everything that goes with it. Undo brings it all back. */
-function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void }) {
+export function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void }) {
   const { goal } = props;
   const { clock, layout } = useApp();
   const toast = useToast();

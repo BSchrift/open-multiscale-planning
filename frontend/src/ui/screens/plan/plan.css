@@ -703,7 +703,6 @@
   background: var(--ink);
 }
 
-[data-layout] .stmore,
 [data-layout] .stitem {
   display: flex;
   align-items: center;
@@ -719,7 +718,6 @@
   font: inherit;
 }
 
-[data-layout] .stmore .ico,
 [data-layout] .stitem .ico {
   flex: none;
   color: var(--ink-3);
@@ -884,6 +882,11 @@
   background: var(--project);
 }
 
+/* A practice's, in its own colour. */
+[data-layout] .staim.pr .stdone {
+  background: var(--practice);
+}
+
 [data-layout] .stplanned {
   background: repeating-linear-gradient(45deg, var(--project) 0 2px, var(--project-tint) 2px 5px);
 }
@@ -965,5 +968,302 @@
   [data-layout='desktop'] .stweekhead,
   [data-layout='desktop'] .stweekcol:empty {
     display: none;
+  }
+}
+
+/* Plan and Goals on one page (OnePage.tsx). Late, at the top: a card beside This week on desktop, a line each on phone. */
+[data-layout='desktop'] .sttop.three {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+[data-layout] .latecard .latetext {
+  color: var(--danger);
+}
+
+[data-layout='desktop'] .latecard .stitemtext {
+  flex-flow: column;
+}
+
+[data-layout='phone'] .latecard {
+  padding-block: var(--space-1);
+}
+
+[data-layout='phone'] .latecard .stitemtext {
+  flex-flow: row wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+[data-layout] .latecard > .stitem:first-child {
+  border-top: 0;
+}
+
+/* The months, over every goal's card and in line with the tracks in them. Pinned as the goals scroll, but for a project
+   open under them, which has a timeline of its own, and at the accessibility text sizes. */
+[data-layout] .pgaxis {
+  margin-bottom: calc(-1 * var(--space-3));
+  padding: var(--space-1) calc(var(--space-4) + var(--border-hairline));
+  background: var(--ground);
+}
+
+[data-layout='phone'] .pgaxis {
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: calc(2 * var(--space-4) + var(--border-hairline));
+}
+
+[data-layout] .pgaxis.pinned {
+  position: sticky;
+  z-index: calc(var(--z-raised) + 5);
+}
+
+[data-layout='desktop'] .pgaxis.pinned {
+  top: calc(-1 * var(--space-6));
+}
+
+[data-layout='phone'] .pgaxis.pinned {
+  top: calc(-1 * var(--pane-start));
+}
+
+[data-layout] .pgaxis .sthead {
+  padding: 0;
+}
+
+[data-layout='desktop'] .pgaxis .sthead {
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr) minmax(0, 240px);
+  align-items: end;
+}
+
+/* A goal: its name on the ground, over the card of what's under it. */
+[data-layout] .pggoal {
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: var(--space-12);
+}
+
+[data-layout] .planpage [data-project] {
+  scroll-margin-top: var(--space-4);
+}
+
+[data-layout] .pghead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding-left: calc(var(--space-4) + var(--border-hairline));
+}
+
+[data-layout] .pghead h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .pgfold {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: var(--tap);
+  justify-content: center;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+[data-layout] .pgfold .ico {
+  margin-left: var(--space-1);
+  color: var(--ink-3);
+  vertical-align: middle;
+}
+
+[data-layout] .pgline {
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .pgmore {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+[data-layout] .pgcard {
+  padding-top: 0;
+}
+
+[data-layout] .pgcard > .strowwrap:first-child > .strow,
+[data-layout] .pgcard > .strow:first-child {
+  border-top: 0;
+}
+
+/* What isn't a project has its kind's mark before its name, with what's under the name in line with it. */
+[data-layout] .stmarked .stline {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+[data-layout] .stmarked .stdot {
+  margin-top: calc(var(--lh-body) / 2 - var(--space-1));
+}
+
+[data-layout] .stmarked .sttasks {
+  min-height: var(--lh-body);
+}
+
+[data-layout] .stdot.own {
+  border: var(--border-emphasis) solid var(--project);
+}
+
+[data-layout] .stsub {
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--space-4);
+}
+
+/* Room at the top of an open project, under its row. */
+[data-layout='desktop'] .planpage .stdetail {
+  padding-top: var(--space-3);
+}
+
+/* The last rows of a goal's card: Still a goal?, its notes, and + Add in line with the names. */
+[data-layout] .pgadd,
+[data-layout] .pgasks,
+[data-layout] .pgcard .goalnotes {
+  padding-block: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout='desktop'] :is(.pgadd, .pgasks, .pgcard .goalnotes) {
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
+}
+
+[data-layout] .pgasks {
+  align-items: center;
+  padding-block: var(--space-2);
+}
+
+/* The plus starts where the names do. */
+[data-layout] .pgadd > .btn {
+  margin-left: calc(-1 * var(--space-1));
+}
+
+/* A goal's notes, as a row of the card like No project: its name, how many, and a chevron in the same column. */
+[data-layout] .pgcard .goalnotes .prowhead {
+  padding: 0;
+}
+
+[data-layout] .pgcard .goalnotes .pmain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout='desktop'] .pgcard .goalnotes .pmain {
+  flex: 0 1 330px;
+}
+
+[data-layout] .pgcard .goalnotes .qcaret {
+  order: 2;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .pgcard .goalnotes .nmark {
+  display: inline-flex;
+  margin-left: calc(-1 * var(--space-1));
+  color: var(--ink-3);
+}
+
+[data-layout] .pgcard .goalnotes .row {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+
+[data-layout] .pgcard .goalnotes .strong {
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .pgcard .goalnotes .row .small {
+  color: var(--accent-text);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pgcard .goalnotes .detail {
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  background: none;
+}
+
+[data-layout] .pgempty {
+  padding: var(--space-3) 0;
+}
+
+[data-layout] .pglegend .stlegend {
+  padding: 0 calc(var(--space-4) + var(--border-hairline));
+  border-top: 0;
+}
+
+[data-layout] .pgfoot {
+  align-items: flex-start;
+}
+
+[data-layout] .pglist > .sttitle {
+  padding-bottom: var(--space-1);
+}
+
+/* By when: the goal shown and Add share a line over the timeline. */
+[data-layout] .pgtools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+[data-layout] .pgtools > .btn:last-of-type {
+  margin-right: calc(-1 * var(--space-3));
+}
+
+[data-layout] .pgrow {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .sttitle + .pgrow,
+[data-layout] .sttitle + .strow {
+  border-top: 0;
+}
+
+[data-layout] .pgrow > .pghead {
+  margin-right: calc(-1 * var(--space-4));
+  padding-left: 0;
+}
+
+[data-layout] .pgrow h2 {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+@media (max-width: 880px) {
+  [data-layout='desktop'] .sttop.three,
+  [data-layout='desktop'] .pgaxis .sthead {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
 }

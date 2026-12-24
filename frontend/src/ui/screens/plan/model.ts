@@ -307,14 +307,16 @@ export interface StretchRow {
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /**
- * Every project with milestones in a stretch's plan, a Project end counting as one: those overdue or past their end
- * first, the rest in the order they were added.
+ * Every project still going, and any other with milestones in the stretch's plan, a Project end counting as one: those
+ * overdue or past their end first, then those in the plan, then the rest, each in the order they were added.
  */
 export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext): StretchRow[] {
   const on = today(ctx.clock);
   const inside = (d: LocalDate) => d >= stretch.start && d <= stretch.end;
+  const inPlan = (plan: ProjectPlan) => plan.milestones.some((m) => msInPlan(plan, m, stretch)) || doneInPlan(plan, stretch);
+  const going = ({ project }: ProjectPlan) => project.state === 'active' || project.state === 'paused';
   const rows = data.plans
-    .filter((plan) => plan.milestones.some((m) => msInPlan(plan, m, stretch)) || doneInPlan(plan, stretch))
+    .filter((plan) => inPlan(plan) || going(plan))
     .map((plan): StretchRow => {
       const { project } = plan;
       const st = status(plan, ctx);
@@ -338,7 +340,8 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
     });
   const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
-  return [...rows.filter(needsYou), ...rows.filter((r) => !needsYou(r))];
+  const order = (r: StretchRow) => (needsYou(r) ? 0 : inPlan(r.plan) ? 1 : 2);
+  return rows.toSorted((a, b) => order(a) - order(b));
 }
 
 export interface WeekAim {
@@ -360,8 +363,8 @@ export interface WeekOnPlan {
   missed: number;
   /** By project id, for projects with an aim this week. */
   aims: Record<string, WeekAim>;
-  /** "1h 30m of 3h 30m this week", by practice id. */
-  practices: Record<string, string>;
+  /** Each practice's time this week against its target, by practice id: "1h 30m of 3h 30m this week". */
+  practices: Record<string, WeekAim>;
 }
 
 /**
@@ -402,6 +405,6 @@ export function weekOnPlan(pw: PlanWeek, data: PlanData, ctx: PlanContext): Week
     due: due.length ? `${due[0]!.title}, ${dayDate(due[0]!.date)}${due.length > 1 ? `, and ${due.length - 1} more` : ''}` : null,
     missed: missedBlocks(d.blocks, d.records.away, clock).length,
     aims,
-    practices: Object.fromEntries(Object.values(pw.practiceWeek).map((r) => [r.id, `${formatMinutes(r.spent_min)} of ${formatMinutes(r.target_min)} this week`])),
+    practices: Object.fromEntries(Object.values(pw.practiceWeek).map((r) => [r.id, { aim: r.target_min, done: r.spent_min, ahead: 0, text: `${formatMinutes(r.spent_min)} of ${formatMinutes(r.target_min)} this week` }])),
   };
 }

@@ -326,7 +326,7 @@ export function EmptyCard(props: { children?: ReactNode }) {
             toast.show('Planning saved.');
           }}
         >
-          Go to Goals
+          Go to Plan
         </button>
       </div>
     </div>

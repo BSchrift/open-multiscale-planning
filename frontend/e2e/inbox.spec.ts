@@ -849,8 +849,9 @@ for (const [width, height, keyboard] of [
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
     // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
-    // Scrolled to the end on each look, as the details ease open and the sheet only then has room to scroll.
+    // Scrolled to the end once the details have eased open, which until then the sheet has no room for.
     await sheet.getByRole('button', { name: 'Add details' }).click();
+    await expect(sheet.locator('.foldbox[data-moving]')).toHaveCount(0);
     await expect
       .poll(() =>
         sheet.evaluate((e) => {

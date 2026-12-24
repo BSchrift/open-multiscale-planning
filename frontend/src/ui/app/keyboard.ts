@@ -7,8 +7,22 @@
 // well as reporting it in offsetTop, so the pan counted twice. At the default text the pan is the keyboard's whole
 // height, and the sum came to nothing, as it should; at larger text the field sits higher and the pan is shorter, and
 // sheets sat that much too low, Save under the keyboard.
+//
+// iOS's WebKit decides whether to pan the page from where a field is at the moment it takes focus, before there's a
+// keyboard to measure, and one already clear above it leaves the page where it is. So Search's field, docked at the foot
+// of the page, takes focus where it will stand once the keyboard is up (styles/shell.css): --keyboard-coming is what the
+// keyboard is about to cover, as the last one did, or shell.css's guess before the first.
 
 import { useEffect } from 'react';
+
+/** How long Search's field has focus with no keyboard come up before there's taken to be none, as with one on the desk. */
+const COMES_MS = 1000;
+/** The keyboard covers more than this; a browser's own bars, coming and going, less. */
+const KEYBOARD_PX = 100;
+
+/** Whether keys go to a field someone is typing in, where ⌘K makes a link and a phone's keyboard comes up. */
+export const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)));
 
 export function useKeyboardInset(): void {
   useEffect(() => {
@@ -17,14 +31,40 @@ export function useKeyboardInset(): void {
     const root = document.documentElement.style;
     // 100vh where 100dvh is unknown, on iOS before 15.4, whose app has no browser bars to set the two apart.
     const page = typeof CSS !== 'undefined' && CSS.supports('height', '100dvh') ? '100dvh' : '100vh';
+    // Whatever the page is panned by.
+    const covers = () => `max(0px, calc(${page} - ${Math.round(vv.height)}px))`;
+    let last: string | null = null;
+    let waiting = 0;
+    const coming = (height: string | null) => (height === null ? root.removeProperty('--keyboard-coming') : root.setProperty('--keyboard-coming', height));
+    // Up, or not coming after all, it's measured above.
+    const came = () => {
+      last = covers();
+      coming('0px');
+    };
     const set = () => {
       root.setProperty('--keyboard', `max(0px, calc(${page} - ${Math.round(vv.offsetTop + vv.height)}px))`);
       root.setProperty('--viewport', `${Math.round(vv.height)}px`);
+      // Only while it's typed on: closing, it's part way down.
+      if (document.documentElement.clientHeight - vv.height > KEYBOARD_PX && typing(document.activeElement)) came();
+    };
+    const onFocus = (event: FocusEvent) => {
+      set();
+      if ((event.target as Element).closest('.srdock')) waiting = window.setTimeout(came, COMES_MS);
+    };
+    const onBlur = () => {
+      clearTimeout(waiting);
+      coming(last);
     };
     set();
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', onBlur);
     vv.addEventListener('resize', set);
     vv.addEventListener('scroll', set);
     return () => {
+      clearTimeout(waiting);
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onBlur);
+      coming(null);
       vv.removeEventListener('resize', set);
       vv.removeEventListener('scroll', set);
       root.removeProperty('--keyboard');

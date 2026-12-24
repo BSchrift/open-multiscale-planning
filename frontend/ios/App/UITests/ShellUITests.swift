@@ -115,14 +115,59 @@ final class ShellUITests: ShellTestCase {
         let app = launchApp(seed: "Seed search", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let circle = app.webButton("Search")
         exists(circle, timeout: launchPatience)
+        let top = app.labeled("Today, region").frame.minY
         circle.tap()
         // Each chip is a toggle button, which iOS gives as a switch.
         for chip in ["Tasks", "Notes", "Done"] { exists(app.webElement(chip)) }
-        let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
-        let field = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search' AND elementType IN %@", types)).firstMatch
+        let field = app.searchField("Search")
         app.type("allotment", into: field)
+        // The page stays where it is, its title at the top. At this size the tab bar stays under the keyboard, leaving its
+        // room to the results.
+        titleStays(under: top, clearOf: [field], in: app)
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Gate code, note'")).firstMatch)
         app.typeText("\n")
         exists(app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH 'Note: Gate code'")).firstMatch)
+    }
+
+    /// With the keyboard up for Search, the page doesn't move: its title stays at the top, clear of the status bar, and the
+    /// field and the tab bar stand above the keyboard and its bar (app/keyboard.ts). So too once the keyboard has been put
+    /// away and the field tapped again, and back from a result; away, the tab bar is back at the foot.
+    func testSearchKeepsItsTitleAtTheTopWithTheFieldAndTheTabBarAboveTheKeyboard() {
+        let app = launchApp(seed: "Seed search")
+        let circle = app.webButton("Search")
+        exists(circle, timeout: launchPatience)
+        let tab = app.webButton("Today")
+        // Where a page starts, under the status bar, and where the tab bar rests.
+        let (top, foot) = (app.labeled("Today, region").frame.minY, tab.frame.maxY)
+        circle.tap()
+        let field = app.searchField("Search")
+        app.type("allotment", into: field)
+        titleStays(under: top, clearOf: [field, tab, circle], in: app)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Search with the keyboard up"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.putTheKeyboardAway()
+        let down = NSPredicate { _, _ in abs(tab.frame.maxY - foot) < 1 }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: down, object: nil)], timeout: patience), .completed, "the tab bar is at \(tab.frame), not back at \(foot)")
+        app.tapWhenInReach(field)
+        titleStays(under: top, clearOf: [field, tab, circle], in: app)
+
+        app.tapWeb(anyStartingWith: "Gate code, note")
+        let note = app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH 'Note: Gate code'")).firstMatch
+        exists(note)
+        app.tapWhenInReach(app.webButton("Cancel"))
+        titleStays(under: top, clearOf: [field, tab, circle], in: app)
+    }
+
+    /// With the keyboard up, Search's title is where a page starts, under the status bar, and each of these stands below the
+    /// title and above the keyboard and its bar.
+    private func titleStays(under top: CGFloat, clearOf docked: [XCUIElement], in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        app.clearOfTheKeyboard(docked, file: file, line: line)
+        let title = app.page.staticTexts.matching(NSPredicate(format: "label == 'Search'")).firstMatch
+        exists(title, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(title.frame.minY, top, "Search's title is at \(title.frame), under the status bar. On screen:\n\(app.debugDescription)", file: file, line: line)
+        for one in docked { XCTAssertGreaterThanOrEqual(one.frame.minY, title.frame.maxY, "\(one.label) at \(one.frame) covers Search's title at \(title.frame)", file: file, line: line) }
     }
 }

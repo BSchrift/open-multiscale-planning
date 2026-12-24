@@ -5,7 +5,7 @@
 // missed time only. A one off without a repeat, or a task in a goal's backlog, has Later, with its choices of when it
 // comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's attachments do, rather than
 // on Save. An Inbox item has Process, which opens Process on it in the popup's place, and Mark done: it gets a time once
-// it has a home.
+// it has a home. A done task has Unmark done alone, which opens it again.
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addDays, formatTimeOfDay, instantMs, localDate, nowInstant, thisWeek } from '../../../core/dates';
@@ -19,7 +19,7 @@ import type { Task } from '../../../core/types';
 import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
-import { LeavePopup } from '../../components/blocks/BlockSection';
+import { LeavePopup, UnmarkDone } from '../../components/blocks/BlockSection';
 import { dayName } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { Button } from '../../components/ds/Button';
@@ -44,7 +44,7 @@ export function TaskActions(props: { task: Task }) {
   const week = useWeekActions();
   const leave = useContext(LeavePopup);
   // A control that takes itself away, such as Start now once it's counting, lands focus on the section, or on the
-  // popup's name once the section has gone with the task done.
+  // popup's name once the section has gone with the task dropped.
   const land = useFocusLanding();
   const ref = useRef<HTMLElement>(null);
   const scheduleButton = useRef<HTMLButtonElement>(null);
@@ -106,7 +106,6 @@ export function TaskActions(props: { task: Task }) {
     toast.show(`No open time fits ${task.title} this week.`);
   }, [empty, task.title, toast]);
 
-  if (!open) return null;
   const landHere = () => {
     const name = ref.current?.closest('.taskpop')?.querySelector<HTMLElement>('h2') ?? null;
     land(() => ref.current ?? name);
@@ -146,6 +145,21 @@ export function TaskActions(props: { task: Task }) {
     const slot = offers[Number(id.slice('schedule:'.length))];
     if (item && slot) void week.place(item, slot);
   };
+
+  if (task.done_at)
+    return (
+      <section ref={ref} className="taskacts" aria-label="Actions" tabIndex={-1}>
+        <div className="row blocksecacts">
+          <UnmarkDone
+            onClick={() => {
+              landHere();
+              void week.unmarkDone(task);
+            }}
+          />
+        </div>
+      </section>
+    );
+  if (!open) return null;
 
   return (
     <section ref={ref} className="taskacts" aria-label="Actions" tabIndex={-1}>

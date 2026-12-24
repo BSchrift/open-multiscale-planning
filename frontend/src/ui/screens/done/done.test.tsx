@@ -291,4 +291,34 @@ describe('Done', () => {
       await waitFor(() => expect(rows('Done').at(-1)).toBe('5:40pmBooked the dentistOne off'));
     });
   });
+
+  it('unmarks a task from its circle, its row staying unticked with Undo, by day and in All', async () => {
+    const user = userEvent.setup();
+    const { db } = await open();
+    const circle = () => screen.getByRole('checkbox', { name: 'Draft the summary done' });
+    await waitFor(() => expect(circle()).toBeChecked());
+    await user.click(circle());
+    expect(await screen.findByText('Unmarked Draft the summary')).toBeVisible();
+    await waitFor(() => expect(circle()).not.toBeChecked());
+    // Its time stays under it, and the milestone it reached stays too.
+    expect(rows('Done').slice(0, 2)).toEqual(['10:30amDraft the summaryNot done9am to 10:30am · 1h 30m', '10:30amDraft chaptersNot done']);
+    expect((await getRecord(db, 'task', 'summary'))?.done_at).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(circle()).toBeChecked());
+    expect((await getRecord(db, 'task', 'summary'))?.done_at).toBe(at('10:30'));
+
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    const list = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent);
+    await screen.findByRole('heading', { name: 'Yesterday' });
+    expect(list('Today')).toEqual(['Water the plantsOne off', 'Pay the water billOne off', 'Draft chaptersMilestone reached, Write the report', 'Draft the summaryWrite the report, Draft chapters']);
+    await user.click(circle());
+    await waitFor(() => expect(circle()).not.toBeChecked());
+    expect(list('Today').slice(2)).toEqual(['Draft chaptersNot done', 'Draft the summaryNot done']);
+    // Pressed again, it's done when it was.
+    await user.click(circle());
+    await waitFor(() => expect(circle()).toBeChecked());
+    expect((await getRecord(db, 'task', 'summary'))?.done_at).toBe(at('10:30'));
+    await user.type(screen.getByRole('searchbox', { name: 'Search done tasks' }), 'water');
+    await waitFor(() => expect(list('Today')).toEqual(['Water the plantsOne off', 'Pay the water billOne off']));
+  });
 });

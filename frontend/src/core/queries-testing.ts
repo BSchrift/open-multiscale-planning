@@ -79,6 +79,7 @@ const PLAN_PARAMS: Params = {
   limit: 10,
   offset: 0,
   since: '2026-11-02T05:00:00Z',
+  before: '2026-11-09T05:00:00Z',
   task_id: 'task-3-45',
   id: 'block-3-45',
   memo_id: 'note:inbox-3',

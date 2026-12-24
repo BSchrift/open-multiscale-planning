@@ -7,11 +7,12 @@
 import { deliveredMinutes, metAt } from './analytics';
 import { workMinutes } from './blocks';
 import type { Clock } from './clock';
-import { dayRange, instantMs, localDate, toInstant } from './dates';
+import { addDays, dayRange, instantMs, localDate, toInstant } from './dates';
 import type { Sql } from './db';
-import { blocksInRange, doneCompletions, doneTasks, metMilestones, tasksOfProject } from './queries';
+import { blocksInRange, doneCompletions, doneTasks, finishesBefore, metMilestones, tasksOfProject } from './queries';
 import type { BlockRow } from './queries';
 import { getRecords } from './records';
+import type { Hit } from './search';
 import { matchesFilter, tagsOf } from './tags';
 import type { TagFilter } from './tags';
 import type { Instant, LocalDate, Milestone, Minutes, Project, Task, TaskCompletion } from './types';
@@ -212,4 +213,63 @@ export async function loadDone(sql: Sql, clock: Clock, from: LocalDate, to: Loca
   const projectIds = [...[...tasks.values()].flatMap((t) => (t.project_id ? [t.project_id] : [])), ...milestones.map((m) => m.project_id)];
   const projects = await getRecords(sql, 'project', projectIds);
   return { blocks, tasks: [...tasks.values()], completions, milestones, projects };
+}
+
+/** About how many finishes a page of everything done holds, and the most days one reads, however far apart they are. */
+const PAGE = 30;
+const PAGE_DAYS = 31;
+
+export interface DonePage {
+  /** The days with something done, newest first. */
+  days: DoneDay[];
+  /** The day the next page starts at, or null with nothing older. */
+  next: LocalDate | null;
+}
+
+/**
+ * A page of everything done, from the end of `to` back, in whole days so none is split between two pages. The times of
+ * the next finishes come from the indexes, and only the days they cover are read, so a long history costs a page.
+ */
+export async function loadDonePage(sql: Sql, clock: Clock, to: LocalDate, filter: TagFilter | null = null): Promise<DonePage> {
+  const zone = clock.zone();
+  const at = await finishesBefore(sql, { before: dayRange(to, zone).to_utc, limit: PAGE + 1, tags: filter });
+  if (!at.length) return { days: [], next: null };
+  const dayOf = (i: number) => localDate(at[i]!, zone);
+  const most = addDays(dayOf(0), -PAGE_DAYS);
+  const nth = dayOf(Math.min(PAGE, at.length) - 1);
+  const from = nth > most ? nth : most;
+  // A finish's day can be the one after in its block's zone.
+  const after = addDays(dayOf(0), 1);
+  const last = after < to ? after : to;
+  const records = await loadDone(sql, clock, from, last);
+  const days: DoneDay[] = [];
+  for (let day = last; day >= from; day = addDays(day, -1)) {
+    const done = doneShown(doneOn(day, records, clock), filter);
+    if (done.finished.length) days.push(done);
+  }
+  return { days, next: at.length > PAGE || dayOf(at.length - 1) < from ? addDays(from, -1) : null };
+}
+
+/**
+ * The finishes a search found (core/search.ts), newest first, with the tags the filter has. A one off's comes both as
+ * its task and as its completion, and only the completion is kept. A search finds no milestone.
+ */
+export async function finishesFound(sql: Sql, clock: Clock, hits: readonly Hit[], filter: TagFilter | null): Promise<DoneFinish[]> {
+  const tasks = new Map((await getRecords(sql, 'task', [...new Set(hits.map((h) => h.of ?? h.id))])).map((t) => [t.id, t]));
+  const projects = new Map((await getRecords(sql, 'project', [...tasks.values()].flatMap((t) => t.project_id ?? []))).map((p) => [p.id, p.title]));
+  const milestones = new Map((await getRecords(sql, 'milestone', [...tasks.values()].flatMap((t) => t.milestone_id ?? []))).map((m) => [m.id, m.title]));
+  const logged = new Set(hits.flatMap((h) => (h.of ? [`${h.of} ${h.day}`] : [])));
+  return hits
+    .filter((h) => h.of || !logged.has(`${h.id} ${h.day}`))
+    .flatMap((h): DoneFinish[] => {
+      const task = tasks.get(h.of ?? h.id);
+      if (!h.day || h.state !== 'done' || !counts(task)) return [];
+      const tags = tagsOf(task.tags);
+      if (filter?.tags.length && !matchesFilter(tags, filter)) return [];
+      const kind = task.kind === 'project' ? 'project' : 'one_off';
+      return [
+        { id: h.id, type: 'task', task_id: task.id, title: task.title, kind, project: projects.get(task.project_id ?? '') ?? null, milestone: milestones.get(task.milestone_id ?? '') ?? null, at: h.day, zone: clock.zone(), deleted: false, tags, work: [] },
+      ];
+    })
+    .sort((a, b) => instantMs(b.at) - instantMs(a.at));
 }

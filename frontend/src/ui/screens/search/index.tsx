@@ -24,6 +24,8 @@ import { LOOK } from '../../components/ds/Block';
 import { mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
 import { useDialogFocus } from '../../components/useDialogFocus';
+import { DoneList } from '../done/DoneList';
+import { doneOption } from '../done/option';
 import { NotePopup } from '../notes/NotePopup';
 import { useHomes } from '../notes/HomePicker';
 import { countWords, resultRows } from './rows';
@@ -125,10 +127,13 @@ export default function SearchScreen(props: ScreenProps) {
     }
     return { key: g.kind, label: HEADINGS[g.kind], choices };
   });
+  // Proposal B: the Done chip lists everything done, or what matches, with a circle on each that unmarks it.
+  const browsing = kind === 'done' && doneOption() === 'b';
+  if (browsing) groups.length = 0;
   const choices = groups.flatMap((g) => g.choices);
   const lit = at < 0 ? -1 : Math.min(at, choices.length - 1);
   const empty = !query.words.length && !query.tags.length;
-  const none = !empty && data !== undefined && !choices.length;
+  const none = !browsing && !empty && data !== undefined && !choices.length;
   const status = data ? countWords(data.counts) : '';
 
   // What a screen reader hears, once typing pauses: the counts, or that nothing matches.
@@ -265,7 +270,11 @@ export default function SearchScreen(props: ScreenProps) {
       }}
     />
   );
-  const results = choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />;
+  const results = browsing ? (
+    <DoneList flat typed={typed} known={known} filter={null} colourOf={(t) => colourOf(t, settings ?? {})} />
+  ) : (
+    choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />
+  );
   const nothing = none && <p className="srnone">{`No matches for “${typed.trim()}”`}</p>;
   // Mounted empty from the start, as a live region that arrives already filled can go unread.
   const said = (
@@ -279,7 +288,7 @@ export default function SearchScreen(props: ScreenProps) {
       <div className="srpage">
         <h1>Search</h1>
         {chips}
-        {!empty && (results || nothing) && <div className="card srcard">{results || nothing}</div>}
+        {(browsing || !empty) && (results || nothing) && <div className="card srcard">{results || nothing}</div>}
         <div className="srdock" role="search">
           <div className="srfield">
             <Icon name="search" />
@@ -301,7 +310,7 @@ export default function SearchScreen(props: ScreenProps) {
             {field}
           </div>
           {chips}
-          {!empty && (
+          {(browsing || !empty) && (
             <div className="srresults">
               {results}
               {nothing}

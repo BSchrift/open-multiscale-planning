@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
-import { doneOn, doneShown, loadDone } from './done';
+import { doneOn, doneShown, finishesFound, loadDone, loadDonePage } from './done';
 import type { DoneDay, DoneRecords } from './done';
 import type { BlockRow } from './queries';
 import { outcomeId, transact } from './records';
-import { tickOneOff } from './tasks';
+import { searchList } from './search';
+import { remarkFinish, tickOneOff, unmarkFinish } from './tasks';
 import { instantAt } from './time-testing';
 import type { Milestone, Project, Task, TaskCompletion } from './types';
 import { openTestDb } from '../platform/node-sqlite';
@@ -351,5 +352,64 @@ describe('a day’s done list with the tag filter', () => {
   it('leaves the day as it is with no tag chosen', () => {
     const day = doneOn('2026-11-12', tagged(), clock);
     expect(doneShown(day, null)).toBe(day);
+  });
+});
+
+describe('everything done, a page at a time', () => {
+  const titles = (days: DoneDay[]) => days.flatMap((d) => [...d.finished].reverse().map((f) => f.title));
+
+  it('goes back in whole days, over a gap of months, until nothing is older, each finish once', async () => {
+    const db = await openTestDb();
+    await transact(db, clock, async (w) => {
+      await w.create('project', { title: 'Write the report', state: 'active', start: '2025-01-01', end: '2026-12-31' }, 'p1');
+      // Two a day for 40 days, then one in January.
+      for (let i = 0; i < 40; i++) {
+        const day = new Date(Date.UTC(2026, 10, 12 - i)).toISOString().slice(0, 10);
+        await w.create('task', { kind: 'project', project_id: 'p1', title: `Write part ${i}`, tags: i % 10 ? [] : ['drafts'], done_at: `${day}T15:00:00Z` }, `t${i}`);
+        await w.create('task', { kind: 'one_off', title: `Errand ${i}`, done_at: `${day}T16:00:00Z` }, `o${i}`);
+        await w.create('task_completion', { task_id: `o${i}`, done_at: `${day}T16:00:00Z` }, `c${i}`);
+      }
+      await w.create('milestone', { project_id: 'p1', title: 'Outline agreed', met_at: '2026-01-20T15:00:00Z' }, 'm1');
+      await w.create('task', { kind: 'planning', title: 'Plan the week', done_at: '2026-11-11T15:00:00Z' }, 'plan');
+    });
+    const pages: string[][] = [];
+    for (let next: string | null = '2026-11-12'; next; ) {
+      const page = await loadDonePage(db, clock, next);
+      pages.push(titles(page.days));
+      next = page.next;
+    }
+    expect(pages.map((p) => p.length)).toEqual([30, 30, 20, 1]);
+    expect(pages[0]!.slice(0, 4)).toEqual(['Errand 0', 'Write part 0', 'Errand 1', 'Write part 1']);
+    expect(pages.at(-1)).toEqual(['Outline agreed']);
+    expect(new Set(pages.flat()).size).toBe(81);
+
+    const tagged = await loadDonePage(db, clock, '2026-11-12', { tags: ['drafts'], match: 'any' });
+    expect(titles(tagged.days)).toEqual(['Write part 0', 'Write part 10', 'Write part 20', 'Write part 30']);
+    expect(tagged.next).toBeNull();
+
+    const list = searchList(db);
+    await list.ready();
+    const found = await finishesFound(db, clock, list.find('errand 39')[0]!.hits, null);
+    expect(found.map((f) => [f.title, f.at])).toEqual([['Errand 39', '2026-10-04T16:00:00Z']]);
+  });
+
+  it('unmarks a finish and marks it done again on its own day, a repeating one off’s earlier finish alone', async () => {
+    const db = await openTestDb();
+    const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-08' } as const;
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Call the plumber', done_at: at(10, '09:00') }, 'plumber');
+      await w.create('task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-19' }, 'plants');
+      await w.create('task_completion', { task_id: 'plants', done_at: at(5, '09:00') }, 'c1');
+      await w.create('task_completion', { task_id: 'plants', done_at: at(12, '09:00') }, 'c2');
+    });
+    const all = async () => (await loadDonePage(db, clock, '2026-11-12')).days.flatMap((d) => d.finished.map((f) => `${d.date} ${f.title}`));
+    const before = ['2026-11-12 Water the plants', '2026-11-10 Call the plumber', '2026-11-05 Water the plants'];
+    expect(await all()).toEqual(before);
+    await transact(db, clock, (w) => unmarkFinish(w, { id: 'plumber', task_id: 'plumber' }, clock));
+    await transact(db, clock, (w) => unmarkFinish(w, { id: 'c1', task_id: 'plants' }, clock));
+    expect(await all()).toEqual(['2026-11-12 Water the plants']);
+    await transact(db, clock, (w) => remarkFinish(w, { id: 'plumber', task_id: 'plumber', at: at(10, '09:00') }, clock));
+    await transact(db, clock, (w) => remarkFinish(w, { id: 'c1', task_id: 'plants', at: at(5, '09:00') }, clock));
+    expect(await all()).toEqual(before);
   });
 });

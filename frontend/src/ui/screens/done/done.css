@@ -11,16 +11,24 @@
 [data-layout] .donelist { margin: 0; padding: 0; list-style: none; }
 [data-layout] .donerow { display: grid; align-items: start; gap: 0 var(--space-2); border-top: 1px solid var(--hairline); }
 [data-layout] .donerow:first-child { border-top: 0; }
-[data-layout='phone'] .donerow { grid-template-columns: 58px 18px minmax(0, 1fr) auto; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3); }
-[data-layout='desktop'] .donerow { grid-template-columns: 76px 18px minmax(0, 1fr) auto; gap: 0 var(--space-3); padding: var(--space-3) var(--space-4); }
+[data-layout='phone'] .donerow { grid-template-columns: 64px var(--tap) minmax(0, 1fr) auto; column-gap: 0; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3); }
+[data-layout='desktop'] .donerow { grid-template-columns: 76px var(--tap) minmax(0, 1fr) auto; column-gap: var(--space-1); padding: var(--space-3) var(--space-4); }
 /* Mark how it went sits beside its block on desktop, and under it on phone, where it wouldn't leave the name room. */
 [data-layout='desktop'] .donerow.unmarked { align-items: center; }
 [data-layout='phone'] .unmarked > .btn { grid-column: 3 / -1; justify-self: start; margin-top: var(--space-2); }
+/* At the larger text sizes a row's time takes a line of its own, over its circle and name. */
+[data-layout='phone'] .donelist { container-type: inline-size; }
+@container (max-width: 15em) {
+  [data-layout='phone'] .donerow { grid-template-columns: var(--tap) minmax(0, 1fr) auto; }
+  [data-layout='phone'] .donetime, [data-layout='phone'] .unmarked > .btn { grid-column: 1 / -1; }
+}
 [data-layout] .donetime { padding-top: 1px; font-size: var(--fs-meta); color: var(--ink-3); white-space: nowrap; }
 [data-layout] .donemark { display: flex; justify-content: center; padding-top: var(--space-1); }
 [data-layout='desktop'] .unmarked .donemark { padding-top: 0; }
-[data-layout] .donemark .tick { display: block; width: 18px; height: 18px; border-radius: var(--radius-circle); background: var(--accent) var(--check) center / 12px no-repeat; }
-[data-layout] .donemark .msdia { margin: var(--space-1) 0 0; }
+/* A done task's circle, on its name's first line, its target reaching past the line; a milestone's diamond in its place. */
+[data-layout] .donerow > :is(.checktarget, .donedia) { margin-block: calc((var(--lh-body) - var(--tap)) / 2); }
+[data-layout] .donedia { flex: none; display: flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); }
+[data-layout] .donedia .msdia { margin: 0; }
 /* A name with nowhere to break, such as a pasted link, breaks anywhere rather than run over the minutes beside it. */
 [data-layout] .donewhat { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 [data-layout] .donesub { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
@@ -48,3 +56,21 @@
 [data-layout='phone'] .doneaddfoot { display: flex; flex-direction: column; gap: var(--space-3); }
 /* The tags Add something you did starts with, from the tag filter. */
 [data-layout] .doneaddtags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* All: everything done, under day headings. */
+[data-layout] .doneall { display: flex; flex-direction: column; gap: var(--space-4); }
+[data-layout='desktop'] .doneall { gap: var(--space-6); }
+[data-layout] .doneall li:first-child > .dlrow { border-top-color: transparent; }
+[data-layout] .doneall .card.dllist { padding: 0 var(--space-4) 0 var(--space-3); }
+/* It's all done here, so a name is struck through nowhere, as in By day. */
+[data-layout] .doneall .dlrow.s-done .blktitle { text-decoration: none; color: inherit; }
+/* Where it's from goes under its name, on every row alike, where there's no room for both. */
+[data-layout='phone'] .doneall .dlname, [data-layout] .doneall.flat .dlname { flex-basis: 100%; }
+/* At the largest text a row's lines are taller than its circle's target, so its room above and below is its own. */
+[data-layout] .doneall .dlrow { padding-block: clamp(0px, calc((var(--lh-body) - var(--tap)) / 2), var(--space-2)); }
+[data-layout] .donepage .field[type='search']::placeholder { color: var(--ink-3); }
+/* By day and All stay put as the line beside them changes. */
+[data-layout='desktop'] .donetop { flex-wrap: nowrap; min-height: calc(var(--lh-label) + var(--lh-title)); }
+[data-layout='desktop'] .donetop > .wkhead { flex: 1 1 auto; }
+[data-layout='desktop'] .donetop .donehead > div:not(.tagslot) { flex: 0 1 auto; }
+[data-layout='desktop'] .donetop > .seg { flex: none; }

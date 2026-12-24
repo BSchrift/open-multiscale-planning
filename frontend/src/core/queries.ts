@@ -246,6 +246,33 @@ export const SQL = {
     WHERE type = 'milestone'
       AND json_extract(data, '$.met_at') >= :from_utc AND json_extract(data, '$.met_at') < :to_utc`,
 
+  // When things were finished before a time, newest first: tasks, one offs' finishes and milestones, each from its own
+  // index and no further than the limit. CROSS JOIN keeps the finishes first, in their index's order.
+  finishesBefore: `
+    SELECT at FROM (SELECT * FROM (
+      SELECT done_at AS at FROM task t
+      WHERE done_at < :before AND kind IS NOT 'planning' AND became IS NULL AND ${FINISHED_TAGS}
+      ORDER BY done_at DESC LIMIT :limit)
+    UNION SELECT * FROM (
+      SELECT c.done_at AS at FROM task_completion c CROSS JOIN task t ON t.id = c.task_id
+      WHERE c.done_at < :before AND c.deleted_at IS NULL AND ${FINISHED_TAGS}
+      ORDER BY c.done_at DESC LIMIT :limit)
+    UNION SELECT * FROM (
+      SELECT met_at AS at FROM milestone
+      WHERE met_at < :before AND :tags IS NULL
+      ORDER BY met_at DESC LIMIT :limit))
+    ORDER BY at DESC LIMIT :limit`,
+
+  // How many finishes there are for each set of tags, for the tag filter's counts. A one off's is its task's and its
+  // completion's at one time, which UNION makes one.
+  finishTags: `
+    SELECT t.tags, COUNT(*) AS n
+    FROM (SELECT id, done_at FROM task WHERE done_at > ''
+      UNION SELECT task_id, done_at FROM task_completion WHERE done_at > '' AND deleted_at IS NULL) f
+    CROSS JOIN task t ON t.id = f.id
+    WHERE t.kind IS NOT 'planning' AND t.became IS NULL
+    GROUP BY t.tags`,
+
   tasksOfProject: `
     SELECT id, data
     FROM records
@@ -465,6 +492,8 @@ export const QUERY_INDEX = {
   doneTasks: ['task_done'],
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
+  finishesBefore: ['task_done', 'completion_done', 'milestone_met'],
+  finishTags: ['task_done', 'completion_done'],
   tasksOfProject: ['task_project'],
   openTasks: [],
   projectTasks: ['task_project', 'pick_week', 'block_task'],
@@ -823,6 +852,16 @@ export async function doneTasks(sql: Sql, range: UtcRange): Promise<Task[]> {
 /** Finishes of one offs in a range, those not taken back. */
 export function doneCompletions(sql: Sql, range: UtcRange): Promise<TaskCompletion[]> {
   return sql.all<TaskCompletion>(SQL.doneCompletions, { from_utc: range.from_utc, to_utc: range.to_utc });
+}
+
+/** The times of the latest finishes before one, newest first; with tags chosen, those of tasks that have them. */
+export async function finishesBefore(sql: Sql, params: { before: Instant; limit: number; tags?: TagFilter | null }): Promise<Instant[]> {
+  return (await sql.all<{ at: Instant }>(SQL.finishesBefore, { before: params.before, limit: params.limit, ...tagParams(params.tags) })).map((r) => r.at);
+}
+
+/** How many finishes there are for each set of tags. */
+export async function finishTags(sql: Sql): Promise<{ tags: string[]; n: number }[]> {
+  return (await sql.all<{ tags: string | null; n: number }>(SQL.finishTags)).map((r) => ({ tags: readTags(r.tags), n: r.n }));
 }
 
 /** Milestones marked met in a range, as whole records. */

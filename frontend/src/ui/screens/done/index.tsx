@@ -4,14 +4,16 @@
 // Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Done,
 // writes a done one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
 // headings do. The tag filter's slot after the title shows only what has the chosen tags in Done and Time worked,
-// the totals adding up only that, and Add something you did starts with those tags.
+// the totals adding up only that, and Add something you did starts with those tags. All is everything done, newest
+// first, with a search (DoneList). A done task's circle unmarks it (finishMarks).
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
 import { doneShown } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
-import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
+import { finishTags } from '../../../core/queries';
+import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
@@ -21,15 +23,17 @@ import { useApp, useQuery, useToday } from '../../app/store';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import { BlockName } from '../../components/blocks/BlockName';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
-import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { TaskName } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { DayArrows } from '../../components/WeekArrows';
 import { AddDone } from './AddDone';
 import { loadDoneScreen } from './data';
+import { DoneList, finishedWhere } from './DoneList';
+import { FinishMark, useFinishMarks } from './finishMarks';
+import { doneOption } from './option';
 import '../week/week.css';
 import './done.css';
-import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
+import { Button, nothingTagged, Segmented, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 
@@ -141,10 +145,17 @@ export default function DoneScreen(props: ScreenProps) {
     signal.current = nav.topSignal;
   }, [nav.topSignal, nav.tab, today]);
 
+  const [view, setView] = useState<'day' | 'all'>('day');
+  const [typed, setTyped] = useState('');
+  const marks = useFinishMarks(day);
+
   const read = useQuery((sql, clock) => loadDoneScreen(sql, clock, day), [day]).data;
   const known = useFilterTags(!!read)?.known;
   const all = read?.done;
   const { filter, setFilter, notice } = useTagFilter(known);
+  // All's figures for the filter, over everything done; read only once there's a tag to filter by.
+  const everything = view === 'all' && !!known?.length;
+  const tagSets = useQuery(async (sql) => (everything ? finishTags(sql) : []), [everything]).data ?? [];
   const statusId = useId();
   const done = useMemo(() => all && doneShown(all, filter), [all, filter]);
   const [marking, setMarking] = useState<string | null>(null);
@@ -166,21 +177,22 @@ export default function DoneScreen(props: ScreenProps) {
   const title = formatDayLong(date);
   const range = (b: DoneBlock) => formatRange(b.block.start, b.block.end, b.zone);
   const where = (b: DoneBlock) => (b.kind === 'project' ? (b.project ?? KIND_WORD.project) : KIND_WORD[b.kind]);
-  const finishedWhere = (f: DoneFinish) =>
-    f.type === 'milestone' ? ['Milestone reached', f.project].filter(Boolean).join(', ') : f.kind === 'one_off' ? KIND_WORD.one_off : [f.project, f.milestone].filter(Boolean).join(', ');
   const tagColour = (tag: string) => colourOf(tag, read.settings);
   // What the filter acts on: the finishes and the time worked.
   const listed = [...all.finished, ...all.worked];
   const shown = done.finished.length + done.worked.length;
   const describedBy = (known?.length ?? 0) > 0 || filter ? statusId : undefined;
+  const sum = (of: typeof tagSets) => of.reduce((n, s) => n + s.n, 0);
+  const ofAll = new Map<string, number>();
+  for (const s of tagSets) for (const tag of s.tags) ofAll.set(tag, (ofAll.get(tag) ?? 0) + s.n);
   const slot = (
     <TagFilter
       filter={filter}
       onChange={setFilter}
       known={known ?? []}
-      here={hereCounts(listed.map((x) => x.tags))}
-      shown={shown}
-      total={listed.length}
+      here={view === 'all' ? ofAll : hereCounts(listed.map((x) => x.tags))}
+      shown={view === 'all' ? sum(tagSets.filter((s) => !filter || matchesFilter(s.tags, filter))) : shown}
+      total={view === 'all' ? sum(tagSets) : listed.length}
       colourOf={tagColour}
       phone={phone}
       statusId={statusId}
@@ -189,7 +201,36 @@ export default function DoneScreen(props: ScreenProps) {
   );
   const untagged = filter && listed.length > 0 && shown === 0;
 
-  const head = phone ? (
+  const views = doneOption() === 'a' && (
+    <Segmented label="Show" wide={phone} options={[['day', 'By day'], ['all', 'All']]} value={view} onChange={(to) => setView(to)} />
+  );
+  if (views && view === 'all') {
+    return (
+      <div ref={root} className={className}>
+        {phone && views}
+        <div className={phone ? 'stack8' : 'stack'}>
+          {phone ? (
+            <h2 className="sr" tabIndex={-1}>
+              Done
+            </h2>
+          ) : (
+            <div className="between donetop">
+              <div className="row wkhead donehead">
+                <h1 tabIndex={-1}>Done</h1>
+                {slot}
+              </div>
+              {views}
+            </div>
+          )}
+          <input className="field" type="search" aria-label="Search done tasks" placeholder="Search done tasks" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          {phone && slot}
+        </div>
+        <DoneList typed={typed} known={known ?? []} filter={filter} colourOf={tagColour} />
+      </div>
+    );
+  }
+
+  const byDay = phone ? (
     <div className="stack8 donehead">
       <div className="between">
         <button className="icbtn" type="button" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
@@ -226,6 +267,23 @@ export default function DoneScreen(props: ScreenProps) {
     </div>
   );
 
+  const head = phone ? (
+    <>
+      {views}
+      {byDay}
+    </>
+  ) : (
+    <div className="between donetop">
+      {byDay}
+      {views}
+    </div>
+  );
+
+  // Unmarked here, a finish keeps its row and the time under it.
+  const finished = marks.rows(done, 1);
+  const under = new Set(finished.flatMap((r) => r.finish.work.map((w) => w.block.id)));
+  const worked = done.worked.filter((w) => !under.has(w.block.id));
+
   const work = (w: DoneWork) => (
     <li key={w.block.id} className="donerow" data-block={w.block.id} tabIndex={-1}>
       <span className="donetime">{formatTime(w.block.start, w.zone)}</span>
@@ -257,16 +315,14 @@ export default function DoneScreen(props: ScreenProps) {
       {/* Add something you did sits under the day's finished list, or under the line that says there's none. It follows
           the day chosen rather than the day drawn, which lags while the next loads: keyed to the drawn day, a line
           opened in that moment would close as the day arrived. */}
-      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={day} day={day} tags={filter?.tags ?? []} colourOf={tagColour} />}>
-        {done.finished.map((f) => (
+      <Group title="Done" empty={!finished.length} foot={<AddDone key={day} day={day} tags={filter?.tags ?? []} colourOf={tagColour} />}>
+        {finished.map(({ finish: f, done: on }) => (
           <li key={f.id} className="donerow" tabIndex={-1}>
             <span className="donetime">{formatTime(f.at, f.zone)}</span>
-            <span className="donemark" aria-hidden="true">
-              {f.type === 'milestone' ? <MilestoneDiamond state={{ met: true }} /> : <i className="tick" />}
-            </span>
+            <FinishMark row={{ finish: f, done: on }} onFlip={(to) => void marks.flip(done, f, to)} />
             <span className="donewhat">
               <Name item={f} title={f.title} taskId={f.task_id} />
-              <FinishedLine where={finishedWhere(f)} tags={tagsShown(f.tags, filter)} colourOf={tagColour} />
+              <FinishedLine where={on ? finishedWhere(f) : 'Not done'} tags={tagsShown(f.tags, filter)} colourOf={tagColour} />
               {f.work.map((w) => (
                 <span key={w.block.id} className="donesub small quiet" data-block={w.block.id}>
                   <i className={`sw ${SWATCH[w.kind]}`} aria-hidden="true" />
@@ -277,7 +333,7 @@ export default function DoneScreen(props: ScreenProps) {
           </li>
         ))}
       </Group>
-      {done.worked.length > 0 && <Group title="Time worked">{done.worked.map(work)}</Group>}
+      {worked.length > 0 && <Group title="Time worked">{worked.map(work)}</Group>}
       {done.unmarked.length > 0 && (
         <Group title="Not marked yet">
           {done.unmarked.map((u) => (

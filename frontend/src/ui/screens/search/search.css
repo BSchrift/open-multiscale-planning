@@ -197,3 +197,6 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
+
+/* Everything done, or what matches, under the Done chip. */
+[data-layout] .doneall.flat { gap: 0; padding: 0 var(--space-4) 0 var(--space-3); }

@@ -1041,9 +1041,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
 }
 
 /**
- * A new task or day brings its block, or else a suggested time, into view once, just below the sticky day strip. Opened
- * by Open the day, Add suggested's time comes first, on the task and day it opened on, and nearer the strip, since
- * between the strip and the dock a phone may show only a line of the day: that line then holds its hour and its name.
+ * A new task or day brings its block, or else a suggested time, into view once, at the top of the step: the week over the
+ * day scrolls away. Opened by Open the day, Add suggested's time comes first, on the task and day it opened on.
  * Scrolling after that stays with the person.
  */
 function BringIntoView(props: { watch: string; opened: boolean; children: ReactNode }) {
@@ -1054,9 +1053,8 @@ function BringIntoView(props: { watch: string; opened: boolean; children: ReactN
     const target = opened ?? ref.current?.querySelector('.dragblock:not(.calm), .ghost');
     const scroller = ref.current?.closest('.scroll');
     if (!target || !scroller) return;
-    const below = scroller.querySelector('.weektop')?.getBoundingClientRect().bottom ?? scroller.getBoundingClientRect().top;
-    // Half an hour label, which sits across its line, keeps the opened time's hour clear of the strip.
-    scroller.scrollTop += target.getBoundingClientRect().top - below - (opened ? 8 : 24);
+    // Half an hour label, which sits across its line, keeps the opened time's hour clear of the top.
+    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - (opened ? 8 : 24);
   }, [props.watch]);
   return (
     <div ref={ref} className="card">

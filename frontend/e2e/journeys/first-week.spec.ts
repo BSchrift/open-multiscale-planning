@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
-import { askOnBlock, closeWaiting, showNow, waitingSheet } from '../today';
+import { askOnBlock, closeWaiting, openStrip, showNow, waitingSheet } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
@@ -157,7 +157,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     await lane.getByRole('button', { name: 'Add day or time: Write the opening scene' }).click();
     await page.getByRole('dialog', { name: 'Day for Write the opening scene' }).getByRole('button', { name: 'Choose a time' }).click();
     await expect(pane(page, 'Today').getByText(/^Placing Write the opening scene, /)).toBeVisible();
-    await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Thu Nov 5/ }).click();
+    await (await openStrip(page)).getByRole('button', { name: /^Thu Nov 5/ }).click();
     await expect(page.getByRole('heading', { name: 'Thursday', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Place here' }).click();
     const toast = page.getByText(/^Placed Write the opening scene, Thu Nov 5, /);

@@ -5,7 +5,8 @@
 /* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css), so the frame grows with the step, and Schedule's week, a screen tall at those sizes, scrolls rather than stick. */
 :where([data-layout='phone']) .flowpane.big .pflow{flex:none;height:auto}
 :where([data-layout='phone']) .flowpane.big .pflow .scroll{flex:none;overflow:visible}
-:where([data-layout='phone']) .flowpane.big .planning .weektop{position:static}
+/* The Schedule step's week scrolls away with the day, so on phone the day has the screen down to the dock. */
+:where([data-layout='phone']) .planning .weektop{position:static}
 :where([data-layout='phone']) .wkarrows{gap:0}
 :where([data-layout='phone']) .wkarrows .icon{min-width:44px;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-body);color:var(--ink-2)}
 :where([data-layout='phone']) .planning .capnum{font-size:var(--fs-body);font-weight:var(--fw-strong)}

@@ -13,7 +13,6 @@ import { useApp, useMutation } from '../../app/store';
 import { useTickAway } from '../ShowCompleted';
 import { useOpenTask } from '../task/TaskName';
 import { TaskRow } from '../TaskRow';
-import { OneOffDates } from './OneOffDates';
 
 /**
  * Ticking and unticking rows. A tick keeps its exact reverse, so unticking in the same session also gives back the
@@ -58,7 +57,7 @@ export function useOneOffTick() {
   };
 }
 
-/** pills: its tags, at the end of its line. line: in place of its usual one, such as Back's. under: more under its dates. */
+/** pills: its tags, at the end of its line. line: in place of its usual one, such as Back's. under: more under that. */
 export function OneOffRow(props: {
   row: Row;
   pills?: ReactNode;
@@ -82,7 +81,6 @@ export function OneOffRow(props: {
       onToggle={(_, box) => props.onToggle(row, box)}
       onContextMenu={props.onContextMenu}
     >
-      <OneOffDates task={row.task} />
       {props.under}
     </TaskRow>
   );

@@ -709,3 +709,21 @@ test('Inbox rows say the day or hours they were given, those items first', async
   expect(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: shots(`${info.project.name}-inbox-light`) });
 });
+
+test("a long name wraps in its own column, with the circle and the time on its first line, as Goals' rows do", async ({ page }) => {
+  const title = 'Ask the neighbours whether they still want the old bookcase from the hall and when they could carry it';
+  await open(page, [SEEDS[0]!, SEEDS[1]!, { type: 'task', id: 't-long', fields: { title, kind: 'one_off', estimate_min: 20, ...once('2026-12-09') } }]);
+  const row = list(page).getByRole('listitem').filter({ hasText: title });
+  const at = await row.evaluate((el) => {
+    const lines = document.createRange();
+    lines.selectNodeContents(el.querySelector('.blktitle')!);
+    const [first, ...rest] = [...lines.getClientRects()];
+    const mid = (r: DOMRect) => (r.top + r.bottom) / 2;
+    const meta = el.querySelector('.dlmeta')!.getBoundingClientRect();
+    return { lines: rest.length + 1, time: Math.abs(mid(meta) - mid(first!)), circle: Math.abs(mid(el.querySelector('.checktarget')!.getBoundingClientRect()) - mid(first!)), right: meta.left - first!.right };
+  });
+  expect(at.lines).toBeGreaterThan(1);
+  expect(at.time).toBeLessThan(3);
+  expect(at.circle).toBeLessThan(3);
+  expect(at.right).toBeGreaterThanOrEqual(0);
+});

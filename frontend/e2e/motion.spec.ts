@@ -351,15 +351,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect(page.getByRole('textbox', { name: 'New goal' })).toBeFocused();
     });
 
-    test("a one off's Add date", async ({ page }, info) => {
-      const nav = page.getByRole('navigation', { name: 'Main' });
-      if (info.project.name === 'phone') await nav.getByRole('button', { name: 'More' }).click();
-      await page.getByRole('button', { name: /^One offs/ }).click();
-      expect(await focusedByTap(page.getByRole('button', { name: 'Add date for Tidy the shed' }))).toEqual({ field: 'Date', grown });
-      expect(await stillRunning(page)).toBe(0);
-      await expect(page.getByRole('form', { name: 'Dates for Tidy the shed' }).getByLabel('Date', { exact: true })).toBeFocused();
-    });
-
     test("Date, from Add details on Process's card", async ({ page }, info) => {
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
       await page.getByRole('button', { name: 'Process 1 item' }).click();

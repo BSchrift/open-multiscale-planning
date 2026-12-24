@@ -28,28 +28,9 @@
   min-height: var(--tap);
 }
 
-/* A task's row in a list of its own (TaskRow), on a day row's anatomy (day.css). Its name wraps in its own column, with the
-   circle, what's known about it and the control at its end on the name's first line; what takes more than two fifths of the
-   row, as tags do, goes under the name instead, and so does all of it at the largest text. */
-/* .dlrow too, so it holds whichever stylesheet loads first. */
-.dlrow.taskline {
-  align-items: flex-start;
-}
-
+/* A task's row in a list of its own (TaskRow), on a day row's anatomy (day.css), with a control at its end. */
 .taskline .dlrt {
   position: relative;
-  align-items: baseline;
-  row-gap: var(--space-1);
-  padding-block: calc((var(--tap) - var(--lh-body)) / 2);
-}
-
-/* At the largest text a line is taller than the circle's target, which then sits in the middle of the first. */
-.taskline .checktarget {
-  margin-top: max(0px, calc((var(--lh-body) - var(--tap)) / 2));
-}
-
-.taskline .dlname {
-  flex: 1 1 max(60%, 6em);
 }
 
 .taskline span.dlname {

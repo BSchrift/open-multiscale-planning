@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { addDay, grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -409,9 +409,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(p.getByText('In April and October, next in April, 30m')).toBeVisible();
 
-  await p.getByRole('button', { name: 'Add date for Tidy the shed' }).click();
-  await p.getByLabel('Date', { exact: true }).fill('2026-11-04');
-  await p.getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, 'Tidy the shed', '2026-11-04');
   await expect(p.getByText('Nov 4', { exact: true })).toBeVisible();
   expect(await readRecord(page, 'task', 'undated')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' } });
 

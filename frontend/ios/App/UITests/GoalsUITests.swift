@@ -216,13 +216,14 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webButton("Put the recycling out"))
         exists(app.labeled(startingWith: "Weekly on Mon and Thu, next "))
 
-        // Dated in place, from the system's calendar, which the field opens as it takes focus.
+        // Dated in its popup, from the system's calendar, which the field opens as it takes focus.
         let day = appDate(nextFifteenth)
-        app.tapLabeled("Add date for Tidy the shed")
-        app.pickFifteenthOfNextMonth(for: app.control(labeled: "Date"), focusedOnOpen: true)
-        app.tapWeb("Set date")
-        exists(app.webText("Tidy the shed, \(day)."))
-        exists(app.labeled("Update date for Tidy the shed"))
+        let addDay = app.webButton("Add day")
+        app.tapWeb("Tidy the shed", until: addDay)
+        app.tap(addDay)
+        app.pickFifteenthOfNextMonth(for: app.control(labeled: "Day"), focusedOnOpen: true)
+        app.tapWeb("Save")
+        exists(app.webText("Saved Tidy the shed."))
         exists(app.webText("\(day), 30m"))
 
         // Ticked, it goes until the toast's Undo brings it back.

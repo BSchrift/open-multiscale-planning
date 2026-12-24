@@ -159,6 +159,23 @@
   visibility: hidden;
 }
 
+/* Its name has a line under it more often than not, so the two stay close, with the circle and the control at their
+   middle. */
+.dlrow:has(> .dlend):not(.dlbig *) {
+  align-items: center;
+}
+
+.dlrow:has(> .dlend):not(.dlbig *) > .dlrt {
+  align-items: center;
+  row-gap: 0;
+  padding-block: var(--space-1);
+}
+
+/* At the least weight, so a list that runs in columns still puts the line under the name. */
+.dlrow:where(:has(> .dlend)) .dlname {
+  flex-basis: auto;
+}
+
 /* At the accessibility text sizes it goes under the meta, the kind's edge running down past it. */
 .dlbig .dlrow:has(> .dlend) {
   position: relative;

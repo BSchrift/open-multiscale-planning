@@ -4,7 +4,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, grabMouse, openSeeded, readRecord, screenStill, seed, touchDrag } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, readRecord, screenStill, seed, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { openStrip } from './today';
 
@@ -236,32 +236,18 @@ test.describe('phone', () => {
 test.describe('desktop', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', "the desktop's column and Week"));
 
-  test("ends the column, one press gives a task today, and the week's calendar opens clear of everything", async ({ page }) => {
+  test("For today has none, since Unscheduled above the day has the same tasks", async ({ page }) => {
     await open(page, [...DAY, ...WAITING]);
-    const column = list(page);
-    await expect(noDay(column)).toHaveAttribute('aria-expanded', 'false');
-    await page.screenshot({ path: shots('no-day-closed-desktop-light') });
-    await openNoDay(column);
-    await page.screenshot({ path: shots('no-day-open-desktop-light') });
-    await button(column, 'Today, add day: Fix the gate').click();
-    await expect(page.getByText('Moved Fix the gate to today, no set time')).toBeVisible();
-    await expect(column.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
-    await expect(button(column, 'Today, add day: Fix the gate')).toHaveCount(0);
-    await button(column, 'Add day: Put up the shelf in the hall').click();
-    const calendar = page.getByRole('dialog', { name: 'Day for Put up the shelf in the hall' });
-    await expectOnTop(calendar.getByRole('radio', { name: 'Monday, December 7' }));
-    await expectOnTop(calendar.getByRole('radio', { name: 'Sunday, December 13' }));
-    await calendar.getByRole('radio', { name: 'Friday, December 11' }).click();
-    await expect.poll(async () => (await readRecord(page, 'task', 'n-shelf'))?.next_due).toBe('2026-12-11');
+    await expect(page.getByRole('region', { name: 'Unscheduled' }).getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
+    await expect(noDay(list(page))).toHaveCount(0);
+    await page.screenshot({ path: shots('no-day-desktop-light') });
   });
 
-  test('open and taller than the window, the column scrolls to its end with the page before it is held', async ({ page }) => {
+  test('taller than the window, the column scrolls to its end with the page before it is held', async ({ page }) => {
     await page.setViewportSize({ width: 1360, height: 640 });
-    await open(page, [...DAY, ...WAITING, ...MANY]);
+    await open(page, [...DAY, ...MANY.map((s) => ({ ...s, fields: { ...s.fields, ...once('2026-12-09') } }))]);
     const column = list(page);
-    await expect(noDay(column)).toHaveAccessibleName('No day yet, 15 tasks this week');
-    await openNoDay(column);
-    const last = button(column, 'Show 3 more');
+    const last = button(column, 'Add task for today');
     await expect(last).not.toBeInViewport();
     const over = await column.evaluate((el) => el.getBoundingClientRect().bottom - innerHeight);
     await column.hover();
@@ -285,7 +271,7 @@ test.describe('desktop', () => {
   });
 });
 
-test('the last done row unticked from the keys takes focus with it, not to No day yet', async ({ page }) => {
+test('the last done row unticked from the keys takes focus with it, not to No day yet', async ({ page }, info) => {
   const done: Seed = { type: 'task', id: 't-plants', fields: { title: 'Water the plants', kind: 'one_off', ...once('2026-12-09'), done_at: at(9, '09:00') } };
   await open(page, [...DAY.filter((s) => s.id !== 't-email' && s.id !== 't-stamps'), ...WAITING, done]);
   const box = list(page);
@@ -299,10 +285,11 @@ test('the last done row unticked from the keys takes focus with it, not to No da
   await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
   await expect(plants).toBeFocused();
   await expect(plants).not.toBeChecked();
-  await expect(noDay(box)).toHaveAttribute('aria-expanded', 'false');
+  if (info.project.name === 'phone') await expect(noDay(box)).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('a row dragged onto the day is placed there, and a press held on its day button moves nothing', async ({ page }, info) => {
+test('phone: a row dragged onto the day is placed there, and a press held on its day button moves nothing', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'On desktop these rows are Unscheduled’s, which today.spec.ts drags.');
   // At 7am, so the day's next hours are on the screen under the open list on phone, clear of its foot, where a held row
   // scrolls the day.
   await open(page, [...DAY, ...WAITING], '07:00');
@@ -316,31 +303,13 @@ test('a row dragged onto the day is placed there, and a press held on its day bu
     const [from, to] = await day.evaluate((el) => [Number((el as HTMLElement).dataset.dropFrom), Number((el as HTMLElement).dataset.dropTo)]);
     return { x: r.x + r.width / 2, y: r.y + ((8 * 60 - from!) / (to! - from!)) * r.height + 2 };
   };
-  const phone = info.project.name === 'phone';
   const today = button(box, 'Today, add day: Fix the gate');
-  if (phone) {
-    await expect(row).toBeInViewport();
-    await touchDrag(page, today, await eightAm(), 600);
-    await expect(page.locator('.cardghost')).toHaveCount(0);
-    expect(await readRecord(page, 'task', 'n-gate')).toBeTruthy();
-    await expect(row).toBeVisible();
-    await touchDrag(page, row.locator('.dlname'), await eightAm(), 600);
-  } else {
-    const middle = async (of: Locator) => {
-      const r = (await of.boundingBox())!;
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    };
-    const from = await middle(today);
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move((await eightAm()).x, (await eightAm()).y, { steps: 8 });
-    await expect(page.locator('.cardghost')).toHaveCount(0);
-    await page.mouse.up();
-    await expect(row).toBeVisible();
-    await grabMouse(page, await middle(row.locator('.dlname')));
-    await page.mouse.move((await eightAm()).x, (await eightAm()).y, { steps: 8 });
-    await page.mouse.up();
-  }
+  await expect(row).toBeInViewport();
+  await touchDrag(page, today, await eightAm(), 600);
+  await expect(page.locator('.cardghost')).toHaveCount(0);
+  expect(await readRecord(page, 'task', 'n-gate')).toBeTruthy();
+  await expect(row).toBeVisible();
+  await touchDrag(page, row.locator('.dlname'), await eightAm(), 600);
   await expect(page.getByText(/^Placed Fix the gate, .*8am/)).toBeVisible();
   await expect(row).toHaveCount(0);
 });

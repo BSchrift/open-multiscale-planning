@@ -334,7 +334,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
                     key={b.week}
                     className={`tcol${here ? ' on' : ''}`}
                     role="img"
-                    aria-label={`${range}, ${b.min ? `${spokenMinutes(b.min)} worked` : 'nothing worked'}`}
+                    aria-label={`${range}, ${b.min ? `${spokenMinutes(b.min)} worked` : 'nothing worked'}${props.isWeek || b.on ? '' : ', before this stretch'}`}
                     aria-current={here || undefined}
                     data-tip={`${range}: ${hm(b.min)}`}
                   >
@@ -346,7 +346,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
             {nums && (
               <div className="taxis tnums fixedcols" aria-hidden="true">
                 {r.bars.map((b) => (
-                  <span key={b.week}>
+                  <span key={b.week} className={props.isWeek && b.on ? 'on' : undefined}>
                     <Halves>{hm(b.min)}</Halves>
                   </span>
                 ))}

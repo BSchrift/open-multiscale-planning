@@ -208,6 +208,10 @@ describe('analytics, stretch view', () => {
     expect(screen.queryByRole('button', { name: 'Previous week' })).toBeNull();
     expect(shown(await trend('Total'))).toContain('this stretch');
     expect(document.querySelector('.trendrow [aria-current]')).toBeNull();
+    // The two weeks before October are on the chart but not in the total, and say so.
+    const names = bars(await trend('Total')).map((b) => b.getAttribute('aria-label'));
+    expect(names.map((name) => name!.endsWith(', before this stretch'))).toEqual([true, true, false, false, false, false, false, false]);
+    expect([...document.querySelectorAll('.taxis .in')].map(shown)).toEqual(['Sep 28', 'Oct 5', 'Oct 12', 'Oct 19', 'Oct 26', 'Nov 2']);
     expect(screen.getByText('Milestones done on their original date').previousSibling).toHaveTextContent('1 of 1');
     expect(screen.getByText('Actual time compared with estimates').previousSibling).toHaveTextContent('+50%');
   });
@@ -319,6 +323,8 @@ describe('analytics on phone', () => {
     await userEvent.click(toggle);
     expect(screen.getByRole('button', { name: "Hide each week's numbers" })).toHaveAttribute('aria-expanded', 'true');
     expect(container.querySelector('.tnums')?.lastElementChild).toHaveTextContent('2h');
+    // The week on view is marked through its numbers, as it is over its date and its bar.
+    expect([...container.querySelectorAll('.tnums')].map((row) => [...row.children].findIndex((week) => week.classList.contains('on')))).toEqual([7, 7, 7]);
     // Hours over minutes, so a week's column holds them at any text size.
     expect([...container.querySelectorAll('.taxis')][0]!.lastElementChild!.children).toHaveLength(2);
   });

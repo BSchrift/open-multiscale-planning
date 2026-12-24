@@ -2,6 +2,8 @@
 [data-layout='phone'] .analytics { gap: var(--space-4); }
 :where([data-layout]) .analytics .anmeta { color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 :where([data-layout]) .analytics :is(.anempty, .stats) { padding: var(--space-4); }
+/* The last pattern ends at the card's padding. */
+:where([data-layout]) .analytics :is(.qrow, .rowline):last-child { padding-bottom: 0; }
 
 /* A name and its amount over a bar, the amount going under the name where they don't fit beside each other. */
 :where([data-layout]) .anbar, :where([data-layout]) .trendrow { display: flex; flex-direction: column; gap: var(--space-2); }

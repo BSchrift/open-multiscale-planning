@@ -397,7 +397,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   hands focus to the arrow before it as it goes.
 - **`Said`** (`components/Said.tsx`): short words shown with their full words for a screen reader, in text that names no
   control: "4h 30m" as 4 hours 30 minutes.
-- **`Card`**: a section card named by its heading, with the section's actions beside it.
+- **`Card`**: a section card named by its heading, with the section's actions beside it. `beside` is one icon button that
+  belongs to the heading, such as how the card counts: it stays on the line of the heading's last word.
 - **`ItemRow`**: a row for one item, such as a task. Its title is the button that opens its popup, the press area the whole
   row, named by the title then the words its marks show: "Collect the sources, has details, done". The meta line is text
   beside that button, never inside it, and in full words where it's short for something (`metaSaid`). A check or `KindMark`

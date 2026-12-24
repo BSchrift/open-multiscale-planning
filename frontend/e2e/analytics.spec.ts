@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane } from './seed';
+import { openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 import { answerLater, phoneView } from './today';
 
@@ -128,4 +128,28 @@ test('the back button above Analytics, opened from Week, or on phone from Today,
   const backBox = (await back.boundingBox())!;
   const titleBox = (await title.boundingBox())!;
   expect(titleBox.y - (backBox.y + backBox.height)).toBeGreaterThanOrEqual(space);
+});
+
+test("each card's info button follows its heading's last word, clear of it, and grows with it", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openAnalytics(page, phone);
+  const p = pane(page, 'Analytics');
+  const cards = p.locator('.cardtitle');
+  await expect(cards).toHaveCount(3);
+  for (const body of phone ? [17, 53] : [15]) {
+    if (phone) await textSize(page, body);
+    for (const card of await cards.all()) {
+      const at = await card.evaluate((el) => {
+        const heading = el.querySelector('h2')!;
+        const [word, button, icon] = [[...heading.getClientRects()].at(-1)!, el.querySelector('button')!.getBoundingClientRect(), el.querySelector('svg')!.getBoundingClientRect()];
+        return { name: heading.textContent, right: word.right, top: word.top, bottom: word.bottom, left: button.left, middle: (icon.top + icon.bottom) / 2, icon: icon.height, font: parseFloat(getComputedStyle(heading).fontSize) };
+      });
+      const where = `${at.name} at ${body}pt`;
+      // What hover fills starts after the heading, whose last word it shares a line with.
+      expect(at.left, where).toBeGreaterThanOrEqual(at.right);
+      expect(at.middle, where).toBeGreaterThan(at.top);
+      expect(at.middle, where).toBeLessThan(at.bottom);
+      expect(at.icon, where).toBeGreaterThanOrEqual(at.font - 1);
+    }
+  }
 });

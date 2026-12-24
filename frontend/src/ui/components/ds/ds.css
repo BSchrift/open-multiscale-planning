@@ -635,10 +635,17 @@
   padding: var(--space-3) var(--space-4) var(--space-1);
 }
 
-.cardhead > h2 {
+.cardhead > h2,
+.cardtitle {
   min-width: 0;
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
+}
+
+.cardtitle > h2 {
+  display: inline;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .card:is(.stack, .stack8) > .cardhead {

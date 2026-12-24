@@ -101,7 +101,7 @@ export default function Screen({ params, layout }: ScreenProps) {
       )}
       {!isWeek && <Patterns layout={layout} patterns={(figures as StretchAnalytics).patterns} projects={data.projects} />}
       {!nothing && (
-        <Card title="Time by goal, and One offs" className="stack" actions={<Rule label="How time by goal is counted">A practice's sessions count under its goal, and planning isn't counted.</Rule>}>
+        <Card title="Time by goal, and One offs" className="stack" beside={<Rule label="How time by goal is counted">A practice's sessions count under its goal, and planning isn't counted.</Rule>}>
           <p className="anmeta">
             <Said {...total} />
           </p>
@@ -111,14 +111,14 @@ export default function Screen({ params, layout }: ScreenProps) {
         </Card>
       )}
       {!nothing && practices.length > 0 && (
-        <Card title="Practices" className="stack" actions={<Rule label="How practices are counted">Time worked against each practice's weekly aim, from the week of its first session.</Rule>}>
+        <Card title="Practices" className="stack" beside={<Rule label="How practices are counted">Time worked against each practice's weekly aim, from the week of its first session.</Rule>}>
           {practices.map((r) => (
             <Bar key={r.id} kind="practice" name={r.name} worked={r.spent_min} total={r.target_min} words={workedOf(r.spent_min, r.target_min, aimed(r))} />
           ))}
         </Card>
       )}
       {reliability.project.total + reliability.one_offs.total > 0 && (
-        <Card title="Reliability" className="stack" actions={<Rule label="How Reliability is counted">Done and Partly as a share of the blocks you answered. Moving a block before it starts doesn't count.</Rule>}>
+        <Card title="Reliability" className="stack" beside={<Rule label="How Reliability is counted">Done and Partly as a share of the blocks you answered. Moving a block before it starts doesn't count.</Rule>}>
           {figures.unanswered > 0 && <p className="anmeta">{plural(figures.unanswered, 'block')} to answer</p>}
           {reliability.project.total > 0 && <Reliability kind="project" name="Project tasks" count={reliability.project} />}
           {reliability.one_offs.total > 0 && <Reliability kind="oneoff" name="One offs" count={reliability.one_offs} />}
@@ -225,6 +225,7 @@ function Rule(props: { label: string; children: string }) {
     <span className="anrule">
       <Button
         variant="icon"
+        size="compact"
         type="button"
         icon="info"
         label={props.label}
@@ -328,15 +329,14 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
     <Card
       title="Time worked, week over week"
       className="stack trend"
+      beside={<Rule label="How time worked is counted">Each bar is one week, on the same scale.</Rule>}
       actions={
-        <>
-          <Rule label="How time worked is counted">Each bar is one week, on the same scale.</Rule>
-          {phone && !large && (
-            <Button variant="quiet" type="button" aria-expanded={nums} onClick={() => setNums(!nums)}>
-              {nums ? "Hide each week's numbers" : "Show each week's numbers"}
-            </Button>
-          )}
-        </>
+        phone &&
+        !large && (
+          <Button variant="quiet" type="button" aria-expanded={nums} onClick={() => setNums(!nums)}>
+            {nums ? "Hide each week's numbers" : "Show each week's numbers"}
+          </Button>
+        )
       }
     >
       {!large && (
@@ -371,10 +371,10 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
               {r.bars.map((b) => {
                 const range = formatWeekRange(b.week);
                 const here = props.isWeek && b.on;
-                const said = `${range}, ${b.min ? `${spokenMinutes(b.min)} worked` : 'nothing worked'}`;
+                const said = `${range}, ${b.min ? `${spokenMinutes(b.min)} worked` : 'nothing worked'}${props.isWeek || b.on ? '' : ', before this stretch'}`;
                 if (large) {
                   return (
-                    <span key={b.week} className={`tline${here ? ' on' : ''}`} role="img" aria-label={said} aria-current={here || undefined}>
+                    <span key={b.week} className={`tline ${col(b.week) ?? ''}`} role="img" aria-label={said} aria-current={here || undefined}>
                       <span className="anline">
                         <span>{formatDate(b.week)}</span>
                         <span>{hm(b.min)}</span>
@@ -400,7 +400,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
             {nums && !large && (
               <div className="taxis tnums fixedcols" aria-hidden="true">
                 {r.bars.map((b) => (
-                  <span key={b.week}>
+                  <span key={b.week} className={props.isWeek && b.on ? 'on' : undefined}>
                     <Halves>{hm(b.min)}</Halves>
                   </span>
                 ))}

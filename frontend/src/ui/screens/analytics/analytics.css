@@ -2,6 +2,8 @@
 [data-layout='phone'] .analytics { gap: var(--space-4); }
 :where([data-layout]) .analytics .anmeta { color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 :where([data-layout]) .analytics :is(.anempty, .stats) { padding: var(--space-4); }
+/* The last pattern ends at the card's padding. */
+:where([data-layout]) .analytics :is(.qrow, .rowline):last-child { padding-bottom: 0; }
 
 /* A name and its amount over a bar, the amount going under the name where they don't fit beside each other. */
 :where([data-layout]) .anbar, :where([data-layout]) .trendrow { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -38,10 +40,14 @@
 :where([data-layout]) .tline > .meter { flex: none; }
 /* Its date and time on one line, to the largest text size. */
 :where([data-layout]) .tline > .anline { gap: 0 var(--space-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+/* The weeks counted have their dates strong, as on the upright chart. */
+:where([data-layout]) .tline > .anline > :first-child { color: var(--ink-3); }
+:where([data-layout]) .tline:is(.on, .in) > .anline > :first-child { color: var(--ink); font-weight: var(--fw-strong); }
 :where([data-layout]) .tline.on { background: var(--wash); font-weight: var(--fw-strong); }
 /* On the wash of the week on view, the track keeps its edge. */
 :where([data-layout]) .tline.on > .meter { box-shadow: inset 0 0 0 var(--border-hairline) var(--line); }
 
-/* How a card counts, beside its heading. */
-:where([data-layout]) .analytics .cardhead:has(> .anrule) { justify-content: flex-start; }
-:where([data-layout]) .anrule { position: relative; display: inline-flex; margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4)); }
+/* How a card counts, on the line of its heading's last word, the icon as tall as the words and the line no taller for it. */
+:where([data-layout]) .anrule { position: relative; display: inline-flex; vertical-align: middle; margin-block: min(0px, calc((1em - var(--tap)) / 2)); }
+:where([data-layout]) .anrule > .btn { font-size: var(--fs-heading); }
+:root[data-text='large'] [data-layout] .anrule > .btn .ico { width: 1em; height: 1em; }

@@ -14,6 +14,7 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { HTMLAttributes, KeyboardEvent, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from 'react';
 import { currentBlock, isPaused, nextBlock } from '../../../core/blocks';
+import { inputNow, perf } from '../../../core/perf';
 import { formatTime, formatTimeOfDay, instantMs, localDate, localMinutes, today, weekStart } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { dayOffer, dragResult, DRAWN_DAY, freeSlot, GRID, slotContext, slotNotes } from '../../../core/slots';
@@ -43,7 +44,7 @@ import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine } from '../../components/NowLine';
 import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
-import { edgeScroll, swallowClick } from '../../components/weekgrid/drop';
+import { edgeScroll, swallowClick, timeDrop } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
 import { DraftCapture } from '../capture/DraftCapture';
@@ -314,7 +315,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   );
   // A block opens its popup, as its task or practice does anywhere else, with the block's section at its top.
   const openItem = (i: Item) => {
-    if (i.block) setPop(popFor(i.block));
+    if (!i.block) return;
+    const opens = popFor(i.block);
+    if ('task' in opens) perf.start('popup.open', inputNow());
+    setPop(opens);
   };
   // On phone the first tap selects a block, raising it as a card, and a second opens its popup.
   const tap = (i: Item) => (pd && (pd.selected !== i.id || inLane(i)) ? pd.select(i.id) : openItem(i));
@@ -336,6 +340,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const slotOf = (i: Item): Slot => ({ date: data.date, start: i.from, end: i.to });
   const workOf = (i: Item) => ({ kind: i.kind === 'one_off' ? ('one_off' as const) : ('project' as const) });
 
+  /** Resolves to true once it's saved. */
   const save = async (i: Item, from: Slot, to: Slot, key = false) => {
     const off = await actions.landing(i, data.blocks, from, to);
     if (!off) {
@@ -364,6 +369,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     });
     const b = { id: i.id, task_id: i.block?.task_id ?? null, start: from.start, end: from.end };
     setSplit(shortened(b, to, { task: !!i.kind && isTaskBlock(i.kind), underWay: !!i.cur, week: weekStart(data.date), title: i.title, open: split }));
+    return true;
   };
 
   const press = (i: Item, mode: 'move' | 'resize') => (e: ReactPointerEvent) => {
@@ -397,12 +403,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         edges?.follow(ev.clientY);
         follow();
       },
-      drop: () => {
+      drop: (ev) => {
         edges?.stop();
         under();
         if (same(last, slot)) return setDrag(null);
         setDrag({ id: i.id, slot: last, ghost: null });
-        void save(i, slot, last);
+        void timeDrop(ev, () => save(i, slot, last));
       },
       cancel: () => {
         edges?.stop();

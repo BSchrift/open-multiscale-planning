@@ -6,12 +6,9 @@
 
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { formatClock } from '../../src/core/clock';
-import { toInstant } from '../../src/core/dates';
-import type { RecordChange } from '../../src/core/types';
 import { standInApi } from '../api';
 import { account, go, pane, SYNCING } from '../seed';
-import { scenarioData, SCENARIOS } from './harness';
+import { BLOCK_TASK, SCENARIOS } from './harness';
 
 export const BATTERY_SCENARIOS = ['idle', 'busy'];
 /** The scenarios that are data to load: the rest are battery's. */
@@ -20,35 +17,6 @@ export const SOAK_MINUTES = process.env.PERF_SOAK_MINUTES ? Number(process.env.P
 
 export type StandIn = Awaited<ReturnType<typeof standInApi>>;
 export { standInApi };
-
-/** The task whose block the busy minute moves. */
-export const BLOCK_TASK = 'Return the books';
-
-/**
- * The time zone the battery runs put the app in: one where it's about noon, so the busy minute's block two hours on
- * stays on today and no new day starts during a run, whatever hour the nightly starts. GitHub can start a scheduled run
- * many hours late, and in UTC a run after 10 pm put the block on tomorrow, where the busy minute waited for midnight
- * with the 5-minute timer syncing. Etc/GMT's signs are the reverse of the offsets'.
- */
-const ahead = 12 - new Date().getUTCHours();
-export const BATTERY_ZONE = ahead === 0 ? 'Etc/UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
-
-/**
- * A year of history, and a one-off with a block two hours from now on a quarter hour, which the busy minute moves.
- * The history's recent captures are still in the Inbox for it to process.
- */
-export function batteryData(): RecordChange[] {
-  const now = Date.now();
-  const quarter = 15 * 60_000;
-  const start = Math.ceil((now + 2 * 3_600_000) / quarter) * quarter;
-  const c = formatClock({ wall: now, counter: 0, device: 'battery' });
-  const fields = (f: Record<string, unknown>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { v, c }]));
-  return [
-    ...scenarioData('one-year'),
-    { type: 'task', id: 'battery-task', fields: fields({ kind: 'one_off', title: BLOCK_TASK, estimate_min: 60 }) },
-    { type: 'time_block', id: 'battery-block', fields: fields({ task_id: 'battery-task', start: toInstant(start), end: toInstant(start + 3_600_000), tz: BATTERY_ZONE }) },
-  ];
-}
 
 /** Opens Settings, from More on the phone, and presses Sync now, then waits for it to finish. */
 async function syncNow(page: Page, phone: boolean, timeout = 30_000) {
@@ -93,7 +61,7 @@ const synced = (api: StandIn, count: number) => expect.poll(() => api.syncs, { t
 /**
  * The busy minute: capture, process three Inbox items, move a block, then Sync now, each change pushed before the next
  * starts, as when someone pauses between them, so the count is the same each run, six, unless something syncs more.
- * Returns the syncs it made. The page is signed in, with the block batteryData made, and launchSynced.
+ * Returns the syncs it made. The page is signed in, on a year of history (scenarioData), and launchSynced.
  */
 export async function busyMinute(page: Page, api: StandIn, phone: boolean): Promise<number> {
   const start = api.syncs;

@@ -15,6 +15,7 @@ import type { Instant, LocalDate, Task } from '../../../../core/types';
 import { KIND_LABELS } from '../../../../core/weekNumbers';
 import type { DayNumbers, WeekNumbers } from '../../../../core/weekNumbers';
 import type { Layout } from '../../../app/registry';
+import { useDrawn } from '../../../app/drawn';
 import { useLargeText } from '../../../app/largeText';
 import { useApp, useQuery } from '../../../app/store';
 import type { PlanningData, WeekModel } from '../model';
@@ -68,6 +69,7 @@ export function ReviewStep(props: {
   useEffect(() => onNextPlanning(makes), [onNextPlanning, makes?.date, makes?.start, makes?.end]);
 
   const m = props.model;
+  useDrawn('plan.step', !!data && !!m, m);
   if (!data || !m) return null;
   const aims = m.aimRows(m.placedBy).filter((r) => r.aim > 0 && !r.skipped);
   const name = (bucket: string) => (bucket === ONE_OFFS_BUCKET ? 'One offs' : (data.records.projects.find((p) => p.id === bucket)?.title ?? ''));

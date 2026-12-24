@@ -10,17 +10,19 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { ActionPerformed, ActionType } from '@capacitor/local-notifications';
 import type { AppEnv } from '../core/appConfig';
-import { parseAppLink } from '../core/appLinks';
+import { parseAppLink, parseCaptureLink } from '../core/appLinks';
 import type { AppLink } from '../core/appLinks';
 import { openDb } from '../core/db';
 import type { SqlDriver } from '../core/db';
 import type { MetricReports } from '../core/metrickit';
+import { perf } from '../core/perf';
 import type { DiagnosticsSnapshot, Power } from '../core/telemetry';
 import type { Minutes, Reminder, ReminderAction } from '../core/types';
 import { indexedDbFiles } from './attachment-files';
 import type { Appearance, Notifications, Platform, ReminderResponse, SecureTokens, Widgets } from './types';
 
-const CAPTURE_LINK = 'multiscale://capture';
+/** The Control Center button's time to Capture is only worth timing from a press just made, whatever a link says. */
+const JUST_PRESSED_MS = 60_000;
 
 /** Implemented in the app target. Reads the App Group folder the share extension writes to. */
 const ShareQueue = registerPlugin<{
@@ -250,8 +252,15 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     // The sign-in page sits in a browser sheet over the app, and has done its job once it links back.
     void Browser.close().catch(() => undefined);
     const link = parseAppLink(url);
-    if (url === CAPTURE_LINK) captures.emit();
-    else if (link) appLinks.emit(link);
+    const capture = parseCaptureLink(url);
+    if (capture) {
+      // capture.control (docs/performance.md), which ends with Capture's field focused. Before this page began, when the
+      // press launched the app.
+      const from = (capture.began ?? 0) - performance.timeOrigin;
+      const ago = performance.now() - from;
+      if (ago >= 0 && ago < JUST_PRESSED_MS) perf.start('capture.control', from);
+      captures.emit();
+    } else if (link) appLinks.emit(link);
     else links.emit(url);
   });
 

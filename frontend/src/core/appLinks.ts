@@ -18,6 +18,13 @@ export function parseAppLink(url: string): AppLink | null {
   return null;
 }
 
+/** A link that opens Capture, with when what opened it began, in ms, where it says: the Control Center button's (OpenCapture.swift). */
+export function parseCaptureLink(url: string): { began?: number } | null {
+  const match = /^multiscale:\/\/capture(?:\?at=(\d{13}))?$/.exec(url);
+  if (!match) return null;
+  return match[1] ? { began: Number(match[1]) } : {};
+}
+
 export function appLinkUrl(link: AppLink): string {
   return link.screen === 'today' && link.block ? `multiscale://today?block=${encodeURIComponent(link.block)}` : `multiscale://${link.screen}`;
 }

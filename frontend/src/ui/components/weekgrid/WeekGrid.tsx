@@ -22,7 +22,7 @@ import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block';
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
-import { bandAt, clearLane, holdToDrag, overLane } from './drop';
+import { bandAt, clearLane, holdToDrag, overLane, timeDrop } from './drop';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
@@ -266,7 +266,7 @@ export function WeekGrid(props: WeekGridProps) {
           live.current.onUnschedule?.(b.id, bandAt(e.clientX, e.clientY) ?? undefined);
         } else if (!same(last, b)) {
           setDrag({ id: b.id, slot: last });
-          const saved = live.current.onChange?.(b.id, last);
+          const saved = timeDrop(e, () => live.current.onChange?.(b.id, last));
           if (saved instanceof Promise) {
             void saved.then((ok) => !ok && setDrag((d) => (d?.id === b.id && same(d.slot, last) ? null : d)));
           }

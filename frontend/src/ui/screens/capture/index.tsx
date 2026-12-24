@@ -86,12 +86,16 @@ const FADE_MS = 120;
 const SAY_WHEN_MS = 600;
 
 // The capture KPIs (docs/performance.md), each from its key's own timestamp: Enter to saved, and a key to its character
-// drawn. Open ends when the field takes focus; Shell starts it.
+// drawn. Open ends when the field takes focus; Shell starts it, and the iPhone's Control Center button its own
+// (platform/capacitor.ts).
 function startKey(e: KeyboardEvent<HTMLInputElement>) {
   if (e.key === 'Enter') perf.start('capture.save', e.timeStamp);
   else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) perf.start('capture.key', e.timeStamp);
 }
-const opened = () => perf.stopAfterPaint('capture.open');
+const opened = () => {
+  perf.stopAfterPaint('capture.open');
+  perf.stopAfterPaint('capture.control');
+};
 const slotRange = (s: Slot) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
 const saveTapped = (e: { timeStamp: number }) => perf.start('capture.save', e.timeStamp);
 /** On desktop, how far from the draft Capture opens beside it, and how far up it starts, so its first line meets it. */
@@ -297,6 +301,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       sayUnsaid.current();
     };
   }, []);
+  // Pressed with Capture already open, it opened nothing to time.
+  useEffect(() => () => perf.cancel('capture.control'), []);
   const ids = { field: useId(), where: useId(), when: useId(), overlap: useId(), note: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;

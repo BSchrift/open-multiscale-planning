@@ -5,12 +5,15 @@ import { useContext, useEffect } from 'react';
 import { perf } from '../../core/perf';
 import { PaneShown } from './nav';
 
-/** Ends the KPI each time the screen is shown with its data. Panes stay mounted, so that's on showing as well as on loading. */
-export function useDrawn(name: string, ready: boolean): void {
+/**
+ * Ends the KPI each time the screen is shown with its data. Panes stay mounted, so that's on showing as well as on loading.
+ * With `data`, also each time that changes, for a KPI that ends with a change drawn, such as a planning step's.
+ */
+export function useDrawn(name: string, ready: boolean, data?: unknown): void {
   const shown = useContext(PaneShown) ?? true;
   useEffect(() => {
     if (shown && ready) perf.stopAfterPaint(name);
-  }, [name, shown, ready]);
+  }, [name, shown, ready, data]);
 }
 
 /**

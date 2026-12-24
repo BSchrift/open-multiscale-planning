@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { inputTime, KEEP, KEPT, MEASURE_LIMIT, perf, watchPointers } from './perf';
+import { inputNow, inputTime, KEEP, KEPT, MEASURE_LIMIT, perf, watchPointers } from './perf';
 
 const measures = (name?: string) => performance.getEntriesByType('measure').filter((m) => !name || m.name === name);
 
@@ -128,6 +128,29 @@ describe('keeping measures for the iPhone runner', () => {
     perf.start('nav.week', performance.now() - 12);
     perf.stop('nav.week');
     expect((JSON.parse(stored.get(KEPT)!) as [string, number][]).map(([name]) => name)).toEqual(['today:interactive', 'nav.week']);
+  });
+});
+
+describe('a start from before the page, such as the Control Center tap that launched the app', () => {
+  it('is kept as the launch it was, and is no measure, since the timeline starts with the page', () => {
+    const stored = new Map<string, string>([[KEEP, '1']]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
+    perf.start('capture.control', -900);
+    perf.stop('capture.control');
+    expect(measures()).toHaveLength(0);
+    const [[name, value]] = JSON.parse(stored.get(KEPT)!) as [[string, number]];
+    expect(name).toBe('capture.control:launch');
+    expect(value).toBeGreaterThanOrEqual(900);
+  });
+});
+
+describe('inputNow', () => {
+  it('is when the input being handled began, and now outside one', () => {
+    vi.stubGlobal('event', { type: 'keydown', timeStamp: 12 });
+    expect(inputNow()).toBe(12);
+    vi.stubGlobal('event', undefined);
+    const before = performance.now();
+    expect(inputNow()).toBeGreaterThanOrEqual(before);
   });
 });
 

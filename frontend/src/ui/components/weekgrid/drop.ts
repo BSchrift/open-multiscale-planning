@@ -5,6 +5,7 @@
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { formatTimeOfDay, formatWeekday } from '../../../core/dates';
+import { perf } from '../../../core/perf';
 import { dropSlot, DRAWN_DAY } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
 import { GRAB_PX, HOLD_MS } from './holdMs';
@@ -183,7 +184,9 @@ export function holdToDrag(
     }
     if (!dragged && !far) return;
     dragged = true;
+    perf.start('drag.frame', e.timeStamp);
     on.drag(dx, dy, e);
+    perf.stopAfterPaint('drag.frame');
   };
   // Once lifted, the page stays still under the finger and the long-press menu stays away.
   const still = (e: Event) => {
@@ -228,6 +231,17 @@ export function holdToDrag(
   window.addEventListener('contextmenu', still);
   // A mouse has no hold, so one held still and let go is a click however long it was held.
   const timer = mouse ? undefined : setTimeout(lift, HOLD_MS);
+}
+
+/**
+ * Saves a block let go somewhere new, timed as drag.drop: from letting go until it's saved, with its toast drawn. A save
+ * refused resolves to nothing and isn't timed, nor is one that asked first (BothAsk.tsx), since that's a person's time.
+ */
+export function timeDrop<T>(e: PointerEvent, save: () => T): T {
+  perf.start('drag.drop', e.timeStamp);
+  const saved = save();
+  void Promise.resolve(saved).then((ok) => (ok ? perf.stopAfterPaint('drag.drop') : perf.cancel('drag.drop')));
+  return saved;
 }
 
 /**

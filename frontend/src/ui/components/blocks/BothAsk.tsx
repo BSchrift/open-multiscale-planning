@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { perf } from '../../../core/perf';
 import type { Slot } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { useApp } from '../../app/store';
@@ -37,8 +38,10 @@ const names = new Intl.ListFormat('en-GB');
 /** Asks, and resolves to the answer. `asking` is the question while it's open, to draw anywhere in the screen. */
 export function useBothAsk(): { ask(title: string, on: readonly Landed[]): Promise<BothAnswer>; asking: ReactNode } {
   const [open, setOpen] = useState<{ title: string; on: readonly Landed[]; answer(a: BothAnswer): void } | null>(null);
-  const ask = (title: string, on: readonly Landed[]) =>
-    new Promise<BothAnswer>((resolve) =>
+  const ask = (title: string, on: readonly Landed[]) => {
+    // The answer is a person's time, so a drop that asks isn't timed.
+    perf.cancel('drag.drop');
+    return new Promise<BothAnswer>((resolve) =>
       setOpen({
         title,
         on,
@@ -48,6 +51,7 @@ export function useBothAsk(): { ask(title: string, on: readonly Landed[]): Promi
         },
       }),
     );
+  };
   return { ask, asking: open && <BothQuestion {...open} /> };
 }
 

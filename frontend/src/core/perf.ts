@@ -45,6 +45,12 @@ export function inputTime(event: { type: string; timeStamp: number; detail?: num
   return event.type === 'click' && (event.detail ?? 0) > 0 && lastDown > 0 && lastDown <= event.timeStamp ? lastDown : event.timeStamp;
 }
 
+/** When the input being handled began, for an action that isn't handed its event. Now, outside one. */
+export function inputNow(): number {
+  const event = globalThis.event;
+  return event ? inputTime(event) : performance.now();
+}
+
 function record(name: string, start: number, detail?: Record<string, unknown>) {
   // At the limit, what the page still holds decides, since a reader may have cleared them since: a test clears after
   // each action, and clearing under it would lose the action's first measures.
@@ -55,13 +61,12 @@ function record(name: string, start: number, detail?: Record<string, unknown>) {
       measured = 1;
     }
   }
-  try {
-    const end = performance.now();
-    performance.measure(name, { start, end, ...(detail ? { detail } : {}) });
-    keep(name, end - start);
-  } catch {
-    // A start from before this page's time origin, such as a launch: nothing to measure.
-  }
+  const end = performance.now();
+  // From before this page's own start, such as the Control Center tap that launched the app: the timeline can't hold
+  // it, so it's only kept for the iPhone's runner, apart from those with the app already running.
+  if (start < 0) return keep(`${name}:launch`, end - start);
+  performance.measure(name, { start, end, ...(detail ? { detail } : {}) });
+  keep(name, end - start);
 }
 
 /** After the next frame is painted: the frame's callback runs before paint, and a message after it runs once it's done. */

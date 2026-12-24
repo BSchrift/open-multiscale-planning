@@ -5,7 +5,7 @@
 // alone. Focus starts on the name, so the phone's keyboard stays down until a field is tapped.
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode, Ref } from 'react';
+import type { FormEvent, MouseEvent, ReactNode, Ref } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
@@ -32,7 +32,7 @@ export function PopupShell(props: {
   error?: string;
   /** The record's own way to go, at the bar's left, such as Delete task. */
   remove?: { label: string; run(): void };
-  save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void };
+  save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void; pressed?(event: MouseEvent): void };
   /** Another class on the sheet, such as a note's. */
   className?: string;
   /** Esc and the backdrop, when they first close something open inside, as a note's Belongs to search. Else `leave`. */
@@ -106,7 +106,7 @@ export function PopupShell(props: {
               <Button type="button" onClick={props.close}>
                 Cancel
               </Button>
-              <Button ref={props.save.ref} variant="primary" type="submit">
+              <Button ref={props.save.ref} variant="primary" type="submit" onClick={props.save.pressed}>
                 Save
               </Button>
             </>

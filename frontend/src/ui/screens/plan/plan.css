@@ -703,7 +703,6 @@
   background: var(--ink);
 }
 
-[data-layout] .stmore,
 [data-layout] .stitem {
   display: flex;
   align-items: center;
@@ -719,7 +718,6 @@
   font: inherit;
 }
 
-[data-layout] .stmore .ico,
 [data-layout] .stitem .ico {
   flex: none;
   color: var(--ink-3);

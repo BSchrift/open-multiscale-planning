@@ -331,7 +331,7 @@ test('Time shows on the card with no tap, saves the estimate as it moves, even f
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(slider).toHaveAttribute('aria-valuetext', '2h');
   await slider.focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('PageUp');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(title(page, 'Buy stamps')).toBeVisible();
@@ -496,7 +496,7 @@ test('desktop: Enter adds the item from Time and the place field, and in the tit
   await fromPlaceList(page, false, 'One offs');
   const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('PageUp');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
   await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');

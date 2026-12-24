@@ -6,7 +6,7 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { placeOf } from '../src/ui/components/estimateDrag';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
-import { go, openSeeded } from './seed';
+import { go, openSeeded, taskRow } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -22,7 +22,7 @@ async function openSlider(page: Page) {
   await go(page, 'Goals');
   await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
   await page.getByRole('button', { name: /^Report/ }).click();
-  await page.getByRole('button', { name: /^Edit task Draft the summary/ }).click();
+  await page.getByRole('button', { name: 'Draft the summary', exact: true }).click();
   const popup = page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
   await popup.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
   return popup.getByRole('slider', { name: 'Time estimate' });
@@ -75,7 +75,7 @@ test('past 2h a slow drag goes in fives, a quick one stop to stop, and the time 
   const popup = page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Edit task Draft the summary, 2h 55m/ })).toBeVisible();
+  await expect(taskRow(page, 'Draft the summary')).toContainText('2h 55m');
 });
 
 test('the arrow keys move a time slider by five minutes past 2h, and Page Up and Page Down by half an hour', async ({ page }) => {

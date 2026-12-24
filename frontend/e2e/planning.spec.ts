@@ -68,7 +68,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const slider = pop.getByRole('slider', { name: 'Estimate' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', '5h');
+  await expect(slider).toHaveAttribute('aria-valuetext', '4h 5m');
   // Back where it was, so the suggestions below stay as they are, and Save has nothing to write.
   await page.keyboard.press('ArrowLeft');
   if (phone) await expectTapTarget(pop.getByRole('button', { name: 'Save' }));

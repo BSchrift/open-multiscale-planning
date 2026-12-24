@@ -156,7 +156,7 @@ describe('A goal backlog on Goals, desktop', () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' }));
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
-    for (const since of screen.getAllByText('Untouched since Apr 2')) expect(since.childNodes).toHaveLength(1);
+    for (const since of screen.getAllByText(/^Untouched since Apr 2, /)) expect(since.childNodes).toHaveLength(1);
     const handle = screen.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
     handle.focus();
     fireEvent.keyDown(handle, { key: 'ArrowUp' });

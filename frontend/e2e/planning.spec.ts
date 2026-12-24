@@ -327,6 +327,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
   const form = page.getByRole('form', { name: 'New task in Write the report' });
+  await form.getByRole('button', { name: 'Add to milestone' }).click();
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
@@ -336,7 +337,8 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter four');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Added Outline chapter four to Draft chapters, 1h in this week.')).toBeVisible();
+  // With no milestone chosen, the next one goes to Project end.
+  await expect(page.getByText('Added Outline chapter four to Write the report, 1h in this week.')).toBeVisible();
   await form.getByRole('button', { name: 'Close' }).click();
   await expect(report.getByRole('button', { name: '1h this week: Outline chapter four' })).toBeVisible();
   await expect(report.getByRole('button', { name: /Outline chapter three$/ })).toHaveCount(0);

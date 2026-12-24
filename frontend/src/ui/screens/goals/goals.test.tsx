@@ -717,7 +717,7 @@ describe('Goals', () => {
         expect(within(editor).getByLabelText('Title')).toHaveValue('Proof the dough');
       });
       await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-      expect(await within(editor).findByText('Added Proof the dough.')).toBeVisible();
+      expect(await within(editor).findByText('Added Proof the dough to Make a starter.')).toBeVisible();
       expect(await t.db.all("SELECT estimate_min FROM task WHERE title = 'Proof the dough'")).toEqual([{ estimate_min: 90 }]);
     });
 
@@ -732,7 +732,7 @@ describe('Goals', () => {
       await userEvent.type(within(editor).getByLabelText('Title'), 'Proof the dough');
       fireEvent.change(within(editor).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(45)) } });
       await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-      expect(await within(editor).findByText('Added Proof the dough.')).toBeVisible();
+      expect(await within(editor).findByText('Added Proof the dough to Make a starter.')).toBeVisible();
       expect(within(editor).getByLabelText('Title')).toHaveValue('');
       await userEvent.click(within(editor).getByRole('button', { name: 'Close' }));
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -760,10 +760,64 @@ describe('Goals', () => {
       expect(await screen.findByRole('button', { name: 'Feed the starter' })).toBeVisible();
     });
 
+    it('starts at Project end, and Add to milestone shows the choice, which × takes away again', async () => {
+      const t = await project(layout);
+      const under = async (title: string) => (await t.db.all<{ milestone_id: string | null }>(`SELECT milestone_id FROM task WHERE title = '${title}'`))[0]?.milestone_id;
+      await userEvent.click(await screen.findByRole('button', { name: 'Add task' }));
+      const editor = screen.getByRole('dialog', { name: 'Add task' });
+      const title = within(editor).getByLabelText('Title');
+      const add = async (name: string, to: string) => {
+        await userEvent.type(title, `${name}{Enter}`);
+        expect(await within(editor).findByText(`Added ${name} to ${to}.`)).toBeVisible();
+      };
+      const choice = () => within(editor).queryByRole('combobox', { name: 'Milestone' });
+      const toMilestone = () => userEvent.click(within(editor).getByRole('button', { name: 'Add to milestone' }));
+
+      // Nothing chosen is Project end, whether or not the choice shows.
+      expect(choice()).toBeNull();
+      await toMilestone();
+      expect(choice()).toHaveFocus();
+      expect(choice()).toHaveDisplayValue('Choose a milestone');
+      // A Mac's browsers send the form for Enter on a closed select, so it's stopped until one is chosen.
+      expect(fireEvent.keyDown(choice()!, { key: 'Enter' })).toBe(false);
+      await add('Buy flour', 'Project end');
+      expect(await under('Buy flour')).toBeNull();
+
+      // The next one starts clean, wherever the last went.
+      expect(choice()).toBeNull();
+      await toMilestone();
+      await userEvent.selectOptions(choice()!, 'First loaf');
+      await add('Proof the dough', 'First loaf');
+      expect(await under('Proof the dough')).toBe('m2');
+      expect(choice()).toBeNull();
+      expect(title).toHaveFocus();
+
+      await toMilestone();
+      await userEvent.selectOptions(choice()!, 'First loaf');
+      await userEvent.click(within(editor).getByRole('button', { name: 'Remove from milestone' }));
+      expect(choice()).toBeNull();
+      expect(within(editor).getByRole('button', { name: 'Add to milestone' })).toHaveFocus();
+      await add('Clean the oven', 'Project end');
+      expect(await under('Clean the oven')).toBeNull();
+    });
+
+    it("a milestone's own Add task starts each task under it, until × takes it out", async () => {
+      const t = await project(layout);
+      await userEvent.click(await screen.findByRole('button', { name: 'Add task to Make a starter' }));
+      const editor = screen.getByRole('dialog', { name: 'Add task' });
+      const choice = () => within(editor).queryByRole('combobox', { name: 'Milestone' });
+      expect(choice()).toHaveDisplayValue('Make a starter');
+      await userEvent.click(within(editor).getByRole('button', { name: 'Remove from milestone' }));
+      await userEvent.type(within(editor).getByLabelText('Title'), 'Buy flour{Enter}');
+      expect(await within(editor).findByText('Added Buy flour to Project end.')).toBeVisible();
+      expect(await t.db.all("SELECT milestone_id FROM task WHERE title = 'Buy flour'")).toEqual([{ milestone_id: null }]);
+      expect(choice()).toHaveDisplayValue('Make a starter');
+    });
+
     const addOutsideMilestones = async (title: string) => {
       await userEvent.click(await screen.findByRole('button', { name: 'Add task' }));
       const editor = screen.getByRole('dialog', { name: 'Add task' });
-      expect(within(editor).getByLabelText('Milestone')).toHaveValue('');
+      expect(within(editor).queryByLabelText('Milestone')).toBeNull();
       await userEvent.type(within(editor).getByLabelText('Title'), title);
       await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
       await userEvent.click(await within(editor).findByRole('button', { name: 'Close' }));
@@ -789,6 +843,9 @@ describe('Goals', () => {
       const t = await project(layout, async (w) => {
         await w.create('project', { title: 'Bake a sourdough loaf', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'p1');
       });
+      await userEvent.click(await screen.findByRole('button', { name: 'Add task' }));
+      expect(screen.queryByRole('button', { name: 'Add to milestone' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await addOutsideMilestones('Buy flour');
       expect(await within(screen.getByRole('group', { name: 'Project end, due Dec 15' })).findByText('Buy flour')).toBeVisible();
       expect(await t.db.all("SELECT milestone_id FROM task WHERE title = 'Buy flour'")).toEqual([{ milestone_id: null }]);

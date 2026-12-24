@@ -191,11 +191,11 @@ describe('descriptions in the editors', () => {
     await userEvent.type(within(editor).getByLabelText('Title'), 'Shape the dough');
     await userEvent.type(within(editor).getByLabelText('Description'), 'Tight *ball*');
     await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-    expect(await within(editor).findByText('Added Shape the dough.')).toBeVisible();
+    expect(await within(editor).findByText('Added Shape the dough to First loaf.')).toBeVisible();
     expect(within(editor).getByLabelText('Description')).toHaveValue('');
     await userEvent.type(within(editor).getByLabelText('Title'), 'Bake it');
     await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-    await within(editor).findByText('Added Bake it.');
+    await within(editor).findByText('Added Bake it to First loaf.');
     const rows = await t.db.all<{ title: string; notes: string | null }>("SELECT title, notes FROM task WHERE id != 't1' ORDER BY id");
     expect(rows).toEqual([
       { title: 'Shape the dough', notes: 'Tight *ball*' },

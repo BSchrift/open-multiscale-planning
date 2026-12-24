@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, taskRow } from './seed';
+import { expectTapTarget, openSeeded, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -89,7 +89,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   if (phone) await expectTapTarget(editor.getByRole('combobox', { name: 'Milestone' }));
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
-  await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
+  await expect(editor.getByText('Added Proof the dough to Make a starter.')).toBeVisible();
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Close' }));
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -106,6 +106,79 @@ test('answers the overdue question and adds and edits tasks on a project', async
 
   await page.screenshot({ path: info.outputPath('project.png'), fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test('a project\'s Add task goes to Project end, unless Add to milestone puts the task under one, which × takes back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openGoals(page);
+  await openProject(page, phone);
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Add task' });
+  const title = editor.getByLabel('Title');
+  const to = editor.getByRole('button', { name: 'Add to milestone' });
+  const choice = editor.getByRole('combobox', { name: 'Milestone' });
+  const off = editor.getByRole('button', { name: 'Remove from milestone' });
+  await expect(choice).toHaveCount(0);
+  if (phone) await expectTapTarget(to);
+
+  // Shown by a tap or a key, the choice has focus; × gives it back, and neither adds the task.
+  await title.fill('Buy flour');
+  if (phone) await to.click();
+  else await to.press('Enter');
+  await expect(choice).toBeFocused();
+  // Enter again, before one is chosen, doesn't add the task.
+  if (!phone) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(choice).toBeFocused();
+    await expect(title).toHaveValue('Buy flour');
+  }
+  if (phone) {
+    await expectTapTarget(choice);
+    await expectTapTarget(off);
+  }
+  await choice.selectOption('First loaf');
+  if (phone) await off.click();
+  else {
+    await page.keyboard.press('Tab');
+    await expect(off).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
+  await expect(to).toBeFocused();
+  await expect(choice).toHaveCount(0);
+  await title.press('Enter');
+  await expect(editor.getByText('Added Buy flour to Project end.')).toBeVisible();
+
+  // Under a milestone, and the next one starts at Project end again.
+  await title.fill('Buy a banneton');
+  await to.click();
+  await choice.selectOption('First loaf');
+  await title.press('Enter');
+  await expect(editor.getByText('Added Buy a banneton to First loaf.')).toBeVisible();
+  await expect(to).toBeVisible();
+  await to.click();
+  await expect(choice).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Each group a task went to is open to show it.
+  await expect(page.getByRole('group', { name: 'Project end, due Dec 15' }).getByText('Buy flour')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(taskRow(page, 'Buy a banneton')).toContainText('1h');
+
+  // At the largest text both fit the sheet, × under the choice.
+  if (!phone) return;
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  const fits = () => editor.evaluate((e) => e.scrollWidth <= e.clientWidth);
+  expect(await fits()).toBe(true);
+  await to.click();
+  expect(await fits()).toBe(true);
+  const field = (await choice.boundingBox())!;
+  expect((await off.boundingBox())!.y).toBeGreaterThanOrEqual(field.y + field.height);
+  await off.click();
+  await expect(to).toBeFocused();
 });
 
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {

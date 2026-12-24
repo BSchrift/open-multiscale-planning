@@ -94,7 +94,7 @@ final class GoalsUITests: ShellTestCase {
         let title = app.searchField("Title")
         app.tapLabeled("Add task to Make a starter", until: title)
         app.type("Proof the dough\n", into: title)
-        exists(app.webText("Added Proof the dough."))
+        exists(app.webText("Added Proof the dough to Make a starter."))
         app.hideKeyboard()
         app.tapLast("Close")
         gone(title)

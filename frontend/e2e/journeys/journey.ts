@@ -135,7 +135,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
     await editor.getByLabel('Title').fill(t.title);
     await slide(editor.getByRole('slider', { name: 'Time estimate' }), t.step, t.estimate);
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText(`Added ${t.title}.`);
+    await expect(editor.getByRole('status')).toHaveText(`Added ${t.title} to ${milestone}.`);
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);

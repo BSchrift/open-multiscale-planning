@@ -311,6 +311,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
   time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
+- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details, laid
+  out as Day and Time are. It starts as Add to milestone, since a task with none goes to Project end; pressed, it's the
+  milestones to choose from, with × (Remove from milestone) at the end of their line. Focus goes with each press. Enter
+  does nothing until one is chosen, rather than adding the task from a choice just opened.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
   No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
   first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`

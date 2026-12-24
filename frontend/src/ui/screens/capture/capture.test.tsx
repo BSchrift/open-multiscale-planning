@@ -748,6 +748,28 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     expect(screen.queryByRole('slider', { name: 'Time estimate' })).toBeNull();
   });
 
+  it('beside a draft, is placed again as it grows, so its foot never ends up off the window', async () => {
+    if (layout === 'phone') return;
+    let grew = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(changed: () => void) {
+        grew = changed;
+      }
+      observe() {}
+      disconnect() {}
+    });
+    const size = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150);
+    await hold({ left: 500, right: 600, top: innerHeight - 200, bottom: innerHeight - 140 } as DOMRect);
+    const sheet = screen.getByRole('dialog', { name: 'Capture' });
+    expect(sheet.style.top).toBe(`${innerHeight - 212}px`);
+    // Add details unfolds, with nothing drawn again as it does.
+    size.mockReturnValue(500);
+    grew();
+    expect(sheet.style.top).toBe(`${innerHeight - 508}px`);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('saves an Inbox item with its block at that time, its length as its time, and Undo takes both away', async () => {
     const t = await hold();
     await userEvent.type(field(), 'Book dentist{Enter}');

@@ -286,11 +286,6 @@
   color: var(--accent-text);
 }
 
-/* Its words in line with the text above: a compact button's padding on desktop; a quiet one has none on its left on phone. */
-[data-layout='desktop'] .pxshowall {
-  margin-left: calc(-1 * var(--space-3));
-}
-
 [data-layout] .pxdesc > .btn {
   flex: none;
   margin-top: calc(-1 * var(--space-2));
@@ -299,6 +294,11 @@
 
 [data-layout='phone'] .pxdesc > .btn {
   min-width: var(--tap);
+}
+
+/* Only a pencil, so nothing to line up with the text above: in the middle of its button. */
+[data-layout='desktop'] .pxdesc > .btn.plain {
+  padding-inline: var(--space-3);
 }
 
 /* Time's slider keeps its own height in the card's column. */

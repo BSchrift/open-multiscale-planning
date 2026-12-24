@@ -624,11 +624,12 @@
   gap: var(--space-1) var(--space-2);
 }
 
-/* A name with nowhere to break, such as a pasted link, breaks anywhere rather than run out of its row. */
+/* A name wraps between its words. Only a word longer than the whole row, such as a pasted link, breaks in the middle. */
 [data-layout] .stline .grow,
 [data-layout] .stnext > :last-child,
 [data-layout] .stitemtext > .grow {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 [data-layout] .sttasks {
@@ -971,33 +972,73 @@
   }
 }
 
-/* Plan and Goals on one page (OnePage.tsx). Late, at the top: a card beside This week on desktop, a line each on phone. */
+/* Plan and Goals on one page (OnePage.tsx). What needs a look stands beside the stretch and this week on desktop. */
 [data-layout='desktop'] .sttop.three {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: stretch;
+  grid-template-rows: auto 1fr;
 }
 
-[data-layout] .latecard .latetext {
-  color: var(--danger);
+[data-layout='desktop'] .sttop.three > .needscard {
+  grid-area: 1 / 2 / span 2;
 }
 
-[data-layout='desktop'] .latecard .stitemtext {
-  flex-flow: column;
-}
-
-[data-layout='phone'] .latecard {
-  padding-block: var(--space-1);
-}
-
-[data-layout='phone'] .latecard .stitemtext {
+[data-layout] .needscard .stitemtext {
   flex-flow: row wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0 var(--space-2);
 }
 
-[data-layout] .latecard > .stitem:first-child {
+[data-layout='phone'] .needscard {
+  padding-block: var(--space-1);
+}
+
+[data-layout] .needscard > .stitem:first-child {
   border-top: 0;
+}
+
+/* Show more lines up with the names over it. */
+[data-layout] .needscard > .pgadd {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+[data-layout] .needscard > .pgadd > .btn {
+  margin-left: 0;
+}
+
+/* Phone: the stretch and this week in one card, each its name and dates over its small print. */
+[data-layout] .pgtop .stcard {
+  gap: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+[data-layout] .pgtop :is(h2, .stweekrow) .quiet {
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .pgweek {
+  gap: 0 var(--space-1);
+  min-height: var(--tap);
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: transparent;
+}
+
+[data-layout] .pgweek .stweektext > * {
+  grid-column: 1 / -1;
+  font-size: var(--fs-meta);
+}
+
+[data-layout] .pgweek .stweektext > :first-child {
+  grid-column: 1;
+  font-size: var(--fs-body);
+}
+
+[data-layout] .pgweek .stgo {
+  grid-row: 1;
+  gap: 0;
+  font-size: var(--fs-meta);
 }
 
 /* The months, over every goal's card and in line with the tracks in them. Pinned as the goals scroll, but for a project
@@ -1005,12 +1046,32 @@
 [data-layout] .pgaxis {
   margin-bottom: calc(-1 * var(--space-3));
   padding: var(--space-1) calc(var(--space-4) + var(--border-hairline));
+  border-bottom: var(--border-hairline) solid var(--hairline);
   background: var(--ground);
 }
 
-[data-layout='phone'] .pgaxis {
-  margin-inline: calc(-1 * var(--space-4));
-  padding-inline: calc(2 * var(--space-4) + var(--border-hairline));
+/* What the page scrolls to, as focus moves, stops clear of the pinned months. */
+[data-layout] .pane:has(.pgaxis.pinned) {
+  scroll-padding-top: calc(2 * var(--lh-caption) + var(--space-4));
+}
+
+/* What has no track, a goal's practices, own tasks and the rest, goes over the months as it reaches them,
+   edge to edge with its card. */
+[data-layout] .pgrest {
+  position: relative;
+  z-index: calc(var(--z-raised) + 6);
+  margin: 0 calc(-1 * (var(--space-4) + var(--border-hairline))) calc(-1 * (var(--space-1) + var(--border-hairline)));
+  padding: 0 var(--space-4) var(--space-1);
+  border: var(--border-hairline) solid var(--hairline);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--card);
+}
+
+[data-layout] .pgrest:first-child {
+  margin-top: calc(-1 * var(--border-hairline));
+  border-top: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-card);
 }
 
 [data-layout] .pgaxis.pinned {
@@ -1039,7 +1100,6 @@
 [data-layout] .pggoal {
   display: flex;
   flex-direction: column;
-  scroll-margin-top: var(--space-12);
 }
 
 [data-layout] .planpage [data-project] {
@@ -1057,6 +1117,43 @@
 [data-layout] .pghead h2 {
   flex: 1 1 auto;
   min-width: 0;
+  line-height: var(--lh-heading);
+}
+
+/* Its menu and chevron keep to the name's first line, so folding a goal, which adds a line under it, moves neither. */
+[data-layout] .pggoal > .pghead {
+  align-items: flex-start;
+}
+
+[data-layout] .pggoal .pgfold {
+  justify-content: flex-start;
+  padding: 0;
+}
+
+[data-layout] .pggoal .pgname {
+  padding-block: max(0px, calc((var(--tap) - var(--lh-heading)) / 2));
+}
+
+[data-layout] .pggoal .pgmore {
+  min-height: var(--tap);
+  margin-top: max(0px, calc((var(--lh-heading) - var(--tap)) / 2));
+}
+
+[data-layout] .pggoal .pgline {
+  margin-top: calc(-1 * var(--space-2));
+  padding-bottom: var(--space-1);
+}
+
+[data-layout] .pgline :is(.latetext, .pgwarn) {
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pgwarn {
+  color: var(--warn);
+}
+
+[data-layout] .pgnone {
+  padding-block: max(0px, calc((var(--tap) - var(--lh-heading)) / 2));
 }
 
 [data-layout] .pgfold {
@@ -1071,7 +1168,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 [data-layout] .pgfold .ico {
@@ -1095,7 +1192,8 @@
 }
 
 [data-layout] .pgcard > .strowwrap:first-child > .strow,
-[data-layout] .pgcard > .strow:first-child {
+[data-layout] .pgrest:first-child > .strowwrap:first-child > .strow,
+[data-layout] .pgrest:first-child > :first-child {
   border-top: 0;
 }
 
@@ -1263,6 +1361,40 @@
 [data-layout] .pgrow h2 {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
+}
+
+/* At the accessibility text sizes a name with its mark runs as text, so a word has the whole row; how many tasks follows
+   it, and a chevron alone, which would take a line, goes. This week's Today goes under its words. */
+[data-layout] .pgbig .stmarked .stline {
+  display: block;
+}
+
+[data-layout] .pgbig .stmarked .stdot {
+  display: inline-block;
+  margin: 0 var(--space-2) 0 0;
+  vertical-align: middle;
+}
+
+[data-layout] .pgbig .stmarked .sttasks {
+  margin-left: var(--space-2);
+}
+
+[data-layout] .pgbig .stchev {
+  display: none;
+}
+
+[data-layout] .pgbig .stsub {
+  padding-left: 0;
+}
+
+[data-layout] .pgbig .pgline {
+  margin-top: 0;
+}
+
+[data-layout] .pgbig .pgweek {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 @media (max-width: 880px) {

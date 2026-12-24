@@ -11,6 +11,7 @@ import type { Fields } from '../../../core/types';
 import { useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { Layout, RouteParams } from '../../app/registry';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -26,7 +27,7 @@ import type { PlanData } from './data';
 import { adoptProgress, beginFlow, readFlow, usePlanFlow, withProgress } from './flowState';
 import { dayDate, firstStretch, planContext, planGroups, range, stretchCounts, stretchRows, stretchWeek, weekOnPlan, whereNow } from './model';
 import type { PlanGroup, WeekOnPlan } from './model';
-import { ByGoal, ByWhen, LateCard, late as isLate, planOption } from './OnePage';
+import { ByGoal, ByWhen, needsALook, NeedsCard, planOption } from './OnePage';
 import { plural } from './Timeline';
 
 export function Diamond(props: { cls: string; phone: boolean }) {
@@ -71,22 +72,28 @@ function NextPlan(props: { data: PlanData; st: Stretch; phone: boolean }) {
   );
 }
 
-/** This week under the stretch: a row that opens Today on phone, a card with Open Week beside the stretch on desktop. */
-function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
+/**
+ * This week under the stretch: a row that opens Today on phone, a card with Open Week beside the stretch on desktop.
+ * With inCard, the phone's row is the foot of the stretch's own card.
+ */
+function ThisWeek(props: { wk: WeekOnPlan; phone: boolean; inCard?: boolean }) {
   const { wk, phone } = props;
   const nav = useNav();
-  const meta = `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
+  // In the stretch's card, Not planned goes on the line under, since Today is on this one.
+  const below = props.inCard && !wk.planned;
+  const meta = below ? wk.range : `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
+  const state = below ? 'Not planned · ' : '';
   const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
   const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
   // Each ends in a space, not drawn at the end of its line, so the row's words read apart (WCAG 2.5.3 Label in Name).
   const due = wk.due ? (
     <span className="stdue">
-      {'Due: '}
+      {`${state}Due: `}
       <MilestoneDiamond state={{ on: true }} />
       {`${wk.due} `}
     </span>
   ) : (
-    <span className="stdue">Nothing due </span>
+    <span className="stdue">{`${state}Nothing due `}</span>
   );
   const head = (
     <span>
@@ -97,7 +104,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
     return (
       <button
         type="button"
-        className="card stweekrow"
+        className={props.inCard ? 'stweekrow pgweek' : 'card stweekrow'}
         // The words shown, in their order (WCAG 2.5.3 Label in Name).
         aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with Unscheduled' : ''}`}
         onClick={toToday}
@@ -152,7 +159,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const where = whereNow(settings, on, flow);
   const [editing, setEditing] = useState(props.params.cadence === 'edit');
   const [menuAt, setMenuAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
-  // A late project pressed at the top opens in its goal.
+  // A project pressed at the top opens in its goal.
   const [jump, setJump] = useState<{ id: string } | null>(null);
   const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
   const planning = useStretchPlanning();
@@ -206,13 +213,26 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const counts = cur && stretchCounts(data, cur, ctx);
   const week = cur && stretchWeek(cur, on);
   const late = !!counts && counts.total > 0 && !(lastWeek && !planned) && counts.late > 0;
+  const byWhen = planOption() === 'b';
+  // On phone the stretch and this week share one card, each a line of its name and dates over its small print.
+  const compact = phone && !byWhen;
+  const large = useLargeText();
   const name = cur ? 'This stretch' : cadence || planned ? 'Next stretch' : ever ? 'No stretch now' : 'No stretch yet';
+  const cadenceAfter = compact && cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : '';
   const card = (
-    <section className="card stcard" aria-label={name}>
+    <section className={compact ? 'stcard' : 'card stcard'} aria-label={name}>
       {cur || cadence || planned ? (
         <>
-          <div className="stlabel small">{`${cur ? 'This stretch' : 'Next stretch'}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</div>
-          <h2>{range(shown ?? next)}</h2>
+          {compact ? (
+            <h2>
+              {cur ? 'This stretch' : 'Next stretch'} <span className="quiet">{range(shown ?? next)}</span>
+            </h2>
+          ) : (
+            <>
+              <div className="stlabel small">{`${cur ? 'This stretch' : 'Next stretch'}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</div>
+              <h2>{range(shown ?? next)}</h2>
+            </>
+          )}
           {cur && week && counts ? (
             <>
               <p className="small">
@@ -226,10 +246,10 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
                   .join('')}
                 {late && <span className="latetext">{`${counts.late} late`}</span>}
               </p>
-              <p className="small">{cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}</p>
+              <p className="small">{cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}{cadenceAfter}</p>
             </>
           ) : (
-            <p className="small">{`Starts ${dayDate(next.start)}`}</p>
+            <p className="small">{`Starts ${dayDate(next.start)}`}{cadenceAfter}</p>
           )}
           {planning.at && <p className="small">{planning.at}</p>}
         </>
@@ -267,12 +287,13 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   // With no stretch, projects show over the months a new one would take.
   const shownSt = cur ?? { start: on, end: addMonths(on, 3) };
   const rows = stretchRows(data, shownSt, ctx);
-  const Option = planOption() === 'b' ? ByWhen : ByGoal;
-  const lateRows = Option === ByGoal ? rows.filter(isLate) : [];
-  const lateCard = lateRows.length > 0 && <LateCard rows={lateRows} phone={phone} onOpen={(id) => (phone ? nav.go('plan', { project: id }) : setJump({ id }))} />;
+  const Option = byWhen ? ByWhen : ByGoal;
+  const nextPlan = planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />;
+  const needs = byWhen ? [] : needsALook(rows);
+  const needsCard = needs.length > 0 && <NeedsCard rows={needs} phone={phone} onOpen={(id) => (phone ? nav.go('plan', { project: id }) : setJump({ id }))} />;
 
   return (
-    <div className={`${phone ? 'stack' : 'wide stack'} planpage`}>
+    <div className={`${phone ? 'stack' : 'wide stack'} planpage${large && !byWhen ? ' pgbig' : ''}`}>
       <div className="plantitle">
         <h1>Plan</h1>
         {entries.length > 0 && (
@@ -309,19 +330,28 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
       )}
       {phone ? (
         <>
-          {card}
-          {wk && <ThisWeek wk={wk} phone />}
-          {lateCard}
+          {compact ? (
+            <div className="card pgtop">
+              {card}
+              {wk && <ThisWeek wk={wk} phone inCard />}
+            </div>
+          ) : (
+            <>
+              {card}
+              {wk && <ThisWeek wk={wk} phone />}
+            </>
+          )}
+          {needsCard}
         </>
       ) : (
-        <div className={`sttop${lateCard ? ' three' : ''}`}>
+        <div className={`sttop${needsCard ? ' three' : ''}`}>
           {card}
           {wk && <ThisWeek wk={wk} phone={false} />}
-          {lateCard}
+          {needsCard}
         </div>
       )}
-      <Option data={data} rows={rows} st={shownSt} ctx={ctx} phone={phone} wk={wk} show={props.params.show} jump={jump} />
-      {planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />}
+      <Option data={data} rows={rows} st={shownSt} ctx={ctx} phone={phone} wk={wk} show={props.params.show} jump={jump} next={nextPlan} />
+      {byWhen && nextPlan}
     </div>
   );
 }

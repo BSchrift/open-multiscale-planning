@@ -1,15 +1,15 @@
 // PROTOTYPE, for the proposal to make Plan and Goals one page. Two arrangements of the same rows, under the stretch card:
 //   A, by goal (the default): each goal in turn, with its projects on the stretch's timeline, its practices and its own
-//      tasks. The months stay pinned over them, so every goal's tracks read as one timeline. What's late is at the top.
+//      tasks. The months stay pinned over the projects, so every goal's tracks read as one timeline. What needs a look is
+//      at the top.
 //   B, by when (?option=b): every project on one timeline, late first, its goal named small, then practices, one offs
 //      and the goals themselves. A goal chosen at the top narrows all of them to it.
-// shortcut: which goals are folded lasts while the page is open; keep it on the device once an arrangement is chosen.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import { backlogId } from '../../../core/backlog';
 import { MAX_TITLE } from '../../../core/captureTitle';
-import { diffDays, formatDate, formatMinutes, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { formatDate, formatMinutes, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { cadenceBefore, minutesLeft, nextStretch, restoreProject } from '../../../core/plan';
 import type { PlanContext, Stretch } from '../../../core/plan';
 import { colourOf } from '../../../core/tags';
@@ -18,7 +18,7 @@ import type { Fields, Objective, Practice } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
 import { useNav } from '../../app/nav';
-import { useApp, useMutation, useToday } from '../../app/store';
+import { useApp, useMutation, useStickyState, useToday } from '../../app/store';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
@@ -43,9 +43,6 @@ import { AimBar, Axis, Legend, plural, Track } from './Timeline';
 /** Which arrangement to draw: A, or B with ?option=b. */
 export const planOption = () => (new URLSearchParams(location.search).get('option') === 'b' ? 'b' : 'a');
 
-/** Overdue, or past its end. */
-export const late = (row: StretchRow) => !!row.st.late || !!row.st.ended;
-
 export interface OnePageProps {
   data: PlanData;
   /** Every project going, late ones first. */
@@ -58,6 +55,8 @@ export interface OnePageProps {
   show?: string | undefined;
   /** A project the top of the page opens. */
   jump: { id: string } | null;
+  /** The next stretch's plan, once it's planned, which A puts over Archived. */
+  next?: ReactNode;
 }
 
 const NO_GOAL = 'nogoal';
@@ -72,28 +71,58 @@ function goalsOf(data: PlanData) {
 const going = (data: PlanData) => data.practices.filter((p) => p.state !== 'ended');
 const backlogOf = (data: PlanData, goal: Objective) => data.backlogs.find((b) => b.project.id === backlogId(goal.id));
 
-/**
- * Each late project at the top of the page: one press from its tasks, whichever goal it's under. On phone a line each,
- * since its row below says which milestone.
- */
-export function LateCard(props: { rows: StretchRow[]; phone: boolean; onOpen(id: string): void }) {
-  const on = useToday();
+/** What a project can need a look for, worst first, by its pill (core/status.ts), and how a folded goal counts it. */
+const NEEDS: Record<string, { rank: number; count: string }> = {
+  Overdue: { rank: 0, count: 'overdue' },
+  'Past end date': { rank: 1, count: 'past end date' },
+  Behind: { rank: 2, count: 'behind' },
+  'No tasks': { rank: 3, count: 'with no tasks' },
+};
+
+/** The projects that need a look, worst first. A paused one doesn't. */
+export const needsALook = (rows: readonly StretchRow[]) => rows.filter((r) => r.st.pill in NEEDS).toSorted((a, b) => NEEDS[a.st.pill]!.rank - NEEDS[b.st.pill]!.rank);
+
+/** "1 overdue, 2 behind", each in its colour, for a folded goal. */
+function NeedsLine(props: { rows: readonly StretchRow[] }) {
+  const needs = needsALook(props.rows);
+  return Object.entries(NEEDS).map(([pill, { count }]) => {
+    const of = needs.filter((r) => r.st.pill === pill);
+    return of.length > 0 && <span key={pill} className={of[0]!.st.tone === 'red' ? 'latetext' : 'pgwarn'}>{` · ${of.length} ${count}`}</span>;
+  });
+}
+
+/** How many rows the card at the top shows before Show more. */
+const NEEDS_SHOWN = 5;
+
+/** Each project that needs a look, at the top of the page: a line with its status, one press from its tasks. */
+export function NeedsCard(props: { rows: StretchRow[]; phone: boolean; onOpen(id: string): void }) {
+  const [all, setAll] = useState(false);
+  const id = useId();
+  const line = ({ plan: { project }, st }: StretchRow) => (
+    <button key={project.id} type="button" className="stitem" aria-label={`${project.title}, ${st.pill}`} onClick={() => props.onOpen(project.id)}>
+      <span className="stitemtext">
+        <span className="grow">{project.title}</span> <Pill tone={st.tone}>{st.pill}</Pill>
+      </span>
+      <Icon name="chevron-right" size={16} />
+    </button>
+  );
+  const rest = props.rows.slice(NEEDS_SHOWN);
   return (
-    <section className="card stlist latecard" aria-label="Late">
-      {!props.phone && <h2 className="sttitle">Late</h2>}
-      {props.rows.map((row) => {
-        const { project } = row.plan;
-        const by = row.st.late?.due ? diffDays(row.st.late.due, on) : 0;
-        const says = !props.phone ? row.next.text : by ? `${plural(by, 'day')} late` : row.st.pill;
-        return (
-          <button key={project.id} type="button" className="stitem" aria-label={`${project.title}, ${says}`} onClick={() => props.onOpen(project.id)}>
-            <span className="stitemtext">
-              <span className="grow">{project.title}</span> <span className="small latetext">{says}</span>
-            </span>
-            <Icon name="chevron-right" size={16} />
-          </button>
-        );
-      })}
+    <section className="card stlist needscard" aria-label="Needs a look">
+      {!props.phone && <h2 className="sttitle">Needs a look</h2>}
+      {props.rows.slice(0, NEEDS_SHOWN).map(line)}
+      {rest.length > 0 && (
+        <>
+          <Fold open={all} id={id}>
+            {rest.map(line)}
+          </Fold>
+          <div className="pgadd">
+            <Button variant="quiet" size="compact" type="button" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>
+              {all ? 'Show less' : `Show ${rest.length} more`}
+            </Button>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -202,7 +231,7 @@ function PracticeRow(props: { practice: Practice; phone: boolean; wk: WeekOnPlan
           <span className="grow">
             {p.title} {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
           </span>
-          <span className="sttasks">
+          <span className="sttasks stchev">
             <Icon name="chevron-right" size={16} />
           </span>
         </span>
@@ -404,7 +433,7 @@ function OneOffsCard(props: { data: PlanData; st: Stretch; phone: boolean }) {
             <span className="stline">
               <i className="stdot oo" aria-hidden="true" />
               <span className="grow">{t.title}</span>
-              <span className="sttasks">
+              <span className="sttasks stchev">
                 <Icon name="chevron-right" size={16} />
               </span>
             </span>
@@ -494,7 +523,7 @@ function GoalHead(props: { goal: Objective; ctx: PlanContext; open: boolean; con
         <>
           <h2>
             <button type="button" className="pgfold" aria-expanded={open} aria-controls={props.controls} onClick={props.onToggle}>
-              <span>
+              <span className="pgname">
                 {goal.title}
                 <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
               </span>
@@ -545,21 +574,22 @@ function useShown(props: OnePageProps, openGoal: (id: string) => void, openProje
   }, [props.show]);
 }
 
-/** Option A: each goal in turn, over one pinned line of months. */
+/** Option A: each goal in turn, under one pinned line of months. Which goals are folded is kept on this device. */
 export function ByGoal(props: OnePageProps) {
   const { data, rows, st, ctx, phone, wk } = props;
   const { clock } = useApp();
   const { goals, homeOf } = goalsOf(data);
   const goalState = useGoalState(data, ctx);
-  const [shut, setShut] = useState<Record<string, boolean>>({});
+  const [folded, setFolded] = useStickyState<string[]>('foldedGoals', []);
   const [open, setOpen] = useState<string | null>(null);
   const id = useId();
   const large = useLargeText();
-  useShown(
-    props,
-    (goal) => setShut((s) => ({ ...s, [goal]: false })),
-    setOpen,
-  );
+  const fold = (key: string, on: boolean) => {
+    // Goals no longer here drop out as it's saved.
+    const rest = folded.filter((g) => g !== key && (g === NO_GOAL || goals.some((x) => x.id === g)));
+    setFolded(on ? [...rest, key] : rest);
+  };
+  useShown(props, (goal) => fold(goal, false), setOpen);
   const practices = going(data);
   const section = (goal: Objective | null) => {
     const key = goal?.id ?? NO_GOAL;
@@ -567,11 +597,10 @@ export function ByGoal(props: OnePageProps) {
     const own = practices.filter((p) => homeOf(p.objective_id) === key);
     if (!goal && !mine.length && !own.length) return null;
     const has = mine.length + own.length > 0;
-    const isOpen = !shut[key];
+    const isOpen = !goal || !folded.includes(key);
     const { notNow, asks } = goal ? goalState(goal, has) : { notNow: false, asks: false };
     const tasks = goal ? (backlogOf(data, goal)?.tasks.filter(isOpenTask).length ?? 0) : 0;
     const counts = [mine.length && plural(mine.length, 'project'), own.length && plural(own.length, 'practice'), tasks && plural(tasks, 'task')].filter(Boolean).join(', ');
-    const lateIn = mine.filter(late).length;
     const line = notNow ? `Not now. Asking again ${formatDate(goal!.not_now_until!)}.` : !has ? 'Nothing active.' : '';
     const summary = !isOpen && has;
     return (
@@ -582,12 +611,12 @@ export function ByGoal(props: OnePageProps) {
             ctx={ctx}
             open={isOpen}
             controls={`${id}-${key}`}
-            onToggle={() => setShut({ ...shut, [key]: isOpen })}
+            onToggle={() => fold(key, isOpen)}
             line={
               (line || summary) && (
                 <span className="small quiet pgline">
                   {line || counts}
-                  {summary && lateIn > 0 && <span className="latetext">{` · ${lateIn} late`}</span>}
+                  {summary && <NeedsLine rows={mine} />}
                 </span>
               )
             }
@@ -606,45 +635,53 @@ export function ByGoal(props: OnePageProps) {
               aims={!phone}
               open={open === row.plan.project.id}
               onToggle={() => setOpen(open === row.plan.project.id ? null : row.plan.project.id)}
-              onMoved={(to) => setShut((s) => ({ ...s, [to ?? NO_GOAL]: false }))}
+              onMoved={(to) => fold(to ?? NO_GOAL, false)}
             />
           ))}
-          {own.map((p) => (
-            <PracticeRow key={p.id} practice={p} phone={phone} wk={wk} />
-          ))}
-          {goal && (tasks > 0 || !has) && <OwnTasksRow goal={goal} data={data} phone={phone} />}
-          {goal && <GoalRest goal={goal} data={data} asks={asks} ctx={ctx} />}
-          <AddUnder goal={goal} data={data} />
+          <div className="pgrest">
+            {own.map((p) => (
+              <PracticeRow key={p.id} practice={p} phone={phone} wk={wk} />
+            ))}
+            {goal && (tasks > 0 || !has) && <OwnTasksRow goal={goal} data={data} phone={phone} />}
+            {goal && <GoalRest goal={goal} data={data} asks={asks} ctx={ctx} />}
+            <AddUnder goal={goal} data={data} />
+          </div>
         </Fold>
       </section>
     );
   };
+  // With every project folded away there's no track for the months to be over.
+  const tracks = rows.some((r) => !folded.includes(homeOf(r.plan.project.objective_id)));
   return (
     <>
-      {rows.length > 0 && (
-        <div className={`pgaxis${open || large ? '' : ' pinned'}`} aria-hidden="true">
-          <div className="sthead">
-            {!phone && <span className="sttitle">Goals</span>}
-            <Axis st={st} week={thisWeek(clock)} />
-            {!phone && <span className="sttitle stweekhead">This week</span>}
+      {/* The months stay pinned to the end of the goals, and no further. */}
+      <div className="stack">
+        {tracks && (
+          <div className={`pgaxis${open || large ? '' : ' pinned'}`} aria-hidden="true">
+            <div className="sthead">
+              {!phone && <span className="sttitle">Goals</span>}
+              <Axis st={st} week={thisWeek(clock)} />
+              {!phone && <span className="sttitle stweekhead">This week</span>}
+            </div>
           </div>
-        </div>
-      )}
-      {goals.length === 0 && (
-        <section className="card stlist" aria-label="Goals">
-          <h2 className="sttitle">Goals</h2>
-          <p className="quiet pgempty">No goals yet.</p>
-        </section>
-      )}
-      {goals.map(section)}
-      {section(null)}
-      {rows.length > 0 && (
-        <div className="pglegend">
-          <Legend />
-        </div>
-      )}
+        )}
+        {goals.length === 0 && (
+          <section className="card stlist" aria-label="Goals">
+            <h2 className="sttitle">Goals</h2>
+            <p className="quiet pgempty">No goals yet.</p>
+          </section>
+        )}
+        {goals.map(section)}
+        {section(null)}
+        {tracks && (
+          <div className="pglegend">
+            <Legend />
+          </div>
+        )}
+      </div>
       <AddGoalOrPractice data={data} loose={practices.some((p) => homeOf(p.objective_id) === NO_GOAL)} />
       <OneOffsCard data={data} st={st} phone={phone} />
+      {props.next}
       <Archived data={data} ctx={ctx} />
     </>
   );

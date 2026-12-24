@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, screenStill, seed, settled, textSize } from './seed';
+import { openSeeded, saved, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 // PROTOTYPE: pictures for the proposal to make Plan and Goals one page (src/ui/screens/plan/OnePage.tsx). Set SHOTS to
@@ -197,7 +197,7 @@ test('the one recommended: dark, largest text, a project opened, empty, and One 
     await shot(page, `${at}-dark-2`);
     await page.emulateMedia({ colorScheme: 'light' });
     await scrollTo(page, 0);
-    await page.locator('.latecard .stitem').first().click();
+    await page.locator('.needscard .stitem').first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Kitchen renovation' })).toBeVisible();
     await screenStill(page);
     await shot(page, `${at}-project-opened`);
@@ -218,13 +218,14 @@ test('the one recommended: dark, largest text, a project opened, empty, and One 
     await tab(page, 'Plan');
     await scrollTo(page, 0);
     await textSize(page, 53);
+    await scrollTo(page, 0);
     await shot(page, `${at}-largest-text-1`);
-    for (const [i, find] of ['.latecard', '.pgaxis', '[data-goal="g2"] .stmarked', '[data-goal="g2"] .goalnotes'].entries()) {
+    for (const [i, find] of ['.needscard', '.pgaxis', '[data-goal="g2"] .stmarked', '[data-goal="g2"] .goalnotes'].entries()) {
       await page.locator(find).first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
       await shot(page, `${at}-largest-text-${i + 2}`);
     }
   } else {
-    await page.locator('.latecard .stitem').first().click();
+    await page.locator('.needscard .stitem').first().click();
     await expect(kitchen).toHaveAttribute('aria-expanded', 'true');
     await page.waitForTimeout(800);
     await shot(page, `${at}-project-opened`);
@@ -258,4 +259,97 @@ test("links to Goals from Search open Plan: a goal, a project, a practice and a 
   await expect(page.getByRole('heading', { level: 1, name: 'Twelve dinners by heart' })).toBeVisible();
   await find('Easy run');
   await expect(page.getByRole('dialog', { name: 'Easy run' })).toBeVisible();
+});
+
+test('a folded goal says what is wrong in it, moves nothing in its head, and stays folded after a reload', async ({ page }) => {
+  await open(page, records, 'a');
+  const goals = pane(page);
+  const head = goals.locator('[data-goal="g2"] .pghead');
+  const at = async () => {
+    const top = (await head.boundingBox())!;
+    const parts = await Promise.all(['.pgfold .ico', '.pgmore', '.pgfold'].map(async (find) => (await head.locator(find).boundingBox())!));
+    return parts.map((b) => [Math.round(b.x), Math.round(b.y - top.y)]);
+  };
+  const was = await at();
+  const fold = head.getByRole('button', { name: /^Speak Spanish/ });
+  await fold.click();
+  await expect(fold).toHaveText('Speak Spanish2 projects, 2 practices, 2 tasks · 1 behind');
+  expect(await at()).toEqual(was);
+  await saved(page, 'Speak Spanish');
+  await page.reload();
+  await tab(page, 'Plan');
+  await expect(pane(page).locator('[data-goal="g2"] .pgfold')).toHaveAttribute('aria-expanded', 'false');
+  await expect(pane(page).locator('[data-goal="g1"] .pgfold')).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('the months give way to rows with no track, and never hide what has focus', async ({ page }) => {
+  await open(page, records, 'a');
+  // What's drawn at the top of the page with a row brought there, under where the months are pinned.
+  const over = (find: string) =>
+    pane(page).evaluate((p, find) => {
+      const row = p.querySelector(find)!;
+      p.scrollTop += row.getBoundingClientRect().top - p.getBoundingClientRect().top - 4;
+      const [box, r] = [p.getBoundingClientRect(), row.getBoundingClientRect()];
+      const at = document.elementFromPoint(r.left + r.width / 2, box.top + 20)!;
+      return at.closest('.pgaxis') ? 'months' : at.closest('.pgrest') ? 'row' : at.className;
+    }, find);
+  expect(await over('[data-project="p02"]')).toBe('months');
+  expect(await over('[data-goal="g2"] .stmarked')).toBe('row');
+  expect(await over('[data-goal="g1"] .pgrest .stmarked')).toBe('row');
+  expect(await over('[data-project="p06"]')).toBe('months');
+  // Past the goals, where there's page enough to bring One offs to the top, there are no months.
+  const past = await over('[aria-label="One offs"].card');
+  if ((await pane(page).locator('[aria-label="One offs"].card').boundingBox())!.y < 20) expect(past).not.toBe('months');
+  const hidden = await pane(page).evaluate(async (p) => {
+    const out: string[] = [];
+    p.scrollTop = p.scrollHeight;
+    for (const row of [...p.querySelectorAll<HTMLElement>('[data-project] > .strow, .pgfold')].reverse()) {
+      row.focus();
+      await new Promise((done) => setTimeout(done, 60));
+      const months = p.querySelector('.pgaxis')!.getBoundingClientRect();
+      const top = row.getBoundingClientRect().top;
+      if (top < months.bottom - 0.5 && row.getBoundingClientRect().bottom > months.top) out.push(`${row.textContent?.slice(0, 30)} at ${top}, months to ${months.bottom}`);
+    }
+    return out;
+  });
+  expect(hidden).toEqual([]);
+});
+
+test('more than five that need a look show five, then the rest in place; the next plan is over Archived; none, no card', async ({ page }) => {
+  const more = ['p21', 'p22', 'p23'].map((id, i) => project(id, 'g5', `Close account ${i + 1}`, '2026-10-01', `2026-11-1${i}`));
+  await open(page, [...records, ...more, { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2027-01-01' } } }], 'a');
+  const card = pane(page).getByRole('region', { name: 'Needs a look' });
+  await expect(card.locator('.stitem')).toHaveCount(5);
+  await expect(card.locator('.pill')).toHaveText(['Overdue', 'Past end date', 'Past end date', 'Past end date', 'Past end date']);
+  await card.getByRole('button', { name: 'Show 2 more' }).click();
+  await expect(card.locator('.stitem')).toHaveCount(7);
+  await expect(card.locator('.pill').last()).toHaveText('No tasks');
+  await shot(page, `A-by-goal-${page.viewportSize()!.width < 500 ? 'phone' : 'desktop'}-needs-seven`);
+  const next = (await pane(page).getByRole('region', { name: /^Next stretch, / }).boundingBox())!;
+  const archived = (await pane(page).getByRole('button', { name: /^Archived/ }).boundingBox())!;
+  expect(next.y).toBeLessThan(archived.y);
+  await expect(card).not.toContainText('Fix the garden fence');
+});
+
+test('at the largest text no name breaks inside a word, and the months are not pinned', async ({ page }, info) => {
+  test.skip(info.project.name === 'desktop', 'The phone text size');
+  await open(page, records, 'a');
+  for (const body of [28, 53]) {
+    await textSize(page, body);
+    await expect(pane(page).locator('.pgaxis')).not.toHaveClass(/pinned/);
+    const broken = await pane(page).evaluate((p) => {
+      const out: string[] = [];
+      for (const name of p.querySelectorAll('.pgname, .stline .grow, .stitemtext > .grow')) {
+        const text = [...name.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+        for (const word of text?.textContent!.matchAll(/\S+/g) ?? []) {
+          const range = document.createRange();
+          range.setStart(text!, word.index);
+          range.setEnd(text!, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(word[0]);
+        }
+      }
+      return out;
+    });
+    expect(broken, `at ${body}px`).toEqual([]);
+  }
 });

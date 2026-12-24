@@ -30,6 +30,8 @@ export function typing(el: Element | null): boolean {
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;
+/** Between the toast and the bar it sits above, and the top of the screen: --space-2, as shell.css has it. */
+const GAP_PX = 8;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
 
@@ -387,29 +389,36 @@ export function ToastProvider(props: { children: ReactNode }) {
 
   // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons or a flow's Continue, never
   // over it, whatever its height at the text size in use. Only a bar in view counts: not one under a flow opened over it.
+  // A bar comes and goes, moves and grows while the toast shows, as a page reads its rows, slides in or scrolls. So the
+  // toast follows it, read afresh for each frame drawn while the page has a bar. One scrolled off the foot of the screen, as
+  // at the largest text sizes, where a flow scrolls whole, leaves the toast at the foot; and one with no room above it for
+  // all of the toast gives way to the next bar down.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
-    const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
-    const place = () => {
+    let frame = 0;
+    const follow = () => {
+      const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
-        const hit = r.height ? document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2) : null;
+        if (!r.height) return [];
+        const middle = r.top + r.height / 2;
+        if (middle >= window.innerHeight) return [Math.min(r.top, window.innerHeight)];
+        const hit = document.elementFromPoint?.(r.left + r.width / 2, middle);
         return hit && (dock.contains(hit) || el.contains(hit)) ? [r.top] : [];
       });
-      if (tops.length) el.style.setProperty('--dock', `${window.innerHeight - Math.min(...tops)}px`);
+      const roomy = tops.filter((top) => top >= el.scrollHeight + 2 * GAP_PX);
+      const height = `${window.innerHeight - (roomy.length ? Math.min(...roomy) : Math.max(...tops))}px`;
+      if (tops.length && height !== el.style.getPropertyValue('--dock')) el.style.setProperty('--dock', height);
       el.toggleAttribute('data-docked', tops.length > 0);
+      frame = docks.length ? requestAnimationFrame(follow) : 0;
     };
-    place();
-    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
-    docks.forEach((dock) => watch?.observe(dock));
-    window.addEventListener('resize', place);
-    // At the accessibility text sizes the bar scrolls with the page.
-    window.addEventListener('scroll', place, true);
+    follow();
+    const changes = new MutationObserver(() => frame || follow());
+    changes.observe(document.body, { childList: true, subtree: true });
     return () => {
-      watch?.disconnect();
-      window.removeEventListener('resize', place);
-      window.removeEventListener('scroll', place, true);
+      cancelAnimationFrame(frame);
+      changes.disconnect();
     };
   }, [current, showing]);
 

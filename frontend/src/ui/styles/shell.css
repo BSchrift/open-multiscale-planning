@@ -291,7 +291,7 @@ p {
    Over a sheet it still drops from the top. */
 [data-layout]:not(:has(.sheet)) .toast[data-docked] {
   top: auto;
-  bottom: calc(var(--dock) + var(--space-2));
+  bottom: calc(max(var(--dock), env(safe-area-inset-bottom)) + var(--space-2));
   /* At the largest text sizes it scrolls rather than run off the top of the screen. */
   max-height: calc(100vh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
   max-height: calc(100dvh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
@@ -635,13 +635,16 @@ p {
   overflow-wrap: anywhere;
 }
 
+/* Kept in sight at the foot of a toast that scrolls, as one above a tall bar does at the largest text sizes. */
 .toastact {
+  position: sticky;
+  bottom: 0;
   flex: none;
   margin-left: auto;
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: 0;
-  background: transparent;
+  background: var(--ink);
   color: var(--ink-action);
   font-weight: var(--fw-strong);
 }

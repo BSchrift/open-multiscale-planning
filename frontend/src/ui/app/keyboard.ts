@@ -41,14 +41,17 @@ export function useKeyboardInset(): void {
       last = covers();
       coming('0px');
     };
+    // Only while it's typed on: closing, it's part way down.
+    const measure = () => {
+      if (document.documentElement.clientHeight - vv.height > KEYBOARD_PX && typing(document.activeElement)) came();
+    };
     const set = () => {
       root.setProperty('--keyboard', `max(0px, calc(${page} - ${Math.round(vv.offsetTop + vv.height)}px))`);
       root.setProperty('--viewport', `${Math.round(vv.height)}px`);
-      // Only while it's typed on: closing, it's part way down.
-      if (document.documentElement.clientHeight - vv.height > KEYBOARD_PX && typing(document.activeElement)) came();
+      measure();
     };
     const onFocus = (event: FocusEvent) => {
-      set();
+      measure();
       if ((event.target as Element).closest('.srdock')) waiting = window.setTimeout(came, COMES_MS);
     };
     const onBlur = () => {

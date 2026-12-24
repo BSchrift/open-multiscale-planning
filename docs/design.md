@@ -181,6 +181,10 @@ controls' names says its words in full.
   - A card whose item stays on it, as when a goal is made and the item kept to file next, doesn't move.
   - With `prefers-reduced-motion` nothing travels: the item stays put for as long, with where it went on it, the rest of
     the card already the next one's, then goes at once, or sooner on a key or a press. Undo changes the card at once.
+- **Toasts** fade in over `--dur-medium` and, however they go, out over the same, where they were (`styles/shell.css`). The
+  toast itself goes at once: Undo can be pressed until then, and what fades is a still copy (`fadeAway` in `motion.ts`)
+  that nothing presses, focuses or reads, over whatever took its place. One that takes another's place is there at once,
+  as the old one fades off it. With `prefers-reduced-motion` a toast is there and gone at once.
 
 ## Focus
 

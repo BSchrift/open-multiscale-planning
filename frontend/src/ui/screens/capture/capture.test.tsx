@@ -468,6 +468,24 @@ describe('Capture in the app', () => {
     await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), 'Call the bank{Enter}');
     expect(await screen.findByText('Saved to Inbox, 1 waiting')).toBeInTheDocument();
   });
+
+  it("Esc straight after Enter, while the task is still being saved, leaves the app's toast with Undo", async () => {
+    const t = await renderApp();
+    const inbox = async () => (await tasks(t.db)).filter((x) => x.kind === 'inbox').map((x) => x.title);
+    await screen.findByRole('navigation', { name: 'Main' });
+    act(() => void fireEvent.keyDown(window, { code: 'Space', key: ' ', shiftKey: true, metaKey: true }));
+    const name = await screen.findByRole('combobox', { name: 'Capture to Inbox' });
+    await userEvent.type(name, 'Call the bank');
+    act(() => {
+      fireEvent.submit(name.closest('form')!);
+      fireEvent.keyDown(name, { key: 'Escape' });
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
+    expect((await screen.findByText('Saved to Inbox, 1 waiting')).closest('.toast')).not.toBeNull();
+    expect(await inbox()).toEqual(['Call the bank']);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await inbox()).toEqual([]));
+  });
 });
 
 describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks you have, on %s', (layout) => {

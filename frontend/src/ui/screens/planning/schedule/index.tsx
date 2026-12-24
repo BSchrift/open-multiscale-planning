@@ -42,7 +42,7 @@ import { DAY_NAMES } from '../../../components/editors/PracticeSchedule';
 import type { KeepChoice } from '../../../components/editors/PracticeSchedule';
 import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
-import { onTaps, useToast } from '../../../components/Toast';
+import { onTaps, ToastWords, useToast } from '../../../components/Toast';
 import type { Say, ToastStep } from '../../../components/Toast';
 import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
@@ -130,7 +130,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Desktop: a row focused while scrolled under the pinned Now stops clear of it, so focus is never hidden behind it.
   useLayoutEffect(() => listBox.current?.style.setProperty('--now-h', `${nowBox.current?.offsetHeight ?? 0}px`));
   // The app's toast sits under a phone flow, so phone says it above the dock, as Pick tasks does.
-  const [flash, setFlash] = useState<{ text: string; undo?: () => unknown } | null>(null);
+  const [flash, setFlash] = useState<{ text: string; undo?: () => unknown; key: number } | null>(null);
+  const flashes = useRef(0);
   useEffect(() => {
     if (!flash) return;
     // In the iPhone tests that ask, it stays until a tap elsewhere, as the app's toast does there (Toast.tsx): on CI's
@@ -146,14 +147,15 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A change is recorded in the undo history, as the app's toast records it, and Undo here undoes it from there.
   const say = useCallback<Say>(
     (text, o) => {
+      const show = (message: string, undo?: () => unknown) => setFlash({ text: message, ...(undo ? { undo } : {}), key: ++flashes.current });
       if (o?.step && history) {
         history.push({ ...o.step, words: o.step.words ?? text });
         const undo = async () => {
           const outcome = await history.undo({ showing: true });
-          if (outcome.kind !== 'done') setFlash({ text: undoMessage(outcome) });
+          if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
-        setFlash({ text, undo });
-      } else setFlash({ text, ...(o?.undo ? { undo: o.undo } : {}) });
+        show(text, undo);
+      } else show(text, o?.undo);
     },
     [history],
   );
@@ -869,7 +871,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       <div className="pksum">
         {flash && (
           <div className="pktoast" role="status">
-            <span>{flash.text}</span>
+            <ToastWords key={flash.key}>{flash.text}</ToastWords>
             {flash.undo && (
               <button
                 type="button"

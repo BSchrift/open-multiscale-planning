@@ -279,15 +279,22 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
   // On desktop the app's toast says it again with Undo as Capture closes, so the two never show at once. Closed sooner,
-  // it says so then.
+  // it says so then, or as soon as it's saved when Esc came while Enter's save was still on its way.
   const unsaid = useRef<{ message: string; step: ToastStep } | null>(null);
+  const closed = useRef(false);
   const sayUnsaid = useRef<() => void>(() => undefined);
   sayUnsaid.current = () => {
     const said = unsaid.current;
     unsaid.current = null;
     if (said) toast.show(said.message, { step: said.step });
   };
-  useEffect(() => () => sayUnsaid.current(), []);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      sayUnsaid.current();
+    };
+  }, []);
   const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
@@ -563,6 +570,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       close();
     } else {
       unsaid.current = { message, step };
+      if (closed.current) sayUnsaid.current();
       setText('');
       setNotes('');
       setDrafts([]);

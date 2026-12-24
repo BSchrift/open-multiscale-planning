@@ -39,7 +39,7 @@ async function open(page: Page, records: Seed[]) {
 /**
  * What's above the day changes height once it has read the week, so blocks are measured after that. With no stretch
  * planned yet, Today also makes the first stretch's planning task once it has drawn, and that row comes in above the
- * day after To schedule's line can, moving the day down the page: so it's waited for too, as in today.spec.ts.
+ * day after Unscheduled's line can, moving the day down the page: so it's waited for too, as in today.spec.ts.
  */
 const settled = async (page: Page) => {
   await todayRead(page);
@@ -597,14 +597,14 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
   expect(errors).toEqual([]);
 });
 
-test("Capture on a draft is a search too: it starts on a new Inbox task, typing finds the tasks you have, and one to schedule picked goes there, with Undo; Esc leaves nothing", async ({ page }, info) => {
+test("Capture on a draft is a search too: it starts on a new Inbox task, typing finds the tasks you have, and an unscheduled one picked goes there, with Undo; Esc leaves nothing", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const pick: Seed = { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 60 } };
   const errors = await open(page, [planned, project, report, pick, fence]);
   // Waiting to be placed: above the day on desktop, and on phone behind Today's waiting row.
-  const lane = page.getByRole('region', { name: 'To schedule' });
+  const lane = page.getByRole('region', { name: 'Unscheduled' });
   const waiting = () =>
-    phone ? expect(page.getByRole('button', { name: /^This week: \d+ to schedule/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, .*, Project/ })).toBeVisible();
+    phone ? expect(page.getByRole('button', { name: /^This week: \d+ unscheduled/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, Project, / })).toBeVisible();
   await waiting();
   await settled(page);
   const capture = page.getByRole('dialog', { name: 'Capture' });

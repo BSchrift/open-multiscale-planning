@@ -22,7 +22,7 @@ import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
-import { beforeThisWeek, dayList } from '../../../core/dayList';
+import { dayList } from '../../../core/dayList';
 import type { DayListRow } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
 import { PlacingDay, PlanTodayPanel } from './PlanToday';
@@ -177,7 +177,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   const counts = calendarCounts(
     data.blocks.map((b) => taskTags.get(b.task_id ?? '') ?? []),
     data.events.length,
-    // shortcut: To schedule's cards, which it reads for itself, aren't in the picker's here counts; lift its read here if
+    // shortcut: Unscheduled's rows, which it reads for itself, aren't in the picker's here counts; lift its read here if
     // people miss them.
     [],
     tagUi.filter,
@@ -198,10 +198,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   );
 
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open, with the filter's
-  // tags, what's left from before this week too, so its count is what the filter shows.
-  const tagged = (r: DayListRow) => matchesFilter(tagsOf(r.task.tags), tagUi.filter);
-  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock).filter(tagged);
-  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock).filter(tagged);
+  // tags, so its count is what the filter shows.
+  const held = [...data.recent, ...data.ahead];
+  const listRows = dayList(data.tasks, held, data.completions, data.date, clock).filter((r: DayListRow) => matchesFilter(tagsOf(r.task.tags), tagUi.filter));
   const planning = panel === 'plan';
   // Like the phone's row, it waits while the card to plan the week is full size.
   const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
@@ -216,7 +215,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {planning ? (
         <PlanTodayPanel data={data} missed={missed} placing={placing} onPlacing={setPlacing} onClose={() => setPanel(null)} onOffered={setOffered} />
       ) : (
-        <DayListColumn rows={listRows} before={before} today={data.date} tags={cal} />
+        <DayListColumn rows={listRows} blocks={held} today={data.date} tags={cal} />
       )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
@@ -229,7 +228,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
         <NowCard blocks={data.blocks} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} tags={cal} />
+      {/* Plan today, open beside the day, has the same rows. */}
+      {!planning && <ToSchedule date={data.date} onPlan={planToday} missed={missed} landing={props.toSchedule} tags={cal} />}
       <NotesToday />
       {placing ? (
         <PlacingDay date={data.date} placing={placing} onMoving={(at) => setPlacing({ ...placing, at })} />

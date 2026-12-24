@@ -31,7 +31,7 @@ export const usePutAway = (): PutAway => useState<ReadonlySet<string>>(() => new
 export function usePrompts(
   data: TodayData,
   putAway: PutAway,
-  /** quiet: opened from Plan for To schedule, missed blocks wait in its card rather than asking by themselves. */
+  /** quiet: opened from Plan for Unscheduled, missed blocks wait in its card rather than asking by themselves. */
   opts: { onItself?: boolean; quiet?: boolean } = {},
 ): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null } {
   const { clock } = useApp();

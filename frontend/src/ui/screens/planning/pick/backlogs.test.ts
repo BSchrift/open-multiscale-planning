@@ -75,7 +75,7 @@ describe('Pick tasks with goal backlogs', () => {
 });
 
 describe('Week with a picked backlog task', () => {
-  it('waits in To schedule, and Edit this week lists the backlog after the projects', async () => {
+  it('waits in Unscheduled, and Edit this week lists the backlog after the projects', async () => {
     const clock = fixedClock(NOW, 'America/Chicago');
     const db = await openTestDb();
     await transact(db, clock, async (w) => {

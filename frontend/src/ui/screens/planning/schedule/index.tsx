@@ -301,9 +301,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setSelected(null);
     reset();
   };
-  /** A practice's session waits in To schedule for its day, so it says where it was. */
+  /** A practice's session waits in Unscheduled for its day, so it says where it was. */
   const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
-  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in To schedule.`;
+  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in Unscheduled.`;
   const remove = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (!done) return;
@@ -356,7 +356,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     notify([choice.done, followed].filter(Boolean).join(' '), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
   };
   const togglePractice = (id: string, off: boolean) => void run((w) => skipPractice(w, week, id, off, clock));
-  /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
+  /** A session at its set time, off the calendar from the group's list: it waits in Unscheduled. */
   const takeOff = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (done) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done }, true);

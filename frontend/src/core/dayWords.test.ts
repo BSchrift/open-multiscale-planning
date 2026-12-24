@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { addTaskFor, dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
+import { addTaskFor, dayListTitle, listCount, minutesSaid, noDaySaid, rowWords, timesSaid, weekSaid, whenWords } from './dayWords';
 import type { Task } from './types';
 
 const WED = '2026-12-09';
@@ -26,12 +26,24 @@ describe('dayListTitle', () => {
   });
 });
 
+describe('noDaySaid', () => {
+  it("counts a week's tasks with no day, saying which week", () => {
+    expect(noDaySaid(5, '2026-12-07', '2026-12-07')).toBe('No day yet, 5 tasks this week');
+    expect(noDaySaid(1, '2026-12-14', '2026-12-07')).toBe('No day yet, 1 task next week');
+    expect(weekSaid('2026-12-21', '2026-12-07')).toBe('the week of Dec 21');
+  });
+});
+
 describe('rowWords', () => {
   it("shows a row's estimate, or its set time, and says it in words", () => {
     expect(rowWords(row({}, { estimate_min: 15 }), WED)).toEqual({ meta: '15m', said: '15 minutes', overdue: false, clock: false });
     expect(rowWords(row({}, { estimate_min: 90 }), WED)).toMatchObject({ meta: '1h 30m', said: '1 hour 30 minutes' });
     expect(rowWords(row({}, { estimate_min: 15, time: 600 }), WED)).toMatchObject({ meta: '10am', said: 'at 10am' });
     expect(rowWords(row(), WED)).toEqual({ meta: '', said: '', overdue: false, clock: false });
+  });
+
+  it('says its times in words, and leaves the rest', () => {
+    expect(['45m', '1h', '2h 30m', '1h of 3h left', 'Not done Nov 1', 'usually 7am'].map(timesSaid)).toEqual(['45 minutes', '1 hour', '2 hours 30 minutes', '1 hour of 3 hours left', 'Not done Nov 1', 'usually 7am']);
   });
 
   it('says where a leftover is from, when a deadline is due, and the days of a run', () => {

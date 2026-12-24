@@ -111,7 +111,7 @@ describe('the missed blocks sheet', () => {
   it('Not done and Skipped save at once, each with its own words', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Not done: Email the editor' }));
-    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Email the editor: not done. It's in Unscheduled.")).toBeVisible();
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Skipped: Piano' }));
     expect(await screen.findByText('Piano: skipped.')).toBeVisible();
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
@@ -288,7 +288,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(focusedRow()).toBe('Email the editor');
     await userEvent.keyboard('3');
-    expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Email the editor: not done. It's in Unscheduled.")).toBeVisible();
     await waitFor(() => expect(focusedRow()).toBe('Piano'));
 
     await userEvent.keyboard('i');
@@ -310,8 +310,8 @@ describe('the missed blocks sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await outcome(t, 'pb')).toBeUndefined();
 
-    // Put away, they wait in To schedule, beside the Needs a new time alert's own Review.
-    await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Review' }));
+    // Put away, they wait in Unscheduled.
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Unscheduled' })).getByRole('button', { name: 'Review' }));
     await sheet(4);
     await waitFor(() => expect(focusedRow()).toBe('Draft chapter five'));
     await userEvent.keyboard('s');

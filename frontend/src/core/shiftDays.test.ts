@@ -203,19 +203,19 @@ describe('applyShiftDays', () => {
     return { ...t, preview, snapshot };
   }
 
-  it("moves, skips, sends what doesn't fit to schedule and keeps the days free in one write, which one Undo puts back", async () => {
+  it("moves, skips, leaves what doesn't fit unscheduled and keeps the days free in one write, which one Undo puts back", async () => {
     const t = await week();
     const before = await t.snapshot();
     const done = await t.run((w) => applyShiftDays(w, WEEK, [TUE, WED], t.preview, { stuck: {}, keep: [] }, t.clock));
     expect(done.counts).toEqual({ moved: 1, toSchedule: 2, nextWeek: 0, dropped: 0, skipped: 1 });
     expect(await getRecord(t.db, 'time_block', 'b-ch1')).toMatchObject({ start: at(FRI, '17:00'), end: at(FRI, '19:00') });
     for (const id of ['b-passport', 'b-bank', `session:piano:${TUE}`]) expect((await getRecord(t.db, 'time_block', id))?.cancelled).toBe(true);
-    // Off the calendar and still picked, so both wait in To schedule.
+    // Off the calendar and still picked, so both wait in Unscheduled.
     expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'passport')))?.deleted_at ?? null).toBeNull();
     expect(await t.plan()).toMatchObject({ kept_free_days: [TUE, WED], skipped_sessions: [`piano:${TUE}`] });
 
     await t.run((w) => applyPlanChange(w, done.reverse));
-    // All as it was, but the pick To schedule needed, which stays as a deleted record, as Remove from calendar's Undo
+    // All as it was, but the pick Unscheduled needed, which stays as a deleted record, as Remove from calendar's Undo
     // leaves it.
     expect((await t.snapshot()).filter((r) => r.id !== weekPickId(WEEK, 'passport'))).toEqual(before);
     expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'passport')))?.deleted_at).toBeTruthy();

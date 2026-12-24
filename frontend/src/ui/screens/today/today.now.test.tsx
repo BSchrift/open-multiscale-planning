@@ -443,7 +443,7 @@ describe('the Now card', () => {
       slideTo(slider, 90);
       await userEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
 
-      expect(await screen.findByText('Stopped after 1h. Added to To schedule.')).toBeVisible();
+      expect(await screen.findByText('Stopped after 1h. Added to Unscheduled.')).toBeVisible();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // The button that had focus is gone, so focus lands on Undo rather than the page.
       await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
@@ -468,7 +468,7 @@ describe('the Now card', () => {
       const prompt = await dialog('How much is left?');
       expect(within(prompt).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h 20m');
       await userEvent.click(within(prompt).getByRole('button', { name: 'Not done' }));
-      expect(await screen.findByText('Stopped after 40m. Added to To schedule.')).toBeVisible();
+      expect(await screen.findByText('Stopped after 40m. Added to Unscheduled.')).toBeVisible();
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ ended_at: NOW, paused_at: null, paused_min: 20 });
       expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not');
     });

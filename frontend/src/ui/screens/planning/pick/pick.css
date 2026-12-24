@@ -286,18 +286,6 @@
 :where([data-layout]) .planning .pickadd{align-self:flex-start}
 :where([data-layout]) .planning .pickwhen{display:flex;flex-direction:column;gap:var(--space-1)}
 :where([data-layout]) .planning .pickwhenhead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
-/* The day, from a one-row calendar of the week: each day's letter over its date in a circle, today ringed, the chosen day
-   filled. Seven to a row while they fit; at the larger text sizes four and three, each circle no wider than its column. */
-:where([data-layout]) .planning .pickcalbox{container-type:inline-size;font-size:var(--fs-label);line-height:var(--lh-label)}
-:where([data-layout]) .planning .pickcal{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
-:where([data-layout]) .planning .pickcal>button{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);min-width:0;min-height:var(--tap-compact);padding:var(--space-1) 0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink);font:inherit;cursor:pointer}
-:where([data-layout='phone']) .planning .pickcal>button{min-height:var(--tap)}
-:where([data-layout]) .planning .pickcalwd{color:var(--ink-3);font-size:var(--fs-caption);line-height:var(--lh-caption)}
-:where([data-layout]) .planning .pickcalnum{display:grid;place-items:center;width:min(2.25em,100%);aspect-ratio:1;border-radius:var(--radius-circle);font-variant-numeric:tabular-nums}
-:where([data-layout='desktop']) .planning .pickcal>[aria-checked='false']:hover .pickcalnum{background:var(--wash)}
-:where([data-layout]) .planning .pickcal>[aria-current='date'] .pickcalnum{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-text);font-weight:var(--fw-strong)}
-:where([data-layout]) .planning .pickcal>[aria-checked='true'] .pickcalnum{background:var(--accent);color:var(--on-accent);font-weight:var(--fw-strong)}
-@container (max-width:16em){:where([data-layout]) .planning .pickcal{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}}
 :where([data-layout]) .planning .picktimes{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
 /* Side by side while each has room for a time; at the larger text sizes the second wraps under the first. */
 :where([data-layout]) .planning .picktimes>.field{flex:1 1 7em;min-width:0;padding-inline:var(--space-2)}

@@ -38,6 +38,9 @@
 .dlrow.k-inbox::before {
   border-left-style: dashed;
 }
+.dlrow.k-practice::before {
+  border-left-style: double;
+}
 
 /* At the largest text a line is taller than the circle's target, which then sits in the middle of the first. */
 .dlrow .checktarget {
@@ -96,6 +99,14 @@
   gap: var(--space-1);
 }
 
+/* Why it's here, under its name. */
+.dlwhy {
+  flex: 1 0 100%;
+  text-wrap: balance;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
 /* Ticked, the row keeps Done's look for a moment, then fades and closes up into "N done". */
 .dlrow.leaving {
   overflow: hidden;
@@ -134,6 +145,350 @@
 .dlbig .dlmeta {
   flex-basis: 100%;
   margin-left: 0;
+}
+
+/* A control at the row's end, in a column of its own. */
+.dlend {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* On a row just ticked it's out of use, and keeps its room while the row fades. */
+.dlend[inert] {
+  visibility: hidden;
+}
+
+/* At the accessibility text sizes it goes under the meta, the kind's edge running down past it. */
+.dlbig .dlrow:has(> .dlend) {
+  position: relative;
+  flex-wrap: wrap;
+  padding-left: calc(var(--edge) + var(--space-1));
+}
+
+.dlbig .dlrow:has(> .dlend)::before {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+
+.dlbig .dlrow:has(> .dlend) .dlrt {
+  flex-basis: calc(100% - var(--tap) - var(--space-1));
+}
+
+.dlbig .dlend {
+  justify-content: flex-start;
+  margin-left: calc(var(--tap) + var(--space-1));
+}
+
+/* No day yet, at the end of a day's list (useNoDay): on desktop its button is a line across the list, under a hairline; on
+   phone it ends Add task's line (today.css). */
+.dlnoday {
+  margin: 0;
+  font: inherit;
+}
+
+[data-layout='desktop'] .dlnoday {
+  margin-top: var(--space-3);
+  padding-top: var(--space-1);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout='desktop'] .dlnoday .btn {
+  justify-content: flex-start;
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+[data-layout='desktop'] .dlnoday .ico {
+  margin-left: auto;
+}
+
+.dlnoday .dlcount {
+  margin-left: var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+.dlnoday .ico {
+  color: var(--ink-3);
+}
+
+/* Rows waiting for a day or a time (useWaitingRows) end with the day shown and the calendar for another, both quiet,
+   since every row has them, the calendar's icon under the meta of the day's rows above. That leaves the name less room,
+   so its meta goes under it in every row. */
+.dlwaiting .dlmeta {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.dlwaiting .dlend {
+  align-items: center;
+}
+
+[data-layout] .dlwaiting .dlgive {
+  gap: var(--space-1);
+  min-width: var(--tap);
+  padding-inline: var(--space-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  white-space: nowrap;
+}
+
+.dlwaiting .giveday > .btn-icon {
+  margin-inline-end: calc((var(--icon-md) - var(--tap)) / 2);
+  border-color: transparent;
+  background: transparent;
+}
+
+[data-layout='desktop'] .dlwaiting .giveday > .btn-icon {
+  margin-inline-end: calc((var(--icon-md) - var(--tap-compact)) / 2);
+}
+
+.dlshowmore {
+  margin-block: var(--space-2);
+}
+
+/* On phone, where its button is on Add task's line, a hairline parts it from the day's own tasks. */
+[data-layout='phone'] .dlnodaylist > .dlrow:first-child {
+  border-top-color: var(--hairline);
+}
+
+/* Focus coming to one as the row before goes brings it clear of the toast, or the sheet's own line at its foot, which at
+   the accessibility sizes is several lines tall. */
+[data-layout='phone'] .dlwaiting .dlend button {
+  scroll-margin-bottom: var(--space-4);
+}
+
+[data-layout='phone'] .dlbig .dlwaiting .dlend button {
+  scroll-margin-bottom: 65vh;
+}
+
+/* There the days go under the name, starting where it does, and their icons grow with the words. */
+[data-layout] .dlbig .dlwaiting .dlgive {
+  padding-inline-start: 0;
+}
+
+.dlbig .dlwaiting .dlend .ico {
+  width: 1em;
+  height: 1em;
+  font-size: var(--fs-label);
+}
+
+/* With a time offered too (Unscheduled.tsx, Plan today's For today), the name has the row's width but its estimate's, and
+   what gives it a time is on the line under it, beside why it's here, whose words wrap there within the buttons' height.
+   So every row with a name of one line is one height, and a press anywhere on it but those and the circle opens the
+   task. */
+.dltimes > .dlrow:not(.dlbig *) {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(4.5em, 1fr) auto auto;
+  column-gap: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+.dltimes > .dlrow:not(.dlbig *)::before,
+.dltimes > .dlrow:not(.dlbig *) > :is(.checktarget, .dlnocheck) {
+  grid-row: 1 / span 2;
+}
+
+.dltimes > .dlrow:not(.dlbig *) > .checktarget {
+  align-self: start;
+}
+
+.dlwarn {
+  flex: none;
+  color: var(--warn);
+}
+
+.dlnocheck {
+  flex: none;
+  width: var(--tap);
+}
+
+.dltimes > .dlrow:not(.dlbig *) > .dlrt {
+  display: contents;
+}
+
+.dltimes > .dlrow:not(.dlbig *) .dlname {
+  grid-column: 3 / 5;
+  padding-top: calc((var(--tap) - var(--lh-body)) / 2);
+}
+
+.dltimes > .dlrow:not(.dlbig *) .dlname::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 calc(var(--edge) + var(--tap) + 2 * var(--space-1));
+}
+
+.dltimes > .dlrow:not(.dlbig *) .dlmeta {
+  grid-column: 5;
+  align-self: start;
+  justify-self: end;
+  padding-top: calc((var(--tap) - var(--lh-meta)) / 2);
+}
+
+.dltimes > .dlrow:not(.dlbig *) .dlwhy {
+  grid-column: 3;
+}
+
+.dltimes > .dlrow:not(.dlbig *) > .dlend {
+  grid-column: 4 / -1;
+  grid-row: 2;
+}
+
+/* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */
+:is(.dltimes, .dlcols) .dlend {
+  gap: var(--space-1);
+}
+
+.dltimes .dlend {
+  position: relative;
+  flex-wrap: wrap;
+}
+
+.dlbig .dltimes .dlend {
+  flex: 1 1 calc(100% - var(--tap) - 2 * var(--space-1));
+  min-width: 0;
+}
+
+/* In columns, for a list as wide as the page (Unscheduled.tsx): as many as fit, the tasks and then the practices in one
+   grid. A row's name is over its line, and its time and calendar are at the end. */
+.dlcols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  column-gap: var(--space-6);
+}
+
+.dlcols > .dllist {
+  display: contents;
+}
+
+.dlcols .dlrow {
+  border-top: 0;
+}
+
+.dlcols .dlname {
+  flex-basis: 100%;
+}
+
+.dlcols .dlrow :is(.dlmeta, .dlwhy) {
+  flex: 0 1 auto;
+}
+
+/* The practices, after the tasks. */
+.dlsub {
+  margin-block: var(--space-3) 0;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+[data-layout='desktop'] .dlsub {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* Tight enough for its meta to keep to two lines beside a time and the day on a 375pt phone. */
+[data-layout] .dltimes .dlgive {
+  padding-inline-end: var(--space-1);
+}
+
+[data-layout] .dlwaiting .dltime {
+  padding-inline: var(--space-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  white-space: nowrap;
+}
+
+/* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */
+.giveday > .qpop {
+  left: auto;
+  right: 0;
+}
+
+/* Under it on phone, as many to a line as their words fit. */
+[data-layout='phone'] .daybtns > .btn {
+  flex: 1 1 auto;
+}
+
+/* A week as a one-row calendar (WeekCalendar): each day's letter over its date in a circle, today ringed, the chosen day
+   filled. Seven to a row while they fit; at the larger text sizes four and three, each circle no wider than its column. */
+.daycalbox {
+  container-type: inline-size;
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.daycal {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.daycal > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--tap-compact);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+[data-layout='phone'] .daycal > button {
+  min-height: var(--tap);
+}
+
+.daycalwd {
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.daycalnum {
+  display: grid;
+  place-items: center;
+  width: min(2.25em, 100%);
+  aspect-ratio: 1;
+  border-radius: var(--radius-circle);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout='desktop'] .daycal > [aria-checked='false']:not(:disabled):hover .daycalnum {
+  background: var(--wash);
+}
+
+.daycal > [aria-current='date'] .daycalnum {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+}
+
+.daycal > [aria-checked='true'] .daycalnum {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--fw-strong);
+}
+
+.daycal > :disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@container (max-width: 16em) {
+  .daycal {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* Week's band (DayChip): one line in the lane above a day, across a run's days. Plain like the rows, its circle and edge
@@ -338,6 +693,10 @@
 
 .dlrow.lifted {
   opacity: 0.4;
+}
+
+.dlrow.cardghost > .dlend {
+  display: none;
 }
 
 .dlrow.cardghost {

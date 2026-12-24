@@ -64,6 +64,8 @@ interface ToastOptions {
 
 interface ToastApi {
   show(message: string, options?: ToastOptions): void;
+  /** What a message's Undo runs, its step recorded in the undo history. `say` hears it if the undo is refused. */
+  undoOf(message: string, options: ToastOptions, say: (message: string) => void): ToastOptions['undo'];
   /**
    * The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. With
    * an anchor, a selector for the page's own check, it's placed so its check lands on that one, when the page has it.
@@ -107,6 +109,9 @@ export function useToast(): ToastApi {
 
 /** What a toast's message goes to. */
 export type Say = ToastApi['show'];
+
+/** Everything inside says its messages to `toast` rather than the app's own (SheetSays.tsx). */
+export const ToastHere = ToastContext.Provider;
 
 /** The app's toast, or one whose messages go to `say` instead, such as a phone flow's own, which the app's toast sits under. */
 export function useToastOr(say?: Say): ToastApi {
@@ -190,22 +195,26 @@ export function ToastProvider(props: { children: ReactNode }) {
   }, []);
 
   const api = useMemo<ToastApi>(() => {
+    const undoOf: ToastApi['undoOf'] = (message, { step, undo }, say) => {
+      if (!step || !history) return undo;
+      history.push({ ...step, words: step.words ?? message });
+      // Its change is the newest step, so this is the same as Cmd+Z while it shows.
+      return async () => {
+        const outcome = await history.undo({ showing: true });
+        if (outcome.kind !== 'done') say(undoMessage(outcome));
+      };
+    };
     const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
-      let name: string | undefined;
-      if (step && history) {
-        name = step.name;
-        history.push({ ...step, words: step.words ?? message });
-        // Its change is the newest step, so this is the same as Cmd+Z while it shows.
-        options.undo = async () => {
-          const outcome = await history.undo({ showing: true });
-          if (outcome.kind !== 'done') show(undoMessage(outcome));
-        };
+      const undo = undoOf(message, { ...options, ...(step ? { step } : {}) }, show);
+      if (undo) {
+        options.undo = undo;
+        if (fromKeys.current) options.stay = true;
       }
-      if (options.undo && fromKeys.current) options.stay = true;
-      setCurrent({ ...options, ...(name ? { name } : {}), message, key: ++counter.current });
+      setCurrent({ ...options, ...(step && history ? { name: step.name } : {}), message, key: ++counter.current });
     };
     return {
       show,
+      undoOf,
       check: (title, detail, done, anchor) => setCheck({ title, detail, done, anchor, leaving: false }),
       undo: () => {
         const undo = shown.current?.undo;

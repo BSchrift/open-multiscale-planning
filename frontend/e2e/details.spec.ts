@@ -203,7 +203,7 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   await expect(page.getByRole('button', { name: 'Choose where it goes' })).toBeVisible();
 });
 
-test("the Now card, or on phone a selected block's Details, a To schedule card and a block on Today open the popup", async ({ page }, info) => {
+test("the Now card, or on phone a selected block's Details, an unscheduled task and a block on Today open the popup", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
@@ -219,15 +219,11 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
 
-  // On phone, To schedule is behind the waiting row.
-  if (phone) await waitingSheet(page);
-  await page.getByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ }).click();
-  const actions = phone ? page.getByRole('dialog', { name: 'Check the totals' }) : page.getByRole('group', { name: 'Check the totals' });
-  await actions.getByRole('button', { name: 'Check the totals', exact: true }).click();
+  // On phone, in the sheet behind the strip's count.
+  await (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' })).getByRole('button', { name: /^Check the totals, Project, / }).click();
   await expect(popupOf(page, 'Check the totals')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popupOf(page, 'Check the totals')).toHaveCount(0);
-  await actions.getByRole('button', { name: 'Close' }).click();
 
   // A block on the timeline opens it itself, on the calendar and in the list. On phone a block still to come is a slider.
   if (phone) await closeWaiting(page);

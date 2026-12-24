@@ -164,7 +164,7 @@ final class InboxUITests: ShellTestCase {
 
         // It left the Inbox for One offs, and waits this week for a time to be chosen: the count at the foot of Today's
         // strip, which nothing else in the seed adds to, and which names the week first.
-        onTab("Today", app.webElement(startingWith: "This week: 1 to schedule"), in: app)
+        onTab("Today", app.webElement(startingWith: "This week: 1 unscheduled"), in: app)
         app.open("One offs")
         exists(app.labeled("Fix the gate done"))
     }

@@ -42,7 +42,7 @@ final class TaskPopupUITests: ShellTestCase {
     }
 
     func testATaskOpensWithTheKeyboardDownThenItsDescriptionTakesBoldFromTheBarWithTheKeyboardUp() {
-        let app = launchApp(seed: "Seed to schedule")
+        let app = launchApp(seed: "Seed unscheduled")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -107,7 +107,7 @@ final class TaskPopupUITests: ShellTestCase {
     /// With the keyboard up, the task popup's Save and Add task's Add stay clear above the keyboard and its bar, and a
     /// tap on each, with the keyboard still up, does what it says. Both once sat under the keyboard or its bar.
     func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
-        let app = launchApp(seed: "Seed to schedule")
+        let app = launchApp(seed: "Seed unscheduled")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -139,7 +139,7 @@ final class TaskPopupUITests: ShellTestCase {
     }
 
     func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurnsAndASlowDragOfItsSliderGoesInFives() throws {
-        let app = launchApp(seed: "Seed to schedule")
+        let app = launchApp(seed: "Seed unscheduled")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -183,7 +183,7 @@ final class TaskPopupUITests: ShellTestCase {
     }
 
     func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {
-        let app = launchApp(seed: "Seed to schedule", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let app = launchApp(seed: "Seed unscheduled", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")

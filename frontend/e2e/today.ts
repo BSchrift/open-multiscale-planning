@@ -11,14 +11,14 @@ export async function isPhone(page: Page): Promise<boolean> {
 }
 
 /**
- * Today has read the week: To schedule's line on desktop, and on phone, Today no longer busy. Without `phone`, the layout
+ * Today has read the week: Unscheduled's line on desktop, and on phone, Today no longer busy. Without `phone`, the layout
  * drawn says which. With no stretch planned yet, the row for the first stretch's planning task, which Today makes once
  * it has drawn, can still come in above the day after this, so a spec that measures the day waits for that row too.
  */
 export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
   if (phone ?? (await page.locator('[data-layout="phone"]').count()) > 0) await expect(page.locator('.tdphone')).toHaveAttribute('aria-busy', 'false');
-  else await expect(page.getByRole('region', { name: 'To schedule' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
+  else await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
@@ -125,22 +125,22 @@ export async function openStrip(page: Page): Promise<Locator> {
 }
 
 /**
- * The sheet behind the strip footer's count of what's waiting for a time: the week's cards, work that didn't get done
- * among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
+ * The sheet behind the strip footer's count of what's unscheduled: the week's tasks and practices, work that didn't get
+ * done among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
  */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ to schedule|missed blocks? to check in on/ }).click();
+  await page.getByRole('button', { name: /\d+ unscheduled|missed blocks? to check in on/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan today' });
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
   await expect(plan.or(sheet)).toBeVisible();
-  if (await plan.isVisible()) await plan.getByRole('button', { name: 'To schedule this week' }).click();
+  if (await plan.isVisible()) await plan.getByRole('button', { name: 'Unscheduled this week' }).click();
   await expect(sheet).toBeVisible();
   return sheet;
 }
 
-/** Closes the waiting sheet once it's back from a card's sheet, which it's drawn again after, so a key isn't lost. */
+/** Closes the waiting sheet once it's back from a session's sheet, which it's drawn again after, so a key isn't lost. */
 export async function closeWaiting(page: Page): Promise<void> {
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);

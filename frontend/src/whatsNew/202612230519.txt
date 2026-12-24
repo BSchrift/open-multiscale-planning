@@ -1,0 +1,1 @@
+Each day's list now ends with the week's tasks that have no day yet, to tick off or give that day.

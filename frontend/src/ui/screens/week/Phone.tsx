@@ -76,7 +76,7 @@ const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 const longDay = (date: LocalDate) => LONG_DAYS[weekday(date)];
 
 /** A day said from today, as the phone's Today heads it: "Today" and "Tue, Nov 24", or "Thursday" and "Nov 26". */
-export function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
+function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
   if (date === today) return { name: 'Today', date: `${formatWeekday(date)}, ${formatDate(date)}` };
   if (date === addDays(today, 1)) return { name: 'Tomorrow', date: formatDate(date) };
   if (date === addDays(today, -1)) return { name: 'Yesterday', date: formatDate(date) };
@@ -93,8 +93,8 @@ export interface WeekHost {
   head(w: HostWeek): ReactNode;
   /** Above the strip, on this week: the evening's Done line. */
   above: ReactNode;
-  /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand). */
-  band(date: LocalDate): ReactNode;
+  /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand), with its week's. */
+  band(date: LocalDate, week: WeekProps['model']): ReactNode;
   /** How many tasks are on a day's list with no time, under the day in the strip. */
   count?(date: LocalDate): number;
   /** Below the strip, on today only: a conflict, planning rows and today's notes. */
@@ -566,7 +566,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             slide: slid,
           }}
         />
-        {!showDrag && host.band(selDay)}
+        {!showDrag && host.band(selDay, model)}
         {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
         <PackedDay date={selDay} ctx={ctx} />
         {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}

@@ -539,13 +539,13 @@ test.describe('one device', () => {
       { type: 'week_plan', id: `week:${WEEK}`, fields: { skipped_sessions: ['pr2:2026-11-05'] } },
     ];
     await openSeeded(page, [...week, ...irregular]);
-    const lane = () => pane(page, 'Week').getByRole('region', { name: 'To schedule' });
-    const card = (title: string, line: string) => lane().getByRole('button', { name: `${title}, ${line}, Practice, to schedule` });
+    const lane = () => pane(page, 'Week').getByRole('region', { name: 'Unscheduled' });
+    const card = (title: string, line: string) => lane().getByRole('button', { name: `${title}, Practice, ${line}` });
     // The count waits above the week. Of the set days, Thursday is skipped, and Friday's own 9:30 is its set time, so
     // the update has placed it there and nothing of the run waits.
     const expectUpdate = async () => {
       await go(page, 'Week');
-      await expect(card('Climbing', '3 more this week, 30m each')).toBeVisible();
+      await expect(card('Climbing', '30 minutes each, 3 more this week')).toBeVisible();
       await expect(pane(page, 'Week').getByRole('button', { name: /, Practice(, 30 minutes)? on (Thursday|Friday)|^Morning run, (Thu|Fri), / })).toHaveCount(0);
       expect(await readRecord(page, 'time_block', 'session:pr2:2026-11-06')).toMatchObject({ start: at(6, '09:30'), end: at(6, '10:00') });
     };

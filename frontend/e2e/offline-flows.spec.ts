@@ -219,7 +219,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await expect(week.getByRole('region', { name: /^This week, / })).toBeVisible();
-    await expect(week.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
+    await expect(week.getByRole('button', { name: /\d+ unscheduled/ })).toHaveCount(0);
   } else await expect(week.getByText('Everything this week is on the calendar.')).toBeVisible();
   // Its suggested time was Tuesday's first free one.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
@@ -327,7 +327,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
     await expect(left).toHaveAttribute('aria-valuetext', text);
   }
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to To schedule.')).toBeVisible();
+  await expect(page.getByText('Added to Unscheduled.')).toBeVisible();
   expect(await readRecord(page, 'block_outcome', 'outcome:b1')).toMatchObject({ result: 'partly', remaining_min: 90 });
 
   // The one under way: Start, then Mark done now, and Undo puts it back. On phone, the answer handed the selection back

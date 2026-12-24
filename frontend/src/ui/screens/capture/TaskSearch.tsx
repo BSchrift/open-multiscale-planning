@@ -8,8 +8,9 @@
 // form's own place first; Esc closes it before the form. Picking a task opens its popup over the form, which stays, with
 // the page behind inert; when the popup closes, focus is back in Title, the text kept and the new task lit again.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, MutableRefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { openTasks } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import { useNav, useOverlay } from '../../app/nav';
@@ -26,6 +27,8 @@ import type { FoundTask, TaskFinder } from '.';
  * years of tasks, which can match hundreds, draws no more, so typing stays quick. Typing on narrows it.
  */
 const MAX_SHOWN = 20;
+/** How long after a letter its matches are looked for, if no other comes: a quick typist's keys are 80 ms apart or more. */
+const LOOK_MS = 50;
 /** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
 const SAY_MS = 500;
 const NEW = 'new';
@@ -43,34 +46,60 @@ export interface FoundChip {
 }
 
 /**
+ * What the finder last looked for, and with what tasks: what's typed is looked for once its letter is drawn and no key has
+ * come for LOOK_MS, and only while none waits, as five years of tasks take a slowed-down phone longer than the gap between
+ * two keys. Not while busy, so a save never waits for it. now looks at once.
+ */
+export function useLook(finder: TaskFinder | undefined, typed: string, busy: boolean): { find: TaskFinder['find'] | undefined; typed: string; now(): void } {
+  const find = finder?.find;
+  const [look, setLook] = useState({ find, typed });
+  const start = useRef(finder?.start);
+  start.current = finder?.start;
+  useEffect(() => {
+    if (!find || busy) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        start.current?.();
+        startTransition(() => setLook({ find, typed }));
+      }, LOOK_MS);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [find, typed, busy]);
+  return { ...look, now: () => flushSync(() => setLook({ find, typed })) };
+}
+
+/**
  * The open tasks and active practices you have, and picking one opens it in its popup. first is the heading listed
  * first, a form's own place; here goes to the task's popup, which lists that place first in Belongs to.
  */
 export function useOwnFinder(options: { first?: string; here?: string } = {}): TaskFinder {
   const { openOverlay } = useNav();
-  // Read once the field has drawn, a frame after it opens, so years of open tasks never hold up its opening.
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    let timer = 0;
-    const frame = requestAnimationFrame(() => (timer = window.setTimeout(() => setDrawn(true))));
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
-  }, []);
+  // Read at the first pause once the field has drawn, so years of open tasks hold up neither its opening nor a key.
+  const [started, setStarted] = useState(false);
+  const start = useCallback(() => setStarted(true), []);
   // In one read, so the page draws once for them all: what was typed in the meantime waited for each.
   const read = useQuery(
-    (sql) => (drawn ? Promise.all([openTasks(sql), listRecords(sql, 'project'), listRecords(sql, 'objective'), listRecords(sql, 'practice')]) : Promise.resolve(undefined)),
-    [drawn],
+    (sql) => (started ? Promise.all([openTasks(sql), listRecords(sql, 'project'), listRecords(sql, 'objective'), listRecords(sql, 'practice')]) : Promise.resolve(undefined)),
+    [started],
   ).data;
+  // Put together by the first look at it, which waits for a pause in the typing.
   const found = useMemo(() => {
-    const [tasks, projects, goals, practices] = read ?? [[], [], [], []];
-    return openFindable(tasks, projects, goals.filter((g) => g.state !== 'archived'), practices);
+    let made: ReturnType<typeof openFindable> | undefined;
+    return () => {
+      const [tasks, projects, goals, practices] = read ?? [[], [], [], []];
+      return (made ??= openFindable(tasks, projects, goals.filter((g) => g.state !== 'archived'), practices));
+    };
   }, [read]);
+  const find = useCallback((typed: string) => search(found(), typed, options.first), [found, options.first]);
   return {
-    find: (typed) => search(found, typed, options.first),
+    start,
+    find,
     pick: async (key) => {
-      const x = found.other.find((f) => f.key === key);
+      const x = found().other.find((f) => f.key === key);
       if (x) openOverlay(x.kind === 'practice' ? 'practice' : 'task', x.kind === 'practice' ? { practice: key } : options.here ? { task: key, here: options.here } : { task: key });
       return !!x;
     },
@@ -87,6 +116,8 @@ export function useTaskSearch(o: {
   typed: string;
   active: boolean;
   show(total: number): boolean;
+  /** What's typed is being saved, so what matches it is no longer looked for. */
+  busy?: boolean;
   /** The new task's row, before what's typed: "New Inbox task". */
   newWords: string;
   onNew(): void;
@@ -100,15 +131,13 @@ export function useTaskSearch(o: {
   // The lit row, by its place in the list: the new task's, at the top, until the arrows move it. In a grid, on its chip.
   const [lit, setLit] = useState(0);
   const [onCell, setOnCell] = useState(false);
-  const matches = finder && o.active ? finder.find(typed) : [];
+  // The list is what the last look found, its new task named as then, until the next is done: a key draws none of it.
+  const look = useLook(finder, typed, !!o.busy);
+  const sought = look.typed;
+  const find = finder && o.active ? look.find : undefined;
+  const matches = useMemo(() => find?.(sought) ?? [], [find, sought]);
   const total = matches.reduce((n, g) => n + g.tasks.length, 0);
   const shown = !!finder && o.active && o.show(total);
-  let room = MAX_SHOWN;
-  const drawn = matches.flatMap((g) => {
-    const tasks = g.tasks.slice(0, room);
-    room -= tasks.length;
-    return tasks.length ? [{ ...g, tasks }] : [];
-  });
   const taskChoice = (t: FoundTask): Choice => {
     const chip = o.chip?.(t.key);
     return {
@@ -119,7 +148,7 @@ export function useTaskSearch(o: {
         <>
           <span className={`pkkind k-${LOOK[t.kind]}`} aria-hidden="true" />
           <span className="pkmain">
-            <span className="pktitle">{mark(t.title, typed)}</span>
+            <span className="pktitle">{mark(t.title, sought)}</span>
             <span className="pkmeta">{t.meta}</span>
           </span>
           {t.tag && !t.off && <span className={`pktag${t.quiet ? ' mute' : ''}`}>{t.tag}</span>}
@@ -139,13 +168,22 @@ export function useTaskSearch(o: {
       }),
     };
   };
-  const newText = typed ? `${o.newWords}: ${typed}` : o.newWords;
-  const groups: ChoiceGroup[] = shown
-    ? [
-        { key: NEW, choices: [{ key: NEW, said: newText, className: 'pknew', body: <span>{newText}</span> }] },
-        ...drawn.map((g) => ({ key: g.label, label: g.label, choices: g.tasks.map(taskChoice) })),
-      ]
-    : [];
+  const newText = sought ? `${o.newWords}: ${sought}` : o.newWords;
+  const groups = useMemo((): ChoiceGroup[] => {
+    if (!shown) return [];
+    let room = MAX_SHOWN;
+    const drawn = matches.flatMap((g) => {
+      const tasks = g.tasks.slice(0, room);
+      room -= tasks.length;
+      return tasks.length ? [{ ...g, tasks }] : [];
+    });
+    return [
+      { key: NEW, choices: [{ key: NEW, said: newText, className: 'pknew', body: <span>{newText}</span> }] },
+      ...drawn.map((g) => ({ key: g.label, label: g.label, choices: g.tasks.map(taskChoice) })),
+    ];
+    // taskChoice changes only with what's sought, which changes the matches, and with the chips.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, matches, newText, o.chip]);
   const choices = groups.flatMap((g) => g.choices);
   const at = Math.max(0, Math.min(lit, choices.length - 1));
   const grid = isGrid(groups);
@@ -161,6 +199,11 @@ export function useTaskSearch(o: {
   };
   /** The arrows and Enter while the list shows; whether it took the key. */
   const onKeys = (event: KeyboardEvent<HTMLInputElement>): boolean => {
+    // An arrow right after a letter goes into what matches it, so it's looked for first.
+    if ((sought !== typed || look.find !== finder?.find) && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      look.now();
+      return latest.current.onKeys(event);
+    }
     if (!shown || event.altKey || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing) return false;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -182,6 +225,8 @@ export function useTaskSearch(o: {
     }
     return false;
   };
+  const latest = useRef({ onKeys, choose });
+  latest.current = { onKeys, choose };
   // What a screen reader hears of the list, once typing pauses: how many match, and how many of them are drawn.
   const matched = shown && typed ? (total > MAX_SHOWN ? `${count(total)}, first ${MAX_SHOWN} shown` : count(total)) : '';
   const said = o.said ? o.said(matched) : matched;
@@ -202,10 +247,10 @@ export function useTaskSearch(o: {
     ...(grid ? { 'aria-haspopup': 'grid' as const } : {}),
     ...(shown ? { 'aria-controls': listId, 'aria-activedescendant': cell ? cellId(listId, at) : optionId(listId, at) } : {}),
   };
-  const list = finder && (
-    <>
-      {shown && (
-        <SearchList id={listId} label="A new task or one you have" groups={groups} lit={at} cell={cell} onChoose={(c) => choose(c.key)}>
+  const rows = useMemo(
+    () =>
+      shown && (
+        <SearchList id={listId} label="A new task or one you have" groups={groups} lit={at} cell={cell} onChoose={(c) => latest.current.choose(c.key)}>
           {/* The count is the live region's to say, so this isn't a row a screen reader steps onto. */}
           {total > MAX_SHOWN && (
             <div className="pkempty" aria-hidden="true">
@@ -213,7 +258,12 @@ export function useTaskSearch(o: {
             </div>
           )}
         </SearchList>
-      )}
+      ),
+    [shown, listId, groups, at, cell, total],
+  );
+  const list = finder && (
+    <>
+      {rows}
       {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
       <span className="sr" aria-live="polite">
         {heard}

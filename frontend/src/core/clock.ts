@@ -14,9 +14,19 @@ export interface Clock {
   zone(): string;
 }
 
+// The zone as last asked, for as long as the code that asked runs. Each asking builds a formatter, and working out a day
+// asks for every task. Asked again after that, since a Mac or a phone can change zones while the app is open.
+let zoneNow: string | undefined;
+
 export const systemClock: Clock = {
   now: () => Date.now(),
-  zone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  zone() {
+    if (zoneNow === undefined) {
+      zoneNow = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      queueMicrotask(() => (zoneNow = undefined));
+    }
+    return zoneNow;
+  },
 };
 
 /** A clock stuck at one instant, for tests. Call set to move it. */

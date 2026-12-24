@@ -174,10 +174,22 @@ export function openFindable(tasks: readonly Task[], projects: readonly Project[
 /** Earlier days first, and no day ('~') after every day: by code point, where localeCompare puts '~' first. */
 const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-// Each task's words, folded once: every key typed searches all of them again.
+// Each text folded, kept from one opening of Capture to the next, whose tasks are read again and nearly all as they were.
+const MAX_FOLDED = 20_000;
+const folded = new Map<string, string>();
+function fold(text: string | null | undefined): string {
+  if (!text) return '';
+  const held = folded.get(text);
+  if (held !== undefined) return held;
+  if (folded.size >= MAX_FOLDED) folded.clear();
+  const made = words(text);
+  folded.set(text, made);
+  return made;
+}
+// Each task's texts, found once: every key typed searches all of them again.
 const wordsOf = new WeakMap<Listed, string[]>();
 function searched(x: Listed): string[] {
-  const held = wordsOf.get(x) ?? [x.title, x.place, x.text, x.tags?.join(' ')].map(words);
+  const held = wordsOf.get(x) ?? [x.title, x.place, x.text, x.tags?.join(' ')].map(fold);
   wordsOf.set(x, held);
   return held;
 }

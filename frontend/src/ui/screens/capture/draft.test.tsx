@@ -84,29 +84,29 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
   it('puts the free time on the first group shown, so it stays when To schedule has nothing that matches', async () => {
     await open();
     await userEvent.type(field(), 'climb');
-    expect(groups()).toEqual(['Practices · 1h 15m free here']);
+    await waitFor(() => expect(groups()).toEqual(['Practices · 1h 15m free here']));
   });
 
   it('puts practices after every other match, so a task named as a practice comes first', async () => {
     await open();
     await userEvent.type(field(), 'stretch');
-    expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']);
+    await waitFor(() => expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']));
     expect(names()).toEqual(['New Inbox task: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits"]);
   });
 
   it('typing finds other open tasks too, under where they live, by name or project, and leaves out finished ones', async () => {
     await open();
     await userEvent.type(field(), 'renew');
-    expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Inbox']);
+    await waitFor(() => expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Inbox']));
     expect(names()).toEqual(['New Inbox task: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox, No estimate, so 30m, Fits']);
     await userEvent.clear(field());
     await userEvent.type(field(), 'report');
-    expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Report']);
+    await waitFor(() => expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Report']));
     expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, Project · 1h, all placed, Moves from 7pm']);
     // Not by the Inbox's name: "box" would otherwise list every Inbox item.
     await userEvent.clear(field());
     await userEvent.type(field(), 'box');
-    expect(groups()).toEqual([]);
+    await waitFor(() => expect(groups()).toEqual([]));
   });
 
   it('picking a task to schedule places a block of its length at the draft’s start, with Undo', async () => {

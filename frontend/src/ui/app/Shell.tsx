@@ -390,11 +390,9 @@ function PhoneNav() {
 function Frame() {
   const { layout, platform } = useApp();
   const nav = useNav();
-  useReminders();
   useShareImport();
   useKeyboardInset();
   useUpdatedToast();
-  useSetTimes();
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
 
@@ -455,6 +453,7 @@ function Frame() {
       </main>
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
+      <OutOfSight />
       {(platform.widgets || platform.onAppLink) && (
         <Suspense fallback={null}>
           <WidgetSync />
@@ -467,6 +466,16 @@ function Frame() {
       )}
     </>
   );
+}
+
+/**
+ * What reads and runs with nothing to show. Its own component, so what it reads, as the reminders do after every change,
+ * never draws the screens again.
+ */
+function OutOfSight() {
+  useReminders();
+  useSetTimes();
+  return null;
 }
 
 /** Its own component, so only it renders when an overlay opens or closes. */

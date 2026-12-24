@@ -44,6 +44,7 @@ const START_ACTIONS: ReminderAction[] = [
 ];
 const CHECK_IN_ACTIONS: ReminderAction[] = [
   { id: A.started, title: 'Yes, started' },
+  { id: A.taskFinished, title: 'Mark done' },
   { id: A.snooze, title: `Ask again in ${SNOOZE_MIN} minutes` },
   { id: A.nextBlock, title: 'Do next block instead' },
   { id: A.skip, title: 'Skip, choose a new time later' },

@@ -84,18 +84,18 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
 
   // Mark done stays in the popup, as a block's does, with Undo or Unmark done putting the task back.
   await row.click();
-  await actions.getByRole('button', { name: 'Mark done' }).click();
+  await actions.getByRole('button', { name: 'Mark done', exact: true }).click();
   await expect(toast(page).getByText('Return the drill done')).toBeVisible();
   await expect(actions.getByRole('button')).toHaveText(['Unmark done']);
   await shoot(page, toast(page), shot('marked-done'));
   await toast(page).getByRole('button', { name: 'Undo' }).click();
-  await expect(actions.getByRole('button', { name: 'Mark done' })).toBeVisible();
-  await actions.getByRole('button', { name: 'Mark done' }).click();
+  await expect(actions.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
+  await actions.getByRole('button', { name: 'Mark done', exact: true }).click();
   const unmark = actions.getByRole('button', { name: 'Unmark done' });
   if (phone) await expectTapTarget(unmark);
   await unmark.click();
   await expect(toast(page).getByText('Unmarked Return the drill')).toBeVisible();
-  await expect(actions.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(actions.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
 
   // Start now puts it on the clock from now; counting, it needs no other start.
   await actions.getByRole('button', { name: 'Start now' }).click();
@@ -164,7 +164,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   await expect(popup.getByRole('button', { name: 'Add day' })).toBeVisible();
   await expect(popup.getByLabel('Repeats')).toHaveCount(0);
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-block-${info.project.name}-${theme}.png`));
-  const done = section.getByRole('button', { name: 'Mark done' });
+  const done = section.getByRole('button', { name: 'Mark done', exact: true });
   if (phone) await expectTapTarget(done);
   await done.click();
   await expect(toast(page).getByText('Marked Draft the summary done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();

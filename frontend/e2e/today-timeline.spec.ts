@@ -688,7 +688,8 @@ test("desktop: Capture beside a draft is narrow, so Send to and Milestone take a
   const choice = await box(capture.getByRole('combobox', { name: 'Milestone' }));
   const off = await box(capture.getByRole('button', { name: 'Remove from milestone' }));
   expect(choice.y).toBeGreaterThan(to.y + to.height);
-  expect(off.y).toBe(choice.y);
+  // On one line by their middles: a select's own height goes by the system's fonts.
+  expect(Math.abs(off.y + off.height / 2 - choice.y - choice.height / 2)).toBeLessThanOrEqual(1);
   expect(off.x).toBeGreaterThan(choice.x + choice.width);
 });
 

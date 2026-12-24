@@ -10,7 +10,7 @@
 //   toast.next(); // 'Move': what Cmd+Z would undo, for the Mac's Edit › Undo
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { fadeAway } from '../app/motion';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
@@ -103,6 +103,35 @@ export function onTaps(tap: (target: Element) => void): () => void {
   };
 }
 
+/**
+ * Whether the last action came from the keyboard: a key, or a click with no press, as Enter, a screen reader or a switch
+ * makes one. A toast's Undo then stays until the next action, since 5 seconds is too short to reach it (WCAG 2.2.1).
+ */
+export function useFromKeys(): RefObject<boolean> {
+  const fromKeys = useRef(false);
+  useEffect(() => {
+    let pressed = false;
+    const key = () => void (fromKeys.current = true);
+    const down = () => {
+      pressed = true;
+      fromKeys.current = false;
+    };
+    const click = () => {
+      if (!pressed) fromKeys.current = true;
+      pressed = false;
+    };
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('click', click, true);
+    return () => {
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('click', click, true);
+    };
+  }, []);
+  return fromKeys;
+}
+
 export function useToast(): ToastApi {
   const toast = useContext(ToastContext);
   if (!toast) throw new Error('useToast needs a ToastProvider');
@@ -172,29 +201,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const shown = useRef<Current | null>(null);
   shown.current = check ? null : current;
   const watchers = useRef(new Set<() => void>());
-  // Whether the last action came from the keyboard: a key, or a click with no press, as Enter, a screen reader or a switch
-  // makes one. A toast's Undo then stays until the next action, since 5 seconds is too short to reach it (WCAG 2.2.1).
-  const fromKeys = useRef(false);
-  useEffect(() => {
-    let pressed = false;
-    const key = () => void (fromKeys.current = true);
-    const down = () => {
-      pressed = true;
-      fromKeys.current = false;
-    };
-    const click = () => {
-      if (!pressed) fromKeys.current = true;
-      pressed = false;
-    };
-    document.addEventListener('keydown', key, true);
-    document.addEventListener('pointerdown', down, true);
-    document.addEventListener('click', click, true);
-    return () => {
-      document.removeEventListener('keydown', key, true);
-      document.removeEventListener('pointerdown', down, true);
-      document.removeEventListener('click', click, true);
-    };
-  }, []);
+  const fromKeys = useFromKeys();
 
   const api = useMemo<ToastApi>(() => {
     const undoOf: ToastApi['undoOf'] = (message, { step, undo }, say) => {
@@ -392,23 +399,30 @@ export function ToastProvider(props: { children: ReactNode }) {
   // A bar comes and goes, moves and grows while the toast shows, as a page reads its rows, slides in or scrolls. So the
   // toast follows it, read afresh for each frame drawn while the page has a bar. One scrolled off the foot of the screen, as
   // at the largest text sizes, where a flow scrolls whole, leaves the toast at the foot; and one with no room above it for
-  // all of the toast gives way to the next bar down.
+  // all of the toast gives way to the next bar down. What a bar marks inside itself, such as the four choices in Schedule's
+  // dock, is never covered, wherever it's scrolled: where the toast fits nowhere, it shrinks above the first of them.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
     let frame = 0;
     const follow = () => {
       const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      const kept: DOMRect[] = [];
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
         if (!r.height) return [];
-        const middle = r.top + r.height / 2;
-        if (middle >= window.innerHeight) return [Math.min(r.top, window.innerHeight)];
-        const hit = document.elementFromPoint?.(r.left + r.width / 2, middle);
-        return hit && (dock.contains(hit) || el.contains(hit)) ? [r.top] : [];
+        const inside = !!dock.parentElement?.closest('[data-dock]');
+        // One kept clear counts while any of it is in view.
+        const middle = Math.max(r.top + r.height / 2, inside ? 0 : -Infinity);
+        const hit = middle < window.innerHeight && document.elementFromPoint?.(r.left + r.width / 2, middle);
+        if (middle < window.innerHeight && !(hit && (dock.contains(hit) || el.contains(hit)))) return [];
+        if (inside) kept.push(r);
+        return [Math.min(r.top, window.innerHeight)];
       });
-      const roomy = tops.filter((top) => top >= el.scrollHeight + 2 * GAP_PX);
-      const height = `${window.innerHeight - (roomy.length ? Math.min(...roomy) : Math.max(...tops))}px`;
+      const tall = el.scrollHeight + GAP_PX;
+      const roomy = tops.filter((top) => top >= tall + GAP_PX && !kept.some((r) => r.top < top - GAP_PX && r.bottom > top - tall));
+      const top = roomy.length ? Math.min(...roomy) : kept.length ? Math.min(...kept.map((r) => r.top)) : Math.max(...tops);
+      const height = `${window.innerHeight - top}px`;
       if (tops.length && height !== el.style.getPropertyValue('--dock')) el.style.setProperty('--dock', height);
       el.toggleAttribute('data-docked', tops.length > 0);
       frame = docks.length ? requestAnimationFrame(follow) : 0;

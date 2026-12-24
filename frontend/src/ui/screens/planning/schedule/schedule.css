@@ -1,11 +1,43 @@
 /* The Schedule step, on top of the shared week and planning classes. */
 [data-layout] .schnote { color: var(--warn); }
 [data-layout] .schlinkbtn { text-align: left; }
-[data-layout] .schlink { color: var(--accent-text); }
+[data-layout] .schlink { flex: none; color: var(--accent-text); }
+/* Its two lines, once something is unscheduled too, take the height of one. */
+[data-layout='phone'] .schsum { padding-block: 0; }
+[data-layout='phone'] .schlines { white-space: pre-line; }
+[data-layout='phone'] .flowpane.big .schsum { flex-wrap: wrap; }
+/* At the largest text Undo goes under what the step says, as in the app's toast, rather than off the screen's edge. */
+[data-layout='phone'] :is(.pktoast, .pktoastgone) { flex-wrap: wrap; }
+[data-layout='phone'] :is(.pktoast, .pktoastgone) > span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+[data-layout='phone'] :is(.pktoast, .pktoastgone) > button { margin-left: auto; }
 [data-layout] .schday { margin-top: var(--space-1); }
 [data-layout='phone'] .schlen { flex-wrap: nowrap; }
 /* A placed task's three choices sit two to a row, so none is squeezed onto three lines. */
 [data-layout='phone'] .schacts > .btn.grow { flex: 1 1 40%; }
+/* What to do with the one being placed. On phone the four share the line two would take, so the dock covers no more of the
+   day: each label on up to two lines, as large as its share of the width allows, with Place here on two lines as well
+   once larger text or a narrow screen needs it, and never under 12px. At the accessibility sizes the step scrolls and
+   each has a line to itself. On desktop Place here is the only button drawn as one, with the rest as text beside and
+   under it. */
+[data-layout='phone'] .flowdock { container-type: inline-size; }
+[data-layout='phone'] .schchoices { --fs-caption: 12px; flex-wrap: nowrap; align-items: stretch; }
+[data-layout='phone'] .schchoices > .btn { flex: 97 1 0; min-width: var(--tap); padding: 0; font-size: clamp(var(--fs-caption), 3.6vw, var(--fs-meta)); line-height: 1.2; text-wrap: balance; }
+[data-layout='phone'] .schchoices > .btn:not(.pri) { font-weight: var(--fw-regular); }
+[data-layout='phone'] .schchoices > .btn.pri { flex-grow: 88; }
+[data-layout='phone'] .schchoices > .btn:nth-child(3) { flex-grow: 101; }
+[data-layout='phone'] .schchoices > .btn:nth-child(4) { flex-grow: 52; }
+/* The last one left has three, with room for the main one to be the widest. */
+[data-layout='phone'] .schchoices > .btn.pri:nth-last-child(3) { flex-grow: 110; }
+@container (max-width: 19em) {
+  [data-layout='phone'] .schchoices > .btn { font-size: clamp(var(--fs-caption), 4.2vw, var(--fs-meta)); }
+  [data-layout='phone'] .schchoices > .btn.pri { flex-grow: 52; }
+}
+[data-layout='phone'] .flowpane.big .schchoices { flex-direction: column; }
+[data-layout='phone'] .flowpane.big .schchoices br { display: none; }
+[data-layout='phone'] .flowpane.big .schchoices > .btn { flex: none; padding: var(--space-2) var(--space-4); font-size: var(--fs-label); line-height: var(--lh-label); overflow-wrap: anywhere; }
+[data-layout='desktop'] .schchoices > .btn.sm.plain:not(.pills) { padding-inline: var(--space-2); }
+[data-layout='desktop'] .schchoices > .btn.plain:not(.pri + .plain) { margin-left: calc(-1 * var(--space-2) - var(--border-hairline)); }
+[data-layout='desktop'] .schchoices > .btn.plain + .btn.plain + .btn.plain { margin: 0 calc(-1 * var(--space-2)) 0 0; }
 [data-layout='phone'] .schlen > label, [data-layout='phone'] .schlen > span { flex: none; }
 [data-layout='phone'] .schlen > input { flex: 1; min-width: 0; min-height: 44px; }
 [data-layout='phone'] .schmark { flex: none; width: 20px; text-align: center; }

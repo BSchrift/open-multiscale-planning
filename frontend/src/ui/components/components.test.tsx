@@ -538,6 +538,54 @@ describe('Toast', () => {
     }
   });
 
+  it('never covers what a bar marks inside itself: it shrinks above the first of them where it fits nowhere, and goes on to the next bar once they have gone by', async () => {
+    // A dock taller than the screen, as at the largest text, two of its buttons marked, and the flow's own bar under it.
+    let scrolled = 0;
+    const at: Record<string, { y: number; height: number }> = { Leave: { y: 600, height: 150 }, Later: { y: 760, height: 90 }, Continue: { y: 860, height: 90 } };
+    const box = (el: Element) => (el.className === 'tall' ? { y: 0, height: 850 } : at[el.textContent ?? '']);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const b = box(this);
+      return b ? DOMRect.fromRect({ x: 0, y: b.y - scrolled, width: 390, height: b.height }) : new DOMRect();
+    });
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (_x: number, y: number) => {
+        const name = Object.keys(at).find((n) => y + scrolled >= at[n]!.y && y + scrolled < at[n]!.y + at[n]!.height);
+        return name ? screen.getByText(name) : document.querySelector('.tall');
+      },
+    });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <div className="tall" data-dock>
+            <button data-dock>Leave</button>
+            <button data-dock>Later</button>
+          </div>
+          <div data-dock>Continue</div>
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const above = () => window.innerHeight - parseInt(toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock'));
+      // Room above the first of them.
+      await waitFor(() => expect(above()).toBe(600));
+      // Room above neither, and what's below is over them.
+      scrolled = 450;
+      await waitFor(() => expect(above()).toBe(150));
+      // The first is half off the top, and there's still no room under the second.
+      scrolled = 700;
+      await waitFor(() => expect(above()).toBe(-100));
+      // Both gone by.
+      scrolled = 700 + 160;
+      at.Continue = { y: 860 + 600, height: 90 };
+      await waitFor(() => expect(above()).toBe(600));
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('moves above a taller bar that comes in while it shows, as on the next step of a flow, and back down as that goes', async () => {
     function Step() {
       const [dock, setDock] = useState(false);

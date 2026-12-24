@@ -57,6 +57,23 @@ function atLine(sessions: readonly PlacedBlock[]): string {
   return times.map((t) => `${days.format(sessions.filter((b) => b.start === t).map((b) => formatWeekday(b.date)))} at ${formatTimeOfDay(t)}`).join(', ');
 }
 
+/** What was chosen for a row without placing it, by task or practice. Kept in memory while planning is open. */
+export interface Choices {
+  /** Placed later: these come up after the rest, in this order. */
+  later: readonly string[];
+  /** Left unscheduled: these stay in the week with no time, and the step doesn't ask about them. */
+  unscheduled: readonly string[];
+}
+
+/** The rows in the order they come up. */
+export const queued = (rows: readonly SchedRow[], { later }: Choices) => [
+  ...rows.filter((r) => !later.includes(r.id)),
+  ...later.flatMap((id) => rows.filter((r) => r.id === id)),
+];
+
+/** Whether a row still waits for a time. */
+export const waits = (r: SchedRow, { unscheduled }: Choices) => r.toPlace > 0 && !unscheduled.includes(r.id);
+
 export interface PracticeRow {
   id: string;
   title: string;

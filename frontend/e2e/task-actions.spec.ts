@@ -82,13 +82,19 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await expect(toast(page).getByText('Saved Return the drill.')).toBeVisible();
   await expect(pane(page, 'One offs').getByText(/^Nov 4 to Nov 6/)).toBeVisible();
 
-  // Mark done stays in the popup, as a block's does, with Undo putting the task back.
+  // Mark done stays in the popup, as a block's does, with Undo or Unmark done putting the task back.
   await row.click();
   await actions.getByRole('button', { name: 'Mark done' }).click();
   await expect(toast(page).getByText('Return the drill done')).toBeVisible();
-  await expect(actions).toHaveCount(0);
+  await expect(actions.getByRole('button')).toHaveText(['Unmark done']);
   await shoot(page, toast(page), shot('marked-done'));
   await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(actions.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await actions.getByRole('button', { name: 'Mark done' }).click();
+  const unmark = actions.getByRole('button', { name: 'Unmark done' });
+  if (phone) await expectTapTarget(unmark);
+  await unmark.click();
+  await expect(toast(page).getByText('Unmarked Return the drill')).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Mark done' })).toBeVisible();
 
   // Start now puts it on the clock from now; counting, it needs no other start.
@@ -163,8 +169,12 @@ test("from a block on Today: the block's section takes the actions' place, and M
   await done.click();
   await expect(toast(page).getByText('Marked Draft the summary done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();
   await expect(block).toHaveCount(0);
-  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  // Unmarked from the popup, its time comes back as Undo gives it back.
+  await popup.getByRole('button', { name: 'Unmark done' }).click();
+  await expect(toast(page).getByText('Unmarked Draft the summary')).toBeVisible();
   await expect(block).toBeVisible();
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(block).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

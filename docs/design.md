@@ -150,9 +150,9 @@ controls' names says its words in full.
       it. Back reverses this: the page leaving slides off to the right over the page shown again, which comes back from
       30% left, brightening.
     - Between tabs, the new page comes in from the side its tab is on: from the right for a tab further right in the tab
-      bar or further down the sidebar, and from the left for one the other way. It pushes the page left out the other
-      side, edge to edge, so the pages read as sitting side by side in the tabs' order. Neither dims, so a tab change
-      never looks like going into a page.
+      bar, Search's circle at its end the furthest, or further down the sidebar, and from the left for one the other
+      way. It pushes the page left out the other side, edge to edge, so the pages read as sitting side by side in the
+      tabs' order. Neither dims, so a tab change never looks like going into a page.
     - The new page is the live page from its first frame, so it takes a tap straight away. Focus, the scroll and what a
       screen reader hears change with the screen, never after the motion.
     - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's

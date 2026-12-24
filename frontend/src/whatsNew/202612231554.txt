@@ -1,0 +1,1 @@
+Search, the circle beside the tab bar, finds any task, note or done task by a word in it.

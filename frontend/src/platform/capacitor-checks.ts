@@ -451,6 +451,12 @@ button('Seed left from last week', () =>
 );
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
+// A note whose body has a word its title hasn't, for Search to find (ShellUITests.swift).
+button('Seed search', () =>
+  seed(platform.db, [], [], [], {
+    more: async (w, s) => void (await w.create('memo', { title: 'Gate code', body: 'The allotment gate takes 4471', saved_on: s.on })),
+  }),
+);
 // The feature tests' own starts, one or more per area (the UITests file named in each comment).
 // Four items waiting in the Inbox, in added order, for Process, the Inbox's rows and select mode (InboxUITests.swift).
 button('Seed inbox items', () =>

@@ -380,9 +380,15 @@ function PhoneNav() {
           );
         })}
       </nav>
-      <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
-        <Icon name="plus" />
+      {/* Search, at the end of the tab bar as iOS puts it, opens a page of its own, where + has no place. */}
+      <button className="tabsearch" type="button" aria-label="Search" aria-current={nav.tab === 'search' ? 'page' : undefined} onClick={() => nav.selectTab('search')}>
+        <Icon name="search" />
       </button>
+      {nav.tab !== 'search' && (
+        <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
+          <Icon name="plus" />
+        </button>
+      )}
     </>
   );
 }
@@ -395,6 +401,7 @@ function Frame() {
   useUpdatedToast();
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(

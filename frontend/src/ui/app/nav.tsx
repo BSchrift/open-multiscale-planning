@@ -92,7 +92,8 @@ const stackOf = (state: NavState, tab: TabId): Route[] => state.stacks[tab] ?? [
  * Which way a change moves the screen, from what it did: forward into a page, from this tab or another, as from Search;
  * back out of one; and, to another tab, across the tabs in their order (`tabs`), from the right to one further right or
  * further down the sidebar, from the left to one the other way. A press of a tab's button (`byTab`) always goes across,
- * even onto a page opened there from the tab left. Nothing for a flow, which covers the screen in its own way, or when
+ * even onto a page opened there from the tab left. Search, whose circle is past the phone's last tab, counts as one
+ * further right than any. Nothing for a flow, which covers the screen in its own way, or when
  * the tab's pages stay as they were.
  */
 export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[], byTab = false): ScreenMotion | null {
@@ -101,7 +102,8 @@ export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[
   if (was.tab === now.tab) return to.length === from.length ? null : to.length > from.length ? 'forward' : 'back';
   if (!byTab && to[to.length - 1]!.returnTab === was.tab) return 'forward';
   if (!byTab && from[from.length - 1]!.returnTab === now.tab) return 'back';
-  return tabs.indexOf(now.tab) > tabs.indexOf(was.tab) ? 'next' : 'previous';
+  const place = (tab: TabId) => (tab === 'search' ? tabs.length : tabs.indexOf(tab));
+  return place(now.tab) > place(was.tab) ? 'next' : 'previous';
 }
 
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {

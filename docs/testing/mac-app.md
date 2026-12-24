@@ -10,7 +10,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Global capture shortcut and its window | covered (desktop: "the shortcut opens a one-field window that saves to the Inbox…", "a save that fails keeps the text and says so", "clicking away from the capture window hides it, and keeps what was typed…") |
 | Changing the capture shortcut in Settings | covered (desktop: "a new capture shortcut from Settings replaces the old one…") |
 | Tray: closing keeps the app running; its menu's Open, Capture and Quit | covered (desktop: "closing the window keeps the app running in the tray…", "a new capture shortcut from Settings…") |
-| The menu bar: the app menu, Edit with its roles for fields, View's zoom and full screen, and Window; no reload or developer tools | covered (desktop: "the menu bar is the app menu, Edit, View and Window, with no reload or developer tools") |
+| The menu bar: the app menu, Edit with its roles for fields and Find…, View's zoom and full screen, and Window; no reload or developer tools | covered (desktop: "the menu bar is the app menu, Edit, View and Window, with no reload or developer tools") |
 | Edit › Undo names the change it would undo ("Undo Mark Done"), is greyed out with none, and is plain Undo in a text field or the capture window | covered (desktop: "Edit › Undo names the change it would undo, is greyed out with none, and is plain Undo in a text field"; undoKeys unit: "names the change the Mac app's Edit › Undo would undo…") |
 | Window state (size and position kept) | n/a: not kept, every launch opens at 1360 by 900 |
 | The window's smallest size, 900 by 600, where every main screen still fits without scrolling sideways | covered (desktop: "the window keeps to 900 by 600 at its smallest…") |

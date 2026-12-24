@@ -648,6 +648,46 @@ test('into a page the new one pushes in from the right over the page left, which
   expect((await screens()).filter((s) => !s.drawn)).toEqual([]);
 });
 
+test("phone: Search, whose circle is past More at the tab bar's end, slides in from the right and back out to it, its field going with it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'Search on desktop is a dialog');
+  await openGoals(page);
+  // Long enough for a page to slide whatever the machine, as above.
+  await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+  const screens = () => page.evaluate(() => window.motion.screens);
+  const circle = page.getByRole('button', { name: 'Search', exact: true });
+  const field = page.getByRole('combobox', { name: 'Search' });
+  const dock = page.locator('.pane[aria-label="Search"] .srdock');
+
+  // From More, the last tab, too.
+  for (const from of ['Goals', 'More'] as const) {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click();
+    await expect(pane(page, from)).toBeVisible();
+    await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
+    await circle.click();
+    const coming = await holdPages(page);
+    await expect(field).toBeFocused();
+    const [at, on] = [await placed(page, '.pane[aria-label="Search"]'), (await dock.boundingBox())!];
+    await coming.go();
+    expect(await stillRunning(page)).toBe(0);
+    expect((await screens()).at(-1)).toMatchObject({ page: 'Search', way: 'next', coming: { way: 'next', dim: false }, leaving: [{ way: 'next', inert: true }], sideways: false });
+    const rest = (await dock.boundingBox())!;
+    expect(Math.abs(on.y - rest.y)).toBeLessThan(1);
+    expect(Math.abs(on.x - rest.x - at.shift)).toBeLessThan(1);
+    // It slides, and nothing on it fades as well.
+    expect(await page.locator('.pane[aria-label="Search"] .srpage').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click();
+    const going = await holdPages(page);
+    const [left, off] = [await placed(page, '.pane[data-leave]'), (await dock.boundingBox())!];
+    expect(left.x).toBeGreaterThan(0);
+    expect(Math.abs(off.y - rest.y)).toBeLessThan(1);
+    expect(Math.abs(off.x - rest.x - left.shift)).toBeLessThan(1);
+    await going.go();
+    expect(await stillRunning(page)).toBe(0);
+    expect((await screens()).at(-1)).toMatchObject({ page: from, way: 'previous', leaving: [{ way: 'previous', inert: true }], sideways: false });
+  }
+});
+
 test('nothing scrolls sideways while pages slide, at the largest text too', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's text sizes");
   await openGoals(page);

@@ -43,8 +43,8 @@ function offset(page: HTMLElement): string {
   return `${r.width ? Math.round(((r.left - from) / r.width) * 1000) / 10 : 0}%`;
 }
 
-/** What a page floats on the window, such as Inbox's Process button, which keeps its place on the page as it moves. */
-const FLOATS = '.tray';
+/** What a page floats on the window, Inbox's Process button and Search's field, which keep their place on the page as it moves. */
+const FLOATS = '.tray, .srdock';
 
 /**
  * Starts a page where the change says, or where it had got to, and keeps what it floats on the window in its place by

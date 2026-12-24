@@ -354,8 +354,9 @@ switch() {
     *) echo "There's no surface $surface: web, desktop or iphone." >&2; return 1 ;;
   esac
   # Built before the upload, which would otherwise send an empty history if node failed.
-  history="$(node -e 'const [history, surface, info, at] = process.argv.slice(1); const h = JSON.parse(history); const { version, build } = JSON.parse(info); (h[surface] ??= []).push({ version, build, at }); console.log(JSON.stringify(h, null, 1));' \
-    "$history" "$surface" "$info" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" || return 1
+  # From stdin, since it only grows, and Linux gives one argument at most 128KB.
+  history="$(node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const [surface, info, at] = process.argv.slice(1); const h = JSON.parse(s); const { version, build } = JSON.parse(info); (h[surface] ??= []).push({ version, build, at }); console.log(JSON.stringify(h, null, 1)); });' \
+    "$surface" "$info" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" <<<"$history")" || return 1
   aws s3 cp - "s3://$bucket/state/history.json" --content-type application/json <<<"$history" >&2
 }
 

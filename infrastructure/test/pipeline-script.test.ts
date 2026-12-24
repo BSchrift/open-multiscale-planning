@@ -731,6 +731,18 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     }
   });
 
+  it('adds to a history longer than a command can be given', () => {
+    // Linux gives one argument 128KB, which staging's history outgrew in December 2026, and macOS gives all of them 1MB.
+    const s = configured();
+    live(s);
+    const old = Array.from({ length: 20_000 }, (_, i) => ({ version: `0.1.0-${i}`, build: i, at: '2026-11-01T00:00:00Z' }));
+    s.put('s3://bucket/state/history.json', JSON.stringify({ web: old }));
+    const r = s.release('staging', artifacts(s));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(history(s).web!.length, old.length + 1);
+    assert.equal(history(s).web!.at(-1)!.version, VERSION);
+  });
+
   it('adds each switch to the history after the ones before', () => {
     const s = configured();
     live(s);

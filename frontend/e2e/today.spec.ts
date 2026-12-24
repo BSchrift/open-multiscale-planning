@@ -85,7 +85,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
     const key = now.getByRole('button', { name: 'What the ring means' });
     await key.click();
     const words = page.getByRole('dialog', { name: 'What the ring means' });
-    await expect(words).toContainText('Tap the ring or press Alt+P to pause the countdown');
+    await expect(words).toContainText(/Tap the ring or press (Alt\+|⌥)P to pause the countdown/);
     await shot('ring-key');
     await page.keyboard.press('Escape');
     await expect(words).toHaveCount(0);

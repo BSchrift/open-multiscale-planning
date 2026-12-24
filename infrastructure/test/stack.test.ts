@@ -1162,8 +1162,9 @@ describe('observability', () => {
       assert.ok(body.includes(title), title);
     }
     for (const event of ['app.sync.count', 'app.energy.sample', 'app.energy.daily', 'app.energy.exception']) assert.ok(body.includes(event), event);
-    // Each active minute sends one app.sync.count, so an hour is 60 of them.
-    assert.match(body, /sum\(`sync\.count`\) \* 60 \/ count\(\*\)/);
+    // Each app.sync.count says how many minutes it covers, 5 or, from older apps, 1, so an hour is 60 of those.
+    assert.match(body, /sum\(`sync\.count`\) \* 60 \/ sum\(`sync\.minutes`\)/);
+    assert.match(body, /sum\(`sync\.bytes`\) \* 60 \/ sum\(`sync\.minutes`\)/);
     // The Mac's background: the window closed and on battery, read from the line as the API writes it.
     assert.match(body, /energy\.window_visible\\\\\\":false/);
     assert.match(body, /device\.battery\.charging\\\\\\":false/);

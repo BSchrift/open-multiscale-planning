@@ -27,7 +27,7 @@ export function TagPill(props: {
     <span className={cls}>
       {/* The remove button names a removable pill in full, so its name isn't read twice. */}
       <span className="tagname" aria-hidden={onRemove ? true : undefined}>
-        #{tag}
+        {`#${tag}`}
       </span>
       {onRemove && (
         <button type="button" className="tagx" tabIndex={-1} aria-label={`Remove tag ${tag}`} onClick={onRemove}>
@@ -52,9 +52,9 @@ export function TagPills(props: { tags: readonly string[]; colourOf(tag: string)
         {tags.slice(0, max).map((tag) => (
           <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} size={size} />
         ))}
-        {more > 0 && <span className="tagmore">+{more}</span>}
+        {more > 0 && <span className="tagmore">{`+${more}`}</span>}
       </span>
-      <span className="sr">tags: {tags.join(', ')}</span>
+      <span className="sr">{`tags: ${tags.join(', ')}`}</span>
     </span>
   );
 }

@@ -93,7 +93,7 @@ function Account(props: { layout: Layout }) {
             <Pill tone={state.tone}>{state.pill}</Pill>
           </div>
           {state.line && <span className="small">{state.line}</span>}
-          {status.lastSyncAt && <span className="small quiet">Last synced {when(status.lastSyncAt, clock)}</span>}
+          {status.lastSyncAt && <span className="small quiet">{`Last synced ${when(status.lastSyncAt, clock)}`}</span>}
         </div>
         {sync && (
           <div className="row">
@@ -234,7 +234,7 @@ function Calendar(props: { layout: Layout }) {
         {calendar?.connected ? (
           <div>
             <div>Connected. Blocks go to your Time blocks calendar.</div>
-            {calendar.synced_at && <div className="small quiet">Last pushed {when(calendar.synced_at, clock)}</div>}
+            {calendar.synced_at && <div className="small quiet">{`Last pushed ${when(calendar.synced_at, clock)}`}</div>}
           </div>
         ) : (
           <span>Not connected.</span>
@@ -470,7 +470,7 @@ function Reminders(props: { layout: Layout }) {
       <div className={row}>{toggle('block_start', 'Notify at block start')}</div>
       <div className={row}>
         {toggle('check_in', "Ask if I've started, unless I already tapped Start")}
-        {r.check_in && <p className="small quiet">A paused block also gets one reminder after {PAUSE_REMINDER_MIN} minutes.</p>}
+        {r.check_in && <p className="small quiet">{`A paused block also gets one reminder after ${PAUSE_REMINDER_MIN} minutes.`}</p>}
         {r.check_in && (
           <div className="stack8 delay">
             <div className="between">
@@ -587,7 +587,7 @@ function Diagnostics(props: { layout: Layout }) {
   return (
     <Section title="Diagnostics">
       <div className={phone ? 'stack8' : 'setrow'}>
-        <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
+        <span className={phone ? 'small' : undefined}>{`This device's errors and syncs from the last ${MAX_LOG_AGE_DAYS} days.`}</span>
         <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
           Export diagnostic log
         </Button>
@@ -784,7 +784,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
     <Section title="Updates">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
         <div className="stack8">
-          <span>Version {updates.version}</span>
+          <span>{`Version ${updates.version}`}</span>
           {line && <span className="small quiet">{line}</span>}
           {status.state === 'app-downloading' && (
             <div className="updbar" role="progressbar" aria-label="Downloading an update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>

@@ -10,7 +10,7 @@
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
+import { openSeeded, pane, startPlanningOnToday, textSize, waitForPages } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -100,7 +100,7 @@ async function watchMoved(page: Page, selector: string) {
         motions.forEach((m, i) => (m.currentTime = was[i]!));
         window.moved.push({ ms: ms.map((d) => Math.round(d * 100) / 100), travels: Math.max(...from.map((edge, i) => Math.abs(edge - to[i]!))) });
       }
-    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-enter'] });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-enter', 'data-leave'] });
   }, selector);
 }
 
@@ -466,6 +466,7 @@ test("Pick's sections ease: a milestone's Hide and Show, what the toggle hides a
 test('done tasks Show done brings fade in, in that list only, and Hide done takes them away at once', async ({ page }, info) => {
   await openGoals(page);
   await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
   await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
   if (info.project.name === 'phone') await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
@@ -485,13 +486,6 @@ test('done tasks Show done brings fade in, in that list only, and Hide done take
   expect(await stillRunning(page)).toBe(0);
   expect(await page.evaluate(() => window.motion.arrived.length)).toBe(1);
 });
-
-/**
- * A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last tests
- * here check the wait, and motion.test.ts the deadline). A slow machine can take longer than that going back to a page,
- * so with this the wait is long enough for every page to slide, for a test of how it does.
- */
-const waitForPages = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
 
 /** Enough to sort that Inbox scrolls. */
 const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task', id: `in${i}`, fields: { kind: 'inbox', title: `Sort thing ${i + 1}` } }));
@@ -601,6 +595,7 @@ test('into a page the new one pushes in from the right over the page left, which
   const before = (await screens()).length;
   if (phone) {
     await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+    await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
     await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Search/ }).click();
@@ -646,6 +641,43 @@ test('into a page the new one pushes in from the right over the page left, which
   expect((await screens()).filter((s) => !s.drawn)).toEqual([]);
 });
 
+test("phone: Search, whose circle is past More at the tab bar's end, slides in from the right and back out to it, its field going with it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'Search on desktop is a dialog');
+  await openGoals(page);
+  await waitForPages(page);
+  const screens = () => page.evaluate(() => window.motion.screens);
+  const circle = page.getByRole('button', { name: 'Search', exact: true });
+  const field = page.getByRole('combobox', { name: 'Search' });
+  const dock = page.locator('.pane[aria-label="Search"] .srdock');
+
+  // From More, the last tab, too.
+  for (const from of ['Goals', 'More'] as const) {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click();
+    await expect(pane(page, from)).toBeVisible();
+    await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
+    const coming = await holdPages(page, () => circle.click());
+    await expect(field).toBeFocused();
+    const [at, on] = [await placed(page, '.pane[aria-label="Search"]'), (await dock.boundingBox())!];
+    await coming.go();
+    expect(await stillRunning(page)).toBe(0);
+    expect((await screens()).at(-1)).toMatchObject({ page: 'Search', way: 'next', coming: { way: 'next', dim: false }, leaving: [{ way: 'next', inert: true }], sideways: false });
+    const rest = (await dock.boundingBox())!;
+    expect(Math.abs(on.y - rest.y)).toBeLessThan(1);
+    expect(Math.abs(on.x - rest.x - at.shift)).toBeLessThan(1);
+    // It slides, and nothing on it fades as well.
+    expect(await page.locator('.pane[aria-label="Search"] .srpage').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+
+    const going = await holdPages(page, () => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click());
+    const [left, off] = [await placed(page, '.pane[data-leave]'), (await dock.boundingBox())!];
+    expect(left.x).toBeGreaterThan(0);
+    expect(Math.abs(off.y - rest.y)).toBeLessThan(1);
+    expect(Math.abs(off.x - rest.x - left.shift)).toBeLessThan(1);
+    await going.go();
+    expect(await stillRunning(page)).toBe(0);
+    expect((await screens()).at(-1)).toMatchObject({ page: from, way: 'previous', leaving: [{ way: 'previous', inert: true }], sideways: false });
+  }
+});
+
 test('nothing scrolls sideways while pages slide, at the largest text too', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's text sizes");
   await openGoals(page);
@@ -657,6 +689,7 @@ test('nothing scrolls sideways while pages slide, at the largest text too', asyn
   await nav.getByRole('button', { name: 'Goals' }).click();
   await expect(pane(page, 'Goals')).toBeVisible();
   await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
   await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
   await page.getByRole('button', { name: 'Back to Goals' }).click();
   await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
@@ -732,7 +765,7 @@ test('the page left waits as long as the tokens say for a page still to draw, an
   expect(slide!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
 });
 
-test("Mark done in Process moves the item it's for, for as long as the tokens say", async ({ page }) => {
+test('Mark done in Process swipes its card off for as long as the tokens say', async ({ page }) => {
   await openGoals(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await page.getByRole('button', { name: 'Process 2 items' }).click();
@@ -744,9 +777,9 @@ test("Mark done in Process moves the item it's for, for as long as the tokens sa
   const [medium, fast] = [await token(page, '--dur-medium'), await token(page, '--dur-fast')];
   const gone = await moved(page);
   expect(gone).toHaveLength(1);
-  // The item's change alone, or with the time its picture holds and fades (docs/design.md).
-  for (const ms of gone[0]!.ms) expect([medium, medium + 2 * fast]).toContain(ms);
-  expect(gone[0]!.travels).toBeGreaterThan(8);
+  // How it goes is process-swipe.spec.ts's (docs/design.md, Process's cards).
+  expect(gone[0]!.ms).toEqual([medium + 2 * fast]);
+  expect(gone[0]!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
   await expect(page.locator('.pxghost')).toHaveCount(0);
 });
 

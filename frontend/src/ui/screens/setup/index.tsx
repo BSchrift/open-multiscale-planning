@@ -86,9 +86,7 @@ export default function Screen(props: ScreenProps) {
   }
   return (
     <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : ''}`}>
-      <p className="small quiet">
-        Step {index + 1} of {steps.length}
-      </p>
+      <p className="small quiet">{`Step ${index + 1} of ${steps.length}`}</p>
       {step === 'welcome' && (
         <>
           <h1 ref={heading} tabIndex={-1}>

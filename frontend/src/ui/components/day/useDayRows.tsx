@@ -6,7 +6,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { DayListRow } from '../../../core/dayList';
+import { tagsOf, tagsShown } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
+import type { CalendarTags } from '../blocks/BlockTags';
+import { TagPills } from '../ds/TagPill';
 import { useFocusLanding } from '../useFocusLanding';
 import { DayRow } from './DayRow';
 import type { RowActions } from './DayRow';
@@ -15,7 +18,15 @@ import { useDayTick } from './useDayTick';
 /** Past a ticked row's fade, two of --dur-slow, for when its animation never ends, as when the list folds meanwhile. */
 const LEAVE_MS = 1000;
 
-export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>, actions?: RowActions) {
+/** tags: the tag filter, where the list shows each row's tags as pills, less the ones it chose. */
+export function useDayRows(
+  rows: readonly DayListRow[],
+  today: LocalDate,
+  list: RefObject<HTMLElement | null>,
+  head: RefObject<HTMLElement | null>,
+  actions?: RowActions,
+  tags?: CalendarTags,
+) {
   const ticks = useDayTick();
   const land = useFocusLanding();
   // Rows just ticked, by where they were.
@@ -67,6 +78,10 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
       })
       .then((ok) => ok || left(row.task.id));
   };
+  const pills = (row: DayListRow) => {
+    const shown = tags ? tagsShown(tagsOf(row.task.tags), tags.filter) : [];
+    return shown.length > 0 && <TagPills tags={shown} colourOf={tags!.colourOf} size="meta" />;
+  };
   return {
     /** The open rows, with any just ticked still in place. */
     listed,
@@ -76,6 +91,17 @@ export function useDayRows(rows: readonly DayListRow[], today: LocalDate, list: 
     done: rows.filter((r) => r.done && !leaving.has(r.task.id)),
     /** Focuses a row's circle, by its task's title. */
     focus: (title: string) => land(() => circle(title)),
-    draw: (row: DayListRow) => <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} onToggle={toggle} onLeft={() => left(row.task.id)} actions={row.done ? undefined : actions} />,
+    draw: (row: DayListRow) => (
+      <DayRow
+        key={row.task.id}
+        row={row}
+        today={today}
+        leaving={leaving.has(row.task.id)}
+        pills={pills(row)}
+        onToggle={toggle}
+        onLeft={() => left(row.task.id)}
+        actions={row.done ? undefined : actions}
+      />
+    ),
   };
 }

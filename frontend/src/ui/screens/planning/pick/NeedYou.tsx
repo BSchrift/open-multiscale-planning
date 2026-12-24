@@ -66,7 +66,7 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
           <span className="needw">
             {n > 0 ? (
               <>
-                <strong>{n} need you</strong> · {words.short}
+                <strong>{`${n} need you`}</strong>{` · ${words.short}`}
               </>
             ) : (
               words.short
@@ -78,7 +78,7 @@ export function NeedYou(props: PickProps & { phone: boolean }) {
         <div className="needyou small">
           {n > 0 ? (
             <>
-              <strong>{n} need you:</strong> {words.line} {show}
+              <strong>{`${n} need you:`}</strong>{` ${words.line} `}{show}
             </>
           ) : (
             words.line
@@ -103,7 +103,7 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
   return (
     <Sheet label={`Need you (${words.n})`} onClose={props.onClose}>
       <div className="between">
-        <h2>Need you ({words.n})</h2>
+        <h2>{`Need you (${words.n})`}</h2>
         <Button type="button" onClick={props.onClose}>
           Close
         </Button>
@@ -113,7 +113,7 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
         items.length ? (
           <section key={head} className="needgrp" aria-labelledby={`${id}-${i}`}>
             <h3 id={`${id}-${i}`} className="needh">
-              {head} ({items.length})
+              {`${head} (${items.length})`}
             </h3>
             <ul className="picklist">
               {items.map((item) => (
@@ -122,9 +122,7 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
                     <button className="tt" type="button" onClick={() => props.onGo(item, false)}>
                       {item.title}
                     </button>
-                    <span className="tm">
-                      {item.where} · {item.why}
-                    </span>
+                    <span className="tm">{`${item.where} · ${item.why}`}</span>
                   </span>
                   {kind === 'add' && item.row?.adds ? (
                     <button className="tp" type="button" aria-label={`Add ${formatMinutes(item.row.adds)} to this week: ${item.title}, ${item.where}`} onClick={() => props.add(item.row!)}>

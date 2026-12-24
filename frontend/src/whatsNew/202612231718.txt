@@ -1,0 +1,1 @@
+VoiceOver now reads lines like a block's day and time whole, not in pieces.

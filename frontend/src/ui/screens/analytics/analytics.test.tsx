@@ -52,15 +52,20 @@ describe('analytics on desktop, week view', () => {
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
     expect(screen.getByText('This week, so far')).toBeVisible();
     expect(screen.getByText('2h delivered of 4h planned, with the week still in progress.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('2h delivered of 4h planned, with the week still in progress.').childNodes).toHaveLength(1);
     expect(screen.getByTitle('Learn to bake bread: 1h delivered of 3h planned')).toHaveTextContent('1h of 3h');
     expect(screen.getByTitle('One offs: 1h delivered of 1h planned')).toHaveClass('mnt');
     expect(screen.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
     expect(screen.getByRole('img', { name: 'One offs: 1 done, 0 partly, 0 not done' })).toBeVisible();
     expect(screen.getByText('50%')).toBeVisible();
     expect(screen.getByText('50%').nextSibling).toHaveTextContent('of 2 blocks');
+    expect(screen.getByText('50%').childNodes).toHaveLength(1);
+    expect(screen.getByText('50%').nextSibling!.childNodes).toHaveLength(1);
     expect(screen.getByText('100%').nextSibling).toHaveTextContent('of 1 block');
     expect(screen.getByText('100%').nextSibling).not.toHaveTextContent('blocks');
     expect(screen.getByText("1 block went unanswered and isn't included. Moving a block before it starts doesn't count.")).toBeVisible();
+    expect(screen.getByText("1 block went unanswered and isn't included. Moving a block before it starts doesn't count.").childNodes).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
     expect(screen.queryByText('Patterns')).toBeNull();
   });
@@ -89,6 +94,7 @@ describe('analytics on desktop, week view', () => {
     expect(all.querySelectorAll('.tb.on')).toHaveLength(1);
     expect(all).toHaveTextContent('+1h 30m vs prior week');
     expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker.')).toBeVisible();
+    expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker.').childNodes).toHaveLength(1);
     expect(screen.getByRole('img', { name: /^One offs: Sep 14/ })).toHaveClass('mnt');
   });
 

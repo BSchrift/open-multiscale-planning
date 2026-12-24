@@ -123,6 +123,13 @@ export async function settled(page: Page): Promise<void> {
 }
 
 /**
+ * A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last tests
+ * in motion.spec.ts check the wait, and motion.test.ts the deadline). A slow machine can take longer than that, so with
+ * this the wait is long enough for every page to slide, for a test of how it does.
+ */
+export const waitForPages = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+
+/**
  * Waits until a change of screen has stopped moving: the page shown has slid in and the page left has gone. Pages slide
  * as the screen changes (app/motion.ts), so a page measured, or pressed at a point measured, before then is part way.
  */

@@ -77,6 +77,7 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 | `--accent-hover` | the accent with 18% ink | A hovered primary. |
 | `--danger-tint`, `--warn-tint`, `--ok-tint` | the tone at 14% | Status pills. |
 | `--placing-tint` | placing at 16% | The block being placed. |
+| `--veil` | the ground at 70% | A calendar block outside the tag filter, over its fill and edge. |
 
 **Contrast** is computed from the tokens in both themes by `tokens.test.ts`: text at 4.5:1 on what it sits on, and
 icons that carry meaning, focus rings, control boundaries, kind edges, bars and meters at 3:1. A new pairing goes into
@@ -149,9 +150,9 @@ controls' names says its words in full.
       it. Back reverses this: the page leaving slides off to the right over the page shown again, which comes back from
       30% left, brightening.
     - Between tabs, the new page comes in from the side its tab is on: from the right for a tab further right in the tab
-      bar or further down the sidebar, and from the left for one the other way. It pushes the page left out the other
-      side, edge to edge, so the pages read as sitting side by side in the tabs' order. Neither dims, so a tab change
-      never looks like going into a page.
+      bar, Search's circle at its end the furthest, or further down the sidebar, and from the left for one the other
+      way. It pushes the page left out the other side, edge to edge, so the pages read as sitting side by side in the
+      tabs' order. Neither dims, so a tab change never looks like going into a page.
     - The new page is the live page from its first frame, so it takes a tap straight away. Focus, the scroll and what a
       screen reader hears change with the screen, never after the motion.
     - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
@@ -163,6 +164,23 @@ controls' names says its words in full.
       gone back to turns around, and a page still leaving keeps leaving with the next change.
   - With `prefers-reduced-motion` a section opens and closes at once, rows show at once, and the screen changes at
     once.
+- **Process's cards:** one swipe from item to item, whatever was chosen, in `styles/motion.css` (`process/swipe.ts`).
+  - The card swipes off to the right, whole, until all of it is out of the window: the whole dialog on desktop, and on
+    phone the item's card, with the progress above it and the bar below it staying put. The next card is already in its
+    place under it, as in a deck, and takes input from the first frame, so quick choices never wait. Each card opens at
+    its top, its title in sight. The last card goes over the Inbox clear check. Undo brings a card back the way it went,
+    over the one that was showing; a key or a press puts it in its place at once.
+  - It takes `--dur-medium` and twice `--dur-fast`, 440ms. Coming back it settles on `--ease`. Going off it keeps one
+    speed: `--ease` covers four fifths of the way in the first quarter of the time, which is right for what comes to
+    rest in sight, but a card that leaves would be gone before anyone saw it go. It's the only thing that does. Its
+    time starts once the next card is drawn, so a slow phone still shows all of it.
+  - `--shadow-3` and a 1px `--line` lift it off the card under it, which is the same colour.
+  - Under its title the card says where its item went: the place's name in its kind's look (a project's solid edge, One
+    offs' dotted one, a backlog with the goal icon, a note with the note icon), the kind it became, or its state:
+    Skipped, with the Inbox's dashed edge and icon, Deleted, or Done, with the badge and the title struck through.
+  - A card whose item stays on it, as when a goal is made and the item kept to file next, doesn't move.
+  - With `prefers-reduced-motion` nothing travels: the item stays put for as long, with where it went on it, the rest of
+    the card already the next one's, then goes at once, or sooner on a key or a press. Undo changes the card at once.
 
 ## Focus
 
@@ -195,6 +213,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Information only | No fill, a dashed line-coloured outline. |
 | Free time, in the phone's list | Information only's dashed outline, with a plus at the end: a tap adds a task in that time. |
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
+| Outside the tag filter | Its state's look (tint, edge shape, answer badge, strike, an event's stripes) under `--veil`, laid over the fill, with the same mix over the edge; the title and its pills' names in ink-3 above it, the pills' fills under it. The block under way is never veiled. A Planning or Inbox block outside the filter is veiled too, so a veiled block never looks like one that matches. |
 | Selected, on the phone's Today | Its state's look, raised out of its lane as a card: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
@@ -285,7 +304,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   target on desktop and 44pt on phone, out of the Tab order. `selected` gives it the focus ring, as the Tags field does
   for a pill chosen with Backspace. It's not a button, and its colour comes from a class, never an inline style. With
   forced colours or more contrast it gains a hairline in its text colour. **`TagPills`** draws a row's or a block's
-  tags: two pills, then "+3", with screen readers hearing one string, "tags: errands, calls".
+  tags: two pills, then "+3", with screen readers hearing one string, "tags: errands, calls". On a Today or Week block
+  they're Caption, on a line under the title, drawn only once the block is tall enough for that line at its text size
+  (`BlockTags`); the block's name says every tag, ", tags: finance, work", and ", matches filter" with the filter on.
 - **`TagFills`**: the fill behind tag words in a text field, such as Capture's line and the searches. The field keeps
   its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
   tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
@@ -433,10 +454,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
-  It also keeps motion to one way: a section's height opening (`grid-template-rows`), rows arriving in a list and the
-  pages sliding in and out are set only in `styles/motion.css`, where a slide's distance multiplies by `--motion-distance`
-  and each thing that moves is named again in the `prefers-reduced-motion` block, so nothing there moves with reduced
-  motion.
+  It also keeps motion to one way: a section's height opening (`grid-template-rows`), rows arriving in a list, the
+  pages sliding in and out and Process's cards are set only in `styles/motion.css`, where a slide's distance multiplies
+  by `--motion-distance` and each thing that moves is named again in the `prefers-reduced-motion` block, so nothing
+  there moves with reduced motion.
 - `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
   Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
   the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words

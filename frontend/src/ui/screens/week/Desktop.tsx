@@ -35,7 +35,11 @@ import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
 import { landOn, rowItem } from './data';
 import type { LaneItem, Placeable } from './data';
-import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
+import { LaneActions, LaneCard, laneCount, laneShown, laneWords } from './lane';
+import { calendarCounts } from '../../components/blocks/BlockTags';
+import { useCalendarTags } from '../../components/blocks/useCalendarTags';
+import { nothingTagged, TagFilter } from '../../components/ds/TagFilter';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
 import { WeekArrows } from '../../components/WeekArrows';
@@ -102,6 +106,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
   // Landing on placed blocks asks first: keep both, replace them, or leave it.
   const { landing, takeOff, asking } = useLanding(model.blocks, data.week);
+  const tagUi = useCalendarTags(data.settings);
+  const cal = tagUi.cal;
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
   const right = useRef<HTMLDivElement>(null);
@@ -252,6 +258,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   };
   const dragItem = (item: LaneItem) => ({ preview: (slot: Slot | null) => setDropAt(slot && { item, slot }), drop: (slot: Slot) => placeItem(item, slot), haptic: platform.haptic });
 
+  const taskTags = new Map(data.records.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+  const tagsOfBlock = (b: { task_id: string | null }) => taskTags.get(b.task_id ?? '') ?? [];
   // One thing is placed or moved at a time, and the rest of the week holds still meanwhile.
   const placing = !!plan || !!drafted || !!movingBlock;
   const shiftOpen = shifting && isThis && !placing && !props.planning;
@@ -261,10 +269,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const preview = shiftOpen ? shown?.preview : undefined;
   const leaving = new Set(preview ? [...preview.moves, ...preview.stuck].map((x) => x.block.id).concat(preview.sessions.map((s) => s.id)) : []);
   const gridBlocks: GridBlock[] = [
-    ...model.blocks.flatMap((b) => (b.id === movingBlock?.id || leaving.has(b.id) ? [] : [placing ? { ...b, fixed: true } : { ...b, popup: true }])),
+    ...model.blocks.flatMap((b) => (b.id === movingBlock?.id || leaving.has(b.id) ? [] : [{ ...b, ...(placing ? { fixed: true } : { popup: true }), tags: tagsOfBlock(b) }])),
     ...(preview?.moves ?? []).flatMap((m) => {
       const b = model.blocks.find((x) => x.id === m.block.id);
-      return b ? [{ ...b, ...m.to, moving: true, fixed: true }] : [];
+      return b ? [{ ...b, ...m.to, moving: true, fixed: true, tags: tagsOfBlock(b) }] : [];
     }),
   ];
   // From today on: a day kept free that has gone by shows what happened, as any other.
@@ -312,7 +320,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             : {}),
         }
       : {};
-  const anyDay = model.cards.filter((x) => !x.dates);
+  // To schedule shows only the cards with the filter's tags, and counts what shows.
+  const cards = laneShown(model.cards, cal);
+  const anyDay = cards.filter((x) => !x.dates);
+  const events = model.ctx.busy.filter((e) => !model.blocks.some((b) => b.id === e.id)).length + model.info.length;
+  const counts = calendarCounts(model.blocks.map(tagsOfBlock), events, model.cards.map((x) => tagsOf(x.task?.tags)), tagUi.filter);
+  const slotted = tagUi.known.length > 0 || !!tagUi.filter;
   const on = today(clock);
   // Ticked, a chip goes, and focus goes to the next circle on its day's band, else the band's first.
   const tick = (row: DayListRow, box: HTMLInputElement) => {
@@ -342,11 +355,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       };
     });
   });
-  // Each task given a day once, across a run's days, after planning's and practices' cards.
+  // Each task given a day once, across a run's days, after planning's and practices' cards, with the filter's tags.
   const seen = new Set<string>();
   const chips = Object.values(model.days)
     .flat()
-    .filter((r) => !seen.has(r.task.id) && !!seen.add(r.task.id));
+    .filter((r) => !seen.has(r.task.id) && !!seen.add(r.task.id))
+    .filter((r) => matchesFilter(tagsOf(r.task.tags), tagUi.filter));
 
   return (
     <div className="wide stack24 week">
@@ -362,7 +376,20 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           <div>
             <div className="date">{props.label}</div>
             {props.planningAt && <div className="small quiet">{props.planningAt}</div>}
-            <h1>{props.title}</h1>
+            <div className="wktitle">
+              <h1 aria-describedby={slotted ? tagUi.statusId : undefined}>{props.title}</h1>
+              <TagFilter
+                filter={tagUi.filter}
+                onChange={tagUi.setFilter}
+                known={tagUi.known}
+                {...counts}
+                unit="blocks"
+                colourOf={cal.colourOf}
+                phone={false}
+                statusId={tagUi.statusId}
+                notice={tagUi.notice}
+              />
+            </div>
           </div>
         </div>
         <div className="row">
@@ -521,7 +548,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 <div className="between">
                   <div className="small">
                     <span className="strong">To schedule</span>{' '}
-                    <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
+                    <span className="quiet">{cards.length ? laneCount(cards) : model.cards.length && tagUi.filter ? nothingTagged('To schedule', tagUi.filter) : 'Everything this week is on the calendar.'}</span>
                   </div>
                   {/* Schedule places the week's picks and practices, not work that didn't get done. */}
                   {model.cards.some((x) => !x.carried) && (
@@ -537,6 +564,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                         key={x.id}
                         item={x}
                         ctx={model.ctx}
+                        tags={cal}
                         open={openItem === x.id}
                         draggable={isThis}
                         onToggle={() => toggleItem(x.id)}
@@ -562,6 +590,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               ctx={model.ctx}
               zoom={props.zoom}
               blocks={gridBlocks}
+              tags={cal}
               info={model.info}
               done={{ finished: props.finished, open: props.openDone }}
               // Read on each of the screen's ticks, so the line moves with the time.
@@ -574,7 +603,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               // Hold to create: never while a block is open or being placed, or a card's suggested times are showing.
               holdOff={placing || !!pop || !!openItem}
               lane={[
-                ...model.cards.flatMap((x) =>
+                ...cards.flatMap((x) =>
                 // The planning being placed is the block, not a card waiting above its days.
                 x.dates && x.id !== props.place
                   ? [
@@ -707,10 +736,8 @@ export function Placing(props: {
   return (
     <div className="scheddetail stack8">
       <div className="small quiet">{props.context}</div>
-      <div className="strong">
-        {dayName(draft.date)}, {slotRange(draft)} ({formatMinutes(len)})
-      </div>
-      {left !== undefined && len < left && <div className="small">{formatMinutes(left - len)} more of this task stays to place</div>}
+      <div className="strong">{`${dayName(draft.date)}, ${slotRange(draft)} (${formatMinutes(len)})`}</div>
+      {left !== undefined && len < left && <div className="small">{`${formatMinutes(left - len)} more of this task stays to place`}</div>}
       {notes.map((n) => (
         <div key={n} className="small wknote">
           {n}

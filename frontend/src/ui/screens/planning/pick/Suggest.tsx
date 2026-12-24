@@ -149,7 +149,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
         <div className="sgtitle">
           <h2>Add suggested</h2>
           <p className="small quiet">
-            {ticked.length} of {rows.length} · {formatMinutes(sum)}
+            {`${ticked.length} of ${rows.length} · ${formatMinutes(sum)}`}
           </p>
         </div>
         <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
@@ -160,11 +160,10 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
       </div>
       <div className="sgfoot">
         <p className="small">
-          +{formatMinutes(sum)}
+          {`+${formatMinutes(sum)}${need.n > 0 ? ' · ' : ''}`}
           {need.n > 0 && (
             <>
-              {' · '}
-              <strong>{need.n} need you</strong>{' '}
+              <strong>{`${need.n} need you`}</strong>{' '}
               <button className="link small" type="button" aria-haspopup="dialog" aria-label={`Show the ${need.n} that need you`} onClick={() => setNeeds(true)}>
                 Show
               </button>

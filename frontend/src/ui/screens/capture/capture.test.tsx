@@ -49,7 +49,8 @@ describe('Capture on desktop', () => {
     searched.length = 0;
     await open();
     await userEvent.type(field(), 'P');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await waitFor(() => expect(searched).toEqual([0, 2]));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     expect(searched).toEqual([0, 2]);
   });
 
@@ -59,6 +60,8 @@ describe('Capture on desktop', () => {
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
     expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', 'No estimate');
     expect(screen.getByText('Saves to Inbox')).toBeInTheDocument();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Saves to Inbox').childNodes).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Add details' })).toHaveAttribute('aria-expanded', 'false');
     expect(field()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -256,6 +259,7 @@ describe('Capture on phone', () => {
     const t = await open('phone');
     expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
+    expect(screen.getByText('Capture to Inbox').childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
     expect(screen.getByRole('combobox', { name: 'Capture to Paint the fence' })).toBeInTheDocument();
@@ -539,10 +543,11 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit stretch');
     await waitFor(() => expect(names()).toEqual(['New Inbox task: fit stretch', 'Stretch every morning, Get fit, No project, 15m']));
-    // Not from the middle of a word: "t" opened the list, which keeps only the new task.
+    // Not from the middle of a word. "t" opens the list, unless the next letter comes first, and it then keeps only the
+    // new task.
     await userEvent.clear(search());
     await userEvent.type(search(), 'tretch');
-    await waitFor(() => expect(names()).toEqual(['New Inbox task: tretch']));
+    await waitFor(() => expect(screen.queryAllByRole('option').slice(1)).toEqual([]));
   });
 
   it('shows no list while nothing typed has matched, says nothing of it, and saves the new task as ever', async () => {
@@ -563,7 +568,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await userEvent.type(search(), 'stretch');
     await screen.findByRole('listbox');
     await userEvent.type(search(), ' my calves after the run');
-    expect(names()).toEqual(['New Inbox task: stretch my calves after the run']);
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: stretch my calves after the run']));
     expect(search()).toHaveAttribute('aria-expanded', 'true');
     expect(await within(heard() as HTMLElement).findByText('No matches')).toBeInTheDocument();
     // Nothing on screen says how to use it.
@@ -577,17 +582,17 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     await find();
     await userEvent.type(search(), 'fen');
     expect(await screen.findByRole('group', { name: 'Paint the fence' })).toBeVisible();
-    expect(names()).toEqual(['New Inbox task: fen', 'Stretch the canvas, Paint the fence, Project · 1h']);
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: fen', 'Stretch the canvas, Paint the fence, Project · 1h']));
     await userEvent.clear(search());
     await userEvent.type(search(), 'fit');
     expect(await screen.findByRole('group', { name: 'Get fit, No project' })).toBeVisible();
-    expect(names()).toEqual(['New Inbox task: fit', 'Stretch every morning, Get fit, No project, 15m']);
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: fit', 'Stretch every morning, Get fit, No project, 15m']));
     // "box" ends "Inbox", "on" starts "One offs", and "ain" is in "Paint the fence" but starts none of its words. A
     // first letter can match, which opens the list, so what's asked is that nothing but the new task is left in it.
     for (const typed of ['box', 'on', 'ain']) {
       await userEvent.clear(search());
       await userEvent.type(search(), typed);
-      expect(screen.queryAllByRole('option').slice(1), typed).toEqual([]);
+      await waitFor(() => expect(screen.queryAllByRole('option').slice(1), typed).toEqual([]));
     }
   });
 
@@ -614,7 +619,9 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
 
   it('Enter on a task picked with the arrows opens it in its popup instead of making a new one', async () => {
     const t = await find();
-    await userEvent.type(search(), 'canvas{ArrowDown}');
+    await userEvent.type(search(), 'canvas');
+    await screen.findByRole('listbox');
+    await userEvent.keyboard('{ArrowDown}');
     expect(lit()).toHaveAccessibleName('Stretch the canvas, Paint the fence, Project · 1h');
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 't1' } }));
@@ -733,6 +740,43 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
   const draft = () => screen.getByTestId('draft');
   const blocks = async (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'time_block');
 
+  // Looking for what matches held each letter up until it was done, and a quick typist's next key waited for it too.
+  it('shows each letter before it looks for matches, and drops a look the next key comes before', async () => {
+    const looked: string[] = [];
+    const { f } = finder(vi.fn());
+    await renderInApp(<Held close={vi.fn()} finder={{ ...f, find: (typed) => (looked.push(typed), f.find(typed)) }} />, { layout, seed });
+    await screen.findByRole('combobox', { name: 'Capture to Inbox' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const input = search() as HTMLInputElement;
+    looked.length = 0;
+    // As a browser sends keys, each drawn before the next, rather than waiting for all that a key sets off as act() does.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      const before = options().map((o) => o.textContent);
+      for (const typed of ['b', 'bo', 'boo']) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, typed);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+        // The field has it, and the list, whose drawing a key would wait for too, is as the last look left it.
+        expect(input.value).toBe(typed);
+        expect(options().map((o) => o.textContent)).toEqual(before);
+        expect(looked).not.toContain(typed);
+      }
+      await vi.waitFor(() => expect(looked).toContain('boo'));
+      expect(looked).not.toContain('bo');
+      await vi.waitFor(() => expect(options().map((o) => o.textContent)).toEqual(['New Inbox task: boo', 'Book flightsOne off · 30mFits']));
+      // An arrow on the heels of a letter goes into what matches it, not into the list the letter before left.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'r');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(looked).not.toContain('r');
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(lit()).toHaveAccessibleName(/^Write the report/));
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+  });
+
   it('opens on the name, under a line saying the day and time and one saying what it overlaps, and saves to the Inbox', async () => {
     await hold();
     await waitFor(() => expect(field()).toHaveFocus());
@@ -850,13 +894,13 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     it('names the new task as it’s typed, finds other open tasks too, and Enter on the new one saves it as before', async () => {
       const t = await find();
       await userEvent.type(search(), 'B');
-      expect(lit()).toHaveAccessibleName('New Inbox task: B');
-      expect(within(screen.getByRole('group', { name: 'One offs' })).getByRole('option', { name: 'Book flights, One off · 30m, Fits' })).toBeVisible();
+      await waitFor(() => expect(lit()).toHaveAccessibleName('New Inbox task: B'));
+      expect(within(await screen.findByRole('group', { name: 'One offs' })).getByRole('option', { name: 'Book flights, One off · 30m, Fits' })).toBeVisible();
       expect(screen.queryByRole('group', { name: /^To schedule/ })).toBeNull();
       expect(await screen.findByText('1 match')).toBeInTheDocument();
       await userEvent.type(search(), 'ook dentist');
       // With nothing that matches, the list holds the new task alone.
-      expect(options().map((o) => o.textContent)).toEqual(['New Inbox task: Book dentist']);
+      await waitFor(() => expect(options().map((o) => o.textContent)).toEqual(['New Inbox task: Book dentist']));
       expect(await screen.findByText('No matches')).toBeInTheDocument();
       await userEvent.keyboard('{Enter}');
       expect(await screen.findByText('Saved to Inbox, 5:45pm to 6:45pm')).toBeVisible();
@@ -880,7 +924,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     it('a tap or click on a task places it, and Capture comes back as it was when placing is called off', async () => {
       const t = await find(false);
       await userEvent.type(search(), 'fli');
-      await userEvent.click(screen.getByRole('option', { name: /^Book flights/ }));
+      await userEvent.click(await screen.findByRole('option', { name: /^Book flights/ }));
       expect(t.pick).toHaveBeenCalledWith('o1');
       expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('fli');
       expect(t.close).not.toHaveBeenCalled();

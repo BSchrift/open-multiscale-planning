@@ -40,6 +40,8 @@ describe('the missed blocks sheet', () => {
     await open();
     const dialog = await sheet();
     expect(rows(dialog)).toEqual(['Draft chapter five', 'Email the editor', 'Piano', 'Draft chapter five', 'Pay the water bill']);
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(dialog).getByText('Today 11am to 11:30am · practice').childNodes).toHaveLength(1);
     const first = within(dialog).getAllByRole('group')[0]!;
     // Its name, which opens its popup, then its three answers.
     expect(within(first).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
@@ -139,6 +141,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.click(within(dialog).getAllByRole('button', { name: 'Partly: Draft chapter five' })[0]!);
     expect(within(dialog).getByRole('heading', { name: 'How much is left?' })).toHaveFocus();
     expect(within(dialog).getByText('2h left')).toBeVisible();
+    expect(within(dialog).getByText('2h left').childNodes).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
     expect(rows(dialog)).toHaveLength(5);
     expect(within(dialog).getAllByRole('button', { name: 'Partly: Draft chapter five' })[0]!).toHaveFocus();
@@ -188,6 +191,8 @@ describe('the missed blocks sheet', () => {
     const boxes = within(dialog).getAllByRole('checkbox');
     expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([false, false, false, false, false]);
     expect(within(dialog).getByRole('status')).toHaveTextContent('0 selected');
+    expect(within(dialog).getByRole('status').childNodes).toHaveLength(1);
+    expect(within(dialog).getByText('Today 11am · practice').childNodes).toHaveLength(1);
     for (const name of ['Done', 'Partly', 'Not done']) expect(within(dialog).getByRole('button', { name })).toBeDisabled();
 
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Email the editor' }));

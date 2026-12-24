@@ -141,3 +141,11 @@
 /* A day kept free on Today: its date and chip above the timeline, and a plain wash behind its hours. */
 [data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 [data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }
+
+/* The tag filter's slot after the week's title, on its line. With tags chosen it asks for the room its pills, Show all
+   and the count take, so the buttons beside the title wrap under it first; only then do its pills give way. */
+[data-layout] .wkhead { min-width: 0; }
+[data-layout='desktop'] .wkhead:has(.tagslot .tagcount) { flex: 1 1 40rem; }
+[data-layout] .wkhead > div { flex: 1 1 auto; min-width: 0; }
+[data-layout] .wktitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+[data-layout] .wktitle .tagslot { flex: 1 1 auto; }

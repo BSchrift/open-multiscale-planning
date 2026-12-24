@@ -422,6 +422,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
 
   const counts = cur && stretchCounts(data, cur, ctx);
   const week = cur && stretchWeek(cur, on);
+  const late = !!counts && counts.total > 0 && !(lastWeek && !planned) && counts.late > 0;
   const name = cur ? 'This stretch' : cadence || planned ? 'Next stretch' : ever ? 'No stretch now' : 'No stretch yet';
   const card = (
     <section className="card stcard" aria-label={name}>
@@ -432,15 +433,15 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {cur && week && counts ? (
             <>
               <p className="small">
-                {`Week ${week.week} of ${week.weeks}`}
-                {counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`}
-                {counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`}
-                {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
-                  <>
-                    {' · '}
-                    <span className="latetext">{`${counts.late} late`}</span>
-                  </>
-                )}
+                {[
+                  `Week ${week.week} of ${week.weeks}`,
+                  counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`,
+                  counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`,
+                  late && ' · ',
+                ]
+                  .filter(Boolean)
+                  .join('')}
+                {late && <span className="latetext">{`${counts.late} late`}</span>}
               </p>
               <p className="small">{cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}</p>
             </>

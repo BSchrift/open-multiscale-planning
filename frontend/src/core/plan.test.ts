@@ -24,6 +24,7 @@ import {
   msLate,
   nextStretch,
   NO_ESTIMATE_MIN,
+  oneOffCandidates,
   originalDue,
   parkMilestone,
   pauseProject,
@@ -454,6 +455,24 @@ describe('what a task is due by, in a week', () => {
 });
 
 describe('the candidates for a week', () => {
+  // The reminders work out what next week's planning would say after every change, and put years of one offs in order of
+  // due date by working out both dates again at each comparison: 17 ms on a slowed-down phone, which a key in Capture
+  // waited for.
+  it('works out when each one off is due as often however many there are', () => {
+    const dated = (n: number) => {
+      let read = 0;
+      const tasks = Array.from({ length: n }, (_, i) => {
+        const t = task(`o${i}`, null, 1, { kind: 'one_off' });
+        const schedule = i % 3 ? null : { type: 'once' as const, from: '2026-11-04', to: null };
+        return Object.defineProperty({ ...t }, 'schedule', { enumerable: true, get: () => (read++, schedule) });
+      });
+      const found = oneOffCandidates(tasks, { weekStart: '2026-11-02', picks: [], blocks: [] }, context());
+      expect(found.map((c) => c.task.id).slice(0, 3)).toEqual(['o0', 'o3', 'o6']);
+      return read / n;
+    };
+    expect(dated(300)).toBe(dated(30));
+  });
+
   const ctx = context();
   const week = (fields: Partial<WeekInput> = {}): WeekInput => ({ weekStart: '2026-11-02', picks: [], blocks: [], ...fields });
   const pick = (task_id: string, minutes: number): WeekPick => ({ id: `pick:${task_id}`, week_start: '2026-11-02', task_id, minutes });

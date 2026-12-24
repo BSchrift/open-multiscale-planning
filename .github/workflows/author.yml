@@ -1,0 +1,18 @@
+# Passes only for a pull request the repository's owner opened. A merge to main releases to prod, and a pull request from
+# a fork can edit ci.yml until its own checks pass, so green checks alone don't make one safe to merge.
+name: Author
+on:
+  # Runs main's copy of this file, which a pull request can't change. It checks out nothing, so keep it that way.
+  pull_request_target:
+
+permissions: {}
+
+jobs:
+  author:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          [ "$AUTHOR" = "$OWNER" ] || { echo "$AUTHOR opened this pull request, so only $OWNER can decide to merge it."; exit 1; }
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          OWNER: ${{ github.repository_owner }}

@@ -318,6 +318,11 @@ describe('Week on desktop', () => {
     expect(within(used).getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(within(used).getByText('30m free of 5h available that day.')).toBeVisible();
     expect(within(used).queryByText('Mon Nov 2 is packed')).toBeNull();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(used).getByText('Wed Nov 4 is packed').childNodes).toHaveLength(1);
+    expect(within(used).getByText('30m free of 5h available that day.').childNodes).toHaveLength(1);
+    // Beside its swatch, the legend's words and hours are one text.
+    expect(within(used).getByText('Practices 2h').lastChild?.textContent).toBe('Practices 2h');
     // A day gone by and today say what was finished instead, and open Done.
     const heads = document.querySelectorAll('.colhead');
     expect(heads[0]).not.toHaveClass('tight');

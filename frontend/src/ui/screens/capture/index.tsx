@@ -140,7 +140,9 @@ export interface FoundTask {
 
 /** What Capture offers besides a new task: the tasks you have, and taking one instead. */
 export interface TaskFinder {
-  /** The tasks that match what's typed, in groups under their headings, in order. */
+  /** Reads what it searches. Called at the first pause once the field has drawn. */
+  start?(): void;
+  /** The tasks that match what's typed, in groups under their headings, in order. Another function only once they change. */
   find(typed: string): { label: string; tasks: readonly FoundTask[] }[];
   /**
    * Takes the task instead of a new one, which closes Capture: a calendar's puts it in the time, asking first if it
@@ -632,6 +634,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     typed,
     active: !details && !saved && !sched,
     show: (total) => !!slot || (!!typed && (listed || total > 0)),
+    busy: save.pending,
     newWords,
     onNew: () => form.current?.requestSubmit(),
     onPick: (key) => void pick(key),
@@ -870,7 +873,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
             <div className="capgrabber" aria-hidden="true" />
             <label className="strong" htmlFor={ids.field}>
-              Capture to {place}
+              {`Capture to ${place}`}
             </label>
           </div>
           {held}
@@ -1011,7 +1014,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {!saved && (
               <>
                 <span className="row">
-                  <span>Saves to {savesTo}</span>
+                  <span>{`Saves to ${savesTo}`}</span>
                   {detailsToggle('capact')}
                   {addDayButton('capact capsetwhen')}
                 </span>

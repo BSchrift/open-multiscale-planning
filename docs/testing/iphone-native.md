@@ -72,6 +72,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testFirstRunSetupThenItRemembersAfterARestart` | `e2e/settings.spec.ts` "first run: skips sign-in…"; `e2e/shell.spec.ts` "starts at setup on…" | Setup is remembered after the app process is killed and relaunched, read from the SQLite plugin's database, where the browser tests reload the page over its IndexedDB copy. |
 | `testTextFollowsThePhonesTextSize` | `e2e/large-text.spec.ts` "at ${width}pt wide, each of the tab bar's buttons…" | The system text-size setting reaching the web view and making the tab bar taller, where the browser tests inject the text size as a CSS variable. |
 | `testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen` | `e2e/shell.spec.ts` "a tab's page is out…"; `e2e/shell.spec.ts` "screens whose code is slow…" | It reads screenshots to confirm WKWebView painted each tab's page, including after a trip to the Home Screen, where the browser tests check layout and viewport, not pixels. |
+| `testSearchFromTheTabBarCircleFindsANoteByItsBodyAtTheLargestText` | `e2e/search.spec.ts` "the circle at the end of the tab bar…"; `e2e/search.spec.ts` "at the largest text every chip…" | The system's largest text size (AccessibilityXXXL) reaching the web view, the word typed on the real software keyboard, and its Search key opening the note, where the browser tests set 53pt body text with a CSS override and open the note by a tap on its row. |
 
 ### SignedInUITests
 

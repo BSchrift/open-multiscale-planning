@@ -2,7 +2,7 @@
 // idle and busy of the performance runner. Each signs the app in against the stand-in API (e2e/api.ts), which counts the
 // syncs it answers, the JSON they carried and the telemetry the app sends. Each run gives one number per KPI, kept on
 // perf-data with the nightly's other results and reported against the budgets in config/perf.ts, never failing.
-//   PERF_SOAK_MINUTES  how long the idle soak leaves the app alone, in the app's own heartbeats, one a minute (10)
+//   PERF_SOAK_MINUTES  how long the idle soak leaves the app alone, by the app's own heartbeats, one every 5 (10)
 
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';

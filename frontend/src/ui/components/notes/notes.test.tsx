@@ -118,6 +118,8 @@ describe('NotesField', () => {
     expect(screen.queryByText(/of 20,000/)).toBeNull();
     await userEvent.type(field, 'x');
     expect(screen.getByText('18,000 of 20,000')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('18,000 of 20,000').childNodes).toHaveLength(1);
     expect(field).toHaveAccessibleDescription('18,000 of 20,000');
   });
 

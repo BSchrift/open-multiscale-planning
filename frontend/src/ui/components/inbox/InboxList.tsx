@@ -183,7 +183,7 @@ export function InboxList(props: {
                 {filter ? `Select all shown (${rows.length})` : 'Select all'}
               </button>
               <span className="inboxcount" role="status">
-                {selected.length} selected
+                {`${selected.length} selected`}
               </span>
             </>
           )}

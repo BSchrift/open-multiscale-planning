@@ -362,9 +362,9 @@ let pageUndo = TEXT_UNDO;
 let captureKey = false;
 
 /**
- * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
- * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
- * tools: only a build against the dev server keeps those.
+ * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, and Find…, which opens
+ * Search, View, with zoom for larger text and full screen, and Window. Not Electron's default, whose View menu also
+ * reloads the page and opens developer tools: only a build against the dev server keeps those.
  */
 function setAppMenu() {
   const develop: MenuItemConstructorOptions[] = __BUILD__.devUrl
@@ -398,6 +398,17 @@ function setAppMenu() {
         { role: 'pasteAndMatchStyle' },
         { role: 'delete' },
         { role: 'selectAll' },
+        { type: 'separator' },
+        // ⌘K shown but left to the page, which opens Search, so ⌘K in a text field still makes a link.
+        {
+          id: 'find',
+          label: 'Find…',
+          accelerator: 'CmdOrCtrl+K',
+          registerAccelerator: false,
+          click: () => {
+            if (pageReady) mainWindow.webContents.send('search:open');
+          },
+        },
         { type: 'separator' },
         { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] },
       ],
@@ -524,7 +535,7 @@ function start() {
   };
   powerMonitor.on('resume', wake);
   powerMonitor.on('unlock-screen', wake);
-  // Each minute, with telemetry's heartbeat: Electron measures CPU and idle wakeups since it was last asked.
+  // With each of telemetry's heartbeats: Electron measures CPU and idle wakeups since it was last asked.
   handleFrom(main, 'energy:sample', () => ({
     power: { charging: !powerMonitor.isOnBatteryPower(), thermal: powerMonitor.getCurrentThermalState() },
     processes: processEnergy(app.getAppMetrics()),

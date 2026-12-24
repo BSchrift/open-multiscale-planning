@@ -89,7 +89,7 @@ export function ReviewStep(props: {
               <li key={r.bucket}>
                 <span className="rvname">{name(r.bucket)}</span>
                 <span className="rvof">
-                  {formatMinutes(r.got)} of {formatMinutes(r.aim)}
+                  {`${formatMinutes(r.got)} of ${formatMinutes(r.aim)}`}
                 </span>
                 <span className="rvmet">
                   <Icon name={r.met ? 'done' : 'minus'} size={16} />
@@ -107,7 +107,7 @@ export function ReviewStep(props: {
               <div>
                 <h3 id="rv-waiting">To schedule</h3>
                 <div className="quiet">
-                  {waiting.map((x) => x.task!.title).join(', ')} · {formatMinutes(waitingMin)}
+                  {`${waiting.map((x) => x.task!.title).join(', ')} · ${formatMinutes(waitingMin)}`}
                 </div>
               </div>
               <Button type="button" onClick={() => props.onSchedule()}>
@@ -156,7 +156,7 @@ function WeekByDay(props: { numbers: WeekNumbers; phone: boolean; onDay(day: Loc
           {KIND_LABELS.map(({ kind, label }) => (
             <span key={kind}>
               <i className={KIND_SEG[kind]} />
-              {label} {formatMinutes(n.planned[kind])}
+              {`${label} ${formatMinutes(n.planned[kind])}`}
             </span>
           ))}
         </div>

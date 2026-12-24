@@ -169,7 +169,7 @@ export function ProjectSection(props: ListProps & { s: PickProject; closes?: boo
           <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
             {phone ? s.reason.short : s.reason.long}
           </span>
-          <span className="sr">, {s.reason.sr}</span>
+          <span className="sr">{`, ${s.reason.sr}`}</span>
         </>
       )}
       {s.aim && (
@@ -241,7 +241,7 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
+          {`${n} still in your Inbox. Sort them to pick them here. `}
           <button className="link small" type="button" onClick={props.onInbox}>
             Go to Inbox
           </button>
@@ -274,7 +274,7 @@ export function OtherProjects(props: ListProps) {
     <Fold open={n > 0}>
       <div className="pothers" role="group" aria-labelledby={id}>
         <h3 id={id} className="pothh">
-          Other projects · {n}
+          {`Other projects · ${n}`}
         </h3>
         <ProjectSections {...props} projects={others} closes />
       </div>

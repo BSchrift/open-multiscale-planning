@@ -35,6 +35,12 @@ vi.mock('../week/data', async (actual) => {
     weekModel: (...args: Parameters<typeof real.weekModel>) => (weeks.modelled.push(args[0].week), real.weekModel(...args)),
   };
 });
+// How often the phone's Today has drawn.
+const today = vi.hoisted(() => ({ drawn: 0 }));
+vi.mock('./Phone', async (actual) => {
+  const real = await actual<typeof import('./Phone')>();
+  return { ...real, PhoneToday: (props: Parameters<typeof real.PhoneToday>[0]) => (today.drawn++, real.PhoneToday(props)) };
+});
 
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('today', { zone: ZONE, layout: 'phone', ...options, seed: async (w) => { await week(w); await options.seed?.(w); } });
@@ -103,6 +109,24 @@ describe('the week under Today', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
     await waitFor(() => expect(weeks.modelled.filter((week) => week === MON)).toEqual([MON]));
+  });
+});
+
+describe('Today behind Capture on phone', () => {
+  // The reminders are read again after every change, on any screen, and were read in the frame that holds every screen: so
+  // each task saved drew the whole app again, about as the first letters of the next one were typed, and the key waited
+  // up to 0.1 seconds for it on a slowed-down phone (capture.key in e2e/perf/web.spec.ts).
+  it("isn't drawn again as the reminders are worked out for a change", async () => {
+    const t = await renderApp({ zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
+    await screen.findByRole('button', { name: /^This week: \d+ to schedule/ }, FIRST);
+    await userEvent.click(screen.getByRole('button', { name: 'Capture a task' }));
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const before = today.drawn;
+    const reminders = vi.spyOn(t.platform.notifications, 'replaceAll');
+    await act(() => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy milk' })));
+    await waitFor(() => expect(reminders).toHaveBeenCalled());
+    expect(today.drawn).toBe(before);
   });
 });
 
@@ -450,7 +474,7 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
     await userEvent.click((await strip())[1]!);
     await heading('Yesterday');
-    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tue Nov 3: nothing done' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tuesday, nothing done, Nov 3' }));
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 
@@ -692,6 +716,9 @@ describe("adding a task to this week on Today", () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));
+    // Shorter than what's left, it says what stays, in one text.
+    fireEvent.change(within(drawer).getByRole('slider', { name: 'Length' }), { target: { value: '15' } });
+    expect((await within(drawer).findByText('45m of 1h stays unslotted after this block.')).childNodes).toHaveLength(1);
     const offers = within(drawer).getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, / });
     await userEvent.click(offers[0]!);
     expect(await screen.findByText(/^Placed Paint the fence, /)).toBeVisible();

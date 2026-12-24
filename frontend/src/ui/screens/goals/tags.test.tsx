@@ -43,6 +43,8 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
     expect(within(rowOf('Buy rye flour')).getByRole('button', { name: /^Edit task Buy rye flour, 30m, tags: errands, kitchen, town$/ })).toBeInTheDocument();
     expect(pills(rowOf('Read about hydration'))).toEqual([]);
     expect(pills(screen.getByText('Starter notes').closest('li')!)).toEqual(['#kitchen', '#recipes']);
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('0m done, 2h left').childNodes).toHaveLength(1);
     // On phone, under the title and its goal.
     const slot = slotButton().closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.parentElement!.nextElementSibling === slot).toBe(true);

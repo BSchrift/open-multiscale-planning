@@ -56,6 +56,9 @@ describe('Shift days, on desktop', () => {
     // Due Wednesday, the passport has no time left before it's due, with today chosen too.
     const stuck = within(panel).getByRole('region', { name: "Doesn't fit" });
     expect(within(stuck).getByText('45m · due Wed')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(stuck).getByText('1 · 45m').childNodes).toHaveLength(1);
+    expect(within(moves).getAllByText(/, was (Tue|Wed) 6pm$/).map((n) => n.childNodes.length)).toEqual([1, 1]);
     expect(within(stuck).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
     // The grid draws the days kept free, and the chapters dashed where they'd go.
     expect(screen.getAllByText('Kept free')).toHaveLength(3);
@@ -113,6 +116,8 @@ describe('Shift days, on desktop', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Add to next week' }));
     await userEvent.click(within(panel).getByRole('button', { name: /^Skips 1 practice session/ }));
     await userEvent.click(within(panel).getByRole('checkbox', { name: /^Skip Piano practice/ }));
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(panel).getByText(/^Skip Piano practice, Tue/).childNodes).toHaveLength(1);
     expect(within(panel).getByRole('button', { name: /^Skips 0 practice sessions/ })).toBeVisible();
     await userEvent.click(within(panel).getByRole('button', { name: 'Move 2 blocks' }));
 

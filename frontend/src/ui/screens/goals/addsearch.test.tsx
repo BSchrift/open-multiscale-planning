@@ -71,7 +71,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
   it('opens a task you pick in its popup over the form, its place first in Belongs to, and closing it comes back to Title', async () => {
     const { t, editor, title } = await open();
     await userEvent.type(title, 'notes');
-    await userEvent.click(await within(list()).findByRole('option', { name: 'Shape notes from Sam, Inbox' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Shape notes from Sam, Inbox' }));
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i1', here: 'm:m1' } }));
     const popup = await screen.findByRole('dialog', { name: 'Shape notes from Sam' });
     // The form stays under it, its list too, with the task's row lit; on phone its sheet is inert.
@@ -91,6 +91,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
   it('saving the popup comes back to the form with the change in the list, and Enter then adds the new task', async () => {
     const { t, editor, title } = await open();
     await userEvent.type(title, 'dough');
+    await screen.findByRole('listbox');
     await userEvent.keyboard('{ArrowDown}');
     expect(lit()).toHaveAccessibleName('Shape the dough, Bake a sourdough loaf, Project · 1h');
     await userEvent.keyboard('{Enter}');
@@ -118,7 +119,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
       expect(once).toBeGreaterThan(0);
       await userEvent.type(title, '{Backspace}{Backspace}');
       await waitFor(() => expect(names()).toHaveLength(6));
-      expect(onList()).toBeGreaterThan(once);
+      await waitFor(() => expect(onList()).toBeGreaterThan(once));
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
@@ -135,7 +136,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     await userEvent.type(title, ' t');
     expect(await screen.findByRole('listbox')).toBeInTheDocument();
     await userEvent.type(title, 'he oven');
-    expect(screen.queryByRole('listbox')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
   });
 });
 

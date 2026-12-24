@@ -58,6 +58,8 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with Later 
 
     const sheet = await openSheet();
     const untouched = within(sheet).getByRole('group', { name: 'Untouched since Apr 2' });
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(untouched).getByRole('heading', { name: 'Untouched since Apr 2' }).childNodes).toHaveLength(1);
     expect(within(untouched).getByText('Learn to juggle')).toBeVisible();
     expect(within(untouched).getByRole('button', { name: 'Keep, Learn to juggle' })).toBeVisible();
     expect(within(untouched).getByRole('button', { name: 'Delete Learn to juggle' })).toBeVisible();

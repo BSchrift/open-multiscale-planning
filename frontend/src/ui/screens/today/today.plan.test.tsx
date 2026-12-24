@@ -26,6 +26,8 @@ describe('a conflict with the calendar', () => {
     const panel = screen.getByRole('region', { name: 'Shift rest of today' });
     const rows = within(panel).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual(['Write the report4pm to 5pm now 4:30pm to 5:30pm', 'Paint the fence5pm to 5:30pm now 5:30pm to 6pm']);
+    // After the time struck through, one text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(panel).getByText('now 4:30pm to 5:30pm').lastChild?.textContent).toBe(' now 4:30pm to 5:30pm');
     expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     expect(await screen.findByText('Rest of today shifted. Time blocks calendar will update.')).toBeVisible();

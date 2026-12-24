@@ -379,7 +379,7 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
       <p className="ptfig">
         <span className="strong">Today</span>{' '}
         <span>
-          {formatMinutes(plan.planned)} planned · {freeSaid}
+          {`${formatMinutes(plan.planned)} planned · ${freeSaid}`}
         </span>
       </p>
       {props.checkIn}

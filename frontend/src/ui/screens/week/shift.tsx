@@ -107,7 +107,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
           <h3>
             Doesn't fit{' '}
             <span className="quiet shiftcount">
-              {preview.stuck.length} · {formatMinutes(preview.stuck.reduce((sum, s) => sum + s.minutes, 0))}
+              {`${preview.stuck.length} · ${formatMinutes(preview.stuck.reduce((sum, s) => sum + s.minutes, 0))}`}
             </span>
           </h3>
           <ul className="shiftrows">
@@ -150,7 +150,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                 <li key={m.block.id} className="shiftrow">
                   <RowName block={m.block} />
                   <div className="small quiet">
-                    {at(m.to)}, was {at(m.from)}
+                    {`${at(m.to)}, was ${at(m.from)}`}
                   </div>
                 </li>
               ))}
@@ -168,7 +168,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                         <label key={s.id} className="row">
                           <input type="checkbox" checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
                           <span>
-                            Skip {s.title ?? 'Practice'}, {at(startOf(s))}
+                            {`Skip ${s.title ?? 'Practice'}, ${at(startOf(s))}`}
                           </span>
                         </label>
                       ))}

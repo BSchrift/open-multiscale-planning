@@ -111,12 +111,12 @@ function OverdueSheet(props: ListProps & { onClose(): void }) {
               <Choices {...props} o={r} />
               <span className="small quiet">{r.plan.project.title}</span>
               <span>
-                {formatDate(r.date)}, was {formatDate(r.due)}
+                {`${formatDate(r.date)}, was ${formatDate(r.due)}`}
               </span>
               {r.past && (
                 <span className="small ovpast">
                   <Icon name="warning" size={16} />
-                  Project ends {formatDate(r.plan.project.end)}
+                  {`Project ends ${formatDate(r.plan.project.end)}`}
                 </span>
               )}
             </span>
@@ -149,7 +149,7 @@ export function OverdueLine(props: ListProps) {
     <div className="card ovline" role="group" aria-label={`${n} milestones overdue`}>
       <span className="ovw">
         <MilestoneDiamond state={{ late: true }} />
-        {n} milestones overdue
+        {`${n} milestones overdue`}
       </span>
       <Button ref={btn} size="compact" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Update dates

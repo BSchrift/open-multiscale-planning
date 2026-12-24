@@ -80,6 +80,8 @@ describe('A goal backlog on Goals, desktop', () => {
     const editor = await screen.findByRole('dialog', { name: 'Add task to Learn to bake bread, No project' });
     expect(within(editor).queryByRole('combobox', { name: 'Milestone' })).toBeNull();
     expect(within(editor).getByText('Goes in Learn to bake bread, No project.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(editor).getByText('Goes in Learn to bake bread, No project.').childNodes).toHaveLength(1);
     await userEvent.type(within(editor).getByRole('combobox', { name: 'Title' }), 'Order rye flour{Enter}');
     expect(await screen.findByText('Added Order rye flour to Learn to bake bread, No project.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Add task/ })).toBeNull());
@@ -149,6 +151,8 @@ describe('A goal backlog on Goals, desktop', () => {
   it('moves a task with the arrow keys on its handle, saying where it went, with Undo and focus kept', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' }));
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    for (const since of screen.getAllByText('Untouched since Apr 2')) expect(since.childNodes).toHaveLength(1);
     const handle = screen.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
     handle.focus();
     fireEvent.keyDown(handle, { key: 'ArrowUp' });
@@ -169,6 +173,7 @@ describe('A goal backlog on Goals, desktop', () => {
     expect(toggle).toHaveTextContent('Cancel');
     await waitFor(() => expect(toggle).toHaveFocus());
     expect(screen.getByText('0 selected')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('0 selected').childNodes).toHaveLength(1);
     const make = screen.getByRole('button', { name: 'Make a project' });
     expect(make).toBeDisabled();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' }));
@@ -255,6 +260,7 @@ describe('A goal backlog on Goals, desktop', () => {
     // Asked first, with focus on the answer that keeps them.
     const asked = screen.getByRole('alert');
     expect(asked).toHaveTextContent('Delete 1 task?');
+    expect(within(asked).getByText('Delete 1 task?').childNodes).toHaveLength(1);
     await waitFor(() => expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus());

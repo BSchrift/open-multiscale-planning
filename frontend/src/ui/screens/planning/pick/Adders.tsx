@@ -167,7 +167,7 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
   return (
     <SheetOnPhone label={`New milestone in ${plan.project.title}`} onClose={props.onClose}>
       <form className="addform stack8" aria-label={`New milestone in ${plan.project.title}`} noValidate onSubmit={submit}>
-        <span className="small strong">New milestone in {plan.project.title}</span>
+        <span className="small strong">{`New milestone in ${plan.project.title}`}</span>
         <div className={props.phone ? 'stack8' : 'row'}>
           <input
             maxLength={MAX_TITLE}

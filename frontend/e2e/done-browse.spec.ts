@@ -121,8 +121,16 @@ test('A: Done has By day and All, and a circle in All unmarks a task, its row st
   const done = pane(page, 'Done');
   await shot(page, info, 'a-1-by-day');
 
+  // Nothing they share moves as one view changes to the other.
+  const shared = async () => {
+    const tops: number[] = [];
+    for (const part of [done.getByRole('heading', { level: 1 }), done.getByRole('group', { name: 'Show' }), done.locator('.tagslot')]) tops.push(Math.round((await part.boundingBox())!.y));
+    return phone ? tops : tops.slice(1, 2);
+  };
+  const before = await shared();
   await done.getByRole('button', { name: 'All', exact: true }).click();
   await expect(done.getByRole('heading', { name: 'Yesterday' })).toBeVisible();
+  expect(await shared()).toEqual(before);
   await shot(page, info, 'a-2-all');
 
   const circle = done.getByRole('checkbox', { name: 'Renew the library books done' });
@@ -152,6 +160,7 @@ test('A: Done has By day and All, and a circle in All unmarks a task, its row st
 
   await done.getByRole('button', { name: 'Fix the shelf brackets to the wall' }).click();
   await expect(page.getByRole('button', { name: 'Unmark done' })).toBeVisible();
+  await expect(page.getByText('Done today, 10:30am')).toBeVisible();
   await shot(page, info, 'a-5-popup');
 });
 

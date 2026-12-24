@@ -3,7 +3,7 @@
 // Search's list (core/search.ts). Each circle unmarks its finish, whose row stays until the list is left.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { addDays, formatDate, formatWeekday, localDate } from '../../../core/dates';
+import { localDate } from '../../../core/dates';
 import { finishesFound, loadDonePage } from '../../../core/done';
 import type { DoneFinish } from '../../../core/done';
 import { searchList } from '../../../core/search';
@@ -13,7 +13,8 @@ import type { LocalDate } from '../../../core/types';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { Button, nothingTagged } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
-import { TaskRow } from '../../components/TaskRow';
+import { pastDay } from '../../components/blocks/describe';
+import { Said, TaskRow } from '../../components/TaskRow';
 import { useOpenTask } from '../../components/task/TaskName';
 import { FinishMark, useFinishMarks } from './finishMarks';
 import type { FinishDay } from './finishMarks';
@@ -22,11 +23,11 @@ import './done.css';
 /** Search's matches are shown this many at a time. */
 const FOUND = 30;
 
-/** 'Today', 'Yesterday', 'Mon Dec 21', or 'Mon Dec 22, 2025' in another year. */
-export function dayHeading(date: LocalDate, today: LocalDate): string {
-  if (date === today) return 'Today';
-  if (date === addDays(today, -1)) return 'Yesterday';
-  return `${formatWeekday(date)} ${formatDate(date)}${date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`}`;
+/** How many to show for about `about` of them, so the last day shown is whole. */
+function wholeDays<T>(list: readonly T[], about: number, dayOf: (x: T) => LocalDate): number {
+  let n = Math.min(about, list.length);
+  while (n > 0 && n < list.length && dayOf(list[n]!) === dayOf(list[n - 1]!)) n++;
+  return n;
 }
 
 /** The nearest box around an element that scrolls, or null for the window. */
@@ -44,7 +45,7 @@ export function finishedWhere(f: DoneFinish): string {
 export function DoneList(props: { typed?: string; known?: readonly string[]; filter: TagFilter | null; colourOf(tag: string): TagColour; flat?: boolean }) {
   const { filter, known, flat } = props;
   const typed = (props.typed ?? '').trim();
-  const { db, clock, layout } = useApp();
+  const { db, clock } = useApp();
   const today = useToday();
   const openTask = useOpenTask();
   const id = useId();
@@ -64,15 +65,16 @@ export function DoneList(props: { typed?: string; known?: readonly string[]; fil
       if (typed) {
         const list = searchList(db);
         await list.ready();
-        const hits = (list.find(typed, known).find((g) => g.kind === 'done')?.hits ?? []).filter((h) => h.state === 'done').sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''));
-        const upTo = FOUND * pages;
+        const hits = (list.find(typed, known).find((g) => g.kind === 'done')?.hits ?? []).filter((h) => h.state === 'done' && h.day).sort((a, b) => (b.day ?? '').localeCompare(a.day ?? ''));
+        const upTo = wholeDays(hits, FOUND * pages, (h) => localDate(h.day!, clock.zone()));
         const found = await finishesFound(sql, clock, filter ? hits : hits.slice(0, upTo), filter);
-        for (const f of found.slice(0, upTo)) {
+        const some = filter ? wholeDays(found, FOUND * pages, (f) => localDate(f.at, f.zone)) : found.length;
+        for (const f of found.slice(0, some)) {
           const date = localDate(f.at, f.zone);
           if (days.at(-1)?.date === date) days.at(-1)!.finished.push(f);
           else days.push({ date, finished: [f] });
         }
-        return { days, pages, more: (filter ? found : hits).length > upTo };
+        return { days, pages, more: filter ? found.length > some : hits.length > upTo };
       }
       let next: LocalDate | null = today;
       for (let n = 0; n < pages && next; n++) {
@@ -106,7 +108,7 @@ export function DoneList(props: { typed?: string; known?: readonly string[]; fil
       const { finish: f, done } = r;
       const flip = (on: boolean) => void marks.flip(day, f, on);
       const where = [finishedWhere(f), f.deleted && 'deleted'].filter(Boolean).join(', ');
-      const line = !done ? 'Not done' : flat ? [dayHeading(day.date, today), where].filter(Boolean).join(' · ') : where;
+      const line = !done ? 'Not done' : flat ? [pastDay(day.date, today), where].filter(Boolean).join(' · ') : where;
       const tags = tagsShown(f.tags, filter);
       return (
         <li key={f.id}>
@@ -134,7 +136,6 @@ export function DoneList(props: { typed?: string; known?: readonly string[]; fil
       );
     });
 
-  const Heading = layout === 'phone' ? 'h3' : 'h2';
   const none = typed ? `No matches for “${typed}”` : filter ? nothingTagged('Done', filter) : 'Nothing done yet';
   return (
     <div className={flat ? 'doneall flat' : 'doneall'}>
@@ -147,9 +148,14 @@ export function DoneList(props: { typed?: string; known?: readonly string[]; fil
           )
         : days.map((day) => (
             <div key={day.date} className="stack8">
-              <Heading id={`${id}-${day.date}`} className="subhead">
-                {dayHeading(day.date, today)}
-              </Heading>
+              <h2 className="subhead">
+                <span id={`${id}-${day.date}`}>{pastDay(day.date, today)}</span>
+                {day.finished.length > 0 && (
+                  <span className="donecount">
+                    <Said shown={` · ${day.finished.length}`} said={`, ${day.finished.length} done`} />
+                  </span>
+                )}
+              </h2>
               <ul className="card dllist" aria-labelledby={`${id}-${day.date}`}>
                 {row(day)}
               </ul>

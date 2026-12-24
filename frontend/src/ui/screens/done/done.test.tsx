@@ -11,7 +11,10 @@ import type { Layout } from '../../app/registry';
 import { renderScreen, typeTime } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 // Thursday, Nov 12, at 5:40pm in Chicago: the mockups' sample day.
 const ZONE = 'America/Chicago';
@@ -309,7 +312,7 @@ describe('Done', () => {
 
     await user.click(screen.getByRole('button', { name: 'All' }));
     const list = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent);
-    await screen.findByRole('heading', { name: 'Yesterday' });
+    await screen.findByRole('heading', { name: /^Yesterday\W+1 done$/ });
     expect(list('Today')).toEqual(['Water the plantsOne off', 'Pay the water billOne off', 'Draft chaptersMilestone reached, Write the report', 'Draft the summaryWrite the report, Draft chapters']);
     await user.click(circle());
     await waitFor(() => expect(circle()).not.toBeChecked());
@@ -320,5 +323,13 @@ describe('Done', () => {
     expect((await getRecord(db, 'task', 'summary'))?.done_at).toBe(at('10:30'));
     await user.type(screen.getByRole('searchbox', { name: 'Search done tasks' }), 'water');
     await waitFor(() => expect(list('Today')).toEqual(['Water the plantsOne off', 'Pay the water billOne off']));
+
+    // All is what it opens on next, but a day asked for shows as a day.
+    cleanup();
+    await open();
+    expect(await screen.findByRole('button', { name: 'All', pressed: true })).toBeVisible();
+    cleanup();
+    await open('desktop', { day: WED });
+    expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
   });
 });

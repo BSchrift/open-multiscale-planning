@@ -16,6 +16,8 @@ import { finishTags } from '../../../core/queries';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
+import { useDoneView } from '../../app/doneView';
+import type { DoneView } from '../../app/doneView';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
@@ -145,7 +147,14 @@ export default function DoneScreen(props: ScreenProps) {
     signal.current = nav.topSignal;
   }, [nav.topSignal, nav.tab, today]);
 
-  const [view, setView] = useState<'day' | 'all'>('day');
+  // The view last used here, except that a day asked for, as from Today's line or Week's headings, shows as a day.
+  const [lastView, keepView] = useDoneView();
+  const [chosen, setChosen] = useState<DoneView>(props.params.day ? 'day' : lastView);
+  const view = doneOption() === 'a' ? chosen : 'day';
+  const setView = (to: DoneView) => {
+    setChosen(to);
+    keepView(to);
+  };
   const [typed, setTyped] = useState('');
   const marks = useFinishMarks(day);
 
@@ -204,40 +213,61 @@ export default function DoneScreen(props: ScreenProps) {
   const views = doneOption() === 'a' && (
     <Segmented label="Show" wide={phone} options={[['day', 'By day'], ['all', 'All']]} value={view} onChange={(to) => setView(to)} />
   );
+  // On phone both views have the same lines at the top, so nothing moves as one changes to the other: the title, with
+  // Today at its end on another day, the views, then the day or the search, then the tags.
+  const phoneTop = (line: ReactNode, end?: ReactNode) => (
+    <>
+      <div className="between donetitle">
+        <h1 tabIndex={-1} aria-describedby={view === 'all' ? describedBy : undefined}>
+          Done
+        </h1>
+        {end}
+      </div>
+      {views}
+      {line}
+    </>
+  );
   if (views && view === 'all') {
+    const search = <input className="field" type="search" aria-label="Search done tasks" placeholder="Search" value={typed} onChange={(event) => setTyped(event.target.value)} />;
     return (
       <div ref={root} className={className}>
-        {phone && views}
-        <div className={phone ? 'stack8' : 'stack'}>
-          {phone ? (
-            <h2 className="sr" tabIndex={-1}>
-              Done
-            </h2>
-          ) : (
+        {phone ? (
+          <>
+            {phoneTop(<div className="stack8 doneline3">{search}</div>)}
+            {slot}
+          </>
+        ) : (
+          <div className="stack">
             <div className="between donetop">
               <div className="row wkhead donehead">
-                <h1 tabIndex={-1}>Done</h1>
+                <h1 tabIndex={-1} aria-describedby={describedBy}>
+                  Done
+                </h1>
                 {slot}
               </div>
               {views}
             </div>
-          )}
-          <input className="field" type="search" aria-label="Search done tasks" placeholder="Search done tasks" value={typed} onChange={(event) => setTyped(event.target.value)} />
-          {phone && slot}
-        </div>
+            {search}
+          </div>
+        )}
         <DoneList typed={typed} known={known ?? []} filter={filter} colourOf={tagColour} />
       </div>
     );
   }
 
+  const toToday = day !== today && (
+    <Button type="button" onClick={() => setDay(today)}>
+      Today
+    </Button>
+  );
   const byDay = phone ? (
-    <div className="stack8 donehead">
+    <div className={views ? 'stack8 donehead doneline3' : 'stack8 donehead'}>
       <div className="between">
         <button className="icbtn" type="button" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
           <Icon name="chevron-left" />
         </button>
         <div className="wktitle">
-          <div className="small quiet">Done</div>
+          {!views && <div className="small quiet">Done</div>}
           <h2 tabIndex={-1} aria-describedby={describedBy}>
             {title}
           </h2>
@@ -246,13 +276,7 @@ export default function DoneScreen(props: ScreenProps) {
           <Icon name="chevron-right" />
         </button>
       </div>
-      {day !== today && (
-        <div className="wkcenter">
-          <Button type="button" onClick={() => setDay(today)}>
-            Today
-          </Button>
-        </div>
-      )}
+      {!views && toToday && <div className="wkcenter">{toToday}</div>}
     </div>
   ) : (
     <div className="row wkhead donehead">
@@ -268,10 +292,7 @@ export default function DoneScreen(props: ScreenProps) {
   );
 
   const head = phone ? (
-    <>
-      {views}
-      {byDay}
-    </>
+    views ? phoneTop(byDay, toToday) : byDay
   ) : (
     <div className="between donetop">
       {byDay}

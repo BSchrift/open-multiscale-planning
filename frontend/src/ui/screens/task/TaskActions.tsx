@@ -19,7 +19,7 @@ import type { Task } from '../../../core/types';
 import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
-import { LeavePopup, UnmarkDone } from '../../components/blocks/BlockSection';
+import { DoneWhen, LeavePopup, UnmarkDone } from '../../components/blocks/BlockSection';
 import { dayName } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { Button } from '../../components/ds/Button';
@@ -156,6 +156,7 @@ export function TaskActions(props: { task: Task }) {
               void week.unmarkDone(task);
             }}
           />
+          <DoneWhen at={task.done_at} />
         </div>
       </section>
     );

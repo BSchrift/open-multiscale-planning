@@ -74,3 +74,14 @@
 [data-layout='desktop'] .donetop > .wkhead { flex: 1 1 auto; }
 [data-layout='desktop'] .donetop .donehead > div:not(.tagslot) { flex: 0 1 auto; }
 [data-layout='desktop'] .donetop > .seg { flex: none; }
+[data-layout] .donecount { font-weight: var(--fw-regular); }
+/* On phone, the lines By day and All share keep one height each. */
+[data-layout='phone'] .donetitle { min-height: var(--tap); flex-wrap: wrap; }
+[data-layout='phone'] .doneline3 { justify-content: center; min-height: 48px; }
+/* A tag wraps in its pill rather than being cut, as in the Tags field. */
+[data-layout] .donepage :is(.donelist, .dllist) .tagpill { white-space: normal; overflow-wrap: anywhere; }
+/* At the larger text sizes All's pills have less at their sides, which leaves most tags on one line. */
+[data-layout='phone'] .donepage .doneall { container-type: inline-size; }
+@container (max-width: 15em) {
+  [data-layout='phone'] .donepage .doneall .tagpill { padding-inline: 0.6em; }
+}

@@ -17,6 +17,7 @@ import { Sheet } from '../../../components/Sheet';
 import { WeekGrid } from '../../../components/weekgrid';
 import type { GridBlock } from '../../../components/weekgrid';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { Chip } from '../../../components/ds/Controls';
 import { Fold } from '../../../components/ds/Fold';
 import { Icon } from '../../../components/ds/Icon';
@@ -71,8 +72,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
               const others = first && times === id ? otherOffers(first, work(i), { ...model.slot, placed: placedBut(id) }) : [];
               return (
                 <li key={id} className="sgrow">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={r.title}
                     checked={!off.includes(id)}
                     onChange={(event) => setOff((now) => (event.target.checked ? now.filter((x) => x !== id) : [...now, id]))}

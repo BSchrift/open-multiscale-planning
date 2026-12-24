@@ -26,7 +26,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { addWeeks, formatDate, formatMinutes, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
 import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
@@ -79,6 +79,7 @@ import './process.css';
 import { Button } from '../../components/ds/Button';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
+import { addedToWeek } from '../../components/week/ownAdd';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
@@ -218,6 +219,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Each change comes back with what it wrote, for the undo history.
   const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   const busy = useRef(false);
+  /** The minutes the item just added to a week went in at. */
+  const weekMinutes = useRef<Minutes>(0);
   // The form for a new home, and what opened it, by its key, which gets focus back when it closes.
   const [form, setForm] = useState<{ kind: HomeKind; name?: string; keep: boolean; opener: string } | null>(null);
   // The goal picked last, where the next form starts.
@@ -297,6 +300,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [editing, setEditing] = useState<Editing>(null);
   // What's typed in the card's open title, date or description and not yet saved, which goes with its item as it moves on.
   const pending = useRef<(() => Promise<boolean>) | null>(null);
+  // Whether the last press on the desktop card was Enter, rather than another key or the pointer.
+  const entered = useRef(false);
   const focusTitle = () => titleRef.current?.focus();
   const focusPicker = () => pickRef.current?.focus();
   const dests = data.groups.flatMap((g) => g.dests);
@@ -346,12 +351,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     refocus.current = form?.opener ?? null;
     setForm(null);
   };
-  // A field on the card closes with focus back on the title, where the keys work again.
-  const closeEditing = () => {
+  // A field on the card closes with focus back on the title, where the keys work again. Saved with Enter, focus goes to
+  // the place field instead, as on a new card, so the next Enter adds the item rather than editing the field again:
+  // not while the delete question is open, whose Enter deletes, or a chooser is in the place field's stead.
+  const closeEditing = (saved = false) => {
     // Unless focus has moved on from the field meanwhile, as it can while a change saves.
     const active = document.activeElement;
     const movedOn = !!active && !!ref.current?.contains(active) && !active.closest('.pxtitleform, .pxdateform, .pxnotes, .tagfieldsec');
-    if (!movedOn) refocus.current = editing === 'date' ? 'date' : 'title';
+    const onward = saved && entered.current && !delAsk && pickRef.current;
+    if (!movedOn) refocus.current = onward ? 'pick' : editing === 'date' ? 'date' : 'title';
     setEditing(null);
   };
   const ref = useDialogFocus<HTMLDivElement>(() => {
@@ -506,6 +514,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     busy.current = false;
     if (done === undefined) return false;
     const reverse = done?.reverse ?? null;
+    const planned = !!planning && !!item && !!reverse?.writes.some((x) => x.id === weekPickId(planning, item.id));
+    if (planned) addedToWeek(planning);
     const { change } = options;
     const changes: UndoStep[] =
       done && change && item ? [{ name: change.name, words: change.words?.() ?? says(), subject: change.subject?.() ?? { type: 'task', id: item.id }, ...done }] : [];
@@ -549,7 +559,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       refocus.current = step.made ? 'add' : 'pick';
       refocusFor.current = queue[step.idx]?.id;
     }
-    toast.show(says(), { undo: () => undoFromToast(entry) });
+    // Planning's ring shows the minutes, which are the app's own for an item with no estimate, so they're said too.
+    toast.show(says(), { undo: () => undoFromToast(entry), ...(planned ? { spoken: `${formatMinutes(weekMinutes.current)} planned.` } : {}) });
     if (!queue[step.idx]) finish(step);
     return true;
   };
@@ -601,6 +612,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const addToWeek = async (w: Writer, minutes: Minutes, reverse: PlanChange): Promise<PlanChange> => {
     // Next week is the same pick, dated a week later.
     const week = addWeeks(planning ?? thisWeek(clock), s.week === 'next' ? 1 : 0);
+    weekMinutes.current = minutes;
     await setWeekPick(w, week, item!.id, minutes);
     return { writes: [{ type: 'week_pick', id: weekPickId(week, item!.id), fields: { deleted_at: nowInstant(clock) } }, ...reverse.writes] };
   };
@@ -871,7 +883,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       setMore(false);
       fn();
     };
-    if (delAsk && !command && ((k === 'd' && (keysOn || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON'))) return run(remove);
+    // Typed in a field, D and Enter are the field's, so saving a name never deletes the item.
+    if (delAsk && !command && ((k === 'd' && ((keysOn && !isField(target)) || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON' && !isField(target)))) return run(remove);
     // In Add to, Cmd or Ctrl and Z steps back only while nothing is typed, else it's the field's own undo.
     if (delAsk || (isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
     if (command) return k === 'z' && !event.shiftKey && !event.altKey ? run(undo) : undefined;
@@ -904,8 +917,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Enter adds the item, as the filled button does, from Time or the card itself, or opens the place list while no place
   // is shown. Caught on its way down, before Time's own Enter. A field keeps its Enter: in the title, date or
   // description, Enter or Cmd Enter saves only that field, since someone editing a name means to keep it, not file the
-  // item. A button keeps Enter too, as does the place field, whose own Enter adds.
+  // item; the next Enter does that. A button keeps Enter too, as does the place field, whose own Enter adds. Held down,
+  // Enter counts once, so it never saves a field and then adds the item, but for new lines in a description.
   const onEnter = (event: ReactKeyboardEvent) => {
+    entered.current = event.key === 'Enter';
+    if (entered.current && event.repeat && (event.target as HTMLElement).tagName !== 'TEXTAREA') {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
     if (form || phone || delAsk || choosing || latering || allKeys || !item) return;
     const target = event.target as HTMLElement;
@@ -1081,7 +1101,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         task={current}
         phone={phone}
         editing={editing}
-        setEditing={(next) => (next ? setEditing(next) : closeEditing())}
+        setEditing={(next, saved) => (next ? setEditing(next) : closeEditing(saved))}
         titleRef={titleRef}
         dateRef={dateRef}
         detailsRef={detailsRef}
@@ -1288,6 +1308,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}
         onKeyDownCapture={onEnter}
+        onPointerDownCapture={() => void (entered.current = false)}
         onKeyDown={onKeyDown}
         onFocus={(event) => setInField(isField(event.target))}
       >

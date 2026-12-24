@@ -92,13 +92,16 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
   await dialog.getByRole('group').first().focus();
 
-  // The key behind the ⓘ, by key and by click.
+  // The key behind the ⓘ, by its own key; info-tips.spec.ts clicks it.
   await page.keyboard.press('i');
-  await expect(dialog.getByRole('group', { name: 'Key' })).toContainText('Partly, some is left');
-  await expect(dialog.getByRole('group', { name: 'Key' })).toContainText('For a practice: Did it, Some and Skipped.');
+  const key = dialog.getByRole('dialog', { name: 'What the icons mean' });
+  await expect(key).toContainText('Partly, some is left');
+  await expect(key).toContainText('For a practice: Did it, Some and Skipped.');
   await page.keyboard.press('Escape');
-  await expect(dialog.getByRole('group', { name: 'Key' })).toHaveCount(0);
+  await expect(key).toHaveCount(0);
   await expect(dialog).toBeVisible();
+  // Closed, focus is back on the row the key was pressed on.
+  await expect.poll(() => focusedRow(page)).toBe('Draft chapter five');
 
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
   await dialog.getByRole('group').first().focus();
@@ -212,6 +215,7 @@ test('screenshots of each state, for comparing with the design', async ({ page }
     const dialog = sheet(page, 5);
     await dialog.getByRole('button', { name: 'What the icons mean' }).click();
     await shot('phone-1-rows-key');
+    await page.keyboard.press('Escape');
     await dialog.getByRole('button', { name: 'Select', exact: true }).click();
     await dialog.getByRole('checkbox', { name: 'Email the editor' }).check();
     await dialog.getByRole('checkbox', { name: 'Book the dentist' }).check();

@@ -269,7 +269,7 @@ describe('the missed blocks sheet', () => {
     expect(info).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(info);
     expect(info).toHaveAttribute('aria-expanded', 'true');
-    const key = within(dialog).getByRole('group', { name: 'Key' });
+    const key = within(dialog).getByRole('dialog', { name: 'What the icons mean' });
     expect(key).toHaveTextContent('Done');
     expect(key).toHaveTextContent('Partly, some is left');
     expect(key).toHaveTextContent('Not done');
@@ -292,9 +292,11 @@ describe('the missed blocks sheet', () => {
     await waitFor(() => expect(focusedRow()).toBe('Piano'));
 
     await userEvent.keyboard('i');
-    expect(within(dialog).getByRole('group', { name: 'Key' })).toBeVisible();
-    await userEvent.keyboard('i');
-    expect(within(dialog).queryByRole('group', { name: 'Key' })).toBeNull();
+    expect(within(dialog).getByRole('dialog', { name: 'What the icons mean' })).toHaveFocus();
+    // The rows wait while it's open, and it gives focus back to the row.
+    await userEvent.keyboard('1i');
+    expect(within(dialog).queryByRole('dialog')).toBeNull();
+    expect(focusedRow()).toBe('Piano');
 
     await userEvent.keyboard('s');
     expect(within(dialog).getByRole('status')).toHaveTextContent('0 selected');

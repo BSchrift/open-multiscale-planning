@@ -3,7 +3,7 @@
 // and as a page on phone.
 
 import { useId, useRef, useState } from 'react';
-import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { formatDate, formatMinutes, isDay, localDate } from '../../../core/dates';
 import {
   applyPlanChange,
@@ -30,13 +30,15 @@ import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
 import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useCloseProject, useLeave, usePlanChange } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
-import { LateWarning, lateSaid, lateText } from '../../components/LateWarning';
+import { LateWarning, lateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
-import { NoteMark } from '../../components/notes/NoteMark';
+import { PauseInfo } from '../../components/planning/PauseInfo';
 import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
+import { spokenMinutes } from '../../components/planning/usePlanning';
 import { useOpenTask } from '../../components/task/TaskName';
+import { Said, TaskRow } from '../../components/TaskRow';
 import { HOLD_MS, SLOP_PX, swallowClick } from '../../components/weekgrid';
 import { ProjectProgress } from './ProjectTimeline';
 import { Button, Fold, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
@@ -55,13 +57,35 @@ const LOOSE = 'loose';
 
 type Point = { clientX: number; clientY: number };
 
+/** A task being moved: where the pointer has it, the group or task under it, and its row's place across the page. */
+interface Moving {
+  id: string;
+  title: string;
+  y: number;
+  over: string;
+  left: number;
+  width: number;
+}
+
+/** The copy of a row that follows the pointer while it moves, raised over the row's own place across the page. */
+export function TaskGhost({ drag }: { drag: Moving }) {
+  return (
+    <div className="taskghost dlrow k-project" style={{ top: drag.y, left: drag.left, width: drag.width }} aria-hidden="true">
+      <span className="checktarget">
+        <span className="checkcircle" />
+      </span>
+      {drag.title}
+    </div>
+  );
+}
+
 /**
  * Phone: holding a task lifts it, and letting go over a group ([data-drop]) moves it there. Moving before the hold
  * scrolls instead. The Milestone selector in the task's sheet does the same without dragging. A goal backlog's rows use
- * it too, with no hold for a desktop drag handle.
+ * it too, and its handles with no hold: they lift the row as soon as they move, so a press on one is still a press.
  */
 export function useHoldToMove(onDrop: (taskId: string, key: string) => void, holdMs = HOLD_MS) {
-  const [drag, setDrag] = useState<{ id: string; title: string; y: number; over: string } | null>(null);
+  const [drag, setDrag] = useState<Moving | null>(null);
   const press = (id: string, title: string) => (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     const row = e.currentTarget;
@@ -69,17 +93,27 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
     const y0 = e.clientY;
     let lifted = false;
     const over = (m: Point) => document.elementFromPoint?.(m.clientX, m.clientY)?.closest('[data-drop]')?.getAttribute('data-drop') ?? '';
-    const track = (m: Point) => setDrag({ id, title, y: m.clientY, over: over(m) });
+    const { left, width } = (row.closest('.taskline') ?? row).getBoundingClientRect();
+    // Another finger on the screen isn't this one.
+    const mine = (ev: Event) => (ev as PointerEvent).pointerId === e.pointerId;
+    const track = (m: Point) => {
+      lifted = true;
+      setDrag({ id, title, y: m.clientY, over: over(m), left, width });
+    };
     const block = (ev: Event) => {
       if (lifted) ev.preventDefault();
     };
     const on: Record<string, (ev: Event) => void> = {
       pointermove: (ev) => {
+        if (!mine(ev)) return;
         const m = ev as PointerEvent;
-        if (lifted) track(m);
-        else if (Math.abs(m.clientX - x0) > SLOP_PX || Math.abs(m.clientY - y0) > SLOP_PX) stop();
+        if (lifted) return track(m);
+        if (Math.abs(m.clientX - x0) <= SLOP_PX && Math.abs(m.clientY - y0) <= SLOP_PX) return;
+        if (holdMs) stop();
+        else track(m);
       },
       pointerup: (ev) => {
+        if (!mine(ev)) return;
         stop();
         if (!lifted) return;
         // The release after a drop also clicks the row; that click shouldn't open it.
@@ -88,7 +122,8 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
         const key = over(ev as PointerEvent);
         if (key) onDrop(id, key);
       },
-      pointercancel: () => {
+      pointercancel: (ev) => {
+        if (!mine(ev)) return;
         stop();
         setDrag(null);
       },
@@ -101,10 +136,7 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
       for (const [k, f] of Object.entries(on)) window.removeEventListener(k, f);
     };
     for (const [k, f] of Object.entries(on)) window.addEventListener(k, f, k === 'touchmove' ? { passive: false } : undefined);
-    const timer = setTimeout(() => {
-      lifted = true;
-      track({ clientX: x0, clientY: y0 });
-    }, holdMs);
+    const timer = holdMs ? setTimeout(() => track({ clientX: x0, clientY: y0 }), holdMs) : undefined;
   };
   return { drag, press };
 }
@@ -159,7 +191,8 @@ export function ProjectBody(props: {
   const firstOpen = live.find((m) => !msReached(plan, m))?.id ?? (loose.length ? LOOSE : undefined);
   const [nextOpen, setNextOpen] = useState(firstOpen);
   if (nextOpen === undefined && firstOpen !== undefined) setNextOpen(firstOpen);
-  const isOpen = (key: string) => fold[key] ?? key === nextOpen;
+  // With no milestones, Project end holds every task and Add task, so it opens even with none yet.
+  const isOpen = (key: string) => fold[key] ?? (key === nextOpen || (key === LOOSE && !live.length));
   const close = () => setEditing(null);
   // The same words on phone and desktop, so a screen reader and Voice Control hear the same command on both.
   const plus = (what: string) => (
@@ -185,71 +218,49 @@ export function ProjectBody(props: {
 
   const taskRow = (t: Task, locked: boolean) => {
     const from = t.moved_from ? plan.milestones.find((m) => m.id === t.moved_from)?.title : undefined;
-    const meta = t.cancelled_at ? 'Dropped' : `${t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}${from ? `, from ${from}` : ''}`;
-    // Its own date, a day or a range, beside its estimate, with a warning when it falls after its deadline.
+    // Its own date, a day or a range, before its estimate, with a warning when it falls after its deadline.
     const when = t.schedule?.type === 'once' ? onceWhen(t.schedule) : '';
-    const lateBy = when && !t.done_at && !t.cancelled_at ? dueAfter(plan, t, ctx) : null;
-    const late = lateBy && lateText(lateBy);
-    const editable = !locked && !t.cancelled_at && !t.done_at;
-    const cls = t.done_at || t.cancelled_at ? 'done' : undefined;
+    const live = !t.done_at && !t.cancelled_at;
+    const lateBy = when && live ? dueAfter(plan, t, ctx) : null;
+    const words = (minutes: (min: number) => string) =>
+      [when, t.cancelled_at ? 'Dropped' : t.estimate_min && minutes(t.estimate_min), from && `from ${from}`].filter(Boolean).join(', ');
     // Its tags at the end of its line, less those the filter chose.
     const tags = tagsShown(tagsOf(t.tags), filter);
-    const line = (
-      <span className={tags.length ? 'small quiet rowmeta' : 'small quiet'}>
-        {tags.length ? <span>{when ? `${when} · ${meta}` : meta}</span> : when ? `${when} · ${meta}` : meta}
-        {tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
-      </span>
-    );
+    const cls = [drag?.id === t.id ? 'lifted' : '', t.cancelled_at ? 's-dropped' : ''].filter(Boolean).join(' ');
     return (
-      <div key={t.id} className={`taskline editrow${drag?.id === t.id ? ' lifted' : ''}`}>
-        <label className="taskcheck">
-          <input
-            type="checkbox"
-            aria-label={`${t.title} done`}
-            checked={!!t.done_at}
-            disabled={locked || !!t.cancelled_at}
-            onChange={(event) => {
-              if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true));
-            }}
-          />
-        </label>
-        {editable ? (
-          <button
-            className="rowbtn"
-            type="button"
-            aria-label={`Edit task ${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
-            onPointerDown={phone ? press(t.id, t.title) : undefined}
-            onClick={() => openTask(t.id)}
-          >
-            <span className="grow">
-              {t.title}
-              {t.notes && <NoteMark />}
-            </span>
-            {line}
-            <span className="editcue" aria-hidden="true">
-              Edit
-            </span>
-            {late && <LateWarning text={late} />}
-          </button>
-        ) : (
-          <div className="rowstatic taskstatic grow">
-            <span className={`grow ${cls ?? ''}`.trim()}>{t.title}</span>
-            {line}
-          </div>
-        )}
-      </div>
+      <TaskRow
+        key={t.id}
+        kind="project"
+        title={t.title}
+        checked={!!t.done_at}
+        locked={locked || !!t.cancelled_at}
+        line={words(formatMinutes) && <Said shown={words(formatMinutes)} said={words(spokenMinutes)} />}
+        pills={tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
+        details={!!t.notes}
+        className={cls}
+        {...(locked || t.cancelled_at ? {} : { onOpen: () => openTask(t.id) })}
+        onPress={phone && live && !locked ? press(t.id, t.title) : undefined}
+        onToggle={(done, box) => {
+          if (!done || showCompleted) return void tick.run(t, done);
+          void tickAway(box, t.title, () => tick.run(t, true));
+        }}
+      >
+        {lateBy && <LateWarning text={lateText(lateBy)} />}
+      </TaskRow>
     );
   };
 
-  // Completed tasks wait behind each group's Show completed, counted as in the progress (cancelled ones aren't).
-  const taskRows = (all: Task[], locked: boolean, label: string) => {
+  // add ends the list. Completed tasks wait behind each group's Show completed beside it, counted as in the progress (cancelled ones aren't).
+  const taskRows = (all: Task[], locked: boolean, label: string, add: ReactNode) => {
     const tasks = all.filter((t) => matchesFilter(tagsOf(t.tags), filter));
     return (
-      <>
+      <div className="dllist">
         {tasks.filter((t) => showCompleted || !t.done_at).map((t) => taskRow(t, locked))}
-        <ShowCompleted count={tasks.filter((t) => t.done_at).length} list={label} />
-      </>
+        <div className="taskfoot">
+          {add}
+          <ShowCompleted count={tasks.filter((t) => t.done_at).length} list={label} />
+        </div>
+      </div>
     );
   };
 
@@ -316,7 +327,7 @@ export function ProjectBody(props: {
                 {m.dropped_at ? (
                   <h2 className="msname" aria-label={`Milestone: ${m.title}, ${meta}`}>
                     <div className="rowstatic taskstatic grow">
-                      <span className="grow strong small done">
+                      <span className="grow strong done">
                         <MilestoneDiamond />
                         {`Milestone: ${m.title}`}
                       </span>
@@ -325,23 +336,19 @@ export function ProjectBody(props: {
                   </h2>
                 ) : (
                   <h2 className="msname" aria-label={`Milestone: ${m.title}, ${meta}`}>
-                    <button className="rowbtn" type="button" aria-label={`Edit milestone ${m.title}, ${meta}`} onClick={() => setEditing({ kind: 'milestone', id: m.id })}>
-                      <span className="grow strong small">
+                    <button className="rowbtn" type="button" aria-label={`Milestone: ${m.title}, ${meta}`} onClick={() => setEditing({ kind: 'milestone', id: m.id })}>
+                      <span className="grow strong">
                         <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
                         <span className={late ? 'latetext' : undefined}>Milestone: {m.title}</span>
                       </span>
                       <span className="small quiet">{meta}</span>
-                      <span className="editcue" aria-hidden="true">
-                        Edit
-                      </span>
                     </button>
                   </h2>
                 )}
                 {editing?.kind === 'milestone' && editing.id === m.id && <MilestoneEditor plan={plan} ctx={ctx} milestoneId={m.id} onClose={close} />}
               </div>
               <Fold open={isOpen(m.id)} className="mstasks">
-                {taskRows(own, !!m.dropped_at, m.title)}
-                {!m.dropped_at && addTaskButton(m.id, m)}
+                {taskRows(own, !!m.dropped_at, m.title, !m.dropped_at && addTaskButton(m.id, m))}
               </Fold>
             </div>
           );
@@ -352,7 +359,7 @@ export function ProjectBody(props: {
             {foldButton(LOOSE, 'Project end')}
             <h2 className="msname" aria-label={`Project end, due ${formatDate(plan.project.end)}`}>
               <div className="rowstatic taskstatic grow">
-                <span className="grow strong small">
+                <span className="grow strong">
                   <MilestoneDiamond state={doneDiamond(plan, ctx)} />
                   Project end
                 </span>
@@ -361,18 +368,14 @@ export function ProjectBody(props: {
             </h2>
           </div>
           <Fold open={isOpen(LOOSE)} className="mstasks">
-            {taskRows(loose, false, 'Project end')}
+            {taskRows(loose, false, 'Project end', !live.length && addTaskButton('project', null))}
           </Fold>
         </div>
-        {drag && (
-          <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">
-            {drag.title}
-          </div>
-        )}
+        {drag && <TaskGhost drag={drag} />}
       </div>
 
       <div className="row">
-        {addTaskButton('project', null)}
+        {live.length > 0 && addTaskButton('project', null)}
         <div className="editrow addrow">
           <Button variant={layout === 'phone' ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setEditing({ kind: 'addMilestone' })}>
             {plus('Milestone')}
@@ -524,16 +527,15 @@ function ProjectSettings(props: {
           </div>
         </form>
         {(project.state === 'active' || project.state === 'paused') && (
-          <div className="stack8">
-            <div>
-              <Button
-                size="compact"
-                type="button"
-                onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
-              >
-                {project.state === 'paused' ? 'Resume' : 'Pause'}
-              </Button>
-            </div>
+          <div className="row">
+            <Button
+              size="compact"
+              type="button"
+              onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
+            >
+              {project.state === 'paused' ? 'Resume' : 'Pause'}
+            </Button>
+            <PauseInfo />
           </div>
         )}
         {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} closing={closing} />}

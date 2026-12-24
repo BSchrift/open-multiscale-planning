@@ -33,7 +33,7 @@ never by how it looks, and never add a colour for one screen.
 | `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
 | `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
 | `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
-| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, outlined buttons, the slider's track. |
+| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
 | `--accent-text` | `#1f5f8b` | `#72b3e3` | Links, quiet buttons and selected labels. |
@@ -181,6 +181,24 @@ controls' names says its words in full.
   - A card whose item stays on it, as when a goal is made and the item kept to file next, doesn't move.
   - With `prefers-reduced-motion` nothing travels: the item stays put for as long, with where it went on it, the rest of
     the card already the next one's, then goes at once, or sooner on a key or a press. Undo changes the card at once.
+- **Toasts** fade in over `--dur-medium` and, however they go, out over the same, where they were (`styles/shell.css`). The
+  toast itself goes at once: Undo can be pressed until then, and what fades is a still copy (`fadeAway` in `motion.ts`)
+  that nothing presses, focuses or reads, over whatever took its place. One that takes another's place is there at once,
+  as the old one fades off it. With `prefers-reduced-motion` a toast is there and gone at once.
+- **The week-fit ring as you add in planning** (`FitRing`, `FitPop`): the small ring beside Does it fit? sweeps to every
+  change. When the person here adds to the week planned, a larger one, 1.5 times `--mark` across on a `--raised` disc
+  with `--shadow-2`, also grows out of it in `--dur-fast`, sweeps in `--dur-slow` once it has had `--dur-medium` to be
+  noticed, and shrinks back in `--dur-medium` as it fades: 650ms in all.
+  - What was there before is drawn paler, then, after a gap, the part added, thicker and never shorter than a twentieth
+    of the circle, since half an hour is about half a percent of a week: too short, it reaches back rather than on, so it
+    ends where the small ring does. Past full, it's on the line inside for how far over. In the middle is only what was
+    added, as "+30m". Its colours are the small ring's.
+  - Another add while it shows carries on from what's drawn and starts its time again, sweeping at once. Several added
+    together show once. Any other change puts it away.
+  - It's under a toast and over everything else, keeps off the row just added and, on phone, Process's next card, and
+    takes no taps or focus. Screen readers skip it: the message for the add, or Does it fit's words, say the same. With
+    the small ring out of sight, it grows and shrinks in its own place.
+  - It never shows for a sync, an Undo, time taken out or a change of week, nor with `prefers-reduced-motion`.
 
 ## Focus
 
@@ -255,6 +273,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`DoneCheck`**: the clear check, a ring and a tick at `--mark`, larger than the icon sizes. Green on the Inbox clear
   card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, which the
   card lands on and fades onto. Hidden from screen readers; the words beside it say it.
+- **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
+  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
+  once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on
+  `--radius-block`, 20px and growing with the text to the circle's 28px, filled the same way, with its label or its row as the target:
+  `<Checkbox checked={on} onChange={...} />`. The system's own square is neither, and never shows, except with forced
+  colours, where the system draws both. A tick that's off for good, as a dropped task's is, is faint.
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
@@ -287,6 +311,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
   time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
+- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details, laid
+  out as Day and Time are. It starts as Add to milestone, since a task with none goes to Project end; pressed, it's the
+  milestones to choose from, with × (Remove from milestone) at the end of their line. Focus goes with each press. Enter
+  does nothing until one is chosen, rather than adding the task from a choice just opened.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
   No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
   first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
@@ -334,20 +362,38 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
+- **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
+  offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
+  edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
+  known), then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
+  then `has details` with the notes mark; the meta beside it is read on its own, its times in full
+  words where it's `Said`. A long
+  name wraps in its own column and the circle, the meta and the end stay on its first line; meta that would take more than
+  two fifths of the row goes under the name. `children` go under those, such as Later's Until a date… field, and `end` ends the
+  row. **`SelectRow`** is the same row while selecting, with a `Checkbox` in the circle's place and the whole row its
+  label, tinted when picked.
+  - The handle that reorders, a goal's own tasks' `end`, is the `drag` icon in `--ink-3` with no box, 44pt to press on
+    phone. Moving it lifts the row, whose copy follows the pointer. A press on it opens Move up and Move down, which a
+    right-click on the row has too, and the arrow keys move the row.
+  - The list's head is the card's first line: its count and hours on the left, Select at its end. Add task is its last
+    line, on phone with the plus under the circles and its words under the names, with Show N done at that line's end.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
-- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
-  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
-  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
-  wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
-  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
-  hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
-  thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
-  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
-  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
-  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
-  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
-  app installed before the wheel keeps the field.
+- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
+  5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
+  it, so a short time is easy to hit. Past 2h a quick drag goes stop to stop with the thumb under the finger, and a slow
+  one, under 60px a second, goes in fives from there, 8px or more of the finger to each, past the track's ends too
+  (`estimateDrag.ts`). The arrow keys go in fives, Page Up and Page Down by 30 minutes, and a screen reader's own move
+  stop to stop. The value after it is a button named for the value and the slider, "5h, edit time estimate", in one
+  column of fixed width: on desktop it looks like text, with a wash and a text cursor on hover; on phone it sits in a
+  quiet capsule. It opens a field in its place, the same size, that takes "5h 20m", "5:20", "320m" or "1.5h"; a number
+  on its own is hours under 10 and minutes from 10, or always hours with `kind="aim"`. Enter, Tab or a click away sets
+  it, rounded to 5 minutes and up to 99h 55m (`max`), with the thumb at the end past 16h; Esc puts the old value back.
+  Esc and Enter stop at the field, and focus goes back to the slider. Text that isn't a time gets a red edge and "Not a
+  time" laid over the space below, so nothing moves. In the iPhone app the value opens the system's hours and minutes
+  wheel instead, in a popover at the value (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99
+  and minutes in fives, each stop setting the time as the slider does; a tap outside, VoiceOver's escape or Esc closes
+  it and focus comes back to the value. An app installed before the wheel keeps the field.
 - **`Fold`**: a section that opens and closes in place under the button that turns it, `<Fold open={open}
   id={listId}>...</Fold>`, with the button's `aria-expanded={open}` and `aria-controls={listId}`. The button says the
   change at once; the content stays drawn as it closes, as it last was while open, but inert, so nothing in it can be
@@ -356,6 +402,20 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
   section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
   focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+- **`InfoTip`**: the ⓘ, for what something on the screen means or does, never opened in place, which would push what's
+  below it down: `<InfoTip label="What pausing does">One or two short sentences.</InfoTip>`. The label names the button
+  and its popover. The button is the `info` icon in `--ink-2`, 36px on desktop and 44pt on phone. The popover is
+  `--raised` with `--shadow-2`, edged in `--line` on a dialog, Label text and at most 21 times its size wide. It hangs
+  below the button from the start of the button's line, or with `from="button"` from the button's end, whichever hides
+  less of what the words are about, or above where there's more room, and keeps 16px from the window's edges and clear
+  of the notch; too tall for either, it takes the window's height over the button, and scrolls. It takes focus, so a
+  screen reader reads it, keeps to it and finds a Close, drawn only when it covers its button, and it's drawn in the
+  dialog its button is in. Esc, a press outside, which reaches nothing under it, or the button closes it and gives focus
+  back; Tab closes it and goes on from the button. A key to signs goes in `className="infokey"`, a line each. It's drawn
+  over the page, so the reference page doesn't hold it; `e2e/info-tips.spec.ts` does.
+- **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
+  as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
+  each.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -422,8 +482,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - **Do** take every colour, size, space, radius, shadow, layer and duration from a token. **Don't** type a raw value
   outside `tokens.css`.
-- **Do** use the shared components for buttons, icons and blocks. **Don't** build a button from the `btn` class or
-  draw an icon with a character.
+- **Do** use the shared components for buttons, icons, ticks and blocks. **Don't** build a button from the `btn` class,
+  draw an icon with a character, or show the system's checkbox.
 - **Do** give each view one filled button. **Don't** fill a second one to make it stand out; make it secondary.
 - **Do** say a state with a shape, an icon and a word. **Don't** say it with colour alone, and don't strike anything
   but Done.
@@ -445,7 +505,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`;
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no `--dur-*`
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no plain
+  `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;

@@ -26,14 +26,14 @@ function Line(props: { text: string; spoken: string; estimate?: Minutes | null; 
   );
 }
 
-/** "Back today, 1h" in place of a returned task's "No date, 1h". */
+/** "Back today, 1h" in place of a returned task's "1h". */
 export function BackLine(props: { since: LocalDate; today: LocalDate; estimate?: Minutes | null }) {
   const words = backWords(props.since, props.today);
   return <Line text={words.text} spoken={words.spoken} estimate={props.estimate} className="laterback" />;
 }
 
-/** A row of a Later group: its circle, when it comes back, and Bring back where a live row has Add date. */
-export function LaterRow(props: { task: Task; onToggle(box: HTMLInputElement): void; onBringBack(): void; bringBackRef?: Ref<HTMLButtonElement> }) {
+/** A row of a Later group: its circle, when it comes back, and Bring back under that. */
+export function LaterRow(props: { task: Task; kind: 'project' | 'one_off'; onToggle(box: HTMLInputElement): void; onBringBack(): void; bringBackRef?: Ref<HTMLButtonElement> }) {
   const { task } = props;
   const { layout } = useApp();
   const openTask = useOpenTask();
@@ -41,6 +41,7 @@ export function LaterRow(props: { task: Task; onToggle(box: HTMLInputElement): v
   return (
     <TaskRow
       title={task.title}
+      kind={props.kind}
       checked={false}
       line={<Line text={until} spoken={until} estimate={task.estimate_min} />}
       details={!!task.notes}

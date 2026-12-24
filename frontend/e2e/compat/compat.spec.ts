@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
+import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -97,6 +97,8 @@ async function expectTicked(page: Page, title: string) {
   await pane(page, 'One offs').getByRole('button', { name: /^Hide (completed|done) in One offs$/ }).click();
 }
 
+/** A project task's name, which opens it: "Edit task", the name and its estimate in the last release. */
+const taskOpener = (scope: Page | Locator, title: string) => scope.getByRole('button', { name: new RegExp(`^(Edit task ${title}, |${title}(, has details)?$)`) });
 const dated = (page: Page, title: string, date: string) => oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`));
 
 /** A goal with a project to finish, which has an open task, and one to pause. */
@@ -140,7 +142,7 @@ async function restoreFence(page: Page, h: House) {
   await page.getByRole('button', { name: `Restore ${h.fence}` }).click();
   await expect(page.getByText(either(`${h.fence} restored.`, `Restored ${h.fence}.`))).toBeVisible();
   const project = await openProject(page, false, h.goal, h.fence);
-  await expect(project.getByRole('button', { name: `Edit task ${h.task}, 1h` })).toBeVisible();
+  await expect(taskOpener(project, h.task)).toBeVisible();
 }
 
 /** Pauses or resumes the shed from its settings. Resuming moves its end by the days it was paused. */
@@ -499,14 +501,15 @@ test.describe('one device', () => {
     await openSeeded(page, [...week, dated]);
     // The update shows its date on the project page, warned as after its milestone.
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await expect(page.getByRole('button', { name: 'Edit task Order the cover proofs, Nov 27, 1h, due after Half the chapters (Nov 20)' })).toBeVisible();
+    await expect(taskRow(page, 'Order the cover proofs')).toContainText('Nov 27, 1h');
+    await expect(taskRow(page, 'Order the cover proofs')).toContainText('Due after Half the chapters (Nov 20)');
     await everyScreen(page);
 
     // The bundle before reads no date on a project task, and its popup's Save keeps the one there.
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^Edit task Order the cover proofs/ }).click();
+    await taskOpener(page, 'Order the cover proofs').click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Order the cover proofs' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Order the cover proofs early');
@@ -515,7 +518,7 @@ test.describe('one device', () => {
 
     page = await relaunch(page, 'new', errors);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await expect(page.getByRole('button', { name: /^Edit task Order the cover proofs early, Nov 27, 1h/ })).toBeVisible();
+    await expect(taskRow(page, 'Order the cover proofs early')).toContainText('Nov 27, 1h');
     await everyScreen(page);
     expect(errors).toEqual([]);
   });
@@ -795,7 +798,7 @@ test.describe('one device', () => {
     await everyScreen(page);
     await setDate(page, 'Renew the passport', '2026-11-20');
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^Edit task Outline chapter six/ }).click();
+    await taskOpener(page, 'Outline chapter six').click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Outline chapter six' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Outline chapters six and seven');

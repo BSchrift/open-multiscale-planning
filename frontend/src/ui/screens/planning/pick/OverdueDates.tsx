@@ -11,6 +11,7 @@ import type { LocalDate, Milestone } from '../../../../core/types';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
 import { Sheet } from '../../../components/Sheet';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { Fold } from '../../../components/ds/Fold';
 import { Chip } from '../../../components/ds/Controls';
 import { Icon } from '../../../components/ds/Icon';
@@ -101,8 +102,7 @@ function OverdueSheet(props: ListProps & { onClose(): void }) {
       <ul className="picklist ovlist">
         {rows.map((r) => (
           <li key={r.milestone.id} className="ovrow">
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label={r.milestone.title}
               checked={r.ticked}
               onChange={(event) => setTicks((t) => ({ ...t, [r.milestone.id]: event.target.checked }))}

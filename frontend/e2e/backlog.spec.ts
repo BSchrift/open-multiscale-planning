@@ -1,8 +1,8 @@
 // Goal backlogs: a goal's tasks that aren't part of a project, on Goals, at desktop and phone sizes.
 
-import { expect, test } from './platform';
+import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord, textSize, touchDrag } from './seed';
+import { expectTapTarget, openSeeded, readRecord, taskRow, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -39,7 +39,8 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openBacklog(page, phone);
-  await expect(page.getByText("Tasks for this goal that aren't part of a project.")).toBeVisible();
+  // The list's head has its count, beside Select.
+  await expect(page.locator('.backlogbar').getByText('2 tasks, 1h 20m')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/goals-backlog-${info.project.name}.png` });
 
   // Add task: no milestone, Add closes, with Undo.
@@ -66,8 +67,8 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   await expect(ticks(page)).toHaveCount(2);
 
   // Drag the second above the first: by its handle on desktop, by holding the row on phone.
-  const first = page.getByRole('button', { name: /^Edit task Ask Sam/ });
-  const second = page.getByRole('button', { name: /^Edit task Watch a shaping video/ });
+  const first = page.getByRole('button', { name: 'Ask Sam for his focaccia recipe', exact: true });
+  const second = page.getByRole('button', { name: 'Watch a shaping video', exact: true });
   const target = (await first.boundingBox())!;
   if (phone) {
     await touchDrag(page, second, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
@@ -104,6 +105,47 @@ test('a goal backlog moves with the keyboard alone', async ({ page }, info) => {
   await page.keyboard.press('ArrowUp');
   await expect(page.getByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reorder Watch a shaping video, 1 of 2' })).toBeFocused();
+});
+
+// A drag needs a steady hand, and on phone there's no arrow key, so a press on the handle does it too.
+test('a press on a handle offers Move up and Move down', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openBacklog(page, phone);
+  const handle = page.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
+  if (phone) await expectTapTarget(handle);
+  // The Mac app draws it as macOS's own menu, with its capitals.
+  await chooseFromMenu(page, 'Move Up');
+  await (phone ? handle.tap() : handle.click());
+  if (onMac) await expect.poll(() => menuShown(page)).toEqual(['Move Up']);
+  else {
+    const menu = page.getByRole('menu', { name: 'Watch a shaping video' });
+    await expect(menu.getByRole('menuitem')).toHaveText(['Move up']);
+    await menu.getByRole('menuitem', { name: 'Move up' }).click();
+  }
+  await expect(page.getByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
+  await expect(ticks(page).first()).toHaveAccessibleName('Watch a shaping video done');
+  await expect(page.getByRole('button', { name: 'Reorder Watch a shaping video, 1 of 2' })).toBeFocused();
+});
+
+// The fill a drawn tick shows on goes with forced colours, as Windows' contrast themes have, so the system draws both.
+test('with forced colours, the check circle and the checkbox are the system’s own', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', "WebKit doesn't draw forced colours.");
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openBacklog(page, false);
+  await expect(ticks(page).first()).toHaveCSS('appearance', 'auto');
+  await page.getByRole('button', { name: /^Select tasks in/ }).click();
+  await expect(page.getByRole('checkbox', { name: 'Select Watch a shaping video' })).toHaveCSS('appearance', 'auto');
+});
+
+// The whole of the row but its circle and its handle opens the task, not the letters of its name alone.
+test("a press on a row's time opens its task, as one on its name does", async ({ page }, info) => {
+  await openBacklog(page, info.project.name === 'phone');
+  const name = taskRow(page, 'Watch a shaping video').getByRole('button', { name: 'Watch a shaping video', exact: true });
+  // As far across as the time is, at the end of the row's words: Playwright presses there once the row has stopped moving,
+  // and only if the press is the button's.
+  const across = await name.evaluate((el) => el.parentElement!.getBoundingClientRect().width);
+  await name.click({ position: { x: across - 8, y: 12 } });
+  await expect(page.getByRole('dialog', { name: 'Watch a shaping video' })).toBeVisible();
 });
 
 /** Review screens of what's on screen, light and dark, and on phone at the largest text size too. */

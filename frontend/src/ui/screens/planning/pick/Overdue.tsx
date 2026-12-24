@@ -17,6 +17,7 @@ import { useFit } from '../WeekFit';
 import type { ListProps } from './Cards';
 import type { PickGroup, PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { Fold } from '../../../components/ds/Fold';
 
 /** 'A (2h)', 'A (2h) and B (1h)', 'A (2h), B (1h) and C (30m)'. */
@@ -64,7 +65,7 @@ function DateEditor(props: UpdateDateProps) {
         <>
           {add.length > 0 && (
             <label className="keeptick">
-              <input type="checkbox" checked={tick} onChange={(event) => setTick(event.target.checked)} />
+              <Checkbox checked={tick} onChange={(event) => setTick(event.target.checked)} />
               {`Add its open ${add.length === 1 ? 'task' : 'tasks'}, ${listed(add)}, to this week`}
             </label>
           )}

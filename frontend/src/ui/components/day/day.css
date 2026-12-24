@@ -8,9 +8,11 @@
   list-style: none;
 }
 
+/* A long name wraps in its own column, with the circle and what's known about it on its first line. What takes more than
+   two fifths of the row goes under the name instead. */
 .dlrow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1);
   min-height: var(--tap);
   border-top: var(--border-hairline) solid var(--hairline);
@@ -37,8 +39,10 @@
   border-left-style: dashed;
 }
 
+/* At the largest text a line is taller than the circle's target, which then sits in the middle of the first. */
 .dlrow .checktarget {
   flex: none;
+  margin-top: max(0px, calc((var(--lh-body) - var(--tap)) / 2));
 }
 
 .dlrt {
@@ -46,13 +50,13 @@
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-  padding-block: var(--space-1);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding-block: calc((var(--tap) - var(--lh-body)) / 2);
 }
 
 .dlname {
-  flex: 1 1 auto;
+  flex: 1 1 max(60%, 6em);
   min-width: 0;
   padding: 0;
   border: 0;
@@ -127,10 +131,6 @@
 }
 
 /* At the accessibility text sizes the meta goes under the name. */
-.dlbig .dlrow {
-  align-items: flex-start;
-}
-
 .dlbig .dlmeta {
   flex-basis: 100%;
   margin-left: 0;

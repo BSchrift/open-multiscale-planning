@@ -431,10 +431,15 @@ p {
   }
 }
 
-/* Add day, Add end date, Add time and Add end time: quiet, each on a line of its own under what it adds to, flush with
-   the labels. The line keeps the button its own width, rather than the column's. */
+/* Add day, Add end date, Add time, Add end time and Add to milestone: quiet, each on a line of its own under what it
+   adds to, flush with the labels. The line keeps the button its own width, rather than the column's. */
 .whenadd {
   display: flex;
+}
+
+/* Words that wrap at the larger text sizes, such as Add to milestone's, stay beside their plus. */
+.whenadd > .btn {
+  text-align: start;
 }
 
 /* Their plus grows with their words, as Add tag's does under them (tags.css), so the two keep lined up as text grows. */
@@ -577,9 +582,24 @@ p {
   }
 }
 
+/* A toast fades in as it comes, and as it goes a still copy of it fades out where it was, over whatever has taken its
+   place (ToastWords in Toast.tsx, fadeAway in motion.ts). .pktoast is planning's Schedule step's own, on phone. */
+.toast,
+.pktoast {
+  animation: fade-in var(--dur-medium) var(--ease);
+}
+
+.toastgone,
+.pktoastgone {
+  z-index: var(--z-toast);
+  overflow: hidden;
+  pointer-events: none;
+  animation: ck-out var(--dur-medium) var(--ease) both;
+}
+
 /* Toast with an action. The words take at least 12em beside Undo, so at the accessibility text sizes, where that's
    wider than the screen, Undo wraps under them rather than being pushed off the edge. */
-.toast.withaction {
+:is(.toast, .toastgone).withaction {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -588,7 +608,7 @@ p {
   padding-right: var(--space-1);
 }
 
-.toast.withaction > span:first-child {
+:is(.toast, .toastgone).withaction > span:first-child {
   flex: 1 1 12em;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -829,14 +849,6 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-control);
   background: var(--wash);
-}
-
-[data-layout='phone'] .maintrow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--hairline);
 }
 
 .checktarget {

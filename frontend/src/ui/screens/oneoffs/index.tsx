@@ -85,7 +85,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   const bringBacks = useRef(new Map<string, HTMLButtonElement>());
   // After Bring back, focus goes to the next row's Bring back, else the group's heading, else, with the group gone, the
   // task back among the live ones. It waits for the list to show the task back, so it never lands on a row on its way out.
-  const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[]; title: string } | null>(null);
+  const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[] } | null>(null);
   const contextMenu = (row: Row) =>
     laterOn && !phone && !isRepeating(row.task) && !row.checked
       ? (event: MouseEvent<HTMLElement>) => {
@@ -119,19 +119,19 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   const laterMinutes = laterRows.reduce((sum, r) => sum + (r.task.estimate_min ?? 0), 0);
   const bringBack = async (row: Row) => {
     const after = laterRows.slice(laterRows.indexOf(row) + 1).map((r) => r.task.id);
-    if (await later.bringBack(row.task)) setFocusAfter({ id: row.task.id, after, title: row.task.title });
+    if (await later.bringBack(row.task)) setFocusAfter({ id: row.task.id, after });
   };
   const goingBack = !!focusAfter && laterRows.some((r) => r.task.id === focusAfter.id);
   useEffect(() => {
     if (!focusAfter || goingBack) return;
     setFocusAfter(null);
     const next = focusAfter.after.map((id) => bringBacks.current.get(id)).find((b) => b?.isConnected);
-    const back = document.querySelector(`.oneoffs [aria-label="${CSS.escape(`${focusAfter.title} done`)}"]`)?.closest('.maintrow')?.querySelector<HTMLElement>('.taskname');
+    const back = document.querySelector<HTMLElement>(`.oneoffs [data-task="${CSS.escape(focusAfter.id)}"] .dlname`);
     (next ?? foldRef.current?.querySelector<HTMLElement>('.laterfold') ?? back)?.focus();
   }, [focusAfter, goingBack]);
   // A row set to Later leaves the list: focus goes to the next row's name, or the Later group's heading.
   const toLater = async ({ row, el }: { row: Row; el: HTMLElement }, until: string | null) => {
-    const next = el.nextElementSibling?.querySelector<HTMLElement>('.taskname');
+    const next = el.nextElementSibling?.querySelector<HTMLElement>('.dlname');
     const saved = await later.later(row.task, until);
     if (saved) requestAnimationFrame(() => (next?.isConnected ? next : foldRef.current?.querySelector<HTMLElement>('.laterfold'))?.focus());
     return saved;
@@ -178,7 +178,6 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
             {slot}
           </div>
         )}
-        <p className={phone ? 'small quiet' : 'quiet'}>Not part of a project or goal.</p>
         {phone ? (
           <div>
             <Button type="button" onClick={() => setAdding(true)}>
@@ -191,24 +190,27 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         {filter && all.length > 0 && rows.length === 0 ? (
           <p className="quiet">{nothingTagged('One offs', filter)}</p>
         ) : (
-          <div className="card">
+          <div className="card tasklist dllist">
             {list(once.filter((r) => showCompleted || !r.checked))}
-            <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" />
+            <div className="taskfoot">
+              <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" />
+            </div>
           </div>
         )}
         {repeating.length > 0 && (
           <section className="oogroup" aria-labelledby={repeatingId}>
             <h2 id={repeatingId}>Repeating</h2>
-            <div className="card">{list(repeating)}</div>
+            <div className="card tasklist dllist">{list(repeating)}</div>
           </section>
         )}
         {laterRows.length > 0 && (
           <section ref={foldRef} className="oogroup" aria-label="Later">
             <LaterFold count={laterRows.length} minutes={laterMinutes} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
-            <Fold open={laterOpen} id={laterId} className="card">
+            <Fold open={laterOpen} id={laterId} className="card tasklist dllist">
                 {laterRows.map((row) => (
                   <LaterRow
                     key={row.task.id}
+                    kind="one_off"
                     task={row.task}
                     bringBackRef={(b) => {
                       if (b) bringBacks.current.set(row.task.id, b);
@@ -233,7 +235,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
           at={menu.at}
           onChoose={chooseLater}
           onClose={() => {
-            menu.el.querySelector<HTMLElement>('.taskname')?.focus();
+            menu.el.querySelector<HTMLElement>('.dlname')?.focus();
             setMenu(null);
           }}
         />

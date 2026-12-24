@@ -54,7 +54,8 @@ export function Item(props: {
   task: Task;
   phone: boolean;
   editing: Editing;
-  setEditing(editing: Editing): void;
+  /** Opens a field, or closes the one open with null, saying whether it saved. */
+  setEditing(editing: Editing, saved?: boolean): void;
   titleRef: RefObject<HTMLElement | null>;
   dateRef: RefObject<HTMLButtonElement | null>;
   /** Add details, where focus goes when the date's chip it would go back to isn't there. */
@@ -124,7 +125,7 @@ export function Item(props: {
     setEditing('notes');
   };
   const saveNotes = async () => {
-    if (await props.save({ notes: notes.trim() ? notes : null })) setEditing(null);
+    if (await props.save({ notes: notes.trim() ? notes : null })) setEditing(null, true);
   };
   // The open title or date form sets its own once it draws, after this.
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
@@ -287,7 +288,7 @@ export function Item(props: {
   );
   const dateForm = (
     <Fold open={editing === 'date'} id={ids.date} className="pxdateform stack8">
-      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
+      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={(saved) => setEditing(null, saved)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
     </Fold>
   );
@@ -326,7 +327,7 @@ export function Item(props: {
       )}
     </div>
   );
-  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
+  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={(saved) => setEditing(null, saved)} /> : heading;
   const description =
     editing === 'notes' ? (
       <div className="pxnotes stack8">
@@ -417,7 +418,7 @@ function TitleForm(props: {
   cap(key: string): ReactNode;
   pending: { current: (() => Promise<boolean>) | null };
   onSave(title: string): Promise<boolean>;
-  onClose(): void;
+  onClose(saved?: boolean): void;
 }) {
   const { phone } = props;
   const [title, setTitle] = useState(props.title);
@@ -429,7 +430,7 @@ function TitleForm(props: {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a title.');
-    if (name === props.title || (await props.onSave(name))) props.onClose();
+    if (name === props.title || (await props.onSave(name))) props.onClose(true);
   };
   return (
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
@@ -457,7 +458,7 @@ function TitleForm(props: {
           Save
           {props.cap('↩')}
         </Button>
-        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={props.onClose}>
+        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => props.onClose()}>
           Cancel
           {props.cap('esc')}
         </Button>

@@ -1,7 +1,7 @@
 import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
-import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, go, openSeeded, startPlanningOnToday, withClockStill } from './seed';
 import type { Seed } from './seed';
 import { expectTravelled, swipes, watchSwipes } from './swipes';
 
@@ -68,7 +68,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const slider = pop.getByRole('slider', { name: 'Estimate' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', '5h');
+  await expect(slider).toHaveAttribute('aria-valuetext', '4h 5m');
   // Back where it was, so the suggestions below stay as they are, and Save has nothing to write.
   await page.keyboard.press('ArrowLeft');
   if (phone) await expectTapTarget(pop.getByRole('button', { name: 'Save' }));
@@ -327,6 +327,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
   const form = page.getByRole('form', { name: 'New task in Write the report' });
+  await form.getByRole('button', { name: 'Add to milestone' }).click();
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
@@ -336,7 +337,8 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter four');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Added Outline chapter four to Draft chapters, 1h in this week.')).toBeVisible();
+  // With no milestone chosen, the next one goes to Project end.
+  await expect(page.getByText('Added Outline chapter four to Write the report, 1h in this week.')).toBeVisible();
   await form.getByRole('button', { name: 'Close' }).click();
   await expect(report.getByRole('button', { name: '1h this week: Outline chapter four' })).toBeVisible();
   await expect(report.getByRole('button', { name: /Outline chapter three$/ })).toHaveCount(0);
@@ -491,16 +493,19 @@ test('dragging an estimate in Pick follows the mouse and saves once, where it wa
   const from = EST_STEPS.indexOf(120);
   const to = EST_STEPS.indexOf(360);
   const before = await commits(page);
-  await page.mouse.move(...at(from));
-  await page.mouse.down();
-  let last = from;
-  for (let step = from + 1; step <= to; step++) {
-    await page.mouse.move(...at(step), { steps: 3 });
-    const now = Number(await slider.inputValue());
-    expect(now, `the thumb at step ${step}`).toBeGreaterThanOrEqual(last);
-    last = now;
-  }
-  await page.mouse.up();
+  // On a clock standing still, so it's a quick drag, stop to stop, however slowly a busy machine makes it.
+  await withClockStill(page, async () => {
+    await page.mouse.move(...at(from));
+    await page.mouse.down();
+    let last = from;
+    for (let step = from + 1; step <= to; step++) {
+      await page.mouse.move(...at(step), { steps: 3 });
+      const now = Number(await slider.inputValue());
+      expect(now, `the thumb at step ${step}`).toBeGreaterThanOrEqual(last);
+      last = now;
+    }
+    await page.mouse.up();
+  });
   await expect(slider).toHaveAttribute('aria-valuetext', '6h');
   // Letting go sets the popover's draft; Save writes it, once.
   expect(await commits(page)).toBe(before);

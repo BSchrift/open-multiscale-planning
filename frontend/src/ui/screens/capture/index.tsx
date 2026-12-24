@@ -55,6 +55,7 @@ import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
+import { MilestoneField } from '../../components/editors/MilestoneField';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
@@ -65,6 +66,7 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
+import { addedToWeek } from '../../components/week/ownAdd';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
@@ -173,7 +175,7 @@ function betweenWords(b: Between): string {
 }
 
 /** A one off placed at a time also takes its day as its date and its start as its time of day, which set times keep. */
-function fieldsFor(title: string, where: string, milestone: string, est: Minutes, notes: string, today: LocalDate, at: Slot | undefined): Fields<'task'> {
+function fieldsFor(title: string, where: string, milestone: string | null, est: Minutes, notes: string, today: LocalDate, at: Slot | undefined): Fields<'task'> {
   const described = notes.trim() ? { notes } : {};
   if (where === ONE_OFFS) return { ...oneOffFields({ ...emptyDraft(today), title, estimate: est, ...(at ? { from: at.date, time: timeField(at.start), tod: 'at' as const } : {}) }, today), ...described };
   if (where) return { kind: 'project', project_id: where, milestone_id: milestone || null, title, estimate_min: est || null, ...described };
@@ -211,7 +213,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const [details, setDetails] = useState(false);
   const [where, setWhere] = useState('');
-  const [milestone, setMilestone] = useState('');
+  const [milestone, setMilestone] = useState<string | null>(null);
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
   // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
   const [week, setWeek] = useState<WeekChoice>(null);
@@ -279,16 +281,23 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
   // On desktop the app's toast says it again with Undo as Capture closes, so the two never show at once. Closed sooner,
-  // it says so then.
+  // it says so then, or as soon as it's saved when Esc came while Enter's save was still on its way.
   const unsaid = useRef<{ message: string; step: ToastStep } | null>(null);
+  const closed = useRef(false);
   const sayUnsaid = useRef<() => void>(() => undefined);
   sayUnsaid.current = () => {
     const said = unsaid.current;
     unsaid.current = null;
     if (said) toast.show(said.message, { step: said.step });
   };
-  useEffect(() => () => sayUnsaid.current(), []);
-  const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      sayUnsaid.current();
+    };
+  }, []);
+  const ids = { field: useId(), where: useId(), when: useId(), overlap: useId(), note: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
@@ -534,6 +543,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
+    if (at) addedToWeek(weekStart(at.date));
+    else if (chosenWeek) addedToWeek(addWeeks(thisWeek(clock), chosenWeek === 'next' ? 1 : 0));
     const { waiting, kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at || dayAlone) {
@@ -563,6 +574,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       close();
     } else {
       unsaid.current = { message, step };
+      if (closed.current) sayUnsaid.current();
       setText('');
       setNotes('');
       setDrafts([]);
@@ -581,7 +593,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       value={where}
       onChange={(e) => {
         setWhere(e.target.value);
-        setMilestone('');
+        setMilestone(null);
         setWeek(null);
       }}
     >
@@ -604,16 +616,6 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     </select>
   );
   const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
-  const milestoneSelect = milestones.length > 0 && (
-    <select id={ids.milestone} className="field" value={milestone} onChange={(e) => setMilestone(e.target.value)}>
-      <option value="">No milestone</option>
-      {milestones.map((m) => (
-        <option key={m.id} value={m.id}>
-          {m.title}
-        </option>
-      ))}
-    </select>
-  );
   // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
   // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
   // field is cleared. Matches are only found while the list can show.
@@ -913,14 +915,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                 </label>
                 {whereSelect}
               </div>
-              {milestoneSelect && (
-                <div className="stack8">
-                  <label className="small quiet" htmlFor={ids.milestone}>
-                    Milestone
-                  </label>
-                  {milestoneSelect}
-                </div>
-              )}
+              <MilestoneField milestones={milestones} value={milestone} onChange={setMilestone} className="stack8" labelClass="small quiet" />
               {weekPills}
               {description}
               {attachments}
@@ -990,12 +985,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   <label htmlFor={ids.where}>Send to</label>
                   {whereSelect}
                 </div>
-                {milestoneSelect && (
-                  <div className="capfield">
-                    <label htmlFor={ids.milestone}>Milestone</label>
-                    {milestoneSelect}
-                  </div>
-                )}
+                <MilestoneField milestones={milestones} value={milestone} onChange={setMilestone} className="capfield" />
               </div>
               {weekPills}
               {description}

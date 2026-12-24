@@ -1045,6 +1045,11 @@ describe('replanning a project', () => {
 
     const pausedEntry = { at: '2026-10-16T12:00:00Z', kind: 'pause', text: 'Oct 16: Paused.', undo: [] } as const;
 
+    it('pausing changes the project alone, so its tasks and blocks stay as they are, as the ⓘ beside Pause says (PauseInfo.tsx)', () => {
+      const p = reportPlan();
+      expect([...new Set(pauseProject(p, ctx).writes.map((w) => `${w.type} ${w.id}`))]).toEqual([`project ${p.project.id}`]);
+    });
+
     it('resumes a project paused before it kept the day, by its pause entry', () => {
       const p = reportPlan({ state: 'paused', slip_log: [pausedEntry] });
       expect(withChange(p, resumeProject(p, ctx)).project).toMatchObject({ state: 'active', end: '2026-12-29' });

@@ -365,7 +365,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <span className="kring" aria-hidden="true" />
             <span className="row grow">
               <span className="strong">No project</span>
-              <span className="small quiet">{summary}</span>
+              {/* Open, its list's own head says how many. */}
+              {!open[key] && <span className="small quiet">{summary}</span>}
             </span>
           </button>
         </div>

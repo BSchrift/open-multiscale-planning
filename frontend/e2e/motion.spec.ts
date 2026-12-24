@@ -59,6 +59,8 @@ declare global {
     moved: Moved[];
     /** What a test holds part way (hold, below), and what lets it run on. */
     holding?: { held: Map<Animation, Element>; stop(): void; go(): void };
+    /** Lets the larger week-fit ring a test holds run on. */
+    goRing(): void;
   }
 }
 
@@ -347,15 +349,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       expect(await focusedByTap(page.getByRole('button', { name: 'New goal', exact: true }))).toEqual({ field: 'New goal', grown });
       expect(await stillRunning(page)).toBe(0);
       await expect(page.getByRole('textbox', { name: 'New goal' })).toBeFocused();
-    });
-
-    test("a one off's Add date", async ({ page }, info) => {
-      const nav = page.getByRole('navigation', { name: 'Main' });
-      if (info.project.name === 'phone') await nav.getByRole('button', { name: 'More' }).click();
-      await page.getByRole('button', { name: /^One offs/ }).click();
-      expect(await focusedByTap(page.getByRole('button', { name: 'Add date for Tidy the shed' }))).toEqual({ field: 'Date', grown });
-      expect(await stillRunning(page)).toBe(0);
-      await expect(page.getByRole('form', { name: 'Dates for Tidy the shed' }).getByLabel('Date', { exact: true })).toBeFocused();
     });
 
     test("Date, from Add details on Process's card", async ({ page }, info) => {
@@ -902,4 +895,112 @@ test('on phone a tapped block on Today grows into its card for as long as the to
   const medium = await token(page, '--dur-medium');
   expect(grown!.ms.every((ms) => ms === medium), `${grown!.ms} are all ${medium}`).toBe(true);
   expect(grown!.travels).toBeGreaterThan(8);
+});
+
+/** Opens planning on Pick tasks, with two one offs to add. */
+async function openPick(page: Page) {
+  await page.clock.install({ time: NOW });
+  const oneOff = (id: string, title: string, estimate_min: number): Seed => ({ type: 'task', id, fields: { kind: 'one_off', title, estimate_min, schedule: { type: 'once' } } });
+  await openSeeded(page, [...records, oneOff('o1', 'Buy flour', 30), oneOff('o2', 'Wash the bowls', 60)]);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
+}
+
+/** Holds the larger week-fit ring `ms` into its time from its first frame, now and each time it starts again; `go` lets it run on. */
+async function holdRing(page: Page, ms: number) {
+  await page.evaluate((at) => {
+    const watch = new MutationObserver(() => {
+      const ring = document.querySelector('.fitpop');
+      for (const a of ring?.getAnimations({ subtree: true }) ?? []) {
+        if (a.playState !== 'running') continue;
+        a.pause();
+        a.currentTime = Math.min(at, Number(a.effect!.getComputedTiming().endTime));
+      }
+    });
+    watch.observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['stroke-dasharray'] });
+    window.goRing = () => {
+      watch.disconnect();
+      document.querySelector('.fitpop')?.getAnimations({ subtree: true }).forEach((a) => a.play());
+    };
+  }, ms);
+  return { go: () => page.evaluate(() => window.goRing()) };
+}
+
+test('a task added in planning shows the week-fit ring larger for between half and three quarters of a second, taking no taps or focus and moving nothing', async ({ page }) => {
+  await openPick(page);
+  const small = await page.locator('.planning .fitring').first().boundingBox();
+  const add = page.getByRole('button', { name: 'Add 30m to this week: Buy flour' });
+  const held = await holdRing(page, 300);
+  await add.click();
+  const ring = page.locator('.fitpop');
+  await expect(ring).toHaveText('+30m');
+  const shown = await ring.evaluate((el) => {
+    const [own, r] = [el.getAnimations(), el.getBoundingClientRect()];
+    return {
+      // By its own timing, which a slow machine can't stretch: it's drawn only while this runs.
+      life: own.map((a) => Number(a.effect!.getComputedTiming().endTime)),
+      sweeps: el.getAnimations({ subtree: true }).filter((a) => !own.includes(a)).map((a) => Number(a.effect!.getComputedTiming().endTime)),
+      width: r.width,
+      inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+      hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+      focus: el.contains(document.activeElement),
+      // Out of the page's flow, so nothing makes room for it.
+      position: getComputedStyle(el).position,
+    };
+  });
+  expect(shown.life).toHaveLength(1);
+  expect(shown.life[0]).toBeGreaterThanOrEqual(500);
+  expect(shown.life[0]).toBeLessThanOrEqual(750);
+  // The arcs sweep once it has been seen, and have by the time it fades.
+  const [medium, slow] = [await token(page, '--dur-medium'), await token(page, '--dur-slow')];
+  expect(new Set(shown.sweeps)).toEqual(new Set([medium + slow]));
+  expect(medium + slow).toBeLessThanOrEqual(shown.life[0]! - medium);
+  expect(shown.width).toBeGreaterThan(3 * small!.width);
+  expect(shown).toMatchObject({ inside: true, hit: false, focus: false, position: 'fixed' });
+
+  // Another add while it shows goes on from there: the same ring, at full strength, with its time started again.
+  await ring.evaluate((el) => (el.id = 'first'));
+  await page.getByRole('button', { name: 'Add 1h to this week: Wash the bowls' }).click();
+  await expect(ring).toHaveText('+1h');
+  await expect(ring).toHaveCount(1);
+  expect(await ring.evaluate((el) => ({ id: el.id, runs: el.getAnimations().length, opacity: getComputedStyle(el).opacity }))).toEqual({ id: 'first', runs: 1, opacity: '1' });
+  await held.go();
+  await expect(ring).toHaveCount(0);
+  expect(await stillRunning(page)).toBe(0);
+});
+
+test('on phone at the largest text, with the small week-fit ring scrolled away, the larger one for tasks added in planning keeps off the row each is on', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "The phone's text sizes");
+  await openPick(page);
+  await textSize(page, 53);
+  const rowOf = (title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
+  await rowOf('Buy flour').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('.planning .fitring').first()).not.toBeInViewport();
+  const held = await holdRing(page, 300);
+  const ring = page.locator('.fitpop');
+  // The second as the first still shows, its row right under the first's, where the ring went.
+  for (const [title, added] of [['Buy flour', '30m'], ['Wash the bowls', '1h']] as const) {
+    await page.getByRole('button', { name: `Add ${added} to this week: ${title}` }).click();
+    await expect(ring).toHaveText(`+${added}`);
+    const [at, row] = [(await ring.boundingBox())!, (await rowOf(title).boundingBox())!];
+    expect(at.y >= row.y + row.height || at.y + at.height <= row.y, `the ring at ${at.y} is off ${title} at ${row.y}, ${row.height} tall`).toBe(true);
+    expect(at.x).toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  await held.go();
+  await expect(ring).toHaveCount(0);
+});
+
+test('with reduced motion a task added in planning shows no larger ring', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPick(page);
+  await page.evaluate(() => {
+    window.moved = [];
+    new MutationObserver(() => document.querySelector('.fitpop') && window.moved.push({ ms: [], travels: 0 })).observe(document, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Add 30m to this week: Buy flour' }).click();
+  await expect(page.locator('.planning .fdelta')).toHaveText('+30m');
+  expect(await page.evaluate(() => window.moved)).toEqual([]);
 });

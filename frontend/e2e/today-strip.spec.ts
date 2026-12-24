@@ -6,7 +6,8 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, planCard, seed, settled } from './seed';
+import { signIn, standInApi } from './api';
+import { expectTapTarget, openSeeded, planCard, saved, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -570,4 +571,50 @@ test("Plan has no week cards, Today's menu changes the week's plan in planning, 
   await page.getByRole('button', { name: 'View and week' }).tap();
   await page.getByRole('menuitem', { name: "Change this week's plan" }).tap();
   await expect(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+});
+
+test('with no calendar connected, one row to connect it stays under the strip where Today opens, the day below it, until × puts it away', async ({ page, baseURL }, info) => {
+  await standInApi(page.context(), baseURL!);
+  await open(page);
+  // A block this morning, above where Today opens, is the first control after the row.
+  await seed(page, answeredAtNoon);
+  await saved(page, 'Rake the leaves');
+  await signIn(page);
+  await page.reload();
+  await todayRead(page, true);
+  const connect = page.getByRole('button', { name: 'Connect Google Calendar', exact: true });
+  await expect(connect).toBeVisible();
+  const row = page.locator('.tdcal');
+  const box = async () => (await row.boundingBox())!;
+  // An hour before now is just under the row, its label whole, as it is under the strip without one.
+  const underRow = () => expect.poll(async () => Math.abs((await yOf(page, '13:00')) - ((await box()).y + (await box()).height) - (await labelHeight(page)))).toBeLessThan(1);
+  await underRow();
+  expect(Math.abs((await box()).y - (await bandBottom(page))), 'the row is right under the strip').toBeLessThan(1);
+  expect((await box()).height, 'one row').toBeLessThanOrEqual(56);
+  const skip = page.getByRole('button', { name: 'Skip for now: Connect Google Calendar' });
+  await expectTapTarget(connect);
+  await expectTapTarget(skip);
+  await page.screenshot({ path: info.outputPath('connect-row.png') });
+
+  // At the largest text it takes several lines, so it scrolls with the page, and it stays inside the screen.
+  await textSize(page, 53);
+  await expect(row).not.toHaveClass(/pinned/);
+  expect(await row.evaluate((e) => [...e.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth))).toBe(true);
+  await page.screenshot({ path: info.outputPath('connect-row-largest.png') });
+  await textSize(page, 17);
+  await todayTab(page).tap();
+  await underRow();
+
+  // Where it's drawn, as a finger lands: Playwright's own tap first scrolls what's stuck clear of the page's padding.
+  const at = (await skip.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(connect).toHaveCount(0);
+  // Focus goes to something in view, so the day stays where it was.
+  await expect.poll(() => page.evaluate(() => (document.activeElement?.closest('.pane')?.contains(document.activeElement) ? document.activeElement.getBoundingClientRect().top : -1))).toBeGreaterThan(0);
+  await atBand(page, '13:00');
+  // Kept through a reload, for the week.
+  await page.reload();
+  await todayRead(page, true);
+  await atBand(page, '13:00');
+  await expect(connect).toHaveCount(0);
 });

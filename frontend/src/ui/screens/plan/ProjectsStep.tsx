@@ -39,6 +39,7 @@ import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } f
 import type { Closing } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
+import { PauseInfo } from '../../components/planning/PauseInfo';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
@@ -430,9 +431,12 @@ function ProjectRow(props: RowProps) {
       ) : (
         <>
           <div className={phone ? 'stack8' : 'row'}>
-            <Button size="compact" type="button" onClick={pause}>
-              {project.state === 'paused' ? 'Resume' : 'Pause'}
-            </Button>
+            <div className="row nowrap">
+              <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={pause}>
+                {project.state === 'paused' ? 'Resume' : 'Pause'}
+              </Button>
+              <PauseInfo />
+            </div>
             <Button ref={finishRef} size="compact" type="button" onClick={() => askClose('finished')}>
               Mark done
             </Button>

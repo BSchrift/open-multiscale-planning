@@ -1,0 +1,1 @@
+One offs rows are shorter: a tap on a task's name opens its popup, where its date is.

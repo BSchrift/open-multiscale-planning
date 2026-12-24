@@ -37,6 +37,7 @@ import type { Layout } from '../../../app/registry';
 import { useApp, useMutation } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import type { ToastStep } from '../../../components/Toast';
+import { addedToWeek } from '../../../components/week/ownAdd';
 import { nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import type { PlanningData, WeekModel } from '../model';
 import { aimWords, holdOrder, pickModel } from './model';
@@ -213,6 +214,11 @@ export function PickStep(
   ) => {
     if (done) toast.show(message, { ...options, step: { ...step, ...done } });
   };
+  /** Once an add to the week is saved, shows it on the larger week-fit ring. */
+  const added = <T,>(done: T) => {
+    if (done) addedToWeek(week);
+    return done;
+  };
   const ofTask = (row: PickTask) => ({ type: 'task' as const, id: row.c.task.id });
   const ofMilestone = (ms: Milestone) => ({ type: 'milestone' as const, id: ms.id });
   const aimsNow = weekPlan?.aims ?? {};
@@ -246,6 +252,7 @@ export function PickStep(
       return { writes: [...timed.writes, ...picked.writes, { type, id, fields: { deleted_at: nowInstant(clock) } }] };
     });
     if (!done) return undefined;
+    if (pick !== null && into === week) added(done);
     undoable(done, `${message}${placed}`, { name: 'Add', subject: { type, id }, ...(placed ? { words: message } : {}) }, {
       ...(pick === null || into !== week ? {} : { spoken: `${fitWords(use.used + pick)}.` }),
       ...(stay ? { stay } : {}),
@@ -313,16 +320,16 @@ export function PickStep(
     add: async (row) => {
       if (!(later && row.c.task.later_on)) {
         changeBy(row.title, row.adds, 'added');
-        void pickWrite.run(row.c.task.id, row.adds);
+        added(await pickWrite.run(row.c.task.id, row.adds));
         return;
       }
       // Back from Later, which only Undo puts back, so it says so with a toast.
-      const done = await taskWrite.run(async (w) => bringingBack(w, row.c.task, await pickChange(w, week, row.c.task.id, row.adds, clock)));
+      const done = added(await taskWrite.run(async (w) => bringingBack(w, row.c.task, await pickChange(w, week, row.c.task.id, row.adds, clock))));
       undoable(done, `Added ${row.title}, ${formatMinutes(row.adds)}.`, { name: 'Add to this week', subject: ofTask(row) }, { spoken: `${fitWords(use.used + row.adds)}.` });
     },
     pickMany: async (rows) => {
       const sum = rows.reduce((s, r) => s + r.adds, 0);
-      const done = await many(rows, async (w, r) => bringingBack(w, r.c.task, await pickChange(w, week, r.c.task.id, r.adds, clock)));
+      const done = added(await many(rows, async (w, r) => bringingBack(w, r.c.task, await pickChange(w, week, r.c.task.id, r.adds, clock))));
       undoable(done, `Added ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)}, ${formatMinutes(sum)}.`, { name: 'Add to this week', subject: ofTask(rows[0]!) }, {
         spoken: `${fitWords(use.used + sum)}.`,
         focusUndo: true,
@@ -338,6 +345,7 @@ export function PickStep(
         }
         return { writes };
       });
+      added(done);
       const what = items.length === 1 ? items[0]!.row.title : tasks(items.length);
       const placed = items.filter((x) => x.slots.length).length;
       const message = placed === items.length ? `Added and placed ${what}, ${formatMinutes(sum)}.` : `Added ${what}, ${formatMinutes(sum)}, and placed ${placed}.`;
@@ -384,6 +392,7 @@ export function PickStep(
         for (const r of add) picks.unshift(...(await pickChange(w, week, r.c.task.id, r.c.left, clock)).writes);
         return { writes: [...picks, ...moved.writes] };
       });
+      if (sum) added(done);
       const words = `Kept ${ms.title}, due ${formatDate(date)}.`;
       undoable(done, `${words}${sum ? ` Added ${formatMinutes(sum)}.` : ''}`, { name: 'Update date', subject: ofMilestone(ms), ...(sum ? { words } : {}) }, {
         spoken: `${fitWords(use.used + sum)}.`,
@@ -420,6 +429,7 @@ export function PickStep(
         const into = to === 'this' ? await pickChange(w, week, id, row.c.left, clock) : to === 'next' ? await pickChange(w, after, id, row.c.left, clock) : { writes: [] };
         return { writes: [...into.writes, ...out.writes] };
       });
+      if (to === 'this') added(done);
       const name = (choice: WeekChoice) => (choice === 'next' ? afterName : 'this week');
       const message = !to
         ? `Removed ${row.title} from ${name(from)}.`
@@ -428,7 +438,7 @@ export function PickStep(
           : `Added ${row.title} to ${name(to)}, ${formatMinutes(row.c.left)}.`;
       const step = !to ? 'Remove from this week' : from ? 'Move' : to === 'next' ? 'Add to next week' : 'Add to this week';
       undoable(done, message, { name: step, subject: ofTask(row) }, {
-        ...(to === 'this' && !from ? { spoken: `${fitWords(use.used + row.c.left)}.` } : {}),
+        ...(to === 'this' ? { spoken: `${fitWords(use.used + row.c.left)}.` } : {}),
       });
     },
     dropTask: async (row) => {
@@ -483,6 +493,7 @@ export function PickStep(
         const picked = minutes > 0 ? await bringingBack(w, t, changed) : changed;
         return { writes: [...picked.writes, ...dated.writes, ...back.writes] };
       });
+      if (weekChanged) added(done);
       const parts = [
         when?.day !== undefined && (when.day ? formatWeekday(when.day) : 'no day'),
         when?.between !== undefined && (when.between ? hours(when.between).shown : 'no time'),

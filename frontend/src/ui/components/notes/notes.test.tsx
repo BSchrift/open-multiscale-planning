@@ -164,14 +164,14 @@ describe('descriptions in the editors', () => {
   for (const layout of ['desktop', 'phone'] as const) {
     it(`a project task saves its description, and clears it (${layout})`, async () => {
       const t = await renderScreen('goals', { layout, seed: bread, params: { project: 'p1' } });
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter' }));
       let editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
       await userEvent.type(within(editor).getByLabelText('Description'), 'Use **rye**');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.notes).toBe('Use **rye**'));
 
       // Its row now carries the mark for a task with details.
-      const row = await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h, has details' });
+      const row = await screen.findByRole('button', { name: 'Feed the starter, has details' });
       expect(within(row).getByRole('img', { name: 'Has details' })).toBeInTheDocument();
       await userEvent.click(row);
       editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
@@ -191,11 +191,11 @@ describe('descriptions in the editors', () => {
     await userEvent.type(within(editor).getByLabelText('Title'), 'Shape the dough');
     await userEvent.type(within(editor).getByLabelText('Description'), 'Tight *ball*');
     await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-    expect(await within(editor).findByText('Added Shape the dough.')).toBeVisible();
+    expect(await within(editor).findByText('Added Shape the dough to First loaf.')).toBeVisible();
     expect(within(editor).getByLabelText('Description')).toHaveValue('');
     await userEvent.type(within(editor).getByLabelText('Title'), 'Bake it');
     await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-    await within(editor).findByText('Added Bake it.');
+    await within(editor).findByText('Added Bake it to First loaf.');
     const rows = await t.db.all<{ title: string; notes: string | null }>("SELECT title, notes FROM task WHERE id != 't1' ORDER BY id");
     expect(rows).toEqual([
       { title: 'Shape the dough', notes: 'Tight *ball*' },

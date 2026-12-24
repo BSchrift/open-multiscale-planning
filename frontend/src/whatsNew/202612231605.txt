@@ -1,0 +1,1 @@
+In Project settings, the info button beside Pause says what pausing does.

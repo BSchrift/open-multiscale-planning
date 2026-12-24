@@ -285,15 +285,27 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }
 
-/** A one off's row. */
+/** A task's row on Goals or One offs: its circle, its name, what's known about it, and its handle. */
+export const taskRow = (page: Page, title: string, scope: Page | Locator = page) =>
+  scope.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: `${title} done`, exact: true }) });
+
+/** A one off's row, in the last release's bundle too, which compat runs beside this one. */
 export const oneOffRow = (page: Page, title: string) =>
-  pane(page, 'One offs').locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+  pane(page, 'One offs').locator('.taskline, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+
+/** Gives a one off with no date one, in its popup, from its row on One offs. */
+export async function addDay(page: Page, title: string, date: string) {
+  await oneOffRow(page, title).getByRole('button', { name: title }).first().click();
+  const popup = page.getByRole('dialog', { name: title, exact: true });
+  await popup.getByRole('button', { name: 'Add day' }).click();
+  await popup.getByLabel('Day', { exact: true }).fill(date);
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup).toHaveCount(0);
+}
 
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');
-  await pane(page, 'One offs').getByRole('button', { name: `Add date for ${title}` }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill(date);
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, title, date);
   // The row's line starts with the date, then its estimate if it has one.
   await expect(oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`))).toBeVisible();
 }

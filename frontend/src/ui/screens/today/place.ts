@@ -13,11 +13,11 @@ import { foldedBand } from '../../components/week/StripFold';
 /** The day the strip shows, and Today's page around it. */
 const shownDay = () => document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)');
 const root = () => document.querySelector<HTMLElement>('.tdphone');
-/** How tall the day's list is while it's pinned, else 0. */
-const pinnedList = () => root()?.querySelector<HTMLElement>('.dlband.pinned')?.offsetHeight ?? 0;
-/** The screen y under the folded slim bar, where the day shows from, and under the day's list while that's pinned there. */
+/** How tall something is while it's pinned under the slim bar, else 0: the day's list, and the row to connect a calendar. */
+const pinned = (at: '.dlband' | '.tdcal') => root()?.querySelector<HTMLElement>(`${at}.pinned`)?.offsetHeight ?? 0;
+/** The screen y under the folded slim bar, where the day shows from, and under what's pinned there. */
 const lineOf = (page: HTMLElement) =>
-  page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop) + foldedBand(page) + pinnedList();
+  page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop) + foldedBand(page) + pinned('.dlband') + pinned('.tdcal');
 
 /** Made once for Today's page: `watch` after each render, `land` where the day opens, `stop` as Today goes. */
 export function todayPlace() {
@@ -48,11 +48,12 @@ export function todayPlace() {
       // An hour's label is centred on its line, so the minute lands a label lower, the label whole under the slim bar.
       kept = { minute: pending, below: shownDay()?.querySelector<HTMLElement>('.dayhr')?.offsetHeight ?? 0 };
       pending = null;
-    } else if (kept && list && !pinnedList()) {
-      // The list over it has unpinned: the day stays where it is, with what the list covered now showing above it.
+    } else if (kept && list && !pinned('.dlband')) {
+      // The list over it has unpinned: the day stays where it is, with what the list covered now showing above it. The row
+      // to connect a calendar only goes when it's put away, and the day moves up into its place.
       kept = { ...kept, below: kept.below + list };
     }
-    list = pinnedList();
+    list = pinned('.dlband');
     const y = kept && yOf(shownDay(), kept.minute);
     const by = y === null || y === undefined ? 0 : y - (lineOf(page) + kept!.below);
     // Only a move, since setting the scroll at all stops a fling that's still going.
@@ -67,7 +68,7 @@ export function todayPlace() {
     const day = shownDay();
     const first = day?.querySelector('[data-drop-from][data-drop-to]')?.getBoundingClientRect();
     kept = first?.height && first.top < lineOf(page) ? keepTime(day, lineOf(page)) : null;
-    list = pinnedList();
+    list = pinned('.dlband');
   };
 
   return {

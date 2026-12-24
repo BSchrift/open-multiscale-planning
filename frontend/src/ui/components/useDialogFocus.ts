@@ -5,6 +5,13 @@ let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
+/** What has focus, or for an ⓘ's popover, which goes as focus leaves it, its button (ds/InfoTip.tsx). */
+const focused = () => {
+  const el = document.activeElement as HTMLElement | null;
+  const tip = el?.closest('.infotip');
+  return tip ? document.querySelector<HTMLElement>(`[aria-controls="${tip.id}"]`) : el;
+};
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
@@ -18,7 +25,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
   close.current = onClose;
   // Read while rendering, before an autoFocus field inside can take focus. A menu's item goes as it's chosen, so a
   // dialog it opens goes back to where the menu's opener put focus instead.
-  const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"]') ? pressed : (document.activeElement as HTMLElement | null)));
+  const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"]') ? pressed : focused()));
   useEffect(() => {
     const element = ref.current;
     if (!element) return;

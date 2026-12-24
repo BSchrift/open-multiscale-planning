@@ -137,6 +137,19 @@ final class NativeUITests: XCTestCase {
         exists(app.webText("sharefile:shown"))
     }
 
+    /// A PDF on a task opens in Quick Look, over the app, and closing it comes back to the page.
+    func testAnAttachmentOpensInQuickLookByItsName() {
+        let open = app.webButton("Open file")
+        open.tap()
+        exists(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Lease, signed' OR identifier BEGINSWITH 'Lease, signed'")).firstMatch)
+        // Done, or Close from iOS 26's SDK.
+        let close = app.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close'}")).firstMatch
+        exists(close)
+        close.tap()
+        XCTAssertTrue(wait(for: open, hittable: true), "Quick Look is still in front. On screen:\n\(app.debugDescription)")
+        exists(app.webText("openfile:shown"))
+    }
+
     private func wait(for element: XCUIElement, hittable: Bool) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == %@", NSNumber(value: hittable)), object: element)
         return XCTWaiter.wait(for: [expectation], timeout: patience) == .completed

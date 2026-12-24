@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { go, pane, seed, syncNow } from '../seed';
 import { closeDevices, device, NETWORK, oneOff, signIn } from './devices';
 import { target } from './target';
 
-// A link and a photo added to a task on one device reach another, which opens the photo from private storage. On a
-// deployment, the photo goes through its bucket and its distribution, by the links the API signs.
+// A link, a photo and a file added to a task on one device reach another, which opens the photo and downloads the file
+// from private storage. On a deployment, both go through its bucket and its distribution, by the links the API signs.
 
 const t = target();
 test.use({ baseURL: `http://localhost:${process.env.STACK_WEB_PORT}` });
@@ -55,7 +56,7 @@ async function openTask(page: Page, title: string) {
   return popup;
 }
 
-test('a link and a photo added on one device reach another, which opens the photo', async ({ browser }, info) => {
+test('a link, a photo and a file added on one device reach another, which opens the photo and downloads the file', async ({ browser }, info) => {
   test.setTimeout(180_000);
   const run = randomUUID().slice(0, 8);
   const title = `Fix the gate ${run}`;
@@ -97,14 +98,18 @@ test('a link and a photo added on one device reach another, which opens the phot
   }
   await section.getByLabel('Add photo', { exact: true }).and(a.page.locator('input')).setInputFiles({ name: 'gate.png', mimeType: 'image/png', buffer: Buffer.from(await png(a.page)) });
   await expect(section.getByRole('button', { name: 'Open gate.jpg' })).toBeVisible();
-  await expect(section.getByText('Waiting to upload')).toBeVisible();
+  const lease = `%PDF-1.4 ${run}`;
+  await section.locator('input[aria-label="Add file"]').setInputFiles({ name: 'Lease.pdf', mimeType: 'application/pdf', buffer: Buffer.from(lease) });
+  await expect(section.getByRole('button', { name: 'Download Lease.pdf' })).toBeVisible();
+  await expect(section.getByText('Waiting to upload')).toHaveCount(2);
   await a.page.keyboard.press('Escape');
 
-  // The record syncs, then the photo uploads, then that it's uploaded syncs.
+  // The records sync, then the photo and file upload, then that they're uploaded syncs.
   await syncNow(a.page);
   await syncNow(a.page);
   popup = await openTask(a.page, title);
   await expect(popup.getByText(/^Photo · \d+ KB$/)).toBeVisible(NETWORK);
+  await expect(popup.getByText('PDF · 1 KB')).toBeVisible(NETWORK);
   await a.page.keyboard.press('Escape');
 
   await syncNow(b.page);
@@ -117,14 +122,18 @@ test('a link and a photo added on one device reach another, which opens the phot
   await expect(image).toBeVisible(NETWORK);
   expect(await image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([64, 48]);
   await viewer.getByRole('button', { name: 'Close' }).click();
+  const [download] = await Promise.all([b.page.waitForEvent('download', NETWORK), popup.getByRole('button', { name: 'Download Lease.pdf' }).click()]);
+  expect(download.suggestedFilename()).toBe('Lease.pdf');
+  expect(readFileSync((await download.path())!, 'utf8')).toBe(lease);
   // Kept on this device now, it's the row's thumbnail.
   await expect(popup.locator('.attachicon img')).toBeVisible();
   await b.page.screenshot({ path: info.outputPath('attachments-desktop.png') });
   await b.page.keyboard.press('Escape');
   // A file whose attachment this device no longer holds, as when its task expired: the launch removes it, if a sync
   // hasn't already.
-  const [photo] = await keptFiles(b.page);
-  expect((await keptFiles(b.page, 'left-behind')).sort()).toEqual(['left-behind', photo].sort());
+  const kept = (await keptFiles(b.page)).sort();
+  expect(kept).toHaveLength(2);
+  expect((await keptFiles(b.page, 'left-behind')).sort()).toEqual(['left-behind', ...kept].sort());
   // The same popup on a phone's screen, a sheet from the bottom, with the photo kept on the device from before.
   await b.page.setViewportSize({ width: 390, height: 844 });
   await b.page.reload();
@@ -133,7 +142,7 @@ test('a link and a photo added on one device reach another, which opens the phot
   await b.page.getByRole('button', { name: title, exact: true }).click();
   await expect(popup.locator('.taskpopgrab')).toBeVisible();
   await expect(popup.locator('.attachicon img')).toBeVisible();
-  await expect.poll(() => keptFiles(b.page), NETWORK).toEqual([photo]);
+  await expect.poll(async () => (await keptFiles(b.page)).sort(), NETWORK).toEqual(kept);
   await popup.locator('.taskpopbody').evaluate((el) => el.scrollTo(0, el.scrollHeight));
   // Risen all the way: a page behind another device's runs its animations only once it's in front.
   await b.page.bringToFront();

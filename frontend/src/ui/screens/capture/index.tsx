@@ -307,13 +307,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
-    // Each attachment goes in with the task; a photo's bytes are kept once both are saved.
+    // Each attachment goes in with the task; a photo's or file's bytes are kept once both are saved.
     const kept: [string, Blob][] = [];
     const attached: string[] = [];
     for (const a of drafts) {
       const id = await w.create('attachment', { task_id: task, ...recordOf(a) });
       attached.push(id);
-      if (a.kind === 'photo') kept.push([id, a.file]);
+      if (a.kind !== 'link') kept.push([id, a.file]);
     }
     // A one off's block for its day goes under the id set times use, so they never place a second.
     const placed = at ? await placeBlock(w, task, slotInstants(at, clock.zone()), clock, fields.kind === 'one_off' ? dueBlockId(task, at.date) : undefined) : null;

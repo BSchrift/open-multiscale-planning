@@ -177,6 +177,11 @@ export interface Platform {
    * AirDrop. Elsewhere screens download it (download.ts), and the Mac app asks where to save it.
    */
   saveFile?(name: string, text: string): Promise<void>;
+  /**
+   * Only where the page can't download a file: the iPhone, which shows an attachment in Quick Look, the system's own
+   * viewer. Elsewhere screens download it (download.ts).
+   */
+  openFile?(name: string, file: Blob): Promise<void>;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */
   readonly energy?: Energy;
   /** Only in the apps, whose native code checks and installs a downloaded web bundle. */

@@ -64,6 +64,10 @@ async function open(options: HarnessOptions & { signedIn?: boolean; layout?: Lay
   return { t, popup, section: within(popup).getByRole('region', { name: 'Attachments' }) };
 }
 
+const pageAsText = async (w: Writer) => {
+  await w.create('attachment', { task_id: 't1', kind: 'file', name: 'page.html', size: 3, type: 'text/plain', sha256: 'x', uploaded_at: '2026-11-02T19:00:00Z' }, 'a1');
+};
+const pdfFile = (name = 'Lease.pdf') => new File(['%PDF-1.7'], name, { type: 'application/pdf' });
 const photoFile = (name = 'Whiteboard.png', size = 3) => new File([new Uint8Array(size)], name, { type: 'image/png' });
 
 describe('attachments in the popup', () => {
@@ -230,6 +234,155 @@ describe('attachments in the popup', () => {
     expect(within(viewer).getByRole('img', { name: 'Gate.jpg' })).toHaveAttribute('src', 'blob:photo');
   });
 
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`adds a file from the system's picker, kept here as it is until it uploads (${layout})`, async () => {
+      const { t, section } = await open({ sync: server().sync, layout });
+      const add = await within(section).findByRole('button', { name: 'Add file' });
+      const picker = within(section).getByLabelText('Add file', { selector: 'input' }) as HTMLInputElement;
+      // Offered images, an iPhone asks library, camera or files before it shows the files.
+      expect(picker.accept.includes('image/')).toBe(layout === 'desktop');
+      expect(picker.accept.split(',')).toEqual(expect.arrayContaining(['application/pdf', '.docx', '.csv']));
+      const clicked = vi.spyOn(picker, 'click');
+      await userEvent.click(add);
+      expect(clicked).toHaveBeenCalled();
+      fireEvent.change(picker, { target: { files: [pdfFile()] } });
+      expect(await within(section).findByRole('button', { name: 'Download Lease.pdf' })).toBeVisible();
+      expect(within(section).getByText('Waiting to upload')).toBeVisible();
+      const [record] = await listRecords(t.db, 'attachment');
+      expect(record).toMatchObject({ task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 8, type: 'application/pdf', sha256: 'c2hhMjU2' });
+      expect(await t.platform.files.kept.get(record!.id)!.text()).toBe('%PDF-1.7');
+
+      await userEvent.click(within(section).getByRole('button', { name: 'Remove Lease.pdf' }));
+      expect(await screen.findByText('Removed Lease.pdf.')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await within(section).findByRole('button', { name: 'Download Lease.pdf' })).toBeVisible();
+    });
+  }
+
+  it('says a file is waiting to upload once its bytes are kept, however long after its row shows', async () => {
+    const { t, section } = await open({ sync: server().sync });
+    await within(section).findByRole('button', { name: 'Add file' });
+    let keep = () => {};
+    const { put } = t.platform.files;
+    t.platform.files.put = (id, file) => new Promise((resolve) => (keep = () => void put(id, file).then(resolve)));
+    fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+    expect(await within(section).findByText('Not uploaded yet')).toBeVisible();
+    await act(async () => keep());
+    expect(await within(section).findByText('Waiting to upload')).toBeVisible();
+  });
+
+  it('adds an image chosen as a file as a photo', async () => {
+    const { t, section } = await open({ sync: server().sync });
+    await within(section).findByRole('button', { name: 'Add file' });
+    const png = new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])], 'Board.png', { type: 'image/png' });
+    fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [png] } });
+    expect(await within(section).findByRole('button', { name: 'Open Board.jpg' })).toBeVisible();
+    expect((await listRecords(t.db, 'attachment'))[0]).toMatchObject({ kind: 'photo', type: 'image/jpeg' });
+  });
+
+  it.each([
+    ['a page', new File(['<html><script>alert(1)</script>'], 'page.html', { type: 'text/html' }), "This type of file can't be added."],
+    ['a page named as a PDF', new File(['<html><script>alert(1)</script>'], 'page.pdf', { type: 'application/pdf' }), "This type of file can't be added."],
+    ['a drawing that can hold a script', new File(['<svg onload="alert(1)">'], 'icon.svg', { type: 'image/svg+xml' }), "This type of file can't be added."],
+    ['a file over the limit', new File(['%PDF-', new Uint8Array(14 * MB)], 'Plans.pdf'), 'This file is 14 MB. Files can be up to 10 MB.'],
+  ])('refuses %s, and says why', async (_, file, why) => {
+    const { t, section } = await open({ sync: server().sync });
+    await within(section).findByRole('button', { name: 'Add file' });
+    fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [file] } });
+    expect(await within(section).findByRole('alert')).toHaveTextContent(why);
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
+  });
+
+  it('says a file’s kind and size, with an icon for its kind, and its name as text', async () => {
+    const files: [string, string, string][] = [
+      ['Lease.pdf', 'application/pdf', 'file-pdf'],
+      ['<b>Letter</b>.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'file-text'],
+      ['Costs.csv', 'text/csv', 'file-sheet'],
+      // From a newer app, which takes a type this one doesn't know.
+      ['Model.step', 'model/step', 'file'],
+    ];
+    const { section } = await open({
+      sync: server().sync,
+      seed: async (w) => {
+        for (const [name, type] of files) await w.create('attachment', { task_id: 't1', kind: 'file', name, type, size: 2048, sha256: 'x', uploaded_at: '2026-11-02T19:00:00Z' });
+      },
+    });
+    for (const [i, line] of ['PDF · 2 KB', 'Document · 2 KB', 'Spreadsheet · 2 KB', 'File · 2 KB'].entries()) {
+      const row = (await within(section).findByRole('button', { name: `Download ${files[i]![0]}` })).closest('li')!;
+      expect(within(row).getByText(line)).toBeVisible();
+      expect(row.querySelector('.attachicon svg')).toHaveAttribute('data-icon', files[i]![2]);
+    }
+  });
+
+  it('downloads a file under its own type and ending, never showing it in the page', async () => {
+    const s = server({ open: async () => new Blob(['<html>'], { type: 'text/html' }) });
+    const made: Blob[] = [];
+    const clicked: HTMLAnchorElement[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => (made.push(blob), 'blob:file'));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+    const { section } = await open({ sync: s.sync, seed: pageAsText });
+    await userEvent.click(await within(section).findByRole('button', { name: 'Download page.html' }));
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    expect(clicked[0]).toMatchObject({ download: 'page.html.txt', href: 'blob:file' });
+    expect(made.map((b) => b.type)).toEqual(['text/plain']);
+    expect(screen.queryByRole('dialog', { name: 'page.html' })).toBeNull();
+  });
+
+  it("opens a file in the system's viewer on an iPhone, and says why it cannot", async () => {
+    let offline = true;
+    const s = server({
+      open: async () => {
+        if (offline) throw new OpenError('offline');
+        return new Blob(['<html>'], { type: 'text/html' });
+      },
+    });
+    const openFile = vi.fn(async () => undefined);
+    const { section } = await open({ sync: s.sync, seed: pageAsText, layout: 'phone', openFile });
+    const name = await within(section).findByRole('button', { name: 'Open page.html' });
+    await userEvent.click(name);
+    expect(await within(section).findByRole('alert')).toHaveTextContent("page.html: Couldn't open it. Check your connection.");
+    offline = false;
+    await userEvent.click(name);
+    await waitFor(() => expect(openFile).toHaveBeenCalledWith('page.html.txt', expect.objectContaining({ type: 'text/plain' })));
+    expect(within(section).queryByText("Couldn't open it. Check your connection.")).toBeNull();
+  });
+
+  it('says a file was added, moves to the limit once the tenth is, and says why one that was uploading failed', async () => {
+    const nine = async (w: Writer) => {
+      for (let i = 0; i < 9; i++) await w.create('attachment', { task_id: 't1', kind: 'link', name: `Link ${i}`, url: `https://example.com/${i}` });
+    };
+    const s = server();
+    const { t, section } = await open({ sync: s.sync, seed: nine });
+    await within(section).findByRole('button', { name: 'Remove Link 8' });
+    await within(section).findByRole('button', { name: 'Add file' });
+    fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+    expect(await within(section).findByText('Added Lease.pdf.')).toHaveAttribute('aria-live', 'polite');
+    // Its button has gone, so focus goes to why rather than to the page behind.
+    await waitFor(() => expect(within(section).getByText('A task can have up to 10 attachments.')).toHaveFocus());
+    const [file] = (await listRecords(t.db, 'attachment')).filter((a) => a.kind === 'file');
+    act(() => s.setState(file!.id, { kind: 'uploading', sent: 1 }));
+    expect(within(section).queryByRole('alert')).toBeNull();
+    act(() => s.setState(file!.id, { kind: 'full' }));
+    expect(within(section).getByRole('alert')).toHaveTextContent('Lease.pdf: Not uploaded: storage full');
+  });
+
+  it('opens a file once however often it is pressed, and says it is opening', async () => {
+    let arrive = (_: Blob) => {};
+    const openOnce = vi.fn(() => new Promise<Blob>((resolve) => (arrive = resolve)));
+    const openFile = vi.fn(async () => undefined);
+    const { section } = await open({ sync: server({ open: openOnce }).sync, seed: pageAsText, openFile });
+    const name = await within(section).findByRole('button', { name: 'Open page.html' });
+    await userEvent.click(name);
+    await userEvent.click(name);
+    expect(within(section).getByText('Opening…')).toBeVisible();
+    arrive(new Blob(['hello']));
+    await waitFor(() => expect(openFile).toHaveBeenCalledOnce());
+    expect(openOnce).toHaveBeenCalledOnce();
+    expect(within(section).queryByText('Opening…')).toBeNull();
+  });
+
   it('takes no more than ten', async () => {
     const ten = async (w: Writer) => {
       for (let i = 0; i < 10; i++) await w.create('attachment', { task_id: 't1', kind: 'link', name: `Link ${i}`, url: `https://example.com/${i}` });
@@ -238,12 +391,12 @@ describe('attachments in the popup', () => {
     expect(await within(section).findByText('A task can have up to 10 attachments.')).toBeVisible();
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
     expect(within(section).getByText('A task can have up to 10 attachments.').childNodes).toHaveLength(1);
-    expect(within(section).queryByRole('button', { name: /^Add (link|photo)$/ })).toBeNull();
+    expect(within(section).queryByRole('button', { name: /^Add (link|photo|file)$/ })).toBeNull();
   });
 });
 
 describe('the Now card', () => {
-  it('lists the block’s task’s links, each opening outside the app, and says how many photos it has', async () => {
+  it('lists the block’s task’s links, each opening outside the app, and says how many photos and files it has', async () => {
     const zone = 'America/Chicago';
     await renderScreen('today', {
       now: '2026-11-02T20:00:00Z',
@@ -254,6 +407,7 @@ describe('the Now card', () => {
         await w.create('time_block', { task_id: 't1', start: '2026-11-02T19:00:00Z', end: '2026-11-02T21:00:00Z', tz: zone }, 'b1');
         await w.create('attachment', { task_id: 't1', kind: 'link', name: 'Brief', url: 'https://example.com/brief' });
         await w.create('attachment', { task_id: 't1', kind: 'photo', name: 'Board.jpg', size: 3, type: 'image/jpeg', sha256: 'x' });
+        await w.create('attachment', { task_id: 't1', kind: 'file', name: 'Terms.pdf', size: 3, type: 'application/pdf', sha256: 'x' });
         // A removed one doesn't count.
         await w.create('attachment', { task_id: 't1', kind: 'link', name: 'Old', url: 'https://example.com/old', deleted_at: '2026-11-02T19:00:00Z' });
       },
@@ -263,13 +417,13 @@ describe('the Now card', () => {
     expect(link).toHaveAttribute('href', 'https://example.com/brief');
     expect(link).toHaveAttribute('target', '_blank');
     expect(within(now).queryByRole('link', { name: 'Old' })).toBeNull();
-    expect(within(now).getByText('1 photo')).toBeVisible();
+    expect(within(now).getByText('1 photo, 1 file')).toBeVisible();
   });
 });
 
 describe("Capture's attachments", () => {
   for (const layout of ['desktop', 'phone'] as const) {
-    it(`wait until the task is saved, then go in with it, a photo kept to upload (${layout})`, async () => {
+    it(`wait until the task is saved, then go in with it, a photo and a file kept to upload (${layout})`, async () => {
       const { sync } = server();
       const t = await renderScreen('capture', {
         layout,
@@ -284,19 +438,29 @@ describe("Capture's attachments", () => {
       await within(section).findByRole('button', { name: 'Add photo' });
       fireEvent.change(within(section).getByLabelText('Add photo', { selector: 'input' }), { target: { files: [photoFile('Hinge.png')] } });
       expect(await within(section).findByText('Uploads when you save')).toBeVisible();
+      fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+      await waitFor(() => expect(within(section).getAllByText('Uploads when you save')).toHaveLength(2));
+      expect(within(section).getByRole('button', { name: 'Remove Lease.pdf' })).toBeVisible();
       await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
       await userEvent.type(within(section).getByRole('textbox', { name: 'Address' }), 'https://example.com/hinges');
       await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
       expect(within(section).getByText('Link · example.com')).toBeVisible();
+      // Removing one says so, and focus stays in Capture.
+      await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
+      await userEvent.type(within(section).getByRole('textbox', { name: 'Address' }), 'https://example.com/wrong{Enter}');
+      await userEvent.click(within(section).getAllByRole('button', { name: 'Remove example.com' })[1]!);
+      expect(within(section).getByText('Removed example.com.')).toHaveAttribute('aria-live', 'polite');
+      expect(within(section).getByRole('button', { name: 'Add link' })).toHaveFocus();
       // Nothing is written before Save.
       expect(await listRecords(t.db, 'attachment')).toEqual([]);
       await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
-      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toHaveLength(2));
+      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toHaveLength(3));
       const [task] = await listRecords(t.db, 'task');
-      const [photo, link] = await listRecords(t.db, 'attachment');
+      const [photo, file, link] = await listRecords(t.db, 'attachment');
       expect(photo).toMatchObject({ task_id: task!.id, kind: 'photo', name: 'Hinge.jpg', type: 'image/jpeg' });
       expect(link).toMatchObject({ task_id: task!.id, kind: 'link', url: 'https://example.com/hinges' });
-      expect(t.platform.files.kept.has(photo!.id)).toBe(true);
+      expect(file).toMatchObject({ task_id: task!.id, kind: 'file', name: 'Lease.pdf', type: 'application/pdf' });
+      expect([...t.platform.files.kept.keys()].sort()).toEqual([photo!.id, file!.id].sort());
     });
   }
 });

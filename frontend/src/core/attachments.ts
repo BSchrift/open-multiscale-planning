@@ -6,6 +6,7 @@ import { nowInstant } from './dates';
 import type { Db } from './db';
 import { linkHref } from './notes';
 import { transact } from './records';
+import type { Attachment } from './types';
 
 const KB = 1024;
 const MB = KB * 1024;
@@ -23,6 +24,16 @@ export const usageLine = (used: number, quota: number) => `${formatBytes(used)} 
 export const storageFull = (used: number, quota: number) => `Storage full: ${usageLine(used, quota)}. Remove attachments to make room.`;
 
 export const tooLarge = (size: number, max: number) => `This file is ${formatBytes(size)}. Files can be up to ${formatBytes(max)}.`;
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** How many of each there are: "1 link, 2 photos, 1 file". */
+export const countLine = (rows: readonly Pick<Attachment, 'kind'>[]) =>
+  (['link', 'photo', 'file'] as const)
+    .map((kind) => ({ kind, n: rows.filter((a) => a.kind === kind).length }))
+    .filter(({ n }) => n > 0)
+    .map(({ kind, n }) => plural(n, kind))
+    .join(', ');
 
 /** The longest address a link can have. */
 export const MAX_LINK = 2000;

@@ -185,7 +185,7 @@ export async function fromPlaceList(page: Page, phone: boolean, row: string) {
 }
 
 /** One of Process's Add details: the app's menu on desktop, macOS's own in the Mac app, a sheet of plain buttons on phone. */
-export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link' | 'Photo') {
+export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link' | 'Photo' | 'File') {
   await chooseFromMenu(page, name);
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Add details' }).click();
   if (onMac) return;

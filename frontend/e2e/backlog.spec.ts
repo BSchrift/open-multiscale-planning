@@ -113,10 +113,10 @@ test('a press on a handle offers Move up and Move down', async ({ page }, info) 
   await openBacklog(page, phone);
   const handle = page.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
   if (phone) await expectTapTarget(handle);
-  // The Mac app draws it as macOS's own menu.
-  await chooseFromMenu(page, 'Move up');
+  // The Mac app draws it as macOS's own menu, with its capitals.
+  await chooseFromMenu(page, 'Move Up');
   await (phone ? handle.tap() : handle.click());
-  if (onMac) await expect.poll(() => menuShown(page)).toEqual(['Move up']);
+  if (onMac) await expect.poll(() => menuShown(page)).toEqual(['Move Up']);
   else {
     const menu = page.getByRole('menu', { name: 'Watch a shaping video' });
     await expect(menu.getByRole('menuitem')).toHaveText(['Move up']);

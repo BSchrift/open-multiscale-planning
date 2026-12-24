@@ -154,3 +154,36 @@ for (const size of [17, 53]) {
     }
   });
 }
+
+test('phone: at the largest text, what Schedule says fades out laid out as it was, Undo under its words', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The dock is the phone layout');
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    { type: 'project', id: 'p', fields: { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' } },
+    ...['Collect the sources', 'Write chapter one'].flatMap((title, i): Seed[] => [
+      { type: 'task', id: `t${i}`, fields: { kind: 'project', project_id: 'p', title, estimate_min: 60 } },
+      { type: 'week_pick', id: `pick:${WEEK}:t${i}`, fields: { week_start: WEEK, task_id: `t${i}`, minutes: 60 } },
+    ]),
+  ]);
+  await startPlanningOnToday(page);
+  await textSize(page, 53);
+  await page.evaluate(() => void ((window as { multiscaleToastsStay?: boolean }).multiscaleToastsStay = true));
+  // The copy that fades is held as it starts, to be measured.
+  await page.addStyleTag({ content: '.pktoastgone { animation-play-state: paused !important; }' });
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /^Schedule/ }).click();
+  await page.locator('.schchoices').getByRole('button', { name: 'Place later' }).click();
+  /** Where Undo and the words sit inside a message. */
+  const laidOut = (selector: string) =>
+    page.locator(selector).evaluate((el) => {
+      const from = el.getBoundingClientRect();
+      return [el.querySelector('span')!, el.querySelector('button')!].map((part) => {
+        const r = part.getBoundingClientRect();
+        return [r.left - from.left, r.top - from.top, r.width, r.height].map(Math.round);
+      });
+    });
+  const was = await laidOut('.pktoast');
+  // A tap on words puts it away.
+  await page.locator('.flowdock').getByText('Write the report').click();
+  await expect(page.locator('.pktoast')).toHaveCount(0);
+  expect(await laidOut('.pktoastgone')).toEqual(was);
+});

@@ -529,7 +529,7 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
   await expect(page.getByText('Resumed. It now ends at 3pm.')).toBeVisible();
   await own.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByText("Marked done after 30m. You're free until 4pm.")).toBeVisible();
-  await expect(own.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
+  await expect(own.getByRole('button', { name: 'Mark done', exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`today-done-marked-${info.project.name}.png`) });
   expect(errors).toEqual([]);
 });

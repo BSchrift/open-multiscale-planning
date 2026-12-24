@@ -365,7 +365,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   then `has details` with the notes mark; the meta beside it is read on its own, its times in full
   words where it's `Said`. A long
   name wraps in its own column and the circle, the meta and the end stay on its first line; meta that would take more than
-  two fifths of the row goes under the name. `children` go under those, such as One offs' Update date, and `end` ends the
+  two fifths of the row goes under the name. `children` go under those, such as Later's Until a date… field, and `end` ends the
   row. **`SelectRow`** is the same row while selecting, with a `Checkbox` in the circle's place and the whole row its
   label, tinted when picked.
   - The handle that reorders, a goal's own tasks' `end`, is the `drag` icon in `--ink-3` with no box, 44pt to press on

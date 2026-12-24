@@ -210,6 +210,10 @@ describe('analytics, stretch view', () => {
     expect(screen.queryByRole('button', { name: 'Previous week' })).toBeNull();
     expect(shown(await trend('Total'))).toContain('this stretch');
     expect(document.querySelector('.trendrow [aria-current]')).toBeNull();
+    // The two weeks before October are on the chart but not in the total: paler, and they say so.
+    const weeks = bars(await trend('Total'));
+    expect(weeks.map((week) => week.getAttribute('aria-label')!.endsWith(', before this stretch'))).toEqual([true, true, false, false, false, false, false, false]);
+    expect(weeks.map((week) => week.classList.contains('outside'))).toEqual([true, true, false, false, false, false, false, false]);
     expect(screen.getByText('Milestones done on their original date').previousSibling).toHaveTextContent('1 of 1');
     expect(screen.getByText('Actual time compared with estimates').previousSibling).toHaveTextContent('+50%');
   });

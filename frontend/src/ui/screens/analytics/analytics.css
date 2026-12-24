@@ -1,6 +1,8 @@
 /* Analytics: each chart or group of figures is a card holding its own heading. A kind's colour is only in its bars. */
 [data-layout='phone'] .analytics { gap: var(--gap-section); }
 :where([data-layout]) .analytics .stats { padding: var(--pad-card); }
+/* The last pattern ends at the card's padding. */
+:where([data-layout]) .analytics :is(.qrow, .rowline):last-child { padding-bottom: 0; }
 :where([data-layout]) .analytics .cardhead > .btn { text-align: start; }
 /* One offs are apart from the goals. */
 :where([data-layout]) .analytics .apart { padding-top: var(--space-3); border-top: var(--border-hairline) solid var(--hairline); }

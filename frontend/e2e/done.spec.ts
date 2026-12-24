@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 import { answerLater, openStrip } from './today';
@@ -73,6 +73,16 @@ async function open(page: Page) {
 
 const done = (page: Page) => pane(page, 'Done');
 const group = (page: Page, name: string) => done(page).getByRole('region', { name });
+/** Where the first line of an element's words sits: its baseline, whatever its size. */
+const baseline = (el: Locator) =>
+  el.evaluate((e) => {
+    const text = document.createTreeWalker(e, NodeFilter.SHOW_TEXT).nextNode()!;
+    const words = document.createRange();
+    words.selectNodeContents(text);
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = getComputedStyle(text.parentElement!).font;
+    return words.getClientRects()[0]!.top + pen.measureText('x').fontBoundingBoxAscent;
+  });
 
 test('from Today’s line to Done, where a block waiting for an answer is answered Done, moves into the list, and Undo takes it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -97,6 +107,8 @@ test('from Today’s line to Done, where a block waiting for an answer is answer
     await expectTapTarget(done(page).getByRole('button', { name: 'Previous day' }));
     await expectTapTarget(done(page).getByRole('button', { name: 'Next day' }));
   }
+  // The answer sits on the line of the name it answers.
+  expect(Math.abs((await baseline(mark)) - (await baseline(group(page, 'To answer').locator('.donename'))))).toBeLessThanOrEqual(1);
   await mark.click();
   const sheet = page.getByRole('dialog', { name: '1 missed block' });
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();
@@ -149,6 +161,10 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     expect(words!.y + words!.height).toBeLessThanOrEqual(head!.y + head!.height + 0.5);
     const tops = await page.locator('.hours, .colbody').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
+    // Today's disc leaves its line level with the other days'.
+    const lines = await Promise.all((await page.locator('.dnlink').all()).map(baseline));
+    expect(lines.length).toBeGreaterThan(1);
+    expect(Math.max(...lines) - Math.min(...lines)).toBeLessThanOrEqual(0.5);
     await heading.click();
   }
   await expect(done(page).getByText('Wednesday, Nov 11')).toBeVisible();

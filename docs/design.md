@@ -272,7 +272,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List. New choices use `ChoiceField`.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List, one to a line at large text. New choices
+  use `ChoiceField`.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
@@ -390,7 +391,7 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   or day shows, so the arrows never move: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
   to 13" />`. It fills PageHead's `meta` line on Week, phone Today, Analytics and Done, and gives the planning flows their
   week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
-  the arrows, and This week or Today goes under them.
+  the arrows, no larger than lets "Wednesday," fit there, and This week or Today goes under them.
 - **`PageLayout`**: one main column and an aside, for Today, Week's side panels and Plan: two columns from about 1100
   CSS px, the aside under the main column below that, everywhere.
 - **`FoldHeader`**: a fold's head: label, the count as Meta, then the chevron straight after, down while shut and up
@@ -411,7 +412,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   role=meter, valued 0 to the total (past full, the value for both, so it reads full). `bare` leaves the line out where
   words beside it say the same, and gives the track a 1px `--line`; `current` marks the one on view.
 - **`BarColumns`**: N equal fixed columns that never wrap, each named in full; their Caption caps at its 23pt size, with
-  an optional second line. The `current` one takes the current-place look and aria-current.
+  an optional second line. The `current` one takes the current-place look and aria-current. One `outside` the total
+  beside them, such as a week before the stretch, is paler, and its name says so.
 - **`Timeline`** and **`TimelineKey`**: for Plan, planning's Projects step and Goals: the weeks' axis, a track per row
   with its span in its kind, milestone diamonds (filled in this plan, hollow not, red overdue, ringed project end), the
   today line, the stretch being planned (`band`) and this week's column. Those two are different things in two looks,

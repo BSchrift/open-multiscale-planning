@@ -90,6 +90,8 @@ export interface BarColumn {
   value: number;
   /** The one on view, in the current-place look: strong words over a 2px rule. */
   current?: boolean;
+  /** Not in the total the columns are shown beside, such as a week before the stretch: paler, its words quiet. */
+  outside?: boolean;
 }
 
 /** N equal fixed columns that never wrap: each named in full, its visible words capped so they can't run together. */
@@ -98,7 +100,7 @@ export function BarColumns(props: { label: string; columns: readonly BarColumn[]
   return (
     <ul className="barcols" aria-label={props.label} style={{ gridTemplateColumns: `repeat(${props.columns.length}, minmax(0, 1fr))` }}>
       {props.columns.map((c) => (
-        <li key={c.name} aria-current={c.current || undefined} aria-label={c.name}>
+        <li key={c.name} className={c.outside ? 'outside' : undefined} aria-current={c.current || undefined} aria-label={c.name}>
           <span className="barcoltrack" aria-hidden="true">
             <span className={`barcolfill ${props.kind ?? 'accent'}`} style={{ height: `${(c.value / max) * 100}%` }} />
           </span>

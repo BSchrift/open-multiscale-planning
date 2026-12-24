@@ -295,12 +295,13 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; isWeek: boolean;
               kind={kind}
               max={max}
               columns={r.bars.map((b) => ({
-                name: `${formatWeekRange(b.week)}, ${b.min ? `${minutesSaid(b.min)} worked` : 'nothing worked'}`,
+                name: `${formatWeekRange(b.week)}, ${b.min ? `${minutesSaid(b.min)} worked` : 'nothing worked'}${props.isWeek || b.on ? '' : ', before this stretch'}`,
                 // Desktop's columns have room for each week's time. With the times shown, the first row's dates name the
                 // columns for the rows under it.
                 ...(!times ? { label: <Halves>{formatDate(b.week)}</Halves> } : i ? { label: hm(b.min) } : { label: <Halves>{formatDate(b.week)}</Halves>, second: hm(b.min) }),
                 value: b.min,
                 current: props.isWeek && b.on,
+                outside: !props.isWeek && !b.on,
               }))}
             />
           </div>

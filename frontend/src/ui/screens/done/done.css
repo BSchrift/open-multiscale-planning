@@ -6,7 +6,9 @@
 [data-layout] .donetot .capbar { gap: var(--border-emphasis); height: var(--space-3); border-radius: var(--radius-pill); background: none; }
 [data-layout='phone'] .donetot .capbar { height: var(--space-2); }
 [data-layout] .donetot .legend { font-size: var(--fs-meta); line-height: var(--lh-meta); }
-[data-layout] .donetot .legend i { width: max(10px, 0.7em); height: max(10px, 0.7em); border-radius: var(--radius-circle); }
+/* A name too long for the line wraps under itself, not under its dot. */
+[data-layout] .donetot .legend > span { display: inline-flex; align-items: baseline; gap: max(var(--space-2), 0.4em); }
+[data-layout] .donetot .legend i { flex: none; width: max(10px, 0.7em); height: max(10px, 0.7em); margin: 0; border-radius: var(--radius-circle); }
 [data-layout] .seg-planning { background: var(--line); }
 
 /* Rows run edge to edge, so the head is what's padded. */
@@ -29,6 +31,7 @@
 [data-layout] .doneend > * { display: block; }
 [data-layout] .doneend b { color: var(--ink); font-weight: var(--fw-strong); }
 [data-layout] .donerow .lrowtrail > .btn { margin-block: calc((var(--lh-body) - var(--tap)) / 2); }
+[data-layout='desktop'] .donerow .lrowtrail > .btn { margin-block: calc((var(--lh-body) - var(--tap-compact)) / 2); }
 /* At the large text sizes a row stacks (parts.css), and a tag's name wraps rather than being cut. */
 :root[data-text='large'] [data-layout] .doneend { text-align: start; }
 :root[data-text='large'] [data-layout] .donerow .lrowtrail > .btn { margin-block: 0; }

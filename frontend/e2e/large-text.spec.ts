@@ -14,7 +14,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
-import { openBlock, openStrip, todayRead } from './today';
+import { answerLater, openBlock, openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -186,6 +186,72 @@ test("at the largest text, an icon button's icon sits in the middle of its box",
     expect(Math.abs(icon!.x + icon!.width / 2 - (box!.x + box!.width / 2))).toBeLessThanOrEqual(1);
   }
   await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
+});
+
+test("at the largest text, Done's longest day wraps between its arrows, and a kind's time wraps under its name", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(5, '18:00')) });
+  await openSeeded(page, [
+    { type: 'practice', id: 'pr', fields: { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' } },
+    { type: 'time_block', id: 'piano', fields: { practice_id: 'pr', start: at(4, '08:30'), end: at(4, '09:00'), tz: 'America/Chicago' } },
+    { type: 'block_outcome', id: 'outcome:piano', fields: { result: 'done', answered_at: at(4, '09:00'), logged_min: 30 } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Done/ }).click();
+  const done = pane(page, 'Done');
+  await done.getByRole('button', { name: 'Previous day' }).click();
+  const day = done.getByText(/^Wednesday,? Nov 4$/);
+  await expect(day).toBeVisible();
+  await textSize(page, 53);
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 844 });
+    const card = (await done.getByRole('region', { name: 'Totals' }).boundingBox())!;
+    const [back, next] = await Promise.all(['Previous day', 'Next day'].map(async (name) => (await done.getByRole('button', { name }).locator('svg').boundingBox())!));
+    const words = (await day.boundingBox())!;
+    expect(await spills(day)).toEqual([]);
+    for (const arrow of [back!, next!]) {
+      // On the page's edges, not past them, and beside the day rather than above it.
+      expect(arrow.x, `at ${width}pt`).toBeGreaterThanOrEqual(card.x - 1);
+      expect(arrow.x + arrow.width, `at ${width}pt`).toBeLessThanOrEqual(card.x + card.width + 1);
+      expect(arrow.y).toBeGreaterThan(words.y);
+      expect(arrow.y + arrow.height).toBeLessThan(words.y + words.height);
+    }
+    expect(back!.x + back!.width).toBeLessThanOrEqual(words.x);
+    expect(next!.x).toBeGreaterThanOrEqual(words.x + words.width);
+
+    // Its dot stands clear of its name, and every line starts where the name does.
+    const [dot, lines] = await done.locator('.legend > span').first().evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      text.setStartAfter(el.querySelector('i')!);
+      return [el.querySelector('i')!.getBoundingClientRect().right, [...text.getClientRects()].filter((r) => r.width > 0).map((r) => r.left)] as const;
+    });
+    expect(Math.max(...lines) - Math.min(...lines), `at ${width}pt`).toBeLessThanOrEqual(1);
+    expect(lines[0]! - dot).toBeGreaterThanOrEqual(12);
+  }
+  await page.screenshot({ path: info.outputPath('done-wednesday-53.png') });
+});
+
+test("at the largest text, Analytics' Week and This stretch fit the page, one to a line, and an answer's mark fills its badge", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(5, '18:00')) });
+  await openSeeded(page, [...week, { type: 'block_outcome', id: 'outcome:b2', fields: { result: 'done', answered_at: at(2, '17:00') } }]);
+  await answerLater(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Analytics/ }).click();
+  const analytics = pane(page, 'Analytics');
+  const views = analytics.getByRole('group', { name: 'Analytics time range' }).getByRole('button');
+  await expect(views).toHaveText(['Week', 'This stretch']);
+  await textSize(page, 53);
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [first, second] = await Promise.all((await views.all()).map(async (view) => (await view.boundingBox())!));
+    expect(second!.y, `at ${width}pt`).toBeGreaterThanOrEqual(first!.y + first!.height);
+    expect(second!.x + second!.width, `at ${width}pt`).toBeLessThanOrEqual(width);
+    expect(await spills(views)).toEqual([]);
+  }
+  const [badge, mark] = await analytics.locator('.ansbadge.b-done').first().evaluate((el) => [el.getBoundingClientRect().width, el.querySelector('svg')!.getBoundingClientRect().width] as const);
+  expect(badge).toBeGreaterThan(16);
+  expect(mark / badge).toBeGreaterThan(0.6);
+  await page.screenshot({ path: info.outputPath('analytics-views-53.png') });
 });
 
 test("at the largest text, Plan's month labels end above the first project's dividing line", async ({ page }, info) => {

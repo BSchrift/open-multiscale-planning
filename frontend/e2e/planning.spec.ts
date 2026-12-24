@@ -1,7 +1,7 @@
 import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
-import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, go, openSeeded, startPlanningOnToday, withClockStill } from './seed';
 import type { Seed } from './seed';
 import { expectTravelled, swipes, watchSwipes } from './swipes';
 
@@ -491,16 +491,19 @@ test('dragging an estimate in Pick follows the mouse and saves once, where it wa
   const from = EST_STEPS.indexOf(120);
   const to = EST_STEPS.indexOf(360);
   const before = await commits(page);
-  await page.mouse.move(...at(from));
-  await page.mouse.down();
-  let last = from;
-  for (let step = from + 1; step <= to; step++) {
-    await page.mouse.move(...at(step), { steps: 3 });
-    const now = Number(await slider.inputValue());
-    expect(now, `the thumb at step ${step}`).toBeGreaterThanOrEqual(last);
-    last = now;
-  }
-  await page.mouse.up();
+  // On a clock standing still, so it's a quick drag, stop to stop, however slowly a busy machine makes it.
+  await withClockStill(page, async () => {
+    await page.mouse.move(...at(from));
+    await page.mouse.down();
+    let last = from;
+    for (let step = from + 1; step <= to; step++) {
+      await page.mouse.move(...at(step), { steps: 3 });
+      const now = Number(await slider.inputValue());
+      expect(now, `the thumb at step ${step}`).toBeGreaterThanOrEqual(last);
+      last = now;
+    }
+    await page.mouse.up();
+  });
   await expect(slider).toHaveAttribute('aria-valuetext', '6h');
   // Letting go sets the popover's draft; Save writes it, once.
   expect(await commits(page)).toBe(before);

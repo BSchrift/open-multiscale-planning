@@ -35,6 +35,7 @@ import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { NoteMark } from '../../components/notes/NoteMark';
+import { PauseInfo } from '../../components/planning/PauseInfo';
 import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { HOLD_MS, SLOP_PX, swallowClick } from '../../components/weekgrid';
@@ -524,16 +525,15 @@ function ProjectSettings(props: {
           </div>
         </form>
         {(project.state === 'active' || project.state === 'paused') && (
-          <div className="stack8">
-            <div>
-              <Button
-                size="compact"
-                type="button"
-                onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
-              >
-                {project.state === 'paused' ? 'Resume' : 'Pause'}
-              </Button>
-            </div>
+          <div className="row">
+            <Button
+              size="compact"
+              type="button"
+              onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
+            >
+              {project.state === 'paused' ? 'Resume' : 'Pause'}
+            </Button>
+            <PauseInfo />
           </div>
         )}
         {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} closing={closing} />}

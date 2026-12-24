@@ -12,7 +12,8 @@ import { createTestPlatform } from '../../platform/testing';
 import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
-import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
+import { EST_STEPS, EstimateSlider } from './EstimateSlider';
+import { placeOf } from './estimateDrag';
 import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
@@ -38,14 +39,14 @@ async function inApp(ui: ReactNode, layout: Layout = 'desktop') {
 }
 
 describe('EstimateSlider', () => {
-  it('has 5-minute steps to 2h, coarser to 16h, and starts from none', () => {
+  it('has stops 5 minutes apart to 2h and further apart to 16h, from none, with any other time between its two', () => {
     expect(EST_STEPS[0]).toBe(0);
     expect(EST_STEPS.slice(1, 25).every((s, i) => s === (i + 1) * 5)).toBe(true);
     expect(EST_STEPS[25]).toBe(150);
     expect(EST_STEPS[EST_STEPS.length - 1]).toBe(960);
-    expect(estIndex(0)).toBe(0);
-    expect(estIndex(52)).toBe(EST_STEPS.indexOf(50));
-    expect(estIndex(5000)).toBe(EST_STEPS.length - 1);
+    expect(placeOf(0)).toBe(0);
+    expect(placeOf(52.5)).toBe(EST_STEPS.indexOf(50) + 0.5);
+    expect(placeOf(5000)).toBe(EST_STEPS.length - 1);
   });
 
   it('reads as a value, and reports minutes', async () => {

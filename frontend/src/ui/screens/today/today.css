@@ -55,22 +55,19 @@
 [data-layout] .spentring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 [data-layout] .spentring circle, [data-layout] .nowkey circle { fill: none; stroke-width: 7; }
 [data-layout] .nowkey circle { stroke-width: 3; }
-[data-layout] .now .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
-[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
+[data-layout] .now .rtrack, [data-layout] .nowkey .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
+[data-layout] .now .rfill, [data-layout] .nowkey .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
 [data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
 [data-layout] .spentring.paused .rmid { color: var(--ink-3); }
 [data-layout] .rmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
 [data-layout] .now .sign, [data-layout] .raised .sign { flex: none; width: 10px; height: 10px; }
-[data-layout] .now .sign .bars, [data-layout] .raised .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-[data-layout] .now .sign .play, [data-layout] .raised .sign .play { fill: var(--accent-text); }
+[data-layout] .now .sign .bars, [data-layout] .nowkey .sign .bars, [data-layout] .raised .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+[data-layout] .now .sign .play, [data-layout] .nowkey .sign .play, [data-layout] .raised .sign .play { fill: var(--accent-text); }
 [data-layout] .nowlabel { display: flex; align-items: center; gap: var(--space-1); }
 /* The ⓘ keeps the label's line height: its target overhangs it rather than pushing the countdown down. */
-[data-layout] .nowinfo { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--accent-text); }
-[data-layout='phone'] .nowinfo { width: 44px; height: 44px; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)); }
-[data-layout] .nowinfo svg {width: var(--icon-md);height: var(--icon-md)}
-[data-layout] .nowkey { display: grid; gap: var(--space-2); margin: var(--space-2) 0; padding: var(--space-3) var(--space-4); border: 1.5px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); font-size: var(--fs-label); }
-[data-layout] .nowkeyrow { display: flex; align-items: center; gap: var(--space-2); }
-[data-layout] .nowkey svg, [data-layout] .nowkey .sign { flex: none; width: 16px; height: 16px; }
+[data-layout] .nowinfo { margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)); }
+[data-layout='phone'] .nowinfo { margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)); }
+[data-layout] .nowkey svg { width: var(--icon-sm); height: var(--icon-sm); }
 [data-layout] .nowkey .sign { box-sizing: border-box; padding: var(--space-1); }
 [data-layout] .nowkey svg:first-child:not(.sign) { transform: rotate(-90deg); }
 
@@ -166,7 +163,7 @@
    end, clear of the blocks' names, which start at their left, and the hours' labels. It floats over the day and blocks
    raised on it, under the strip opened over them, and takes no height, so the day never moves as it comes or goes. One
    line; at the accessibility text sizes, its count alone, its name still saying it all. */
-[data-layout='phone'] .tdask { position: sticky; top: calc(var(--fold-band, 56px) + var(--day-list, 0px)); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
+[data-layout='phone'] .tdask { position: sticky; top: calc(var(--fold-band, 56px) + var(--day-list, 0px) + var(--connect-row, 0px)); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
 [data-layout='phone'] .tdask > .btn { gap: var(--space-1); margin-top: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-pill); box-shadow: var(--shadow-2); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; pointer-events: auto; }
 [data-layout='phone'] .tdask > .btn svg { flex: none; width: 1em; height: 1em; }
 [data-layout='phone'] .tdbig .tdaskw { display: none; }
@@ -260,11 +257,12 @@
    which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear
    of it too, by a scroll margin of its height rather than the page's scroll padding, since the list's own controls are in
    that padding: focus on one would scroll the page to show it, and the stuck list with it, till the day came down. */
-[data-layout='phone'] .tdphone .tdpaged * {
-  scroll-margin-top: var(--day-list, 0px);
+[data-layout='phone'] .tdphone .tdpaged *,
+[data-layout='phone'] .tdphone > :is(.dlband, .tdcal) ~ :not(.tdcal) * {
+  scroll-margin-top: calc(var(--day-list, 0px) + var(--connect-row, 0px));
 }
 /* The list's own controls, stuck a little into that padding, are in view where they are. */
-[data-layout='phone'] .dlband.pinned * {
+[data-layout='phone'] :is(.dlband, .tdcal).pinned * {
   scroll-margin-top: calc(-1 * var(--space-2));
 }
 /* Its heading, brought back as the list unpins, stops where it was while pinned. */
@@ -280,6 +278,38 @@
   position: sticky;
   top: var(--fold-band, 56px);
   z-index: calc(var(--z-sticky) - 1);
+}
+/* The row to connect a calendar (ConnectRow.tsx), stuck under the day's list. */
+[data-layout='phone'] .tdcal {
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-1));
+  padding: 0 var(--space-4) var(--space-2);
+  background: var(--ground);
+}
+[data-layout='phone'] .tdcal.pinned {
+  position: sticky;
+  top: calc(var(--fold-band, 56px) + var(--day-list, 0px));
+  z-index: calc(var(--z-sticky) - 1);
+}
+[data-layout='phone'] .tdcal > .card {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  box-shadow: var(--shadow-1);
+}
+[data-layout='phone'] .tdcal .btn:first-child {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  padding-inline: var(--space-2);
+  font-weight: var(--fw-regular);
+  text-align: left;
+}
+[data-layout='phone'] .tdcal .btn:first-child .ico {
+  color: var(--ink-2);
+}
+/* The card's edge is enough: × needs none of its own. */
+[data-layout='phone'] .tdcal .btn-icon {
+  border-color: transparent;
+  background: transparent;
 }
 [data-layout='phone'] .dlband > .card {
   padding: 0 var(--space-3) var(--space-1);

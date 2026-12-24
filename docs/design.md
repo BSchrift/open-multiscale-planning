@@ -336,18 +336,21 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   three rows at most, the third "N more", which opens the day's whole list.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
-- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
-  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
-  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
-  wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
-  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
-  hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
-  thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
-  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
-  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
-  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
-  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
-  app installed before the wheel keeps the field.
+- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
+  5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
+  it, so a short time is easy to hit. Past 2h a quick drag goes stop to stop with the thumb under the finger, and a slow
+  one, under 60px a second, goes in fives from there, 8px or more of the finger to each, past the track's ends too
+  (`estimateDrag.ts`). The arrow keys go in fives, Page Up and Page Down by 30 minutes, and a screen reader's own move
+  stop to stop. The value after it is a button named for the value and the slider, "5h, edit time estimate", in one
+  column of fixed width: on desktop it looks like text, with a wash and a text cursor on hover; on phone it sits in a
+  quiet capsule. It opens a field in its place, the same size, that takes "5h 20m", "5:20", "320m" or "1.5h"; a number
+  on its own is hours under 10 and minutes from 10, or always hours with `kind="aim"`. Enter, Tab or a click away sets
+  it, rounded to 5 minutes and up to 99h 55m (`max`), with the thumb at the end past 16h; Esc puts the old value back.
+  Esc and Enter stop at the field, and focus goes back to the slider. Text that isn't a time gets a red edge and "Not a
+  time" laid over the space below, so nothing moves. In the iPhone app the value opens the system's hours and minutes
+  wheel instead, in a popover at the value (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99
+  and minutes in fives, each stop setting the time as the slider does; a tap outside, VoiceOver's escape or Esc closes
+  it and focus comes back to the value. An app installed before the wheel keeps the field.
 - **`Fold`**: a section that opens and closes in place under the button that turns it, `<Fold open={open}
   id={listId}>...</Fold>`, with the button's `aria-expanded={open}` and `aria-controls={listId}`. The button says the
   change at once; the content stays drawn as it closes, as it last was while open, but inert, so nothing in it can be
@@ -356,6 +359,20 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
   section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
   focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+- **`InfoTip`**: the ⓘ, for what something on the screen means or does, never opened in place, which would push what's
+  below it down: `<InfoTip label="What pausing does">One or two short sentences.</InfoTip>`. The label names the button
+  and its popover. The button is the `info` icon in `--ink-2`, 36px on desktop and 44pt on phone. The popover is
+  `--raised` with `--shadow-2`, edged in `--line` on a dialog, Label text and at most 21 times its size wide. It hangs
+  below the button from the start of the button's line, or with `from="button"` from the button's end, whichever hides
+  less of what the words are about, or above where there's more room, and keeps 16px from the window's edges and clear
+  of the notch; too tall for either, it takes the window's height over the button, and scrolls. It takes focus, so a
+  screen reader reads it, keeps to it and finds a Close, drawn only when it covers its button, and it's drawn in the
+  dialog its button is in. Esc, a press outside, which reaches nothing under it, or the button closes it and gives focus
+  back; Tab closes it and goes on from the button. A key to signs goes in `className="infokey"`, a line each. It's drawn
+  over the page, so the reference page doesn't hold it; `e2e/info-tips.spec.ts` does.
+- **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
+  as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
+  each.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,

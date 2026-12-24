@@ -24,6 +24,7 @@ import { axisMonths, axisPercent } from '../../components/TimelineBar';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { InfoTip } from '../../components/ds/InfoTip';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { ProjectBody } from '../goals/ProjectView';
@@ -369,7 +370,6 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const flow = withProgress(usePlanFlow(), settings, on);
   const where = whereNow(settings, on, flow);
   const [editing, setEditing] = useState(props.params.cadence === 'edit');
-  const [about, setAbout] = useState(false);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
   const planning = useStretchPlanning();
@@ -451,19 +451,12 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {planning.at && <p className="small">{planning.at}</p>}
         </>
       ) : (
-        <>
-          <div className="row stnone">
-            <h2>{name}</h2>
-            {!ever && (
-              <button type="button" className="stinfo" aria-label="About stretches" aria-expanded={about} onClick={() => setAbout(!about)}>
-                <Icon name="info" />
-              </button>
-            )}
-          </div>
-          <Fold open={about}>
-            <p className="small quiet">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</p>
-          </Fold>
-        </>
+        <div className="row stnone">
+          <h2>{name}</h2>
+          {!ever && (
+            <InfoTip label="About stretches">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</InfoTip>
+          )}
+        </div>
       )}
       {editing ? (
         <CadenceEditor

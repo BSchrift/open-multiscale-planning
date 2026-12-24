@@ -84,10 +84,11 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
     await expect(now.getByRole('timer')).toHaveText('38:00');
     const key = now.getByRole('button', { name: 'What the ring means' });
     await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press Alt+P to pause the countdown');
+    const words = page.getByRole('dialog', { name: 'What the ring means' });
+    await expect(words).toContainText('Tap the ring or press Alt+P to pause the countdown');
     await shot('ring-key');
-    await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(words).toHaveCount(0);
   }
 
   await ring.click();

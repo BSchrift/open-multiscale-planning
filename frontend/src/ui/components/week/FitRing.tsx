@@ -6,10 +6,11 @@
 import type { FitState } from '../../../core/weekNumbers';
 import './week.css';
 
-const R = 15;
-const C = 2 * Math.PI * R;
-/** A stroke dash filling a share of the circle. Lengths rather than pathLength, which older WebKit ignores on circles. */
-const dash = (share: number) => `${(Math.max(0, Math.min(1, share)) * C).toFixed(2)} ${C.toFixed(2)}`;
+export const R = 15;
+/** A share of the circle, as a length round it. Lengths rather than pathLength, which older WebKit ignores on circles. */
+export const round = (share: number) => Number((Math.max(0, Math.min(1, share)) * 2 * Math.PI * R).toFixed(2));
+/** A stroke dash filling a share of the circle. */
+export const dash = (share: number) => `${round(share)} ${round(1)}`;
 
 export function FitRing(props: {
   share: number;

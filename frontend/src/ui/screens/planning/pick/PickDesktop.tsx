@@ -1,12 +1,11 @@
 // Pick tasks on desktop: what needs you first, the overdue line and Needs a new time, then one list, this stretch first.
 // Each project's name is over its tasks, with its overdue question on the milestone's line, then One offs, with the
-// week's shape beside it. The lede line says how much is
-// outside this stretch and where, and is the toggle; the end of the list repeats it. Select ticks rows that show to act
-// on together.
+// week's shape beside it. The lede line says how much is outside this stretch, and is the toggle that hides and shows it;
+// the end of the list repeats it. Select ticks rows that show to act on together.
 
 import { useEffect, useId, useRef } from 'react';
 import { BacklogsSection } from './Backlogs';
-import { EmptyCard, OneOffsSection, OtherProjects, Others, ProjectSection, underOther } from './Cards';
+import { EmptyCard, OneOffsSection, OtherProjects, Others, ProjectSections, underOther } from './Cards';
 import type { ListProps } from './Cards';
 import { LATER_GROUP } from './model';
 import type { PickProject } from './model';
@@ -31,7 +30,7 @@ export const showing = (props: PickProps, out: Outside): PickProject[] => {
 export const selectable = (props: PickProps, out: Outside) =>
   [
     ...showing(props, out).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
-    ...props.view.backlogs.filter((b) => out.backlogOpen(b.goalId)).flatMap((b) => [...b.rows, ...(out.laterOpen(b.goalId) ? b.later : [])]),
+    ...props.view.backlogs.filter((b) => !out.closed(b.goalId)).flatMap((b) => [...b.rows, ...(out.laterOpen(b.goalId) ? b.later : [])]),
     ...props.view.oneOffs.groups.filter((g) => !g.later || out.laterOpen(LATER_GROUP)).flatMap((g) => g.rows),
   ].filter((r) => !props.isDone(r));
 
@@ -46,11 +45,7 @@ export function PickList(props: ListProps & { descId: string }) {
         </div>
       ))}
       <div className="card plist">
-        {view.projects
-          .filter((s) => !underOther(props, s))
-          .map((s) => (
-            <ProjectSection key={s.plan.project.id} {...props} s={s} />
-          ))}
+        <ProjectSections {...props} projects={view.projects.filter((s) => s.listed && !underOther(props, s))} />
         <BacklogsSection {...props} />
         <OneOffsSection {...props} />
         <OtherProjects {...props} />

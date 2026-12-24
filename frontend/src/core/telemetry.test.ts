@@ -56,26 +56,28 @@ describe('startTelemetry', () => {
     t.telemetry.stop();
   });
 
-  it('sends a heartbeat with memory, the page size and the screen each minute', async () => {
+  it('sends a heartbeat with memory, the page size and the screen every 5 minutes, and none between', async () => {
     const t = await setup({});
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect((await t.events()).map((e) => e.eventName)).toEqual(['app.start']);
+    await vi.advanceTimersByTimeAsync(1_000);
     const beat = (await t.events()).at(-1)!;
     expect(beat.eventName).toBe('app.heartbeat');
-    expect(beat.attributes).toMatchObject({ 'app.screen.name': 'week', 'process.memory.usage': 200 * MB, 'browser.dom.nodes': 1500, 'app.uptime': 60 });
+    expect(beat.attributes).toMatchObject({ 'app.screen.name': 'week', 'process.memory.usage': 200 * MB, 'browser.dom.nodes': 1500, 'app.uptime': 300 });
     t.telemetry.stop();
   });
 
-  it('reports the syncs since the last heartbeat with each one, and their bytes, idle minutes too', async () => {
+  it('reports the syncs since the last heartbeat with each one, and their bytes and minutes, idle ones too', async () => {
     const taken = [
       { count: 2, bytes: 3000 },
       { count: 0, bytes: 0 },
     ];
     const t = await setup(undefined, undefined, { syncs: () => taken.shift()! });
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(600_000);
     const synced = (await t.events()).filter((e) => e.eventName === 'app.sync.count');
     expect(synced.map((e) => e.attributes)).toEqual([
-      { 'app.screen.name': 'week', 'sync.count': 2, 'sync.bytes': 3000 },
-      { 'app.screen.name': 'week', 'sync.count': 0, 'sync.bytes': 0 },
+      { 'app.screen.name': 'week', 'sync.count': 2, 'sync.bytes': 3000, 'sync.minutes': 5 },
+      { 'app.screen.name': 'week', 'sync.count': 0, 'sync.bytes': 0, 'sync.minutes': 5 },
     ]);
     t.telemetry.stop();
   });
@@ -93,7 +95,7 @@ describe('startTelemetry', () => {
         }),
       },
     });
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(300_000);
     const events = await t.events();
     expect(events.find((e) => e.eventName === 'app.heartbeat')!.attributes).toMatchObject({
       'process.memory.usage': 200 * MB,
@@ -121,21 +123,21 @@ describe('startTelemetry', () => {
     expect((await t.events()).filter((e) => e.eventName === 'app.energy.daily').map((e) => e.attributes)).toEqual([
       { 'app.screen.name': 'week', 'energy.day': '2026-11-15', 'energy.cpu_seconds': 100, 'energy.background_seconds': 40 },
     ]);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(300_000);
     const events = await t.events();
     expect(events.filter((e) => e.eventName === 'app.energy.exception').map((e) => e.attributes)).toEqual([
       { 'app.screen.name': 'week', 'energy.exception.kind': 'cpu', 'energy.exception.cpu_seconds': 90, 'code.function': 'App+0x10' },
     ]);
     expect(events.find((e) => e.eventName === 'app.heartbeat')!.attributes).toMatchObject({ 'device.battery.charging': true, 'device.low_power': true, 'device.thermal_state': 'nominal' });
     // Each report once.
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(300_000);
     expect((await t.events()).filter((e) => e.eventName?.startsWith('app.energy.'))).toHaveLength(2);
     t.telemetry.stop();
   });
 
   it('still sends the heartbeat when the battery cannot be read', async () => {
     const t = await setup({}, undefined, { energy: { sample: () => Promise.reject(new Error('not now')) } });
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(300_000);
     const beat = (await t.events()).find((e) => e.eventName === 'app.heartbeat')!;
     expect(beat.attributes).toMatchObject({ 'process.memory.usage': 200 * MB });
     expect(beat.attributes).not.toHaveProperty('device.battery.charging');

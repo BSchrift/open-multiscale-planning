@@ -8,7 +8,7 @@
 // left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
 // and a practice has no time left to place.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
 import { formatTime, instantMs } from '../../../core/dates';
@@ -28,8 +28,8 @@ import { BlockName } from '../../components/blocks/BlockName';
 import { capText, keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
-import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { InfoTip } from '../../components/ds/InfoTip';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const MINUTE_MS = 60_000;
@@ -40,7 +40,7 @@ function Countdown(props: { block: BlockRow; now: number }) {
   const m = Math.floor(left / 60) % 60;
   return (
     <div className={`clock${isPaused(props.block) ? ' quiet' : ''}`} role="timer">
-      {h ? `${h}:${pad(m)}` : m}:{pad(left % 60)}
+      {`${h ? `${h}:${pad(m)}` : m}:${pad(left % 60)}`}
     </div>
   );
 }
@@ -128,49 +128,35 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
   );
 }
 
-/** The label over the countdown, with the ⓘ that opens the key to the ring inside the card. */
+/** The label over the countdown, with the ⓘ that says what the ring means. */
 function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
   const { block, now } = props;
-  const [open, setOpen] = useState(false);
   const [keysOn] = useProcessKeys();
-  const keyId = useId();
   const paused = isPaused(block);
   const pausedFor = paused ? Math.floor((now - instantMs(block.paused_at!)) / MINUTE_MS) : 0;
   return (
-    <>
-      <div className="small quiet nowlabel">
-        {!paused ? 'In progress, time left' : pausedFor ? `Paused for ${pauseWords(pausedFor)}` : 'Paused'}
-        <button
-          type="button"
-          className="nowinfo"
-          aria-label="What the ring means"
-          aria-expanded={open}
-          aria-controls={keyId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <Icon name="info" />
-        </button>
-      </div>
-      <Fold open={open} id={keyId}>
-        <div className="nowkey" role="group" aria-label="Key">
-          <div className="nowkeyrow">
+    <div className="small quiet nowlabel">
+      {!paused ? 'In progress, time left' : pausedFor ? `Paused for ${pauseWords(pausedFor)}` : 'Paused'}
+      <InfoTip label="What the ring means" className="nowinfo" from="button">
+        <div className="infokey nowkey">
+          <div>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <circle className="rtrack" cx="8" cy="8" r="6" strokeDasharray={segments(2 * Math.PI * 6)} />
               <circle className="rfill" cx="8" cy="8" r="6" strokeDasharray={dash(0.38, 2 * Math.PI * 6)} />
             </svg>
             Time spent, filling toward the end
           </div>
-          <div className="nowkeyrow">
+          <div>
             <Sign paused={false} />
             {props.phone ? 'Tap the ring to pause the countdown' : `Tap the ring or press ${capText('P', keysOn)} to pause the countdown`}
           </div>
-          <div className="nowkeyrow">
+          <div>
             <Sign paused />
             Resume, and the end moves later
           </div>
         </div>
-      </Fold>
-    </>
+      </InfoTip>
+    </div>
   );
 }
 
@@ -205,12 +191,13 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   useEffect(() => {
     if (phone) return;
     // Not while someone types or works in a dialog, nor with another modifier held, leaving the browser's and the Mac's
-    // keys be. Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden. Option with
-    // P types another character on a Mac, so its code says which key it was.
+    // keys be; the ring's own ⓘ, which names the key, doesn't count. Nor while another tab or a flow is in front: Today's
+    // pane stays mounted behind them, hidden. Option with P types another character on a Mac, so its code says which key
+    // it was.
     const onKey = (event: KeyboardEvent) => {
       const p = event.altKey ? event.code === 'KeyP' : (event.key === 'p' || event.key === 'P') && keysAlone.current;
       if (!p || event.metaKey || event.ctrlKey || event.shiftKey) return;
-      if (event.repeat || event.defaultPrevented || busy() || !latest.current) return;
+      if (event.repeat || event.defaultPrevented || (busy() && !document.activeElement?.closest('.infotip')) || !latest.current) return;
       if (head.current?.closest('[aria-hidden="true"]')) return;
       event.preventDefault();
       latest.current();
@@ -236,7 +223,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
       ) : null;
     return (
       <section className={`now stack${started ? ' timed' : ''}`} aria-label="Current block">
-        <div className="small quiet">Now, {formatRange(cur.start, cur.end, zone)}</div>
+        <div className="small quiet">{`Now, ${formatRange(cur.start, cur.end, zone)}`}</div>
         <h2 ref={head} tabIndex={-1}>
           <BlockName block={cur} />
         </h2>
@@ -266,7 +253,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <div>
             <ClockLabel block={cur} now={now} phone={phone} />
             <Countdown block={cur} now={now} />
-            {paused && <div className="small quiet">Ends at {formatTime(cur.end, zone)} unless you resume.</div>}
+            {paused && <div className="small quiet">{`Ends at ${formatTime(cur.end, zone)} unless you resume.`}</div>}
           </div>
         )}
         {phone && started && (

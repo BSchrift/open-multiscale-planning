@@ -1,0 +1,1 @@
+The planning reminder now says what's waiting, such as Inbox items and what needs a new time.

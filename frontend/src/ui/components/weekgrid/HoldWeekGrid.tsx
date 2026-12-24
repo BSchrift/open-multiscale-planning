@@ -2,6 +2,7 @@
 // its helpers, so they don't load Capture with it.
 
 import { useState } from 'react';
+import type { EffectCallback } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { closestFit, DRAFT_MIN, dragResult, DRAWN_DAY, holdSlot, isPast } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
@@ -16,12 +17,12 @@ import type { WeekGridProps } from './WeekGrid';
 /**
  * A press held on empty time drafts an hour at the quarter hour under it, which moves with the mouse as a block does, a
  * day per column and never into time gone by, and letting go opens Capture on it. A mouse dragged on empty time draws
- * the draft instead, in the pressed day's column. The caller turns it off while a block is open, selected or being placed.
+ * the draft instead, in the pressed day's column. Week turns it off while a block is open or being placed.
  * With newTaskMenu, a right-click on empty time, or Shift-F10 or the menu key on a day, offers New task here whether or
  * not hold is off: it drafts the hour there, or the day's first free hour from the keys, and opens Capture on it.
  */
-export function HoldWeekGrid(props: WeekGridProps & { holdOff: boolean; newTaskMenu?: boolean }) {
-  const { holdOff, newTaskMenu, ...grid } = props;
+export function HoldWeekGrid(props: WeekGridProps & { holdOff?: boolean; newTaskMenu?: boolean; onDraft?: EffectCallback }) {
+  const { holdOff = false, newTaskMenu, onDraft, ...grid } = props;
   const { ctx, blocks } = grid;
   const { layout } = useApp();
   const hr = hourPx(!!grid.editing, grid.zoom);
@@ -34,6 +35,7 @@ export function HoldWeekGrid(props: WeekGridProps & { holdOff: boolean; newTaskM
     earliest: ctx.earliest,
     off: holdOff,
     draws: true,
+    onDraft,
   });
   const [menu, setMenu] = useState<{ label: string; date: LocalDate; minute: number; at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const onEmptyMenu = (date: LocalDate, minute: number | null, at: { x: number; y: number }, from: HTMLElement) => {
@@ -55,6 +57,8 @@ export function HoldWeekGrid(props: WeekGridProps & { holdOff: boolean; newTaskM
           at={menu.at}
           onChoose={() => {
             setMenu(null);
+            // So Capture gives focus back to the day, as Esc in the menu does.
+            menu.from.focus({ preventScroll: true });
             hold.create(menu.date, menu.minute);
           }}
           onClose={() => {

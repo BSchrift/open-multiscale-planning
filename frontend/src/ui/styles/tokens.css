@@ -78,6 +78,8 @@
   --ok-tint: #1e6b3e24;
   /* Placing at 16%: the block being placed. */
   --placing-tint: #c2410c29;
+  /* The ground at 70%: the veil over a calendar block outside the tag filter. */
+  --veil: #efefeab3;
 
   /* Elevation: three shadows and the scrim. */
   /* Cards. */
@@ -250,6 +252,7 @@
     --ok-tint: #6fcf9724;
     /* Placing at 16%: the block being placed. */
     --placing-tint: #f5944d29;
+    --veil: #0d0e10b3;
 
     /* Elevation: three shadows and the scrim. */
     /* Cards. */
@@ -338,6 +341,7 @@
   --ok-tint: #6fcf9724;
   /* Placing at 16%: the block being placed. */
   --placing-tint: #f5944d29;
+  --veil: #0d0e10b3;
 
   /* Elevation: three shadows and the scrim. */
   /* Cards. */
@@ -377,7 +381,7 @@
 /* Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at the
    largest of the usual text sizes (23pt Body), as iOS's own bars do: at the accessibility sizes their words would run
    into each other. Each control's name says its words in full. */
-[data-layout='phone'] :is(.tabs, .sfdays) {
+[data-layout='phone'] :is(.tabs, .tabsearch, .sfdays) {
   --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
   --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
 }

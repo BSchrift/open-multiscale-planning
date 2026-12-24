@@ -1,9 +1,9 @@
 import { expect, macApp, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
-import { processTo } from './journeys/journey';
-import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, go, openSeeded, startPlanningOnToday, textSize, withClockStill } from './seed';
 import type { Seed } from './seed';
+import { expectTravelled, swipes, watchSwipes } from './swipes';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -68,7 +68,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   const slider = pop.getByRole('slider', { name: 'Estimate' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', '5h');
+  await expect(slider).toHaveAttribute('aria-valuetext', '4h 5m');
   // Back where it was, so the suggestions below stay as they are, and Save has nothing to write.
   await page.keyboard.press('ArrowLeft');
   if (phone) await expectTapTarget(pop.getByRole('button', { name: 'Save' }));
@@ -149,7 +149,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   // isn't reached, and finishing is still allowed.
   await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
   await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: 'Place now' })).toBeVisible();
   if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
@@ -158,42 +158,72 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   expect(errors).toEqual([]);
 });
 
-// Process over planning's Inbox step leaves each card on its picture, as it does from the Inbox: a copy of the item
-// shrinks as a chip with the place's name grows where it was, then both go. With Reduce motion nothing moves, but the
-// copy still fades and the chip still fades in, holds and fades out, rather than going before it shows.
+// Review's Unscheduled: a task a row, its circle and its day in reach of a finger, its calendar inside the window, and a
+// day given there shows on that day's list on Today at once.
+test("Review's Unscheduled lists each task to tick off or give a day, which Today then shows", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const pick = (id: string, minutes: number): Seed => ({ type: 'week_pick', id: `pick:2026-11-02:${id}`, fields: { week_start: '2026-11-02', task_id: id, minutes } });
+  const long = 'Compare the three quotes for the floor and write down what each one leaves out before Friday';
+  await startPlanning(page, [{ type: 'task', id: 't3', fields: { kind: 'project', project_id: 'report', title: long, estimate_min: 60 } }, pick('t1', 120), pick('t3', 60)]);
+  await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
+  const list = page.getByRole('region', { name: 'Unscheduled' });
+  await expect(list.getByText('3 tasks · 4h 30m')).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  const circle = list.getByRole('checkbox', { name: 'Collect the sources done' });
+  const addDay = list.getByRole('button', { name: `Add day: ${long}` });
+  if (phone) {
+    await expectTapTarget(circle.locator('xpath=..'));
+    await expectTapTarget(addDay);
+    // The name's target takes in the time under it.
+    const name = list.getByRole('button', { name: 'Collect the sources, Project, 2 hours' });
+    await expectTapTarget(name.locator('xpath=..'));
+    const time = (await list.getByText('2h', { exact: true }).boundingBox())!;
+    await page.mouse.click(time.x + time.width / 2, time.y + time.height / 2);
+    await expect(page.getByRole('dialog', { name: 'Collect the sources' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Collect the sources' })).toHaveCount(0);
+    // At the largest text a row's day goes under its name, and nothing runs off the side.
+    await textSize(page, 53);
+    const wrapped = list.getByRole('button', { name: `${long}, Project, 1 hour` });
+    await expect.poll(async () => (await addDay.boundingBox())!.y - (await wrapped.boundingBox())!.y - (await wrapped.boundingBox())!.height).toBeGreaterThanOrEqual(0);
+    expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.flowpane, .pflow .scroll')].map((el) => el.scrollWidth - el.clientWidth))).toEqual([0, 0, 0]);
+    await textSize(page, 17);
+  }
+  await addDay.click();
+  const cal = page.getByRole('dialog', { name: `Day for ${long}` });
+  await expect(cal.getByRole('radio')).toHaveCount(7);
+  await expect(cal).toBeInViewport({ ratio: 1 });
+  if (phone) await expectTapTarget(cal.getByRole('radio', { name: 'Monday, November 2' }));
+  await cal.getByRole('radio', { name: 'Monday, November 2' }).click();
+  await expect(cal).toHaveCount(0);
+  await expect(list.getByRole('listitem').nth(1)).toContainText(long);
+  await expect(list.getByRole('button', { name: `Mon, change day: ${long}` })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button', { name: 'Mon Nov 2: 1h planned, 1 day task' })).toBeVisible();
+  await circle.click();
+  await expect(page.getByText('Marked Collect the sources done.')).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+  await expect(page.getByRole('region', { name: 'For today' }).getByText(long)).toBeVisible();
+});
+
+// Process over planning's Inbox step goes from item to item as it does from the Inbox: the card swipes off to the right
+// with where its item went on it. With Reduce motion nothing travels, but the item still stays a moment with where it
+// went, rather than going before it shows.
 for (const reduced of [false, true]) {
-  test(`Process in planning's Inbox step shows where each item went${reduced ? ', by fades alone with Reduce motion' : ''}`, async ({ page }, info) => {
+  test(`Process in planning's Inbox step ${reduced ? 'shows where each item went, still, with Reduce motion' : 'swipes each card off with where its item went'}`, async ({ page }) => {
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     await startPlanning(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
     await page.getByRole('button', { name: 'Process 2 items' }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     const first = (await card.getByRole('heading', { level: 1 }).textContent())!;
-    // The copy and the chip as each is drawn: how the copy moves, and the chip's animation and how long it shows.
-    await page.evaluate(() => {
-      const seen: Record<string, unknown> = {};
-      (window as unknown as { leaves: typeof seen }).leaves = seen;
-      new MutationObserver((changes) => {
-        for (const n of changes.flatMap((c) => [...c.addedNodes])) {
-          if (!(n instanceof HTMLElement)) continue;
-          if (n.classList.contains('pxghost')) {
-            const frames = n.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes());
-            seen.copy = { text: n.querySelector('h1')?.textContent, moves: frames.some((f) => f.transform && f.transform !== 'none'), fades: Number(frames.at(-1)?.opacity) };
-          }
-          if (n.classList.contains('pxleave')) {
-            const style = getComputedStyle(n);
-            seen.chip = { text: n.textContent, animation: style.animationName, seconds: parseFloat(style.animationDuration) };
-          }
-        }
-      }).observe(document.body, { childList: true, subtree: true });
-    });
-    await processTo(page, info.project.name === 'phone', 'One offs');
+    await watchSwipes(page);
+    await card.getByRole('button', { name: 'Mark done' }).click();
     await expect(card.getByRole('heading', { level: 1 })).not.toHaveText(first);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { leaves: object }).leaves)).toEqual({
-      copy: { text: first, moves: !reduced, fades: 0 },
-      chip: { text: 'One offs', animation: reduced ? 'pxleavefade' : 'pxleave', seconds: 0.44 },
-    });
-    // Both go once they've played.
-    await expect(page.locator('.pxghost, .pxleave')).toHaveCount(0);
+    const [swipe] = await swipes(page, 1);
+    expect(swipe).toMatchObject({ way: 'off', item: first, struck: true, words: 'Done', ms: 440 });
+    if (reduced) expect(swipe!.at).toEqual([0, 0, 0, 0, 0]);
+    else expectTravelled(swipe!);
+    await expect(page.locator('.pxghost')).toHaveCount(0);
   });
 }
 
@@ -345,6 +375,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }
   const form = page.getByRole('form', { name: 'New task in Write the report' });
+  await form.getByRole('button', { name: 'Add to milestone' }).click();
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
@@ -354,7 +385,8 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter four');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Added Outline chapter four to Draft chapters, 1h in this week.')).toBeVisible();
+  // With no milestone chosen, the next one goes to Project end.
+  await expect(page.getByText('Added Outline chapter four to Write the report, 1h in this week.')).toBeVisible();
   await form.getByRole('button', { name: 'Close' }).click();
   await expect(report.getByRole('button', { name: '1h this week: Outline chapter four' })).toBeVisible();
   await expect(report.getByRole('button', { name: /Outline chapter three$/ })).toHaveCount(0);
@@ -509,16 +541,19 @@ test('dragging an estimate in Pick follows the mouse and saves once, where it wa
   const from = EST_STEPS.indexOf(120);
   const to = EST_STEPS.indexOf(360);
   const before = await commits(page);
-  await page.mouse.move(...at(from));
-  await page.mouse.down();
-  let last = from;
-  for (let step = from + 1; step <= to; step++) {
-    await page.mouse.move(...at(step), { steps: 3 });
-    const now = Number(await slider.inputValue());
-    expect(now, `the thumb at step ${step}`).toBeGreaterThanOrEqual(last);
-    last = now;
-  }
-  await page.mouse.up();
+  // On a clock standing still, so it's a quick drag, stop to stop, however slowly a busy machine makes it.
+  await withClockStill(page, async () => {
+    await page.mouse.move(...at(from));
+    await page.mouse.down();
+    let last = from;
+    for (let step = from + 1; step <= to; step++) {
+      await page.mouse.move(...at(step), { steps: 3 });
+      const now = Number(await slider.inputValue());
+      expect(now, `the thumb at step ${step}`).toBeGreaterThanOrEqual(last);
+      last = now;
+    }
+    await page.mouse.up();
+  });
   await expect(slider).toHaveAttribute('aria-valuetext', '6h');
   // Letting go sets the popover's draft; Save writes it, once.
   expect(await commits(page)).toBe(before);

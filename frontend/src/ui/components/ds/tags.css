@@ -143,6 +143,14 @@
   vertical-align: middle;
 }
 
+/* On a calendar block outside the tag filter, a pill's fill and edge go under the veil with the block's, and its name
+   is drawn above it in ink-3, as the block's title is (block.css). */
+.blk.veiled .tagpill {
+  --pill-ink: var(--ink-3);
+  --pill-edge: color-mix(in srgb, var(--ink-3) 15%, transparent);
+  background: color-mix(in srgb, var(--pill-fill) 30%, var(--ground));
+}
+
 /* A row's meta line ending with its tags (TaskRow's, Done's): its words, then the pills, which wrap under them. */
 [data-layout] .rowmeta {
   display: flex;
@@ -452,21 +460,7 @@
   padding-inline: 0;
 }
 
-/* A checkbox on desktop, drawn as the app's are; a checkmark at the row's end on phone. */
-.tagbox {
-  flex: none;
-  width: max(var(--icon-md), 1em);
-  height: max(var(--icon-md), 1em);
-  border: var(--border-hairline) solid var(--line);
-  border-radius: var(--radius-block);
-  background: var(--card);
-}
-
-.tagrow[aria-selected='true'] .tagbox {
-  border-color: var(--accent);
-  background: var(--accent) var(--check) center / 100% no-repeat;
-}
-
+/* A checkbox on desktop, drawn as Checkbox is (ds.css); a checkmark at the row's end on phone. */
 .tagtick {
   flex: none;
   width: max(var(--icon-md), 1em);

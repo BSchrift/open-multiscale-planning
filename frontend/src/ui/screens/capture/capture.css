@@ -65,6 +65,8 @@
 [data-layout='desktop'] .capplace {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  /* Add to milestone level with Send to's field, rather than its label. */
+  align-items: end;
   gap: var(--space-2) var(--space-4);
 }
 
@@ -97,9 +99,15 @@
   user-select: none;
 }
 
-/* A block, as the heading was on its own in the form, so its height is its line's and nothing more. */
+/* Its height is its lines' and nothing more, two at most: it stays put, so with a long project and milestone at the
+   larger text sizes it would cover half the sheet. Send to and Milestone show what's cut, and a screen reader hears it. */
 [data-layout='phone'] .capgrab > label {
-  display: block;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* As an iPhone's own sheets draw it, near the top: 4px above it and 7px under it put the heading at the sheet's padding. */
@@ -284,6 +292,29 @@
   overflow-wrap: anywhere;
 }
 
+/* On desktop it's never taller than the window below where it opens: the fields scroll and the foot stays pinned, so
+   Cancel and Save are in reach in a short window. Search, which shares the sheet, has its own limit. */
+[data-layout='desktop'] .capsheet:not(.srsheet) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 18vh - var(--space-4));
+  max-height: calc(100dvh - 18dvh - var(--space-4));
+}
+
+[data-layout='desktop'] .capsheet:not(.srsheet) > form {
+  min-height: 0;
+  overflow-y: auto;
+  /* A field reached with Tab stops clear of the foot. */
+  scroll-padding-bottom: var(--space-16);
+}
+
+[data-layout='desktop'] .capsheet:not(.srsheet) .capfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-raised);
+  background: var(--raised);
+}
+
 /* Beside the draft, with no scrim, so the time chosen stays in view. */
 [data-layout='desktop'] .capoverlay.beside {
   background: transparent;
@@ -292,6 +323,13 @@
 [data-layout='desktop'] .capoverlay.beside .capsheet {
   position: absolute;
   width: min(420px, calc(100vw - var(--space-4)));
+  max-height: calc(100vh - var(--space-4));
+  max-height: calc(100dvh - var(--space-4));
+}
+
+/* Too narrow for Send to and Milestone, with its ×, side by side. */
+[data-layout='desktop'] .capoverlay.beside .capplace {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (prefers-reduced-motion: reduce) {

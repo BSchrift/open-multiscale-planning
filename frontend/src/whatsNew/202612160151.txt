@@ -1,0 +1,1 @@
+At the largest text, Pick's time button sits under the task name, so words no longer break.

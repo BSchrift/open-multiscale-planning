@@ -30,7 +30,7 @@ import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
 import { useUndoable } from '../useUndoable';
 
-const QUEUED = 'Added to To schedule.';
+const QUEUED = 'Added to Unscheduled.';
 
 /** As long as a pause takes to leave a trace, a Resume can be taken back. */
 const TAKE_BACK_MS = 30_000;
@@ -45,8 +45,8 @@ let lastResume: { db: Db; blockId: string; at: number; reverse: PlanChange } | n
 export function useBlockActions(say?: Say) {
   const { clock, db, layout } = useApp();
   const toast = useToastOr(say);
-  // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
-  const where = layout === 'phone' ? 'To schedule' : 'To schedule on Week';
+  // On phone, Unscheduled is Today's: the strip's count opens it. Desktop's is on Week.
+  const where = layout === 'phone' ? 'Unscheduled' : 'Unscheduled on Week';
   // Each change comes back with what it wrote, for the undo history.
   const { run, pending, withUndo } = useUndoable(say);
   const of = (block: BlockRow) => ({ type: 'time_block' as const, id: block.id });
@@ -137,7 +137,7 @@ export function useBlockActions(say?: Say) {
       ),
     /**
      * Stop for now: the block ends now, as Mark done now ends it, answered Partly with the time left or Not done, so the
-     * task waits in To schedule. Undo puts the block and its answer back as they were.
+     * task waits in Unscheduled. Undo puts the block and its answer back as they were.
      */
     stopForNow: (block: BlockRow, answer: BlockAnswer) =>
       // Its question closes and the Stop for now button goes with the block, so focus would otherwise fall to the page.
@@ -182,14 +182,14 @@ export function useBlockActions(say?: Say) {
       });
     },
     /**
-     * Remove from calendar, choose a new time later: off the calendar and into To schedule, still in its week. A practice's
+     * Remove from calendar, choose a new time later: off the calendar and into Unscheduled, still in its week. A practice's
      * session says where it was, as it waits for that day only.
      */
     skip: (block: BlockRow) =>
       withUndo(
         (w) => unscheduleBlock(w, block.id, weekStart(localDate(block.start, clock.zone())), clock),
         block.practice_id
-          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}. It's in To schedule.`
+          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}. It's in Unscheduled.`
           : `Removed ${block.title ?? 'it'} from the calendar. It's in ${where}.`,
         {
           name: 'Remove from calendar',

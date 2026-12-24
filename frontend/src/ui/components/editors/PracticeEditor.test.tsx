@@ -107,6 +107,8 @@ describe('the practice editor', () => {
     await userEvent.click(within(e.editor).getByRole('radio', { name: 'Times a week' }));
     // The count starts at the number of days chosen, and the days stay as the ones to go first.
     expect(e.editor.querySelector('.stepval')).toHaveTextContent('3 times a week');
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(e.editor.querySelector('.stepval')!.lastChild).toHaveTextContent('times a week');
     expect(e.day('Friday')).toBeChecked();
     await userEvent.click(within(e.editor).getByRole('radio', { name: 'Set days' }));
     expect(within(e.days()).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Tuesday', 'Friday']);
@@ -114,6 +116,9 @@ describe('the practice editor', () => {
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Every day' }));
     expect(within(e.editor).getByText(/^On any days\. Planning spreads them out, one a day at most\.$/)).toBeVisible();
     expect(within(e.editor).getByText('3 sessions, 1h 30m a week')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(e.editor).getByText(/^On any days\. Planning spreads them out, one a day at most\.$/).childNodes).toHaveLength(1);
+    expect(within(e.editor).getByText('3 sessions, 1h 30m a week').childNodes).toHaveLength(1);
     await e.save();
     expect(await e.read()).toMatchObject({ per: 'week', target_min: 90, sessions: 3, days: [0, 1, 2, 3, 4, 5, 6] });
   });
@@ -264,7 +269,7 @@ describe('Add practice', () => {
     const added = (await t.db.all<{ data: string }>("SELECT data FROM records WHERE type = 'practice'")).map((r) => JSON.parse(r.data) as Practice);
     expect(added[0]).toMatchObject({ title: 'Stretching', objective_id: 'g1', per: 'week', sessions: 3, target_min: 90, preferred_times: [420], state: 'active' });
     // A count waits to be placed.
-    expect(await screen.findByText('Practice added. It waits in To schedule on Week until you give it a time.')).toBeVisible();
+    expect(await screen.findByText('Practice added. It waits in Unscheduled on Week until you give it a time.')).toBeVisible();
   });
 
   it('places one at set times on the days still ahead, with Undo', async () => {

@@ -1,8 +1,7 @@
-// Plan today: on phone from the strip footer's count, on desktop from Today's header. Three taps place three rows at
-// the times shown, each lit where it was; the footer counts them in one line, and Undo takes back the last. Choose a
-// time places a row by hand: its block waits on the day to drag, Place here saves it, and Plan today comes back with
-// the row at that time. On phone at the largest text it scrolls as one list, with no sideways scroll, its words inside
-// its controls and its targets whole.
+// Plan today: on phone from the strip footer's count, on desktop from Today's header. Its rows are a day list's: a circle
+// ticks one off, a time shown places it, Today gives it today, and the calendar has another day or a time by hand, whose
+// block waits on the day to drag until Place here brings Plan today back. On phone the rows are one height, and at the
+// largest text it scrolls as one list, with no sideways scroll, its words inside its controls and its targets whole.
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
@@ -49,35 +48,46 @@ async function open(page: Page) {
 }
 
 async function planToday(page: Page, phone: boolean) {
-  if (phone) await page.getByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }).click();
+  if (phone) await page.getByRole('button', { name: /^(This|Next) week: \d+ unscheduled/ }).click();
   else await page.getByRole('button', { name: 'Plan today' }).first().click();
   const plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
   await expect(plan.getByRole('heading', { name: 'Plan today' })).toBeVisible();
   return plan;
 }
 
-test('three taps place three rows at the times shown, the footer counts them, and Undo takes back the last', async ({ page }, info) => {
+const timeOf = (plan: Locator, title: string) => plan.getByRole('button', { name: new RegExp(`^\\d[\\d:]*[ap]m: ${title}$`) });
+
+test('a row places at the time shown, is given today, or is ticked off, each with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   const plan = await planToday(page, phone);
   await expect(plan.getByText(/^\S+( \S+)? planned · \S+( \S+)? free$/)).toBeVisible();
-  const rows = ['Renew the passport', 'Call the tiler about grout', 'Buy rye flour'];
-  for (const title of rows) {
-    const time = plan.getByRole('button', { name: new RegExp(`^\\d[\\d:]*[ap]m: ${title}$`) });
-    if (phone) await expectTapTarget(time);
-    await time.click();
-    await expect(time).toHaveAttribute('aria-pressed', 'true');
-  }
-  const status = plan.getByRole('status');
-  await expect(status).toHaveText(/^Placed 3\s*Undo$/);
-  // Each row stays where it was.
-  await expect(plan.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^\d[\d:]*[ap]m: / })).toHaveCount(3);
+  const unscheduled = plan.getByRole('region', { name: 'Unscheduled' });
+  const forToday = plan.getByRole('region', { name: 'For today' });
+  await expect(unscheduled.getByRole('heading', { name: 'Unscheduled 3, 1 hour 15 minutes' })).toBeVisible();
+  await expect(unscheduled.getByText('Not done Nov 18')).toBeVisible();
+  // On phone at the sheet's foot, which iOS reads; on desktop in the toast.
+  const undo = page.getByRole('button', { name: 'Undo' });
+  /** Past the moment a second press on the list is taken for the same one, pressed twice. */
+  const later = () => page.clock.runFor(500);
+  const timeline = page.getByRole('region', { name: "Today's timeline" });
+  if (!phone) await expect(timeline.locator('.ptoffer')).toHaveCount(5);
+
+  const [passport, flour, tiler] = ['Renew the passport', 'Buy rye flour', 'Call the tiler about grout'].map((title) => timeOf(plan, title)) as [Locator, Locator, Locator];
+  const kept = await tiler.textContent();
+  if (phone) await expectTapTarget(passport);
+  await passport.click();
+  await expect(page.getByText(/^Placed Renew the passport, Thu Nov 19, /)).toBeVisible();
+  await expect(unscheduled.getByRole('checkbox')).toHaveCount(2);
+  // The others keep the times they were offered, and focus goes on to the next one's.
+  await expect(tiler).toHaveText(kept!);
+  await expect(flour).toBeFocused();
   if (!phone) {
-    const timeline = page.getByRole('region', { name: "Today's timeline" });
-    await expect(timeline.locator('.ptoffer')).toHaveCount(2);
     // A 15-minute block is drawn taller than its time, over the outline of the time offered after it, never struck
     // through by it.
-    await expect(timeline.locator('[data-block]')).toHaveCount(3);
+    await later();
+    await flour.click();
+    await expect(timeline.locator('[data-block]')).toHaveCount(2);
     for (const title of await timeline.locator('[data-block] .blktitle').all()) {
       await title.scrollIntoViewIfNeeded();
       const struck = await title.evaluate((el) => {
@@ -86,20 +96,43 @@ test('three taps place three rows at the times shown, the footer counts them, an
       });
       expect(struck, `${await title.textContent()} is under a time offered`).toBe(false);
     }
+    await undo.click();
+    await expect(flour).toBeVisible();
+  } else {
+    await undo.click();
+    await expect(passport).toBeVisible();
   }
-  await status.getByRole('button', { name: 'Undo' }).click();
-  await expect(status).toHaveText(/^Placed 2\s*Undo$/);
-  await expect(plan.getByRole('button', { name: /^\d[\d:]*[ap]m: Buy rye flour$/ })).toHaveAttribute('aria-pressed', 'false');
+
+  const give = plan.getByRole('button', { name: 'Today, add day: Buy rye flour' });
+  if (phone) await expectTapTarget(give);
+  await later();
+  await give.click();
+  await expect(forToday.getByText('Buy rye flour')).toBeVisible();
+  await expect(unscheduled.getByText('Buy rye flour')).toHaveCount(0);
+  await undo.click();
+  await expect(give).toBeVisible();
+
+  await plan.getByRole('checkbox', { name: 'Buy stamps done' }).click();
+  await expect(page.getByText('Marked Buy stamps done.')).toBeVisible();
+  await expect(forToday.getByRole('checkbox')).toHaveCount(1);
+  await undo.click();
+  await expect(forToday.getByRole('checkbox', { name: 'Buy stamps done' })).not.toBeChecked();
   await plan.getByRole('button', { name: 'Close' }).first().click();
   await expect(plan).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('Choose a time lowers Plan today to the day, where the block drags to any time, and Place here brings it back with the row at that time', async ({ page }, info) => {
+/** Choose a time, behind the calendar at a row's end. */
+async function choose(page: Page, plan: Locator, title: string) {
+  await plan.getByRole('button', { name: new RegExp(`day or time: ${title}$`) }).click();
+  await page.getByRole('dialog', { name: `Day for ${title}` }).getByRole('button', { name: 'Choose a time' }).click();
+}
+
+test('Choose a time lowers Plan today to the day, where the block drags to any time, and Place here brings it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   let plan = await planToday(page, phone);
-  await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
+  await choose(page, plan, 'Buy stamps');
   if (phone) await expect(page.getByRole('dialog', { name: 'Plan today' })).toHaveCount(0);
   else await expect(plan.getByRole('group', { name: 'Placing Buy stamps' })).toBeVisible();
   const block = page.getByRole('slider', { name: /^Time for Buy stamps, being placed/ });
@@ -121,15 +154,12 @@ test('Choose a time lowers Plan today to the day, where the block drags to any t
   await page.getByRole('button', { name: 'Place here' }).click();
 
   plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
-  const time = plan.getByRole('button', { name: '8pm: Buy stamps' });
-  await expect(time).toHaveAttribute('aria-pressed', 'true');
-  await expect(time).toBeFocused();
-  await expect(plan.getByRole('status')).toHaveText(/^Placed 1\s*Undo$/);
-  await expect(plan.getByText('8pm to 8:15pm · One offs')).toBeVisible();
+  await expect(plan.getByRole('heading', { name: 'Plan today' })).toBeFocused();
+  await expect(page.getByText('Placed Buy stamps, Thu Nov 19, 8pm')).toBeVisible();
+  await expect(plan.getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
   // Undo takes it off the day, and the row offers its time again.
-  await plan.getByRole('status').getByRole('button', { name: 'Undo' }).click();
-  await expect(plan.getByRole('button', { name: /^\d[\d:]*[ap]m: Buy stamps$/ })).toHaveAttribute('aria-pressed', 'false');
-  await expect(plan.getByRole('status')).toHaveText('');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(timeOf(plan, 'Buy stamps')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -137,97 +167,45 @@ test('Cancel brings Plan today back with nothing placed', async ({ page }, info)
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   let plan = await planToday(page, phone);
-  await plan.getByRole('button', { name: 'Choose a time: Buy stamps' }).click();
+  await choose(page, plan, 'Buy stamps');
   await page.getByRole('button', { name: 'Cancel' }).click();
   plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
-  await expect(plan.getByRole('button', { name: 'Choose a time: Buy stamps' })).toBeFocused();
-  await expect(plan.getByRole('button', { name: /^\d[\d:]*[ap]m: Buy stamps$/ })).toHaveAttribute('aria-pressed', 'false');
-  await expect(plan.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await expect(plan.getByRole('button', { name: 'Thu, change day or time: Buy stamps' })).toBeFocused();
+  await expect(timeOf(plan, 'Buy stamps')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-/** Each row's buttons in Plan today's lists, as boxes, and whether any button's words wrap past one line. */
-const rowButtons = (plan: Locator) =>
-  plan.evaluate((el) =>
-    [...el.querySelectorAll('.ptlist')].map((list) =>
-      [...list.querySelectorAll(':scope > li')].map((li) =>
-        [...li.querySelectorAll('button:not(.rowname)')].map((b) => {
-          const r = b.getBoundingClientRect();
-          // The lines its words take, its icon aside.
-          const texts = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
-          const lines = new Set<number>();
-          for (let t = texts.nextNode(); t; t = texts.nextNode()) {
-            const words = document.createRange();
-            words.selectNodeContents(t);
-            for (const w of words.getClientRects()) if (w.width > 0) lines.add(Math.round(w.top));
-          }
-          return { name: b.getAttribute('aria-label') ?? b.textContent, left: r.left, right: r.right, top: r.top, height: r.height, lines: lines.size };
-        }),
-      ),
-    ),
-  );
-
-// Three to a line where they fit; on a 375pt phone, and at the larger text sizes, one under another.
-const SIZES = [
-  { said: '', stacked: false },
-  { said: ', one under another at the largest text', size: 53, stacked: true },
-  { said: ', one under another at 23pt text', size: 23, stacked: true },
-  { said: ', one under another on a 375pt phone', width: 375, stacked: true },
-];
-for (const { said, size, width, stacked } of SIZES) {
-  test(`a row's choices are one size, in columns with one right edge across the rows${said}`, async ({ page }, info) => {
+// Room for a row's words and what gives it a time: the name across the row, and the rest on the line under it.
+for (const { said, width } of [{ said: '' }, { said: ' on a 375pt phone', width: 375 }]) {
+  test(`rows are one height, each control on one line and in its own column${said}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
-    test.skip((!!size || !!width) && !phone, "the phone's text sizes and widths");
+    test.skip(!!width && !phone, "the phone's widths");
     if (width) await page.setViewportSize({ width, height: 844 });
     const errors = await open(page);
-    if (size) await textSize(page, size);
     const plan = await planToday(page, phone);
-    // Any time chosen on one row: lit, it moves nothing.
-    await plan.getByRole('button', { name: 'Any time: Buy rye flour' }).click();
-    await expect(plan.getByRole('button', { name: 'Any time: Buy rye flour' })).toHaveAttribute('aria-pressed', 'true');
-    const lists = await rowButtons(plan);
-    const all = lists.flat(2);
-    expect(all.length).toBeGreaterThan(8);
-    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
-    // One right edge.
-    const right = Math.max(...all.map((b) => b.right));
-    for (const row of lists.flat()) expect(near(row.at(-1)!.right, right), `${row.at(-1)!.name} ends at the edge`).toBe(true);
-    if (stacked) {
-      // One under another, each the row's whole width; at the largest text Choose a time's words take two lines.
-      for (const b of all) expect(near(b.left, all[0]!.left) && near(b.right, right), `${b.name} is the row's width`).toBe(true);
-      for (const row of lists.flat()) for (let i = 1; i < row.length; i++) expect(row[i]!.top).toBeGreaterThan(row[i - 1]!.top + row[i - 1]!.height - 1);
-    } else {
-      // One height, each on one line of words.
-      for (const b of all) expect(near(b.height, all[0]!.height), `${b.name} is ${b.height} tall`).toBe(true);
-      for (const b of all) expect(b.lines, `${b.name} wraps`).toBe(1);
-      // On one line, and each kind in one column down both lists: times first, Any time next, Choose a time at the edge.
-      for (const row of lists.flat()) for (const b of row) expect(near(b.top, row[0]!.top), `${b.name} is on its row's line`).toBe(true);
-      const column = (lead: RegExp) => all.filter((b) => lead.test(b.name ?? ''));
-      for (const lead of [/^\d[\d:]*[ap]m: /, /^Any time: /, /^Choose a time: /]) {
-        const those = column(lead);
-        expect(those.length, String(lead)).toBeGreaterThan(1);
-        for (const b of those) expect(near(b.left, those[0]!.left) && near(b.right, those[0]!.right), `${b.name} is in its column`).toBe(true);
-      }
-      expect(column(/^\d[\d:]*[ap]m: /)[0]!.right).toBeLessThan(column(/^Any time: /)[0]!.left);
+    const rows = await plan.locator('.dltimes > .dlrow').evaluateAll((all) =>
+      all.map((li) => ({
+        name: li.querySelector('.dlname')!.textContent,
+        height: li.getBoundingClientRect().height,
+        buttons: [...li.querySelectorAll('.dlend button')].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { top: Math.round(r.top), right: Math.round(r.right), height: r.height, wraps: b.scrollHeight > r.height + 1 };
+        }),
+      })),
+    );
+    expect(rows.length).toBe(5);
+    // No taller than two lines of 44pt: twenty of them stay a list to run down.
+    for (const r of rows) expect(Math.abs(r.height - rows[0]!.height), `${r.name} is ${r.height} tall`).toBeLessThanOrEqual(1);
+    expect(rows[0]!.height).toBeLessThanOrEqual(90);
+    for (const { name, buttons } of rows) {
+      expect(new Set(buttons.map((b) => b.top)).size, `${name}'s buttons are on one line`).toBe(1);
+      expect(buttons.at(-1)!.right, `${name}'s calendar is in its column`).toBe(rows[0]!.buttons.at(-1)!.right);
+      for (const b of buttons) expect(b.wraps).toBe(false);
     }
     expect(errors).toEqual([]);
   });
 }
-
-test('a choice keeps focus while its tap saves, nothing dims, and its row says what it chose', async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  const errors = await open(page);
-  const plan = await planToday(page, phone);
-  const any = plan.getByRole('button', { name: 'Any time: Buy rye flour' });
-  await any.focus();
-  await page.keyboard.press('Space');
-  await expect(any).toHaveAttribute('aria-pressed', 'true');
-  await expect(plan.getByRole('status')).toHaveText(/^Moved 1 to today\s*Undo$/);
-  await expect(any).toBeFocused();
-  await expect(plan.locator('button:disabled')).toHaveCount(0);
-  await expect(plan.getByText('Any time today · Learn to bake bread')).toBeVisible();
-  expect(errors).toEqual([]);
-});
 
 test("in a narrow desktop window, Plan today takes the day list's place without narrowing the day", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'a desktop window');
@@ -262,6 +240,7 @@ test('at the largest text on phone, it scrolls as one list with nothing sideways
   expect(fit.past).toEqual([]);
   expect(fit.spilled).toEqual([]);
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
-  for (const target of await plan.getByRole('button', { name: /^\d[\d:]*[ap]m: |^Any time: |^Choose a time: |^Buy stamps$/ }).all()) await expectTapTarget(target);
+  for (const target of await plan.locator('.dltimes').getByRole('button').all()) await expectTapTarget(target);
+  for (const circle of await plan.locator('.checktarget').all()) await expectTapTarget(circle);
   expect(errors).toEqual([]);
 });

@@ -87,6 +87,13 @@ What the runs showed beside the numbers:
   read a change lands in stops, sending none of its statements still waiting. Before, every query read again after each
   sync, and a read made stale still ran to its end, so an Undo made just after a sync and a move on desktop Week waited
   behind two rounds of every screen's reads: 15 seconds on CI's slowed browser, the deployed journey's whole limit.
+  That let the phone's Today catch up between two captures made one after the other, where before its reads kept being
+  overtaken, and catching up was slow: its strip, footer and day's list each read the week and worked it out again, with
+  the page held for 0.2 to 0.6 seconds each time on CI's runner, and the next save waited for it. Since 22 December 2026
+  the week is read and worked out once for everything on the page (`screens/week/useWeek.ts`), and the page behind Capture
+  on the phone waits until Capture closes (`Db.hold` in `core/db.ts`). Since 23 December the reminders, read again
+  after every change, no longer draw the whole app again with them (`OutOfSight` in `ui/app/Shell.tsx`), which on the
+  phone came as the next capture's first letters were typed, and Capture looks for matches in a pause between keys.
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first
@@ -418,7 +425,8 @@ five runs each. Beside them, the same searches on an FTS5 index of titles, descr
 schema and dropped after, where that SQLite has FTS5: the spec adds FTS5 where the list misses a budget. The five-year
 history gives a third of its tasks a description for these, which took the mean to 449 bytes and `HISTORY.version` to 3. On iPhone they're also
 timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`, on the history landed in a database of
-its own, its numbers on one line starting `SEARCH iphone`.
+its own, its numbers on one line starting `SEARCH iphone`, with `search_text_mb`, the folded text the list holds, as its
+memory, since WebKit tells a page no heap size.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
 **the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until
@@ -450,10 +458,10 @@ failing a release; real devices' numbers don't have budgets yet (Budgets, below)
 
 | Event | From | When | Attributes |
 | --- | --- | --- | --- |
-| `app.sync.count` | Web, Mac, iPhone | Each minute, with the heartbeat | `sync.count`, the sync requests the server answered since the last one, and `sync.bytes`, about the bytes of JSON they sent and received, counted before the gzip a large answer travels in, so up to about eight times what crossed the network |
-| `app.energy.sample` | Mac | Each minute, with the heartbeat, one for each kind of process | `energy.process` (main, renderer or gpu), `energy.cpu_percent` and `energy.idle_wakeups_per_s` over the minute, from Electron's `app.getAppMetrics()`, and `energy.window_visible` |
-| On `app.heartbeat` | Mac | Each minute | `device.battery.charging` (on AC power) and `device.thermal_state` |
-| On `app.heartbeat` | iPhone | Each minute | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
+| `app.sync.count` | Web, Mac, iPhone | Every 5 minutes, with the heartbeat | `sync.count`, the sync requests the server answered since the last one; `sync.minutes`, the minutes it covers, which the API fills in as 1 for apps from before heartbeats came every 5; and `sync.bytes`, about the bytes of JSON they sent and received, counted before the gzip a large answer travels in, so up to about eight times what crossed the network |
+| `app.energy.sample` | Mac | Every 5 minutes, with the heartbeat, one for each kind of process | `energy.process` (main, renderer or gpu), `energy.cpu_percent` and `energy.idle_wakeups_per_s` since the last one, from Electron's `app.getAppMetrics()`, and `energy.window_visible` |
+| On `app.heartbeat` | Mac | Every 5 minutes | `device.battery.charging` (on AC power) and `device.thermal_state` |
+| On `app.heartbeat` | iPhone | Every 5 minutes | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
 | `app.energy.daily` | iPhone | When MetricKit delivers a day, about once a day, in the next run | `energy.day`, the day it covers; `energy.cpu_seconds`, `energy.gpu_seconds`, `energy.cellular_bytes`, `energy.wifi_bytes`, `energy.foreground_seconds`, `energy.background_seconds`, and `energy.hang_seconds`, from MetricKit's histogram of hangs, each bucket's middle times its count |
 | `app.energy.exception` | iPhone | When MetricKit reports that iOS stopped the app for too much CPU in the background, or for writing too much to disk | `energy.exception.kind` (cpu or disk), `energy.exception.cpu_seconds` or `energy.exception.disk_bytes`, and `code.function`, the frame sampled most as its binary and offset (App+0x28a3c), never the rest of the stack |
 
@@ -480,9 +488,9 @@ alone, signed in to the stand-in API in `e2e/api.ts`, which counts the sync requ
 carry both ways. Their numbers go to `perf-data` and the performance dashboard's Battery section, one a run.
 
 - **The idle soak** (`PERF_SCENARIOS=idle`, Mac app): a year of history, signed in, with everything the first launch
-  wrote pushed, then the window closed, as its close button leaves it, for 10 of the app's own heartbeats
-  (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
-  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the minutes, and
+  wrote pushed, then the window closed, as its close button leaves it, for 10 minutes by the app's own
+  heartbeats, two of them (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
+  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the heartbeats, and
   the syncs: the 5-minute timer's two. On a macOS runner, since idle wakeups are macOS's measure.
 - **The busy minute** (`PERF_SCENARIOS=busy`, browser at both sizes and the Mac app, on Linux): capture, process three
   Inbox items with Mark done, move a block 15 minutes with the keyboard, then Sync now, each change pushed before the

@@ -34,6 +34,10 @@ describe('which way the screen moves', () => {
     // Phone: Today, Plan, Inbox, Goals, More.
     expect(screenMotion(on('inbox'), on('goals'), PHONE_TABS, true)).toBe('next');
     expect(screenMotion(on('more'), on('plan'), PHONE_TABS, true)).toBe('previous');
+    // Search's circle is past More, at the bar's end.
+    expect(screenMotion(on('today'), on('search'), PHONE_TABS, true)).toBe('next');
+    expect(screenMotion(on('more'), on('search'), PHONE_TABS, true)).toBe('next');
+    expect(screenMotion(on('search'), on('more'), PHONE_TABS, true)).toBe('previous');
   });
 
   it('moves across when a tab is pressed, even onto a page opened there from the tab left', () => {

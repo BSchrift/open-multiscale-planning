@@ -45,7 +45,7 @@ export interface Power {
   thermal?: string;
 }
 
-/** One kind of process's CPU percent and idle wakeups a second, over the minute since the last sample. */
+/** One kind of process's CPU percent and idle wakeups a second, over the time since the last sample. */
 export interface ProcessEnergy {
   process: 'main' | 'renderer' | 'gpu';
   cpuPercent: number;
@@ -61,6 +61,11 @@ export interface Energy {
 }
 
 const FLUSH_MS = 60_000;
+/**
+ * How often a heartbeat is sent, with the syncs since the last one and the Mac's energy. At one a minute heartbeats were
+ * most of the API's requests, so they set what its edge costs and used up its rate limit.
+ */
+export const HEARTBEAT_MINUTES = 5;
 /** The most the server keeps from one send, from config/protocol.yaml. */
 const MAX_QUEUED = protocol.telemetry.maxBatchEvents;
 
@@ -82,9 +87,9 @@ function errorPlace(event: ErrorEvent): Attributes {
 
 /**
  * Reports app.start and the last run's end at once, an app.heartbeat with the battery's state, app.sync.count and the Mac's
- * app.energy.sample each minute, the iPhone's MetricKit reports as they come, memory warnings and uncaught errors,
- * each update check's result, an update rolled back, and a Mac app that just replaced itself. The SDK sends a batch each minute and when the page is hidden; a
- * batch that fails to send is dropped.
+ * app.energy.sample every 5 minutes, the iPhone's MetricKit reports as they come, memory warnings and uncaught errors,
+ * each update check's result, an update rolled back, and a Mac app that just replaced itself. The SDK sends what's
+ * waiting within a minute and when the page is hidden; a batch that fails to send is dropped.
  */
 export async function startTelemetry(deps: {
   /** The OTLP endpoint, and the headers for each send, such as a fresh sign-in token. */
@@ -215,10 +220,10 @@ export async function startTelemetry(deps: {
   const timer = setInterval(() => {
     void heartbeat();
     void metricReports();
-    // Idle minutes too, so a sync loop shows against the time the app was open.
+    // When idle too, so a sync loop shows against the time the app was open.
     const synced = deps.syncs?.();
-    if (synced) record('app.sync.count', { 'sync.count': synced.count, 'sync.bytes': synced.bytes });
-  }, FLUSH_MS);
+    if (synced) record('app.sync.count', { 'sync.count': synced.count, 'sync.bytes': synced.bytes, 'sync.minutes': HEARTBEAT_MINUTES });
+  }, HEARTBEAT_MINUTES * 60_000);
 
   return {
     flush: () => provider.forceFlush(),

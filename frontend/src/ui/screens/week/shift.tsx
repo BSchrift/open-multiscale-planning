@@ -10,17 +10,18 @@ import { shiftPreview } from '../../../core/shiftDays';
 import type { ShiftPreview, StuckChoice } from '../../../core/shiftDays';
 import type { LocalDate } from '../../../core/types';
 import { plural } from '../../../core/words';
-import { useApp, useQuery } from '../../app/store';
+import { useApp } from '../../app/store';
 import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
 import { Fold } from '../../components/ds/Fold';
 import { Chip } from '../../components/ds/Controls';
 import { Icon } from '../../components/ds/Icon';
 import { WeekPills } from '../../components/ds/WeekPills';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
-import { loadWeek, weekModel } from './data';
 import type { WeekData, WeekModel } from './data';
+import { useWeek } from './useWeek';
 import { useWeekActions } from './useWeekActions';
 import './week.css';
 
@@ -107,7 +108,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
           <h3>
             Doesn't fit{' '}
             <span className="quiet shiftcount">
-              {preview.stuck.length} · {formatMinutes(preview.stuck.reduce((sum, s) => sum + s.minutes, 0))}
+              {`${preview.stuck.length} · ${formatMinutes(preview.stuck.reduce((sum, s) => sum + s.minutes, 0))}`}
             </span>
           </h3>
           <ul className="shiftrows">
@@ -150,7 +151,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                 <li key={m.block.id} className="shiftrow">
                   <RowName block={m.block} />
                   <div className="small quiet">
-                    {at(m.to)}, was {at(m.from)}
+                    {`${at(m.to)}, was ${at(m.from)}`}
                   </div>
                 </li>
               ))}
@@ -166,9 +167,9 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                   <Fold open={sessionsOpen} className="stack8 shiftticks">
                       {preview.sessions.map((s) => (
                         <label key={s.id} className="row">
-                          <input type="checkbox" checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
+                          <Checkbox checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
                           <span>
-                            Skip {s.title ?? 'Practice'}, {at(startOf(s))}
+                            {`Skip ${s.title ?? 'Practice'}, ${at(startOf(s))}`}
                           </span>
                         </label>
                       ))}
@@ -197,13 +198,10 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
   );
 }
 
-/** Shift days opened away from Week, as from Today's strip on phone: it reads the week itself. */
+/** Shift days opened away from Week, as from Today's strip on phone. */
 export function ShiftDaysSheet(props: { week: LocalDate; onClose(): void }) {
-  const { clock } = useApp();
-  const data = useQuery((sql, c) => loadWeek(sql, c, props.week), [props.week]).data;
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
-  if (!data || !model) return null;
-  return <ShiftDays data={data} model={model} onClose={props.onClose} />;
+  const read = useWeek(props.week);
+  return read && <ShiftDays {...read} onClose={props.onClose} />;
 }
 
 /** The chip on a day kept free, whose × releases it, with Undo. */

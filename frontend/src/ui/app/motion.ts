@@ -11,6 +11,35 @@ export type ScreenMotion = 'forward' | 'back' | 'next' | 'previous';
 /** With reduced motion nothing slides, grows or fades on its own. */
 export const still = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * Fades a toast out where it was as its words leave the page, by a still copy of it (.toastgone and .pktoastgone in
+ * shell.css): out of reach, read by nothing, and gone once it has faded. The toast itself goes at once, so nothing waits
+ * for the fade. Called before the page changes, while the toast is still whole. If the words stay after all, as when
+ * React's strict mode only tries taking them away, there's no copy.
+ */
+export function fadeAway(toast: HTMLElement, words: HTMLElement): void {
+  const frame = toast.closest('[data-layout]');
+  if (!frame || still()) return;
+  const { left, top, width, height } = toast.getBoundingClientRect();
+  const copy = toast.cloneNode(true) as HTMLElement;
+  // .toast becomes .toastgone, so whatever looks for the toast on screen never finds one that has gone.
+  copy.className = copy.className.replace(/^\S+/, '$&gone');
+  copy.removeAttribute('role');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.inert = true;
+  for (const el of copy.querySelectorAll('[id]')) el.removeAttribute('id');
+  Object.assign(copy.style, { position: 'fixed', inset: `${top}px auto auto ${left}px`, width: `${Math.ceil(width)}px`, height: `${height}px`, maxWidth: 'none', transform: 'none' });
+  const { scrollTop } = toast;
+  // After the change is made and before it's painted, so the copy takes the toast's place in the same frame.
+  queueMicrotask(() => {
+    if (words.isConnected) return;
+    frame.append(copy);
+    copy.scrollTop = scrollTop;
+    const fading = copy.getAnimations?.() ?? [];
+    void Promise.allSettled(fading.map((a) => a.finished)).then(() => copy.remove());
+  });
+}
+
 /** A change of screen: the way it went, the page it brings in, and the pages it left, each with what lets it go. */
 interface ScreenMove {
   way: ScreenMotion;
@@ -43,8 +72,8 @@ function offset(page: HTMLElement): string {
   return `${r.width ? Math.round(((r.left - from) / r.width) * 1000) / 10 : 0}%`;
 }
 
-/** What a page floats on the window, such as Inbox's Process button, which keeps its place on the page as it moves. */
-const FLOATS = '.tray';
+/** What a page floats on the window, Inbox's Process button and Search's field, which keep their place on the page as it moves. */
+const FLOATS = '.tray, .srdock';
 
 /**
  * Starts a page where the change says, or where it had got to, and keeps what it floats on the window in its place by

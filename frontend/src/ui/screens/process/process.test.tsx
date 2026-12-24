@@ -22,7 +22,35 @@ afterEach(() => {
   localStorage.clear();
   // A test that says it runs on a Mac says so only to itself.
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
 });
+
+/**
+ * Cards that swipe, which jsdom doesn't draw: each card on its way has one animation, which finishes when the test lands
+ * it. How far a card travels is e2e/process-swipe.spec.ts's, where there's a layout to travel over.
+ */
+const swiping = () => {
+  const ends: (() => void)[] = [];
+  Object.assign(HTMLElement.prototype, {
+    getAnimations(this: HTMLElement) {
+      return this.matches('.pxghost') ? [{ finished: new Promise<void>((end) => ends.push(end)) } as unknown as Animation] : [];
+    },
+  });
+  return {
+    /** The copies of cards on their way, the lowest first. */
+    ghosts: () => [...document.querySelectorAll<HTMLElement>('.pxghost')],
+    /** Where a card says its item went. */
+    words: (ghost: HTMLElement) => ghost.querySelector('.pxwent')?.textContent,
+    land: () =>
+      act(async () => {
+        // Each starts once what's there has been drawn.
+        await vi.waitFor(() => expect(document.querySelector(".pxghost:is([data-leave=''], [data-enter=''])")).toBeNull());
+        for (const end of ends.splice(0)) end();
+        await new Promise((done) => setTimeout(done));
+      }),
+  };
+};
 
 // The harness clock is Monday Nov 2, 2pm in Chicago.
 const running = { state: 'active' as const, start: '2026-10-01', end: '2027-01-31' };
@@ -1085,130 +1113,173 @@ describe('Process on desktop', () => {
     for (const k of card().querySelectorAll('.pxlegend .keycap')) expect(k.textContent).toMatch(/^(↩|Alt\+.)$/);
   });
 
-  /** Records each animation, as a browser would run it, with its end held until land(). */
-  const motion = () => {
-    const animated: { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
-    let land!: () => void;
-    const landed = new Promise<void>((resolve) => (land = resolve));
-    Object.assign(HTMLElement.prototype, {
-      animate: vi.fn(function (this: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
-        animated.push({ el: this, keyframes, options });
-        return { finished: landed } as unknown as Animation;
-      }),
-    });
-    const ghost = () => animated.at(-2)!;
-    return { animated, land: () => land(), ghost, mark: () => document.querySelector<HTMLElement>('.pxleave') };
-  };
-  const still = () => {
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
-    vi.unstubAllGlobals();
-  };
-
-  it("shrinks a copy of the item in place into a chip with the place's name, out of reach of keys and screen readers, then removes both", async () => {
-    const m = motion();
-    try {
-      await open();
-      await screen.findByRole('heading', { name: 'Call the bank' });
-      await addTo('One offs');
-      await screen.findByRole('heading', { name: 'Fix the gate' });
-      const copy = document.querySelector<HTMLElement>('.pxghost')!;
-      expect(copy).toHaveTextContent('Call the bank');
-      expect(copy).toHaveAttribute('aria-hidden', 'true');
-      expect(copy.inert).toBe(true);
-      expect(copy.querySelector('[id]')).toBeNull();
-      // The copy shrinks and fades over --dur-medium; the next item, already drawn, waits unseen until the chip has held
-      // for --dur-fast, so nothing is drawn over its title, then fades in as the chip fades out.
-      expect(m.animated.map((a) => a.el)).toEqual([copy, card().querySelector('.pxitem')]);
-      expect(m.animated[0]!.keyframes.at(-1)).toEqual({ opacity: 0, transform: 'scale(.6)' });
-      expect(m.animated[0]!.options.duration).toBe(200);
-      expect(m.animated[1]!.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 320 / 440 }, { opacity: 1 }]);
-      expect(m.animated[1]!.options.duration).toBe(440);
-      // The chip says where it went, in One offs' look, and is decoration only.
-      expect(m.mark()).toHaveTextContent('One offs');
-      expect(m.mark()).toHaveClass('pxleave-one_off');
-      expect(m.mark()).toHaveAttribute('aria-hidden', 'true');
-      // The next card takes input at once.
-      expect(picker()).toHaveFocus();
-      m.land();
-      await waitFor(() => expect(document.querySelector('.pxghost')).toBeNull());
-      await waitFor(() => expect(m.mark()).toBeNull());
-
-      await addTo('Paint the fence');
-      await screen.findByRole('heading', { name: 'Read the article' });
-      expect(m.mark()).toHaveTextContent('Paint the fence');
-      expect(m.mark()).toHaveClass('pxleave-project');
-    } finally {
-      still();
-    }
+  it('sends the card off with where the item went on it, over the next card, which takes input at once, then lets it go', async () => {
+    const m = swiping();
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    const [off] = m.ghosts();
+    // The card itself, whole, with the item just handled still on it.
+    expect(off).toHaveClass('pxcard');
+    expect(off).toHaveAttribute('data-leave');
+    expect(off!.querySelector('h1')).toHaveTextContent('Call the bank');
+    expect(off!.querySelector('.pxgo, .pxfoot')).not.toBeNull();
+    expect(m.words(off!)).toBe('One offs');
+    expect(off!.querySelector('.pxwent')).toHaveClass('pxwent-one_off');
+    // Decoration: out of reach of keys and screen readers, and nothing in it answers for the live card.
+    expect(off).toHaveAttribute('aria-hidden', 'true');
+    expect(off!.inert).toBe(true);
+    expect(off).not.toHaveAttribute('role');
+    expect(off!.querySelector('[id], [name], [role], [aria-live]')).toBeNull();
+    // The next card is in place under it, with nothing of the last item's on it, and has the keys.
+    expect(card().querySelector('.pxwent')).toBeNull();
+    expect(card()).not.toHaveAttribute('data-under');
+    expect(picker()).toHaveFocus();
+    await m.land();
+    expect(m.ghosts()).toEqual([]);
   });
 
-  it('gives each outcome its own picture: a backlog, a note, a goal kept on the card, Skip, Mark done and Delete', async () => {
-    const m = motion();
-    try {
-      await open();
-      await screen.findByRole('heading', { name: 'Call the bank' });
-      // A goal's backlog: a plain chip with the goal icon.
-      altKey('KeyB', picker());
-      await userEvent.click(within(card()).getByRole('button', { name: /^Add to Keep the house/ }));
-      await screen.findByRole('heading', { name: 'Fix the gate' });
-      expect(m.mark()).toHaveTextContent('Keep the house, No project');
-      expect(m.mark()!.querySelector('svg[data-icon="goals"]')).not.toBeNull();
-      // A note on its own: the note icon and "In Notes".
-      altKey('KeyK', picker());
-      await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
-      await userEvent.click(btn('Save as a note'));
-      await screen.findByRole('heading', { name: 'Read the article' });
-      expect(m.mark()).toHaveTextContent('In Notes');
-      expect(m.mark()!.querySelector('svg[data-icon="note"]')).not.toBeNull();
-      // Skip drops it back under the next item, which fades in over it at once; no chip, since it stays in the Inbox.
-      await userEvent.click(btn('Skip'));
-      await screen.findByRole('heading', { name: 'Buy stamps' });
-      expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(16px) scale(.96)' });
-      expect(m.ghost().el.parentElement).toBe(card().parentElement);
-      expect(m.ghost().el).toHaveClass('pxghost-skip');
-      expect(m.animated.at(-1)!.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-      // Mark done: the title struck through, with the Done badge beside it, then it lifts away.
-      await userEvent.click(btn('Mark done'));
-      await screen.findByRole('heading', { name: 'Return the books' });
-      expect(m.ghost().el).toHaveClass('pxghost-done');
-      // Struck through as Done looks everywhere.
-      expect(m.ghost().el.querySelector('.pxedit > span')).toHaveClass('done');
-      expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(-16px)' });
-      expect(m.mark()!.querySelector('.ansbadge.b-done')).not.toBeNull();
-      // A goal kept on the card: its chip flashes over the card, which stays, with no copy going anywhere.
-      const copies = m.animated.length;
-      altKey('KeyG', picker());
-      await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');
-      await userEvent.click(within(form()).getByRole('checkbox', { name: /in this goal$/ }));
-      await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
-      await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
-      await waitFor(() => expect(m.mark()).toHaveTextContent('Tidy home'));
-      expect(m.mark()).toHaveClass('pxleave-goal', 'kept');
-      expect(m.animated.length).toBe(copies);
-      expect(title()).toHaveTextContent('Return the books');
-      // Delete: a short fade and drop, and no chip.
-      await askDelete();
-      await userEvent.click(btn('Yes, delete'));
-      await waitFor(() => expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(12px)' }));
-    } finally {
-      still();
-    }
+  it('says on each card that goes where its item went, one motion for all, and keeps a card whose item stays on it', async () => {
+    const m = swiping();
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const went = () => {
+      const off = m.ghosts()[0]!;
+      return { item: off.querySelector('h1')!.textContent, words: m.words(off), look: off.querySelector('.pxwent')!.className, icon: off.querySelector('.pxwent svg')?.getAttribute('data-icon') };
+    };
+    altKey('KeyB', picker());
+    await userEvent.click(within(card()).getByRole('button', { name: /^Add to Keep the house/ }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(went()).toEqual({ item: 'Call the bank', words: 'Keep the house, No project', look: 'pxwent pxwent-backlog', icon: 'goals' });
+    altKey('KeyK', picker());
+    await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
+    await userEvent.click(btn('Save as a note'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(went()).toEqual({ item: 'Fix the gate', words: 'Notes', look: 'pxwent pxwent-note', icon: 'note' });
+    // Skip goes the same way, saying the item is still in the Inbox by its look: the inbox icon and a dashed edge.
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Buy stamps' });
+    expect(went()).toEqual({ item: 'Read the article', words: 'Skipped', look: 'pxwent pxwent-skip', icon: 'inbox' });
+    // Mark done strikes the title through, as Done looks everywhere, with the Done badge.
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Return the books' });
+    expect(went()).toEqual({ item: 'Buy stamps', words: 'Done', look: 'pxwent pxwent-done', icon: 'done' });
+    expect(m.ghosts()[0]!.querySelector('.pxwent .ansbadge.b-done')).not.toBeNull();
+    expect(m.ghosts()[0]!.querySelector('.pxedit > span')).toHaveClass('done');
+    expect(title().querySelector('.pxedit > span')).not.toHaveClass('done');
+    // A goal kept with the item still on the card: the card stays, since a card that goes is an item handled.
+    const gone = m.ghosts().length;
+    altKey('KeyG', picker());
+    await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');
+    await userEvent.click(within(form()).getByRole('checkbox', { name: /in this goal$/ }));
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
+    await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
+    await waitFor(() => expect(toast()).toHaveTextContent('Created Tidy home.'));
+    expect(m.ghosts()).toHaveLength(gone);
+    expect(title()).toHaveTextContent('Return the books');
+    await askDelete();
+    await userEvent.click(btn('Yes, delete'));
+    await waitFor(() => expect(m.ghosts()).toHaveLength(gone + 1));
+    expect(went()).toEqual({ item: 'Return the books', words: 'Deleted', look: 'pxwent pxwent-delete', icon: 'bin' });
   });
 
-  it('only fades, the copy and its chip, for someone who asks for less motion', async () => {
-    const m = motion();
+  it('lets quick choices run together: each card goes at once, over the ones after it, and none waits for another', async () => {
+    const m = swiping();
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    // As a deck: the card that went first is still on top.
+    expect(m.ghosts().map((g) => g.querySelector('h1')!.textContent)).toEqual(['Fix the gate', 'Call the bank']);
+    expect(m.ghosts().every((g) => 'leave' in g.dataset)).toBe(true);
+    await m.land();
+    expect(m.ghosts()).toEqual([]);
+  });
+
+  it("brings a card back the way it went on Undo, over the card that was showing, the live one taking input at once in its place", async () => {
+    const m = swiping();
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await m.land();
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await waitFor(() => expect(m.ghosts()).toHaveLength(2));
+    const [held, back] = m.ghosts();
+    // The card that was showing holds still under the one coming back, and the live card waits unseen beneath both.
+    expect(held!.querySelector('h1')).toHaveTextContent('Fix the gate');
+    expect('leave' in held!.dataset || 'enter' in held!.dataset).toBe(false);
+    expect(back!.querySelector('h1')).toHaveTextContent('Call the bank');
+    expect(back).toHaveAttribute('data-enter');
+    expect(back!.querySelector('.pxwent')).toBeNull();
+    expect(card()).toHaveAttribute('data-under');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    await m.land();
+    expect(m.ghosts()).toEqual([]);
+    expect(card()).not.toHaveAttribute('data-under');
+  });
+
+  it('puts a card still coming back in its place as the next choice or Exit is made, and leaves nothing behind', async () => {
+    const m = swiping();
+    const close = vi.fn();
+    const t = await open({ close });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await m.land();
+    await userEvent.click(btn('Undo and go back'));
+    await waitFor(() => expect(m.ghosts()).toHaveLength(2));
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(m.ghosts().map((g) => [g.querySelector('h1')!.textContent, 'leave' in g.dataset])).toEqual([['Call the bank', true]]);
+    expect(card()).not.toHaveAttribute('data-under');
+    await userEvent.click(btn('Undo and go back'));
+    await waitFor(() => expect(m.ghosts().some((g) => 'enter' in g.dataset)).toBe(true));
+    t.unmount();
+    expect(m.ghosts().some((g) => 'enter' in g.dataset)).toBe(false);
+  });
+
+  it("takes a card still coming back out of the way of a key, so what's typed shows, and a held key does nothing again", async () => {
+    const m = swiping();
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await m.land();
+    await userEvent.click(btn('Undo and go back'));
+    await waitFor(() => expect(m.ghosts()).toHaveLength(2));
+    fireEvent.keyDown(title(), { key: 'ƒ', code: 'KeyF', altKey: true, repeat: true });
+    expect(m.ghosts()).toHaveLength(2);
+    expect(title()).toHaveTextContent('Call the bank');
+    await userEvent.keyboard('p');
+    expect(m.ghosts()).toEqual([]);
+    expect(card()).not.toHaveAttribute('data-under');
+  });
+
+  it('with reduced motion moves nothing: the item stays put a moment with where it went on it, the rest of the card already the next one', async () => {
+    const m = swiping();
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
-    try {
-      await open();
-      await screen.findByRole('heading', { name: 'Call the bank' });
-      await addTo('One offs');
-      await screen.findByRole('heading', { name: 'Fix the gate' });
-      expect(m.animated.length).toBeGreaterThan(0);
-      expect(m.animated.every((a) => a.keyframes.every((f) => !('transform' in f)))).toBe(true);
-      expect(m.mark()).toHaveTextContent('One offs');
-    } finally {
-      still();
-    }
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    const [still] = m.ghosts();
+    expect(still).toHaveClass('pxitem');
+    expect(still!.querySelector('h1')).toHaveTextContent('Call the bank');
+    expect(m.words(still!)).toBe('One offs');
+    // A second choice takes the first's place rather than waiting behind it.
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(m.ghosts().map((g) => m.words(g))).toEqual(['Skipped']);
+    await m.land();
+    expect(m.ghosts()).toEqual([]);
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(m.ghosts()).toEqual([]);
   });
 });
 
@@ -1788,7 +1859,7 @@ describe('Editing the item on the card', () => {
   /** The title, a button in the heading that edits it. */
   const pen = () => within(title()).getByRole('button');
 
-  it('edits the title in place from its pencil or Option E, with Save and Cancel, and focus back on the title', async () => {
+  it('edits the title in place from its pencil or Option E, with Save and Cancel, and focus back on the title unless Enter saved it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(pen()).toHaveAccessibleName('Call the bank');
@@ -1817,7 +1888,7 @@ describe('Editing the item on the card', () => {
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), 'Call the bank about the loan{Enter}');
     await waitFor(async () => expect((await task(t.db, 'i1'))?.title).toBe('Call the bank about the loan'));
     await waitFor(() => expect(title()).toHaveTextContent('Call the bank about the loan'));
-    expect(pen()).toHaveFocus();
+    expect(picker()).toHaveFocus();
     // The toast names it as it is now.
     await addTo('One offs');
     expect(toast()).toHaveTextContent('Added Call the bank about the loan to One offs.');
@@ -2132,11 +2203,11 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
 
-    // The new name is kept and focus goes back to the title; nothing is added.
+    // The new name is kept and focus goes where a new card has it; nothing is added.
     await userEvent.click(pen());
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' now{Enter}');
     await waitFor(() => expect(title()).toHaveTextContent(/^Call the bank now$/));
-    await waitFor(() => expect(pen()).toHaveFocus());
+    await waitFor(() => expect(picker()).toHaveFocus());
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
     expect(within(card()).queryByRole('textbox', { name: 'Title' })).toBeNull();
 
@@ -2160,6 +2231,161 @@ describe('Editing the item on the card', () => {
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', title: 'Call the bank now', notes: 'Second class\nA book of ten' });
+  });
+
+  const field = (name: string) => within(card()).queryByRole('textbox', { name });
+
+  it.each([
+    ['from the Inbox', {}],
+    ['planning a stretch', { stretchStart: '2027-01-01', stretchEnd: '2027-03-31' }],
+  ])('adds the item with a second Enter once Enter has saved its title, %s', async (_, params) => {
+    const t = await open({ params });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' about the loan{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(field('Title')).toBeNull();
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank about the loan' });
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', title: 'Call the bank about the loan' });
+    expect(toast()).toHaveTextContent('Added Call the bank about the loan to One offs.');
+
+    // A name left as it was counts as saved. The place carries, so the next Enter adds this one too.
+    await userEvent.click(pen());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', title: 'Fix the gate' });
+  });
+
+  it('opens the place list with a second Enter while no place is shown, as on a new card', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(picker()).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}');
+    expect(picker()).toHaveAttribute('aria-expanded', 'true');
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('takes a second press to add the item: Enter held down after it saves the title does nothing more', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    for (let i = 0; i < 3; i++) expect(fireEvent.keyDown(picker(), { key: 'Enter', repeat: true })).toBe(false);
+    expect(picker()).toHaveAttribute('aria-expanded', 'false');
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    // Nor does it add the item once it has set a typed time.
+    await userEvent.click(within(card()).getByRole('button', { name: /, edit time$/ }));
+    await userEvent.keyboard('1h{Enter}');
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveFocus();
+    fireEvent.keyDown(within(card()).getByRole('slider', { name: 'Time' }), { key: 'Enter', repeat: true });
+    await waitFor(async () => expect(await task(t.db, 'i2')).toMatchObject({ kind: 'inbox', estimate_min: 60 }));
+    expect(title()).toHaveTextContent('Fix the gate');
+    // Held in a description, it goes on making new lines.
+    await addDetail('Description');
+    expect(fireEvent.keyDown(field('Description')!, { key: 'Enter', repeat: true })).toBe(true);
+  });
+
+  it('adds the item with a second Enter once Enter has saved its date, or Cmd or Ctrl Enter its description', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await addDetail('Description');
+    await userEvent.type(field('Description')!, 'Ask about rates');
+    fireEvent.keyDown(field('Description')!, { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(picker()).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', notes: 'Ask about rates' });
+
+    await addDetail('Date');
+    fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
+    await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    // Cleared with Enter on Clear date, it's the same.
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Update date, Nov 13' }));
+    btn('Clear date').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Update date/ })).toBeNull());
+    expect(picker()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', next_due: null });
+  });
+
+  it('gives focus back to what opened the field after Esc, Cancel or a click on Save', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    const edit = async (typed: string) => {
+      // Opened with Enter, which isn't the press that closes it.
+      pen().focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.type(field('Title')!, typed);
+    };
+    await edit(' now{Escape}');
+    expect(pen()).toHaveFocus();
+    await edit(' now');
+    btn('Cancel').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(pen()).toHaveFocus();
+    expect((await task(t.db, 'i1'))?.title).toBe('Call the bank');
+    pen().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(btn('Save'));
+    await waitFor(() => expect(pen()).toHaveFocus());
+    await edit(' now');
+    await userEvent.click(btn('Save'));
+    await waitFor(() => expect(title()).toHaveTextContent('Call the bank now'));
+    expect(pen()).toHaveFocus();
+    await addDetail('Description');
+    await userEvent.type(field('Description')!, 'Ask about rates');
+    await userEvent.click(btn('Save'));
+    await waitFor(() => expect(pen()).toHaveFocus());
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('keeps focus in the field when Enter fails to save it, so the next Enter tries again', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+    await userEvent.click(pen());
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(toast()).toBeVisible());
+    expect(field('Title')).toHaveFocus();
+    expect(field('Title')).toHaveValue('Call the bank now');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(picker()).toHaveFocus());
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
+  });
+
+  it('with the delete question or a chooser open, Enter in the title only saves it, with focus back on the title', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await askDelete();
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' now{Enter}');
+    await waitFor(() => expect(pen()).toHaveFocus());
+    await userEvent.click(btn('Cancel'));
+    await userEvent.click(btn('Later'));
+    await userEvent.click(pen());
+    await userEvent.type(field('Title')!, ' please{Enter}');
+    await waitFor(() => expect(pen()).toHaveFocus());
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now please' });
+    expect((await task(t.db, 'i1'))?.deleted_at ?? null).toBeNull();
   });
 
   it('takes Enter on the card itself to the place list while no place is shown, and leaves a field its own Enter', async () => {
@@ -2843,28 +3069,19 @@ describe('Process on phone', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to Fix up the shed.');
   });
 
-  it("takes the new kind's edge and tint on the copy of the item, without the sheet the choice was made in", async () => {
-    const copies: Element[] = [];
-    Object.assign(HTMLElement.prototype, {
-      animate: vi.fn(function (this: Element) {
-        copies.push(this);
-        return { finished: new Promise(() => undefined) } as unknown as Animation;
-      }),
-    });
-    try {
-      await open({ layout: 'phone' });
-      await userEvent.click(await screen.findByRole('button', { name: 'Where it goes: Search projects or One offs' }));
-      await userEvent.click(screen.getByRole('option', { name: 'New practice' }));
-      await userEvent.click(within(screen.getByRole('dialog', { name: 'New practice' })).getByRole('button', { name: 'Make it a practice' }));
-      await screen.findByRole('heading', { name: 'Fix the gate' });
-      const ghost = copies.find((c) => c.classList.contains('pxghost'))!;
-      expect(ghost).toHaveTextContent('Call the bank');
-      expect(ghost).toHaveClass('pxghost-home', 'pxghost-practice');
-      expect(ghost.querySelector('.sheet, .scrim')).toBeNull();
-      expect(document.querySelector('.pxleave')).toHaveTextContent('Call the bank');
-    } finally {
-      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
-    }
+  it("sends the item's card off with its new kind on it, without the sheet the choice was made in, the bar under it staying put", async () => {
+    const m = swiping();
+    await open({ layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes: Search projects or One offs' }));
+    await userEvent.click(screen.getByRole('option', { name: 'New practice' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New practice' })).getByRole('button', { name: 'Make it a practice' }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    const [off] = m.ghosts();
+    expect(off).toHaveClass('pxitem');
+    expect(off!.querySelector('h1')).toHaveTextContent('Call the bank');
+    expect(off!.querySelector('.pxwent')).toHaveClass('pxwent-practice');
+    expect(m.words(off!)).toBe('Practice');
+    expect(off!.querySelector('.sheet, .scrim, .pxacts')).toBeNull();
   });
 
   it('opens the form in a sheet, the caret after the name, and makes the item a practice', async () => {

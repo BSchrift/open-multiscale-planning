@@ -1,7 +1,7 @@
 /* The app's own motion between two states it draws: a section folding open and shut in place, rows fading in as a list
-   shows more of them, and the screen changing. One way for each, here and nowhere else (designRules.test.ts checks),
-   from the motion tokens. Sheets, popovers, menus and toasts move in their own stylesheets. docs/design.md (Motion)
-   says how each moves. */
+   shows more of them, the screen changing, and Process's cards. One way for each, here and nowhere else
+   (designRules.test.ts checks), from the motion tokens. Sheets, popovers, menus and toasts move in their own
+   stylesheets. docs/design.md (Motion) says how each moves. */
 
 /* Fold (components/ds/Fold.tsx): its height eases between none and its content's, by its one grid row going from 0fr to
    1fr, on the slower duration that larger surfaces take, and the content fades with it. The content keeps its own
@@ -134,12 +134,64 @@
   animation: screen-out var(--dur-slow) var(--ease) both;
 }
 
-/* What a page floats on the window, such as Inbox's Process button, keeps its place on the page while the page moves.
+/* What a page floats on the window, Inbox's Process button and Search's field, keeps its place on the page while it moves.
    Moving, the page holds it from the top of what it scrolls rather than from the window, so it's put back by the
    page's scroll, which motion.ts sets on it (--scrolled). */
-.pane[data-enter] .tray,
-.pane[data-leave] .tray {
+.pane[data-enter] :is(.tray, .srdock),
+.pane[data-leave] :is(.tray, .srdock) {
   translate: 0 var(--scrolled);
+}
+
+/* Process's cards (screens/process/swipe.ts): the one just handled swipes off to the right, whole, until all of it is out
+   of the window, and the next one is there under it. Undo brings it back the way it went. Coming back it settles on
+   --ease as everything does. Going off it keeps one speed: --ease covers four fifths of the way in the first quarter of
+   the time, so a card that never comes to rest in sight would be gone before it was seen to go. A line and a shadow lift
+   it off the card under it, which is the same colour. */
+.pxghost:is([data-leave], [data-enter]) {
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
+}
+
+.pxghost[data-leave='go'] {
+  --to: calc(100vw - var(--at) + var(--space-12));
+  animation: screen-out calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both;
+}
+
+/* Where it comes back from, until it starts to. */
+.pxghost[data-enter] {
+  --from: calc(100vw - var(--at) + var(--space-12));
+  transform: translateX(calc(var(--from) * var(--motion-distance)));
+}
+
+.pxghost[data-enter='go'] {
+  transform: none;
+  animation: screen-in calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
+}
+
+/* Phone's card has a hairline of its own, which would draw a second line inside that one. */
+.pxghost.card:is([data-leave], [data-enter]) {
+  border-color: var(--card);
+}
+
+/* Where shadows aren't drawn, or are too faint to tell one card from the other. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pxghost:is([data-leave], [data-enter]) {
+    outline: var(--border-hairline) solid currentColor;
+  }
+}
+
+/* The last card goes over the Inbox clear check, as over any next card. */
+:root:has(.clearveil) .pxghost[data-leave] {
+  z-index: calc(var(--z-toast) + 1);
+}
+
+/* A copy starts as the card stood: what fades in as it's drawn, such as the filled button's words, doesn't again. */
+[data-layout] .pxghost[inert] * {
+  animation: none;
+}
+
+/* The live card, in its place and taking input, unseen until its copy has come back over the card that was showing. */
+[data-under] {
+  opacity: 0;
 }
 
 @keyframes screen-in {
@@ -175,6 +227,13 @@
   }
 }
 
+/* Stays as it is for as long as the animation runs. */
+@keyframes stay {
+  to {
+    transform: none;
+  }
+}
+
 /* With reduced motion a fold opens and shuts at once, rows show at once, and the screen changes at once, the page left
    going as the new one shows (app/motion.ts doesn't ask for any of it either, and --motion-distance is 0). */
 @media (prefers-reduced-motion: reduce) {
@@ -189,5 +248,26 @@
   .pane[data-leave='back'] {
     transition: none;
     animation: none;
+  }
+  /* Undo's card is just there, and one handled stays put, with where the item went on it, for as long as it would have
+     taken to go, then is gone at once. shell.css cuts every animation short, so its length is set over that. */
+  .pxghost[data-enter='go'] {
+    animation: none;
+  }
+
+  /* Nor does its height ease to the next item's: shell.css gives every change a moment, which would show the old one. */
+  .pxghost[data-leave] {
+    transition: none;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .pxghost[data-leave='go'] {
+    animation-name: stay;
+    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
+  }
+
+  .pxghost.card[data-leave] {
+    border-color: var(--hairline);
   }
 }

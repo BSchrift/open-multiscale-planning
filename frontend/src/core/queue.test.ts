@@ -13,7 +13,6 @@ import {
   conflictKey,
   dropWork,
   isAway,
-  keepWork,
   markMissed,
   missedAfterGap,
   queueItems,
@@ -110,7 +109,7 @@ describe('Needs a new time in planning', () => {
   });
 });
 
-describe('Still want this?', () => {
+describe('work passed over at the last planning', () => {
   const clock = fixedClock('2026-11-10T12:00:00Z');
   const stale = (plans: WeekPlan[], picks: WeekPick[], over: Partial<QueueRow> = {}) => queueItems([row(over)], plans, picks, clock)[0]!;
 
@@ -120,7 +119,7 @@ describe('Still want this?', () => {
     expect(stale([plan('2026-11-09', null)], []).stale).toBe(false);
   });
 
-  it('asks once a plan was finished without adding it', () => {
+  it('is what a plan was finished without adding', () => {
     const item = stale([plan('2026-11-09', '2026-11-08T20:00:00Z')], []);
     expect(item.stale).toBe(true);
     expect(item.reason).toBe('Ignored at last planning');
@@ -143,26 +142,6 @@ describe('Still want this?', () => {
 
   it('a deleted plan is not a plan', () => {
     expect(stale([{ ...plan('2026-11-09', '2026-11-08T20:00:00Z'), deleted_at: '2026-11-08T21:00:00Z' }], []).stale).toBe(false);
-  });
-
-  it('Keep answers the question and the work stays in the queue, and its reverse asks again', async () => {
-    const db = await openTestDb();
-    await transact(db, clock, async (w) => {
-      await w.create('task', { kind: 'project', project_id: 'p1', title: 'Write the report' }, 't1');
-      await w.create('time_block', { task_id: 't1', start: '2026-11-02T17:00:00Z', end: '2026-11-02T18:00:00Z', tz: 'UTC' }, 'b1');
-      await w.create('block_outcome', { result: 'not', answered_at: '2026-11-02T18:00:00Z' }, outcomeId('b1'));
-    });
-    const plans = [plan('2026-11-09', '2026-11-08T20:00:00Z')];
-    const before = queueItems(await needsNewTime(db), plans, [], clock)[0]!;
-    expect(before.stale).toBe(true);
-
-    const reverse = await transact(db, clock, (w) => keepWork(w, before, clock));
-    const after = queueItems(await needsNewTime(db), plans, [], clock);
-    expect(after).toMatchObject([{ id: 't1', stale: false, minutes: 60 }]);
-
-    await transact(db, clock, (w) => applyPlanChange(w, reverse));
-    expect(queueItems(await needsNewTime(db), plans, [], clock)).toMatchObject([{ id: 't1', stale: true }]);
-    expect((await getRecord(db, 'block_outcome', outcomeId('b1')))?.answered_at).toBe('2026-11-02T18:00:00Z');
   });
 });
 

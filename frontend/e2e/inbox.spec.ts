@@ -1,7 +1,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, screenStill, settled, textSize } from './seed';
+import { expectTapTarget, openSeeded, screenStill, settled, startPlanningOnToday, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -108,12 +108,82 @@ test('Capture finds the tasks you have as you type, practices last, and picking 
   await expect(button).toBeFocused();
 });
 
-test("shows the Inbox's count in a circle", async ({ page }, info) => {
-  await page.clock.install({ time: NOW });
-  await openSeeded(page, records);
-  const badge = await nav(page).locator(info.project.name === 'phone' ? '.tbadge' : '.navcount').boundingBox();
-  expect(badge && badge.width).toBe(badge?.height);
-});
+/**
+ * How far a count's number is drawn from the middle of its badge, across and down, in CSS pixels: read off the screen,
+ * where the number is the pixels nearer its colour than the badge's fill, inside the badge's round ends.
+ */
+async function offCentre(page: Page, badge: Locator): Promise<{ x: number; y: number }> {
+  const box = (await badge.boundingBox())!;
+  const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width) + 1, height: Math.ceil(box.height) + 1 };
+  const png = (await page.screenshot({ clip })).toString('base64');
+  return badge.evaluate(
+    async (el, { png, box, clip }) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const draw = canvas.getContext('2d')!;
+      draw.drawImage(image, 0, 0);
+      const { data } = draw.getImageData(0, 0, image.width, image.height);
+      const scale = image.width / clip.width;
+      const r = box.height / 2;
+      const ink = getComputedStyle(el).color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      // The fill as it's drawn, by the badge's leading edge, since planning's is a wash over what's behind it.
+      const edge = 4 * (Math.floor((box.y - clip.y + r) * scale) * image.width + Math.floor((box.x - clip.x + 2) * scale));
+      const fill = [...data.slice(edge, edge + 3)];
+      const from = (colour: number[], i: number) => colour.reduce((sum, c, k) => sum + (c - data[i + k]!) ** 2, 0);
+      const [xs, ys]: [number[], number[]] = [[], []];
+      for (let py = 0; py < image.height; py++) {
+        for (let px = 0; px < image.width; px++) {
+          const x = (px + 0.5) / scale + clip.x - box.x;
+          const y = (py + 0.5) / scale + clip.y - box.y;
+          const end = Math.max(r - x, x - (box.width - r), 0);
+          if (Math.hypot(end, y - r) > r - 1.5) continue;
+          const i = 4 * (py * image.width + px);
+          if (from(ink, i) < from(fill, i)) xs.push(x), ys.push(y);
+        }
+      }
+      const middle = (all: number[]) => (Math.min(...all) + Math.max(...all)) / 2;
+      return { x: middle(xs) - box.width / 2, y: middle(ys) - r };
+    },
+    { png, box, clip },
+  );
+}
+
+/** Checks a count is a circle with one digit and a pill with more, round at its ends, its number in the middle. */
+async function expectRound(page: Page, badge: Locator, digits: number) {
+  const box = (await badge.boundingBox())!;
+  if (digits === 1) expect(Math.abs(box.width - box.height), 'one digit is a circle').toBeLessThan(0.1);
+  else expect(box.width, 'more digits are a pill').toBeGreaterThan(box.height);
+  expect(await badge.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)), 'round to the middle of its ends').toBeGreaterThanOrEqual(box.height / 2);
+  const off = await offCentre(page, badge);
+  // Across, a 1 is drawn a little off the middle of its own width, so a number that starts with one is too.
+  expect(Math.abs(off.x), `${digits} across`).toBeLessThanOrEqual(box.height * 0.06);
+  expect(Math.abs(off.y), `${digits} down`).toBeLessThanOrEqual(box.height * 0.04);
+}
+
+for (const [count, digits] of [[3, 1], [28, 2], [128, 3]] as const) {
+  test(`a count of ${count} is ${digits === 1 ? 'a circle' : 'a pill'} with its number in the middle: the Inbox's, and planning's`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, Array.from({ length: count }, (_, i): Seed => ({ type: 'task', fields: { kind: 'inbox', title: `Call the bank ${i + 1}` } })));
+    const badge = nav(page).locator(phone ? '.tbadge' : '.navcount');
+    await expect(badge).toHaveText(String(count));
+    await settled(page);
+    await expectRound(page, badge, digits);
+    if (phone) {
+      // The largest of the usual text sizes, and the largest of all, where the tab bar's text stops growing.
+      for (const body of [23, 53]) {
+        await textSize(page, body);
+        await expectRound(page, badge, digits);
+      }
+      await textSize(page, 17);
+    }
+    await startPlanningOnToday(page);
+    const step = page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: `Inbox, ${count} items` }).locator('.stepcount');
+    await expect(step).toHaveText(String(count));
+    await expectRound(page, step, digits);
+  });
+}
 
 test("Process's Mark done finishes an item, so Done lists it: a tap on phone, Option or Alt and F on desktop", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -437,7 +507,8 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await expect(card(page)).toHaveCount(0);
 
   await openProject(page, phone, 'Keep the house', 'Paint the fence');
-  const row = page.getByRole('button', { name: 'Edit task Call the bank, Feb 10, No estimate, due after the project ends (Jan 31)' });
+  const row = taskRow(page, 'Call the bank');
+  await expect(row).toContainText('Feb 10');
   await expect(row).toBeVisible();
   await expect(row.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('project-late.png') });

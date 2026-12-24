@@ -33,7 +33,7 @@ import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 
 /**
- * "Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.", or with no set time that
+ * "Taken off, it waits in Unscheduled for another time today. Next Monday it's back at 4pm.", or with no set time that
  * day, only the first sentence.
  */
 function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
@@ -41,7 +41,7 @@ function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined):
   const name = formatDayLong(date).split(',')[0]!;
   const when = today ? 'today' : `on ${name}`;
   const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
-  return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
+  return `Taken off, it waits in Unscheduled for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
 }
 
 /** Focus on the first of the practice's schedule fields in the popup around the section, to change its set times. */
@@ -149,9 +149,7 @@ export function BlockSection(props: {
 
   return (
     <section ref={ref} className="blocksec stack8" aria-label="Time block" tabIndex={-1}>
-      <div className="strong">
-        {dayName(date)}, {formatRange(block.start, block.end, zone)}
-      </div>
+      <div className="strong">{`${dayName(date)}, ${formatRange(block.start, block.end, zone)}`}</div>
       <div className="stack8 small">
         <BlockDetailBody block={block} />
       </div>

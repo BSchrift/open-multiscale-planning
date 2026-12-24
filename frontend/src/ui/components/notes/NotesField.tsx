@@ -136,7 +136,7 @@ export function NotesField(props: {
       </div>
       {counting && (
         <div id={ids.count} className="small quiet">
-          {number.format(value.length)} of {number.format(MAX_NOTES)}
+          {`${number.format(value.length)} of ${number.format(MAX_NOTES)}`}
         </div>
       )}
     </div>

@@ -1,18 +1,30 @@
 import { expect, test } from './platform';
-import { openSeeded, startPlanningOnToday } from './seed';
+import type { Locator, Page } from '@playwright/test';
+import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
+import { expectOnTop, openSeeded, startPlanningOnToday } from './seed';
 
-// On phone, planning keeps a toast above its bottom bar, and the sheet in Schedule sits on top of it. Any press puts the
-// toast away, so the sheet drops into its place while the finger is still down, and the release lands on whatever has
-// moved under it: the button pressed never gets its click. A press that puts away the green check does the same the
-// other way, as the toast waiting behind the check comes in and lifts the sheet. Found by offline-flows.spec.ts, whose
-// planning test failed now and then as it pressed Place here with Process's check or toast still showing.
+// On phone, planning keeps a toast above its bottom bar, and Pick's strip of what needs you sits on top of the room it
+// takes. Any press puts the toast away, so the strip drops into its place while the finger is still down, and the release
+// lands on whatever has moved under it: the button pressed never gets its click. A press that puts away the green check
+// does the same the other way, as the toast waiting behind the check comes in and lifts the strip. Found by
+// offline-flows.spec.ts, whose planning test failed now and then as it pressed Place here with Process's check or toast
+// still showing. In Schedule the toast takes no room: it sits over the day, above the dock, so one still showing from the
+// step before has to move up off the dock's buttons.
 
 test.use({ timezoneId: 'America/Chicago' });
 
 const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm in Chicago, this week not yet planned.
 const WEEK = '2026-11-02';
 
-test('phone: a press that puts a toast away still presses the button under it', async ({ page }, info) => {
+/** Pressed as a finger does: down, then up in the same place, wherever what was pressed has gone. */
+async function press(page: Page, button: Locator) {
+  const box = (await button.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+}
+
+test('phone: a toast from the step before moves up off Schedule’s dock, whose buttons take the first press', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The toast holds the layout in the phone flow only');
   await page.clock.install({ time: NOW });
   await openSeeded(page, [
@@ -34,11 +46,26 @@ test('phone: a press that puts a toast away still presses the button under it', 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'All picked tasks, 0 of 1 placed' })).toBeVisible();
   await expect(toast).toBeVisible();
-
-  // Pressed as a finger does: down, then up in the same place.
-  const place = (await page.getByRole('button', { name: 'Place here' }).boundingBox())!;
-  await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2);
-  await page.mouse.down();
-  await page.mouse.up();
+  const placeHere = page.getByRole('button', { name: 'Place here' });
+  await expectOnTop(placeHere);
+  await press(page, placeHere);
   await expect(page.getByRole('button', { name: 'All picked tasks, 1 of 1 placed' })).toBeVisible();
+});
+
+test('phone: a press that puts a toast away still presses the button that moves as it goes', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The toast holds the layout in the phone flow only');
+  await page.clock.install({ time: PICK_NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
+  const toast = page.locator('.toast');
+  await expect(toast).toContainText('Collect the sources done.');
+  const show = page.getByRole('button', { name: /^Show the \d+ that need you/ });
+  const held = (await show.boundingBox())!.y;
+  await press(page, show);
+  await expect(page.getByRole('dialog', { name: /^Need you/ })).toBeVisible();
+  // The toast went with the press, and the strip dropped into its room.
+  await expect(toast).toHaveCount(0);
+  expect((await show.boundingBox())!.y).toBeGreaterThan(held + 40);
 });

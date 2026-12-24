@@ -42,11 +42,14 @@ import { useLanding } from './landing';
 import { DragDay } from './DragDay';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
+import { WeeksRead } from './useWeek';
 import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { useTagFilter } from '../../components/ds/TagFilter';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 
@@ -73,7 +76,7 @@ const LONG_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satu
 const longDay = (date: LocalDate) => LONG_DAYS[weekday(date)];
 
 /** A day said from today, as the phone's Today heads it: "Today" and "Tue, Nov 24", or "Thursday" and "Nov 26". */
-export function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
+function dayHeading(date: LocalDate, today: LocalDate): { name: string; date: string } {
   if (date === today) return { name: 'Today', date: `${formatWeekday(date)}, ${formatDate(date)}` };
   if (date === addDays(today, 1)) return { name: 'Tomorrow', date: formatDate(date) };
   if (date === addDays(today, -1)) return { name: 'Yesterday', date: formatDate(date) };
@@ -90,8 +93,8 @@ export interface WeekHost {
   head(w: HostWeek): ReactNode;
   /** Above the strip, on this week: the evening's Done line. */
   above: ReactNode;
-  /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand). */
-  band(date: LocalDate): ReactNode;
+  /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand), with its week's. */
+  band(date: LocalDate, week: WeekProps['model']): ReactNode;
   /** How many tasks are on a day's list with no time, under the day in the strip. */
   count?(date: LocalDate): number;
   /** Below the strip, on today only: a conflict, planning rows and today's notes. */
@@ -313,10 +316,22 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const besideWeek = showDrag ? null : weekStart(selDay) !== data.week ? weekStart(selDay) : dayIndex === 0 ? addDays(data.week, -7) : dayIndex === 6 ? addDays(data.week, 7) : null;
   const besideData = useQuery((sql, c) => (besideWeek ? loadWeek(sql, c, besideWeek) : Promise.resolve(null)), [besideWeek]).data;
   const besideModel = useMemo(() => (besideData && besideData.week === besideWeek ? weekModel(besideData, clock) : null), [besideData, besideWeek, clock]);
+  const read = useMemo(() => [{ data, model }, ...(besideData && besideModel ? [{ data: besideData, model: besideModel }] : [])], [data, model, besideData, besideModel]);
   // The strip shows the week of the day nearest the middle, so a swipe past the week's end carries it on into the week
   // beside as the day passes halfway, sliding in from the side the day comes from; with reduced motion it switches.
   const stripModel = besideModel && weekStart(near ?? selDay) === besideWeek ? besideModel : model;
   const stripWeek = stripModel === model ? data.week : weekStart(near ?? selDay);
+  // With the tag filter on, the strip draws the time of blocks without its tags as busy, and each day says how many have them.
+  const { filter: tagFilter } = useTagFilter();
+  const stripTags = useMemo(() => {
+    if (!tagFilter) return null;
+    const records = (stripModel === model ? data : besideData ?? data).records;
+    const taskTags = new Map(records.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+    const matching = stripModel.blocks.filter((b) => matchesFilter(taskTags.get(b.task_id ?? '') ?? [], tagFilter));
+    const veiled = new Set(stripModel.blocks.filter((b) => !b.now && !matching.includes(b)).map((b) => b.id));
+    const named = tagFilter.tags.join(tagFilter.match === 'all' ? ' and ' : ' or ');
+    return { veiled, say: (date: LocalDate) => `${matching.filter((b) => b.date === date).length} tagged ${named}` };
+  }, [tagFilter, stripModel, model, data, besideData]);
   const [slid, setSlid] = useState<{ week: LocalDate; from: 'next' | 'previous' | null }>({ week: stripWeek, from: null });
   if (slid.week !== stripWeek) {
     const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -480,7 +495,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     // Under each day, its hours planned; before the week's planned, its hours free, as Week says.
     const plannedOn = (date: LocalDate) => {
       const mins = stripModel.blocks.filter((b) => b.date === date && b.kind !== 'planning').reduce((sum, b) => sum + b.end - b.start, 0);
-      return { text: mins ? formatMinutes(mins) : '', say: mins ? `${formatMinutes(mins)} planned` : '' };
+      const tagged = stripTags ? stripTags.say(date) : '';
+      return { text: mins ? formatMinutes(mins) : '', say: [mins ? `${formatMinutes(mins)} planned` : '', tagged].filter(Boolean).join(', ') };
     };
     const beside = stripModel !== model;
     const gated = props.gated && !beside;
@@ -492,6 +508,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       return date === (near ?? selDay) ? 'on' : date < day0 ? 'past' : '';
     });
     return (
+      <WeeksRead.Provider value={read}>
       <div ref={root} className={`${host.className} week tdweek`} aria-busy={host.busy}>
         {host.head(w)}
         {isThis && host.above}
@@ -519,6 +536,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 draft={placing ? at : null}
                 hint={(date) => ({ noFit: noFit(date), waiting: 0 })}
                 {...(gated ? {} : { under: plannedOn })}
+                {...(stripTags ? { veiled: stripTags.veiled } : {})}
                 {...(host.count ? { tasks: host.count } : {})}
                 onPick={pickDay}
               />
@@ -548,7 +566,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             slide: slid,
           }}
         />
-        {!showDrag && host.band(selDay)}
+        {!showDrag && host.band(selDay, model)}
         {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
         <PackedDay date={selDay} ctx={ctx} />
         {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
@@ -593,6 +611,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
         <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} />
         {host.extra}
       </div>
+      </WeeksRead.Provider>
     );
   }
 }
@@ -705,9 +724,7 @@ function AddChoice(props: { row: AddRow; len: Minutes; model: WeekModel; onLengt
         Choose another time
       </Button>
       {row.left > len && (
-        <p className="small quiet">
-          {formatMinutes(row.left - len)} of {formatMinutes(row.left)} stays unslotted after this block.
-        </p>
+        <p className="small quiet">{`${formatMinutes(row.left - len)} of ${formatMinutes(row.left)} stays unslotted after this block.`}</p>
       )}
     </div>
   );

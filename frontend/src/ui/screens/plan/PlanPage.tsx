@@ -24,6 +24,7 @@ import { axisMonths, axisPercent } from '../../components/TimelineBar';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { InfoTip } from '../../components/ds/InfoTip';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { ProjectBody } from '../goals/ProjectView';
@@ -317,7 +318,7 @@ function ThisWeek(props: { wk: WeekOnPlan; phone: boolean }) {
         type="button"
         className="card stweekrow"
         // The words shown, in their order (WCAG 2.5.3 Label in Name).
-        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with To schedule' : ''}`}
+        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with Unscheduled' : ''}`}
         onClick={toToday}
       >
         <span className="stweektext">
@@ -369,7 +370,6 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const flow = withProgress(usePlanFlow(), settings, on);
   const where = whereNow(settings, on, flow);
   const [editing, setEditing] = useState(props.params.cadence === 'edit');
-  const [about, setAbout] = useState(false);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
   const planning = useStretchPlanning();
@@ -422,6 +422,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
 
   const counts = cur && stretchCounts(data, cur, ctx);
   const week = cur && stretchWeek(cur, on);
+  const late = !!counts && counts.total > 0 && !(lastWeek && !planned) && counts.late > 0;
   const name = cur ? 'This stretch' : cadence || planned ? 'Next stretch' : ever ? 'No stretch now' : 'No stretch yet';
   const card = (
     <section className="card stcard" aria-label={name}>
@@ -432,15 +433,15 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {cur && week && counts ? (
             <>
               <p className="small">
-                {`Week ${week.week} of ${week.weeks}`}
-                {counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`}
-                {counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`}
-                {counts.total > 0 && !(lastWeek && !planned) && counts.late > 0 && (
-                  <>
-                    {' · '}
-                    <span className="latetext">{`${counts.late} late`}</span>
-                  </>
-                )}
+                {[
+                  `Week ${week.week} of ${week.weeks}`,
+                  counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`,
+                  counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`,
+                  late && ' · ',
+                ]
+                  .filter(Boolean)
+                  .join('')}
+                {late && <span className="latetext">{`${counts.late} late`}</span>}
               </p>
               <p className="small">{cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}</p>
             </>
@@ -450,19 +451,12 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
           {planning.at && <p className="small">{planning.at}</p>}
         </>
       ) : (
-        <>
-          <div className="row stnone">
-            <h2>{name}</h2>
-            {!ever && (
-              <button type="button" className="stinfo" aria-label="About stretches" aria-expanded={about} onClick={() => setAbout(!about)}>
-                <Icon name="info" />
-              </button>
-            )}
-          </div>
-          <Fold open={about}>
-            <p className="small quiet">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</p>
-          </Fold>
-        </>
+        <div className="row stnone">
+          <h2>{name}</h2>
+          {!ever && (
+            <InfoTip label="About stretches">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</InfoTip>
+          )}
+        </div>
       )}
       {editing ? (
         <CadenceEditor

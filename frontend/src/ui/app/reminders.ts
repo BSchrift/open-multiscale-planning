@@ -264,7 +264,7 @@ export function useReminders(): void {
         return finished;
       }
       case A.skip:
-        // Before it's over, Skip takes it off the calendar into To schedule; a practice's Skip at its end logs nothing.
+        // Before it's over, Skip takes it off the calendar into Unscheduled; a practice's Skip at its end logs nothing.
         if (instantMs(block.end) > tap.now()) return unscheduleBlock(w, id, weekStart(localDate(block.start, tap.zone())), tap);
         return answerBlock(w, id, block.practice_id ? { result: 'not', logged_min: 0 } : { result: 'not' }, tap);
       case A.logAll:

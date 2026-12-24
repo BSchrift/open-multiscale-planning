@@ -75,27 +75,13 @@
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
 }
-/* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
+/* Unscheduled: rows waiting for a time, above the week, and above desktop's day. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }
 [data-layout='phone'] .tosched { background: var(--card); }
 [data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--project-tint); }
-[data-layout] .lanerow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-[data-layout='phone'] .lanerow { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
-[data-layout] .lanecard { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 1px; max-width: 220px; padding: var(--space-1) var(--space-2); border: 1px solid var(--hairline); border-left: 3px solid var(--accent); border-radius: var(--radius-block); background: var(--card); color: var(--ink); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
-[data-layout='phone'] .lanecard { flex: none; min-height: 44px; max-width: 70vw; }
-[data-layout] .lanecard.k-practice { border-left: 4px double var(--practice); }
-[data-layout] .lanecard.k-maint { border-left: 4px dotted var(--oneoff); }
-[data-layout] .lanecard.on { outline: 2px solid var(--focus); outline-offset: 1px; }
-/* A set day's session whose set time is taken: the warning icon in its tone, the words as quiet as any card's line. */
-[data-layout] .lanewarn { display: inline-flex; align-items: center; gap: var(--space-1); }
-[data-layout] .lanewarn svg { flex: none; color: var(--warn); }
-[data-layout] .lanet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-layout] .collane .oochip { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* A set day's practice session, waiting above its own day. */
 [data-layout] .collane .oochip.pracchip { border-color: var(--practice); border-left-style: double; background: var(--practice-tint); color: var(--practice-ink); }
-[data-layout] .lanecard { -webkit-touch-callout: none; transition: transform var(--dur-fast); }
-/* Held long enough on phone: the card lifts out of the row. */
-[data-layout] .lanecard.lifted { opacity: .4; }
 /* Phone: a block on the day lifts the same way, to be let go on another row, so a hold brings up no menu. */
 [data-layout='phone'] .tlblock { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 [data-layout] .tlblock.lifted { opacity: .4; }
@@ -105,7 +91,6 @@
 .cardghost .ghostwhen { color: var(--project); }
 .cardghost .ghostwhen:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  [data-layout] .lanecard { transition: none; }
   .cardghost { transform: none; }
 }
 /* Phone: the chosen day's heading, with what was finished on a day gone by or today, which opens Done. */
@@ -141,3 +126,11 @@
 /* A day kept free on Today: its date and chip above the timeline, and a plain wash behind its hours. */
 [data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 [data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }
+
+/* The tag filter's slot after the week's title, on its line. With tags chosen it asks for the room its pills, Show all
+   and the count take, so the buttons beside the title wrap under it first; only then do its pills give way. */
+[data-layout] .wkhead { min-width: 0; }
+[data-layout='desktop'] .wkhead:has(.tagslot .tagcount) { flex: 1 1 40rem; }
+[data-layout] .wkhead > div { flex: 1 1 auto; min-width: 0; }
+[data-layout] .wktitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+[data-layout] .wktitle .tagslot { flex: 1 1 auto; }

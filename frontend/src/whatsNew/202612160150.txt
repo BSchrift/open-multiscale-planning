@@ -1,0 +1,1 @@
+On a computer, corner prompts no longer cover a page's last rows, and popovers near the foot fit.

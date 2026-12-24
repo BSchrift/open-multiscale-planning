@@ -7,7 +7,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, textSize } from './seed';
+import { expectCaptureFits, expectTapTarget, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
 
@@ -575,6 +575,43 @@ test('phone at every text size: Day, Starts at and Ends at show their whole date
   await shoot(page, info, 'every-size-largest');
 });
 
+for (const size of ['usual', 'largest'] as const) {
+  test(`a task with a day, a time and a milestone, at the ${size} text: each fits with its × at the same edge, and Save keeps all three`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(size === 'largest' && !phone, "the phone's text sizes");
+    await open(page, phone);
+    if (size === 'largest') await textSize(page, 53);
+    await capture(page, phone);
+    const s = sheet(page);
+    await name(page).fill('Measure the wall');
+    await dayAndTime(page, '2026-12-02', '09:00');
+    await s.getByRole('button', { name: 'Add details' }).click();
+    await s.getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+    // With a day and time given, it still starts with no milestone.
+    const add = s.getByRole('button', { name: 'Add to milestone' });
+    const choice = s.getByRole('combobox', { name: 'Milestone' });
+    await expect(add).toBeVisible();
+    await expect(choice).toHaveCount(0);
+    await shoot(page, info, `milestone-none-${size}`);
+    await add.click();
+    await expect(choice).toBeFocused();
+    await choice.selectOption('Order the cabinets');
+    await shoot(page, info, `milestone-${size}`);
+
+    const box = async (l: Locator) => (await l.boundingBox())!;
+    const off = await box(s.getByRole('button', { name: 'Remove from milestone' }));
+    const clearTime = await box(s.getByRole('button', { name: 'Clear time' }));
+    expect(Math.abs(off.x + off.width - (clearTime.x + clearTime.width)), 'the two × end at one edge').toBeLessThanOrEqual(1);
+    const field = await box(choice);
+    if (size === 'usual') expect(Math.abs(off.y - field.y), '× beside the choice').toBeLessThanOrEqual(1);
+    else expect(off.y, '× under the choice').toBeGreaterThanOrEqual(field.y + field.height);
+    expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth), 'no sideways scroll').toBeLessThanOrEqual(1);
+
+    await s.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.toast')).toContainText('Saved to Kitchen renovation, Order the cabinets, Tomorrow, 9am to 9:30am');
+  });
+}
+
 test('desktop with a long project and milestone in Send to and the row open: Cancel and Save stay on one line', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', "the desktop's foot");
   await open(page, false);
@@ -583,6 +620,7 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await dayAndTime(page, '2026-12-01', '15:00');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
   await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+  await sheet(page).getByRole('button', { name: 'Add to milestone' }).click();
   await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();
@@ -618,3 +656,32 @@ test('desktop: Day and Starts at take a date and time typed part by part, as Chr
   await page.keyboard.press('Enter');
   await expect(page.locator('.toast')).toContainText(/^Saved to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
 });
+
+// Desktop at a laptop's size, a smaller one, and the smallest the Mac app's window goes; and the phone.
+for (const [device, width, height] of [
+  ['desktop', 1440, 900],
+  ['desktop', 1280, 720],
+  ['desktop', 900, 600],
+  ['phone', 390, 844],
+] as const) {
+  test(`${device}: with everything filled at ${width} by ${height}, Capture stays in the window with Cancel and Save in view`, async ({ page }, info) => {
+    test.skip(info.project.name !== device, `${device}'s sizes`);
+    const phone = device === 'phone';
+    await page.setViewportSize({ width, height });
+    await open(page, phone);
+    await capture(page, phone);
+    await name(page).fill('Call the bank');
+    await sheet(page).getByRole('button', { name: 'Add details' }).click();
+    await expectCaptureFits(page);
+    await dayAndTime(page, '2026-12-03', '09:00');
+    await addEnd(page).click();
+    await set(ends(page), '10:30');
+    const notes = sheet(page).getByRole('textbox', { name: 'Description' });
+    await notes.fill(Array.from({ length: 40 }, (_, i) => `Ask about the loan, part ${i + 1}.`).join('\n'));
+    await expectCaptureFits(page);
+    await page.screenshot({ path: info.outputPath(`capture-fits-${device}-${width}x${height}.png`) });
+    await sheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator('.toast')).toContainText('9am to 10:30am');
+  });
+}

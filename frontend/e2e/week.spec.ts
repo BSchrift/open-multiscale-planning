@@ -627,23 +627,21 @@ test("phone: add a task from the drawer, from the sheet of what's waiting", asyn
   expect(errors).toEqual([]);
 });
 
-test('to schedule: picked work waits above the week, a suggestion places it, Undo brings it back, and on desktop it drags onto a day', async ({ page }, info) => {
+test('unscheduled: picked work waits above the week, a suggestion places it, Undo brings it back, and on desktop it drags onto a day', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const pick = { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 180 } } as const;
   const errors = await openWeek(page, [...records, pick]);
   // Above the week on desktop, and on phone in the sheet behind the strip's count of what's waiting for a time.
-  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
+  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' });
   // Piano practice counts a session for each day still without one, the week's, on phone too.
   await expect(lane.getByText('7 · 5h')).toBeVisible();
-  const card = lane.getByRole('button', { name: 'Draft the summary, 2h of 3h left, Project, to schedule' });
-  if (phone) await expectTapTarget(card);
+  const card = lane.getByRole('button', { name: 'Draft the summary, Project, 2 hours of 3 hours left' });
+  if (phone) await expectTapTarget(card.locator('xpath=ancestor::li'));
   await page.screenshot({ path: info.outputPath(`to-schedule-${info.project.name}.png`) });
 
-  await card.click();
-  const panel = phone ? page.getByRole('dialog', { name: 'Draft the summary' }) : page.getByRole('group', { name: 'Draft the summary' });
-  const first = panel.getByRole('group', { name: 'Suggested times' }).getByRole('button').first();
-  await expect(first).toHaveAccessibleName(/^\w{3} \d/);
-  await first.click();
+  // Part of it has a time, so it takes another but no day. The week's own list says the time's day.
+  await expect(lane.getByRole('button', { name: /day.*: Draft the summary$/ })).toHaveCount(0);
+  await lane.getByRole('button', { name: phone ? /^\d\S*[ap]m: Draft the summary$/ : /^\w{3} \d\S*[ap]m: Draft the summary$/ }).click();
   await expect(card).toHaveCount(0);
   await expect(lane.getByText('6 · 3h')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -669,17 +667,16 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
     { type: 'week_pick', id: 'pick:2026-11-02:t2', fields: { week_start: '2026-11-02', task_id: 't2', minutes: 60 } },
   ] as const;
   const errors = await openWeek(page, [...records, ...picks]);
-  const lane = page.getByRole('region', { name: 'To schedule' });
-  await lane.getByRole('button', { name: /^Draft the summary, / }).click();
-  await page.getByRole('group', { name: 'Draft the summary' }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  const lane = page.getByRole('region', { name: 'Unscheduled' });
+  await lane.getByRole('button', { name: /[ap]m: Draft the summary$/ }).click();
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Placed Draft the summary');
   await toast.getByRole('button', { name: 'Undo' }).hover();
 
   // Another change, from the keyboard, so the mouse stays where it is: its toast takes the first one's place under it.
-  await lane.getByRole('button', { name: /^Paint the fence, / }).focus();
+  await lane.getByRole('button', { name: 'Add day or time: Paint the fence' }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('group', { name: 'Paint the fence' }).getByRole('button', { name: 'Remove from this week' }).focus();
+  await page.getByRole('dialog', { name: 'Day for Paint the fence' }).getByRole('button', { name: 'Remove from this week' }).focus();
   await page.keyboard.press('Enter');
   await expect(toast).toContainText('Removed Paint the fence from this week');
   await expect.poll(() => toast.evaluate((el) => el.matches(':hover'))).toBe(true);
@@ -696,11 +693,16 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
   expect(errors).toEqual([]);
 });
 
-test("phone: a card held in Today's sheet of what's waiting, then dragged down onto the day, is placed where it is let go", async ({ page }, info) => {
+test("phone: a session held in Today's sheet of what's waiting, then dragged down onto the day, is placed where it is let go", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Holding first is for touch');
-  const errors = await openWeek(page);
+  // Three tasks ahead of the week's sessions make the sheet taller than the screen.
+  const tasks = [1, 2, 3].flatMap((n) => [
+    { type: 'task', id: `errand${n}`, fields: { kind: 'one_off', title: `Errand ${n}`, estimate_min: 15 } },
+    { type: 'week_pick', id: `pick:2026-11-02:errand${n}`, fields: { week_start: '2026-11-02', task_id: `errand${n}`, minutes: 15 } },
+  ]);
+  const errors = await openWeek(page, [...records, ...tasks]);
   // Today, Monday, has its session waiting, in the sheet behind the strip's count of what's waiting for a time.
-  const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' });
+  const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, Practice, 30 minutes', exact: true });
   await expect(card).toBeVisible();
   // The sheet lists the whole week, taller than the screen here, so it scrolls its own cards: dragged to the edge, the
   // card must scroll the day under it, not the sheet.
@@ -752,8 +754,8 @@ test("a set-day practice taken off its set times waits above its own days: Frida
     fields: { practice_id: 'run', start: at(day, start), end: at(day, end), tz: 'America/Chicago', cancelled: true },
   });
   const errors = await openWeek(page, [...records.filter((r) => r.id !== 'pr' && r.id !== 'b2'), run, off(3, '07:00', '07:30'), off(6, '09:30', '10:00')]);
-  // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
-  const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
+  // A row in the sheet on phone; on desktop, a chip on Friday above the calendar.
+  const friday = phone ? 'Morning run, Practice, 30 minutes, usually 9:30am' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, unscheduled';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;
@@ -771,7 +773,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   if (phone) return expect(errors).toEqual([]);
 
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
-  await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
+  await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, unscheduled' }).click();
   await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue 7am to 7:30am' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.

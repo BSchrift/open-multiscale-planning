@@ -1,7 +1,7 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
-// components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
-// to name, and only app/motion.ts reads a duration token. docs/design.md explains the rules;
+// components draw icons with the SVG set, buttons with the shared Button and ticks with the check circle or the shared
+// Checkbox, and a field's error has an id for its field to name, and only app/motion.ts reads a duration token. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -145,9 +145,12 @@ function strings(node: unknown, out: string[] = []): string[] {
   return out;
 }
 
+// The parts that draw a tick: the check circle, for done; Checkbox, for a choice; and the day chips, whose box is the chip.
+const TICKS = /(^|\/)components\/(TaskRow|DayChips|ds\/Checkbox)\.tsx$/;
+
 /**
- * Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, and durations read from the
- * styles anywhere but app/motion.ts.
+ * Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, the system's own checkboxes,
+ * and durations read from the styles anywhere but app/motion.ts.
  */
 export function tsxViolations(file: string, source: string): Violation[] {
   const found: (Violation & { start: number })[] = [];
@@ -169,6 +172,13 @@ export function tsxViolations(file: string, source: string): Violation[] {
       if (cls && strings(cls.value).some((s) => /(^|\s)btn(\s|$)/.test(s))) {
         const end = (cls as { end?: number }).end ?? cls.start;
         found.push({ file, line: at(node.start), rule: 'button', text: `<button ${source.slice(cls.start, end)}`, start: node.start });
+      }
+    }
+    // The system's square fits nothing here: done is the check circle, and a choice is Checkbox. A switch is drawn as one.
+    if (node.type === 'JSXOpeningElement' && !TICKS.test(file) && (node.name as Node & { name?: string }).name === 'input') {
+      const value = (name: string) => strings((node.attributes as Node[]).find((a) => a.type === 'JSXAttribute' && (a.name as { name?: string }).name === name)?.value);
+      if (value('type').includes('checkbox') && !value('role').includes('switch')) {
+        found.push({ file, line: at(node.start), rule: 'checkbox', text: '<input type="checkbox">', start: node.start });
       }
     }
     // A build writes 200ms as .2s, so a duration's number means nothing without its unit, which motion.ts's ms() reads. A

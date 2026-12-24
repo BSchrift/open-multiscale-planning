@@ -1,6 +1,7 @@
 // Adds project tasks: a popover on desktop, a sheet on phone, or in place on desktop for a form at the foot of a list.
 // It stays open with the last one named, so a few can go in together, each with its estimate, milestone and
-// description. A task once added is changed in its popup. The goal backlog version has no milestone, and Add saves
+// description. Each goes to Project end unless Add to milestone, or the milestone it was opened from, says otherwise. A
+// task once added is changed in its popup. The goal backlog version has no milestone, and Add saves
 // and closes, reported in a toast with Undo; leaving with a title typed keeps it open and says so. Title is a search of
 // the tasks you have, as Capture's field is, so one you already have opens in its popup rather than being added again.
 
@@ -17,6 +18,7 @@ import { EstimateSlider } from '../EstimateSlider';
 import { NotesField } from '../notes/NotesField';
 import { Popover } from '../Popover';
 import { useToast } from '../Toast';
+import { MilestoneField } from './MilestoneField';
 import { SheetOnPhone } from './SheetOnPhone';
 import { Button } from '../ds/Button';
 import { WeekPills } from '../ds/WeekPills';
@@ -41,7 +43,7 @@ export function TaskEditor(props: {
   plan?: ProjectPlan;
   backlog?: BacklogOf;
   ctx?: PlanContext;
-  /** The milestone a new task starts under. */
+  /** The milestone each new task starts under, for a milestone's own Add task; else none, which is Project end. */
   milestoneId?: string | null;
   /** Called with each task added, and the milestone it went under. */
   onAdded?(id: string, milestoneId: string | null): void;
@@ -61,13 +63,14 @@ export function TaskEditor(props: {
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [estimate, setEstimate] = useState(60);
-  const [milestone, setMilestone] = useState(props.milestoneId ?? '');
+  const [milestone, setMilestone] = useState(props.milestoneId ?? null);
   const [notes, setNotes] = useState('');
   const [week, setWeek] = useState<WeekChoice>('this');
   // The key starts the field afresh after each add, so it opens empty for the next task.
   const [added, setAdded] = useState(0);
   const [error, setError] = useState('');
   const tie = useFieldError(error !== NOT_ADDED && error);
+  // The last one added and where it went, since the next one starts afresh.
   const [last, setLast] = useState('');
   const titleRef = useRef<HTMLInputElement | null>(null);
   const options = plan && ctx ? sortedMilestones(plan, ctx).filter((m) => !m.dropped_at) : [];
@@ -104,8 +107,9 @@ export function TaskEditor(props: {
     }
     setTitle('');
     setNotes('');
+    setMilestone(props.milestoneId ?? null);
     setAdded((n) => n + 1);
-    setLast(name);
+    setLast(`${name} to ${options.find((m) => m.id === milestone)?.title ?? 'Project end'}`);
     // Ready for the next one, however this one was added.
     titleRef.current?.focus();
   };
@@ -116,7 +120,7 @@ export function TaskEditor(props: {
       <div>
         {props.label && plan && <div className="small quiet">{plan.project.title}</div>}
         <h2>Add task</h2>
-        {backlog && <div className="small quiet">Goes in {backlogTitle(backlog.goalTitle)}.</div>}
+        {backlog && <div className="small quiet">{`Goes in ${backlogTitle(backlog.goalTitle)}.`}</div>}
       </div>
       <FindTitle
         className="popfield"
@@ -135,20 +139,7 @@ export function TaskEditor(props: {
         tie={tie.field()}
       />
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
-      {plan && (
-      <label className="popfield">
-        Milestone
-        <select className="field" aria-label="Milestone" value={milestone} onChange={(event) => setMilestone(event.target.value)}>
-          {/* No milestone: the task sits under the project's Project end. */}
-          <option value="">Project end</option>
-          {options.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      )}
+      <MilestoneField milestones={options} value={milestone} onChange={setMilestone} />
       <NotesField key={added} value={notes} onChange={setNotes} />
       {props.week && <WeekPills className="stacked" names={props.week} value={week} onChange={setWeek} />}
       {error && (

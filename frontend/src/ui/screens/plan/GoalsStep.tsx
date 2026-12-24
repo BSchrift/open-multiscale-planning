@@ -25,7 +25,9 @@ import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { SelectRow, SelectToggleBar, toggled } from '../goals/BacklogView';
+import { SelectToggleBar, toggled } from '../goals/BacklogView';
+import { Said, SelectRow } from '../../components/TaskRow';
+import { spokenMinutes } from '../../components/planning/usePlanning';
 import { ProjectProgress } from '../goals/ProjectTimeline';
 // The project timeline's finer points live with the Goals screen, which may not have loaded yet.
 import '../goals/goals.css';
@@ -104,9 +106,7 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
     <Sheet label={project.title} onClose={props.onClose}>
       <div>
         <h2>{project.title}</h2>
-        <div className="small quiet">
-          Goal: {props.goal}. Runs {formatDate(project.start)} to {formatDate(project.end)}.
-        </div>
+        <div className="small quiet">{`Goal: ${props.goal}. Runs ${formatDate(project.start)} to ${formatDate(project.end)}.`}</div>
       </div>
       <div className="pillrow">
         <Pill tone={st.tone}>{st.pill}</Pill> <span className="small">{st.word}</span>
@@ -230,24 +230,29 @@ function BacklogPreview(props: {
               </Button>
               {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} end={props.end} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
             </div>
-            <div className="stack8" role="group" aria-label={`Tasks in ${backlogTitle(goal.title)}`}>
+            <div className="dllist" role="group" aria-label={`Tasks in ${backlogTitle(goal.title)}`}>
               {open.map((t) => (
-                <SelectRow key={t.id} task={t} picked={picked.has(t.id)} onPick={() => setPicked((now) => toggled(now, t.id))}>
-                  <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
-                </SelectRow>
+                <SelectRow
+                  key={t.id}
+                  title={t.title}
+                  kind="project"
+                  picked={picked.has(t.id)}
+                  onPick={() => setPicked((now) => toggled(now, t.id))}
+                  line={!!t.estimate_min && <Said shown={formatMinutes(t.estimate_min)} said={spokenMinutes(t.estimate_min)} />}
+                />
               ))}
             </div>
           </>
         )}
         {!selecting && untouched.length > 0 && (
           <div className="stack8" role="group" aria-label={`Untouched since ${formatDate(oldest!)}`}>
-            <h3 className="small strong">Untouched since {formatDate(oldest!)}</h3>
+            <h3 className="small strong">{`Untouched since ${formatDate(oldest!)}`}</h3>
             {untouched.map((t) => (
               <div key={t.id} className="between strow">
                 <span className="grow">
                   {t.title}
                   <span className="small quiet lineblock bltags">
-                    <span>Untouched since {formatDate(since(t)!)}</span>
+                    <span>{`Untouched since ${formatDate(since(t)!)}`}</span>
                     {pills(t)}
                   </span>
                 </span>
@@ -292,7 +297,7 @@ function BacklogPreview(props: {
                   {t.title}
                   {tagsOf(t.tags).length > 0 && <span className="lineblock bltags">{pills(t)}</span>}
                 </span>
-                <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
+                {!!t.estimate_min && <span className="small quiet">{formatMinutes(t.estimate_min)}</span>}
               </li>
             ))}
           </ul>
@@ -468,7 +473,7 @@ export function GoalsStep(props: {
                   <Icon name="pen" />
                 </button>
               </div>
-              {time > 0 && <span className="small quiet">{formatMinutes(time)} this stretch</span>}
+              {time > 0 && <span className="small quiet">{`${formatMinutes(time)} this stretch`}</span>}
               {!has && !asks && (
                 <div className="editrow">
                   <Button
@@ -499,7 +504,7 @@ export function GoalsStep(props: {
             </>
           )}
         </div>
-        {own.length > 0 && <div className="small">Practices: {own.map((p) => p.title).join(', ')}</div>}
+        {own.length > 0 && <div className="small">{`Practices: ${own.map((p) => p.title).join(', ')}`}</div>}
         {projects.length > 0 && (
           <ul className="projblocks" aria-label={`Projects for ${g.title}`}>
             {projects.map((p) => (
@@ -509,7 +514,7 @@ export function GoalsStep(props: {
         )}
         {backlogBlock(g, asks)}
         {!has && <div className="small quiet">No practices or projects</div>}
-        {late > 0 && <div className="small overtext">{plural(late, 'project')} late</div>}
+        {late > 0 && <div className="small overtext">{`${plural(late, 'project')} late`}</div>}
         {asks && (
           <div className="row" role="group" aria-label={`Still a goal: ${g.title}?`}>
             <span className="small quiet grow">Nothing active. Still a goal?</span>
@@ -549,11 +554,11 @@ export function GoalsStep(props: {
             A goal is something you want for years, like Health or Write a book. Projects and practices sit under goals, so planning can show where your time goes.
           </p>
         )}
-        {behind && lastNote && <p className="small quiet">Last time you wrote: {lastNote}</p>}
+        {behind && lastNote && <p className="small quiet">{`Last time you wrote: ${lastNote}`}</p>}
         {behind && look && (
           <div className="stack8">
             <div className={phone ? 'small' : undefined}>{metLine(look.met)}</div>
-            {look.pace != null && <div className="small quiet">{paceLine(look.pace)}.</div>}
+            {look.pace != null && <div className="small quiet">{`${paceLine(look.pace)}.`}</div>}
           </div>
         )}
       </div>
@@ -648,7 +653,7 @@ export function GoalsStep(props: {
             {notNow.map((g) => (
               <div key={g.id} className="card between">
                 <span>
-                  {g.title} <span className="small quiet">Asking again {formatDate(g.not_now_until!)}</span>
+                  {g.title} <span className="small quiet">{`Asking again ${formatDate(g.not_now_until!)}`}</span>
                 </span>
                 <Button {...btn} type="button" aria-label={`Restore ${g.title}`} onClick={() => void setGoal(g, { state: 'active', not_now_until: null }, `Restored ${g.title}.`)}>
                   Restore

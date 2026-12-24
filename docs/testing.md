@@ -9,8 +9,8 @@ gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the 
 
 | Suite | Where | Platforms | Runs |
 | --- | --- | --- | --- |
-| Screens | `frontend/e2e/*.spec.ts` | Web desktop (Chromium, 1360 by 1000) and web phone (WebKit, iPhone 13) | `scripts/e2e.sh browser`, CI's e2e-browser, every PR and push to main |
-| Motion on a production build | `frontend/e2e/motion.spec.ts`, as `frontend/e2e/built/playwright.config.ts` runs it | Web phone (WebKit, iPhone 13) on the release build, rather than the dev server. The Mac app's run of the screens is the same at desktop size | `scripts/e2e.sh browser`, before the screens, in CI's e2e-browser, every PR and push to main ([What a build changes](#what-a-build-changes)) |
+| Screens | `frontend/e2e/*.spec.ts` | Web desktop (Chromium, 1360 by 1000) and web phone (WebKit, iPhone 13) | `scripts/e2e.sh browser`, CI's e2e-browser, as three shards side by side, every PR and push to main |
+| Motion on a production build | `frontend/e2e/motion.spec.ts` and `process-swipe.spec.ts`, as `frontend/e2e/built/playwright.config.ts` runs it | Web phone (WebKit, iPhone 13) on the release build, rather than the dev server. The Mac app's run of the screens is the same at desktop size | `scripts/e2e.sh browser`, before the screens, in CI's e2e-browser on its first shard, every PR and push to main ([What a build changes](#what-a-build-changes)) |
 | Screens in the Mac app | `frontend/e2e/*.spec.ts`, the same files | Mac app (Electron, real main process, preload and SQLite), its window at 1360 by 1000 | `scripts/e2e.sh electron-screens`, CI's e2e-electron-screens (project `desktop`, four shards), every PR and push to main. Each spec takes its desktop branches; [Screens in the Mac app](#screens-in-the-mac-app) lists what's skipped there and why |
 | Journeys | `frontend/e2e/journeys/` | Web desktop, web phone and the Mac app | The browser's in e2e-browser; the Mac app's in e2e-electron (project `journeys`), every PR and push to main |
 | Two devices on the local stack | `frontend/e2e/stack/` | Web desktop | `scripts/e2e.sh stack`, CI's e2e-stack, every PR and push to main |
@@ -184,16 +184,18 @@ pull request runs them only when it changes the iPhone's native code, its app sh
 runs in the iPhone's WebKit as it does in the browser e2e's phone project (WebKit, iPhone 13), which every pull request
 runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summary says why.
 
-- **Always:** every push to main, a run started by hand, and a pull request with the `ios` label. Adding the label starts
-  a new run. Main's runs take every iPhone test, each in its build, never a smoke set with the rest left to a nightly
-  run (owner, 13 December): about 160 macOS minutes a merge, two Macs of about 80 minutes each, from the tests' times.
+- **Always:** every push to main, a run of `ci.yml` started by hand, and a pull request with the `ios` label. Adding the
+  label starts a new run. Main's runs take every iPhone test, each in its build, never a smoke set with the rest left to
+  a nightly run (owner, 13 December): about 160 macOS minutes a merge, two Macs of about 80 minutes each, from the
+  tests' times.
 - **The native code:** `frontend/ios/`, the app, its extensions and widgets, its UI tests and the test page.
 - **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
   `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the
   iPhone runs: Capacitor's adapter, `frontend/src/platform/capacitor.ts`, the native checks `make test-ios` bundles
   into the app, `capacitor-checks.ts`, and the content security policy the build writes into the iPhone app's page as a
   meta tag, `frontend/electron/security.ts`.
-- **What runs the tests:** `cap sync`'s scripts, `make test-ios`'s scripts, the Makefile and `ci.yml`.
+- **What runs the tests:** `cap sync`'s scripts, `make test-ios`'s scripts, the Makefile, `ci.yml` and the job's steps,
+  `.github/actions/ios-simulator`.
 
 Everything else skips them: the web app's code in `frontend/src`, its styles, its entry, its build (`vite.config.ts`,
 `index.html`) and `config/`. That includes code that branches on the iPhone (the shell, the keyboard, the safe area,
@@ -204,6 +206,23 @@ iPhone tests on every push, after the merge.
 **A change the iPhone would see.** Give a pull request the `ios` label when it changes a flow an iPhone test walks
 (Capture, Process, Today, the task popup), code that branches on the iPhone, or what native code takes in, and update
 the iPhone test with it. Without the label, main finds such a break after the merge.
+
+**Start only the iPhone tests by hand** on a branch, for a pull request whose own CI skipped them. The label and a run
+of `ci.yml` (`gh workflow run ci.yml --ref <branch>`) both run the whole Linux suite again beside them. This runs
+nothing but the two iPhone builds' tests, on two Macs:
+
+```sh
+gh workflow run ios-by-hand.yml --ref <branch>
+```
+
+- **Its checks** are `ios-by-hand (NO)` and `ios-by-hand (YES)`, on the commit the branch is at when it starts. No
+  required check has those names, so they never stand in for one. A pull request's list of checks leaves out runs
+  started by hand, so read the run itself: `gh run list --workflow ios-by-hand.yml --branch <branch>`.
+- **What it tests** is the branch as it is, where a pull request's own run tests its merge into main. The branch needs
+  `ios-by-hand.yml` in it, so merge main into one that's older than that file.
+- **What it leaves out** is the frontend job, which the pull request's own CI runs, and the widgets' tests, which that
+  CI runs when their code changes.
+- **Starting it again** on a branch cancels the run before it.
 
 **Check a pull request** the way CI will:
 
@@ -234,9 +253,9 @@ the frontend installs, pinned by digest. It holds the browsers and every system 
 them from Ubuntu's package mirrors, which stalled and failed runs when a mirror was slow or out of reach.
 `scripts/playwright-image.sh` names the image, and everything else uses that one:
 
-- e2e-browser, and the browser rows of the performance workflows, run whole in the image as a job container, with the
-  runner's shared memory (`--ipc=host`) rather than Docker's 64 MB. e2e-browser's is privileged too: without it, its
-  WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
+- e2e-browser's shards, and the browser rows of the performance workflows, run whole in the image as a job container,
+  with the runner's shared memory (`--ipc=host`) rather than Docker's 64 MB. e2e-browser's is privileged too: without
+  it, its WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
 - e2e-stack, e2e-compat, e2e-staging-retention and the nightly sync timing run the local stack with Docker and Go on the
   runner, so only their browsers run in the image: `scripts/playwright-image.sh serve` starts them as a Playwright
   server on the runner's network, and `PW_TEST_CONNECT_WS_ENDPOINT` points the tests at it. The nightly battery job

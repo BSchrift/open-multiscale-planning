@@ -111,7 +111,7 @@ final class OfflineUITests: XCTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
-        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: toProject), file: file, line: line)
         onTab("More", app.webButton(startingWith: "One offs"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }

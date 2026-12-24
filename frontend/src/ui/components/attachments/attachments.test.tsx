@@ -253,6 +253,8 @@ describe('attachments in the popup', () => {
     };
     const { section } = await open({ seed: ten, signedIn: false });
     expect(await within(section).findByText('A task can have up to 10 attachments.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(section).getByText('A task can have up to 10 attachments.').childNodes).toHaveLength(1);
     expect(within(section).queryByRole('button', { name: /^Add (link|photo)$/ })).toBeNull();
   });
 });

@@ -178,7 +178,7 @@ export function DeleteTask(props: { task: Pick<Task, 'id' | 'title'>; onClose():
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
   return (
     <Sheet label={`Delete ${task.title}?`} describedBy={id} onClose={onClose}>
-      <h2>Delete {task.title}?</h2>
+      <h2>{`Delete ${task.title}?`}</h2>
       <p id={id}>Its blocks come off the calendar.</p>
       <div className="row">
         <Button {...btn} variant="destructive" filled icon="bin" type="button" disabled={remove.pending} onClick={() => void remove.run(task, onClose)}>
@@ -297,7 +297,7 @@ function TaskPopup(props: {
     const saved = await write.run(fields, tagChange);
     if (!saved) return;
     const first = moved ? `Moved ${name} to ${moved.label}.` : `Saved ${name}.`;
-    const message = `${first}${moved?.projectId && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}`;
+    const message = `${first}${moved && moved.value !== ONE_OFFS && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}`;
     const { said, ...done } = saved;
     toast.show([message, said].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
     close();

@@ -1,12 +1,13 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
-import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
+import { expectOnTop, openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 // A toast never covers a bar docked at the foot of the screen: Process's buttons, or a flow's bottom bar with Continue
 // and +. It sits above whichever bar is in view, at its height at any text size. And Inbox clear, the green check as
-// Process closes, holds only a moment, a tap on it puts it away at once, and either way it fades quickly.
+// Process closes, holds only a moment, a tap on it puts it away at once, and either way it fades quickly. And a toast fades
+// in, and out where it was however it goes, by a copy (.toastgone) that nothing presses, focuses or reads.
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -31,6 +32,15 @@ async function expectAbove(page: Page, bar: Locator) {
   const b = (await bar.boundingBox())!;
   expect(t.y + t.height).toBeLessThanOrEqual(b.y);
 }
+
+/** The toast comes to sit just above the bar, by the next frame or so. */
+const expectFollows = (page: Page, bar: Locator) =>
+  expect
+    .poll(async () => {
+      const [t, b] = [(await toast(page).boundingBox())!, (await bar.boundingBox())!];
+      return Math.round(b.y - (t.y + t.height));
+    })
+    .toBe(8);
 
 test('phone: a toast sits above Process\'s buttons, from the Inbox or from planning, at any text size', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "The thumb bar is the phone's.");
@@ -59,9 +69,66 @@ test('phone: a toast sits above Process\'s buttons, from the Inbox or from plann
     await expect(toast(page)).toContainText(/^Skipped/);
     await expectAbove(page, thumb);
     await page.screenshot({ path: info.outputPath(`process-toast-${body}.png`) });
-    await card(page).getByRole('button', { name: /^Back to planning|^Exit$/ }).click();
+    // At the largest, Process scrolls whole: up at Exit its buttons are off the screen, and the toast is at the foot.
+    const exit = card(page).getByRole('button', { name: /^Back to planning|^Exit$/ });
+    await exit.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await toast(page).boundingBox())!.y).toBeGreaterThan(100);
+    await expectOnTop(exit);
+    await exit.click();
     await expect(card(page)).toHaveCount(0);
   }
+});
+
+test("phone: Today's toast goes with planning's bottom bar as planning opens slowly: the bar late, then its step, then as it moves and grows", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "The bottom bar is the phone's.");
+  // Planning's code waits until the test lets it come, as on a slow first load.
+  let release!: () => void;
+  const coming = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/screens\/planning\/index\.tsx/, async (route) => {
+    await coming;
+    await route.continue();
+  });
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  // From the keys, so the toast stays until the next action however long this takes.
+  await page.getByRole('button', { name: /Start planning/ }).first().focus();
+  await page.keyboard.press('Enter');
+  await expect(toast(page)).toContainText('Planning until ');
+  const bar = page.locator('.flowbot');
+  await expect(bar).toHaveCount(0);
+  // Where its top is, frame by frame from here, so a moment up over the steps isn't missed.
+  await page.evaluate(() => {
+    const tops: number[] = [];
+    Object.assign(window, { tops });
+    const look = () => {
+      const top = document.querySelector('.toast')?.getBoundingClientRect().top;
+      if (top !== undefined) tops.push(top);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // The step's rows are held back too, as while it reads its week.
+  const held = await page.addStyleTag({ content: '.pflow .scroll { display: none !important; }' });
+  release();
+  await expect(bar).toBeVisible();
+  const foot = async () => {
+    const b = (await bar.boundingBox())!;
+    return b.y + b.height;
+  };
+  const { height } = page.viewportSize()!;
+  expect(await foot()).toBe(height);
+  await expectFollows(page, bar);
+  await held.evaluate((el) => (el as Element).remove());
+  await expect(page.getByRole('button', { name: 'Process 3 items' })).toBeVisible();
+  expect(await foot()).toBe(height);
+  await expectFollows(page, bar);
+  expect(Math.min(...(await page.evaluate(() => (window as unknown as { tops: number[] }).tops)))).toBeGreaterThan(height / 2);
+  // Moved, then grown, with nothing on the page coming or going.
+  await page.addStyleTag({ content: '.flowbot { margin-bottom: 200px; }' });
+  await expect.poll(foot).toBe(height - 200);
+  await expectFollows(page, bar);
+  await page.addStyleTag({ content: '.flowbot { padding-top: 90px !important; }' });
+  await expectFollows(page, bar);
 });
 
 test("phone: a toast sits above planning's bottom bar at any text size", async ({ page }, info) => {
@@ -69,8 +136,8 @@ test("phone: a toast sits above planning's bottom bar at any text size", async (
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   const bar = page.locator('.flowbot');
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   for (const body of [17, 28, 53]) {
     if (body !== 17) await textSize(page, body);
     await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
@@ -97,6 +164,126 @@ test("desktop: a toast in Process sits clear of the card's buttons", async ({ pa
     expect(t.y >= b.y + b.height || t.y + t.height <= b.y || t.x >= b.x + b.width || t.x + t.width <= b.x).toBe(true);
   }
   await page.screenshot({ path: info.outputPath('process-toast-desktop.png') });
+});
+
+declare global {
+  interface Window {
+    /** Each toast that faded out since the page opened, as its copy was put in. */
+    faded: { words: string; box: number[]; ms: number; apart: boolean }[];
+  }
+}
+
+test('a toast fades in, and quickly out where it was however it goes, while the page under it is free at once', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.addInitScript(() => {
+    window.faded = [];
+    const at = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height].map(Math.round);
+    };
+    new MutationObserver((changes) => {
+      for (const el of changes.flatMap((c) => [...c.addedNodes])) {
+        if (!(el instanceof HTMLElement) || !el.classList.contains('toastgone')) continue;
+        const fade = el.getAnimations()[0];
+        window.faded.push({
+          words: el.querySelector('span')!.textContent!,
+          box: at(el),
+          ms: Number(fade?.effect?.getTiming().duration ?? 0),
+          apart: el.inert && el.getAttribute('aria-hidden') === 'true' && getComputedStyle(el).pointerEvents === 'none' && !el.closest('[role=status], [aria-live]'),
+        });
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.clock.install({ time: NOW });
+  const names = ['Return the drill', 'Tidy the shed', 'Buy stamps', 'Fix the gate', 'Wash the car', 'Water the plants', 'Call the bank'];
+  await openSeeded(page, names.map((title, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title, schedule: { type: 'once' } } })));
+  const main = page.getByRole('navigation', { name: 'Main' });
+  if (phone) await main.getByRole('button', { name: 'More' }).click();
+  await (phone ? pane(page, 'More') : main).getByRole('button', { name: /^One offs/ }).click();
+  const tick = (title: string) => pane(page, 'One offs').getByRole('checkbox', { name: `${title} done` }).click();
+  /** What the last toast to go was, and the one before it if two did; none is left on screen once each has faded. */
+  const faded = async (words: string) => {
+    await expect.poll(() => page.evaluate(() => window.faded.at(-1)?.words)).toBe(words);
+    const last = await page.evaluate(() => window.faded.at(-1)!);
+    expect(last).toMatchObject({ ms: 200, apart: true });
+    await expect(page.locator('.toastgone')).toHaveCount(0);
+    return last;
+  };
+  /** Where the toast on screen is, to check what fades is there too: its width is rounded up, so its words never wrap. */
+  const where = () =>
+    toast(page).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height].map(Math.round);
+    });
+  const inPlace = (box: number[], was: number[]) => {
+    for (const [i, n] of box.entries()) expect(Math.abs(n - was[i]!), `${box} against ${was}`).toBeLessThanOrEqual(1);
+  };
+
+  // In, by the same fade: held at its start it can't be seen, and its Undo can already be pressed.
+  await tick('Return the drill');
+  await expect(toast(page)).toContainText('Marked Return the drill done.');
+  expect(await toast(page).evaluate((el) => {
+    const [fade] = el.getAnimations();
+    if (!fade) return 'over';
+    fade.pause();
+    fade.currentTime = 0;
+    const seen = getComputedStyle(el).opacity;
+    fade.finish();
+    return seen;
+  })).toMatch(/^(0|over)$/);
+
+  // Undo.
+  let was = await where();
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page)).toHaveCount(0);
+  inPlace((await faded('Marked Return the drill done.')).box, was);
+
+  // Its time runs out.
+  await tick('Tidy the shed');
+  await expect(toast(page)).toContainText('Marked Tidy the shed done.');
+  was = await where();
+  await page.clock.runFor(6000);
+  await expect(toast(page)).toHaveCount(0);
+  inPlace((await faded('Marked Tidy the shed done.')).box, was);
+
+  // The next takes its place, at once.
+  await tick('Buy stamps');
+  await expect(toast(page)).toContainText('Marked Buy stamps done.');
+  await tick('Fix the gate');
+  await expect(toast(page)).toContainText('Marked Fix the gate done.');
+  await faded('Marked Buy stamps done.');
+
+  // A change of screen, by the tap that makes it.
+  await main.getByRole('button', { name: 'Today' }).click();
+  await expect(toast(page)).toHaveCount(0);
+  await faded('Marked Fix the gate done.');
+
+  // Held part way out, a press where Undo was goes to the page under it.
+  // On phone More's tab still has One offs open.
+  await main.getByRole('button', { name: phone ? 'More' : 'One offs' }).click();
+  await tick('Wash the car');
+  const undo = (await toast(page).getByRole('button', { name: 'Undo' }).boundingBox())!;
+  await page.addStyleTag({ content: '.toastgone { animation-play-state: paused !important; }' });
+  await pane(page, 'One offs').getByRole('heading', { name: 'One offs', level: 1 }).click();
+  await expect(page.locator('.toastgone')).toHaveCount(1);
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.toastgone'), [undo.x + undo.width / 2, undo.y + undo.height / 2])).toBe(false);
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+});
+
+test('with reduced motion a toast is there and gone at once', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    new MutationObserver(() => document.querySelector('.toastgone') && document.documentElement.setAttribute('data-faded', '')).observe(document, { childList: true, subtree: true });
+  });
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [{ type: 'task', id: 'o', fields: { kind: 'one_off', title: 'Buy stamps', schedule: { type: 'once' } } }]);
+  const main = page.getByRole('navigation', { name: 'Main' });
+  if (info.project.name === 'phone') await main.getByRole('button', { name: 'More' }).click();
+  await (info.project.name === 'phone' ? pane(page, 'More') : main).getByRole('button', { name: /^One offs/ }).click();
+  await pane(page, 'One offs').getByRole('checkbox', { name: 'Buy stamps done' }).click();
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page)).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-faded');
 });
 
 test('Inbox clear holds a moment and fades quickly; a tap on it puts it away at once, presses nothing under it, and keeps focus', async ({ page }, info) => {

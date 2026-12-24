@@ -100,7 +100,7 @@ async function watchMoved(page: Page, selector: string) {
         motions.forEach((m, i) => (m.currentTime = was[i]!));
         window.moved.push({ ms: ms.map((d) => Math.round(d * 100) / 100), travels: Math.max(...from.map((edge, i) => Math.abs(edge - to[i]!))) });
       }
-    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-enter'] });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-enter', 'data-leave'] });
   }, selector);
 }
 
@@ -735,7 +735,7 @@ test('the page left waits as long as the tokens say for a page still to draw, an
   expect(slide!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
 });
 
-test("Mark done in Process moves the item it's for, for as long as the tokens say", async ({ page }) => {
+test('Mark done in Process swipes its card off for as long as the tokens say', async ({ page }) => {
   await openGoals(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await page.getByRole('button', { name: 'Process 2 items' }).click();
@@ -747,9 +747,9 @@ test("Mark done in Process moves the item it's for, for as long as the tokens sa
   const [medium, fast] = [await token(page, '--dur-medium'), await token(page, '--dur-fast')];
   const gone = await moved(page);
   expect(gone).toHaveLength(1);
-  // The item's change alone, or with the time its picture holds and fades (docs/design.md).
-  for (const ms of gone[0]!.ms) expect([medium, medium + 2 * fast]).toContain(ms);
-  expect(gone[0]!.travels).toBeGreaterThan(8);
+  // How it goes is process-swipe.spec.ts's (docs/design.md, Process's cards).
+  expect(gone[0]!.ms).toEqual([medium + 2 * fast]);
+  expect(gone[0]!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
   await expect(page.locator('.pxghost')).toHaveCount(0);
 });
 

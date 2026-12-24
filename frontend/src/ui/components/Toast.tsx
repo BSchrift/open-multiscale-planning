@@ -375,9 +375,12 @@ export function ToastProvider(props: { children: ReactNode }) {
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     docks.forEach((dock) => watch?.observe(dock));
     window.addEventListener('resize', place);
+    // At the accessibility text sizes the bar scrolls with the page.
+    window.addEventListener('scroll', place, true);
     return () => {
       watch?.disconnect();
       window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
     };
   }, [current, showing]);
 

@@ -65,6 +65,7 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
+import { addedToWeek } from '../../components/week/ownAdd';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
@@ -541,6 +542,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
+    if (at) addedToWeek(weekStart(at.date));
+    else if (chosenWeek) addedToWeek(addWeeks(thisWeek(clock), chosenWeek === 'next' ? 1 : 0));
     const { waiting, kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at || dayAlone) {

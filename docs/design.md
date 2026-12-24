@@ -185,6 +185,20 @@ controls' names says its words in full.
   toast itself goes at once: Undo can be pressed until then, and what fades is a still copy (`fadeAway` in `motion.ts`)
   that nothing presses, focuses or reads, over whatever took its place. One that takes another's place is there at once,
   as the old one fades off it. With `prefers-reduced-motion` a toast is there and gone at once.
+- **The week-fit ring as you add in planning** (`FitRing`, `FitPop`): the small ring beside Does it fit? sweeps to every
+  change. When the person here adds to the week planned, a larger one, 1.5 times `--mark` across on a `--raised` disc
+  with `--shadow-2`, also grows out of it in `--dur-fast`, sweeps in `--dur-slow` once it has had `--dur-medium` to be
+  noticed, and shrinks back in `--dur-medium` as it fades: 650ms in all.
+  - What was there before is drawn paler, then, after a gap, the part added, thicker and never shorter than a twentieth
+    of the circle, since half an hour is about half a percent of a week: too short, it reaches back rather than on, so it
+    ends where the small ring does. Past full, it's on the line inside for how far over. In the middle is only what was
+    added, as "+30m". Its colours are the small ring's.
+  - Another add while it shows carries on from what's drawn and starts its time again, sweeping at once. Several added
+    together show once. Any other change puts it away.
+  - It's under a toast and over everything else, keeps off the row just added and, on phone, Process's next card, and
+    takes no taps or focus. Screen readers skip it: the message for the add, or Does it fit's words, say the same. With
+    the small ring out of sight, it grows and shrinks in its own place.
+  - It never shows for a sync, an Undo, time taken out or a change of week, nor with `prefers-reduced-motion`.
 
 ## Focus
 

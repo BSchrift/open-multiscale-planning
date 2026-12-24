@@ -325,7 +325,7 @@ describe('Plan page', () => {
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
     for (const due of screen.getAllByText('due Jun 30')) expect(due.childNodes).toHaveLength(1);
     expect(screen.getByText('Milestone: Make a starter was due Oct 25').lastChild).toHaveTextContent('Milestone: Make a starter was due Oct 25');
-    expect(screen.getByRole('button', { name: 'Edit task Feed the starter, 1h' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Feed the starter' })).toBeVisible();
     await userEvent.click(row);
     expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
   });

@@ -31,6 +31,7 @@ import { DropMilestone } from './DropMilestone';
 import { UNSAVED, useLeave } from './useLeave';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { Checkbox } from '../ds/Checkbox';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
@@ -227,7 +228,7 @@ function Fields(props: {
         <div className="stack8">
           {!met && !m.dropped_at && ctx.settings.plan_cadence && (
             <label className="taskrow small">
-              <input type="checkbox" checked={msInPlan(plan, m, stretch)} onChange={togglePlan} />
+              <Checkbox checked={msInPlan(plan, m, stretch)} onChange={togglePlan} />
               <span>{`In this plan, ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>
             </label>
           )}

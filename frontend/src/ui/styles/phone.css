@@ -98,11 +98,8 @@
 /* One offs' purple bar sits in the gutter, so its name lines up with the other rows. */
 :where([data-layout='phone']) .morelist .mhead{margin-left:calc(-1 * var(--space-3));padding-left:var(--space-2)}
 :where([data-layout='phone']) .taskrow{display:flex;align-items:center;gap:var(--space-3);min-height:44px}
-:where([data-layout='phone']) .taskrow input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}
-:where([data-layout='phone']) .taskline{display:flex;align-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-:where([data-layout='phone']) .taskline.lifted{opacity:.35}
+:where([data-layout='phone']) .taskrow input[type=radio]{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}
 :where([data-layout='phone']) .dropon{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--radius-control);background:var(--accent-tint)}
-:where([data-layout='phone']) .taskghost{position:absolute;left:16px;right:16px;z-index:calc(var(--z-raised) + 7);padding:var(--space-3) var(--space-3);border:1px solid var(--project);border-radius:var(--radius-control);background:var(--card);box-shadow:var(--shadow-2);font-size:var(--fs-meta);font-weight:var(--fw-strong);pointer-events:none;transform:translateY(-50%)}
 :where([data-layout='phone']) .sheet{position:fixed;left:0;right:0;bottom:var(--keyboard,0px);background:var(--raised);border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;padding:var(--space-4) var(--space-4) var(--space-8);box-shadow:var(--shadow-3);z-index:calc(var(--z-overlay) + 1)}
 :where([data-layout='phone']) .scrim{position:fixed;inset:0;background:var(--scrim);z-index:var(--z-overlay);border:0}
 :where([data-layout='phone']) .field{width:100%;min-height:48px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}
@@ -137,9 +134,6 @@
 :where([data-layout='phone']) .tlbtn.cur{width:calc(100% + 16px);background:var(--accent-tint)}
 :where([data-layout='phone']) .rowbtn{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;width:100%;min-height:44px;padding:var(--space-1) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .rowstatic{display:flex;align-items:center;gap:var(--space-2);flex:1;min-width:0;min-height:44px;padding:var(--space-1) 0}
-:where([data-layout='phone']) .editcue{flex:none;color:var(--accent-text);font-size:var(--fs-caption);line-height:var(--lh-meta)}
-:where([data-layout='phone']) .taskcheck{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:calc(-1 * var(--space-3))}
-:where([data-layout='phone']) .taskcheck input{width:20px;height:20px;margin:0}
 :where([data-layout='phone']) .prog{position:relative;height:8px;border-radius:var(--radius-block);background:var(--wash)}
 :where([data-layout='phone']) .ghead{position:relative;height:18px;font-size:var(--fs-caption);color:var(--ink-3)}
 :where([data-layout='phone']) .gline{margin-top:var(--space-2)}

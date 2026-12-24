@@ -46,7 +46,7 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         // The popup opens on the task's name, read as its heading, so the keyboard stays down until a field is tapped.
         exists(app.webButton("Rename Mix the dough"))
         let keyboard = app.keyboards.element
@@ -69,7 +69,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb("Save")
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "the editor is still open")
 
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         exists(app.webButton("Edit description"))
         exists(app.webText(styled: "rye"))
         XCTAssertFalse(app.page.textViews["Description"].exists)
@@ -112,7 +112,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
 
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         let description = app.page.textViews["Description"]
         exists(description)
         description.tap()
@@ -143,7 +143,7 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
         exists(value)
         value.tap()
@@ -164,7 +164,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
         XCTAssertTrue(hours.waitForNonExistence(timeout: patience), "the wheel stayed open")
         app.tapWeb("Save")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         exists(app.webButton("5h 20m, edit time estimate"))
 
         // Past 2h five minutes is under a point of the slider, so a finger moving slowly takes the time on in fives, where
@@ -187,7 +187,7 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(startingWith: "Edit task Mix the dough")
+        app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
         exists(value)
         value.tap()

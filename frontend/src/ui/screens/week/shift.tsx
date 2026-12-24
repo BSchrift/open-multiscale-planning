@@ -13,6 +13,7 @@ import { plural } from '../../../core/words';
 import { useApp } from '../../app/store';
 import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
 import { Fold } from '../../components/ds/Fold';
 import { Chip } from '../../components/ds/Controls';
 import { Icon } from '../../components/ds/Icon';
@@ -166,7 +167,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
                   <Fold open={sessionsOpen} className="stack8 shiftticks">
                       {preview.sessions.map((s) => (
                         <label key={s.id} className="row">
-                          <input type="checkbox" checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
+                          <Checkbox checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
                           <span>
                             {`Skip ${s.title ?? 'Practice'}, ${at(startOf(s))}`}
                           </span>

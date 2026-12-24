@@ -285,9 +285,13 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }
 
-/** A one off's row. */
+/** A task's row on Goals or One offs: its circle, its name, what's known about it, and its handle. */
+export const taskRow = (page: Page, title: string, scope: Page | Locator = page) =>
+  scope.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: `${title} done`, exact: true }) });
+
+/** A one off's row, in the last release's bundle too, which compat runs beside this one. */
 export const oneOffRow = (page: Page, title: string) =>
-  pane(page, 'One offs').locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+  pane(page, 'One offs').locator('.taskline, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
 
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');

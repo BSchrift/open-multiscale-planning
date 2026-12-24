@@ -409,7 +409,7 @@ describe('the same popup wherever a task opens', () => {
     cleanup();
 
     await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
-    await userEvent.click(await screen.findByRole('button', { name: /^Edit task Draft the summary/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary/ }));
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);

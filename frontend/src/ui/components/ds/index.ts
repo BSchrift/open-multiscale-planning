@@ -5,6 +5,7 @@ export type { Answer } from './AnswerBadge';
 export { blockClass, BlockMarks, blockState, LOOK } from './Block';
 export type { BlockLook, BlockState } from './Block';
 export { Button } from './Button';
+export { Checkbox } from './Checkbox';
 export { Card, ListRow } from './Layout';
 export { Chip, Segmented, Switch, TextField } from './Controls';
 export { DoneCheck } from './DoneCheck';

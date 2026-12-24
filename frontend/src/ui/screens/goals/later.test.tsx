@@ -39,13 +39,14 @@ describe("Later in a goal's backlog", () => {
   it('folds Later tasks into a closed group under the rest, and one back today says so', async () => {
     await open();
     expect(live().getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Ask Sam for his focaccia recipe done', 'Watch a shaping video done']);
-    expect(live().getByRole('button', { name: 'Edit task Watch a shaping video, Back today, 1 hour' })).toHaveTextContent('Back today, 1h');
+    const rowOf = (title: string) => screen.getByRole('button', { name: title }).closest('.taskline')!;
+    expect(rowOf('Watch a shaping video')).toHaveTextContent('Back today, 1hBack today, 1 hour');
     expect(fold()).toHaveAccessibleName('Later, 2 tasks');
     expect(fold()).toHaveTextContent('Later 2 tasks, 2h 30m');
     await userEvent.click(fold());
     const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread, No project' }));
     expect(group.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Try a sourdough class done', 'Look at bread ovens done']);
-    expect(group.getByRole('button', { name: 'Edit task Try a sourdough class, Until Jan 4, 2 hours' })).toHaveTextContent('Until Jan 4, 2h');
+    expect(rowOf('Try a sourdough class')).toHaveTextContent('Until Jan 4, 2hUntil Jan 4, 2 hours');
   });
 
   it('Bring back puts a task back among the rest, focus on the next Bring back', async () => {
@@ -60,7 +61,7 @@ describe("Later in a goal's backlog", () => {
 
   it("a row's right-click sets Later, and the popup has Later on a backlog task", async () => {
     const t = await open();
-    const row = live().getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }).closest('.backlogline')!;
+    const row = live().getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }).closest('.taskline')!;
     expect(fireEvent.contextMenu(row, { clientX: 200, clientY: 300 })).toBe(false);
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Ask Sam for his focaccia recipe' })).getByRole('menuitem', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'No date' }));
@@ -68,11 +69,39 @@ describe("Later in a goal's backlog", () => {
     await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3 tasks'));
     expect(await getRecord(t.db, 'task', 'focaccia')).toMatchObject({ later_on: '2026-11-02', later_until: null, project_id: 'backlog:g1' });
 
-    await userEvent.click(live().getByRole('button', { name: /^Edit task Watch a shaping video/ }));
+    await userEvent.click(live().getByRole('button', { name: 'Watch a shaping video' }));
     const popup = await screen.findByRole('dialog', { name: /Watch a shaping video/ });
     await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until Mon, Nov 9' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'shaping')).toMatchObject({ later_until: '2026-11-09' }));
+  });
+
+  it("ticking the last of the group done puts focus on the list's Show done, where it now waits", async () => {
+    await open();
+    await userEvent.click(fold());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Try a sourdough class done' }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Look at bread ovens done' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Look at bread ovens done' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show 2 done in Learn to bake bread, No project' })).toHaveFocus());
+  });
+
+  it("in the Mac app, a row's menu and its handle's are macOS's own", async () => {
+    const drawn: string[][] = [];
+    const t = await renderScreen('goals', {
+      seed: bread,
+      showMenu: async (items) => {
+        drawn.push(items.map((i) => ('label' in i ? i.label : '')));
+        return 'down';
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reorder Ask Sam for his focaccia recipe, 1 of 2' }));
+    expect(await screen.findByText('Moved Ask Sam for his focaccia recipe to 2 of 2.')).toBeVisible();
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Watch a shaping video' }));
+    expect(drawn).toEqual([['Move Down'], ['Move Down', '', 'Later']]);
+    expect(await getRecord(t.db, 'task', 'focaccia')).toBeTruthy();
   });
 
   it('with the setting off, lists them all as ordinary tasks', async () => {

@@ -25,7 +25,9 @@ import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { SelectRow, SelectToggleBar, toggled } from '../goals/BacklogView';
+import { SelectToggleBar, toggled } from '../goals/BacklogView';
+import { Said, SelectRow } from '../../components/TaskRow';
+import { spokenMinutes } from '../../components/planning/usePlanning';
 import { ProjectProgress } from '../goals/ProjectTimeline';
 // The project timeline's finer points live with the Goals screen, which may not have loaded yet.
 import '../goals/goals.css';
@@ -228,11 +230,16 @@ function BacklogPreview(props: {
               </Button>
               {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} end={props.end} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
             </div>
-            <div className="stack8" role="group" aria-label={`Tasks in ${backlogTitle(goal.title)}`}>
+            <div className="dllist" role="group" aria-label={`Tasks in ${backlogTitle(goal.title)}`}>
               {open.map((t) => (
-                <SelectRow key={t.id} task={t} picked={picked.has(t.id)} onPick={() => setPicked((now) => toggled(now, t.id))}>
-                  <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
-                </SelectRow>
+                <SelectRow
+                  key={t.id}
+                  title={t.title}
+                  kind="project"
+                  picked={picked.has(t.id)}
+                  onPick={() => setPicked((now) => toggled(now, t.id))}
+                  line={!!t.estimate_min && <Said shown={formatMinutes(t.estimate_min)} said={spokenMinutes(t.estimate_min)} />}
+                />
               ))}
             </div>
           </>
@@ -290,7 +297,7 @@ function BacklogPreview(props: {
                   {t.title}
                   {tagsOf(t.tags).length > 0 && <span className="lineblock bltags">{pills(t)}</span>}
                 </span>
-                <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
+                {!!t.estimate_min && <span className="small quiet">{formatMinutes(t.estimate_min)}</span>}
               </li>
             ))}
           </ul>

@@ -51,9 +51,13 @@ describe('A goal backlog on Goals, desktop', () => {
     const list = screen.getByRole('group', { name: 'Tasks in Learn to bake bread, No project' });
     const ticks = within(list).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
     expect(ticks).toEqual(['Ask Sam for his focaccia recipe done', 'Watch a shaping video done']);
-    expect(screen.getByText("Tasks for this goal that aren't part of a project.")).toBeVisible();
-    // Untouched for over six months gets a quiet line, and no buttons.
-    expect(screen.getAllByText('Untouched since Apr 2')).toHaveLength(2);
+    // Open, the list's own head has the count, beside Select.
+    expect(within(row).queryByText('2 tasks, 1h 20m')).toBeNull();
+    const head = screen.getByRole('button', { name: 'Select tasks in Learn to bake bread, No project' }).parentElement!;
+    expect(within(head).getByText('2 tasks, 1h 20m')).toBeVisible();
+    // Untouched for over six months gets quiet words, and no buttons.
+    expect(within(list).getByText('Untouched since Apr 2, 20m')).toBeVisible();
+    expect(within(list).getByText('Untouched since Apr 2, 1h')).toBeVisible();
     expect(screen.getAllByRole('button', { name: /^Add task/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Add task to Learn to bake bread, No project']);
     expect(screen.getByRole('button', { name: 'Add project' })).toBeVisible();
   });
@@ -162,6 +166,63 @@ describe('A goal backlog on Goals, desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Ask Sam for his focaccia recipe done'));
     expect((await backlogTasks(t)).length).toBe(2);
+  });
+
+  it('a row goes from its circle to its name, which opens it, to its handle, where a press offers Move up and Move down', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' }));
+    const name = screen.getByRole('button', { name: 'Watch a shaping video' });
+    screen.getByRole('checkbox', { name: 'Watch a shaping video done' }).focus();
+    await userEvent.tab();
+    expect(name).toHaveFocus();
+    await userEvent.tab();
+    const handle = screen.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
+    expect(handle).toHaveFocus();
+    expect(handle).toHaveAttribute('aria-haspopup', 'menu');
+
+    // The last of them only goes up. Esc closes the menu, with focus back on the handle.
+    await userEvent.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu', { name: 'Watch a shaping video' });
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Move up']);
+    await userEvent.keyboard('{Escape}');
+    expect(handle).toHaveFocus();
+    await userEvent.click(handle);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+    expect(await screen.findByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reorder Watch a shaping video, 1 of 2' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Ask Sam for his focaccia recipe done'));
+
+    // A right-click on the row has the same moves, then Later.
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Ask Sam for his focaccia recipe' }), { clientX: 200, clientY: 300 });
+    const own = await screen.findByRole('menu', { name: 'Ask Sam for his focaccia recipe' });
+    expect(within(own).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Move down', 'Later']);
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Watch a shaping video' }));
+    expect(await screen.findByRole('dialog', { name: 'Watch a shaping video' })).toBeVisible();
+    expect(await backlogTasks(t)).toHaveLength(2);
+  });
+
+  it('lifts a row by its handle as soon as the pointer moves, and a press that stays put lifts nothing', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' }));
+    const handle = screen.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
+    fireEvent.pointerDown(handle, { clientX: 500, clientY: 300, button: 0 });
+    expect(document.querySelector('.taskghost')).toBeNull();
+    document.elementFromPoint = () => screen.getByRole('button', { name: 'Ask Sam for his focaccia recipe' });
+    try {
+      fireEvent.pointerMove(window, { clientX: 500, clientY: 260 });
+      expect(document.querySelector('.taskghost')).toHaveTextContent('Watch a shaping video');
+      expect(handle.closest('.taskline')).toHaveClass('lifted');
+      fireEvent.pointerUp(window, { clientX: 500, clientY: 260 });
+      fireEvent.click(handle);
+    } finally {
+      document.elementFromPoint = () => null;
+    }
+    expect(await screen.findByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
+    // The click that ends a drag opens no menu.
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('makes a project from selected tasks, under the goal, with one Undo, and focus on the new project', async () => {

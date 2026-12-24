@@ -27,3 +27,125 @@
 [data-layout='phone'] .taskname.rowname {
   min-height: var(--tap);
 }
+
+/* A task's row in a list of its own (TaskRow), on a day row's anatomy (day.css). Its name wraps in its own column, with the
+   circle, what's known about it and the control at its end on the name's first line; what takes more than two fifths of the
+   row, as tags do, goes under the name instead, and so does all of it at the largest text. */
+/* .dlrow too, so it holds whichever stylesheet loads first. */
+.dlrow.taskline {
+  align-items: flex-start;
+}
+
+.taskline .dlrt {
+  position: relative;
+  align-items: baseline;
+  row-gap: var(--space-1);
+  padding-block: calc((var(--tap) - var(--lh-body)) / 2);
+}
+
+/* At the largest text a line is taller than the circle's target, which then sits in the middle of the first. */
+.taskline .checktarget {
+  margin-top: max(0px, calc((var(--lh-body) - var(--tap)) / 2));
+}
+
+.taskline .dlname {
+  flex: 1 1 max(60%, 6em);
+}
+
+.taskline span.dlname {
+  cursor: inherit;
+}
+
+/* A press on the row beside or under its name, as on its time or its tags, is a press on the name. */
+.taskline button.dlname::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* The mark for details takes no room in the line, and sits in room kept for it at the name's end, so it never wraps onto a
+   line of its own. */
+.taskline .dlname:has(> .notemark) {
+  padding-inline-end: calc(var(--space-2) + var(--icon-sm));
+}
+
+.taskline .dlname > .notemark {
+  margin-inline-end: calc(-1 * (var(--space-2) + var(--icon-sm)));
+}
+
+.taskline .dlmeta {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  min-width: 0;
+  margin-left: 0;
+}
+
+/* A list of tasks on its own card: its rows, with a head over them where it has one. */
+[data-layout] .tasklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 var(--space-3) var(--space-1);
+}
+
+/* Its last line: Add task, on phone with its plus under the circles and its words under the names, then what's done at the
+   line's end, going under Add task where the two don't fit. */
+.taskfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.taskfoot > .tasksdone {
+  margin-left: auto;
+}
+
+[data-layout] .taskfoot .showcompleted {
+  padding-inline: 0;
+}
+
+[data-layout='phone'] .taskfoot > .addrow > .btn {
+  gap: var(--space-4);
+  padding-inline-start: calc(var(--edge) + var(--space-1) + (var(--tap) - var(--icon-md)) / 2 - var(--border-hairline));
+}
+
+/* With no rows over it, Add task starts where the words do. */
+[data-layout='phone'] .tasklist:has(> .emptylist) .taskfoot > .addrow > .btn {
+  gap: var(--space-2);
+  padding-inline-start: 0;
+}
+
+[data-layout='desktop'] .taskfoot > * {
+  margin-block: var(--space-2);
+}
+
+/* Actions and details, on lines of their own under those. */
+.dlunder {
+  position: relative;
+  flex: 1 1 100%;
+  /* The room between lines is for the meta; an action's own height keeps it clear. */
+  margin-top: calc(-1 * var(--space-1));
+  min-width: 0;
+}
+
+[data-layout] .dlunder > div > .link {
+  padding-inline: 0;
+}
+
+/* Dropped, it's quiet, but never struck through, which is Done's alone. */
+.taskline.s-dropped .dlname {
+  color: var(--ink-3);
+}
+
+/* While selecting, the whole row is the box's. */
+label.taskline {
+  cursor: pointer;
+}
+
+/* The tint runs past the row's ends, so nothing in it touches the tint's edge. */
+.taskline.picked {
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  background: var(--accent-tint);
+}

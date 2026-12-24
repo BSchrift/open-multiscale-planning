@@ -7,7 +7,7 @@
 // by the thumb, and nothing lit until a key is used; the keyboard's Search key opens the first row.
 
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
 import { today } from '../../../core/dates';
 import { tagList } from '../../../core/queries';
@@ -15,6 +15,7 @@ import { getRecords, getSettings } from '../../../core/records';
 import { readQuery, searchList } from '../../../core/search';
 import type { Group, Hit, Place, SearchKind } from '../../../core/search';
 import { colourOf } from '../../../core/tags';
+import { useLargeText } from '../../app/largeText';
 import { AreaScreen } from '../../app/Shell';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
@@ -68,6 +69,7 @@ export default function SearchScreen(props: ScreenProps) {
   const [kind, setKind] = useState<Group['kind'] | null>(null);
   const [pages, setPages] = useState(1);
   const phone = props.layout === 'phone';
+  const big = useLargeText() ? ' big' : '';
   // The lit row; on phone none until a key is used.
   const [at, setAt] = useState(phone ? -1 : 0);
   const start = phone ? -1 : 0;
@@ -276,11 +278,11 @@ export default function SearchScreen(props: ScreenProps) {
 
   if (phone) {
     return (
-      <div className="srpage">
+      <div className={`srpage${big}`}>
         <h1>Search</h1>
         {chips}
         {!empty && (results || nothing) && <div className="card srcard">{results || nothing}</div>}
-        <div className="srdock" role="search">
+        <div className={`srdock${big}`} role="search" onFocus={dockFocused} onBlur={dockBlurred}>
           <div className="srfield">
             <Icon name="search" />
             {field}
@@ -336,6 +338,16 @@ export default function SearchScreen(props: ScreenProps) {
   );
 }
 
+/**
+ * Whether the docked field is typed in, which holds it and the tab bar above the keyboard (shell.css), until a frame after
+ * it lets go: a tap takes focus from the field as it begins, and what it's on mustn't have moved by its end.
+ */
+const dockFocused = (event: FocusEvent<HTMLElement>) => void (event.currentTarget.dataset.typing = '');
+const dockBlurred = ({ currentTarget: dock }: FocusEvent<HTMLElement>) =>
+  requestAnimationFrame(() => {
+    if (!dock.contains(document.activeElement)) delete dock.dataset.typing;
+  });
+
 function SearchDialog(props: { onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   return (
@@ -387,7 +399,7 @@ function RowBody(props: { row: ResultRow; typed: string; colourOf: Parameters<ty
         {dot ? (
           <span className={`pkkind k-${dot}`} />
         ) : row.mark === 'done' || row.mark === 'cancelled' ? (
-          <AnswerBadge answer={row.mark === 'done' ? 'done' : 'notdone'} small />
+          <AnswerBadge answer={row.mark === 'done' ? 'done' : 'notdone'} />
         ) : (
           <Icon name={row.mark === 'note' ? 'note' : row.mark === 'inbox' ? 'inbox' : 'goals'} size={16} />
         )}

@@ -129,6 +129,22 @@ class BridgeViewController: CAPBridgeViewController {
         #endif
         startTrial()
         let center = NotificationCenter.default
+        // How tall the page is above the keyboard and its bar, which WebKit now and then leaves out of what it tells the
+        // page (app/keyboard.ts): once the keyboard is where it's going, and none as it starts to go.
+        center.addObserver(forName: UIResponder.keyboardDidChangeFrameNotification, object: nil, queue: .main) { [weak self] note in
+            guard let web = self?.webView, let window = web.window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let covered = web.bounds.intersection(web.convert(end, from: window.screen.coordinateSpace))
+            // One floating over an iPad's page, or gone off its foot, leaves the page its height.
+            let shown = covered.isEmpty || covered.maxY < web.bounds.maxY ? "null" : String(Int(covered.minY.rounded()))
+            web.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: \(shown) }))")
+            #if DEBUG
+            // For the UI tests, which compare it with where the bar is.
+            postMeasured("keyboard.\(shown)")
+            #endif
+        }
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: null }))")
+        }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.backgroundAt = Date() }
         // Back after half an hour away, nobody is mid-task: the moment to switch to a downloaded update.
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in

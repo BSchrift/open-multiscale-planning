@@ -61,6 +61,26 @@ describe('the keyboard inset', () => {
     expect(room()).toBe('');
   });
 
+  it("goes by the iPhone app's word where the browser leaves out the keyboard's own bar, until it closes", () => {
+    const vv = fakeViewport(852);
+    const hook = renderHook(() => useKeyboardInset());
+    const app = (shown: number | null) => act(() => void window.dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: shown })));
+    // The keyboard is 328pt, and its bar 58pt more.
+    act(() => vv.change({ height: 524 }));
+    app(466);
+    expect(inset()).toBe(below(466));
+    expect(room()).toBe('466px');
+    // Where the browser counts more, as it does with its own gap over the bar, that stands.
+    act(() => vv.change({ height: 457 }));
+    expect(inset()).toBe(below(457));
+    app(null);
+    act(() => vv.change({ height: 852 }));
+    expect(inset()).toBe(below(852));
+    hook.unmount();
+    app(466);
+    expect(inset()).toBe('');
+  });
+
   it('counts the page panned up under the keyboard once, though iOS shrinks innerHeight by that pan too', () => {
     // As an iPhone 16 at the largest text reported it: the 380pt keyboard up, the page panned 106pt to the field.
     const vv = fakeViewport(852);

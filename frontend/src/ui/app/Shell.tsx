@@ -12,7 +12,7 @@ import { leaveCopy, leaveScreen, showScreen } from './motion';
 import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
-import { useKeyboardInset } from './keyboard';
+import { typing, useKeyboardInset } from './keyboard';
 import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
@@ -206,10 +206,6 @@ function openCapture(nav: ReturnType<typeof useNav>, event: Input) {
 /** ⌘ on a Mac, iPhone or iPad, Ctrl elsewhere. */
 const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 export const SEARCH_KEY = () => (onMac() ? '⌘K' : 'Ctrl+K');
-
-/** Whether keys go to a field someone is typing in, where ⌘K makes a link. */
-const typing = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)));
 
 const NEW_APP_TITLE = 'Install the new Mac app';
 const NEW_APP_LINE = 'One last install by hand. After this, Multiscale updates itself.';

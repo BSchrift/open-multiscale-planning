@@ -6,6 +6,7 @@ import { applyRemote, transact } from './records';
 import type { Writer } from './records';
 import { marks, matcher, readQuery, searchList, words } from './search';
 import type { Group } from './search';
+import { tickOneOff } from './tasks';
 import { openTestDb } from '../platform/node-sqlite';
 
 const clock = fixedClock('2026-12-10T15:00:00Z');
@@ -201,6 +202,20 @@ describe('the search list', () => {
       ['task', ['hedge']],
       ['done', ['hedge:2', 'hedge:1']],
     ]);
+  });
+
+  it('finds a ticked one off once in Done, though its finish is on the task and in its completion', async () => {
+    await write(async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Pick up the hedge shears' }, 'shears');
+      await tickOneOff(w, 'shears', clock);
+      // A repeating one's earlier finish, kept as it became a one-time task, is a finish of its own.
+      await w.create('task', { kind: 'one_off', title: 'Trim the hedge', done_at: '2026-11-08T10:00:00Z' }, 'trim');
+      await w.create('task_completion', { task_id: 'trim', done_at: '2026-11-01T10:00:00Z' }, 'trim:1');
+      await w.create('task_completion', { task_id: 'trim', done_at: '2026-11-08T10:00:00Z' }, 'trim:2');
+    });
+    const list = searchList(db);
+    await list.ready();
+    expect(ids(list.find('hedge'))).toEqual([['done', ['shears', 'trim', 'trim:1']]]);
   });
 
   it('finds a task made a moment ago, and lets go of one deleted, reading only the records named', async () => {

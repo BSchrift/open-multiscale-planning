@@ -60,7 +60,7 @@ describe('which reminders a block gets', () => {
     expect(start).toMatchObject({ title: 'Paint the fence' });
     expect(titles(start)).toEqual(['Start', 'Do next block instead']);
     expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
-    expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
+    expect(titles(check)).toEqual(['Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
     expect(end).toMatchObject({ title: 'Block ended', body: 'Is Paint the fence done?' });
     // Never first: on the Mac the first action is the button beside Close, where a finishing answer read as dismissing
     // the notification. The rest sit in its menu.
@@ -128,7 +128,7 @@ describe('Do next block instead', () => {
   it("isn't offered by a block with nothing after it", () => {
     const [start, check] = forA([]);
     expect(titles(start)).toEqual(['Start']);
-    expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
+    expect(titles(check)).toEqual(['Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
   });
 
   it('is offered by the start and the check-in while a later block that day is still to answer', () => {

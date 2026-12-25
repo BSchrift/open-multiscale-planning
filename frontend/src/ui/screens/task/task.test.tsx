@@ -469,19 +469,34 @@ describe("the popup's links", () => {
 describe("the popup's actions", () => {
   const actions = async (title: string) => within(await screen.findByRole('dialog', { name: title })).getByRole('region', { name: 'Actions' });
 
-  it('Mark done finishes the task and takes its actions away, with Undo', async () => {
+  it('Mark done finishes the task and turns its actions into Unmark done, with Undo', async () => {
     const { t, close } = await open('t1');
     await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Mark done' }));
     expect(await screen.findByText('Draft the summary done')).toBeVisible();
     await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeTruthy());
     // It saves at once and stays open, as a block's Mark done does, with focus back on its name.
     const popup = screen.getByRole('dialog', { name: 'Draft the summary' });
-    await waitFor(() => expect(within(popup).queryByRole('region', { name: 'Actions' })).toBeNull());
-    await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
+    await waitFor(async () => expect(buttonsIn(await actions('Draft the summary'))).toEqual(['Unmark done']));
+    await waitFor(async () => expect(await actions('Draft the summary')).toHaveFocus());
     expect(close).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeNull());
-    expect(await within(popup).findByRole('region', { name: 'Actions' })).toBeVisible();
+    await waitFor(() => expect(within(within(popup).getByRole('region', { name: 'Actions' })).getByRole('button', { name: 'Mark done' })).toBeVisible());
+  });
+
+  it('Unmark done opens the task again, with the time marking it freed, and has its own Undo', async () => {
+    const { t, close } = await open('t1');
+    const ahead = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't1' && !b.cancelled).map((b) => b.id).sort();
+    const before = await ahead();
+    await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Mark done' }));
+    await userEvent.click(await within(await actions('Draft the summary')).findByRole('button', { name: 'Unmark done' }));
+    expect(await screen.findByText('Unmarked Draft the summary')).toBeVisible();
+    expect((await record(t, 't1'))?.done_at).toBeNull();
+    expect(await ahead()).toEqual(before);
+    await waitFor(async () => expect(within(await actions('Draft the summary')).getByRole('button', { name: 'Mark done' })).toBeVisible());
+    expect(close).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeTruthy());
   });
 
   it("an Inbox item's actions start with Process, which opens Process on it in the popup's place", async () => {

@@ -203,7 +203,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await tab(page, phone, 'Plan');
   await expect(plan.getByRole('region', { name: 'This stretch', exact: true }).getByRole('heading', { name: 'Jan 1 to Mar 31' })).toBeVisible();
   // The project's row names its next milestone; the milestones themselves are on its page, a tap away.
-  await expect(plan.getByRole('region', { name: 'Projects in this stretch' })).toContainText('First good loaf');
+  await expect(plan.getByRole('region', { name: 'Projects', exact: true })).toContainText('First good loaf');
   await tab(page, phone, 'Today');
   // Today reads the new day before its card names this week: Start planning pressed before then plans the week it named.
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Plan Jan 4 to 10' })).toBeVisible();

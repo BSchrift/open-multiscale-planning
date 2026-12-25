@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -385,25 +385,29 @@ describe('five minutes at a time, all the way to 16h', () => {
     const slider = screen.getByRole<HTMLInputElement>('slider', { name: 'Time' });
     return { onChange, onMove, slider, reads: () => slider.getAttribute('aria-valuetext') };
   };
-  /** A phone's slider, whose stops are 8px apart, and a clock the drag's speed is read from. */
-  const onScreen = (slider: HTMLElement) => {
+  /**
+   * A phone's slider, whose stops are 8px apart, and a clock the drag's speed is read from. A busy page hears each move
+   * late, all of them at one time.
+   */
+  const onScreen = (slider: HTMLElement, busy = false) => {
     Object.defineProperty(slider, 'clientWidth', { value: 35 * 8 + 24 });
     let now = 1000;
-    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.spyOn(performance, 'now').mockImplementation(() => (busy ? 9000 : now));
+    const send = (to: Element | Window, event: Event) => fireEvent(to, Object.defineProperty(event, 'timeStamp', { value: now }));
     return {
-      press: () => fireEvent.pointerDown(slider, { pointerId: 1 }),
+      press: () => send(slider, createEvent.pointerDown(slider, { pointerId: 1 })),
       /** The finger goes a pixel at a time, `ms` apart, and the browser puts the thumb under it, inside the track. */
       to: (from: number, to: number, ms: number, moves = true) => {
         const n = Math.round(Math.abs(to - from) * 8);
         for (let i = 1; i <= n; i++) {
           now += ms;
           const place = from + ((to - from) * i) / n;
-          if (moves) fireEvent.pointerMove(window, { pointerId: 1, clientX: 12 + place * 8 });
+          if (moves) send(window, createEvent.pointerMove(window, { pointerId: 1, clientX: 12 + place * 8 }));
           fireEvent.input(slider, { target: { value: String(Math.min(Math.max(place, 0), 35)) } });
         }
       },
       letGo: () => {
-        fireEvent.pointerUp(window, { pointerId: 1 });
+        send(window, createEvent.pointerUp(window, { pointerId: 1 }));
         fireEvent.change(slider);
       },
     };
@@ -458,6 +462,16 @@ describe('five minutes at a time, all the way to 16h', () => {
     finger.letGo();
     expect(reads()).toBe('5h 20m');
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('a slow drag a busy page hears late, its moves all at once, goes in fives all the same', () => {
+    const { slider, reads } = setup(300);
+    const finger = onScreen(slider, true);
+    const from = EST_STEPS.indexOf(300);
+    finger.press();
+    finger.to(from, from + 4, 25);
+    finger.letGo();
+    expect(reads()).toBe('5h 20m');
   });
 
   it('goes on in fives while a slow finger is past the end of the track, and in a browser that only moves the thumb', () => {

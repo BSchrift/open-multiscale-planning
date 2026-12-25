@@ -11,7 +11,7 @@ import type { Slot } from '../../../core/slots';
 import { dropWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { isRepeating } from '../../../core/schedule';
-import { closeTask, tickOneOff } from '../../../core/tasks';
+import { closeTask, tickOneOff, unmarkDone } from '../../../core/tasks';
 import type { LocalDate, Task } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
 import { DAY_NAMES } from '../../components/editors/PracticeSchedule';
@@ -45,7 +45,7 @@ interface Placed extends Slot {
 }
 
 export function useWeekActions() {
-  const { clock } = useApp();
+  const { clock, history } = useApp();
   const toast = useToast();
   const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
   // A change with Undo comes back with what it wrote, for the undo history.
@@ -129,6 +129,9 @@ export function useWeekActions() {
       ),
     markDone: (task: Task) =>
       withUndo((w) => (task.kind === 'one_off' ? tickOneOff(w, task.id, clock) : closeTask(w, task.id, 'done', clock)), `${task.title} done`, { name: 'Mark done', subject: { type: 'task', id: task.id } }),
+    /** Opens a done task again. Marked done since the window opened, the time still ahead that freed comes back too. */
+    unmarkDone: (task: Task) =>
+      withUndo((w) => unmarkDone(w, task.id, clock, history.marked(task)), `Unmarked ${task.title}`, { name: 'Unmark done', subject: { type: 'task', id: task.id } }),
     /**
      * Its other sessions at the old set time follow, in the same Undo. Set times load as it saves: the task popup brings
      * this file into the first load, and they aren't part of it.

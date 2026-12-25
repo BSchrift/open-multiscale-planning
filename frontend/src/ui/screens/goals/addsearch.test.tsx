@@ -115,8 +115,8 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
       await userEvent.type(title, 'shape u');
       await waitFor(() => expect(names()).toEqual(['New task: shape u', 'Shape up, Practice, 15m every day, any time']));
       const onList = () => scrolled.mock.contexts.filter((el) => el === list()).length;
+      await waitFor(() => expect(onList()).toBeGreaterThan(0));
       const once = onList();
-      expect(once).toBeGreaterThan(0);
       await userEvent.type(title, '{Backspace}{Backspace}');
       await waitFor(() => expect(names()).toHaveLength(6));
       await waitFor(() => expect(onList()).toBeGreaterThan(once));

@@ -43,7 +43,7 @@ describe('a block action pressed twice runs once', () => {
     });
     const prompt = await screen.findByRole('dialog', { name: 'Have you started?' });
     doubleClick(within(prompt).getByRole('button', { name: 'Do next block instead' }));
-    for (const name of ['Yes, started', 'Do next block instead', 'Skip, choose a new time later']) {
+    for (const name of ['Yes, started', 'Mark done', 'Do next block instead', 'Skip, choose a new time later']) {
       expect(within(prompt).getByRole('button', { name })).toBeDisabled();
     }
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, macApp, onMac, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
 import { openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
@@ -29,11 +29,11 @@ const field = (page: Page) => page.getByRole('combobox', { name: 'Search' });
 const lit = (page: Page) => page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { selected: true });
 const command = process.platform === 'darwin' ? 'Meta' : 'Control';
 
-async function open(page: Page) {
+async function open(page: Page, more: Seed[] = []) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
-  await openSeeded(page, records);
+  await openSeeded(page, [...records, ...more]);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   return errors;
 }
@@ -193,5 +193,127 @@ test.describe('on phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const context = page.locator('.srctx').first();
     expect(await context.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('normal');
+  });
+
+  test('a done row has the round done mark, its tick light and in the middle', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await field(page).fill('passport');
+    const mark = page.getByRole('option', { name: /^Renew it, done task/ }).locator('.ansbadge');
+    const [badge, tick] = (await Promise.all([mark, mark.locator('svg')].map((el) => el.boundingBox()))).map((b) => b!);
+    expect([badge!.width, badge!.height]).toEqual([16, 16]);
+    expect(tick!.x + tick!.width / 2).toBeCloseTo(badge!.x + badge!.width / 2, 0);
+    expect(tick!.y + tick!.height / 2).toBeCloseTo(badge!.y + badge!.height / 2, 0);
+    const [ink, card] = await mark.evaluate((el) => [getComputedStyle(el.querySelector('svg')!).color, getComputedStyle(el.closest('.card')!).backgroundColor]);
+    expect(ink).toBe(card);
+  });
+
+  /** Enough of each kind to scroll past the foot of any phone. */
+  const plenty = [1, 2, 3, 4, 5, 6].flatMap((n): Seed[] => [
+    { type: 'task', id: `panel${n}`, fields: { kind: 'one_off', title: `Fence panel ${n}` } },
+    { type: 'memo', id: `note:fence${n}`, fields: { title: `Fence note ${n}`, body: 'Cedar', saved_on: '2026-10-30' } },
+    { type: 'task', id: `done${n}`, fields: { kind: 'one_off', title: `Fence done ${n}`, done_at: `2026-10-0${n}T15:00:00Z` } },
+  ]);
+  /** As app/keyboard.ts sets it for a keyboard this tall. */
+  const keyboard = (page: Page, tall: number) =>
+    page.evaluate((px) => {
+      document.documentElement.style.setProperty('--keyboard', `${px}px`);
+      document.documentElement.style.setProperty('--viewport', `${innerHeight - px}px`);
+    }, tall);
+  const title = (page: Page) => page.getByRole('heading', { level: 1, name: 'Search' });
+  const bar = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+  const box = async (el: Locator) => (await el.boundingBox())!;
+  const foot = async (el: Locator) => Math.round((await box(el)).y + (await box(el)).height);
+
+  // An iPhone 13 to 16 with the keyboard and its bar, and the smallest iPhone with its own.
+  for (const [width, height, tall] of [
+    [390, 844, 376],
+    [375, 667, 304],
+  ] as const) {
+    test(`at ${width}×${height} with the keyboard up, the title stays, the field and the tab bar stand above the keyboard, and the results scroll between to the last`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, plenty);
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      await field(page).fill('fence');
+      const rows = page.getByRole('listbox', { name: 'Search results' }).getByRole('option');
+      await expect(rows.last()).toHaveText(/New fence/);
+      const circle = page.getByRole('button', { name: 'Search', exact: true });
+      const places = () => Promise.all([title(page), field(page), bar(page), circle].map(box));
+      const rest = await places();
+
+      await keyboard(page, tall);
+      await expect.poll(() => foot(bar(page))).toBe(height - tall - 8);
+      expect(await foot(circle)).toBe(height - tall - 8);
+      expect(await foot(page.locator('.srfield'))).toBeLessThanOrEqual((await box(bar(page))).y);
+      expect(await box(title(page))).toEqual(rest[0]);
+
+      await rows.last().evaluate((el) => el.closest('.pane')!.scrollTo(0, 1e6));
+      expect(await foot(rows.last())).toBeLessThanOrEqual((await box(page.locator('.srfield'))).y);
+      await expect(rows.last()).toBeInViewport({ ratio: 1 });
+      // The title is over the rows that pass under it.
+      expect(await box(title(page))).toEqual(rest[0]);
+      expect(await title(page).evaluate((el) => {
+        const { x, y, height } = el.getBoundingClientRect();
+        return document.elementFromPoint(x + 24, y + height / 2) === el;
+      })).toBe(true);
+      await page.locator('.pane').filter({ has: title(page) }).evaluate((el) => el.scrollTo(0, 0));
+
+      // Down again, all is where it was.
+      await keyboard(page, 0);
+      await expect.poll(places).toEqual(rest);
+
+      // As the field lets go, the bar is down before the keyboard has said it's gone, and a tap on a tab still lands.
+      await keyboard(page, tall);
+      await expect.poll(() => foot(bar(page))).toBe(height - tall - 8);
+      await bar(page).getByRole('button', { name: 'Plan', exact: true }).tap();
+      await expect(bar(page).getByRole('button', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect.poll(async () => (await box(bar(page))).y).toBe(rest[2]!.y);
+    });
+  }
+
+  test('the field takes focus above where the keyboard comes up, so the iPhone never moves the page to it', async ({ page }) => {
+    await open(page, plenty);
+    // What app/keyboard.ts says of a keyboard not up yet, held there as none ever comes, and where the field is each time
+    // it takes focus, which is when WebKit looks.
+    await page.addStyleTag({ content: ':root { --keyboard-coming: 376px !important; }' });
+    await page.evaluate(() => {
+      const feet: number[] = [];
+      Object.assign(window, { feet });
+      document.addEventListener('focus', (e) => (e.target as Element).matches?.('.srinput') && feet.push((e.target as Element).getBoundingClientRect().bottom), true);
+    });
+    const feet = () => page.evaluate(() => (window as unknown as { feet: number[] }).feet);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await field(page).fill('allotment');
+    await expect.poll(() => foot(bar(page))).toBe(844 - 376 - 8);
+    // Put away with Done on the keyboard's bar, then tapped again.
+    await field(page).blur();
+    await expect.poll(() => foot(bar(page))).toBe(844 - 8);
+    await field(page).tap();
+    await expect.poll(() => foot(bar(page))).toBe(844 - 376 - 8);
+    // To a result and back.
+    await page.getByRole('option', { name: /^Gate code/ }).tap();
+    const popup = page.getByRole('dialog', { name: 'Note: Gate code' });
+    await expect(popup).toBeVisible();
+    await popup.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(field(page)).toBeFocused();
+    expect((await feet()).length).toBeGreaterThanOrEqual(3);
+    expect(Math.max(...(await feet()))).toBeLessThan(844 - 376);
+  });
+
+  test('at the largest text with the keyboard up, the field alone stands above it, leaving the tab bar’s room to the results, and the title scrolls with them', async ({ page }) => {
+    await open(page, plenty);
+    await textSize(page, 53);
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await field(page).fill('fence');
+    const rows = page.getByRole('listbox', { name: 'Search results' }).getByRole('option');
+    await expect(rows.last()).toHaveText(/New fence/);
+    const [was, name] = [await box(bar(page)), await box(title(page))];
+    await keyboard(page, 376);
+    await expect.poll(() => foot(page.locator('.srfield'))).toBe(844 - 376 - 8);
+    expect(await box(bar(page))).toEqual(was);
+    expect(await box(title(page))).toEqual(name);
+    await rows.last().evaluate((el) => el.closest('.pane')!.scrollTo(0, 1e6));
+    expect(await foot(rows.last())).toBeLessThanOrEqual((await box(page.locator('.srfield'))).y);
+    expect(await foot(title(page))).toBeLessThan(0);
   });
 });

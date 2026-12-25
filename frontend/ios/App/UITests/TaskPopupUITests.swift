@@ -49,11 +49,14 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb(startingWith: "Mix the dough")
         // The popup opens on the task's name, read as its heading, so the keyboard stays down until a field is tapped.
         exists(app.webButton("Rename Mix the dough"))
+        // Done, it has Unmark done where Mark done was, which opens it again.
+        app.tapLabeled("Mark done", until: app.labeled("Unmark done"))
+        app.tapLabeled("Unmark done", until: app.labeled("Mark done"))
         let keyboard = app.keyboards.element
         XCTAssertFalse(keyboard.waitForExistence(timeout: 2), "the keyboard came up as the popup opened")
         let field = app.page.textViews["Description"]
         exists(field)
-        field.tap()
+        app.tap(field, until: keyboard)
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
         // With the keyboard, as type(_:into:) does, since the field can drop from the tree as the keyboard comes up.
         app.typeText("Use ")

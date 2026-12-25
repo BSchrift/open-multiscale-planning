@@ -200,7 +200,7 @@ test('a block not started a few minutes in asks whether it has; Do next block in
   await expect(check.getByText('Started 10 minutes ago')).toBeVisible();
   await expect(check.getByText('Have you started Write the report?')).toBeVisible();
   if (phone) {
-    for (const name of ['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']) await expectTapTarget(check.getByRole('button', { name }));
+    for (const name of ['Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']) await expectTapTarget(check.getByRole('button', { name }));
   }
   await page.screenshot({ path: info.outputPath(`start-check-${info.project.name}.png`) });
 
@@ -263,6 +263,20 @@ test('a corner prompt that opens by itself leaves focus where it was, lets Tab r
   await check.getByRole('button', { name: 'Yes, started' }).focus();
   await page.keyboard.press('Escape');
   await expect(check).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Have you started's Mark done finishes the task and says what's free, and Undo puts the block back under way", async ({ page }) => {
+  const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
+  const check = page.getByRole('dialog', { name: 'Have you started?' });
+  await check.getByRole('button', { name: 'Mark done' }).click();
+  await expect(check).toHaveCount(0);
+  await expect(page.getByText("Marked done. You're free until 4pm.")).toBeVisible();
+  const timeline = page.getByRole('region', { name: "Today's timeline" });
+  await expect(timeline.getByRole('button', { name: 'Write the report, 1:50pm to 3pm, Project. Done.' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(timeline.getByRole('button', { name: /^Now, Write the report, 1:50pm to 3pm/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

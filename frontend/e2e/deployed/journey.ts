@@ -103,9 +103,10 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // The second check is on the card now, for the cleanup below to delete.
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
 
-  // Week: it's unscheduled; a time offered places it, and Undo brings it back. In this release it's a row, its kind before
-  // its line, with the time on it; in the release before, a To schedule card, its kind after, which opens to its times.
-  // Prod's Test step takes the journey on the web app prod still serves, so it takes either.
+  // Week: it's unscheduled; the time offered on its row places it, and Undo brings it back. On a long history the tasks
+  // above it take the week's free time first, so late in the week none is left to offer it: from Friday evening on 25
+  // December, with 30 waiting and the weekend full. Then it's dragged there, as a person would. An older release's card,
+  // its kind last, holds its times inside, so it's dragged too.
   await nav.getByRole('button', { name: 'Week' }).click();
   const lane = page.getByRole('region', { name: UNSCHEDULED });
   const card = lane.getByRole('button', { name: new RegExp(`^${title}, (One off, 30 minutes|30m, One off, to schedule)$`) });
@@ -114,11 +115,11 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await showAll(lane);
   await expect(card).toBeVisible();
   const time = lane.getByRole('button', { name: new RegExp(`\\d[ap]m: ${title}$`) });
+  // On the last day, at 7pm, 13 hours down a 26px-an-hour day from 6am.
+  const dragToLastDay = () =>
+    dragTo(page, card, () => ({ x: 20, y: 10 }), page.locator('[data-drop-date]').last(), (d) => ({ x: d.x + d.width / 2, y: d.y + 26 * 13 + 2 }));
   if (await time.count()) await time.click();
-  else {
-    await card.click();
-    await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
-  }
+  else await dragToLastDay();
   // The toast with Undo shows once the change is saved, and goes after 5 seconds. Week takes the card away only once it
   // has read the change back, which on prod's shared test user's history can take longer than that (see the expect
   // timeout in playwright.config.ts), so waiting for the card first can leave no Undo to press. As soon as Undo shows,
@@ -132,8 +133,8 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await undo.click();
   await expect(card).toBeVisible();
 
-  // Dragged by the mouse onto the last day, at 7pm, 13 hours down a 26px-an-hour day from 6am, it's placed there.
-  await dragTo(page, card, () => ({ x: 20, y: 10 }), page.locator('[data-drop-date]').last(), (d) => ({ x: d.x + d.width / 2, y: d.y + 26 * 13 + 2 }));
+  // Dragged by the mouse onto the last day, it's placed there.
+  await dragToLastDay();
   await expect(card).toHaveCount(0);
   const placed = page.getByRole('button', { name: new RegExp(`^${title}, .* One off\\.`) });
   await expect(placed).toBeVisible();

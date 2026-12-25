@@ -81,7 +81,8 @@ test('a file on a task: added offline, sent once back online, opened outside the
   await expect(section.getByText('Waiting to upload')).toBeVisible();
   // Kept on this device, it opens before it's sent.
   const opened = await downloads(page, () => name.click(), info);
-  expect(opened).toEqual({ name: LEASE.name, text: PDF });
+  // Playwright's WebKit on Linux writes a download's spaces as underscores.
+  expect({ ...opened, name: opened.name.replaceAll('_', ' ') }).toEqual({ name: LEASE.name, text: PDF });
 
   server.offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));

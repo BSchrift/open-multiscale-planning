@@ -30,6 +30,8 @@ function CardsPage(props: { plan: PlanModel }) {
     const key = opened.current;
     if (!shown || !key) return;
     opened.current = null;
+    // Its goal deleted, focus is on the toast's Undo.
+    if (document.activeElement?.closest('.toast')) return;
     cardOf(key)?.focus({ preventScroll: true });
     // The card is still here as the page shows, and goes once the page has read that its goal was dropped.
     land(() => (cardOf(key) ? null : box.current?.querySelector<HTMLElement>('.archived .seclabel')));

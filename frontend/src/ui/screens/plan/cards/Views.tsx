@@ -3,7 +3,7 @@
 // and in place on desktop.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { formatDate } from '../../../../core/dates';
 import { cadenceLabel, planningOpens, restoreProject } from '../../../../core/plan';
 import type { ProjectPlan } from '../../../../core/plan';
@@ -63,7 +63,19 @@ function Head(props: { title: string; menu?: ReactNode; instead?: ReactNode; chi
   );
 }
 
-const titleIn = (view: HTMLElement | null) => view?.querySelector<HTMLElement>('.pctitle');
+/** What had focus in a view can go, as a row moved to another goal or a question answered does. Focus then goes to its title. */
+function useFocusKept(box: RefObject<HTMLElement | null>) {
+  const last = useRef<Element | null>(null);
+  useEffect(() => {
+    const view = box.current!;
+    const seen = (event: FocusEvent) => void (last.current = event.target as Element);
+    view.addEventListener('focusin', seen);
+    return () => view.removeEventListener('focusin', seen);
+  }, []);
+  useEffect(() => {
+    if (last.current && !last.current.isConnected && document.activeElement === document.body) box.current?.querySelector<HTMLElement>('.pctitle')?.focus({ preventScroll: true });
+  });
+}
 
 /** A section of a view: a card with its name. */
 function Section(props: { name: string; beside?: ReactNode; head?: ReactNode; className?: string; children: ReactNode }) {
@@ -110,7 +122,7 @@ const Key = () => (
 );
 
 /** A project open in place under its row, on desktop. */
-function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: string; onMoved?(): void; onClosed?(): void }) {
+function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: string; onMoved?(): void }) {
   const { ctx, data } = props.plan;
   return (
     <Fold open={props.open} id={props.id} className="stdetail">
@@ -120,14 +132,13 @@ function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: s
         goals={data.objectives}
         colourOf={(tag) => colourOf(tag, data.settings)}
         {...(props.onMoved ? { onMoved: props.onMoved } : {})}
-        {...(props.onClosed ? { onClosed: props.onClosed } : {})}
       />
     </Fold>
   );
 }
 
 /** A project in the stretch: its status, its next milestone and its track. */
-function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | undefined; open: boolean; onToggle(): void; onMoved(): void; onClosed(): void }) {
+function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | undefined; open: boolean; onToggle(): void; onMoved(): void }) {
   const { row, goal, open } = props;
   const { st, on, wk, phone } = props.plan;
   const nav = useNav();
@@ -163,7 +174,7 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
         <ProjectTrack row={row} st={st} on={on} />
         <Icon name={!phone && open ? 'chevron-down' : 'chevron-right'} size={16} />
       </button>
-      {!phone && <InPlace plan={props.plan} row={row} open={open} id={id} onMoved={props.onMoved} onClosed={props.onClosed} />}
+      {!phone && <InPlace plan={props.plan} row={row} open={open} id={id} onMoved={props.onMoved} />}
     </div>
   );
 }
@@ -172,7 +183,7 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
  * Projects over the stretch's months: a goal's, or every goal's in turn, each under its name. With `look`, a press leaves
  * only the ones that need a look, worst first, each with its goal, and another brings the rest back.
  */
-function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean; groups: readonly { key: string; title?: string; now: readonly StretchRow[] }[]; empty: string; onLeft(): void }) {
+function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean; groups: readonly { key: string; title?: string; now: readonly StretchRow[] }[]; empty: string }) {
   const { plan } = props;
   const large = useLargeText();
   const land = useFocusLanding();
@@ -183,12 +194,11 @@ function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean;
   const looking = only && look.length > 0;
   const goalOf = (row: StretchRow) => plan.cards.find((c) => c.now.includes(row))?.title;
   const groups = looking ? [{ key: 'look', now: look }] : props.groups.filter((g) => g.now.length);
-  // Moved to another goal, a project's row is drawn again among that goal's here, or it's left for that goal's view.
+  // Moved to another goal, a project's row is drawn again among that goal's, which focus follows it to.
   const follow = (id: string) => {
     const row = () => box.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] > .pcrow`);
     const was = row();
-    if (props.look) land(() => (row() === was ? null : row()));
-    else props.onLeft();
+    land(() => (row() === was ? null : row()));
   };
   return (
     <Section
@@ -220,7 +230,6 @@ function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean;
                   open={open === id}
                   onToggle={() => setOpen(open === id ? null : id)}
                   onMoved={() => follow(id)}
-                  onClosed={props.onLeft}
                 />
               );
             })}
@@ -354,13 +363,12 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
   const { data, cur, next, planned, cadence, ever, shown, week, counts, lastWeek, cta, phone } = plan;
   const nav = useNav();
   const openTask = useOpenTask();
-  const land = useFocusLanding();
   const box = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(props.cadence);
   const oneOffs = oneOffsIn(data.oneOffs, plan.st);
   const left = counts ? counts.total - counts.done : 0;
   const late = !!counts && counts.late > 0 && !(lastWeek && !planned);
-  const toTitle = () => land(() => titleIn(box.current));
+  useFocusKept(box);
   return (
     <div className="pcview" ref={box}>
       <Head title="Current plan" menu={<PlanMenu plan={plan} onCadence={() => setEditing(true)} />}>
@@ -397,10 +405,7 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
             settings={data.settings}
             cur={cur}
             on={plan.on}
-            onClose={() => {
-              toTitle();
-              setEditing(false);
-            }}
+            onClose={() => setEditing(false)}
             onRestart={() => {
               beginFlow({ restart: true, changes: [] });
               nav.openFlow('plan');
@@ -419,7 +424,7 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
       <div className="pccolumns">
         <div className="pccol">
           {phone && <ThisWeek plan={plan} />}
-          <StretchProjects plan={plan} name="Projects" look groups={plan.cards} empty="No projects yet." onLeft={toTitle} />
+          <StretchProjects plan={plan} name="Projects" look groups={plan.cards} empty="No projects yet." />
         </div>
         <div className="pccol pcside">
           {!phone && <ThisWeek plan={plan} />}
@@ -441,8 +446,7 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
 const whenFuture = ({ plan: { project }, st }: StretchRow) => (st.pill === 'Not started' ? `Starts ${formatDate(project.start)}` : `Ends ${formatDate(project.end)}`);
 
 /** A project that isn't in the stretch. */
-function FutureItem(props: { plan: PlanModel; row: StretchRow; onLeft(): void }) {
-  const { plan, row } = props;
+function FutureItem({ plan, row }: { plan: PlanModel; row: StretchRow }) {
   const nav = useNav();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -460,32 +464,29 @@ function FutureItem(props: { plan: PlanModel; row: StretchRow; onLeft(): void })
         {...(plan.phone ? {} : { open, controls: id })}
         onClick={() => (plan.phone ? nav.go('plan', { project: project.id }) : setOpen(!open))}
       />
-      {!plan.phone && <InPlace plan={plan} row={row} open={open} id={id} onMoved={props.onLeft} onClosed={props.onLeft} />}
+      {!plan.phone && <InPlace plan={plan} row={row} open={open} id={id} />}
     </div>
   );
 }
 
 /** A goal's done projects, each with Restore. */
-function DoneProjects(props: { plans: readonly ProjectPlan[]; onRestore(): void }) {
+function DoneProjects({ plans }: { plans: readonly ProjectPlan[] }) {
   const apply = usePlanChange();
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (!props.plans.length) return null;
+  if (!plans.length) return null;
   return (
     <div className="pcproj">
-      <Item mark={<Icon name="done" size={16} />} name="Done" meta={plural(props.plans.length, 'project')} open={open} controls={id} onClick={() => setOpen(!open)} />
+      <Item mark={<Icon name="done" size={16} />} name="Done" meta={plural(plans.length, 'project')} open={open} controls={id} onClick={() => setOpen(!open)} />
       <Fold open={open} id={id}>
-        {props.plans.map((plan) => (
+        {plans.map((plan) => (
           <div key={plan.project.id} className="between archrow">
             <span>{plan.project.title}</span>
             <Button
               size="compact"
               type="button"
               aria-label={`Restore ${plan.project.title}`}
-              onClick={() => {
-                props.onRestore();
-                void apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } });
-              }}
+              onClick={() => void apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
             >
               Restore
             </Button>
@@ -535,7 +536,7 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
   const formAt = (at: 'top' | 'foot') => <AddForm goal={goal} data={plan.data} adding={adding?.at === at ? adding.what : null} onClose={() => setAdding(null)} />;
   const { notNow, asks } = plan.goalState(card);
   const done = card.closed.filter((p) => p.project.state === 'finished');
-  const toTitle = () => land(() => titleIn(box.current));
+  useFocusKept(box);
   return (
     <div className="pcview" ref={box}>
       <Head
@@ -576,14 +577,7 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
         {asks && goal && (
           <div className="row pcasks">
             <span className="grow">Still a goal?</span>
-            <Button
-              size="compact"
-              type="button"
-              onClick={() => {
-                toTitle();
-                void goals.notNow(goal);
-              }}
-            >
+            <Button size="compact" type="button" onClick={() => void goals.notNow(goal)}>
               Yes, not now
             </Button>
             <Button size="compact" type="button" onClick={() => void goals.drop(goal).then((dropped) => dropped && props.onGone())}>
@@ -594,11 +588,11 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
       </Head>
       <div className="pccolumns">
         <div className="pccol">
-          <StretchProjects plan={plan} name={plan.cur ? 'This stretch' : 'Projects'} groups={[{ key: card.key, now: card.now }]} empty="No projects." onLeft={toTitle} />
+          <StretchProjects plan={plan} name={plan.cur ? 'This stretch' : 'Projects'} groups={[{ key: card.key, now: card.now }]} empty="No projects." />
           {card.future.length > 0 && (
             <Section name="Future">
               {card.future.map((row) => (
-                <FutureItem key={row.plan.project.id} plan={plan} row={row} onLeft={toTitle} />
+                <FutureItem key={row.plan.project.id} plan={plan} row={row} />
               ))}
             </Section>
           )}
@@ -618,7 +612,7 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
                   ]}
                 />
               )}
-              <DoneProjects plans={done} onRestore={toTitle} />
+              <DoneProjects plans={done} />
             </section>
           )}
           <div className="pcadd">

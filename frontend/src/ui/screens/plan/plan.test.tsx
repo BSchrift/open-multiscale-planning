@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getRecord, getSettings, outcomeId, transact, updateSettings, weekPlanId } from '../../../core/records';
+import { getRecord, getSettings, transact, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
@@ -9,42 +9,12 @@ import { EST_STEPS } from '../../components/EstimateSlider';
 import { goToStep, readFlow, writeFlow } from './flowState';
 import type { StepKey } from './flowState';
 import { moreLine } from './moreLine';
+import { seed, unplanned } from './testing';
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-// The harness clock is Monday Nov 2, 2026, 2pm in Chicago. Calendar quarters: this stretch is Oct 1 to Dec 31, the
-// next Jan 1 to Mar 31. seed has planned this stretch; unplanned never has.
-async function seed(w: Writer) {
-  await unplanned(w);
-  await updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } });
-}
-
-async function unplanned(w: Writer) {
-  await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
-  await w.create('objective', { title: 'Run a 10k', state: 'active' }, 'g2');
-  await w.create('objective', { title: 'Paint the house', state: 'active' }, 'g3');
-  await w.create('project', { objective_id: 'g1', title: 'Bake a sourdough loaf', state: 'active', start: '2026-10-01', end: '2027-06-30' }, 'p1');
-  await w.create('milestone', { project_id: 'p1', title: 'Make a starter', due: '2026-10-25' }, 'm1');
-  await w.create('milestone', { project_id: 'p1', title: 'First loaf', due: '2027-01-20' }, 'm2');
-  await w.create('milestone', { project_id: 'p1', title: 'Share a loaf', due: '2027-05-01' }, 'm3');
-  const task = (id: string, project_id: string, milestone_id: string | null, title: string, estimate_min: number) =>
-    w.create('task', { kind: 'project', project_id, milestone_id, title, estimate_min }, id);
-  await task('t1', 'p1', 'm1', 'Feed the starter', 60);
-  await task('t2', 'p1', 'm2', 'Shape the dough', 120);
-  await task('t3', 'p1', 'm3', 'Invite friends', 60);
-  await w.create('project', { objective_id: 'g2', title: 'Train for the race', state: 'active', start: '2026-09-01', end: '2026-10-20' }, 'p2');
-  await task('t4', 'p2', null, 'Run three times a week', 180);
-  await w.create('project', { objective_id: 'g2', title: 'Fix the bike', state: 'paused', start: '2026-09-01', end: '2027-06-30' }, 'p3');
-  await w.create('task', { kind: 'one_off', title: 'Clean the windows', schedule: { type: 'once', from: '2027-01-10' }, next_due: '2027-01-10' }, 'o1');
-  await w.create('task', { kind: 'one_off', title: 'Fix the gate', schedule: { type: 'once' } }, 'o2');
-  await w.create('practice', { title: 'Stretch', target_min: 15, per: 'day', state: 'active', preferred_times: [420] }, 'pr1');
-  // Two hours on the project last week, its first block: a pace of 2h a week, over that one week.
-  await w.create('time_block', { task_id: 't1', start: '2026-10-27T15:00:00.000Z', end: '2026-10-27T17:00:00.000Z', tz: 'America/Chicago' }, 'b1');
-  await w.create('block_outcome', { result: 'done', answered_at: '2026-10-27T17:00:00.000Z' }, outcomeId('b1'));
-}
 
 const record = <T extends 'task' | 'milestone' | 'project' | 'practice'>(t: Harness, type: T, id: string) => getRecord(t.db, type, id);
 /** One arrow key on a slider, as a browser sends it: an input and a change event, a step on from where the thumb is. */
@@ -340,7 +310,7 @@ describe('Planning ahead', () => {
       // Four minutes in planning, which leaving for the project counts, as Save and exit does.
       t.clock.set('2026-11-02T20:04:00.000Z');
       const sheet = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
-      const open = within(sheet).getByRole('button', { name: 'Open project in Goals' });
+      const open = within(sheet).getByRole('button', { name: 'Open project in Plan' });
       expect(open).toHaveAccessibleDescription('Opening the project saves planning first, as Save and exit does.');
       await userEvent.click(open);
       expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
@@ -348,8 +318,8 @@ describe('Planning ahead', () => {
       expect(await screen.findByText('Planning saved.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));
 
-      // Plan is a tab on both, and it's kept as it was left.
-      await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Plan' }));
+      // The project is over Plan, which back goes to.
+      await userEvent.click(screen.getByRole('button', { name: 'Back to Plan' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Keep planning the stretch' }));
       expect(await screen.findByText('Welcome back. You were on Goals.', { selector: ':not(.sr)' })).toBeVisible();
       expect(screen.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeVisible();
@@ -1388,7 +1358,7 @@ describe('Planning ahead, shared with your other devices', () => {
     it('once another device has planned the stretch, has nothing here to continue', async () => {
       writeFlow({ begun: true, for: '2027-01-01', stepKey: 'projects', step: 2, at: '2026-11-02T19:00:00.000Z' });
       await page(layout, { seed: async (w) => (await seed(w), updateSettings(w, { plan_stretch: { last_planned: '2027-01-01' }, plan_progress: elsewhere })) });
-      expect(await screen.findByRole('region', { name: 'This stretch' })).toHaveTextContent('This stretch · Calendar quarters');
+      expect(await screen.findByRole('button', { name: /^Current plan, Week 5 of 14/ })).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Keep planning the stretch' })).toBeNull();
     });
   });

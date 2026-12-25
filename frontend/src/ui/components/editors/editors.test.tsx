@@ -23,7 +23,7 @@ async function paint(w: Writer) {
   await w.create('task', { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Pick a colour', estimate_min: 30 }, 't1');
 }
 
-const project = () => renderScreen('goals', { seed: paint, params: { project: 'p1' } });
+const project = () => renderScreen('plan', { seed: paint, params: { project: 'p1' } });
 
 /** The next save fails, as when the disk is full. */
 function failNextSave(t: Harness) {
@@ -90,11 +90,10 @@ async function expectUnchanged(t: Harness) {
 }
 const unsaved = "Your changes aren't saved. Save them, or Cancel to drop them.";
 
-/** Opens Stretch's popup from its row, on desktop or phone. */
+/** Opens Stretch's popup from its row under No goal, on desktop or phone. */
 async function openStretch(layout: 'desktop' | 'phone') {
-  const t = await renderScreen('goals', { layout, seed: stretch });
-  await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-  const open = screen.getByRole('button', { name: /^Stretch/ });
+  const t = await renderScreen('plan', { layout, seed: stretch, params: { show: 'nogoal' } });
+  const open = await screen.findByRole('button', { name: /^Stretch/ });
   await userEvent.click(open);
   await screen.findByRole('dialog', { name: 'Stretch' });
   const editor = () => screen.getByRole('dialog', { name: 'Stretch' });
@@ -144,8 +143,9 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     expect(writes).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await getRecord(t.db, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', target_min: 30, objective_id: 'g1', days: [0, 1, 2, 3, 4], preferred_times: [1110] });
-    // The row moves under its new goal, which opens, and focus follows it there.
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Stretch daily/ })).toHaveFocus());
+    // The row goes to its new goal, so focus goes to the title of the one it left.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Stretch daily/ })).toBeNull());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'No goal' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expectUnchanged(t));
   });
@@ -199,7 +199,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
 
 describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) => {
   const open = async () => {
-    const t = await renderScreen('goals', { layout, seed: paint, params: { project: 'p1' } });
+    const t = await renderScreen('plan', { layout, seed: paint, params: { project: 'p1' } });
     const opener = await screen.findByRole('button', { name: /^Milestone: Buy the paint/ });
     await userEvent.click(opener);
     return { t, opener, editor: () => screen.getByRole('dialog', { name: 'Edit milestone' }) };

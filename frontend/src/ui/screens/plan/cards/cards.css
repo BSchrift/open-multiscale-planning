@@ -903,6 +903,11 @@
   align-items: baseline;
 }
 
+/* A form's fields needn't be as wide as the page. */
+[data-layout='desktop'] .pchead > .inlineform {
+  max-width: 560px;
+}
+
 [data-layout] .pcadd > .btn {
   margin-left: calc(-1 * var(--space-1));
 }

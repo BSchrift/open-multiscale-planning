@@ -235,7 +235,7 @@ export function BacklogBody(props: {
     if (!made) return false;
     const { id, ...done } = made;
     toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')}.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
-    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] .pmain`)));
+    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] > button`)));
     stopSelecting();
     return true;
   };

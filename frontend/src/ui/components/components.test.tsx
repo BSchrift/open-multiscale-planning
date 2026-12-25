@@ -507,6 +507,40 @@ describe('Toast', () => {
     }
   });
 
+  it("measures nothing on a page with no bar, and goes on following one that goes and comes back", async () => {
+    function Page() {
+      const [bar, setBar] = useState(false);
+      return (
+        <>
+          <button onClick={() => setBar(!bar)}>bar</button>
+          {bar && <div data-dock>Continue</div>}
+        </>
+      );
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.textContent === 'Continue' ? DOMRect.fromRect({ x: 0, y: window.innerHeight - 90, width: 390, height: 90 }) : new DOMRect();
+    });
+    const measured = vi.spyOn(Element.prototype, 'scrollHeight', 'get');
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => screen.queryByText('Continue') });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <Page />
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const toast = () => toastOf(screen.getByText('Moved'));
+      expect(measured.mock.contexts).not.toContain(toast());
+      for (const there of [true, false, true]) {
+        act(() => screen.getByText('bar').click());
+        await waitFor(() => expect(toast().hasAttribute('data-docked')).toBe(there));
+      }
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('follows a bar that moves or grows while it shows, as a page fills in, slides or scrolls', async () => {
     let bar = { y: 200, height: 90 };
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {

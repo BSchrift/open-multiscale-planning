@@ -407,6 +407,11 @@ export function ToastProvider(props: { children: ReactNode }) {
     let frame = 0;
     const follow = () => {
       const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+      // A page with no bar isn't measured: that lays it out, which halfway through a change on Today moved its day.
+      if (!docks.length) {
+        frame = 0;
+        return el.removeAttribute('data-docked');
+      }
       const kept: DOMRect[] = [];
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
@@ -425,7 +430,7 @@ export function ToastProvider(props: { children: ReactNode }) {
       const height = `${window.innerHeight - top}px`;
       if (tops.length && height !== el.style.getPropertyValue('--dock')) el.style.setProperty('--dock', height);
       el.toggleAttribute('data-docked', tops.length > 0);
-      frame = docks.length ? requestAnimationFrame(follow) : 0;
+      frame = requestAnimationFrame(follow);
     };
     follow();
     const changes = new MutationObserver(() => frame || follow());

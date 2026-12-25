@@ -52,8 +52,10 @@ export function useKeyboardInset(): void {
       if (vv.offsetTop > 0 && document.activeElement?.closest('.srdock')) window.scrollTo(0, 0);
     };
     const onFocus = (event: FocusEvent) => {
+      // Only for Search's field: measuring lays the page out, which halfway through a change on Today moved its day.
+      if (!(event.target as Element).closest('.srdock')) return;
       measure();
-      if ((event.target as Element).closest('.srdock')) waiting = window.setTimeout(came, COMES_MS);
+      waiting = window.setTimeout(came, COMES_MS);
     };
     const onBlur = () => {
       clearTimeout(waiting);

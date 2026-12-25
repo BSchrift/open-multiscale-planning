@@ -503,7 +503,7 @@ export async function expectNoSideways(popup: Locator) {
 }
 
 /**
- * Opens stretch planning from the Plan page, in scope: the stretch card's one button when it has one, else More for
+ * Opens stretch planning from the Plan page, in scope: the current plan's one button when it has one, else More for
  * Plan's Plan the next stretch early, or Plan without a cadence. The last release's page, which compat runs beside this
  * one, had a button of its own for each way in.
  */

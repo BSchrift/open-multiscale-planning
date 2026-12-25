@@ -1,4 +1,8 @@
-/* The Plan page (Cards.tsx) and what its cards open (Views.tsx). */
+/* The Plan page (Cards.tsx) and what its cards open (Views.tsx). A name wraps between its words, and only one longer than
+   its line breaks inside. */
+[data-layout] .planpage {
+  overflow-wrap: break-word;
+}
 
 /* The cards, one under the other and close together, so as many goals as can be are on the first screen. */
 [data-layout] .plantitle {
@@ -72,11 +76,9 @@
   color: var(--ink-3);
 }
 
-/* A name wraps between its words, and only one longer than the row breaks inside. */
 [data-layout] .pcname {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: break-word;
   font-size: var(--fs-body);
   line-height: var(--lh-body);
 }
@@ -352,7 +354,6 @@
 
 [data-layout] .pcqname.whole {
   white-space: normal;
-  overflow-wrap: break-word;
 }
 
 /* A sign stands before the name's lines, not under them. */
@@ -565,7 +566,6 @@
 }
 
 [data-layout] .pcwrong > span {
-  overflow-wrap: break-word;
   line-height: var(--lh-meta);
 }
 
@@ -591,11 +591,11 @@
   gap: 0 var(--space-1);
 }
 
+/* As wide as its longest word before the buttons beside it go under it, and never wider than the page. */
 [data-layout] .pctitle {
-  flex: 1 1 0;
-  min-width: min-content;
+  flex: 1 1 min-content;
+  min-width: 0;
   max-width: 100%;
-  overflow-wrap: break-word;
   font-size: var(--fs-title);
   font-weight: var(--fw-strong);
   line-height: var(--lh-title);
@@ -721,7 +721,6 @@
 [data-layout] .pcrowline > .grow {
   flex: 1 1 0;
   min-width: min(9em, 100%);
-  overflow-wrap: break-word;
 }
 
 [data-layout] .pcrow > .ico {
@@ -844,7 +843,6 @@
   flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
-  overflow-wrap: break-word;
 }
 
 [data-layout] .pcunder {

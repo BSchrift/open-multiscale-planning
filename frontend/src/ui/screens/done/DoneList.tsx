@@ -22,6 +22,8 @@ const FOUND = 30;
 const NEAR = '600px 0px';
 
 export interface DoneListData {
+  /** What was asked for, the search and the filter: while another loads, this one's rows stay. */
+  showing: string;
   days: FinishDay[];
   unmarked: SeenFinish[];
   pages: number;
@@ -59,12 +61,12 @@ export function useDoneList(props: { on: boolean; typed: string; known: readonly
       if (!on) return undefined;
       const settings = await getSettings(sql);
       const { days, more } = typed ? await findDone(sql, clock, { typed, known, filter, about: FOUND * count }) : await kept.read(sql, today, filter, count);
-      return { days, unmarked: await seen.unmarked(sql, days), pages: count, more, settings };
+      return { showing, days, unmarked: await seen.unmarked(sql, days), pages: count, more, settings };
     },
     // The tags known are read again after each change to a tag, and only a # looks at them.
     [on, typed, typed.includes('#') ? known : null, filter, count, today, seen.key],
   );
-  return { data: on ? data : undefined, more: () => data && setPages({ showing, count: data.pages + 1 }) };
+  return { data: on ? data : undefined, more: () => data?.showing === showing && setPages({ showing, count: data.pages + 1 }) };
 }
 
 export function DoneList(props: { data: DoneListData; typed: string; filter: TagFilter | null; colourOf(tag: string): TagColour; onMore(): void }) {

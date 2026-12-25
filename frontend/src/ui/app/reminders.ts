@@ -5,14 +5,14 @@
 // block is still the one the notification was about.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { answerBlock, answerBlocks, extendBlock, markDoneNow, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
-import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/planning';
-import { blockRow, blocksInRange, inboxCount } from '../../core/queries';
+import { planCard, planningReminder, planningWeekOf } from '../../core/planning';
+import { blockRow, blocksInRange } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
-import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
+import { CALENDAR_ID, getRecord, listRecords, outcomeId } from '../../core/records';
 import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
 import { recorded } from '../../core/undo';
@@ -20,7 +20,10 @@ import type { Recorded } from '../../core/undo';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
 import { useToast } from '../components/Toast';
+import { loadPlanCard } from '../screens/today/data';
+import { useHeadsUp } from './headsUp';
 import { useNav } from './nav';
+import { requestShowBlock } from './showBlock';
 import { useApp, useMutation, useQuery } from './store';
 
 /** What Still going adds, from a notification or the end-of-block prompt. */
@@ -93,12 +96,18 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
   const [, kind, start, end, work] = reminderId.split(' ');
   if (work === undefined) return true;
   const moved = start !== block.start || end !== block.end || work !== workOf(block);
-  return moved || (kind === 'still_paused' ? !block.paused_at : kind !== 'block_end' && !!block.started_at);
+  if (moved) return true;
+  if (kind === 'still_paused') return !block.paused_at;
+  // The heads-up before an end is for a block under way, so a pause makes it stale.
+  if (kind === 'before_end') return !!block.paused_at;
+  return kind !== 'block_end' && !!block.started_at;
 }
+
+const isHeadsUp = (reminderId: string) => ['before_start', 'before_end'].includes(reminderId.split(' ')[1] ?? '');
 
 const STALE = 'stale';
 /** Mark done from a notification: what the toast says, and what its Undo puts back. */
-type Finished = { finished: string; task: string; done: Recorded };
+type Finished = { finished: string; subject: { type: 'task' | 'time_block'; id: string }; done: Recorded };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
 
@@ -129,21 +138,42 @@ export function useReminders(): void {
   const nav = useNav();
   const toast = useToast();
   const snoozed = useSnoozes();
+  const headsUp = useHeadsUp();
   const [wake, setWake] = useState(0);
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
+  // The iPhone's UI tests ask, through the debug build, before they leave the app for a notification (RemindersUITests):
+  // the reminders are read again, and the mark reminders:set says when a list read after the ask is set. Nothing else
+  // asks, and unasked there's no mark.
+  const asks = useRef(0);
+  useEffect(() => {
+    const ask = () => {
+      asks.current += 1;
+      setWake((n) => n + 1);
+    };
+    window.addEventListener('multiscale-settle-reminders', ask);
+    return () => window.removeEventListener('multiscale-settle-reminders', ask);
+  }, []);
+  // A Mac keeps running closed, and waking is when it has most likely moved time zone: the words then say the new times.
+  useEffect(() => platform.onWake?.(() => setWake((n) => n + 1)), [platform]);
 
   const { data } = useQuery(
-    async (sql, c) => ({
-      blocks: await blocksInRange(sql, reminderRange(c)),
-      settings: await getSettings(sql),
-      away: await listRecords(sql, 'away_period'),
-      inbox: await inboxCount(sql),
-      // For the weekly reminder while next week's planning has no time.
-      plans: await listRecords(sql, 'week_plan'),
-      calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
-      sources: await listRecords(sql, 'calendar_source'),
-      next: await loadWeekPlanning(sql, addWeeks(thisWeek(c), 1)),
-    }),
+    async (sql, c) => {
+      const ask = asks.current;
+      // For the weekly reminder while next week's planning has no time: what its card to plan reads, for its counts line.
+      const card = await loadPlanCard(sql, c, addWeeks(thisWeek(c), 1));
+      return {
+        blocks: await blocksInRange(sql, reminderRange(c)),
+        settings: card.settings,
+        away: card.away,
+        inbox: card.inbox,
+        plans: await listRecords(sql, 'week_plan'),
+        calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
+        sources: await listRecords(sql, 'calendar_source'),
+        next: card.planning,
+        counts: planCard(card, c)?.counts ?? [],
+        ask,
+      };
+    },
     [wake],
   );
 
@@ -152,6 +182,9 @@ export function useReminders(): void {
   const asked = useRef(false);
   // What replaceAll was given, while it can still be showing.
   const sent = useRef<Reminder[]>([]);
+  // Each list's turn, and the last ask a set list has answered.
+  const runs = useRef(0);
+  const answered = useRef(0);
   useEffect(() => {
     if (!data) return;
     const blocks = new Map(data.blocks.map((b) => [b.id, b]));
@@ -164,15 +197,18 @@ export function useReminders(): void {
     const weeklyId = weekly && `${weekly.id} ${weekly.kind}`;
     const stale = (r: Reminder) => {
       if (planningWeekOf(r.block_id)) return r.id !== weeklyId;
+      // A heads-up goes once the start or end it came before has come, as the reminder then takes its place.
+      if (r.until && instantMs(r.until) <= clock.now()) return true;
       const block = blocks.get(r.block_id);
       return !block || !!block.result || changedSince(r.id, block);
     };
     const due = sent.current.filter((r) => instantMs(r.at) <= clock.now());
     const closing = due.filter(stale).map((r) => r.id);
     const list = [
-      ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox).map((r) => withBlock(r, blocks.get(r.block_id)!)),
+      ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox, headsUp).map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
     ].sort((a, b) => instantMs(a.at) - instantMs(b.at));
+    const run = ++runs.current;
     chain.current = chain.current
       .then(async () => {
         // Asked once there's something to remind about, rather than at first launch with an empty plan.
@@ -183,9 +219,17 @@ export function useReminders(): void {
         await platform.notifications.replaceAll(list);
         if (closing.length > 0) await platform.notifications.cancel(closing);
       })
-      .catch((error: unknown) => console.error('Scheduling reminders failed', error));
+      .catch((error: unknown) => console.error('Scheduling reminders failed', error))
+      .then(() => {
+        // Only the newest list answers, since one still to set would replace it.
+        if (run !== runs.current || data.ask <= answered.current) return;
+        answered.current = data.ask;
+        performance.clearMarks('reminders:set');
+        performance.mark('reminders:set');
+      });
     sent.current = [...due.filter((r) => !closing.includes(r.id)), ...list];
-  }, [data, snoozed, platform, clock]);
+    // wake too, since a read that finds the same rows keeps them, and the words follow the device's time zone.
+  }, [data, snoozed, headsUp, platform, clock, wake]);
 
   // tap is the clock as of the answer, which a sync came between.
   const answer = useMutation(async (w, { reminder_id, block_id: id, action_id: action }: ReminderResponse, tap: Clock) => {
@@ -206,21 +250,26 @@ export function useReminders(): void {
       case A.notDone:
         return answerBlock(w, id, { result: 'not' }, tap);
       case A.taskFinished: {
-        // Only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the block's
-        // end, and its later missed blocks go with it.
-        if (!block.task_id) return STALE;
         const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
+        // From Have you started?, while its time runs: the block ends now, as Mark done now on Today's card ends it.
+        if (reminder_id.split(' ')[1] === 'check_in' && instantMs(block.end) > tap.now()) {
+          const now: Finished = { finished: `Marked ${title} done.`, subject: { type: 'time_block', id }, done: await recorded(w.sql, await markDoneNow(w, id, tap)) };
+          return now;
+        }
+        // At its end only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the
+        // block's end, and its later missed blocks go with it.
+        if (!block.task_id) return STALE;
         const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
         const later = answered.freed.length;
         const finished: Finished = {
           finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
-          task: block.task_id,
+          subject: { type: 'task', id: block.task_id },
           done: await recorded(w.sql, answered),
         };
         return finished;
       }
       case A.skip:
-        // Before it's over, Skip takes it off the calendar into To schedule; a practice's Skip at its end logs nothing.
+        // Before it's over, Skip takes it off the calendar into Unscheduled; a practice's Skip at its end logs nothing.
         if (instantMs(block.end) > tap.now()) return unscheduleBlock(w, id, weekStart(localDate(block.start, tap.zone())), tap);
         return answerBlock(w, id, block.practice_id ? { result: 'not', logged_min: 0 } : { result: 'not' }, tap);
       case A.logAll:
@@ -255,6 +304,7 @@ export function useReminders(): void {
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
       nav.go('today');
       if (response.action_id === REMINDER_ACTION.partly) requestPrompt(response.block_id);
+      if (isHeadsUp(response.reminder_id)) requestShowBlock(response.block_id);
       return;
     }
     const at = clock.now();
@@ -270,7 +320,7 @@ export function useReminders(): void {
       else nav.openFlow('planning', { week: result.planning });
     } else if (result && 'finished' in result) {
       // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread.
-      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: { type: 'task', id: result.task }, ...result.done } });
+      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: result.subject, ...result.done } });
     }
   };
   const latest = useRef(respond);

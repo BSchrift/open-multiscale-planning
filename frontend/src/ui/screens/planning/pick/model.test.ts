@@ -3,11 +3,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../../core/clock';
-import { openDb } from '../../../../core/db';
-import { outcomeId, transact, updateSettings, weekPickId } from '../../../../core/records';
+import { outcomeId, transact, updateSettings, weekPickId, weekPlanId } from '../../../../core/records';
 import { closeTask, tickOneOff } from '../../../../core/tasks';
 import type { Writer } from '../../../../core/records';
-import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
+import { openTestDb } from '../../../../platform/node-sqlite';
 import { loadFit, loadPlanning, weekFit, weekModel } from '../model';
 import { holdOrder, needWords, pickModel } from './model';
 import type { PickView } from './model';
@@ -19,7 +18,7 @@ const WEEK = '2026-11-16';
 
 async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK, tags: TagFilter | null = null): Promise<PickView> {
   const clock = fixedClock(now, 'America/Chicago');
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, seed);
   const data = await loadPlanning(db, clock, week);
   return pickModel(data, weekModel(data, clock), clock, tags);
@@ -192,18 +191,115 @@ describe('Pick: what this stretch means', () => {
     expect(project(v, 'Learn to sail')).toMatchObject({ shown: true, reason: { short: 'No tasks' } });
   });
 
-  it('walk case 5: a task that needs a new time asks, and counts in "need you" until it is answered', async () => {
+  it('walk case 5: a task that needs a new time is in one group above the projects, once, and counts in "need you" until it is answered', async () => {
     const v = await viewOf(sample);
-    const carried = group(v, 'Kitchen renovation', /^Needs a new time/);
-    expect(carried).toMatchObject({ must: true, folded: false });
-    expect(titles(carried.rows)).toEqual(['Measure the walls']);
+    expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([['Measure the walls', 'Kitchen renovation', 'Missed Thu Nov 12 · 1h']]);
+    expect(v.newTime.minutes).toBe(60);
+    expect(project(v, 'Kitchen renovation').groups.flatMap((g) => titles(g.rows))).not.toContain('Measure the walls');
     expect(titles(v.needYou.newTime)).toEqual(['Measure the walls']);
 
     const kept = await viewOf(async (w) => {
       await sample(w);
       await pick(w, WEEK, 'k3', 60);
     });
+    // Answered, it stays in the group, and counts toward its project's time in the week.
+    expect(titles(kept.newTime.rows)).toEqual(['Measure the walls']);
+    expect(project(kept, 'Kitchen renovation').planned).toBe(60);
     expect(kept.needYou.newTime).toEqual([]);
+  });
+
+  it('Needs a new time takes One offs too, Partly says the time left, and one passed over at the last planning says so', async () => {
+    const v = await viewOf(async (w) => {
+      await sample(w);
+      await w.create('task', { kind: 'one_off', title: 'Book the gas check', estimate_min: 30, schedule: { type: 'once' } }, 'o4');
+      await w.create('time_block', { task_id: 'o4', start: '2026-11-13T22:00:00Z', end: '2026-11-13T22:30:00Z', tz: 'America/Chicago' }, 'tbo4');
+      await w.create('block_outcome', { result: 'not', answered_at: '2026-11-13T23:00:00Z' }, outcomeId('tbo4'));
+      await task(w, 'k5', 'kitchen', 'cabinets', 'Sand the doors', 180);
+      await w.create('time_block', { task_id: 'k5', start: '2026-11-10T16:00:00Z', end: '2026-11-10T18:00:00Z', tz: 'America/Chicago' }, 'tbk5');
+      await w.create('block_outcome', { result: 'partly', remaining_min: 60, answered_at: '2026-11-10T18:05:00Z' }, outcomeId('tbk5'));
+      await task(w, 'g4', 'guitar', 'songs', 'Restring it', 30);
+      await w.create('time_block', { task_id: 'g4', start: '2026-11-03T23:00:00Z', end: '2026-11-03T23:30:00Z', tz: 'America/Chicago' }, 'tbg4');
+      await w.create('block_outcome', { result: 'not', answered_at: '2026-11-04T00:00:00Z' }, outcomeId('tbg4'));
+      // Finished after Restring it was answered, without it.
+      await w.create('week_plan', { week_start: '2026-11-09', finished_at: '2026-11-08T20:00:00Z' }, weekPlanId('2026-11-09'));
+    });
+    expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([
+      ['Restring it', 'Learn the guitar', 'Ignored at last planning · 30m'],
+      ['Sand the doors', 'Kitchen renovation', 'Partly Tue Nov 10 · 1h left'],
+      ['Measure the walls', 'Kitchen renovation', 'Missed Thu Nov 12 · 1h'],
+      ['Book the gas check', 'One offs', 'Missed Fri Nov 13 · 30m'],
+    ]);
+    expect(v.oneOffs.rows.map((r) => r.title)).not.toContain('Book the gas check');
+    expect(titles(v.needYou.newTime)).toEqual(['Restring it', 'Sand the doors', 'Measure the walls', 'Book the gas check']);
+  });
+
+  it('a task leaves Needs a new time once its missed block is 4 weeks old, and is an ordinary task in its project', async () => {
+    const missedOn = (start: string) => async (w: Writer) => {
+      await sample(w);
+      await w.create('time_block', { task_id: 'k2', start, end: start.replace('T16', 'T17'), tz: 'America/Chicago' }, 'tbk2');
+      await w.create('block_outcome', { result: 'not', answered_at: start.replace('T16', 'T18') }, outcomeId('tbk2'));
+    };
+    // Oct 20 is 27 days before Monday Nov 16; Oct 19 is 28.
+    const young = await viewOf(missedOn('2026-10-20T16:00:00Z'));
+    expect(titles(young.newTime.rows)).toEqual(['Get three quotes', 'Measure the walls']);
+    const old = await viewOf(missedOn('2026-10-19T16:00:00Z'));
+    expect(titles(old.newTime.rows)).toEqual(['Measure the walls']);
+    expect(titles(group(old, 'Kitchen renovation', /^Pick the cabinets/).rows)).toContain('Get three quotes');
+    expect(titles(old.needYou.newTime)).toEqual(['Measure the walls']);
+  });
+
+  it('a project with no aim, nothing suggested and nothing that needs you is quiet, for Other projects, in this stretch or not', async () => {
+    const v = await viewOf(sample);
+    // Behind pace and new since you planned aren't things to answer, so those are too; one with a task in the week isn't.
+    expect(v.projects.filter((p) => p.quiet).map((p) => p.plan.project.title).sort()).toEqual(['Kitchen renovation', 'Learn the guitar', 'Plan the garden', 'Write a cookbook']);
+  });
+
+  it("lists this stretch's own projects and what needs you first, then the rest, each part soonest first", async () => {
+    const v = await viewOf(async (w) => {
+      await sample(w);
+      // In this stretch, but its first date is after the guitar's and the garden's.
+      await w.create('project', { title: 'Repaint the hall', state: 'active', start: '2026-10-01', end: '2027-06-30' }, 'hall');
+      await w.create('milestone', { project_id: 'hall', title: 'Choose the paint', stretch: '2026-10-01' }, 'paint');
+      await task(w, 'h1', 'hall', 'paint', 'Buy testers', 30);
+    });
+    expect(v.projects.map((p) => p.plan.project.title)).toEqual([
+      'Sort the photo albums',
+      'Write the quarterly report',
+      'Kitchen renovation',
+      'Build the garden shed',
+      'Repaint the hall',
+      'Learn the guitar',
+      'Plan the garden',
+      'Write a cookbook',
+    ]);
+  });
+
+  it('two overdue milestones are listed once, for the line over the list', async () => {
+    const v = await viewOf(sample);
+    expect(v.overdue.map((o) => [o.milestone.title, o.plan.project.title, o.due])).toEqual([
+      ['Scan the 1990s albums', 'Sort the photo albums', '2026-09-28'],
+      ['Gather notes', 'Write the quarterly report', '2026-11-09'],
+    ]);
+  });
+
+  it("joins what's left from before the week to Needs a new time, with its old date, as Today's row says", async () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
+    const v = await viewOf(async (w) => {
+      await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
+      await task(w, 'old', 'p', null, 'Read the chapter 2 notes', 30, on('2026-11-12'));
+      await task(w, 'now', 'p', null, 'Outline chapter 3', 30, on('2026-11-17'));
+      // On the calendar this week, so not left.
+      await task(w, 'placed', 'p', null, 'Draft the summary', 30, on('2026-11-10'));
+      await w.create('time_block', { task_id: 'placed', start: '2026-11-18T15:00:00Z', end: '2026-11-18T15:30:00Z' }, 'b');
+      await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', estimate_min: 10, deadline: true, ...on('2026-11-11') }, 'gas');
+    });
+    expect(v.newTime.rows.map((r) => [r.title, r.where, r.missed])).toEqual([
+      ['Read the chapter 2 notes', 'Write the report', 'Was for Thu Nov 12 · 30m'],
+      ['Pay the gas bill', 'One offs', 'Was due Wed Nov 11 · 10m'],
+    ]);
+    expect(v.newTime.rows[0]!.meta).toMatch(/Needs a new time: Was for Thu Nov 12/);
+    expect(titles(v.needYou.newTime)).toEqual(['Read the chapter 2 notes', 'Pay the gas bill']);
+    expect(v.needYou.newTime[1]!.why).toBe('was due Wed Nov 11 · 10m');
   });
 
   it('walk case 6: every fold names its milestone and date, and counts tasks and time', async () => {
@@ -214,14 +310,14 @@ describe('Pick: what this stretch means', () => {
     expect(titles(group(v, 'Build the garden shed', /^Lay the base/).rows)).toEqual(['Draw the plans', 'Order the timber']);
     expect(group(v, 'Build the garden shed', /^Raise the walls/)).toMatchObject({ head: 'Raise the walls, due Mar 20', folded: true, counts: '2 tasks, 1h 30m' });
     expect(project(v, 'Build the garden shed').reason).toMatchObject({ long: 'In this week, outside this stretch', sr: '1 task in this week, outside this stretch' });
-    // Nothing of the cookbook needs you, so it's hidden whole, and the toggle counts it by project.
+    // Nothing of the cookbook needs you, so the toggle hides it whole, and counts it by project.
     expect(project(v, 'Write a cookbook')).toMatchObject({ shown: false, more: 4 });
     expect(v.outside.n).toBe(1 + 2 + 3 + 4);
     expect(v.outside.folded).toBe(1 + 2 + 3);
     expect(v.outside.where).toEqual([
       { id: 'kitchen', title: 'Kitchen renovation', n: 1, hidden: false },
-      { id: 'guitar', title: 'Learn the guitar', n: 3, hidden: false },
       { id: 'shed', title: 'Build the garden shed', n: 2, hidden: false },
+      { id: 'guitar', title: 'Learn the guitar', n: 3, hidden: false },
       { id: 'cookbook', title: 'Write a cookbook', n: 4, hidden: true },
     ]);
     expect(v.outside.earliest).toBe('2027-01-15');
@@ -250,7 +346,7 @@ describe('Pick: what this stretch means', () => {
   it('walk case 10: no estimate shows on the row, folds count it, and the count before Continue takes it by its date', async () => {
     const v = await viewOf(async (w) => {
       await sample(w);
-      await task(w, 'r6', 'report', 'notes', 'Book the venue', null);
+      await w.create('task', { kind: 'one_off', title: 'Book the venue', schedule: { type: 'once', from: '2026-11-19' } }, 'o9');
     });
     expect(group(v, 'Write the quarterly report', /^Draft chapters/).rows.find((r) => r.title === 'Make the charts')).toBeTruthy();
     expect(group(v, 'Learn the guitar', /^Learn three songs/).counts).toMatch(/, 1 with no estimate$/);
@@ -271,15 +367,22 @@ describe('Pick: what this stretch means', () => {
     expect(titles(v.needYou.questions)).toEqual(['Scan the 1990s albums', 'Gather notes']);
     expect(v.needYou.questions.map((q) => q.where)).toEqual(['Sort the photo albums', 'Write the quarterly report']);
     expect(titles(v.needYou.newTime)).toEqual(['Measure the walls']);
-    expect(titles(v.needYou.due)).toEqual(['Scan the last box', 'Interview the finance team', 'Pay the water bill']);
+    // An overdue milestone counts once: its tasks aren't counted again as overdue.
+    expect(titles(v.needYou.due)).toEqual(['Pay the water bill']);
     const words = needWords(v.needYou);
     expect(words).toMatchObject({
-      n: 6,
-      line: '2 questions to answer, 1 task that needs a new time, 3 due or overdue not in the week.',
-      short: '2 to answer, 1 new time, 3 due',
-      link: 'Show the 6 that need you: 2 to answer, 1 needs a new time, 3 due or overdue.',
-      next: 'Continue to scheduling, 6 need you',
+      n: 4,
+      line: '1 needs a new time, 2 overdue, 1 due.',
+      short: '1 needs a new time, 2 overdue, 1 due',
+      link: 'Show the 4 that need you: 1 needs a new time, 2 overdue, 1 due.',
+      next: 'Continue to scheduling, 4 need you',
     });
+
+    const pastEnd = await viewOf(async (w) => {
+      await sample(w);
+      await w.create('project', { title: 'Replace the bed', state: 'active', start: '2026-08-01', end: '2026-11-06' }, 'bed');
+    });
+    expect(needWords(pastEnd.needYou).short).toBe('1 needs a new time, 2 overdue, 1 past its end, 1 due');
 
     const none = needWords({ questions: [], newTime: [], due: [] });
     expect(none).toMatchObject({ n: 0, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', next: 'Continue to scheduling' });
@@ -326,7 +429,7 @@ describe("Pick: Does it fit and the week's shape", () => {
   // A project task with a share and an hour on Tuesday's calendar, and a one off with a 0m share and 30m on Wednesday's.
   async function figures(share: number) {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('project', { title: 'Fix up the bike', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'bike');
       await task(w, 'b1', 'bike', null, 'Replace the chain', 120);
@@ -354,14 +457,14 @@ describe("Pick: Does it fit and the week's shape", () => {
 
   it('counts no practice sessions on days away', async () => {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     // Wednesday to Friday, away Thursday and Friday: only Wednesday's half hour is still to place.
     await transact(db, clock, async (w) => {
       await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
       await w.create('away_period', { start: '2026-11-19', end: '2026-11-20' });
     });
-    expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
-    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+    expect(weekFit(await loadFit(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
+    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
   });
 });
 
@@ -374,7 +477,7 @@ describe("Pick's lists with the tag filter", () => {
     await w.set('task', 's2', { tags: ['calls'] });
     await w.set('task', 'o3', { tags: ['calls', 'weekend'] });
   }
-  const rowsOf = (v: PickView) => [...v.projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...v.backlogs.flatMap((b) => b.rows), ...v.oneOffs.rows];
+  const rowsOf = (v: PickView) => [...v.newTime.rows, ...v.projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...v.backlogs.flatMap((b) => b.rows), ...v.oneOffs.rows];
   const calls: TagFilter = { tags: ['calls'], match: 'any' };
 
   it("keeps only the tasks with the chosen tags in its lists, and leaves out projects with none of them", async () => {
@@ -395,7 +498,8 @@ describe("Pick's lists with the tag filter", () => {
   it("leaves the week's time as it was: what's planned for each project and for One offs", async () => {
     const all = await viewOf(tagged);
     const v = await viewOf(tagged, NOW, WEEK, calls);
-    expect(v.projects.map((p) => p.planned)).toEqual(all.projects.map((p) => p.planned));
+    const planned = (x: PickView) => Object.fromEntries(x.projects.map((p) => [p.plan.project.title, p.planned]));
+    expect(planned(v)).toEqual(planned(all));
     expect(v.oneOffs.planned).toBe(all.oneOffs.planned);
     expect(all.oneOffs.planned).toBeGreaterThan(0);
   });
@@ -426,14 +530,14 @@ describe('Pick: rows hold still while you stay on the step', () => {
     await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-17' }, next_due: '2026-11-17' }, 'o1');
     await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once' } }, 'o2');
     await w.create('objective', { title: 'Stay fit', state: 'active', order: 1 }, 'fit');
-    await w.create('project', { objective_id: 'fit', title: 'Stay fit, Backlog', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
+    await w.create('project', { objective_id: 'fit', title: 'Stay fit, No project', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
     await task(w, 'f1', 'backlog:fit', null, 'Get a bike fit', 60);
   }
 
   /** Pick as the step was entered, and again after a change, from one database. */
   async function enterThen(change: (w: Writer, clock: ReturnType<typeof fixedClock>) => Promise<unknown>) {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, moving);
     const view = async () => {
       const data = await loadPlanning(db, clock, WEEK);
@@ -446,12 +550,14 @@ describe('Pick: rows hold still while you stay on the step', () => {
 
   /** Every list's order: each project's groups and their rows, One offs' parts, and each backlog's rows. */
   const order = (v: PickView) => [
+    `new time: ${v.newTime.rows.map((r) => r.c.task.id).join(' ')}`,
     ...v.projects.map((p) => `${p.plan.project.id}: ${p.groups.map((g) => `${g.key} ${g.rows.map((r) => r.c.task.id).join(' ')}`).join(', ')}`),
     `one offs: ${v.oneOffs.groups.map((g) => `${g.key} ${g.rows.map((r) => r.c.task.id).join(' ')}`).join(', ')}`,
     ...v.backlogs.map((b) => `${b.goalId}: ${b.rows.map((r) => r.c.task.id).join(' ')}`),
   ];
   const entered = [
-    'hall: carried h3, paint h1, walls h2',
+    'new time: h3',
+    'hall: paint h1, walls h2',
     'bike: ride k1',
     'one offs: week o1, later o2',
     'fit: f1',
@@ -463,20 +569,20 @@ describe('Pick: rows hold still while you stay on the step', () => {
     // Live, the hall now ranks by Dec 20, after the bike.
     expect(now.projects.map((p) => p.plan.project.id)).toEqual(['bike', 'hall']);
     expect(order(holdOrder(now, was))).toEqual(entered);
-    expect(holdOrder(now, was).projects[0]!.groups[1]!.rows[0]).toMatchObject({ title: 'Choose a colour', done: true });
+    expect(holdOrder(now, was).projects[0]!.groups[0]!.rows[0]).toMatchObject({ title: 'Choose a colour', done: true });
   });
 
-  it('keeps a task that needed a new time in its place, under its own heading, once done', async () => {
+  it('keeps a task that needed a new time in its group, once done, rather than back in its project', async () => {
     const { was, now } = await enterThen((w, clock) => closeTask(w, 'h3', 'done', clock));
-    expect(order(now)[0]).toBe('hall: paint h1, walls h2 h3');
+    expect(order(now).slice(0, 2)).toEqual(['new time: ', 'hall: paint h1, walls h2 h3']);
     const held = holdOrder(now, was);
     expect(order(held)).toEqual(entered);
-    expect(held.projects[0]!.groups[0]).toMatchObject({ key: 'carried', head: 'Needs a new time' });
+    expect(held.newTime.rows[0]).toMatchObject({ title: 'Tape the edges', done: true, where: 'Paint the hall' });
   });
 
   it("keeps a repeating one off in this week's part once ticked, though its next date is next week", async () => {
     const { was, now } = await enterThen((w, clock) => tickOneOff(w, 'o1', clock));
-    expect(order(now)[2]).toBe('one offs: later o1 o2');
+    expect(order(now)[3]).toBe('one offs: later o1 o2');
     expect(order(holdOrder(now, was))).toEqual(entered);
   });
 
@@ -486,11 +592,30 @@ describe('Pick: rows hold still while you stay on the step', () => {
     expect(now.backlogs[0]!.rows[0]).toMatchObject({ title: 'Get a bike fit', done: true });
   });
 
+  it('keeps a quiet project quiet once time is added to it, so it stays under Other projects; one added since never is', async () => {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openTestDb();
+    await transact(db, clock, sample);
+    const view = async () => {
+      const data = await loadPlanning(db, clock, WEEK);
+      return pickModel(data, weekModel(data, clock), clock);
+    };
+    const was = await view();
+    await transact(db, clock, async (w) => {
+      await pick(w, WEEK, 'k2', 90);
+      await w.create('project', { title: 'Fix the gate', state: 'active', start: '2026-11-01', end: '2027-02-28' }, 'gate');
+    });
+    const now = await view();
+    const kitchen = (v: PickView) => project(v, 'Kitchen renovation').quiet;
+    expect([kitchen(was), kitchen(now), kitchen(holdOrder(now, was))]).toEqual([true, false, true]);
+    expect(project(holdOrder(now, was), 'Fix the gate').quiet).toBe(false);
+  });
+
   it('puts a task added since where it goes, after what comes before it', async () => {
     const { was, now } = await enterThen(async (w, clock) => {
       await closeTask(w, 'h1', 'done', clock);
       await task(w, 'h4', 'hall', 'paint', 'Buy brushes', 15);
     });
-    expect(order(holdOrder(now, was))).toEqual(['hall: carried h3, paint h1 h4, walls h2', 'bike: ride k1', 'one offs: week o1, later o2', 'fit: f1']);
+    expect(order(holdOrder(now, was))).toEqual(['new time: h3', 'hall: paint h1 h4, walls h2', 'bike: ride k1', 'one offs: week o1, later o2', 'fit: f1']);
   });
 });

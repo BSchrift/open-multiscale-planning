@@ -26,6 +26,7 @@ import { SheetOnPhone } from './SheetOnPhone';
 import { HomeNotes } from '../../screens/notes/NoteList';
 import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 export { practiceRule };
@@ -119,8 +120,8 @@ export function GoalSelect(props: {
   return (
     <div className="row nowrap fieldandbtn">
       {select}
-      <Button size="compact" type="button" onClick={props.onNew}>
-        + New goal
+      <Button size="compact" icon="plus" type="button" onClick={props.onNew}>
+        New goal
       </Button>
     </div>
   );
@@ -342,6 +343,7 @@ export function PracticeFields(props: {
       <label className="popfield">
         Name
         <input
+          maxLength={MAX_TITLE}
           {...tie.field()}
           className="field"
           value={form.title}
@@ -420,8 +422,8 @@ export function PracticeAdd(props: {
     if (!made?.id) return;
     props.onAdded?.(made.id);
     if ('added' in made) {
-      // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
-      const waits = `Practice added. It waits in ${layout === 'phone' ? 'To schedule' : 'To schedule on Week'} until you give it a time.`;
+      // On phone, Unscheduled is Today's: the strip's count opens it. Desktop's is on Week.
+      const waits = `Practice added. It waits in ${layout === 'phone' ? 'Unscheduled' : 'Unscheduled on Week'} until you give it a time.`;
       toast.show(made.said ? `Practice added. ${made.said}` : waits, {
         step: { name: 'Add', words: 'Practice added.', subject: { type: 'practice', id: made.id }, ...made.added },
       });
@@ -436,6 +438,7 @@ export function PracticeAdd(props: {
         <label className="popfield">
           Name
           <input
+            maxLength={MAX_TITLE}
             {...tie.field()}
             className="field"
             autoFocus

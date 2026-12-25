@@ -1,24 +1,45 @@
-// The one way to set a time estimate or an aim: 5-minute steps to 2h, coarser to 16h. All the way left is none. The
-// value beside it is a button that opens a field for an exact time, such as 5h 20m, up to 99h 55m, or in the iPhone app
-// the system's hours and minutes wheel in a popover.
+// The one way to set a time estimate or an aim, in 5-minute steps from none, all the way left, to 16h. Short times take
+// most of the track, so past 2h a quick drag goes stop to stop and a slow one goes in fives (estimateDrag.ts). The arrow
+// keys go in fives and Page Up and Page Down by half an hour. The value beside it is a button that opens a field for an
+// exact time, such as 5h 20m, up to 99h 55m, or in the iPhone app the system's hours and minutes wheel in a popover.
 //
 // The thumb follows a drag step by step, but the value is passed on only once it's let go, and on each arrow key. Many
 // callers save it, and every save re-reads each screen's data, so saving each step made a drag lag behind the mouse.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatMinutes, MAX_TYPED_MIN, parseMinutes } from '../../core/dates';
 import type { Minutes } from '../../core/types';
 import { useAppIfAny } from '../app/store';
+import { inFives, nextStop, nudged, placeOf, press, pull } from './estimateDrag';
+import type { Drag } from './estimateDrag';
 import { EST_STEPS } from './estimateSteps';
 
 export { EST_STEPS, SLIDER_STEP } from './estimateSteps';
 
-/** The nearest step to a value that may have come from elsewhere, such as a block's length. */
-export function estIndex(minutes: Minutes): number {
-  return EST_STEPS.reduce((best, step, i) => (Math.abs(step - minutes) < Math.abs(EST_STEPS[best]! - minutes) ? i : best), 0);
-}
+const LAST = EST_STEPS.length - 1;
+/** The input's step, in stops: finer than a pixel, so the thumb can rest between two stops, and exact in binary. */
+const STEP = 1 / 64;
+/**
+ * How far a screen reader moves the thumb each time: by the input's step in WebKit, as VoiceOver on iPhone does, or by 1,
+ * or a twentieth of the track, in Chromium, where a slider has more steps than it counts. Each goes to the next stop,
+ * wherever the thumb is, so a long time isn't a hundred swipes away; the value beside it sets an exact one.
+ */
+const SPOKEN = [STEP, 1, LAST / 20];
+/** The thumb's width, as shell.css draws it. */
+const THUMB_PX = 24;
+/** How long after a press a phone's browser can still press the slider for it. */
+const TAP_MS = 700;
 
-const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+const KEYS: Record<string, number> = {
+  ArrowLeft: -5,
+  ArrowDown: -5,
+  ArrowRight: 5,
+  ArrowUp: 5,
+  PageDown: -30,
+  PageUp: 30,
+  Home: -Infinity,
+  End: Infinity,
+};
 
 export function EstimateSlider(props: {
   /** Minutes, with 0 or null for none. */
@@ -50,12 +71,12 @@ export function EstimateSlider(props: {
     setSent({ value, ahead });
   }
   const rest = ahead.at(-1) ?? value;
-  // The step under the thumb while it moves. It holds until where the thumb rests changes, as it does once the step is
+  // The time shown while the thumb moves. It holds until where the thumb rests changes, as it does once the time is
   // passed on, or when a value from elsewhere comes.
-  const [moving, setMoving] = useState<{ step: number; from: Minutes } | null>(null);
+  const [moving, setMoving] = useState<{ minutes: Minutes; from: Minutes } | null>(null);
   // Once the value moves on, the drag is over, so a later return to the old value, as an Undo does, shows that value.
   if (moving && moving.from !== rest) setMoving(null);
-  const held = moving && moving.from === rest ? moving.step : null;
+  const held = moving && moving.from === rest ? moving.minutes : null;
   // The field's text while it's open. Nothing is saved while typing, but the thumb follows what the text reads as.
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
@@ -68,18 +89,24 @@ export function EstimateSlider(props: {
     return minutes === null ? null : Math.min(minutes, max);
   };
   const typed = draft === null ? null : parse(draft);
-  const step = typed !== null ? estIndex(typed) : (held ?? estIndex(rest));
-  // A value between steps, such as a block's length or a typed time, reads as it is until the thumb moves.
-  const resting = held === null ? rest : (EST_STEPS[held] ?? 0);
+  // A value between steps, such as a block's length, reads as it is until the thumb moves.
+  const resting = held ?? rest;
   const read = (minutes: Minutes) => (minutes ? formatMinutes(minutes) : (props.noneLabel ?? 'No estimate'));
   const text = read(typed ?? resting);
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const onChange = useRef(props.onChange);
   onChange.current = props.onChange;
-  // The step last passed on, or the resting value's own, so letting go and then losing focus passes it on once.
-  const passed = useRef({ value: rest, step: estIndex(rest) });
-  if (passed.current.value !== rest) passed.current = { value: rest, step: estIndex(rest) };
+  // Read by the input's own events, which can come before a draw: the time shown, the drag under way, the place the thumb
+  // was last drawn at, and the last one read since.
+  const on = useRef({ rest, now: resting, drag: null as Drag | null, drawn: 0, read: null as number | null, pressed: -Infinity, followed: false });
+  if (on.current.rest !== rest) on.current.drag = null;
+  on.current.rest = rest;
+  on.current.now = resting;
+  useLayoutEffect(() => {
+    on.current.drawn = Number(input.current!.value);
+    on.current.read = null;
+  });
   // Whether the field is open, read by the ways it closes, so closing it twice, as Enter and then the blur of focus
   // going back to the slider would, sets the time once.
   const editing = useRef<{ select: boolean } | null>(null);
@@ -87,23 +114,91 @@ export function EstimateSlider(props: {
     setSent((s) => ({ ...s, ahead: [...s.ahead, minutes] }));
     onChange.current(minutes);
   };
-  // React's onChange comes at every step, as the input event does. The native change event comes when a drag is let
-  // go and on each key; losing focus covers a drag whose change event never came.
+  /** Shows the time the thumb has moved to, and tells what follows it. */
+  const show = (minutes: Minutes) => {
+    if (minutes === on.current.now) return;
+    on.current.now = minutes;
+    setMoving({ minutes, from: on.current.rest });
+    props.onMove?.(minutes);
+  };
+  const stopPxOf = (el: HTMLElement) => Math.max(el.clientWidth - THUMB_PX, 0) / LAST;
+  /** Moves the drag under way on to a place, at the time the finger was there rather than when a busy page hears of it. */
+  const go = (place: number, at = performance.now()) => {
+    const drag = on.current.drag!;
+    on.current.drag = pull(drag, place, Math.max(at, drag.seen.at(-1)!.at), stopPxOf(input.current!));
+    show(on.current.drag.shown);
+  };
+  /** Reads where the browser has put the thumb: where it's pressed, or a screen reader's step from where it was. */
+  const take = (el: HTMLInputElement) => {
+    const to = Number(el.value);
+    const { now, drag, drawn, pressed, followed } = on.current;
+    if (to === drawn || to === on.current.read) return;
+    on.current.read = to;
+    if (drag?.seen.length) return followed ? undefined : go(to);
+    const by = to - drawn;
+    const at = drag ? pressed : performance.now();
+    // A phone's browser can press the slider for a tap a moment after the finger has gone.
+    const finger = !!drag || at - pressed < TAP_MS;
+    if (!finger && SPOKEN.some((far) => Math.abs(Math.abs(by) - far) < STEP / 2)) return show(nextStop(now, by));
+    const stopPx = stopPxOf(el);
+    const next = press(to, now, at, finger && stopPx ? THUMB_PX / 2 / stopPx : 0);
+    if (drag) on.current.drag = next;
+    show(next.shown);
+  };
+  /**
+   * Follows the finger once the browser has put the thumb where it pressed, by its own place rather than the thumb's,
+   * which stops at the track's ends. A press the browser takes for something else, such as a scroll, moves nothing.
+   */
+  const follow = (event: PointerEvent) => {
+    if (!on.current.drag?.seen.length) return;
+    on.current.followed = true;
+    const el = input.current!;
+    go((event.clientX - el.getBoundingClientRect().left - THUMB_PX / 2) / stopPxOf(el), event.timeStamp);
+  };
+  const latest = useRef({ take, follow });
+  latest.current = { take, follow };
+  // React's onChange comes at every move, as the input event does. The native change event comes when a drag is let go or
+  // a screen reader moves the thumb; the finger going, or losing focus, covers a drag whose change event never came.
   useEffect(() => {
     const el = input.current!;
     const pass = () => {
       // While the field is open, the thumb shows what's typed; that's set, or not, as the field closes.
       if (editing.current) return;
-      const at = Number(el.value);
+      latest.current.take(el);
+      const { rest, drag } = on.current;
+      const now = drag?.seen.length ? drag.shown : on.current.now;
+      on.current.drag = null;
+      if (now === rest) return;
       // Back on the resting value's own step, it reads as that value again.
-      if (at === estIndex(passed.current.value)) setMoving(null);
-      if (at === passed.current.step) return;
-      passed.current = { ...passed.current, step: at };
-      send(EST_STEPS[at] ?? 0);
+      if (now === inFives(rest)) return setMoving(null);
+      on.current.rest = now;
+      send(now);
     };
+    let finger: number | undefined;
+    const move = (event: PointerEvent) => event.pointerId === finger && latest.current.follow(event);
+    const letGo = (event?: PointerEvent) => {
+      if (event && event.pointerId !== finger) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', letGo);
+      window.removeEventListener('pointercancel', letGo);
+      // A press not read yet is read by what the browser sends after it.
+      if (on.current.drag?.seen.length) pass();
+      on.current.drag = null;
+    };
+    const down = (event: PointerEvent) => {
+      letGo();
+      finger = event.pointerId;
+      Object.assign(on.current, { pressed: event.timeStamp, followed: false, drag: { minutes: 0, shown: 0, raw: 0, slow: false, seen: [] } satisfies Drag });
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', letGo);
+      window.addEventListener('pointercancel', letGo);
+    };
+    el.addEventListener('pointerdown', down);
     el.addEventListener('change', pass);
     el.addEventListener('blur', pass);
     return () => {
+      letGo();
+      el.removeEventListener('pointerdown', down);
       el.removeEventListener('change', pass);
       el.removeEventListener('blur', pass);
     };
@@ -167,14 +262,11 @@ export function EstimateSlider(props: {
         id={id}
         type="range"
         min={0}
-        max={EST_STEPS.length - 1}
-        step={1}
-        value={step}
+        max={LAST}
+        step={STEP}
+        value={placeOf(typed ?? resting)}
         aria-valuetext={text}
-        onChange={(event) => {
-          setMoving({ step: Number(event.target.value), from: rest });
-          props.onMove?.(EST_STEPS[Number(event.target.value)] ?? 0);
-        }}
+        onChange={(event) => take(event.target)}
         onKeyDown={(event) => {
           if (event.metaKey || event.ctrlKey || event.altKey) return;
           // On desktop, a digit typed on the slider starts the field with it.
@@ -182,21 +274,24 @@ export function EstimateSlider(props: {
             event.preventDefault();
             return open(event.key, false);
           }
-          // From a time between steps, the arrows go to the steps either side, so from 5h 20m left is 5h and right 6h.
-          const by = ARROWS[event.key];
-          if (!by || held !== null || EST_STEPS.includes(rest)) return;
+          // From a time between steps, the arrows go to the steps either side, so from 22m left is 20m and right 25m.
+          const by = KEYS[event.key];
+          if (by === undefined) return;
           event.preventDefault();
-          const to = by < 0 ? EST_STEPS.findLast((m) => m < rest) : EST_STEPS.find((m) => m > rest);
-          if (to === undefined) return;
+          const to = nudged(resting, by);
+          if (to === resting) return;
           props.onMove?.(to);
           send(to);
         }}
       />
-      {/* One column of fixed width: the field opens over the button, which keeps its place, so nothing moves. */}
+      {/* One column of fixed width: the field opens over the button, which keeps its place, so nothing moves. The
+          button holds the room "No estimate" takes (data-none, shell.css), so the slider's track keeps its length and
+          place whatever the value reads. */}
       <span className="small estval">
         <button
           type="button"
           className={isOpen ? 'estbtn under' : 'estbtn'}
+          data-none={read(0)}
           aria-label={`${read(resting)}, edit ${name}`}
           onClick={(event) => (wheel ? void turn(event.currentTarget) : open(resting ? formatMinutes(resting) : '', true))}
         >

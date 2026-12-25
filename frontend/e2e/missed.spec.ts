@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -61,7 +61,7 @@ async function openOnPhone(page: Page) {
   await page.clock.install({ time: new Date(at(TUE, '14:00')) });
   await openSeeded(page, records);
   await page.getByRole('button', { name: '5 missed blocks to check in on' }).click();
-  await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click();
   return errors;
 }
 
@@ -92,13 +92,16 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
   await dialog.getByRole('group').first().focus();
 
-  // The key behind the ⓘ, by key and by click.
+  // The key behind the ⓘ, by its own key; info-tips.spec.ts clicks it.
   await page.keyboard.press('i');
-  await expect(dialog.getByRole('group', { name: 'Key' })).toContainText('Partly, some is left');
-  await expect(dialog.getByRole('group', { name: 'Key' })).toContainText('For a practice: Did it, Some and Skipped.');
+  const key = dialog.getByRole('dialog', { name: 'What the icons mean' });
+  await expect(key).toContainText('Partly, some is left');
+  await expect(key).toContainText('For a practice: Did it, Some and Skipped.');
   await page.keyboard.press('Escape');
-  await expect(dialog.getByRole('group', { name: 'Key' })).toHaveCount(0);
+  await expect(key).toHaveCount(0);
   await expect(dialog).toBeVisible();
+  // Closed, focus is back on the row the key was pressed on.
+  await expect.poll(() => focusedRow(page)).toBe('Draft chapter five');
 
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
   await dialog.getByRole('group').first().focus();
@@ -164,7 +167,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   }
 
   await dialog.getByRole('button', { name: 'Not done: Email the editor' }).click();
-  await expect(page.getByText("Email the editor: not done. It's in Needs a new time.")).toBeVisible();
+  await expect(page.getByText("Email the editor: not done. It's in Unscheduled.")).toBeVisible();
   const four = sheet(page, 4);
   await expect(four.getByRole('group')).toHaveCount(4);
 
@@ -192,7 +195,7 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await touchDrag(page, two.locator('.missgrab'), { x: top.x + top.width / 2, y: top.y + 200 }, 0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /2 missed blocks to check in on$/ }).click();
-  await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click();
   await expect(two).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -212,6 +215,7 @@ test('screenshots of each state, for comparing with the design', async ({ page }
     const dialog = sheet(page, 5);
     await dialog.getByRole('button', { name: 'What the icons mean' }).click();
     await shot('phone-1-rows-key');
+    await page.keyboard.press('Escape');
     await dialog.getByRole('button', { name: 'Select', exact: true }).click();
     await dialog.getByRole('checkbox', { name: 'Email the editor' }).check();
     await dialog.getByRole('checkbox', { name: 'Book the dentist' }).check();
@@ -233,6 +237,8 @@ test('screenshots of each state, for comparing with the design', async ({ page }
   // The list scrolls inside a dialog held to 70% of the window.
   expect((await box(dialog)).height).toBeLessThanOrEqual(640 * 0.7 + 1);
   expect(await dialog.locator('.misslist').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  // The Mac app's window is never narrower than 900.
+  if (onMac) return;
   await page.setViewportSize({ width: 700, height: 800 });
   await dialog.getByRole('button', { name: 'Partly', exact: true }).click();
   await expect(Math.round((await box(dialog)).width)).toBe(440);

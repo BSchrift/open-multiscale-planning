@@ -1,19 +1,21 @@
-// Pick tasks on phone: the same list as desktop under two tabs: Tasks, and This week, which holds the week's shape and
-// its tasks. The week's dates sit on the heading's row and each project's adder goes to the bottom bar's +, which adds
+// Pick tasks on phone: the same list as desktop under two tabs: Tasks, and Planned, which holds the week's shape and
+// its tasks. The week's dates are planning's header's, and each project's adder goes to the bottom bar's +, which adds
 // to the project under the sticky name, so four tasks fit on the first screen. A one-line strip over the bottom bar
-// counts what still needs you, at any scroll. Does it fit, in the top bar, shows This week. ⋯ holds Change aims and
-// Select; Select's bar takes the bottom bar's place, and the strip's.
+// counts what still needs you, at any scroll. ⋯ holds Change aims and Select; Select's bar takes the bottom bar's place,
+// and the strip's.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatMinutes, formatWeekRange } from '../../../../core/dates';
+import { formatMinutes } from '../../../../core/dates';
 import { Sheet } from '../../../components/Sheet';
-import { useFit, useNextName } from '../WeekFit';
+import { useNextName } from '../WeekFit';
 import { AimsPopover } from './Aims';
 import { EmptyCard } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { needOf, NeedYou } from './NeedYou';
 import { Lede, StretchLine, useOutside } from './Outside';
-import { PickList, selectable } from './PickDesktop';
+import { NewTimeGroup } from './NewTime';
+import { OverdueLine } from './OverdueDates';
+import { PickList, selectable, showing } from './PickDesktop';
 import type { PickProps } from './PickStep';
 import { SelectBar, useSelection } from './Select';
 import { SuggestPreview } from './Suggest';
@@ -23,13 +25,13 @@ import { Button } from '../../../components/ds/Button';
 export function PickPhone(props: PickProps) {
   const { view } = props;
   const [tab, setTab] = useState<'projects' | 'week'>('projects');
-  const [sheet, setSheet] = useState<'menu' | 'aims' | 'suggest' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'aims' | 'suggest' | null>(props.back ? 'suggest' : null);
   const sel = useSelection();
   const adder = useAdding();
   const out = useOutside(view, props.week);
   const descId = useId();
   const namesId = useId();
-  const need = needOf(view);
+  const need = needOf(view, props.next);
   useNextName({ label: need.words.next, ...(need.words.n ? { describedBy: namesId } : {}) });
   // The project in view: the first one still showing at the top of the list as it scrolls. At the accessibility text
   // sizes the flow pane scrolls instead, with the list's top going out of view above the screen's.
@@ -48,7 +50,7 @@ export function PickPhone(props: PickProps) {
       for (const el of [list, pane]) el?.removeEventListener('scroll', onScroll);
     };
   }, []);
-  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, () => {
+  usePickAddMenu(props, adder, inView ?? showing(props, out)[0]?.plan.project.id, () => {
     sel.exit();
     setTab('projects');
   });
@@ -56,15 +58,14 @@ export function PickPhone(props: PickProps) {
   const moreRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;
   const n = view.planned.length;
-  useFit(null, () => {
-    setTab('week');
-    root.current?.scrollTo?.({ top: 0 });
-  });
   const rows = selectable(props, out);
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();
   }, [sel.on]);
-  const closeSheet = () => setSheet(null);
+  const closeSheet = () => {
+    setSheet(null);
+    props.back?.done();
+  };
   const list = { ...props, phone: true, select: sel, adder, out };
   const projectAdder = <ProjectAdder {...props} adder={adder} onAdded={(id) => adder.setAdding({ kind: 'task', project: id })} />;
 
@@ -73,8 +74,7 @@ export function PickPhone(props: PickProps) {
       <div ref={root} className="scroll pkscroll">
         <div className="pkhead">
           <div className="pkt">
-            <span className="small strong">{formatWeekRange(props.week)}</span>
-            <h2 aria-describedby={props.tags.statusId}>Pick tasks</h2>
+            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
           {view.hintMin > 0 && (
             <Button type="button" aria-haspopup="dialog" onClick={() => setSheet('suggest')}>
@@ -90,8 +90,8 @@ export function PickPhone(props: PickProps) {
           <button type="button" aria-pressed={tab === 'projects'} onClick={() => setTab('projects')}>
             Tasks
           </button>
-          <button type="button" aria-pressed={tab === 'week'} aria-label={`This week, ${n} ${n === 1 ? 'task' : 'tasks'}`} onClick={() => setTab('week')}>
-            This week · {n}
+          <button type="button" aria-pressed={tab === 'week'} aria-label={`Planned, ${n} ${n === 1 ? 'task' : 'tasks'}`} onClick={() => setTab('week')}>
+            Planned · {n}
           </button>
         </div>
         {tab === 'week' ? (
@@ -102,6 +102,8 @@ export function PickPhone(props: PickProps) {
         ) : (
           <>
             {props.tags.nothing && <p className="small quiet">{props.tags.nothing}</p>}
+            <OverdueLine {...list} />
+            <NewTimeGroup {...list} />
             <Lede view={view} out={out} phone descId={descId} />
             <StretchLine view={view} />
             {empty && <EmptyCard>{projectAdder}</EmptyCard>}

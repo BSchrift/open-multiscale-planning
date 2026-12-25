@@ -9,18 +9,15 @@
 import { useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { DAY_MS, instantMs, localDate } from '../../../core/dates';
+import { instantMs, localDate } from '../../../core/dates';
 import { nextBlock } from '../../../core/blocks';
-import { checkInDue, missedBlocks, practicesToLog } from '../../../core/reminders';
+import { checkInDue, practicesToLog, recentMissed } from '../../../core/reminders';
 import { PaneShown } from '../../app/nav';
 import { requestPrompt, usePromptRequest, useSnoozes } from '../../app/reminders';
 import { useApp } from '../../app/store';
 import { EndPrompt, StartCheck } from '../../components/blocks/BlockPrompts';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
 import type { TodayData } from './data';
-
-/** Missed work older than this was time away, which Welcome back handles. */
-const MISSED_WINDOW_MS = 7 * DAY_MS;
 
 type Open = { kind: 'end'; id: string } | { kind: 'sheet' } | null;
 
@@ -34,7 +31,8 @@ export const usePutAway = (): PutAway => useState<ReadonlySet<string>>(() => new
 export function usePrompts(
   data: TodayData,
   putAway: PutAway,
-  opts: { onItself?: boolean } = {},
+  /** quiet: opened from Plan for Unscheduled, missed blocks wait in its card rather than asking by themselves. */
+  opts: { onItself?: boolean; quiet?: boolean } = {},
 ): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null } {
   const { clock } = useApp();
   const snoozed = useSnoozes();
@@ -44,15 +42,9 @@ export function usePrompts(
 
   const now = clock.now();
   const day = localDate(now, clock.zone());
-  const all = [
-    ...missedBlocks(
-      data.recent.filter((b) => instantMs(b.end) > now - MISSED_WINDOW_MS),
-      data.away,
-      clock,
-    ),
-    ...practicesToLog(data.blocks, data.away, clock),
-  ].sort((a, b) => instantMs(a.start) - instantMs(b.start));
+  const all = [...recentMissed(data.recent, data.away, clock), ...practicesToLog(data.blocks, data.away, clock)].sort((a, b) => instantMs(a.start) - instantMs(b.start));
   const missed = opts.onItself ? all.filter((b) => localDate(b.start, clock.zone()) !== day) : all;
+  const asks = !opts.onItself && !opts.quiet;
   const sheetKey = `missed:${missed.map((b) => b.id).join()}`;
   const starting = checkInDue(data.blocks, data.settings.reminders, data.away, clock, snoozed);
   const find = (id: string) => data.recent.find((b) => b.id === id && !b.result);
@@ -67,7 +59,7 @@ export function usePrompts(
   };
 
   // The sheet opens by itself for two or more, and stays up as they're answered, until none are left.
-  if (!open && !request && !opts.onItself && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
+  if (!open && !request && asks && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 
   let prompt: ReactNode = null;
@@ -80,7 +72,7 @@ export function usePrompts(
     prompt = end(open.id, true);
   } else if (open?.kind === 'sheet' && missed.length > 0) {
     prompt = <MissedSheet blocks={missed} onClose={close(sheetKey)} />;
-  } else if (!opts.onItself && missed.length === 1 && !later.has(missed[0]!.id)) {
+  } else if (asks && missed.length === 1 && !later.has(missed[0]!.id)) {
     prompt = end(missed[0]!.id, false);
   } else if (starting && !later.has(`start:${starting.id}:${snoozed[starting.id] ?? ''}`)) {
     // Keyed by its snooze too, so "Ask again" brings it back while closing it doesn't.

@@ -161,7 +161,11 @@ export async function timeEstimateDrag(page: Page): Promise<number> {
   // From Week, which offers this week's planning, or next week's once this one is planned.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week', exact: true }).click();
   await page.locator(".pane[aria-label='Week']:visible").getByRole('button', { name: /^(Start planning|Plan next week)$/ }).click(NETWORK);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click(NETWORK);
+  // With items in the Inbox planning opens there; with none it opens on Pick tasks. It shows its first step only once it
+  // knows which.
+  const toPick = page.getByRole('button', { name: 'Continue to picking tasks' });
+  await expect(toPick.or(page.locator('.pproj .tk .tp').first())).toBeVisible(NETWORK);
+  if (await toPick.isVisible()) await toPick.click(NETWORK);
   // Pick's first task's time button, which adds the task if it isn't in the week, and then opens its time.
   const time = page.locator('.pproj .tk .tp').first();
   await time.waitFor(NETWORK);
@@ -214,11 +218,13 @@ export interface HistoryTimes {
   notes_list_ms: number;
   notes_search_ms: number;
   tag_list_ms: number;
+  untouched_query_ms: number;
   rename_tag_ms: number;
   rename_tag_write_ms: number;
   search_ready_ms: number;
   search_key_ms: number;
   search_hits: number;
+  search_text_mb: number;
   /** Null where that SQLite has no FTS5. */
   fts_ready_ms: number | null;
   fts_key_ms: number | null;

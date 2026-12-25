@@ -2,7 +2,7 @@
 
 import type { Pace } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
-import { diffDays, formatDate, formatMinutes, localDate, today } from '../../../core/dates';
+import { addDays, diffDays, formatDate, formatMinutes, formatWeekday, formatWeekRange, localDate, today } from '../../../core/dates';
 import { status } from '../../../core/status';
 import {
   currentStretch,
@@ -18,17 +18,26 @@ import {
   plannable,
   plannedIds,
   planStretch,
+  sortedMilestones,
 } from '../../../core/plan';
 import type { CadenceSettings, PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
+import { missedBlocks } from '../../../core/reminders';
+import { spansAhead } from '../../../core/slots';
+import { aimMinutes } from '../../../core/weekNumbers';
 import { onceOverlaps, onceWhen } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
+import type { ProjectStatus } from '../../../core/status';
 import type { DiamondState } from '../../components/MilestoneDiamond';
-import type { PlanData } from './data';
+import { weekModel } from '../week/data';
+import type { PlanData, PlanWeek } from './data';
 import type { PlanFlow } from './flowState';
 
 export const range = (st: Stretch) => `${formatDate(st.start)} to ${formatDate(st.end)}`;
+
+/** 'Thu Dec 24' */
+export const dayDate = (d: LocalDate) => `${formatWeekday(d)} ${formatDate(d)}`;
 
 /**
  * Writes one planning change and keeps its reverse for the Undo line and What changed. Resolves to whether it saved.
@@ -268,3 +277,134 @@ export function oneOffsIn(tasks: readonly Task[], st: Stretch): Task[] {
 
 const oneOffFrom = (t: Task) => (t.schedule?.type === 'once' ? (t.schedule.from ?? '') : '');
 export const oneOffWhen = (t: Task) => (t.schedule?.type === 'once' ? onceWhen(t.schedule) : '');
+
+/** Which week of a stretch a day is in, of how many. */
+export function stretchWeek(st: Stretch, on: LocalDate): { week: number; weeks: number } {
+  return { week: Math.floor(diffDays(st.start, on) / 7) + 1, weeks: Math.ceil((diffDays(st.start, st.end) + 1) / 7) };
+}
+
+/** A stretch's planned milestones, Project ends included: how many, how many done, and how many late. */
+export function stretchCounts(data: PlanData, st: Stretch, ctx: PlanContext) {
+  const items = planGroups(data, st, ctx)
+    .filter((g) => !g.oneOffs)
+    .flatMap((g) => g.items);
+  return { total: items.length, done: items.filter((it) => it.reached).length, late: items.filter((it) => it.late).length };
+}
+
+export interface StretchRow {
+  plan: ProjectPlan;
+  st: ProjectStatus;
+  /** Open tasks. */
+  tasks: number;
+  /** What's late, else the next milestone, else the project's end. */
+  next: { text: string; late: boolean };
+  /** Its milestones and Project end dated inside the stretch. */
+  marks: { key: string; date: LocalDate; state: DiamondState }[];
+  /** What only the timeline shows, in words for the row's name. */
+  span: string;
+}
+
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/**
+ * Every project still going, and any other with milestones in the stretch's plan, a Project end counting as one: those
+ * overdue or past their end first, then those in the plan, then the rest, each in the order they were added.
+ */
+export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext): StretchRow[] {
+  const on = today(ctx.clock);
+  const inside = (d: LocalDate) => d >= stretch.start && d <= stretch.end;
+  const inPlan = (plan: ProjectPlan) => plan.milestones.some((m) => msInPlan(plan, m, stretch)) || doneInPlan(plan, stretch);
+  const going = ({ project }: ProjectPlan) => project.state === 'active' || project.state === 'paused';
+  const rows = data.plans
+    .filter((plan) => inPlan(plan) || going(plan))
+    .map((plan): StretchRow => {
+      const { project } = plan;
+      const st = status(plan, ctx);
+      const live = sortedMilestones(plan, ctx).filter((m) => !m.dropped_at);
+      const upcoming = live.find((m) => !msReached(plan, m));
+      const next = st.late
+        ? { text: `${st.late.title}, ${days(diffDays(effectiveDue(plan, st.late, ctx), on))} late`, late: true }
+        : st.ended
+          ? { text: `End date ${formatDate(project.end)} · ${formatMinutes(st.leftMin)} left`, late: true }
+          : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
+      const marks: StretchRow['marks'] = live
+        .filter((m) => inside(effectiveDue(plan, m, ctx)))
+        .map((m) => ({ key: m.id, date: effectiveDue(plan, m, ctx), state: msReached(plan, m) ? { met: true } : { on: true, late: msLate(m, ctx) } }));
+      if (inside(project.end)) marks.push({ key: 'end', date: project.end, state: { on: true, done: true } });
+      const span = [
+        project.start > stretch.start ? `starts ${formatDate(project.start)}` : '',
+        project.end > stretch.end ? `runs past ${formatDate(stretch.end)}` : `${project.end < on ? 'ended' : 'ends'} ${dayDate(project.end)}`,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
+    });
+  const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
+  const order = (r: StretchRow) => (needsYou(r) ? 0 : inPlan(r.plan) ? 1 : 2);
+  return rows.toSorted((a, b) => order(a) - order(b));
+}
+
+export interface WeekAim {
+  aim: Minutes;
+  done: Minutes;
+  /** Blocks still to come. */
+  ahead: Minutes;
+  /** "2h of 4h this week · 1h more planned" */
+  text: string;
+}
+
+export interface WeekOnPlan {
+  /** "Nov 2 to 8" */
+  range: string;
+  planned: boolean;
+  /** "Draft chapters, Fri Nov 27", with ", and 1 more" for each after it, or null with nothing due. */
+  due: string | null;
+  /** Task blocks this week that ended with no answer. */
+  missed: number;
+  /** By project id, for projects with an aim this week. */
+  aims: Record<string, WeekAim>;
+  /** "1h 30m of 3h 30m this week", by practice id. */
+  practices: Record<string, string>;
+}
+
+/**
+ * This week as Plan shows it. Aims count with core/weekNumbers' aimMinutes: done is blocks answered Done or Partly and
+ * what was ticked with no block, ahead is the blocks still to come, and a missed block counts in neither.
+ */
+export function weekOnPlan(pw: PlanWeek, data: PlanData, ctx: PlanContext): WeekOnPlan {
+  const d = pw.week;
+  const { clock } = ctx;
+  const end = addDays(d.week, 6);
+  const due = data.plans
+    .filter((plan) => plan.project.state === 'active')
+    .flatMap((plan) =>
+      sortedMilestones(plan, ctx)
+        .filter((m) => !m.dropped_at && !msReached(plan, m))
+        .map((m) => ({ title: m.title, date: effectiveDue(plan, m, ctx) })),
+    )
+    .filter((m) => m.date >= d.week && m.date <= end)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+  const placed = weekModel(d, clock).ctx;
+  const result = new Map(d.blocks.map((b) => [b.id, b.result]));
+  const base = { blocks: d.blocks, tasks: d.records.tasks, from: d.range.from_utc, to: d.range.to_utc };
+  const answered = placed.placed.filter((s) => s.id && (result.get(s.id) === 'done' || result.get(s.id) === 'partly'));
+  const done = aimMinutes({ ...base, placed: answered, done: d.done, completions: d.completions });
+  const ahead = aimMinutes({ ...base, placed: spansAhead(placed.placed.filter((s) => s.id && !result.get(s.id)), placed), done: [], completions: [] });
+  const weekPlan = d.weekPlans.find((p) => p.week_start === d.week && !p.deleted_at);
+  const aims: Record<string, WeekAim> = {};
+  for (const { project } of data.plans) {
+    const aim = weekPlan?.aims?.[project.id] ?? project.weekly_aim ?? 0;
+    if (project.state !== 'active' || !aim || weekPlan?.skipped_aims?.includes(project.id)) continue;
+    const got = { aim, done: done[project.id] ?? 0, ahead: ahead[project.id] ?? 0 };
+    aims[project.id] = { ...got, text: `${formatMinutes(got.done)} of ${formatMinutes(aim)} this week${got.ahead ? ` · ${formatMinutes(got.ahead)} more planned` : ''}` };
+  }
+  return {
+    range: formatWeekRange(d.week),
+    planned: d.weekPlans.some((p) => p.week_start === d.week && !!p.finished_at && !p.deleted_at),
+    due: due.length ? `${due[0]!.title}, ${dayDate(due[0]!.date)}${due.length > 1 ? `, and ${due.length - 1} more` : ''}` : null,
+    missed: missedBlocks(d.blocks, d.records.away, clock).length,
+    aims,
+    practices: Object.fromEntries(Object.values(pw.practiceWeek).map((r) => [r.id, `${formatMinutes(r.spent_min)} of ${formatMinutes(r.target_min)} this week`])),
+  };
+}

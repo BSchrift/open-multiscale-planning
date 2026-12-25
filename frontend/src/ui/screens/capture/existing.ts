@@ -1,6 +1,6 @@
 // The tasks you have that a time drafted on a calendar can take instead of a new one, for Capture's search. First this
-// week's To schedule, the same work Week's card lists: the ones that fit the free time from the draft, soonest due
-// first and then in To schedule's own order, then the longer ones, least over first, and last a practice that already
+// week's Unscheduled, the same work Week's card lists: the ones that fit the free time from the draft, soonest due
+// first and then in Unscheduled's own order, then the longer ones, least over first, and last a practice that already
 // has its session that day, which can't go there. A practice with a session waiting on several days lists once, for
 // the draft's own day's if it's waiting. Then, once something is typed, every other open task in a project, One offs
 // or the Inbox, under where it lives. A task with time left gets a new block; one whose time is all placed has its next
@@ -13,7 +13,9 @@
 import { backlogGoal, backlogTitle, isBacklog } from '../../../core/backlog';
 import { formatMinutes, formatTimeOfDay, weekday } from '../../../core/dates';
 import { FIRST_BLOCK_MIN, minutesLeft, NO_ESTIMATE_MIN } from '../../../core/plan';
+import { matcher, words } from '../../../core/search';
 import type { Slot } from '../../../core/slots';
+import { tagsOf } from '../../../core/tags';
 import type { LocalDate, Minutes, Objective, Practice, Project, Task } from '../../../core/types';
 import { KIND_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
@@ -25,9 +27,9 @@ import type { FoundTask } from '.';
 /**
  * A task or practice in Capture's search, under its group's heading, with the name typing finds it by besides its own:
  * its project's, or its backlog's goal's. The Inbox's, One offs' and the practices' names would find most of what's
- * typed, so none is given.
+ * typed, so none is given. A task's description and tags find it too.
  */
-export type Listed = FoundTask & { group: string; place?: string | undefined };
+export type Listed = FoundTask & { group: string; place?: string | undefined; text?: string | null | undefined; tags?: readonly string[] | undefined };
 
 /** A task the time can take, with its block's length: placed there as a new block, or its next block moved there. */
 export type Found = Listed & { length: Minutes } & ({ item: Placeable } | { block: PlacedBlock });
@@ -39,7 +41,7 @@ export interface Findable<T extends Listed = Found> {
   other: T[];
 }
 
-export const TO_SCHEDULE = 'To schedule';
+export const TO_SCHEDULE = 'Unscheduled';
 export const PRACTICES = 'Practices';
 /** A project Capture searches the tasks of: its heading, the name typing finds it by, and whether it's a goal's backlog. */
 interface Home {
@@ -135,12 +137,12 @@ export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minut
       const next = ahead[0];
       if (estimated && left === 0 && next) {
         const length = next.end - next.start;
-        return { key: `move:${next.id}`, title: t.title, kind, meta: line(word, `${formatMinutes(length)}, all placed`), where, tag: `Moves from ${dayTime(next.date, next.start, slot.date)}`, quiet: true, group, place, length, block: next };
+        return { key: `move:${next.id}`, title: t.title, kind, meta: line(word, `${formatMinutes(length)}, all placed`), where, tag: `Moves from ${dayTime(next.date, next.start, slot.date)}`, quiet: true, group, place, text: t.notes, tags: tagsOf(t.tags), length, block: next };
       }
       const length = Math.min(estimated && left ? left : NO_ESTIMATE_MIN, FIRST_BLOCK_MIN);
       const meta = estimated ? formatMinutes(left || NO_ESTIMATE_MIN) : `No estimate, so ${formatMinutes(NO_ESTIMATE_MIN)}`;
       const item: Placeable = { id: t.id, title: t.title, kind: t.kind === 'one_off' ? 'one_off' : 'project', work: { kind: 'project' }, task: t };
-      return { key: t.id, title: t.title, kind, meta: line(word, meta), where, ...fit(length), group, place, length, item };
+      return { key: t.id, title: t.title, kind, meta: line(word, meta), where, ...fit(length), group, place, text: t.notes, tags: tagsOf(t.tags), length, item };
     });
   return { free, todo, other };
 }
@@ -159,7 +161,7 @@ export function openFindable(tasks: readonly Task[], projects: readonly Project[
   }
   const other: Listed[] = homed(tasks, homes).map(({ task: t, group, place, where, word }) => {
     const left = t.estimate_min != null || t.remaining_min != null ? minutesLeft(t) : 0;
-    return { key: t.id, title: t.title, kind: t.kind, meta: left > 0 ? line(word, formatMinutes(left)) : '', where, group, place };
+    return { key: t.id, title: t.title, kind: t.kind, meta: left > 0 ? line(word, formatMinutes(left)) : '', where, group, place, text: t.notes, tags: tagsOf(t.tags) };
   });
   const active = practices.filter((p) => p.state === 'active').sort((a, b) => a.title.localeCompare(b.title));
   return {
@@ -172,32 +174,53 @@ export function openFindable(tasks: readonly Task[], projects: readonly Project[
 /** Earlier days first, and no day ('~') after every day: by code point, where localeCompare puts '~' first. */
 const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+// Each text folded, kept from one opening of Capture to the next, whose tasks are read again and nearly all as they were.
+const MAX_FOLDED = 20_000;
+const folded = new Map<string, string>();
+function fold(text: string | null | undefined): string {
+  if (!text) return '';
+  const held = folded.get(text);
+  if (held !== undefined) return held;
+  if (folded.size >= MAX_FOLDED) folded.clear();
+  const made = words(text);
+  folded.set(text, made);
+  return made;
+}
+// Each task's texts, found once: every key typed searches all of them again.
+const wordsOf = new WeakMap<Listed, string[]>();
+function searched(x: Listed): string[] {
+  const held = wordsOf.get(x) ?? [x.title, x.place, x.text, x.tags?.join(' ')].map(fold);
+  wordsOf.set(x, held);
+  return held;
+}
+
 /**
- * What matches the letters typed, in Capture's groups: To schedule by title, then the other tasks, only once something
- * is typed, by title or by a word of their project's or goal's name starting so, and last the practices from either,
- * by title. A draft's free time heads the first group.
+ * What matches the words typed (core/search.ts), in Capture's groups: Unscheduled, then the other tasks, only once
+ * something is typed, and last the practices from either. Each word must start a word of its title, description or tags,
+ * or of its project's or goal's name. A draft's free time heads the first group. A form that adds to one place lists
+ * that place's group first.
  */
-export function search<T extends Listed>(f: Findable<T>, typed: string): { label: string; tasks: T[] }[] {
-  const q = typed.trim().toLowerCase();
-  const has = (text: string) => text.toLowerCase().includes(q);
-  // From a word's start, so "in" doesn't find every task of "Painting the hall".
-  const starts = (name: string | undefined) => !!name && ` ${name.toLowerCase()}`.includes(` ${q}`);
+export function search<T extends Listed>(f: Findable<T>, typed: string, first?: string): { label: string; tasks: T[] }[] {
+  const m = matcher(typed);
+  const has = (x: T) => m.among(searched(x));
   const groups: { label: string; tasks: T[] }[] = [];
   const todo: T[] = [];
   const practices: T[] = [];
-  for (const x of f.todo) if (has(x.title)) (x.kind === 'practice' ? practices : todo).push(x);
+  for (const x of f.todo) if (has(x)) (x.kind === 'practice' ? practices : todo).push(x);
   if (todo.length) groups.push({ label: TO_SCHEDULE, tasks: todo });
-  for (const x of q ? f.other : []) {
+  for (const x of m.empty ? [] : f.other) {
     if (x.kind === 'practice') {
-      if (has(x.title)) practices.push(x);
-    } else if (has(x.title) || starts(x.place)) {
+      if (has(x)) practices.push(x);
+    } else if (has(x)) {
       const last = groups[groups.length - 1];
       if (last && last.label === x.group) last.tasks.push(x);
       else groups.push({ label: x.group, tasks: [x] });
     }
   }
+  const here = groups.findIndex((g) => g.label === first);
+  if (here > 0) groups.unshift(...groups.splice(here, 1));
   if (practices.length) groups.push({ label: PRACTICES, tasks: practices });
-  const [first] = groups;
-  if (f.free && first) first.label = `${first.label} · ${formatMinutes(f.free)} free here`;
+  const [top] = groups;
+  if (f.free && top) top.label = `${top.label} · ${formatMinutes(f.free)} free here`;
   return groups;
 }

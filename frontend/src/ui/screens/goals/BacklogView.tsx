@@ -1,47 +1,102 @@
-// A goal's backlog: the goal's tasks that aren't part of a project, in the order they arrived, each ticked done from its
-// row and opened by its title. A task can be dragged to a new place: by its handle on desktop, by holding the row on
-// phone, and with the arrow keys on its handle. It opens in place on Goals on desktop, and as its own page on phone.
-// Each task shows its tags; the page, as phone and planning open it, has the tag filter's slot after its title. Select
-// ticks tasks to make a project from, under the same goal.
+// A goal's backlog: the goal's tasks that aren't part of a project, in the order they arrived, on one card: their count
+// and Select, a row each (TaskRow), and Add task. A task can be dragged to a new place by its handle, or by holding the
+// row on phone; a press on the handle, or a right-click on the row, offers Move up and Move down, and the arrow keys on
+// the handle do the same. It opens in place on Goals on desktop, and as its own page on phone. Each task shows its tags;
+// the page, as phone and planning open it, has the tag filter's slot after its title. Select ticks tasks to make a
+// project from, under the same goal, to move to a project, or to delete. Tasks set to Later fold into a closed group
+// under the rest, each with Bring back, and one back on its day says Back for a week; on desktop a row's right-click
+// offers Later.
 
-import { useId, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
-import { orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
-import { formatDate, formatMinutes, today } from '../../../core/dates';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { backlogTitle, isBacklog, moveFromBacklog, orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
+import { formatDate, formatMinutes, nowInstant, thisWeek, today } from '../../../core/dates';
+import { backSince, isLater } from '../../../core/later';
+import { laterOfProject } from '../../../core/queries';
 import { applyPlanChange, minutesLeft } from '../../../core/plan';
 import type { PlanChange, ProjectPlan } from '../../../core/plan';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
-import { closeTask } from '../../../core/tasks';
+import { listRecords } from '../../../core/records';
+import type { Writer } from '../../../core/records';
+import { closeTask, deleteTasks } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, Objective, Settings, Task } from '../../../core/types';
+import { useLater } from '../../app/laterSetting';
 import { useShowCompleted } from '../../app/showCompleted';
-import { useApp, useMutation } from '../../app/store';
+import { useApp, useMutation, useQuery } from '../../app/store';
 import { ProjectAdd, TaskEditor, usePlanChange } from '../../components/editors';
-import { NoteMark } from '../../components/notes/NoteMark';
+import { LaterDateForm, laterEntries, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
+import { LaterFold } from '../../components/later/LaterFold';
+import { BackLine, LaterRow } from '../../components/later/LaterRow';
+import { Menu, nativeMenu } from '../../components/Menu';
+import type { MenuEntry } from '../../components/Menu';
+import { spokenMinutes } from '../../components/planning/usePlanning';
 import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
+import { Said, SelectRow, TaskRow } from '../../components/TaskRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { useToast } from '../../components/Toast';
-import { useHoldToMove } from './ProjectView';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { TaskGhost, useHoldToMove } from './ProjectView';
+import { Button, Fold, Icon, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
+
+/** What a row's menu is for, where it opens, and what it was pressed on: the row, or its handle, which only moves it. */
+interface RowMenu {
+  task: Task;
+  at: { x: number; y: number };
+  el: HTMLElement;
+  handle?: boolean;
+}
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const isOpen = (t: Task) => !t.done_at && !t.cancelled_at;
+/** Where a button's menu opens: this far below it, as a block's Move…'s does. */
+const MENU_GAP = 8;
 
-/** One definition, said wherever the backlog is. */
-export const BACKLOG_LINE = "Tasks for this goal that aren't part of a project.";
+/** The ticks with this one ticked, or unticked if it was. */
+export function toggled(ticks: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ticks);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
 
-/** "the backlog for Learn to bake bread", for sentences and accessible names. */
-export const backlogFor = (goal: Pick<Objective, 'title'>) => `the backlog for ${goal.title}`;
+/**
+ * The line at a list's head: its count, then the toggle it's given. While selecting, Select all and how many are ticked
+ * take the count's place.
+ */
+export function SelectToggleBar(props: { selecting: boolean; count: number; onAll(): void; summary?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="inboxbar backlogbar">
+      {props.selecting ? (
+        <>
+          <button className="link" type="button" onClick={props.onAll}>
+            Select all
+          </button>
+          <span className="inboxcount" role="status">
+            {`${props.count} selected`}
+          </span>
+        </>
+      ) : (
+        props.summary && <span className="small quiet">{props.summary}</span>
+      )}
+      {props.children}
+    </div>
+  );
+}
+
+/** "Learn to bake bread, No project", for sentences and accessible names. */
+export const backlogFor = (goal: Pick<Objective, 'title'>) => backlogTitle(goal.title);
 
 /** "5 tasks, 4h 30m", or "No tasks" while it has none open. */
 export function backlogSummary(plan: ProjectPlan | undefined): string {
-  const open = plan?.tasks.filter(isOpen) ?? [];
-  if (!open.length) return 'No tasks';
-  const minutes = open.reduce((sum, t) => sum + minutesLeft(t), 0);
-  return minutes ? `${plural(open.length, 'task')}, ${formatMinutes(minutes)}` : plural(open.length, 'task');
+  return countOf(plan?.tasks.filter(isOpen) ?? [], formatMinutes);
+}
+
+function countOf(tasks: readonly Task[], words: (minutes: number) => string): string {
+  if (!tasks.length) return 'No tasks';
+  const minutes = tasks.reduce((sum, t) => sum + minutesLeft(t), 0);
+  return minutes ? `${plural(tasks.length, 'task')}, ${words(minutes)}` : plural(tasks.length, 'task');
 }
 
 /** filter: the tag filter, which only the page gives, showing only the tasks with the chosen tags. */
@@ -54,7 +109,7 @@ export function BacklogBody(props: {
 }) {
   const { goal, plan, touches } = props;
   const filter = props.filter ?? null;
-  const { layout, clock } = useApp();
+  const { layout, clock, platform } = useApp();
   const phone = layout === 'phone';
   const apply = usePlanChange();
   const openTask = useOpenTask();
@@ -67,16 +122,83 @@ export function BacklogBody(props: {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [making, setMaking] = useState(false);
+  const [moveAt, setMoveAt] = useState<{ x: number; y: number } | null>(null);
+  const [asking, setAsking] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const moveRef = useRef<HTMLButtonElement>(null);
+  const actsRef = useRef<HTMLDivElement>(null);
   const ticked = useRef(new Map<string, PlanChange>());
+  const on = today(clock);
+  // Its marked tasks read for Later, which can tell a date or pick written since the mark (core/later.ts).
+  const laterOn = useLater();
+  const projectId = plan?.project.id;
+  const marked = useQuery(
+    (sql, clock) => (laterOn && projectId ? laterOfProject(sql, { project_id: projectId, this_week: thisWeek(clock), now: nowInstant(clock) }) : Promise.resolve([])),
+    [laterOn, projectId],
+  ).data;
+  const asLater = new Map((marked ?? []).map((t) => [t.id, t]));
+  const parked = (t: Task) => isOpen(t) && !!asLater.get(t.id) && isLater(asLater.get(t.id)!, on);
+  const backOf = (t: Task) => (asLater.get(t.id) ? backSince(asLater.get(t.id)!, on) : null);
   const tasks = (plan?.tasks ?? []).filter((t) => matchesFilter(tagsOf(t.tags), filter));
-  const open = tasks.filter(isOpen);
+  // Those coming back soonest first, then those with no date.
+  const laterTasks = tasks.filter(parked).sort((a, b) => (asLater.get(a.id)!.later_until ?? '9999').localeCompare(asLater.get(b.id)!.later_until ?? '9999'));
+  const open = tasks.filter((t) => isOpen(t) && !parked(t));
   const done = tasks.filter((t) => t.done_at);
-  const shown = tasks.filter((t) => isOpen(t) || (!selecting && showCompleted && t.done_at));
+  const shown = tasks.filter((t) => (isOpen(t) && !parked(t)) || (!selecting && showCompleted && t.done_at));
   // Only tasks still open here count, so one moved or finished elsewhere meanwhile drops out.
   const selected = open.filter((t) => picked.has(t.id));
-  const on = today(clock);
   const list = backlogFor(goal);
+  // Where Move to… can send them: projects still going, the goal's own first.
+  // shortcut: Menu doesn't scroll, so more projects than fit on the screen run off it; search them, as Belongs to does, if that happens.
+  const projects = (useQuery((sql) => listRecords(sql, 'project'), []).data ?? []).filter((p) => p.state === 'active' && !isBacklog(p));
+  const own = projects.filter((p) => p.objective_id === goal.id);
+  const others = projects.filter((p) => p.objective_id !== goal.id);
+  const moves: MenuEntry[] = [...own, ...(own.length && others.length ? ['separator' as const] : []), ...others].map((p) =>
+    p === 'separator' ? p : { id: p.id, label: p.title },
+  );
+  const choices = useLaterChoices();
+  const later = useLaterActions();
+  const laterId = useId();
+  const [laterOpen, setLaterOpen] = useState(false);
+  const foldRef = useRef<HTMLElement>(null);
+  const bringBacks = useRef(new Map<string, HTMLButtonElement>());
+  // The menu open on a row, and Until a date…'s field under the row it's for, whose el is the row.
+  const [menu, setMenu] = useState<RowMenu | null>(null);
+  const [dateFor, setDateFor] = useState<{ task: Task; el: HTMLElement } | null>(null);
+  // After Bring back, focus goes to the next row's Bring back, else the group's heading, else, with the group gone, the
+  // task back among the rest. It waits for the list to show the task back, so it never lands on a row on its way out.
+  const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[] } | null>(null);
+  const goingBack = !!focusAfter && laterTasks.some((t) => t.id === focusAfter.id);
+  useEffect(() => {
+    if (!focusAfter || goingBack) return;
+    setFocusAfter(null);
+    const next = focusAfter.after.map((id) => bringBacks.current.get(id)).find((b) => b?.isConnected);
+    const back = document.querySelector<HTMLElement>(`[data-task="${CSS.escape(focusAfter.id)}"] .dlname`);
+    (next ?? foldRef.current?.querySelector<HTMLElement>('.laterfold') ?? back)?.focus();
+  }, [focusAfter, goingBack]);
+  const bringBack = async (task: Task) => {
+    const after = laterTasks.slice(laterTasks.indexOf(task) + 1).map((t) => t.id);
+    if (await later.bringBack(task)) setFocusAfter({ id: task.id, after });
+  };
+  // A row set to Later leaves the list: focus goes to the next row's name, or the Later group's heading.
+  const toLater = async ({ task, el }: { task: Task; el: HTMLElement }, until: string | null) => {
+    const next = el.nextElementSibling?.querySelector<HTMLElement>('.dlname');
+    const saved = await later.later(task, until);
+    if (saved) requestAnimationFrame(() => (next?.isConnected ? next : foldRef.current?.querySelector<HTMLElement>('.laterfold'))?.focus());
+    return saved;
+  };
+  const choose = (on: RowMenu, id: string) => {
+    setMenu(null);
+    if (id === 'up' || id === 'down') return moveTo(on.task, open.findIndex((t) => t.id === on.task.id) + (id === 'up' ? -1 : 1));
+    if (id === UNTIL_A_DATE) return setDateFor(on);
+    const choice = choices.find((c) => c.id === id);
+    if (choice) void toLater(on, choice.until);
+  };
+  /** The Mac app draws it as macOS's own menu. */
+  const openMenu = (on: RowMenu) => {
+    if (platform.showMenu) void platform.showMenu(nativeMenu(menuOf(on))).then((id) => id && choose(on, id));
+    else setMenu(on);
+  };
 
   const tick = useMutation(async (w, task: Task, finished: boolean) => {
     if (finished) {
@@ -96,27 +218,59 @@ export function BacklogBody(props: {
     const made = await projectFromBacklog(w, ids, fields, clock);
     return { id: made.id, ...(await recorded(w.sql, made.reverse)) };
   });
+  // Each comes back with what it wrote, for the undo history.
+  const change = useMutation(async (w, build: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await build(w)));
   // Nothing is written while selecting, so leaving only forgets the ticks.
   const stopSelecting = () => {
     setSelecting(false);
     setPicked(new Set());
+    setAsking(false);
+    setMaking(false);
   };
-  const pick = (id: string) =>
-    setPicked((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  const pick = (id: string) => setPicked((now) => toggled(now, id));
   /** Makes the project with the selected tasks in it, in one change with one Undo. Focus goes to its row, or on phone to Select. */
   const makeProject = async (fields: Fields<'project'> & { title: string }) => {
     const ids = selected.map((t) => t.id);
     const made = await make.run(ids, fields);
     if (!made) return false;
     const { id, ...done } = made;
-    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
+    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')}.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
     land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] .pmain`)));
     stopSelecting();
     return true;
+  };
+  /**
+   * Moves or deletes the selected tasks in one change with one Undo. Focus goes to the row after the first one gone, else
+   * to Select; with none left, to the toast's Undo.
+   */
+  const changeSelected = async (build: (w: Writer, ids: readonly string[]) => Promise<PlanChange>, message: string, name: string) => {
+    const ids = selected.map((t) => t.id);
+    const done = await change.run((w) => build(w, ids));
+    if (!done) return;
+    const left = open.filter((t) => !ids.includes(t.id));
+    const next = open.slice(open.findIndex((t) => ids.includes(t.id))).find((t) => !ids.includes(t.id));
+    if (left.length) land(() => (next && document.querySelector<HTMLElement>(`[data-task="${CSS.escape(next.id)}"] input`)) || toggleRef.current);
+    toast.show(message, { step: { name, subject: { type: 'task', id: ids[0]! }, ...done }, focusUndo: !left.length });
+    stopSelecting();
+  };
+  const moveSelected = (projectId: string) => {
+    setMoveAt(null);
+    const to = projects.find((p) => p.id === projectId);
+    if (to) void changeSelected((w, ids) => moveFromBacklog(w, ids, to.id), `Moved ${plural(selected.length, 'task')} to ${to.title}.`, 'Move');
+  };
+  const deleteSelected = () => void changeSelected((w, ids) => deleteTasks(w, ids, clock), `Deleted ${plural(selected.length, 'task')}.`, 'Delete');
+  const openMoves = () => {
+    const r = moveRef.current!.getBoundingClientRect();
+    setMoveAt({ x: r.left, y: r.bottom + MENU_GAP });
+  };
+  const closeMoves = () => {
+    setMoveAt(null);
+    moveRef.current?.focus();
+  };
+  // The question takes the buttons' place, so focus moves to its safe answer, and back again.
+  const ask = (on: boolean) => {
+    setAsking(on);
+    land(() => actsRef.current?.querySelector<HTMLElement>(on ? '[data-keep]' : '[data-delete]'));
   };
 
   const handleOf = (id: string) => document.querySelector<HTMLElement>(`[data-handle="${CSS.escape(id)}"]`);
@@ -147,155 +301,203 @@ export function BacklogBody(props: {
     moveTo(task, index + step);
   };
 
+  /** Up and down, but for the one that would leave it where it is. */
+  const movesOf = (t: Task): MenuEntry[] => {
+    const index = open.findIndex((x) => x.id === t.id);
+    return [...(index > 0 ? [{ id: 'up', label: 'Move up' }] : []), ...(index < open.length - 1 ? [{ id: 'down', label: 'Move down' }] : [])];
+  };
+  const menuOf = (at: RowMenu): MenuEntry[] => {
+    const up = movesOf(at.task);
+    if (at.handle || !laterOn) return up;
+    return [...up, ...(up.length ? ['separator' as const] : []), { id: 'later', label: 'Later', submenu: laterEntries(choices) }];
+  };
+
   const row = (t: Task) => {
     const index = open.indexOf(t);
     const since = isOpen(t) ? untouchedSince(touches[t.id], on) : null;
-    const meta = t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate';
+    const back = laterOn && isOpen(t) ? backOf(t) : null;
+    const words = (minutes: (min: number) => string) =>
+      [since && `Untouched since ${formatDate(since)}`, t.estimate_min && minutes(t.estimate_min)].filter(Boolean).join(', ');
+    const line = back ? <BackLine since={back} today={on} estimate={t.estimate_min} /> : words(formatMinutes) && <Said shown={words(formatMinutes)} said={words(spokenMinutes)} />;
     // Its tags at the end of its line, less those the filter chose.
     const tags = tagsShown(tagsOf(t.tags), filter);
-    const line = (
-      <span className={tags.length ? 'small quiet rowmeta' : 'small quiet'}>
-        {tags.length ? <span>{meta}</span> : meta}
-        {tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
-      </span>
-    );
-    const dropOn = drag && drag.over === t.id && drag.id !== t.id ? ' dropon' : '';
-    // While selecting, its box picks it for a project, and nothing else on the row acts.
-    if (selecting) {
-      return (
-        <label key={t.id} className="taskline editrow backlogline">
-          <span className="taskcheck">
-            <input type="checkbox" aria-label={`Select ${t.title}`} checked={picked.has(t.id)} onChange={() => pick(t.id)} />
-          </span>
-          <span className="rowstatic taskstatic grow">
-            <span className="grow">{t.title}</span>
-            {line}
-          </span>
-        </label>
-      );
-    }
+    const pills = tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />;
+    if (selecting) return <SelectRow key={t.id} title={t.title} kind="project" picked={picked.has(t.id)} onPick={() => pick(t.id)} line={line} pills={pills} details={!!t.notes} />;
+    // It takes the place of the row it's over, so going down it lands under it.
+    const target = drag && drag.over === t.id && drag.id !== t.id;
+    const cls = drag?.id === t.id ? 'lifted' : target ? (open.findIndex((x) => x.id === drag.id) < index ? 'dropon under' : 'dropon') : undefined;
     return (
-      <div key={t.id} className={`taskline editrow backlogline${drag?.id === t.id ? ' lifted' : ''}${dropOn}`} data-drop={isOpen(t) ? t.id : undefined}>
-        <label className="taskcheck">
-          <input
-            type="checkbox"
-            aria-label={`${t.title} done`}
-            checked={!!t.done_at}
-            onChange={(event) => {
-              if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true));
-            }}
-          />
-        </label>
-        {isOpen(t) ? (
-          <button
-            className="rowbtn"
-            type="button"
-            aria-label={`Edit task ${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
-            onPointerDown={phone ? byRow.press(t.id, t.title) : undefined}
-            onClick={() => openTask(t.id)}
-          >
-            <span className="grow">
-              {t.title}
-              {t.notes && <NoteMark />}
-              {since && <span className="small quiet lineblock">Untouched since {formatDate(since)}</span>}
-            </span>
-            {line}
-            <span className="editcue" aria-hidden="true">
-              Edit
-            </span>
-          </button>
-        ) : (
-          <div className="rowstatic taskstatic grow">
-            <span className="grow done">{t.title}</span>
-            {line}
-          </div>
-        )}
-        {isOpen(t) && open.length > 1 && (
-          <button
-            className={phone ? 'icbtn draghandle' : 'icon draghandle'}
-            type="button"
-            data-handle={t.id}
-            aria-label={`Reorder ${t.title}, ${index + 1} of ${open.length}`}
-            aria-describedby={`${goal.id}-reorder`}
-            onPointerDown={byHandle.press(t.id, t.title)}
-            onKeyDown={keys(t, index)}
-          >
-            <span aria-hidden="true">⠿</span>
-          </button>
-        )}
-      </div>
+      <TaskRow
+        key={t.id}
+        kind="project"
+        title={t.title}
+        checked={!!t.done_at}
+        line={line}
+        pills={pills}
+        details={!!t.notes}
+        className={cls}
+        data-task={t.id}
+        data-drop={isOpen(t) ? t.id : undefined}
+        onOpen={() => openTask(t.id)}
+        onPress={phone && isOpen(t) ? byRow.press(t.id, t.title) : undefined}
+        onToggle={(done, box) => {
+          if (!done || showCompleted) return void tick.run(t, done);
+          void tickAway(box, t.title, () => tick.run(t, true));
+        }}
+        onContextMenu={
+          !phone && isOpen(t) && (laterOn || open.length > 1)
+            ? (event) => {
+                event.preventDefault();
+                openMenu({ task: t, at: { x: event.clientX, y: event.clientY }, el: event.currentTarget });
+              }
+            : undefined
+        }
+        end={
+          isOpen(t) &&
+          open.length > 1 && (
+            <button
+              className="draghandle"
+              type="button"
+              data-handle={t.id}
+              aria-label={`Reorder ${t.title}, ${index + 1} of ${open.length}`}
+              aria-describedby={`${goal.id}-reorder`}
+              aria-haspopup="menu"
+              aria-expanded={!!menu?.handle && menu.task.id === t.id}
+              onPointerDown={byHandle.press(t.id, t.title)}
+              onKeyDown={keys(t, index)}
+              onClick={(event) => {
+                const r = event.currentTarget.getBoundingClientRect();
+                openMenu({ task: t, at: { x: r.left, y: r.bottom }, el: event.currentTarget, handle: true });
+              }}
+            >
+              <Icon name="drag" />
+            </button>
+          )
+        }
+      />
     );
   };
 
   return (
     <div className="stack8 backlogbody">
-      <p className="small quiet">{BACKLOG_LINE}</p>
       <span id={`${goal.id}-reorder`} className="sr" hidden>
         Up and down arrows move it.
       </span>
-      {open.length > 0 && (
-        <div className="inboxbar">
-          {selecting && (
-            <>
-              <button className="link" type="button" onClick={() => setPicked(new Set(open.map((t) => t.id)))}>
-                Select all
-              </button>
-              <span className="inboxcount" role="status">
-                {selected.length} selected
-              </span>
-            </>
-          )}
-          {/* One button that changes its words, so focus stays on it either way. */}
-          <button
-            ref={toggleRef}
-            className="link inboxtoggle"
-            type="button"
-            aria-label={selecting ? undefined : `Select tasks in ${list}`}
-            onClick={() => {
-              land(() => toggleRef.current);
-              if (selecting) stopSelecting();
-              else setSelecting(true);
-            }}
-          >
-            {selecting ? 'Cancel' : 'Select'}
-          </button>
-        </div>
-      )}
-      {selecting && (
-        <div className="editrow">
-          <Button variant="primary" size="compact" type="button" disabled={!selected.length} onClick={() => setMaking(true)}>
-            Make a project
-          </Button>
-          {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
-        </div>
-      )}
-      {open.length === 0 && !showCompleted && !filter && (
-        <p className="small quiet">No tasks yet. Add tasks for this goal that don't belong to a project, or move Inbox items here from Process.</p>
-      )}
-      <div className="backlogtasks" role="group" aria-label={`Tasks in ${list}`}>
-        {shown.map(row)}
-        <ShowCompleted count={done.length} list={list} />
-      </div>
-      {drag && (
-        <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">
-          {drag.title}
-        </div>
-      )}
-      <div className="editrow addrow">
-        <Button ref={addRef} variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" aria-label={`Add task to ${list}`} onClick={() => setAdding(true)}>
-          {phone ? '+ Task' : 'Add task'}
-        </Button>
-        {adding && (
-          <BacklogAdd
-            goal={goal}
-            onClose={() => {
-              setAdding(false);
-              land(() => addRef.current);
-            }}
-          />
+      <div className="card tasklist">
+        {open.length > 0 && (
+          <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))} summary={<Said shown={countOf(open, formatMinutes)} said={countOf(open, spokenMinutes)} />}>
+            {/* One button that changes its words, so focus stays on it either way. */}
+            <button
+              ref={toggleRef}
+              className="link inboxtoggle"
+              type="button"
+              aria-label={selecting ? undefined : `Select tasks in ${list}`}
+              onClick={() => {
+                land(() => toggleRef.current);
+                if (selecting) stopSelecting();
+                else setSelecting(true);
+              }}
+            >
+              {selecting ? 'Cancel' : 'Select'}
+            </button>
+          </SelectToggleBar>
         )}
+        {selecting && (
+          <div className="editrow">
+            {asking ? (
+              <div ref={actsRef} className="inboxacts" role="alert">
+                <span className="strong small">{`Delete ${plural(selected.length, 'task')}?`}</span>
+                <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length || change.pending} onClick={deleteSelected}>
+                  Yes, delete
+                </Button>
+                <Button size="compact" type="button" data-keep onClick={() => ask(false)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <div ref={actsRef} className="inboxacts">
+                <Button variant="primary" size="compact" type="button" disabled={!selected.length} onClick={() => setMaking(true)}>
+                  Make a project
+                </Button>
+                {moves.length > 0 && (
+                  <Button ref={moveRef} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!moveAt} disabled={!selected.length || change.pending} onClick={openMoves}>
+                    Move to…
+                  </Button>
+                )}
+                <Button variant="destructive" size="compact" type="button" data-delete disabled={!selected.length} onClick={() => ask(true)}>
+                  Delete…
+                </Button>
+              </div>
+            )}
+            {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
+            {moveAt && <Menu label="Move to" entries={moves} at={moveAt} onChoose={moveSelected} onClose={closeMoves} />}
+          </div>
+        )}
+        {open.length === 0 && laterTasks.length === 0 && !showCompleted && !filter && (
+          <p className="small quiet emptylist">No tasks yet.</p>
+        )}
+        <div className="dllist" role="group" aria-label={`Tasks in ${list}`}>
+          {shown.flatMap((t) => [
+            row(t),
+            dateFor?.task.id === t.id && <LaterDateForm key={`${t.id}-later`} title={t.title} onSave={(until) => toLater(dateFor, until)} onClose={() => setDateFor(null)} />,
+          ])}
+          <div className="taskfoot">
+            <div className="editrow addrow">
+              <Button ref={addRef} variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" aria-label={`Add task to ${list}`} onClick={() => setAdding(true)}>
+                Add task
+              </Button>
+              {adding && (
+                <BacklogAdd
+                  goal={goal}
+                  onClose={() => {
+                    setAdding(false);
+                    land(() => addRef.current);
+                  }}
+                />
+              )}
+            </div>
+            <ShowCompleted count={done.length} list={list} />
+          </div>
+        </div>
       </div>
+      {laterTasks.length > 0 && (
+        <section ref={foldRef} className="stack8" aria-label="Later">
+          <LaterFold count={laterTasks.length} minutes={laterTasks.reduce((sum, t) => sum + (t.estimate_min ?? 0), 0)} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} level={3} />
+          <Fold open={laterOpen} id={laterId}>
+            <div className="card tasklist dllist" role="group" aria-label={`Later in ${list}`}>
+              {laterTasks.map((t) => (
+                <LaterRow
+                  key={t.id}
+                  kind="project"
+                  task={{ ...t, later_until: asLater.get(t.id)!.later_until }}
+                  bringBackRef={(b) => {
+                    if (b) bringBacks.current.set(t.id, b);
+                    else bringBacks.current.delete(t.id);
+                  }}
+                  onToggle={(box) => {
+                    if (showCompleted) return void tick.run(t, true);
+                    void tickAway(box, t.title, () => tick.run(t, true));
+                  }}
+                  onBringBack={() => void bringBack(t)}
+                />
+              ))}
+            </div>
+          </Fold>
+        </section>
+      )}
+      {menu && (
+        <Menu
+          label={menu.task.title}
+          entries={menuOf(menu)}
+          at={menu.at}
+          onChoose={(id) => choose(menu, id)}
+          onClose={() => {
+            (menu.handle ? menu.el : menu.el.querySelector<HTMLElement>('.dlname'))?.focus();
+            setMenu(null);
+          }}
+        />
+      )}
+      {drag && <TaskGhost drag={drag} />}
     </div>
   );
 }
@@ -332,7 +534,7 @@ export function BacklogPage(props: { goal: Objective | undefined; plan: ProjectP
       tabIndex={-1}
       aria-describedby={known.length > 0 || filter ? statusId : undefined}
     >
-      <span className="small quiet lineblock">{props.goal.title}</span> Backlog
+      <span className="small quiet lineblock">{props.goal.title}</span> No project
     </h1>
   );
   const slot = (

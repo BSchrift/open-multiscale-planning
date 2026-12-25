@@ -330,13 +330,14 @@ export function removeBlock(w: Writer, blockId: string): Promise<PlanChange> {
 
 /**
  * Puts a task on the calendar. A block longer than the time left raises the estimate. The reverse deletes the new
- * block, whose id is the reverse's first write.
+ * block, whose id is the reverse's first write. With `id`, the block takes it, as a one off's for its day (dueBlockId),
+ * so set times never place a second.
  */
-export async function placeBlock(w: Writer, taskId: string, times: { start: Instant; end: Instant }, clock: Clock): Promise<PlanChange> {
+export async function placeBlock(w: Writer, taskId: string, times: { start: Instant; end: Instant }, clock: Clock, id?: string): Promise<PlanChange> {
   const task = await getRecord(w.sql, 'task', taskId);
   const ahead = task?.estimate_min != null ? await futureBlocks(w.sql, { task_id: taskId, now: nowInstant(clock) }) : [];
-  const id = await w.create('time_block', { task_id: taskId, ...times, tz: clock.zone() });
-  const reverse: RecordWrite[] = [{ type: 'time_block', id, fields: { deleted_at: nowInstant(clock) } }];
+  const placed = await w.create('time_block', { task_id: taskId, ...times, tz: clock.zone() }, id);
+  const reverse: RecordWrite[] = [{ type: 'time_block', id: placed, fields: { deleted_at: nowInstant(clock) } }];
   if (task?.estimate_min != null) {
     const over = blockMinutes(times) - (minutesLeft(task) - ahead.reduce((sum, b) => sum + blockMinutes(b), 0));
     const raise = { estimate_min: task.estimate_min + over, ...(task.remaining_min != null ? { remaining_min: task.remaining_min + over } : {}) };
@@ -412,9 +413,10 @@ async function writeSession(w: Writer, practiceId: string, date: LocalDate, time
 
 /**
  * Places each practice's sessions still missing this week, at their day's time if open, otherwise the nearest open time,
- * around what's already there (placePractices). Only ever on request, as part of Place the rest. Returns the reverse.
+ * around what's already there (placePractices). Only ever on request, as part of Place the rest, and never those in
+ * `leave`, the practices left unscheduled. Returns the reverse.
  */
-export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Clock): Promise<PlanChange> {
+export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Clock, leave: readonly string[] = []): Promise<PlanChange> {
   const range = weekRange(week, clock.zone());
   const dropped = await dropSkippedPractices(w, week, clock);
   const plan = await getRecord(w.sql, 'week_plan', weekPlanId(week));
@@ -428,8 +430,10 @@ export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Cloc
     blocks: await blocksInRange(w.sql, range),
     clock,
     away: await listRecords(w.sql, 'away_period'),
+    keptFree: plan?.kept_free_days,
   });
-  const sessions = placePractices(await listRecords(w.sql, 'practice'), ctx, { skipped: plan?.skipped_practices ?? [], skippedSessions: plan?.skipped_sessions ?? [] });
+  const practices = (await listRecords(w.sql, 'practice')).filter((p) => !leave.includes(p.id));
+  const sessions = placePractices(practices, ctx, { skipped: plan?.skipped_practices ?? [], skippedSessions: plan?.skipped_sessions ?? [] });
   // Newest first, since a session dropped here can come back on the same record below.
   const reverse: RecordWrite[] = [];
   for (const s of sessions) reverse.unshift(await writeSession(w, s.practice_id, s.date, slotInstants(s, clock.zone()), clock));

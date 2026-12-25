@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { TagFilter } from '../../../core/tags';
+import { filtered, findSlotButton, pills, slotButton } from '../tags-testing';
 import { openPlanning, seedWeek } from './testing';
 
 afterEach(() => {
@@ -28,12 +29,8 @@ async function seed(w: Writer) {
   await w.create('memo', { title: 'Gift ideas', saved_on: '2026-11-02', tags: ['gifts'] }, 'note:n1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today (the harness's Monday). */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: WEEK }));
 const weekend: TagFilter = { tags: ['weekend'], match: 'any' };
 
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 const statusOf = (heading: HTMLElement) => document.getElementById(heading.getAttribute('aria-describedby')!);
 /** A Pick row, found by its done circle. */
 const pickRow = (title: string) => screen.getByRole('checkbox', { name: `Mark done: ${title}` }).closest('li')!;
@@ -45,7 +42,7 @@ describe.each(['desktop', 'phone'] as const)('the Inbox step, on %s', (layout) =
     const heading = await screen.findByRole('heading', { name: 'Inbox', level: 2 });
     const row = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-id]')!;
     expect(pills(row('Book the car service'))).toEqual(['#errands', '#calls']);
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling === slot).toBe(true);
     expect(screen.getByRole('button', { name: 'Process 3 items' })).toBeInTheDocument();
 
@@ -76,10 +73,10 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     expect(within(pickRow('Bake a test loaf')).getByText('tags: kitchen, weekend')).toHaveClass('sr');
     expect(pills(pickRow('Collect the sources'))).toEqual([]);
     const heading = screen.getByRole('heading', { name: /^Pick tasks/, level: 2 });
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.closest('.pkhead')!.nextElementSibling === slot).toBe(true);
     // The week's shape: its time, its kinds and each project's aim.
-    const shapeOf = () => [...screen.getByRole('region', { name: 'This week' }).querySelectorAll('.between, .legend, .wsrows')].map((n) => n.textContent).join(' | ');
+    const shapeOf = () => [...screen.getByRole('region', { name: 'Planned' }).querySelectorAll('.between, .legend, .wsrows')].map((n) => n.textContent).join(' | ');
     const shape = layout === 'desktop' ? shapeOf() : null;
 
     await userEvent.click(slotButton());

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -31,11 +31,8 @@ const runsIos = (event: string, paths: string[]) => changes(event, paths).ios ==
 const runsWidgets = (event: string, paths: string[]) => changes(event, paths).widgets === 'widgets=true\n';
 
 describe('scripts/ci-changes.sh', () => {
-  it('runs the iPhone job for a pull request that changes what the app is built from', () => {
+  it('runs the iPhone job for a pull request that changes its native code, its app shell or what runs its tests', () => {
     for (const path of [
-      'frontend/src/ui/screens/today/Today.tsx',
-      'frontend/src/platform/capacitor-checks.ts',
-      'frontend/src/styles/phone.css',
       'frontend/ios/App/App/AppDelegate.swift',
       'frontend/ios/App/UITests/MultiscaleUITests.swift',
       'frontend/ios/harness/index.html',
@@ -43,25 +40,17 @@ describe('scripts/ci-changes.sh', () => {
       'frontend/capacitor.config.json',
       'frontend/package.json',
       'frontend/package-lock.json',
-      'frontend/index.html',
-      'frontend/public/icon.svg',
-      'frontend/vite.config.ts',
-      'frontend/tsconfig.json',
+      'frontend/src/platform/capacitor.ts',
+      'frontend/src/platform/capacitor-checks.ts',
       'frontend/scripts/ios-sync.mjs',
       'frontend/scripts/build-lock.sh',
       'frontend/scripts/test-target.mjs',
-      'frontend/scripts/shell-hash.ts',
-      'frontend/scripts/sign-release.mjs',
-      'config/app.gen.ts',
-      'config/protocol.yaml',
-      'config/env/local.yaml',
-      'config/retention.yaml',
-      'config/retention.ts',
       'scripts/test-ios.sh',
       'scripts/test-widget-renders.sh',
       'scripts/local-stack.sh',
       'Makefile',
       '.github/workflows/ci.yml',
+      '.github/actions/ios-simulator/action.yml',
     ]) {
       assert.ok(runsIos('pull_request', [path]), path);
     }
@@ -77,6 +66,7 @@ describe('scripts/ci-changes.sh', () => {
       'infrastructure/lib/pipeline-stack.ts',
       'infrastructure/test/ci-changes.test.ts',
       'frontend/e2e/today.spec.ts',
+      'frontend/src/ui/screens/inbox/index.tsx',
       'frontend/electron/main.ts',
       'frontend/electron/identity.ts',
       'frontend/src/core/sync.test.ts',
@@ -95,6 +85,7 @@ describe('scripts/ci-changes.sh', () => {
       'scripts/e2e.sh',
       'site/index.html',
       '.github/workflows/mac-release.yml',
+      '.github/workflows/ios-by-hand.yml',
       'compose.yaml',
     ]) {
       assert.ok(!runsIos('pull_request', [path]), path);
@@ -102,10 +93,74 @@ describe('scripts/ci-changes.sh', () => {
   });
 
   it('runs it when any one changed path is an input, and says which', () => {
-    const r = changes('pull_request', ['docs/releasing.md', 'backend/main.go', 'frontend/src/App.tsx', 'frontend/ios/App/App/Info.plist']);
+    const r = changes('pull_request', ['docs/releasing.md', 'backend/main.go', 'frontend/src/ui/screens/inbox/index.tsx', 'frontend/ios/App/App/Info.plist']);
     assert.equal(r.ios, 'ios=true\n');
-    assert.match(r.summary, /iPhone tests run.*frontend\/src\/App\.tsx/);
+    assert.match(r.summary, /iPhone tests run.*frontend\/ios\/App\/App\/Info\.plist/);
     assert.equal(r.stdout, r.summary);
+  });
+
+  // The web app's code, its build and its config run in the iPhone's WebKit as in the browser e2e's phone project, which
+  // every pull request runs, so they don't run the iPhone tests, even where they branch on the iPhone or feed native
+  // code. Main runs them after the merge, and the ios label asks for them on a pull request.
+  describe('for the web app, its build and its config', () => {
+    it('skips it, even where the code branches on the iPhone or feeds native code', () => {
+      for (const path of [
+        'frontend/src/ui/screens/inbox/index.tsx',
+        'frontend/src/main.tsx',
+        'frontend/src/platform/index.ts',
+        'frontend/src/ui/app/Shell.tsx',
+        'frontend/src/ui/app/keyboard.ts',
+        'frontend/src/ui/app/reminders.ts',
+        'frontend/src/core/db.ts',
+        'frontend/src/core/types.ts',
+        'frontend/src/core/reminders.ts',
+        'frontend/src/core/widgetSnapshot.ts',
+        'frontend/src/core/updates.ts',
+        'frontend/src/core/appConfig.ts',
+        'frontend/src/ui/styles/phone.css',
+        'frontend/src/ui/styles/shell.css',
+        'frontend/src/ui/styles/tokens.css',
+        'frontend/index.html',
+        'frontend/public/icon.svg',
+        'frontend/vite.config.ts',
+        'frontend/tsconfig.json',
+        'frontend/scripts/shell-hash.ts',
+        'frontend/scripts/sign-release.mjs',
+        'config/app.gen.ts',
+        'config/protocol.yaml',
+        'config/env/local.yaml',
+        'config/retention.yaml',
+        'config/retention.ts',
+      ]) {
+        assert.ok(!runsIos('pull_request', [path]), path);
+      }
+    });
+
+    it('says why in the summary, and that main runs them after the merge', () => {
+      const r = changes('pull_request', ['frontend/src/ui/screens/goals/index.tsx', 'frontend/src/core/db.ts', 'frontend/src/ui/styles/shell.css']);
+      assert.equal(r.ios, 'ios=false\n');
+      assert.match(r.summary, /iPhone tests are skipped: none of the 3 changed files in this pull request is the iPhone's native code, its app shell or what runs its tests/);
+      assert.match(r.summary, /Main runs them after it merges/);
+      assert.match(r.summary, /ios label/);
+    });
+
+    it("runs it for Capacitor's adapter and the native checks, which only the iPhone runs", () => {
+      const r = changes('pull_request', ['frontend/src/ui/screens/inbox/index.tsx', 'frontend/src/platform/capacitor.ts']);
+      assert.equal(r.ios, 'ios=true\n');
+      assert.match(r.summary, /changes `frontend\/src\/platform\/capacitor\.ts`/);
+    });
+  });
+
+  it('runs it for a pull request with the ios label, whatever changed, and only it', () => {
+    const r = changes('pull_request', ['docs/releasing.md']);
+    assert.equal(r.ios, 'ios=false\n');
+    const dir = mkdtempSync(join(tmpdir(), 'ci-changes-'));
+    const output = join(dir, 'output');
+    writeFileSync(output, '');
+    const labelled = spawnSync('bash', [script, 'pull_request'], { input: 'docs/releasing.md\n', encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, IOS_LABEL: 'true' } });
+    assert.equal(labelled.status, 0, labelled.stderr);
+    assert.equal(readFileSync(output, 'utf8'), 'ios=true\nwidgets=false\n');
+    assert.match(labelled.stdout, /iPhone tests run: this pull request has the ios label/);
   });
 
   // The widgets' Swift package builds from its own folder, so the web app and the rest of the iPhone project don't
@@ -168,7 +223,8 @@ describe('scripts/ci-changes.sh', () => {
   });
 
   it('decides a merge group by its diff too', () => {
-    assert.ok(runsIos('merge_group', ['frontend/src/App.tsx']));
+    assert.ok(runsIos('merge_group', ['frontend/src/platform/capacitor.ts']));
+    assert.ok(!runsIos('merge_group', ['frontend/src/ui/screens/inbox/index.tsx']));
     assert.ok(!runsIos('merge_group', ['backend/main.go']));
   });
 
@@ -180,24 +236,16 @@ describe('scripts/ci-changes.sh', () => {
     }
   });
 
-  // The lists above are samples. These hold the script to what the iPhone build actually reads, so a new input can't
-  // slip past it.
-  it('counts every file the web build imports from the repo, except the Mac-only identity', () => {
-    const vite = readFileSync(join(repo, 'frontend/vite.config.ts'), 'utf8');
-    const imported = [...vite.matchAll(/from '(\.{1,2}\/[^']+)'/g)].map((m) => join('frontend', m[1]!).replace(/\\/g, '/'));
-    assert.ok(imported.length > 3, imported.join(' '));
-    const files = imported.map((path) => (/\.\w+$/.test(path) ? path : `${path}.ts`));
-    // Only the Mac app's half of the shell hash reads it, and the frontend job builds the bundle that imports it.
-    assert.deepEqual(files.filter((path) => !runsIos('pull_request', [path])), ['frontend/electron/identity.ts']);
-    assert.ok(runsIos('pull_request', ['config/app.gen.ts']), "the alias for @multiscale/config");
-  });
-
-  it('counts every tracked file the iPhone project and its shell hash are made of', () => {
-    const tracked = execFileSync('git', ['ls-files', 'frontend/ios', 'frontend/capacitor.config.json'], { cwd: repo, encoding: 'utf8' })
+  // The lists above are samples. These hold the script to the iPhone's app shell as its shell hash counts it, and to
+  // what make test-ios runs, so a new input can't slip past it.
+  it("counts every tracked file the iPhone's shell hash is made of, and the packages that hold its plugins", async () => {
+    const { SHELL_SOURCES } = (await import(join(repo, 'frontend/scripts/shell-hash.ts'))) as { SHELL_SOURCES: { ios: { paths: string[] } } };
+    const tracked = execFileSync('git', ['ls-files', ...SHELL_SOURCES.ios.paths.map((path) => `frontend/${path}`)], { cwd: repo, encoding: 'utf8' })
       .split('\n')
       .filter((path) => path && !path.endsWith('.md'));
     assert.ok(tracked.length > 10);
     assert.deepEqual(tracked.filter((path) => !runsIos('pull_request', [path])), []);
+    for (const path of ['frontend/package.json', 'frontend/package-lock.json']) assert.ok(runsIos('pull_request', [path]), path);
   });
 
   it('counts every script and file make test-ios runs from the repo', () => {
@@ -209,21 +257,45 @@ describe('scripts/ci-changes.sh', () => {
   });
 });
 
+describe('docs/testing/iphone-native.md', () => {
+  // A pull request that skips the iPhone tests leans on the browser's phone tests, so the map of which covers which
+  // names every iPhone test.
+  it('has every iPhone test in the coverage map', () => {
+    const map = readFileSync(join(repo, 'docs/testing/iphone-native.md'), 'utf8');
+    const tests = execFileSync('git', ['ls-files', 'frontend/ios/App/UITests/*.swift'], { cwd: repo, encoding: 'utf8' })
+      .split('\n')
+      .filter(Boolean)
+      .flatMap((path) => [...readFileSync(join(repo, path), 'utf8').matchAll(/func (test\w+)\(/g)].map((m) => m[1]!));
+    assert.ok(tests.length > 50, `${tests.length} tests`);
+    assert.deepEqual(tests.filter((name) => !map.includes(`\`${name}\``)), []);
+  });
+});
+
+type Step = { run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> };
+type Workflow = {
+  on: Record<string, unknown>;
+  concurrency?: { group: string; 'cancel-in-progress': unknown };
+  jobs: Record<
+    string,
+    {
+      name?: string;
+      'runs-on': string;
+      env?: Record<string, string>;
+      needs?: string[];
+      if?: string;
+      outputs?: Record<string, string>;
+      strategy?: { 'fail-fast'?: boolean; matrix?: Record<string, unknown> };
+      steps: Step[];
+    }
+  >;
+};
+const workflow = (file: string) => parse(readFileSync(join(repo, '.github/workflows', file), 'utf8')) as Workflow;
+
 describe('the iPhone job in .github/workflows/ci.yml', () => {
-  const ci = parse(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8')) as {
-    on: Record<string, unknown>;
-    jobs: Record<
-      string,
-      {
-        'runs-on': string;
-        needs?: string[];
-        if?: string;
-        outputs?: Record<string, string>;
-        strategy?: { 'fail-fast'?: boolean; matrix?: Record<string, unknown> };
-        steps: { run?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> }[];
-      }
-    >;
-  };
+  const ci = workflow('ci.yml');
+  // The job's steps after its checkout, which the iPhone tests started by hand run too.
+  const actionFile = join(repo, '.github/actions/ios-simulator/action.yml');
+  const action = parse(readFileSync(actionFile, 'utf8')) as { runs: { using: string; steps: Step[] } };
 
   it('waits for the changes job on Linux and runs only when it says so', () => {
     const { 'ios-simulator': simulator, changes: job } = ci.jobs;
@@ -236,17 +308,55 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.equal(simulator?.if, "needs.changes.outputs.ios == 'true'");
   });
 
+  // Its decision reads only the changed paths, so it's ready as soon as the checkout is.
+  it('decides from git alone, with no packages to install', () => {
+    const steps = ci.jobs.changes!.steps;
+    assert.deepEqual(steps.filter((step) => step.uses?.startsWith('actions/setup-node@') || step.run?.startsWith('npm ')), []);
+  });
+
+  // Adding the label starts a run, which reads the pull request's labels as they are then.
+  it('runs on a pull request labelled ios, and when the label is added', () => {
+    const step = ci.jobs.changes!.steps.find((s) => s.run?.includes('scripts/ci-changes.sh'))!;
+    assert.equal(step.env?.IOS_LABEL, "${{ contains(github.event.pull_request.labels.*.name, 'ios') }}");
+    assert.deepEqual((ci.on.pull_request as { types: string[] }).types, ['opened', 'synchronize', 'reopened', 'labeled']);
+  });
+
   // The two builds' tests, one after the other, outlast a job's hour on GitHub's Macs, so each has a Mac of its own.
   it('runs each build, extensions off and on, on a Mac of its own, and keeps both results', () => {
     const simulator = ci.jobs['ios-simulator']!;
-    assert.match(simulator['runs-on'], /^macos-/);
     assert.deepEqual(simulator.strategy?.matrix, { extensions: ['NO', 'YES'] });
     // One failing build doesn't stop the other, so a run shows every failure.
     assert.equal(simulator.strategy?.['fail-fast'], false);
-    const test = simulator.steps.find((step) => step.run === 'make test-ios');
-    assert.equal(test?.env?.MULTISCALE_RUNS, '${{ matrix.extensions }}');
-    const upload = simulator.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
-    assert.match(String(upload?.with?.name), /\$\{\{ matrix\.extensions \}\}/);
+    const tests = simulator.steps.find((step) => step.uses === './.github/actions/ios-simulator');
+    assert.equal(tests?.with?.extensions, '${{ matrix.extensions }}');
+    const test = action.runs.steps.find((step) => step.run === 'make test-ios');
+    assert.equal(test?.env?.MULTISCALE_RUNS, '${{ inputs.extensions }}');
+    const upload = action.runs.steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'));
+    assert.match(String(upload?.with?.name), /\$\{\{ inputs\.extensions \}\}/);
+  });
+
+  // The SDK an app is built with decides how the system draws around it, so the tests see the app as TestFlight gets it.
+  it('builds the app and its widgets on the Mac and Xcode that TestFlight uploads it from', () => {
+    const testflight = workflow('testflight.yml').jobs.testflight!;
+    assert.match(testflight.env?.DEVELOPER_DIR ?? '', /^\/Applications\/Xcode_[\d.]+\.app\/Contents\/Developer$/);
+    for (const name of ['ios-simulator', 'widgets']) {
+      const job = ci.jobs[name]!;
+      assert.equal(job['runs-on'], testflight['runs-on'], name);
+      assert.equal(job.env?.DEVELOPER_DIR, testflight.env?.DEVELOPER_DIR, name);
+    }
+  });
+
+  // Owner, Dec 13: every push to main runs the whole iPhone suite, every test class in its build, rather than a smoke
+  // set on main and the rest each night.
+  it('runs every iPhone test on each push to main, with nothing narrowing the run to some of them', () => {
+    assert.deepEqual(ci.on.push, { branches: ['main'] });
+    const test = action.runs.steps.find((step) => step.run === 'make test-ios')!;
+    // MULTISCALE_ONLY runs one class, and a deployment's ENV only the signed-in test (scripts/test-ios.sh).
+    assert.deepEqual(Object.keys(test.env ?? {}).sort(), ['IOS_RESULTS', 'MULTISCALE_RUNS']);
+    assert.match(readFileSync(join(repo, 'Makefile'), 'utf8'), /^test-ios:\n\t@scripts\/test-ios\.sh\n/m);
+    for (const file of [join(repo, '.github/workflows/ci.yml'), actionFile]) {
+      assert.doesNotMatch(readFileSync(file, 'utf8'), /only-testing|skip-testing|testPlan|MULTISCALE_ONLY/, file);
+    }
   });
 
   // Branch protection names one check, ios, rather than one per build.
@@ -270,8 +380,8 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
   });
 
   // The changes step as written, in a shallow checkout like actions/checkout's, of a throwaway repo: main, then a branch
-  // changing the web app and one changing only docs, each merged on top as a pull request's checkout or a merge group's
-  // commits are.
+  // changing the iPhone app and one changing only docs, each merged on top as a pull request's checkout or a merge
+  // group's commits are.
   describe('its changes step', () => {
     const step = ci.jobs.changes!.steps.find((s) => s.run?.includes('scripts/ci-changes.sh'))!.run!;
     const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.net', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -295,7 +405,7 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
       const main = commit('README.md', 'main');
       git(work, 'push', '-q', 'origin', 'main');
       git(work, 'checkout', '-q', '-b', 'app');
-      commit('frontend/src/App.tsx', 'app');
+      commit('frontend/ios/App/App/AppDelegate.swift', 'app');
       git(work, 'checkout', '-q', '-b', 'docs', main);
       commit('docs/releasing.md', 'docs');
       return { bare, work, main, git: (...args: string[]) => git(work, ...args) };
@@ -339,10 +449,51 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
   });
 
   // The iPhone widgets' job holds a macOS runner too, so it runs only when the changes job finds something of its own.
+  // e2e-browser, the screens' shards' one result, is skipped only when the run is cancelled.
   it('leaves every other job to run whatever changed', () => {
     const conditional = Object.entries(ci.jobs).filter(([, job]) => job.if).map(([name]) => name);
-    assert.deepEqual(conditional, ['ios-simulator', 'ios', 'widgets']);
+    assert.deepEqual(conditional, ['e2e-browser', 'ios-simulator', 'ios', 'widgets']);
+    assert.equal(ci.jobs['e2e-browser']!.if, '${{ !cancelled() }}');
     assert.deepEqual(ci.jobs.widgets!.needs, ['changes']);
     assert.equal(ci.jobs.widgets!.if, "needs.changes.outputs.widgets == 'true'");
+  });
+});
+
+describe('the iPhone tests started by hand, .github/workflows/ios-by-hand.yml', () => {
+  const byHand = workflow('ios-by-hand.yml');
+
+  it('start only by hand', () => {
+    assert.deepEqual(Object.keys(byHand.on), ['workflow_dispatch']);
+  });
+
+  it("are CI's iPhone job alone, on the same Mac, without the jobs it waits for", () => {
+    const { needs, if: when, ...job } = workflow('ci.yml').jobs['ios-simulator']!;
+    assert.ok(needs && when);
+    assert.deepEqual(byHand.jobs, { 'ios-by-hand': job });
+  });
+
+  // GitHub takes a required check from any workflow's job of that name on the commit, so a result of this run's must
+  // never pass for one of another workflow's.
+  it("report under a name that is no other workflow's", () => {
+    const others = readdirSync(join(repo, '.github/workflows')).filter((file) => file !== 'ios-by-hand.yml');
+    const names = others.flatMap((file) => Object.entries(workflow(file).jobs).flatMap(([id, job]) => [id, job.name ?? id]));
+    assert.ok(names.includes('ios') && names.includes('cla'));
+    assert.deepEqual(names.filter((name) => name.startsWith('ios-by-hand')), []);
+  });
+
+  it("run once per branch, a newer start taking the older one's Macs", () => {
+    assert.deepEqual(byHand.concurrency, { group: 'ios-by-hand-${{ github.ref }}', 'cancel-in-progress': true });
+  });
+});
+
+describe('.github/workflows/ci.yml concurrency', () => {
+  const ci = parse(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8'));
+  // GitHub keeps one run going and one waiting per group: a group without cancelling in progress means a newer push
+  // replaces the run still waiting, and the run under way finishes.
+  it("groups a pull request's runs, and main's pushes, so a newer push replaces a run still waiting", () => {
+    assert.equal(ci.concurrency.group, 'ci-${{ github.event.pull_request.number || github.ref }}');
+  });
+  it('cancels a pull request run in progress, but lets a run on main finish', () => {
+    assert.equal(ci.concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}");
   });
 });

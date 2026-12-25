@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, settled, textSize } from './seed';
+import { expectTapTarget, openSeeded, screenStill, settled, startPlanningOnToday, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -26,6 +26,7 @@ async function open(page: Page, phone: boolean) {
   await openSeeded(page, records);
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 3 to sort' : 'Inbox' }).click();
   await expect(inboxPane(page).getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+  await screenStill(page);
 }
 
 test('captures to the Inbox from the button and the keyboard', async ({ page }, info) => {
@@ -107,12 +108,82 @@ test('Capture finds the tasks you have as you type, practices last, and picking 
   await expect(button).toBeFocused();
 });
 
-test("shows the Inbox's count in a circle", async ({ page }, info) => {
-  await page.clock.install({ time: NOW });
-  await openSeeded(page, records);
-  const badge = await nav(page).locator(info.project.name === 'phone' ? '.tbadge' : '.navcount').boundingBox();
-  expect(badge && badge.width).toBe(badge?.height);
-});
+/**
+ * How far a count's number is drawn from the middle of its badge, across and down, in CSS pixels: read off the screen,
+ * where the number is the pixels nearer its colour than the badge's fill, inside the badge's round ends.
+ */
+async function offCentre(page: Page, badge: Locator): Promise<{ x: number; y: number }> {
+  const box = (await badge.boundingBox())!;
+  const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width) + 1, height: Math.ceil(box.height) + 1 };
+  const png = (await page.screenshot({ clip })).toString('base64');
+  return badge.evaluate(
+    async (el, { png, box, clip }) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const draw = canvas.getContext('2d')!;
+      draw.drawImage(image, 0, 0);
+      const { data } = draw.getImageData(0, 0, image.width, image.height);
+      const scale = image.width / clip.width;
+      const r = box.height / 2;
+      const ink = getComputedStyle(el).color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      // The fill as it's drawn, by the badge's leading edge, since planning's is a wash over what's behind it.
+      const edge = 4 * (Math.floor((box.y - clip.y + r) * scale) * image.width + Math.floor((box.x - clip.x + 2) * scale));
+      const fill = [...data.slice(edge, edge + 3)];
+      const from = (colour: number[], i: number) => colour.reduce((sum, c, k) => sum + (c - data[i + k]!) ** 2, 0);
+      const [xs, ys]: [number[], number[]] = [[], []];
+      for (let py = 0; py < image.height; py++) {
+        for (let px = 0; px < image.width; px++) {
+          const x = (px + 0.5) / scale + clip.x - box.x;
+          const y = (py + 0.5) / scale + clip.y - box.y;
+          const end = Math.max(r - x, x - (box.width - r), 0);
+          if (Math.hypot(end, y - r) > r - 1.5) continue;
+          const i = 4 * (py * image.width + px);
+          if (from(ink, i) < from(fill, i)) xs.push(x), ys.push(y);
+        }
+      }
+      const middle = (all: number[]) => (Math.min(...all) + Math.max(...all)) / 2;
+      return { x: middle(xs) - box.width / 2, y: middle(ys) - r };
+    },
+    { png, box, clip },
+  );
+}
+
+/** Checks a count is a circle with one digit and a pill with more, round at its ends, its number in the middle. */
+async function expectRound(page: Page, badge: Locator, digits: number) {
+  const box = (await badge.boundingBox())!;
+  if (digits === 1) expect(Math.abs(box.width - box.height), 'one digit is a circle').toBeLessThan(0.1);
+  else expect(box.width, 'more digits are a pill').toBeGreaterThan(box.height);
+  expect(await badge.evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)), 'round to the middle of its ends').toBeGreaterThanOrEqual(box.height / 2);
+  const off = await offCentre(page, badge);
+  // Across, a 1 is drawn a little off the middle of its own width, so a number that starts with one is too.
+  expect(Math.abs(off.x), `${digits} across`).toBeLessThanOrEqual(box.height * 0.06);
+  expect(Math.abs(off.y), `${digits} down`).toBeLessThanOrEqual(box.height * 0.04);
+}
+
+for (const [count, digits] of [[3, 1], [28, 2], [128, 3]] as const) {
+  test(`a count of ${count} is ${digits === 1 ? 'a circle' : 'a pill'} with its number in the middle: the Inbox's, and planning's`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, Array.from({ length: count }, (_, i): Seed => ({ type: 'task', fields: { kind: 'inbox', title: `Call the bank ${i + 1}` } })));
+    const badge = nav(page).locator(phone ? '.tbadge' : '.navcount');
+    await expect(badge).toHaveText(String(count));
+    await settled(page);
+    await expectRound(page, badge, digits);
+    if (phone) {
+      // The largest of the usual text sizes, and the largest of all, where the tab bar's text stops growing.
+      for (const body of [23, 53]) {
+        await textSize(page, body);
+        await expectRound(page, badge, digits);
+      }
+      await textSize(page, 17);
+    }
+    await startPlanningOnToday(page);
+    const step = page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: `Inbox, ${count} items` }).locator('.stepcount');
+    await expect(step).toHaveText(String(count));
+    await expectRound(page, step, digits);
+  });
+}
 
 test("Process's Mark done finishes an item, so Done lists it: a tap on phone, Option or Alt and F on desktop", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -151,7 +222,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(field).toBeFocused();
   await page.screenshot({ path: info.outputPath('process.png') });
   if (phone) {
-    for (const name of ['Where it goes', 'Choose where it goes', 'Undo and go back', 'Skip', 'Mark done', 'More for Call the bank']) {
+    for (const name of ['Where it goes: Search projects or One offs', 'Choose where it goes', 'Undo and go back', 'Skip', 'Mark done', 'More for Call the bank']) {
       await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
     }
     for (const name of ['Add to this week', 'Add to next week']) await expectTapTarget(card(page).getByRole('button', { name }));
@@ -231,6 +302,7 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
   const clear = inboxPane(page).locator('.inboxclear');
   await expect(clear).toHaveText('Inbox clear');
   await expect(inboxPane(page).getByText(/Inbox is empty|Anything you capture/)).toHaveCount(0);
+  await screenStill(page);
   const mark = (await clear.locator('.doneck').boundingBox())!;
   expect(mark.width).toBe(64);
   // The ring quiet, the tick green.
@@ -263,6 +335,7 @@ test('phone at the largest text: the check grows to 96 points and Inbox clear st
   await nav(page).getByRole('button', { name: 'Inbox', exact: true }).click();
   const clear = inboxPane(page).locator('.inboxclear');
   await expect(clear).toHaveText('Inbox clear');
+  await screenStill(page);
   expect((await clear.locator('.doneck').boundingBox())!.width).toBe(96);
   const words = (await clear.locator('p').boundingBox())!;
   expect(words.y + words.height).toBeLessThanOrEqual((await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y);
@@ -283,7 +356,7 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
     const add = card(page).getByRole('button', { name: 'Add to One offs', exact: true });
     const picker = page.getByRole('combobox', { name: 'Where it goes' });
     if (phone) {
-      await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+      await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
       await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'One offs' }).click();
     } else {
       await picker.fill('One offs');
@@ -335,7 +408,7 @@ test('a new project from the picker: the form, a Created toast, then a second En
   await open(page, phone);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await picker.fill('Fix up the shed');
   if (phone) await page.getByRole('option', { name: 'New project “Fix up the shed”' }).click();
@@ -422,7 +495,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await card(page).getByRole('button', { name: 'Set date' }).click();
   await expect(card(page).getByRole('button', { name: 'Update date, Feb 10' })).toBeVisible();
 
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
   const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, due after the project ends (Jan 31)' });
   await expect(option.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
@@ -434,67 +507,77 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await expect(card(page)).toHaveCount(0);
 
   await openProject(page, phone, 'Keep the house', 'Paint the fence');
-  const row = page.getByRole('button', { name: 'Edit task Call the bank, Feb 10, No estimate, due after the project ends (Jan 31)' });
+  const row = taskRow(page, 'Call the bank');
+  await expect(row).toContainText('Feb 10');
   await expect(row).toBeVisible();
   await expect(row.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('project-late.png') });
 });
 
-test('an Inbox row opens its popup from anywhere on it, and its pencil renames it in place', async ({ page }, info) => {
+// Dec 13 (planning flows D5): rows end clean. The popup renames the item and has Process; a hold on phone, or a
+// right-click on desktop, opens the row's menu.
+test('an Inbox row opens its popup from anywhere on it, ends clean, and a hold or a right-click opens its menu', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   const row = inboxPane(page).locator('.inboxrow').nth(1);
   // The estimate's line opens it too, not only the words of the title.
   await row.getByText('2h estimate').click();
   const popup = page.getByRole('dialog', { name: 'Fix the gate' });
-  await expect(popup).toBeVisible();
+  await expect(popup.getByRole('region', { name: 'Actions' }).getByRole('button', { name: 'Process' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
-
-  const pen = row.getByRole('button', { name: 'Rename Fix the gate' });
-  if (phone) for (const target of [pen, row.getByRole('button', { name: 'Process Fix the gate' })]) await expectTapTarget(target);
-  else await row.hover();
+  await expect(row.getByRole('button', { name: /^Rename/ })).toHaveCount(0);
+  await expect(row.locator('svg')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('inbox-rows.png') });
-  await pen.click();
-  const field = inboxPane(page).getByRole('textbox', { name: 'Title' });
-  await expect(field).toBeFocused();
-  await field.press('End');
-  await field.pressSequentially(' latch');
-  await page.screenshot({ path: info.outputPath('inbox-renaming.png') });
-  await field.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Renamed to Fix the gate latch.');
-  await expect(inboxPane(page).getByRole('button', { name: 'Rename Fix the gate latch' })).toBeFocused();
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(row.getByRole('button', { name: 'Fix the gate', exact: true })).toBeVisible();
+
+  if (phone) {
+    // Held still, it opens the menu where the finger is, and the release opens nothing.
+    const box = (await row.boundingBox())!;
+    const at = { pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+    await row.dispatchEvent('pointerdown', at);
+    await page.clock.runFor(500);
+    // The release, and the tap a finger lifted in place makes, come together, as a browser sends them.
+    await row.evaluate((el, init) => {
+      el.dispatchEvent(new PointerEvent('pointerup', { ...init, bubbles: true }));
+      el.dispatchEvent(new MouseEvent('click', { ...init, bubbles: true }));
+    }, at);
+  } else {
+    await row.click({ button: 'right' });
+  }
+  const menu = page.getByRole('menu', { name: 'Fix the gate' });
+  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete']);
+  await expect(popup).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('inbox-row-menu.png') });
+  await menu.getByRole('menuitem', { name: 'Process' }).click();
+  await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 });
 
-// The owner's report: the pencil and › were different sizes and sat at different heights. Desktop has Assign in place of ›.
-test("an Inbox row's pencil and › are one pair, the same size and centred on the title's line", async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  await open(page, phone);
-  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
-  // Every row, the estimate's two-line one included.
-  for (const row of await inboxPane(page).locator('.inboxrow').all()) {
-    if (!phone) await row.hover();
-    const title = await row.locator('.rowname').evaluate((name) => {
-      const text = document.createRange();
-      text.selectNodeContents(name);
-      const box = text.getBoundingClientRect();
-      return { y: box.y, height: box.height };
-    });
-    const icons = [row.getByRole('button', { name: /^Rename / }).locator('svg')];
-    if (phone) icons.push(row.getByRole('button', { name: /^Process / }).locator('svg'));
-    const boxes = [];
-    for (const icon of icons) {
-      await expect(icon, 'an icon drawn as an SVG').toBeVisible();
-      boxes.push((await icon.boundingBox())!);
-    }
-    for (const box of boxes) {
-      expect(Math.abs(middle(box) - middle(title)), "centred on the title's line").toBeLessThanOrEqual(1);
-      expect(Math.abs(middle(box) - middle(boxes[0]!)), 'centred on each other').toBeLessThanOrEqual(1);
-      expect([box.width, box.height]).toEqual([boxes[0]!.width, boxes[0]!.height]);
-    }
-  }
+test('a phone Inbox row swiped from its leading edge shows Process behind it, and let go far enough opens Process', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'a swipe is a finger on phone');
+  await open(page, true);
+  const row = inboxPane(page).locator('.inboxrow').nth(1);
+  const box = (await row.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const touch = (x: number) => ({ pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + x, clientY: y });
+  const swipe = async (to: number) => {
+    await row.dispatchEvent('pointerdown', touch(16));
+    for (const x of [40, to]) await row.dispatchEvent('pointermove', touch(x));
+  };
+
+  // Short of the mark, it slides back and opens nothing.
+  await swipe(80);
+  await expect(row.locator('.inboxswipe')).toHaveText('Process');
+  await row.dispatchEvent('pointerup', touch(80));
+  await expect(row.locator('.inboxswipe')).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+
+  await swipe(180);
+  const behind = (await row.locator('.inboxswipe').boundingBox())!;
+  expect(Math.round(behind.width)).toBe(164);
+  expect(Math.round((await row.locator('.rowname').boundingBox())!.x - box.x)).toBeGreaterThanOrEqual(164);
+  await page.screenshot({ path: info.outputPath('inbox-row-swiped.png') });
+  await row.dispatchEvent('pointerup', touch(180));
+  await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 });
 
 test('select mode adds, deletes and makes one offs of many items at once', async ({ page }, info) => {
@@ -562,7 +645,7 @@ test('select mode adds, deletes and makes one offs of many items at once', async
 test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once Settings turns them on', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   await open(page, false);
-  await inboxPane(page).getByRole('button', { name: 'Assign Fix the gate' }).click();
+  await inboxPane(page).getByRole('button', { name: 'Process Fix the gate' }).click();
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await expect(picker).toBeFocused();
@@ -594,7 +677,7 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('checkbox', { name: 'Single-key shortcuts' }).check();
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
-  await inboxPane(page).getByRole('button', { name: 'Assign Fix the gate' }).click();
+  await inboxPane(page).getByRole('button', { name: 'Process Fix the gate' }).click();
   await expect(picker).toBeFocused();
   // Single keys work once focus leaves the field.
   await page.keyboard.press('Escape');
@@ -640,7 +723,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
 
   // Call the bank: a project under a new goal, named as typed in the picker, then the item added to it.
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('Sort out the bank');
   await page.getByRole('option', { name: 'New project “Sort out the bank”' }).click();
   const project = form('New project');
@@ -667,7 +750,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   // A goal, keeping the item on the card to file next.
   await fromPlaceList(page, phone, 'New goal');
   await form('New goal').getByRole('textbox', { name: 'Name' }).fill('Keep the house');
-  await form('New goal').getByRole('checkbox', { name: 'Put "Fix the gate" in its backlog' }).uncheck();
+  await form('New goal').getByRole('checkbox', { name: 'Put "Fix the gate" in this goal' }).uncheck();
   await form('New goal').getByRole('checkbox', { name: 'Keep it on this card to file next' }).check();
   await form('New goal').getByRole('button', { name: 'Add goal' }).click();
   await expect(toast).toContainText('Created Keep the house.');
@@ -695,7 +778,7 @@ test('phone: the form for a new home rises above the keyboard with its button in
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
   await open(page, true);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
-  await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('option', { name: 'New project' }).click();
   const sheet = page.getByRole('dialog', { name: 'New project' });
   const height = page.viewportSize()!.height;
@@ -741,15 +824,15 @@ for (const [width, height, keyboard] of [
       expect(box.y).toBeGreaterThanOrEqual(0);
     };
     const cancel = sheet.getByRole('button', { name: 'Cancel' });
-    // The name, Time under it, and Cancel and Save all clear the keyboard.
-    for (const control of [field, sheet.getByRole('slider', { name: 'Time' }), cancel, save]) await clear(control);
+    // The name, Estimate under it, and Cancel and Save all clear the keyboard.
+    for (const control of [field, sheet.getByRole('slider', { name: 'Time estimate' }), cancel, save]) await clear(control);
 
-    // Typing what matches opens the list, with Time waiting in Add details; the name, the first match, whole and inside
+    // Typing what matches opens the list, with Estimate waiting in Add details; the name, the first match, whole and inside
     // the list, and Cancel and Save still clear the keyboard, and the sheet doesn't scroll.
     await field.pressSequentially('the');
     const list = sheet.getByRole('listbox', { name: 'A new task or one you have' });
     await expect(list.getByRole('option')).toHaveCount(3);
-    await expect(sheet.getByRole('slider', { name: 'Time' })).toHaveCount(0);
+    await expect(sheet.getByRole('slider', { name: 'Time estimate' })).toHaveCount(0);
     const match = list.getByRole('option').nth(1);
     for (const control of [field, match, cancel, save]) await clear(control);
     const [row, box] = [(await match.boundingBox())!, (await list.boundingBox())!];
@@ -766,9 +849,16 @@ for (const [width, height, keyboard] of [
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
     // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
+    // Scrolled to the end on each look, as the details ease open and the sheet only then has room to scroll.
     await sheet.getByRole('button', { name: 'Add details' }).click();
-    await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));
-    await expect.poll(() => sheet.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    await expect
+      .poll(() =>
+        sheet.evaluate((e) => {
+          e.scrollTo(0, e.scrollHeight);
+          return e.scrollTop;
+        }),
+      )
+      .toBeGreaterThan(0);
     expect(Math.round((await sheet.locator('.capgrab').boundingBox())!.y)).toBe(Math.round((await sheet.boundingBox())!.y));
   });
 }
@@ -851,6 +941,7 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
 // must move, and the page behind fade, without painting anything.
 test.describe('at phone size, with a real finger', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.skip(onMac, "Phone size with a finger, which only Chromium's own pages take: the Mac app draws the desktop layout, in a window at least 900 wide.");
 
   test("the Capture sheet follows a finger on its top in each move's frame, painting nothing, and a quick short flick closes it", async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', "Only Chromium's CDP moves a real finger");
@@ -864,8 +955,10 @@ test.describe('at phone size, with a real finger', () => {
     // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would, as an iPhone 13's.
     await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(844 - 336);
-    // Every screen's code and stylesheet loaded, so none restyles the page mid-drag.
+    // Every screen's code and stylesheet loaded, and Today gone from under the Inbox as it came in, so nothing restyles
+    // the page mid-drag.
     await settled(page);
+    await expect(page.locator('.pane[data-leave]')).toHaveCount(0);
     // How far down the sheet is drawn in this frame: Chromium hands a page a frame's touch moves before its animation
     // frame callbacks.
     const drawnAt = () =>

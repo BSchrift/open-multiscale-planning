@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { anyText, fc, fuzz, jsonValue, printableId, validDay, validInstant } from '../../../test/fuzz';
 import type { PlanProgress } from '../../../core/types';
-import { flowOf, goToStep, logChange, markDone, readFlow, stepOf, unlogChange, withProgress } from './flowState';
+import { flowOf, goToStep, logChange, markDone, progressOf, readFlow, savedNote, stepOf, unlogChange, withProgress } from './flowState';
 import type { PlanFlow, StepKey } from './flowState';
 
 afterEach(() => localStorage.clear());
@@ -129,5 +129,33 @@ describe("another device's progress", () => {
       expect(withProgress(own, { ...quarters, plan_progress: { ...good, step } }, ON)).toBe(own);
     }
     expect(withProgress(own, { ...quarters, plan_progress: { ...good, note: {} } as never }, ON).note).toBe('');
+  });
+});
+
+describe('the note', () => {
+  // Every kind of space, including U+0085, which trim() leaves.
+  const SPACES = [' ', '\t', '\n', '\r', '\v', '\f', '\u0085', '\u00a0', '\u1680', '\u2000', '\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff'];
+  const blank = fc.array(fc.constantFrom(...SPACES), { maxLength: 8 }).map((a) => a.join(''));
+  const begun = (note: string): PlanFlow => ({ ...flowOf(null), begun: true, for: '2027-01-01', stepKey: 'finish', at: '2026-12-26T10:00:00.000Z', note });
+
+  it('is no note when it holds only space, on Finish and when shared', () => {
+    fuzz(blank, (note) => {
+      expect(savedNote(note)).toBeNull();
+      expect(progressOf(begun(note))!.note).toBeNull();
+    }, { examples: [['   '], ['\u0085'], [' \t\n\u3000']] });
+  });
+
+  it('keeps any other note as typed, without the space around it', () => {
+    const words = anyText({ minLength: 1 }).filter((t) => /[^\s\p{White_Space}]/u.test(t));
+    fuzz(blank, words, blank, (before, typed, after) => {
+      const note = savedNote(before + typed + after);
+      expect(note).toBe(savedNote(typed));
+      expect(note).toMatch(/^[^\s\p{White_Space}]/u);
+      // Node 26's V8 (14.6) fails a lone [class] before $ with the u flag when the last character is outside the BMP,
+      // so the class takes a +, which asks the same of the last character.
+      expect(note).toMatch(/[^\s\p{White_Space}]+$/u);
+      expect(typed).toContain(note);
+      expect(progressOf(begun(before + typed + after))!.note).toBe(note);
+    });
   });
 });

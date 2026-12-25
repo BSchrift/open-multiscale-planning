@@ -1,0 +1,1 @@
+On a past day, VoiceOver reads the Done row as it's shown, then its date.

@@ -5,7 +5,7 @@
 import { addDays, formatMinutes, formatTimeOfDay } from '../../../core/dates';
 import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
-import type { LocalDate, Minutes } from '../../../core/types';
+import type { LocalDate } from '../../../core/types';
 import { dayName } from '../weekgrid';
 import { Icon } from '../ds/Icon';
 import './week.css';
@@ -18,11 +18,8 @@ const overlaps = (list: readonly Slot[], date: LocalDate, start: number, end: nu
 const free = (date: LocalDate, ctx: SlotContext) => dayFree(date, 'project', ctx);
 const packed = (date: LocalDate, ctx: SlotContext) => free(date, ctx) < dayBaseAhead(date, 'project', ctx) * TIGHT_SHARE;
 
-/** The week's free time from now on, as the strip counts it. */
-export const weekFree = (week: LocalDate, ctx: SlotContext): Minutes => DAYS.reduce((sum, i) => sum + free(addDays(week, i), ctx), 0);
-
 /** A day in the strip, half an hour a slice: the block being placed, a suggested time, then planned, busy, free or closed. Open time gone by is drawn as closed. */
-function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: LocalDate; draft?: Slot | null; suggested?: Slot | null }) {
+function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: LocalDate; draft?: Slot | null; suggested?: Slot | null; veiled?: ReadonlySet<string> | undefined }) {
   const { ctx, date } = props;
   const hit = (x: Slot | null | undefined, m: number) => !!x && x.date === date && x.start < m + 30 && m < x.end;
   return (
@@ -37,7 +34,9 @@ function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: Loca
             ? 'sug'
             : !isOpen(ctx.availability, date, m, 'project') && !busy
               ? 'closed'
-              : placed
+              : placed && props.veiled?.has(placed.id ?? '')
+                ? 'busy'
+                : placed
                 ? `planned${placed.kind === 'practice' ? ' practice' : placed.kind === 'one_off' ? ' maint' : ''}`
                 : busy
                   ? 'busy'
@@ -54,7 +53,7 @@ function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: Loca
 export interface DayHint {
   suggested?: Slot | null;
   noFit?: boolean;
-  /** Work waiting in To schedule for that day, such as a set day's practice session. */
+  /** Unscheduled work for that day, such as a set day's practice session. */
   waiting?: number;
 }
 
@@ -72,8 +71,11 @@ export function DayStrip(props: {
   hint?(date: LocalDate): DayHint;
   /** Names each day's suggested time on a line of its own, as Schedule does. */
   suggestions?: boolean;
-  /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. */
+  /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. Its say
+   *  starts with its text: '2h planned' for '2h'. */
   under?(date: LocalDate): { text: string; say: string };
+  /** The blocks outside the tag filter, by id: their time draws as busy, taken but of no kind. */
+  veiled?: ReadonlySet<string>;
   /** How many tasks are on each day's list with no time, shown under its date. */
   tasks?(date: LocalDate): number;
   onPick(date: LocalDate): void;
@@ -91,7 +93,24 @@ export function DayStrip(props: {
         const time = suggested && formatTimeOfDay(suggested.start);
         const under = props.under?.(date);
         const tasks = props.tasks?.(date) ?? 0;
-        const say = (tasks ? `, ${tasks} task${tasks === 1 ? '' : 's'}` : '') + (under?.say ? `, ${under.say}` : '') + (time ? `, suggested ${time}` : noFit ? ', no slot for this task' : '') + (waiting ? `, ${waiting} to schedule` : '');
+        // The figures it shows under its date, in order, each with the words for what it counts.
+        const freeFig = freeText ? { text: freeText, say: `${freeText} free` } : null;
+        const noSlot = noFit ? { text: 'No slot', say: 'no slot for this task' } : null;
+        const shown = props.suggestions ? [freeFig, time ? { text: time, say: `${time} suggested` } : noSlot] : [noSlot ?? under ?? freeFig];
+        const figures = [tasks ? { text: String(tasks), say: `${tasks} task${tasks === 1 ? '' : 's'}` } : null, ...shown].filter((f): f is { text: string; say: string } => !!f?.text);
+        const last = figures.at(-1);
+        // The day in full, then what it shows, in the order shown (WCAG 2.5.3 Label in Name), so a figure before the last
+        // is said bare there and in words after: 'Tue Nov 3, T 3, 1h 30m planned, 6h free'.
+        const said = [
+          dayName(date),
+          `${LETTERS[i]} ${Number(date.slice(8))}`,
+          ...figures.slice(0, -1).map((f) => f.text),
+          ...(last ? [last.say] : []),
+          ...figures.slice(0, -1).map((f) => f.say),
+          ...(freeFig && !figures.includes(freeFig) ? [freeFig.say] : []),
+          ...(tight ? ['packed'] : []),
+          ...(waiting ? [`${waiting} unscheduled`] : []),
+        ].join(', ');
         return (
           <button
             key={date}
@@ -99,25 +118,27 @@ export function DayStrip(props: {
             className={`wday${props.suggestions ? ' sched' : ''}${on ? ' on' : ''}${date === today ? ' today' : ''}${tight ? ' tight' : ''}${noFit ? ' nofit' : ''}`}
             aria-pressed={on}
             aria-current={date === today ? 'date' : undefined}
-            aria-label={`${dayName(date)}${freeText && `, ${freeText} free`}${tight ? ', packed' : ''}${say}`}
+            aria-label={said}
             onClick={() => props.onPick(date)}
           >
+            {/* Spaces between the figures, so a check that reads the button's text run together finds them apart; between
+                flex items, they're not drawn. */}
             <span>
               <span>{LETTERS[i]} </span>
               <span className="strong">{Number(date.slice(8))}</span>
-            </span>
+            </span>{' '}
             {tasks > 0 && (
               <span className="wtasks" aria-hidden="true">
                 <Icon name="list" size={16} />
                 {tasks}
               </span>
-            )}
+            )}{' '}
             {!!waiting && <span className="wwait" aria-hidden="true" />}
             {/* A suggestion at the block's own time is the block. */}
-            <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />
+            <DayShape ctx={ctx} placed={props.placed} date={date} veiled={props.veiled} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
             {props.suggestions ? (
               <>
-                <span className="wfree">{freeText}</span>
+                <span className="wfree">{freeText}</span>{' '}
                 <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
               </>
             ) : (
@@ -137,10 +158,8 @@ export function PackedDay(props: { date: LocalDate; ctx: SlotContext }) {
   return (
     <div className="warn">
       <div>
-        <div className="strong">{dayName(date)} is packed</div>
-        <div>
-          {formatMinutes(free(date, ctx))} free of {formatMinutes(dayBaseAhead(date, 'project', ctx))} available that day.
-        </div>
+        <div className="strong">{`${dayName(date)} is packed`}</div>
+        <div>{`${formatMinutes(free(date, ctx))} free of ${formatMinutes(dayBaseAhead(date, 'project', ctx))} available that day.`}</div>
       </div>
     </div>
   );

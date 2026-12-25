@@ -6,7 +6,7 @@
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
@@ -26,6 +26,21 @@ import { Icon } from '../ds/Icon';
 
 function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
+  // The corner card sits over the page, so the page gets room at its foot as tall as the card: scrolled to the end,
+  // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const root = el?.closest<HTMLElement>('[data-layout]');
+    if (!el || !root) return;
+    const measure = () => root.style.setProperty('--prompt', `${el.offsetHeight}px`);
+    measure();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    sized?.observe(el);
+    return () => {
+      sized?.disconnect();
+      root.style.removeProperty('--prompt');
+    };
+  }, [ref]);
   // Filled once the empty region is in the page, so screen readers hear the change.
   const [said, setSaid] = useState('');
   useEffect(() => setSaid(props.said ?? props.label), []);
@@ -266,6 +281,9 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
         <div className="row">
           <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>
             Yes, started
+          </Button>
+          <Button type="button" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next).then(props.onClose)}>
+            Mark done
           </Button>
           <Button
            

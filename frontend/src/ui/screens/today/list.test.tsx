@@ -1,12 +1,12 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../core/dates';
-import { CALENDAR_ID, getRecord, outcomeId, weekPlanId } from '../../../core/records';
+import { CALENDAR_ID, getRecord, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { listRows } from './list';
+import { at, block, planned, task, ZONE } from './today-testing';
 
 afterEach(() => {
   cleanup();
@@ -77,14 +77,6 @@ describe("the list's rows", () => {
   });
 });
 
-// Monday, Nov 2 in Chicago.
-const ZONE = 'America/Chicago';
-const DAY = '2026-11-02';
-const at = (time: string) => localToInstant(DAY, m(time), ZONE);
-const task = (w: Writer, id: string, title: string) => w.create('task', { kind: 'project', project_id: 'p', title, estimate_min: 180 }, id);
-const block = (w: Writer, id: string, taskId: string, from: string, to: string, extra: Record<string, unknown> = {}) =>
-  w.create('time_block', { task_id: taskId, start: at(from), end: at(to), tz: ZONE, ...extra }, id);
-
 async function open(seed: (w: Writer) => Promise<unknown>, time: string, options: HarnessOptions = {}) {
   return renderScreen('today', {
     now: at(time),
@@ -92,7 +84,7 @@ async function open(seed: (w: Writer) => Promise<unknown>, time: string, options
     layout: 'phone',
     ...options,
     seed: async (w) => {
-      await w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
+      await planned(w);
       await seed(w);
     },
   });
@@ -153,7 +145,7 @@ describe("Today's day as a list, on phone", () => {
       '5pmFree until 10pm, 5h',
     ]);
     // A tap grows it into its card, across the list, with what it can do.
-    await userEvent.click(screen.getByRole('button', { name: /^Paint the fence, 1:30pm to 3pm/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ }));
     await waitFor(() => expect(document.querySelector('.tdlist .cev.raised')).not.toHaveClass('inlane'));
     expect(within(await card()).getByRole('button', { name: 'Mark done now' })).toBeVisible();
     expect(within(await card()).getByRole('button', { name: 'Stop for now' })).toBeVisible();
@@ -175,7 +167,7 @@ describe("Today's day as a list, on phone", () => {
     const selected = await waitFor(() => screen.getByRole('button', { name: /^Rake the leaves, 4:30pm to 5pm, Project\. Selected\.$/ }));
     expect(within(await card()).getByRole('button', { name: 'Move' })).toBeVisible();
     // The block in progress goes back to a plain row.
-    expect(screen.getByRole('button', { name: /^Paint the fence, 1:30pm to 3pm/ }).closest('.tlrow')).toHaveTextContent(/^1:30pmNowPaint the fence1h 30m$/);
+    expect(screen.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ }).closest('.tlrow')).toHaveTextContent(/^1:30pmNow Paint the fence1h 30m$/);
     await userEvent.click(selected);
     expect(await screen.findByRole('dialog', { name: 'Rake the leaves' })).toBeVisible();
   });

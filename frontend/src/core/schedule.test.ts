@@ -3,6 +3,7 @@ import { fixedClock } from './clock';
 import { occurrenceId } from './records';
 import {
   blocksToRelease,
+  dayWhen,
   dueAsOf,
   firstDue,
   isOnToday,
@@ -283,6 +284,17 @@ describe('dueAsOf', () => {
     expect(dueAsOf(task({ type: 'seasonal', months: [10, 12] }, '2026-10-01'), '2026-12-09')).toBe('2026-12-01');
     expect(dueAsOf(task({ type: 'seasonal', months: [10, 12] }, '2026-10-01'), '2026-11-20')).toBe('2026-10-01');
     expect(dueAsOf(task({ type: 'seasonal', months: [12] }, '2026-12-05'), '2026-12-09')).toBe('2026-12-05');
+  });
+});
+
+describe('dayWhen', () => {
+  it("says a day's time range or deadline after its date, and a run or a plan as onceWhen does", () => {
+    const day = { type: 'once' as const, from: '2026-11-09' };
+    expect(dayWhen({ between_from: 900, between_to: 1020 }, day)).toBe('Nov 9, 3pm to 5pm');
+    expect(dayWhen({ between_to: 960 }, day)).toBe('Nov 9, before 4pm');
+    expect(dayWhen({ deadline: true }, day)).toBe('Nov 9, deadline');
+    expect(dayWhen({}, day)).toBe('Nov 9');
+    expect(dayWhen({ deadline: true }, { ...day, to: '2026-11-11' })).toBe('Nov 9 to Nov 11');
   });
 });
 
@@ -639,7 +651,8 @@ describe('wording', () => {
   const line = (t: Task, completions: TaskCompletion[] = []) => rowLine(oneOffRows([t], completions, clockAt())[0]!);
 
   it('reads a one-time task with no date, a day or a range', () => {
-    expect(line(task({ type: 'once' }))).toBe('No date');
+    expect(line(task({ type: 'once' }))).toBe('');
+    expect(line(task({ type: 'once' }, null, { estimate_min: 45 }))).toBe('45m');
     expect(line(task({ type: 'once', from: '2026-12-01' }, '2026-12-01'))).toBe('Dec 1');
     expect(line(task({ type: 'once', from: '2026-11-03', to: '2026-11-06' }, '2026-11-03', { estimate_min: 90 }))).toBe('Nov 3 to Nov 6, 1h 30m');
   });

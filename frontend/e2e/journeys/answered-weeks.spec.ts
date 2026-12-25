@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
-import { skipPlanningOnToday, startPlanningThenUndo } from '../seed';
+import { startPlanningThenUndo } from '../seed';
 import { askOnBlock, openStrip } from '../today';
 import { addProject, chicago, firstRun, jumpTo, pane, slide, start, tab, TZ } from './journey';
 
@@ -16,8 +16,8 @@ const nextDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_40
 /** Plans this week from Today: picks, Place the rest at suggested times, Review, Finish. Returns where they went. */
 async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   await tab(page, phone, 'Today');
+  // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningThenUndo(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   const project = page.getByRole('region', { name: 'Finish the first draft' });
   for (const t of picks) await project.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
@@ -38,7 +38,7 @@ async function answer(page: Page, phone: boolean, title: string, result: 'Done' 
   if (phone) {
     await tab(page, phone, 'Today');
     await (await askOnBlock(page, new RegExp(`^${title}, `))).getByRole('button', { name: result, exact: true }).click();
-    await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: new RegExp(`^${title}, .*${result}\\.`) })).toBeVisible();
+    await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: new RegExp(result === 'Done' ? `^${title}, .*Done\\.` : `^Not done, ${title}, `) })).toBeVisible();
     return;
   }
   const prompt = page.getByRole('dialog', { name: 'Block ended' });
@@ -52,17 +52,21 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   const phone = info.project.name === 'phone';
   const errors = await start(page, chicago(MONDAYS[0]!, '08:00'));
   await firstRun(page, 'Write a novel');
-  await skipPlanningOnToday(page);
+  // Finish plan would place each next week's planning a week on, Monday morning, which makes Monday the fuller day and
+  // moves the first pick off Monday evening. With the planning reminder off it places none, so each week plans as the
+  // first does.
+  await tab(page, phone, 'Settings');
+  await pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" }).click();
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2027-03-26');
-  await project.getByRole('button', { name: phone ? '+ Task' : 'Add task', exact: true }).click();
+  await project.getByRole('button', { name: 'Add task', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Add task' });
   for (const n of ORDINALS) {
     for (const title of [`Draft chapter ${n}`, `Notes for chapter ${n}`]) {
       await editor.getByLabel('Title').fill(title);
       await slide(editor.getByRole('slider', { name: 'Time estimate' }), 12, '1h');
       await editor.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(editor.getByRole('status')).toHaveText(`Added ${title}.`);
+      await expect(editor.getByRole('status')).toHaveText(`Added ${title} to Project end.`);
     }
   }
   await editor.getByRole('button', { name: 'Close' }).click();
@@ -117,7 +121,7 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
     await expect(pane(page, 'Today').getByRole('region', { name: /^This week, / })).toBeVisible();
     // Placed on some day, which the strip says has an hour planned, and not on Monday evening: today, which Today shows.
     const strip = await openStrip(page);
-    await expect(strip.getByRole('button', { name: /, 1h planned$/ })).toHaveCount(1);
+    await expect(strip.getByRole('button', { name: /, 1h planned(, |$)/ })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Draft chapter six, ([5-9]|1[01])(:\d\d)?pm to/ })).toHaveCount(0);
   } else {

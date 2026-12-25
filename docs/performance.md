@@ -21,6 +21,7 @@ reports, as `make test-deployed` does on staging.
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Untouched tasks query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Rename a tag on 700 records (report only) | Web, Mac, iPhone Simulator | 300 ms |
 | Rename a tag, its batched write (report only) | Web, Mac, iPhone Simulator | 300 ms |
 | Search ready, and with FTS5 (report only) | Web, Mac, iPhone Simulator | 100 ms |
@@ -76,10 +77,23 @@ What the runs showed beside the numbers:
   (`loadWidgetData`), which is written on every change while the app is open, and the More page's line. They now read
   the same way, which on this account took Plan your week from 29,202 rows to 4,340 for each change, each stop of Pick's
   estimate slider too, the widget from 9,939 to 2,191 and the More line from 24,584 to 2,084, and
-  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen still mounted reads again on every change;
-  since 19 November 2026 a read that finds what the last one did draws nothing (`useQuery` in
-  `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history took a
-  slowed-down browser seconds for one change.
+  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen in
+  sight reads again on every change; since 19 November 2026 a read that finds what the last one did draws nothing
+  (`useQuery` in `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history
+  took a slowed-down browser seconds for one change. Since 15 December 2026 a screen behind another tab reads a change
+  only once it shows again, except Today's own read, which its prompts on every tab need. Before, every screen still
+  mounted read every change, which on the five-year account doubled the statements each change waited behind. Since
+  21 December 2026 a sync's status, such as when it last synced, is read again only by the queries that show it, and a
+  read a change lands in stops, sending none of its statements still waiting. Before, every query read again after each
+  sync, and a read made stale still ran to its end, so an Undo made just after a sync and a move on desktop Week waited
+  behind two rounds of every screen's reads: 15 seconds on CI's slowed browser, the deployed journey's whole limit.
+  That let the phone's Today catch up between two captures made one after the other, where before its reads kept being
+  overtaken, and catching up was slow: its strip, footer and day's list each read the week and worked it out again, with
+  the page held for 0.2 to 0.6 seconds each time on CI's runner, and the next save waited for it. Since 22 December 2026
+  the week is read and worked out once for everything on the page (`screens/week/useWeek.ts`), and the page behind Capture
+  on the phone waits until Capture closes (`Db.hold` in `core/db.ts`). Since 23 December the reminders, read again
+  after every change, no longer draw the whole app again with them (`OutOfSight` in `ui/app/Shell.tsx`), which on the
+  phone came as the next capture's first letters were typed, and Capture looks for matches in a pause between keys.
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first
@@ -111,8 +125,8 @@ event's own timestamp, a pointer's click from its pointerdown, so time the page 
 | `sync.pull` | A sync starting | A screen drawn with what it brought; dropped when it brought nothing | `core/syncRunner.ts`, `ui/app/store.tsx` |
 | `notify.action` | A notification's answer reaching the app | The answer committed | `ui/app/reminders.ts` |
 
-The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web,
-and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
+The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web
+and of the iPhone app's web view, and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
 
 Still to mark: `popup.open` and `popup.save` in the task popup, `process.step` in Process, `drag.frame` and `drag.drop`
 on Today's timeline and Week, and `plan.step` in Plan the week, whose screens were being changed when the marks went
@@ -131,14 +145,18 @@ device's database, as a sync would apply it, so no sync is timed but `sync.first
 
 The browser loads them through `window.multiscaleApply`, which dev builds and the runner's build (`vite build --mode
 perf`) have and production bundles drop. `e2e/perf-seeds.spec.ts` checks that a year and a new account arrive whole.
+It has SQLite make its statistics again once the records are in, as a sync does: without them a tick on desktop Today
+took 26 seconds to show on five years of data in CI, and with them 1.6. To time what a person meets, also launch once
+more and let what has expired go, as below and as `openLaunched` in `e2e/perf/harness.ts` does: that tick then takes
+about 0.4.
 
 Their records carry no expiry, as an account's from before retention don't. So the first launch on them works out
 every record's expiry and removes what retention no longer keeps (`core/expiry.ts`): a fifth of a year's records, and
 over half of five years', which leaves about 18,500. Today stays empty until that's done: about 35 seconds in CI's
 desktop Chromium on five years, and over two minutes with the phone's CPU slowed. A device does that once, the first
 time it launches with records from before retention, so it isn't a KPI. The runner launches each build once on the data
-at full speed and waits for a record that launch removes to be gone (`openLaunched` in `e2e/perf/harness.ts`), and the
-KPIs time the actions and launches after it, as the Mac app's do.
+at full speed and waits for what that launch removes to be gone (`openLaunched` in `e2e/perf/harness.ts`), however long
+it takes, unless it gets no further for a minute. The KPIs time the actions and launches after it, as the Mac app's do.
 
 ### The runner
 
@@ -157,10 +175,10 @@ read too. It's report-only: it fails when a spec can't run, never on a timing.
   HTTP cache; a cold Mac start is the first launch of a pair.
 - **Results:** the raw samples, a summary per build and, with a base, the comparison as the PR comment shows it, in
   `frontend/test-results/perf`.
-- **Slower** means all of: the samples differ (Mann-Whitney, p < 0.01), the p95 is more than 10% over the base's, and
-  by more than the KPI's floor (2 ms for frames and typing, 5 ms for quick actions, 25 ms for screens and sync, 100 ms
-  for starts). `sync.push` is never compared: the 2-second wait before a push hides a slower one, which `sync.send`
-  catches.
+- **Slower** means the samples differ (Mann-Whitney, p < 0.01) and the median or the p95 is more than 10% over the
+  base's, and by more than the KPI's floor (2 ms for frames and typing, 5 ms for quick actions, 25 ms for screens and
+  sync, 100 ms for starts). `sync.push` is never compared: the wait before a push, 2 seconds after the last edit or 10 after the
+  first while edits keep coming, hides a slower one, which `sync.send` catches.
 
 It replaces the two capture benchmarks, `BENCH=1` in `e2e/capture-bench.spec.ts` and the Mac app's: their open, typing
 and Enter-to-saved timings are `capture.open`, `capture.key` and `capture.save`, and the shortcut panel's is
@@ -180,16 +198,44 @@ fails if one is back in those files: moving them out took it from 199.0 KB to 16
 everything a cold first load fetches until Today is interactive, is counted by the runner's cold starts in a browser:
 291 KB on that day, gzipped.
 
+### Targets
+
+The targets in `config/perf.ts` are report-only: a run prints "over" beside a number past its target, the dashboard
+draws them across, and nothing fails on them. On 13 December 2026 the ones CI measures were moved from the starting
+points to what the app did from 29 November to 13 December, plus some headroom
+([#203](https://github.com/BSchrift/open-multiscale-planning/issues/203)): for each platform and data scenario, each of
+p50, p95 and p99 is the 90th percentile of that number over the period's runs, plus a quarter, rounded up to two
+significant figures, as the battery budgets were. That's 115 main runs on Linux for the browser at both sizes and the
+Mac app on a new account, a year and five years; the 8 nightly runs for sync on each network; and the 6 iPhone nightly
+runs on a year. The memory counts stay exact. The first two weeks of runs weren't used: the large-history work made
+capture, the screens and the starts several times faster during them, so they no longer describe the app. Main's runs
+from 12 December to the morning of 13 December were left out too: Done on the phone with five years took 550 to 990 ms
+from #503 until #573 fixed it.
+
+Left as they were: the iPhone's cold and warm starts, whose runs timed the test's launches rather than the app's until
+#578, so they wait for two weeks of its runs; what nothing measures yet, such as the iPhone with five years, Week on a
+phone, the task popup, Process, drag and drop, Plan the week and notifications; `sync.first`, which stays the
+history-scale budget; `web.initial`'s 200 KB, which blocks; the battery budgets, set on 12 December; and the server's
+per-route targets, which come from staging's logs.
+
+Moving them loosened the targets the app missed by most: cold starts on the phone over slow 4G (3.5 s to 8.8 s at p95),
+Analytics on the phone with five years (800 ms to 1.8 s), and capture and the screens on the iPhone Simulator
+(`capture.key` 33 ms to 780 ms). Those targets now show those KPIs getting worse, not missed every night.
+
 ## In CI
 
-Report-only until phase 3: nothing on a timing blocks a merge, and only the bundle bytes above do.
+A timing blocks a merge only on the PR check, and only for the KPIs in `BLOCKING` in `config/perf.ts`: each one once
+its A/A false alarms stayed under 2% for two weeks, with a maintainer's OK for it. None is in it yet. The bundle bytes
+above block from the first day.
 
 **Each PR** (`.github/workflows/perf.yml`, the `perf` check): desktop Chromium and the 4× slower phone, each in its own
-Linux job, time the PR's merge with its base beside the base commit on the same runner, 100 samples per KPI after 20
-thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides. One
+Linux job, time the PR's merge with its base beside the commit it merged into on the same runner, 100 samples per KPI
+after 20 thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides. One
 comment on the PR, updated on each push, says what's slower, faster and unchanged, with the bundle note; the raw
 samples are the run's artifacts. A fork's PR can't comment, so its numbers are in the run's summary. The perf check
-fails only when the timing couldn't run. No iPhone or Mac app run on a PR: the macOS runners are few and shared.
+fails when the timing couldn't run, or when a KPI in `BLOCKING` is confirmed slower and the slowdown isn't accepted
+(below). Any label change times it again, so a label never cancels a timing and leaves a skipped check. No iPhone or
+Mac app run on a PR: the macOS runners are few and shared.
 
 **Each merge to main** (`.github/workflows/perf-main.yml`): the fuller set on Linux, timed beside the previous main
 commit, in nine jobs at once, a platform and a scenario each: desktop, phone and the Mac app under xvfb, on a year of
@@ -199,7 +245,8 @@ the newest commit waiting runs after it. Each run's comparison is in its summary
 
 **Each night main moved** (`.github/workflows/perf-nightly.yml`, at 04:30 UTC, away from midnight UTC when the iPhone
 tests' seed waits for its blocks to fit in a day): every scenario on Linux, each job a platform and a scenario, each
-timed beside the same commit built again (an A/A run), with the OS file cache emptied before each cold start:
+timed in turn with the last night's commit on the same machine, and with itself a second time (an A/A run), each build
+going first, second and last as often, with the OS file cache emptied before each cold start:
 
 - the browser and the Mac app on a year (500 samples, 30 cold and warm starts, 10 on the phone), a new account and five
   years; the browser offline once loaded (`+offline`), which should stay within 10% of online; and the phone with its
@@ -209,25 +256,53 @@ timed beside the same commit built again (an A/A run), with the OS file cache em
   a 10-second outage every 2 minutes), shaped once the devices are signed in: `sync.send`, `sync.push` and `sync.pull`;
 - on the good network, capture and the screens while 5,000 records from a third device come down, against the same
   device idle (p95 within 1.5 times, and no main-thread task over 200 ms), and two devices capturing every second for
-  a minute, which must end up with the same Inbox;
+  a minute, which must end up with the same Inbox and push within 12 seconds at p95 (`sync.push`), since steady
+  editing waits at most 10 seconds from its first edit;
 - battery's busy minute on the browser at both sizes and in the Mac app on Linux, and the Mac app's idle soak on a
   macOS runner, this commit alone (Battery, below).
 
-What the A/A run calls slower or faster is a false alarm. Each night's go to `perf-data` with the results, and their
-rate over two weeks decides in phase 3 whether a KPI may ever block. A KPI more than 10% and its floor over main's
-baseline fails the run, which GitHub emails. Phase 3, calibrating the targets and gating the reliable KPIs, is tracked
-in [#203](https://github.com/BSchrift/open-multiscale-planning/issues/203).
+What the A/A run calls slower or faster is a false alarm, and each night's go to `perf-data` with the results. In the
+16 nights from 18 November to 13 December 2026, 2 of 2,119 comparisons were false alarms, both in November and both in
+scenarios the PR check doesn't run: `capture.key` offline on the phone and `nav.analytics` on the 6× phone. None of the
+seven KPIs the PR check compares had one on its platforms, and on the PR check itself, the 38 PRs that changed nothing
+in `frontend/` or `config/`, so timed the same app twice, found nothing slower.
+
+**A slowdown fails the nightly**, which GitHub emails, once the night is on `perf-data`. Each row is held against the
+commit of the last night that timed it, so a slowdown turns one night red, and the next compares with the slower app. A
+KPI is slower when it's slower than the last night's, as above, by both of tonight's timings and again in a second round
+of fresh samples. One that comes in smaller steps than that, night after night, stays quiet: main's runs on the
+dashboard show it.
+
+The median counts as well as p95 because it moves less by chance: of 6,547 times one machine timed the same app twice,
+19 nights' A/A runs and 58 merges to main that didn't change the app, one round called the median different 4 times and
+p95 24. And p95 can hide a slowdown: #738 made Capture open about 40% slower on the phone, in both rounds of its own
+check, whose second put p95 0.2 ms under the floor, so the check, which judged p95 alone until 22 December 2026, passed
+it. By the rule it has now, its recorded samples are slower in both rounds, and the 189 recorded runs of PRs that didn't
+change the app are as quiet as before: of 2,472 comparisons, a first round called 4 slower, each by its p95, and no
+second round agreed.
+
+Nights aren't compared by the numbers they recorded, because each gets another machine. The Mac app's median warm start on
+a new account ran from 482 to 854 ms over the 14 nights from 3 to 22 December 2026, with nothing slower in it by any of
+main's runs, which time each commit beside the last. Main's baseline, which the nightly used to read, also leaves the file
+cache full before a cold start, and it listed 6 to 23 KPIs as slower on each of the last 12 nights.
+
+Sync between two browsers is timed on tonight's build alone, so it is held against its last 10 nights: slower when a
+median, of 10 samples or more, or a p95, of 20 or more, is more than half again the slowest of them, and its floor
+over it, once there are 5 nights. That only sees a large slowdown. The flaky network is left out, since when its outages
+land decides its timings. Memory and battery, one number a night each, aren't compared.
 
 **The iPhone** (`.github/workflows/perf-ios.yml`, `scripts/test-perf-ios.sh`): nightly at 05:00 UTC when `frontend/`
 changed since the last run, and on a PR when someone adds the `perf-ios` label, never on every PR. `PerfUITests`
-loads a year of history from the test page as a sync would, launches the app 5 times (the first after install cold,
-the rest warm, each from the test's clock to Today interactive on the page's), then captures and goes through the
+loads a year of history from the test page as a sync would and as the first launch leaves it, expiries filled in and
+what has expired removed, as the browser runner does, launches the app 5 times (the first after install cold, the rest
+warm, each from its web view's navigation to Today interactive, as on the web), then captures and goes through the
 screens 30 times each and comes back to the app 5 times. The app keeps its measures where the test page reads them
 back, since XCUITest can't read the app's page: a debug switch the test page sets, which nothing else does. The app's
 peak memory and memory warnings come from the diagnostics plugin's report of that session, and the web view's peak from
 the Mac's side, where the Simulator's processes run (its resident size, near enough its footprint). Then the same on
 an iPhone SE (3rd generation) Simulator, for its small screen and older WebKit; a Simulator runs at the Mac's speed,
-so it's not a slow phone. The nightly's results go to `perf-data`.
+so it's not a slow phone. Then battery's busy minute and idle soak on an iPhone 16 (Battery, below). The nightly's results go to
+`perf-data`.
 
 **Once a week** (`.github/workflows/perf-mac.yml`, Sunday at 06:00 UTC): the Mac app's KPIs on a macOS runner, 200
 samples and 20 cold and warm starts after emptying the file cache, set beside the Linux numbers in main's baseline in
@@ -244,13 +319,14 @@ Neither stops the suites. Together they add about five minutes to the nightly.
 
 **Results** go to the `perf-data` branch, which only the scheduled and main performance workflows write (`scripts/perf-data.sh`):
 one file per run under `runs/<day>/`, with each KPI's sample count, p50, p95 and p99, the commit and the runner, and
-`baseline.json`, each KPI's median over main's last 10 runs, which trends and the nightly comparisons read. The
+`baseline.json`, each KPI's median over main's last 10 runs, which trends read. The
 targets stay here, in `config/perf.ts` and this file.
 
 **Accepting a slowdown on purpose:** the `perf-accepted` label, which only maintainers can add, and a "Performance"
-section in the PR description naming the KPI, the cost and why it's worth it. The comment then says it's accepted.
-While everything is report-only that's all it does; once a KPI blocks, it lets that KPI's check pass. If an absolute
-target changes, the PR changes `config/perf.ts` and this file in the same diff.
+heading in the PR description, with the KPI, the cost and why it's worth it under it. The comment then says it's
+accepted, and a KPI that blocks lets the check pass. Write the heading first: adding the label times the PR again and
+reads the description then. If an absolute target changes, the PR changes `config/perf.ts` and this file in the same
+diff.
 
 ## The dashboard
 
@@ -322,7 +398,7 @@ private file system (OPFS), so a committed change is on disk.
 **Notes list and Notes search** are read on each device's own database after its first sync, as Today, Week and Done
 are, the median of five runs: the list is what the Notes screen loads, every live note with its attachments counted, and
 search is a keystroke's work, the JavaScript filter over that list, ignoring case and accents. Both are report only until
-they have a baseline. Where sql.js runs, every edit rewrites the whole database to IndexedDB, and notes, never purged
+they have a baseline. Without OPFS, every edit rewrites the whole database to IndexedDB, and notes, never purged
 and some 20,000 characters long, make that file larger for every edit.
 
 **The tag list** is `tagList`: each tag on a live task or note, with how many have it, read on the type index when
@@ -349,7 +425,8 @@ five runs each. Beside them, the same searches on an FTS5 index of titles, descr
 schema and dropped after, where that SQLite has FTS5: the spec adds FTS5 where the list misses a budget. The five-year
 history gives a third of its tasks a description for these, which took the mean to 449 bytes and `HISTORY.version` to 3. On iPhone they're also
 timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`, on the history landed in a database of
-its own, its numbers on one line starting `SEARCH iphone`.
+its own, its numbers on one line starting `SEARCH iphone`, with `search_text_mb`, the folded text the list holds, as its
+memory, since WebKit tells a page no heap size.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
 **the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until
@@ -381,10 +458,10 @@ failing a release; real devices' numbers don't have budgets yet (Budgets, below)
 
 | Event | From | When | Attributes |
 | --- | --- | --- | --- |
-| `app.sync.count` | Web, Mac, iPhone | Each minute, with the heartbeat | `sync.count`, the sync requests the server answered since the last one, and `sync.bytes`, about the bytes of JSON they sent and received, counted before the gzip a large answer travels in, so up to about eight times what crossed the network |
-| `app.energy.sample` | Mac | Each minute, with the heartbeat, one for each kind of process | `energy.process` (main, renderer or gpu), `energy.cpu_percent` and `energy.idle_wakeups_per_s` over the minute, from Electron's `app.getAppMetrics()`, and `energy.window_visible` |
-| On `app.heartbeat` | Mac | Each minute | `device.battery.charging` (on AC power) and `device.thermal_state` |
-| On `app.heartbeat` | iPhone | Each minute | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
+| `app.sync.count` | Web, Mac, iPhone | Every 5 minutes, with the heartbeat | `sync.count`, the sync requests the server answered since the last one; `sync.minutes`, the minutes it covers, which the API fills in as 1 for apps from before heartbeats came every 5; and `sync.bytes`, about the bytes of JSON they sent and received, counted before the gzip a large answer travels in, so up to about eight times what crossed the network |
+| `app.energy.sample` | Mac | Every 5 minutes, with the heartbeat, one for each kind of process | `energy.process` (main, renderer or gpu), `energy.cpu_percent` and `energy.idle_wakeups_per_s` since the last one, from Electron's `app.getAppMetrics()`, and `energy.window_visible` |
+| On `app.heartbeat` | Mac | Every 5 minutes | `device.battery.charging` (on AC power) and `device.thermal_state` |
+| On `app.heartbeat` | iPhone | Every 5 minutes | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
 | `app.energy.daily` | iPhone | When MetricKit delivers a day, about once a day, in the next run | `energy.day`, the day it covers; `energy.cpu_seconds`, `energy.gpu_seconds`, `energy.cellular_bytes`, `energy.wifi_bytes`, `energy.foreground_seconds`, `energy.background_seconds`, and `energy.hang_seconds`, from MetricKit's histogram of hangs, each bucket's middle times its count |
 | `app.energy.exception` | iPhone | When MetricKit reports that iOS stopped the app for too much CPU in the background, or for writing too much to disk | `energy.exception.kind` (cpu or disk), `energy.exception.cpu_seconds` or `energy.exception.disk_bytes`, and `code.function`, the frame sampled most as its binary and offset (App+0x28a3c), never the rest of the stack |
 
@@ -411,14 +488,18 @@ alone, signed in to the stand-in API in `e2e/api.ts`, which counts the sync requ
 carry both ways. Their numbers go to `perf-data` and the performance dashboard's Battery section, one a run.
 
 - **The idle soak** (`PERF_SCENARIOS=idle`, Mac app): a year of history, signed in, with everything the first launch
-  wrote pushed, then the window closed, as its close button leaves it, for 10 of the app's own heartbeats
-  (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
-  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the minutes, and
+  wrote pushed, then the window closed, as its close button leaves it, for 10 minutes by the app's own
+  heartbeats, two of them (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
+  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the heartbeats, and
   the syncs: the 5-minute timer's two. On a macOS runner, since idle wakeups are macOS's measure.
 - **The busy minute** (`PERF_SCENARIOS=busy`, browser at both sizes and the Mac app, on Linux): capture, process three
   Inbox items with Mark done, move a block 15 minutes with the keyboard, then Sync now, each change pushed before the
   next, as when someone pauses between them. It counts the CPU time (the browser's page and GPU processes, or all the
   Mac app's), the sync bytes and the syncs: six.
+
+Both runs put the app in a time zone where it's about noon (`BATTERY_ZONE`), so the busy minute's block, two hours on,
+stays on today, and no new day starts during a run, whatever hour the nightly starts: GitHub can start a scheduled run
+hours late, and a run after 10 pm UTC once waited for midnight to find the block, syncing every 5 minutes meanwhile.
 
 A history from before retention fills in every record's expiry at its first launch and pushes them a few hundred
 records a request, about 60 requests for a year; both runs press Sync now until a sync pushes nothing before they
@@ -443,16 +524,48 @@ the soak on `macos-15`, the busy minute on `ubuntu-latest`.
 | `battery.idle.wakeups` | Mac app | the same 7: 67.0 to 67.3 a second | 85 a second |
 | `battery.idle.syncs` | Mac app | the same 7: 2 each | 2 |
 | `battery.busy.cpu` | Web desktop | 7 runs: 1,860 to 3,050 ms, p90 3,050 | 4,000 ms |
-| `battery.busy.cpu` | Web phone | none finished in CI yet | none yet |
-| `battery.busy.cpu` | Mac app | 1 run: 2,940 ms | none yet |
+| `battery.busy.cpu` | Web phone | 3 runs: 16,640 to 17,150 ms, p90 17,150 | 22,000 ms |
+| `battery.busy.cpu` | Mac app | 4 runs: 2,130 to 2,940 ms, p90 2,940 | 4,000 ms |
 | `battery.busy.bytes` | All three | every run: 1.7 KB | 2 KB |
 | `battery.busy.syncs` | All three | every run: 6 | 6 |
 
 The soaks are runs 49002880696, 49004999622, 49005005405, 49005011533, 49009189671, 49009196110 and 49009202492; the
 busy minutes are the same runs' battery jobs, whose phone runs stopped at a fault in the test, since fixed, before the
-Mac app's turn. The phone's and the Mac app's busy-minute CPU get budgets from their first week of nightly runs. The idle soak's wakeups are steady at about 67 a second with
+Mac app's turn. The phone's and the Mac app's busy-minute CPU are from runs 49026528715, 49026534056 and 49026539608,
+after that fix, and the Mac app's also from 49002880696; those three runs' desktop numbers waited for midnight (In CI,
+above) and aren't counted. The idle soak's wakeups are steady at about 67 a second with
 the window closed: what a macOS runner's virtual machine shows, not yet compared with a real Mac's.
 
 Real devices' numbers (the environments' dashboards, Battery) get budgets the same way once someone reads two weeks of
 them: they're in staging's and prod's own CloudWatch logs, which this was set without.
+
+### The iPhone's battery run in CI
+
+Each night, after the iPhone's other KPIs, `PerfUITests` times two windows on an iPhone 16 Simulator
+(`scripts/test-perf-ios.sh`, `.github/workflows/perf-ios.yml`), report-only, its results on `perf-data` with the rest.
+The app has a year of history and a block half an hour out, and is signed in from the test page to a stand-in API
+(`frontend/scripts/stand-in-api.ts`) that answers every sync with nothing new, as the browser's battery run's does.
+GitHub's macOS runners have no Docker, so the local stack can't run there; the app's syncs are real requests, only
+their answers are empty. As in the runs above, the test presses Sync now to the end twice before either window, so the
+expiry backfill of the seeded year isn't counted.
+
+- **The busy minute,** scenario `busy`: from coming back to the app to leaving it, capture, process three Inbox items
+  (Mark done), move a block (Move, then the next free time), and Sync now. `battery.busy.cpu`, `battery.busy.bytes` and
+  `battery.busy.syncs`.
+- **The idle soak,** scenario `idle`: the app left in the background for 10 minutes (`PERF_SOAK_MINUTES`), the one fixed
+  wait in the tests, since the time is what's measured. `battery.idle.cpu`, `battery.idle.syncs` and
+  `battery.idle.timers`.
+
+The debug build, with the switch only this test sets, notes each time the app leaves the screen or comes back: the
+app's CPU time from `task_info` (its threads that ended and those still running), and the page's counts so far, its
+timer fires (each `setTimeout` and `setInterval` callback), and the syncs it was answered and their bytes, counted as
+`app.sync.count` counts them (`BatteryMarks` in `BridgeViewController.swift`; a release build never compiles it). The
+test page hands the marks back. The page's JavaScript runs in WebKit's own processes, outside the app's, so their CPU
+time comes from the Mac, where the Simulator's processes run, sampled each second with `ps`: each end of a window can be
+up to a second early. A window's CPU time is the app's and WebKit's together.
+
+A Simulator runs at the Mac's speed, and XCUITest reading the screen costs the app CPU in the busy minute, so these
+numbers compare only with earlier runs on the same runner type, which `perf-data` keeps with each run (`macos-15`),
+never with a phone. Only a real iPhone shows what the radio costs when a sync wakes it, how soon iOS suspends the app,
+and the energy it all takes: those come from the telemetry above.
 

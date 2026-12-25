@@ -11,20 +11,25 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { GRAB_PX } from '../../src/ui/components/weekgrid/holdMs';
 
+/** Week's work with no time, as this release calls it and as the one before does. */
+const UNSCHEDULED = /^(Unscheduled|To schedule)$/;
+
 /**
  * The time zone the page runs in: the runner's own, unless it's late on Sunday there. The journey asks for a suggested
  * half hour later this week, and suggestions end at the default closed hours from 10pm, so late on Sunday the week has
- * no room left. Then the page runs in Honolulu, 10 hours behind UTC, the runner's zone on CodeBuild, where it's still
- * Sunday morning or early afternoon. A runner so far east that it's late on Sunday in Honolulu too gets Kiritimati, a
- * day ahead of Honolulu, where it's Monday. A zone rather than a page clock, since a zone moves no clock: what the page
- * writes to the shared test user carries the real time.
+ * no room left. It also drags its check to 7pm on the week's last day, and compat leaves checks there for the
+ * clean-up to take off, so on Sunday from 7pm neither can, the time having begun or gone: four compat runs on CI
+ * failed between 7:14pm and 7:32pm UTC on 13 December. Then the page runs in Honolulu, 10 hours behind UTC, the
+ * runner's zone on CodeBuild, where it's still Sunday morning or early afternoon. A runner so far east that it's late
+ * on Sunday in Honolulu too gets Kiritimati, a day ahead of Honolulu, where it's Monday. A zone rather than a page
+ * clock, since a zone moves no clock: what the page writes to the shared test user carries the real time.
  */
 export function timezoneWithRoom(now = new Date()): string | undefined {
-  // From 8pm, since the journey starts some minutes after the page opens, and needs half an hour before 10pm.
+  // From 6pm, since the journey reaches its drag to 7pm some minutes after the page opens, after a first sync.
   const lateSunday = (timeZone?: string) => {
     const parts = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(now);
     const part = (type: string) => parts.find((p) => p.type === type)?.value;
-    return part('weekday') === 'Sun' && Number(part('hour')) >= 20;
+    return part('weekday') === 'Sun' && Number(part('hour')) >= 18;
   };
   if (!lateSunday()) return undefined;
   return lateSunday('Pacific/Honolulu') ? 'Pacific/Kiritimati' : 'Pacific/Honolulu';
@@ -67,7 +72,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // Process: a practice made from the card takes the item with it, in one change that one Undo takes back. The release
   // before, which the prod Test step meets, has had the picker since Nov 13, so both take the same steps.
   await nav.getByRole('button', { name: /Inbox/ }).click();
-  await page.getByRole('button', { name: `Assign ${title}`, exact: true }).click();
+  await page.getByRole('button', { name: rowButton(title) }).click();
   // New practice is at the foot of the place list now; the release before has it on the card.
   await expect(page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('heading', { level: 1 })).toBeVisible();
   const onCard = page.getByRole('button', { name: 'New practice from this item' });
@@ -98,13 +103,22 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // The second check is on the card now, for the cleanup below to delete.
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
 
-  // Week: it waits in To schedule; a suggestion places it, and Undo brings it back.
+  // Week: it's unscheduled; a time offered places it, and Undo brings it back. In this release it's a row, its kind before
+  // its line, with the time on it; in the release before, a To schedule card, its kind after, which opens to its times.
+  // Prod's Test step takes the journey on the web app prod still serves, so it takes either.
   await nav.getByRole('button', { name: 'Week' }).click();
-  const lane = page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: `${title}, One off, 30m, to schedule` });
+  const lane = page.getByRole('region', { name: UNSCHEDULED });
+  const card = lane.getByRole('button', { name: new RegExp(`^${title}, (One off, 30 minutes|30m, One off, to schedule)$`) });
+  // On a long history the check comes after what's left over, past the first of them.
+  await expect(card.or(moreOf(lane)).first()).toBeVisible();
+  await showAll(lane);
   await expect(card).toBeVisible();
-  await card.click();
-  await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  const time = lane.getByRole('button', { name: new RegExp(`\\d[ap]m: ${title}$`) });
+  if (await time.count()) await time.click();
+  else {
+    await card.click();
+    await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
+  }
   // The toast with Undo shows once the change is saved, and goes after 5 seconds. Week takes the card away only once it
   // has read the change back, which on prod's shared test user's history can take longer than that (see the expect
   // timeout in playwright.config.ts), so waiting for the card first can leave no Undo to press. As soon as Undo shows,
@@ -124,49 +138,64 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   const placed = page.getByRole('button', { name: new RegExp(`^${title}, .* One off\\.`) });
   await expect(placed).toBeVisible();
 
-  // While editing, dragged back onto To schedule, it comes off the calendar.
-  await editWeek(page);
-  const block = page.getByRole('group', { name: new RegExp(`^${title}, `) });
-  // Pressed near its left end: its × to take it off sits at the top right, and takes a press for itself. Beside another
-  // block at the same time, it's half as wide, and its middle is under the ×.
-  await dragTo(page, block, () => ({ x: 8, y: 6 }), lane, (l) => ({ x: l.x + l.width / 2, y: l.y + 12 }));
-  await expect(block).toHaveCount(0);
+  // Remove from calendar in its popup takes it off, back to Unscheduled.
+  await removeFromCalendar(page, placed, title);
+  await expect(placed).toHaveCount(0);
   await expect(card).toBeVisible();
-  await page.getByRole('button', { name: 'Done editing' }).click();
 
   // Marked done, it leaves.
-  await card.click();
-  await page.getByRole('group', { name: title }).getByRole('button', { name: 'Mark done' }).click();
+  await markDone(page, lane, card, title);
   await expect(card).toHaveCount(0);
 }
 
-/** Week's editing, from this week: Skip for now first, while the week still asks to be planned. */
-async function editWeek(page: Page): Promise<void> {
-  const edit = page.getByRole('button', { name: "Edit this week's plan" });
-  // Skip for now is × on desktop, and is kept on the week's plan for every device.
-  const skip = page.getByRole('button', { name: /^Skip (for now|planning this week)$/ });
-  // Week draws one or the other once it has loaded. Counted before then, it has neither, and waiting on Skip for now
-  // waits for good on a week that doesn't ask: every staging run from 19 November did, as staging's Week drew late.
-  await expect(edit.or(skip).first()).toBeVisible();
-  if (!(await edit.count())) await skip.click();
-  await edit.click();
+/** What shows the rest of Week's unscheduled work, which this release lists the first of. */
+const moreOf = (lane: Locator) => lane.getByRole('button', { name: /^Show \d+ more$/ });
+async function showAll(lane: Locator): Promise<void> {
+  if (await moreOf(lane).count()) await moreOf(lane).click();
+}
+
+/** By its row's circle in this release, and in the one before by Mark done on its opened card. */
+async function markDone(page: Page, lane: Locator, card: Locator, title: string): Promise<void> {
+  const circle = lane.getByRole('checkbox', { name: `${title} done`, exact: true });
+  if (await circle.count()) return circle.first().click();
+  await card.click();
+  await page.getByRole('group', { name: title }).getByRole('button', { name: 'Mark done' }).click();
 }
 
 /**
+ * Remove from calendar in a block's popup on Week, which both releases have: the block comes off the calendar, and a one
+ * off picked for the week goes back to Unscheduled. The popup stays open, with the block's section gone, so it's closed.
+ * Its click event is sent to the block itself: blocks at the same time are drawn side by side, each half as wide, and a
+ * real click can land on the one beside it.
+ */
+async function removeFromCalendar(page: Page, block: Locator, title: string): Promise<void> {
+  await block.dispatchEvent('click');
+  const popup = page.getByRole('dialog', { name: title });
+  await popup.getByRole('region', { name: 'Time block' }).getByRole('button', { name: 'Remove from calendar', exact: true }).click();
+  await expect(popup.getByRole('region', { name: 'Time block' })).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toHaveCount(0);
+}
+
+/** An Inbox row's button to Process: "Process" now, "Assign" on the release before, which compat runs this on. */
+const rowButton = (title: string) => new RegExp(`^(Assign|Process) ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
+/**
  * Takes away the checks a journey leaves, which a run that fails part way leaves for the next: Inbox items are
- * deleted, a check on the calendar from now on is taken off it, and a one off still waiting in this week's To schedule
+ * deleted, a check on the calendar from now on is taken off it, and a one off still waiting in this week's Unscheduled
  * is marked done. A check left on the calendar changes what the next run meets: on prod, on 19 November, one left at
  * 7pm on the last day, the time the journey drags to, was drawn beside the journey's own block, and the journey's press
  * landed on that block's ×; this checkout's web app asks before putting a second block there at all. A check that has
- * already ended stays, as Week can't take it off, and putPromptsAway puts its question away.
+ * already ended stays, as Week can't take it off, and putPromptsAway puts its question away. `checks` is how the titles
+ * of the checks to take away start, as a regular expression: by default every run's.
  */
-export async function clearLeftChecks(page: Page): Promise<void> {
+export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Compat) check '): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
-  for (let left = page.getByRole('button', { name: /^Assign (Deployed|Staging|Compat) check / }); await left.count(); ) {
-    const name = (await left.first().getAttribute('aria-label'))!.replace(/^Assign /, '');
-    const row = page.getByRole('button', { name: `Assign ${name}`, exact: true });
+  for (let left = page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }); await left.count(); ) {
+    const name = (await left.first().getAttribute('aria-label'))!.replace(/^(Assign|Process) /, '');
+    const row = page.getByRole('button', { name: rowButton(name) });
     await left.first().click();
     // Delete is in More now; it was on the card before, as "Delete/done" before that, which a deployment may still be
     // serving. Process can open with its delete question already showing, so answer it if it's there.
@@ -178,7 +207,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
     // Process open). Process then opens on the rest of the Inbox, or not at all on an Inbox left empty, so only the
     // item's own card is answered, and Process is closed wherever it opened.
     const card = process.getByRole('heading', { name, exact: true });
-    const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^Assign / }).count()));
+    const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^(Assign |Process (?!\d+ items?$))/ }).count()));
     await expect.poll(async () => (await card.isVisible()) || (await elsewhere()), { timeout: 15_000 }).toBe(true);
     if (await card.isVisible()) {
       if (await more.isVisible()) {
@@ -199,23 +228,33 @@ export async function clearLeftChecks(page: Page): Promise<void> {
     await expect(row).toHaveCount(0);
   }
   await nav.getByRole('button', { name: 'Week' }).click();
-  // Its × takes a block off the calendar while editing, and puts a one off picked for the week back in To schedule.
-  await editWeek(page);
-  for (let left = page.getByRole('button', { name: /^Remove (Deployed|Staging|Compat) check / }); await left.count(); ) {
-    const name = (await left.first().getAttribute('aria-label'))!;
-    // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
-    // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
-    // November). A key press goes wherever focus is, and a Block ended question that opens as it's sent takes it
-    // (staging's compat run, 24 November), maybe answering the question. Neither can take an event sent to the ×.
-    await left.first().dispatchEvent('click');
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  // Week draws its heading with its blocks, once it has read the week. Read before then, there's nothing to take off.
+  await expect(page.getByRole('heading', { name: 'This week', level: 1 })).toBeVisible();
+  // Remove from calendar in its popup takes a block from now on off the calendar, and puts a one off picked for the week
+  // back in Unscheduled. One that has begun or ended has no Remove there, and stays.
+  const blocks = page.getByRole('button', { name: new RegExp(`^${checks}.*, One off\\.`) });
+  const kept = new Set<string>();
+  for (;;) {
+    const name = (await blocks.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))).find((n) => !kept.has(n));
+    if (!name) break;
+    const title = name.replace(/, [^,]+, [^,]+ to [^,]+, One off\..*$/, '');
+    await page.getByRole('button', { name, exact: true }).first().dispatchEvent('click');
+    const popup = page.getByRole('dialog', { name: title });
+    const section = popup.getByRole('region', { name: 'Time block' });
+    await expect(section).toBeVisible();
+    const remove = section.getByRole('button', { name: 'Remove from calendar', exact: true });
+    if (await remove.count()) {
+      await remove.click();
+      await expect(section).toHaveCount(0);
+    } else kept.add(name);
+    await popup.getByRole('button', { name: 'Cancel' }).click();
+    await expect(popup).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Done editing' }).click();
-  const lane = page.getByRole('region', { name: 'To schedule' });
-  for (let left = lane.getByRole('button', { name: /^(Deployed|Staging|Compat) check [^,]*, One off, .*, to schedule$/ }); await left.count(); ) {
+  const lane = page.getByRole('region', { name: UNSCHEDULED });
+  await showAll(lane);
+  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (One off, .*|.*, One off(, .*)?, to schedule)$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
-    await left.first().click();
-    await page.getByRole('group', { name: name.replace(/, One off, .*$/, '') }).getByRole('button', { name: 'Mark done' }).click();
+    await markDone(page, lane, left.first(), name.split(', ')[0]!);
     await expect(lane.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 }
@@ -241,7 +280,8 @@ async function dragTo(page: Page, from: Locator, grip: (box: Box) => { x: number
   // held, and only then lets it follow. Either way it's lifted before it moves on, and the drop is read from where it's
   // let go. Twice the wobble, since a move of exactly that much can come out a hair short in the page's arithmetic.
   await page.mouse.move(start.x, start.y + 2 * GRAB_PX, { steps: 2 });
-  await expect(from).toContainClass('lifted');
+  // It's the card itself in the release before, and in this one the row its name is in.
+  await expect(from.locator('xpath=ancestor-or-self::*[contains(concat(" ", @class, " "), " lifted ")]')).toHaveCount(1);
   await to.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const end = at((await to.boundingBox())!);
   await page.mouse.move(end.x, end.y, { steps: 10 });

@@ -3,34 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { META, setMeta } from '../../../core/db';
 import { CALENDAR_ID, getSettings, listRecords } from '../../../core/records';
-import type { AppSync } from '../../../core/syncRunner';
-import { renderApp, renderScreen } from '../../app/testing';
+import { fakeSync, renderApp, renderScreen } from '../../app/testing';
 import type { Harness } from '../../app/testing';
-import { noFiles } from '../../../core/sync-testing';
 
 afterEach(cleanup);
-
-function fakeSync() {
-  return {
-    signIn: vi.fn(async () => undefined),
-    signOut: vi.fn(async () => undefined),
-    syncNow: vi.fn(async () => undefined),
-    settled: vi.fn(async () => undefined),
-    syncing: () => false,
-    onSyncing: () => () => {},
-    connectCalendar: vi.fn(async () => undefined),
-    refreshCalendar: vi.fn(async () => undefined),
-    disconnectCalendar: vi.fn(async () => undefined),
-    stop: vi.fn(),
-    email: vi.fn(async () => null),
-    eraseAndSignIn: vi.fn(async () => undefined),
-    signedInAt: vi.fn(async (): Promise<number | null> => null),
-    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
-    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
-    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
-    files: noFiles(),
-  } satisfies AppSync;
-}
 
 async function syncState(t: Harness, at: string | null, error: string | null) {
   await act(async () => {
@@ -92,6 +68,8 @@ describe('first-run setup', () => {
     // Connecting needs a sign-in, so there's no calendar step.
     expect(await heading('Unavailable hours')).toHaveFocus();
     expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Step 2 of 3').childNodes).toHaveLength(1);
     await click('Back');
     expect(await heading('Welcome')).toBeVisible();
   });
@@ -182,6 +160,7 @@ describe('first-run setup', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
     expect((await getSettings(t.db)).setup_done_at).toBeTruthy();
     expect(await listRecords(t.db, 'objective')).toHaveLength(0);
-    expect(await listRecords(t.db, 'task')).toHaveLength(0);
+    // Today, as it draws, makes the task to plan the first stretch. Nothing else is there.
+    expect((await listRecords(t.db, 'task')).filter((task) => task.kind !== 'planning')).toHaveLength(0);
   });
 });

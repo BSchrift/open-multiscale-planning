@@ -152,6 +152,9 @@ func TestTelemetryKeepsSyncCountsAndEnergy(t *testing.T) {
     {"eventName":"app.sync.count","attributes":[
       {"key":"sync.count","value":{"intValue":"3"}},
       {"key":"sync.bytes","value":{"intValue":"5120"}}]},
+    {"eventName":"app.sync.count","attributes":[
+      {"key":"sync.count","value":{"intValue":"1"}},
+      {"key":"sync.minutes","value":{"intValue":"5"}}]},
     {"eventName":"app.heartbeat","attributes":[
       {"key":"device.battery.charging","value":{"boolValue":false}},
       {"key":"device.low_power","value":{"boolValue":true}},
@@ -182,11 +185,13 @@ func TestTelemetryKeepsSyncCountsAndEnergy(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	events := clientEvents(t, logs)
-	if len(events) != 6 {
+	if len(events) != 7 {
 		t.Fatalf("%d events: %s", len(events), logs)
 	}
 	want := []map[string]any{
-		{"event": "app.sync.count", "sync.count": float64(3), "sync.bytes": float64(5120)},
+		// An app from before the count came every 5 minutes doesn't say how many it covers: one.
+		{"event": "app.sync.count", "sync.count": float64(3), "sync.bytes": float64(5120), "sync.minutes": float64(1)},
+		{"event": "app.sync.count", "sync.count": float64(1), "sync.minutes": float64(5)},
 		{"event": "app.heartbeat", "device.battery.charging": false, "device.low_power": true, "device.thermal_state": "fair"},
 		{"event": "app.energy.sample", "energy.process": "renderer", "energy.cpu_percent": 0.4, "energy.idle_wakeups_per_s": 2.5, "energy.window_visible": false},
 		{"event": "app.energy.daily", "energy.day": "2026-11-15", "energy.cpu_seconds": float64(100), "energy.gpu_seconds": float64(20),
@@ -203,8 +208,8 @@ func TestTelemetryKeepsSyncCountsAndEnergy(t *testing.T) {
 		}
 	}
 	// A name with spaces could carry what someone wrote, so it's dropped like any other free text.
-	if _, ok := events[5]["code.function"]; ok {
-		t.Errorf("free text kept: %+v", events[5])
+	if _, ok := events[6]["code.function"]; ok {
+		t.Errorf("free text kept: %+v", events[6])
 	}
 }
 

@@ -14,7 +14,7 @@ import { nowInstant } from '../../../core/dates';
 import { answerOffer, tidyTitle } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
-import { onceWhen, setOnceDates } from '../../../core/schedule';
+import { dayWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
@@ -32,9 +32,12 @@ import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
 import { useFieldError } from '../../components/ds/Controls';
+import { WentLabel } from './Went';
+import type { Went } from './Went';
 
 /** What on the card is open to change: the Tags field opened from Add details or its key shows until the card moves on. */
 export type Editing = 'title' | 'date' | 'notes' | 'tags' | null;
@@ -51,7 +54,8 @@ export function Item(props: {
   task: Task;
   phone: boolean;
   editing: Editing;
-  setEditing(editing: Editing): void;
+  /** Opens a field, or closes the one open with null, saying whether it saved. */
+  setEditing(editing: Editing, saved?: boolean): void;
   titleRef: RefObject<HTMLElement | null>;
   dateRef: RefObject<HTMLButtonElement | null>;
   /** Add details, where focus goes when the date's chip it would go back to isn't there. */
@@ -72,6 +76,8 @@ export function Item(props: {
   shortcut(key: string): string;
   /** Time's slider, shown under the title. */
   slider: ReactNode;
+  /** Where the item has just gone, drawn on the card as it swipes off. */
+  went: Went | null;
   /** When its block is on the calendar, as hold to create leaves one, and that filing keeps it. */
   when?: string | null;
   /** Every tag on this device, with how many items have it, for the Tags field. */
@@ -106,7 +112,7 @@ export function Item(props: {
   const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
   const { detailsRef } = props;
-  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
+  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId(), date: useId() };
   const plainCap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
@@ -119,13 +125,13 @@ export function Item(props: {
     setEditing('notes');
   };
   const saveNotes = async () => {
-    if (await props.save({ notes: notes.trim() ? notes : null })) setEditing(null);
+    if (await props.save({ notes: notes.trim() ? notes : null })) setEditing(null, true);
   };
   // The open title or date form sets its own once it draws, after this.
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
   const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
-  const when = once ? onceWhen(once) : '';
+  const when = once ? dayWhen(task, once) : '';
   // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
   const hadDate = useRef(!!once);
   useLayoutEffect(() => {
@@ -204,6 +210,7 @@ export function Item(props: {
       aria-label={`Update date, ${when}`}
       aria-describedby={props.dated ? ids.came : undefined}
       aria-expanded={editing === 'date'}
+      aria-controls={ids.date}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}
     >
       {when}
@@ -279,15 +286,16 @@ export function Item(props: {
       {popovers}
     </div>
   );
-  const dateForm = editing === 'date' && (
-    <div className="pxdateform stack8">
-      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
+  const dateForm = (
+    <Fold open={editing === 'date'} id={ids.date} className="pxdateform stack8">
+      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={(saved) => setEditing(null, saved)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
-    </div>
+    </Fold>
   );
 
   const tagField = readable && (tags.length > 0 || editing === 'tags') && (
-    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
+    // Its own key beside the description's: with one key between them, React left a Tags field behind on each draw.
+    <TagField key={`tags ${task.id}`} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
   );
 
   const heading = (
@@ -301,12 +309,13 @@ export function Item(props: {
           aria-keyshortcuts={phone ? undefined : props.shortcut('E')}
           onClick={() => setEditing('title')}
         >
-          <span>{task.title}</span>
+          <span className={props.went?.look === 'done' ? 'done' : undefined}>{task.title}</span>
           <span className="pen" aria-hidden="true">
             <Icon name="pen" />
           </span>
         </button>
       </h1>
+      {props.went && <WentLabel went={props.went} />}
       <span id={ids.hint} hidden>
         Edit title
       </span>
@@ -318,13 +327,15 @@ export function Item(props: {
       )}
     </div>
   );
-  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
+  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={(saved) => setEditing(null, saved)} /> : heading;
   const description =
     editing === 'notes' ? (
       <div className="pxnotes stack8">
         <NotesField value={notes} editing onChange={setNotes} onSubmit={() => void saveNotes()} />
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
-        <div className="row">
+        {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
+            press and move the button out from under the tap. */}
+        <div className="row" onPointerDown={(event) => event.preventDefault()}>
           <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
             Save
             {plainCap(saveNotesKey())}
@@ -407,7 +418,7 @@ function TitleForm(props: {
   cap(key: string): ReactNode;
   pending: { current: (() => Promise<boolean>) | null };
   onSave(title: string): Promise<boolean>;
-  onClose(): void;
+  onClose(saved?: boolean): void;
 }) {
   const { phone } = props;
   const [title, setTitle] = useState(props.title);
@@ -419,7 +430,7 @@ function TitleForm(props: {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a title.');
-    if (name === props.title || (await props.onSave(name))) props.onClose();
+    if (name === props.title || (await props.onSave(name))) props.onClose(true);
   };
   return (
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
@@ -447,7 +458,7 @@ function TitleForm(props: {
           Save
           {props.cap('↩')}
         </Button>
-        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={props.onClose}>
+        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => props.onClose()}>
           Cancel
           {props.cap('esc')}
         </Button>

@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
-import { skipPlanningOnToday, startPlanningOnToday } from '../seed';
-import { askOnBlock, showNow } from '../today';
+import { planCard, startPlanningOnToday } from '../seed';
+import { askOnBlock, closeWaiting, openStrip, showNow, waitingSheet } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
@@ -13,9 +13,9 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const errors = await start(page, chicago('2026-11-02', '07:30')); // Monday morning.
 
   await firstRun(page, 'Write a novel');
-  // A new install with nothing planned opens on the prompt to plan the week: on phone, the strip's footer over today.
-  await expect(phone ? page.getByText('Not planned yet') : page.getByRole('heading', { name: 'Plan your week' })).toBeVisible();
-  await skipPlanningOnToday(page);
+  // A new install with nothing to plan yet has no card to plan.
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 }).first()).toBeVisible();
+  await expect(planCard(page)).toHaveCount(0);
 
   await tab(page, phone, 'Goals');
   await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2026-12-18');
@@ -54,8 +54,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   // Under the project's next milestone, which Process chooses unless another is picked.
   const added = page.getByText('Added Find a title for the novel to Finish the first draft, under Outline done.');
   await expect(added).toBeVisible();
-  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Inbox/);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // The only item filed, planning has moved on to Pick tasks.
+  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Pick/);
 
   const picks = ['Sketch the chapter list', 'Write the opening scene', 'Draft chapter one'];
   if (phone) {
@@ -147,33 +147,30 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
   await slide(left, 9, '45m');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+  await expect(page.getByText('Added to Unscheduled.')).toBeVisible();
 
-  // Needs a new time: give it one.
-  // The queue's own Review: until Today reads the answer back, the alert in its place reviews the missed block.
-  // On phone, behind Today's row of what's waiting for a time.
-  if (phone) await page.getByRole('button', { name: '1 to schedule' }).click();
-  else await page.getByRole('status').filter({ hasText: 'Needs a new time' }).getByRole('button', { name: 'Review' }).click();
-  const queue = phone ? page.getByRole('dialog', { name: 'To schedule' }).getByRole('region', { name: 'Needs a new time' }) : page.getByRole('region', { name: 'Needs a new time' });
-  await expect(queue.getByText('Partly done today, 45m left')).toBeVisible();
+  // It's unscheduled again: give it a new time. On phone, from the sheet behind the strip's count.
+  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' });
   if (phone) {
     // Placed from Today, which draws the week on phone: Thursday, chosen on the strip.
-    await queue.getByRole('button', { name: 'Place on calendar' }).click();
+    await expect(lane.getByRole('button', { name: 'Write the opening scene, Project, 45 minutes left, Partly done today' })).toBeVisible();
+    await lane.getByRole('button', { name: 'Add day or time: Write the opening scene' }).click();
+    await page.getByRole('dialog', { name: 'Day for Write the opening scene' }).getByRole('button', { name: 'Choose a time' }).click();
     await expect(pane(page, 'Today').getByText(/^Placing Write the opening scene, /)).toBeVisible();
-    await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Thu Nov 5/ }).click();
+    await (await openStrip(page)).getByRole('button', { name: /^Thu Nov 5/ }).click();
     await expect(page.getByRole('heading', { name: 'Thursday', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Place here' }).click();
     const toast = page.getByText(/^Placed Write the opening scene, Thu Nov 5, /);
     const time = (await toast.textContent())!.replace('Placed Write the opening scene, Thu Nov 5, ', '');
-    await page.getByRole('button', { name: 'Done editing' }).click();
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
+    // The sheet it was chosen in comes back, so the next can be placed.
+    await closeWaiting(page);
   } else {
-    const offer = queue.getByRole('button', { name: /^Place Write the opening scene, / });
-    const label = (await offer.getAttribute('aria-label'))!.replace('Place Write the opening scene, ', '');
-    await offer.click();
-    await expect(page.getByText(`Placed Write the opening scene, ${label}`)).toBeVisible();
-    await expect(queue.getByText('Nothing needs a new time.')).toBeVisible();
+    await lane.getByRole('button', { name: /^\d\S*[ap]m: Write the opening scene$/ }).click();
+    const toast = page.getByText(/^Placed Write the opening scene, /);
+    const label = (await toast.textContent())!.replace('Placed Write the opening scene, ', '');
+    await expect(lane.getByRole('button', { name: /^Write the opening scene, / })).toHaveCount(0);
     await tab(page, phone, 'Week');
     await expect(page.getByRole('button', { name: new RegExp(`^Write the opening scene, ${label} to `) })).toBeVisible();
   }

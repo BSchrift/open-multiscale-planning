@@ -6,20 +6,35 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { BlockTags } from '../ui/components/blocks/BlockTags';
+import { AnswerBadge, blockClass, BlockMarks, Button, Card, Checkbox, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { CheckCircle, SelectRow, TaskRow } from '../ui/components/TaskRow';
+import { TimeFields } from '../ui/components/TimeFields';
+import type { TimeChoice } from '../ui/components/TimeFields';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
   'danger', 'warn', 'ok', 'ink-action', 'hairline', 'wash', 'pressed', 'danger-tint', 'warn-tint', 'ok-tint', 'placing-tint'];
 const STYLES = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
+const MOTION = ['dur-fast', 'dur-medium', 'dur-slow', 'ease', 'motion-distance'];
 const KINDS: BlockLook[] = ['project', 'practice', 'oneoff', 'planning', 'inbox', 'event', 'info'];
 const STATES: BlockState[] = ['planned', 'now', 'done', 'partly', 'notdone', 'goneby', 'placing', 'drop', 'suggested'];
 const RESULT = { done: 'done', partly: 'partly', notdone: 'not' } as const;
+
+/** The motion tokens as the stylesheet sets them: three durations, the one curve, and what every slide multiplies by. */
+function Motion() {
+  const root = getComputedStyle(document.documentElement);
+  return MOTION.map((name) => (
+    <div key={name}>
+      {name}: {root.getPropertyValue(`--${name}`).trim()}
+    </div>
+  ));
+}
 
 function Part(props: { title: string; children: ReactNode }) {
   return (
@@ -122,16 +137,55 @@ function Tags(props: { phone: boolean }) {
   );
 }
 
-function Block(props: { kind: BlockLook; state: BlockState; short?: boolean }) {
-  const { kind, state, short } = props;
-  const result = RESULT[state as keyof typeof RESULT] ?? null;
+/** A task's day and time as Capture, the task popup and One offs' add form show it: Day, then Time as a set time, and a range. */
+function DayAndTime() {
+  const [kind, setKind] = useState<TimeChoice>('at');
+  const none = { onChange: () => {} };
   return (
-    <div className={blockClass(kind, state, { short })}>
+    <Part title="A task's day and time">
+      <div className="stack8 whenfield">
+        <label className="small quiet" htmlFor="refday">
+          Day
+        </label>
+        <div className="whenline">
+          <input id="refday" className="field" type="date" value="2026-12-17" {...none} />
+          <Button variant="icon" icon="close" label="Clear day" />
+        </div>
+        <div className="whenadd">
+          <Button variant="quiet" size="compact" icon="plus">
+            Add end date
+          </Button>
+        </div>
+      </div>
+      <TimeFields kind={kind} onKind={setKind} fields={{ start: { value: '18:00', ...none }, from: { value: '09:00', ...none }, to: { value: '17:00', ...none } }} end="18:30" onEnd={() => {}} onClear={() => {}} />
+      <TimeFields kind="between" fields={{ start: none, from: { value: '09:00', ...none }, to: { value: '17:00', ...none } }} end="" onEnd={() => {}} onClear={() => {}} />
+    </Part>
+  );
+}
+
+function Block(props: { kind: BlockLook; state: BlockState; short?: boolean; veiled?: boolean; tags?: string[] }) {
+  const { kind, state, short, tags = [] } = props;
+  const result = RESULT[state as keyof typeof RESULT] ?? null;
+  const marks = (
+    <>
       <BlockMarks state={state} short={short} look={kind} />
       {!short && <OutcomeTag result={result} />}
       <span className="blktitle">
         {kind} {state}
+        {props.veiled ? ' veiled' : ''}
       </span>
+    </>
+  );
+  return (
+    <div className={`${blockClass(kind, state, { short })}${props.veiled ? ' veiled' : ''}${tags.length ? ' tagged' : ''}`}>
+      {tags.length ? (
+        <>
+          <span className="blktop">{marks}</span>
+          <BlockTags tags={tags} colourOf={tagColourOf} />
+        </>
+      ) : (
+        marks
+      )}
     </div>
   );
 }
@@ -160,6 +214,10 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
             {s}: Revise chapter three
           </div>
         ))}
+      </Part>
+
+      <Part title="Motion">
+        <Motion />
       </Part>
 
       <Part title="Buttons">
@@ -238,6 +296,32 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
       </Part>
 
+      <Part title="Ticks and task rows">
+        <div className="refgrid">
+          <CheckCircle checked={false} label="Call the bank done" onChange={() => {}} />
+          <CheckCircle checked label="Fix the gate done" onChange={() => {}} />
+          <Checkbox checked={false} aria-label="Remind me" onChange={() => {}} />
+          <Checkbox checked aria-label="Ask at block end" onChange={() => {}} />
+        </div>
+        <div className="card tasklist dllist">
+          <TaskRow title="Collect the sources" kind="project" checked={false} line="Nov 12, 1h" onOpen={() => {}} onToggle={() => {}} />
+          <TaskRow
+            title="Ask the library which of the older reports can be borrowed and for how long"
+            kind="project"
+            checked={false}
+            line="30m"
+            pills={<TagPills tags={['errands', 'calls']} colourOf={tagColourOf} size="meta" />}
+            details
+            onOpen={() => {}}
+            onToggle={() => {}}
+          />
+          <TaskRow title="Post the letter" kind="one_off" checked line="Done today" onOpen={() => {}} onToggle={() => {}} />
+          <SelectRow title="Return the drill" kind="one_off" picked line="20m" onPick={() => {}} />
+        </div>
+      </Part>
+
+      <DayAndTime />
+
       <Tags phone={props.layout === 'phone'} />
 
       <Part title="Card and list rows">
@@ -258,6 +342,22 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         <div className="refblocks">
           {STATES.map((state) => (
             <Block key={state} kind="project" state={state} short />
+          ))}
+        </div>
+        {/* Tags on blocks, then outside the tag filter: each kind and state under the veil. */}
+        <div className="refblocks">
+          <Block kind="project" state="planned" tags={['finance', 'work', 'calls']} />
+          <Block kind="oneoff" state="planned" tags={['errands', 'home']} />
+          <Block kind="practice" state="done" tags={['music']} />
+          <Block kind="project" state="planned" tags={['errands', 'home']} veiled />
+          <Block kind="practice" state="done" tags={['music']} veiled />
+        </div>
+        <div className="refblocks">
+          {KINDS.map((kind) => (
+            <Block key={kind} kind={kind} state="planned" veiled />
+          ))}
+          {(['done', 'partly', 'notdone', 'goneby'] as BlockState[]).map((state) => (
+            <Block key={state} kind="oneoff" state={state} veiled />
           ))}
         </div>
       </Part>

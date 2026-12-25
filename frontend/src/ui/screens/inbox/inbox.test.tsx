@@ -1,9 +1,9 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderApp, renderScreen } from '../../app/testing';
+import { pass, renderApp, renderScreen } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(cleanup);
@@ -36,15 +36,37 @@ describe.each(['desktop', 'phone'] as const)('an Inbox item with a time block, o
   });
 });
 
+describe.each(['desktop', 'phone'] as const)('an Inbox item given a day, on %s', (layout) => {
+  it('says its day or hours in place of an estimate, and comes first, by day', async () => {
+    await renderScreen('inbox', {
+      layout,
+      seed: async (w) => {
+        await seed(w);
+        const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
+        await w.create('task', { kind: 'inbox', title: 'Buy a birthday card', estimate_min: 15, ...on('2026-11-06') }, 'i3');
+        await w.create('task', { kind: 'inbox', title: 'Pick up the parcel', between_from: 900, between_to: 1020, ...on('2026-11-02') }, 'i4');
+        await w.create('task', { kind: 'inbox', title: 'Pay the gas bill', deadline: true, ...on('2026-11-05') }, 'i5');
+      },
+    });
+    const range = await screen.findByText('Today, 3pm to 5pm');
+    expect(range.closest('.inboxest')!.querySelector('svg[data-icon="clock"]')).not.toBeNull();
+    const fri = screen.getByText('Fri');
+    expect(fri.closest('.inboxest')!.querySelector('svg[data-icon="calendar"]')).not.toBeNull();
+    expect(screen.getByText('Due Thu')).toBeInTheDocument();
+    expect(screen.queryByText('15m estimate')).toBeNull();
+    expect([...document.querySelectorAll('.inboxrow')].map((r) => r.getAttribute('data-id'))).toEqual(['i4', 'i5', 'i3', 'i1', 'i2']);
+  });
+});
+
 describe('Inbox on desktop', () => {
   it('lists what was captured in added order, live, with Process first', async () => {
     const t = await renderScreen('inbox', { seed });
     expect(await screen.findByRole('heading', { name: 'Inbox', level: 1 })).toBeInTheDocument();
     await screen.findByText('Call the bank');
-    expect(rows()).toEqual(['Call the bankAssign', 'Fix the gate2h estimateAssign']);
+    expect(rows()).toEqual(['Call the bankProcess', 'Fix the gate2h estimateProcess']);
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'i3')));
     expect(await screen.findByRole('button', { name: 'Process 3 items' })).toHaveClass('pxstart');
-    expect(rows()[2]).toBe('Buy stampsAssign');
+    expect(rows()[2]).toBe('Buy stampsProcess');
     // With items there's no clear check.
     expect(screen.queryByText('Inbox clear')).toBeNull();
     expect(document.querySelector('.doneck')).toBeNull();
@@ -54,7 +76,7 @@ describe('Inbox on desktop', () => {
     const t = await renderScreen('inbox', { seed });
     await userEvent.click(await screen.findByRole('button', { name: 'Process 2 items' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: {} });
-    await userEvent.click(screen.getByRole('button', { name: 'Assign Fix the gate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Process Fix the gate' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
   });
 
@@ -74,11 +96,13 @@ describe('Inbox on desktop', () => {
 });
 
 describe('Inbox on phone', () => {
-  it('lists rows whose › opens Process on that item, and docks the Process button', async () => {
+  it('lists rows, each with a Process button only screen readers reach, and docks the Process button', async () => {
     const t = await renderScreen('inbox', { seed, layout: 'phone' });
     await screen.findByText('Call the bank');
     expect(rows()).toEqual(['Call the bank', 'Fix the gate2h estimate']);
-    await userEvent.click(screen.getByRole('button', { name: 'Process Fix the gate' }));
+    const one = screen.getByRole('button', { name: 'Process Fix the gate' });
+    expect(one).toHaveClass('sr');
+    await userEvent.click(one);
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
     expect(screen.getByRole('button', { name: 'Process 2 items' })).toHaveClass('tray', 'go');
     expect(screen.queryByText('Inbox clear')).toBeNull();
@@ -116,7 +140,7 @@ describe('Inbox on phone', () => {
     await renderApp({ layout: 'phone', seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     await userEvent.click(await screen.findByRole('button', { name: 'Inbox, 1 to sort' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Process 1 item' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes: Search projects or One offs' }));
     await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to One offs' }));
     // Process closes itself on the last item, and focus goes to the Inbox's heading, since its button has gone.
@@ -143,7 +167,8 @@ describe('Inbox on phone', () => {
   });
 });
 
-// The owner's request: the whole row opens the item, and its title shows it can be renamed.
+// The owner's request: the whole row opens the item. Dec 13 (planning flows D5): rows end clean, with the item renamed
+// in its popup, and Process for one item from the popup, a long-press or right-click menu, or desktop's quiet Process.
 describe('Inbox rows', () => {
   for (const layout of ['desktop', 'phone'] as const) {
     it(`open the popup from anywhere on the row, the estimate included (${layout})`, async () => {
@@ -153,55 +178,117 @@ describe('Inbox rows', () => {
       expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i2' } });
     });
 
-    it(`rename the title in the row from its pencil, with Save and Cancel, and a toast with Undo (${layout})`, async () => {
-      const t = await renderScreen('inbox', { seed, layout });
-      const pen = await screen.findByRole('button', { name: 'Rename Fix the gate' });
-      expect(pen.querySelector('svg')).not.toBeNull();
-      await userEvent.click(pen);
-      // The pencil edits; it doesn't open the popup.
-      expect(t.nav().overlay).toBeFalsy();
-      const field = screen.getByRole('textbox', { name: 'Title' }) as HTMLInputElement;
-      expect(field).toHaveFocus();
-      expect([field.selectionStart, field.selectionEnd]).toEqual([12, 12]);
-      await userEvent.type(field, ' latch');
-      await userEvent.keyboard('{Escape}');
-      expect(screen.queryByRole('textbox', { name: 'Title' })).toBeNull();
-      expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate');
-      expect(screen.getByRole('button', { name: 'Rename Fix the gate' })).toHaveFocus();
-
-      await userEvent.click(screen.getByRole('button', { name: 'Rename Fix the gate' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' latch');
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Renamed to Fix the gate latch.')).toBeVisible();
-      expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate latch');
-      expect(await screen.findByRole('button', { name: 'Rename Fix the gate latch' })).toHaveFocus();
-      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate'));
-    });
   }
 
-  it('undoes a rename from the undo history once its toast has gone', async () => {
-    const t = await renderScreen('inbox', { seed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Rename Fix the gate' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' latch');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await screen.findByText('Renamed to Fix the gate latch.');
-    expect(t.history.next().undo).toBe('Rename');
-    expect(await t.history.undo()).toMatchObject({ kind: 'done' });
-    expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate');
-  });
-
-  it('keeps Assign on desktop and › on phone for Process, and hides the pencil while selecting', async () => {
-    let t = await renderScreen('inbox', { seed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Assign Fix the gate' }));
-    expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
+  it('end clean: no pencil and no ›, on desktop a quiet Process, and none of them while selecting', async () => {
+    let t = await renderScreen('inbox', { seed, layout: 'phone' });
+    await screen.findByText('Call the bank');
+    expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull();
+    expect(document.querySelector('.inboxrow svg.chev')).toBeNull();
     cleanup();
-    t = await renderScreen('inbox', { seed, layout: 'phone' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Process Fix the gate' }));
+    t = await renderScreen('inbox', { seed });
+    const one = await screen.findByRole('button', { name: 'Process Fix the gate' });
+    expect(one).toHaveClass('plain');
+    expect(one).toHaveTextContent('Process');
+    expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull();
+    await userEvent.click(one);
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
-    expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Process Fix/ })).toBeNull();
+  });
+
+  describe('held on phone', () => {
+    beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => vi.useRealTimers());
+    const hold = async (title: string) => {
+      const row = (await screen.findByRole('button', { name: title })).closest('.inboxrow')!;
+      fireEvent.pointerDown(row, { clientX: 50, clientY: 300, button: 0, pointerType: 'touch' });
+      await pass(450);
+      fireEvent.pointerUp(window, { clientX: 50, clientY: 300 });
+      return row;
+    };
+
+    it('a row opens its menu, Process, Open and Delete, and the release opens nothing', async () => {
+      const t = await renderScreen('inbox', { seed, layout: 'phone' });
+      const row = await hold('Fix the gate');
+      fireEvent.click(row);
+      const menu = screen.getByRole('menu', { name: 'Fix the gate' });
+      expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Process', 'Open', 'Delete']);
+      expect(t.nav().overlay).toBeFalsy();
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'Process' }));
+      expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
+    });
+
+    it('Open opens the popup, and Delete deletes it, with Undo', async () => {
+      const t = await renderScreen('inbox', { seed, layout: 'phone' });
+      await hold('Fix the gate');
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Fix the gate' })).getByRole('menuitem', { name: 'Open' }));
+      expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i2' } });
+      act(() => t.nav().closeOverlay());
+      await hold('Call the bank');
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete' }));
+      expect(await screen.findByText('Deleted Call the bank.')).toBeVisible();
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toEqual(expect.any(String)));
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toBeFalsy());
+    });
+
+    it('a finger that moves is scrolling, and opens no menu', async () => {
+      await renderScreen('inbox', { seed, layout: 'phone' });
+      const row = (await screen.findByRole('button', { name: 'Fix the gate' })).closest('.inboxrow')!;
+      fireEvent.pointerDown(row, { clientX: 50, clientY: 300, button: 0, pointerType: 'touch' });
+      fireEvent.pointerMove(window, { clientX: 50, clientY: 340 });
+      await pass(450);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+  });
+
+  describe('swiped on phone', () => {
+    const swipe = async (title: string, dx: number) => {
+      const row = (await screen.findByRole('button', { name: title })).closest<HTMLElement>('.inboxrow')!;
+      fireEvent.pointerDown(row, { clientX: 20, clientY: 300, button: 0, pointerType: 'touch' });
+      fireEvent.pointerMove(window, { clientX: 20 + dx / 2, clientY: 302 });
+      fireEvent.pointerMove(window, { clientX: 20 + dx, clientY: 304 });
+      return row;
+    };
+
+    it('a row swiped from its leading edge shows Process, and let go past the mark opens Process on it', async () => {
+      const t = await renderScreen('inbox', { seed, layout: 'phone' });
+      const row = await swipe('Fix the gate', 140);
+      // The row follows the finger, with Process behind it.
+      expect(row.style.getPropertyValue('--swipe')).toBe('140px');
+      expect(row.querySelector('.inboxswipe')).toHaveTextContent('Process');
+      expect(row.querySelector('.inboxswipe')).toHaveAttribute('aria-hidden', 'true');
+      fireEvent.pointerUp(window, { clientX: 160, clientY: 304 });
+      fireEvent.click(row);
+      expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
+    });
+
+    it('let go short of the mark, it slides back and opens nothing', async () => {
+      const t = await renderScreen('inbox', { seed, layout: 'phone' });
+      const row = await swipe('Fix the gate', 50);
+      fireEvent.pointerUp(window, { clientX: 70, clientY: 304 });
+      fireEvent.click(row);
+      expect(t.nav().overlay).toBeFalsy();
+      expect(row.style.getPropertyValue('--swipe')).toBe('');
+      expect(row.querySelector('.inboxswipe')).toBeNull();
+    });
+
+    it('a swipe the other way, or a held row, does nothing of the sort', async () => {
+      const t = await renderScreen('inbox', { seed, layout: 'phone' });
+      const row = await swipe('Fix the gate', -140);
+      fireEvent.pointerUp(window, { clientX: -120, clientY: 304 });
+      expect(t.nav().overlay).toBeFalsy();
+      expect(row.style.getPropertyValue('--swipe')).toBe('');
+    });
+  });
+
+  it('a right-click on a desktop row opens the same menu', async () => {
+    const t = await renderScreen('inbox', { seed });
+    const row = (await screen.findByRole('button', { name: 'Fix the gate' })).closest('.inboxrow')!;
+    fireEvent.contextMenu(row, { clientX: 300, clientY: 200 });
+    await userEvent.click(within(screen.getByRole('menu', { name: 'Fix the gate' })).getByRole('menuitem', { name: 'Process' }));
+    expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
   });
 });
 
@@ -235,6 +322,8 @@ describe('Inbox select mode', () => {
       // While selecting, a row ticks its box rather than opening Process or the popup.
       expect(screen.queryByRole('button', { name: /Call the bank/ })).toBeNull();
       count('0 selected');
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(screen.getByText('0 selected').childNodes).toHaveLength(1);
       for (const name of ['Add', 'Make one offs', 'Delete…']) expect(screen.getByRole('button', { name })).toBeDisabled();
 
       await userEvent.click(box('Renew the passport'));
@@ -272,7 +361,7 @@ describe('Inbox select mode', () => {
     expect(await screen.findByText('Added 2 items to Japan trip.')).toBeVisible();
     expect(await where(t)).toEqual(['project', 'project', 'inbox', 'inbox']);
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ project_id: 'p1' });
-    await waitFor(() => expect(rows()).toEqual(['Call the bankAssign', 'Buy stampsAssign']));
+    await waitFor(() => expect(rows()).toEqual(['Call the bankProcess', 'Buy stampsProcess']));
     // Select mode ends with the action, and focus lands on the item after the first one sent.
     expect(screen.queryByRole('checkbox')).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Call the bank' })).toHaveFocus());
@@ -307,6 +396,7 @@ describe('Inbox select mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Delete 4 items?');
+    expect(within(screen.getByRole('alert')).getByText('Delete 4 items?').childNodes).toHaveLength(1);
     await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus();

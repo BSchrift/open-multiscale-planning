@@ -118,6 +118,8 @@ describe('NotesField', () => {
     expect(screen.queryByText(/of 20,000/)).toBeNull();
     await userEvent.type(field, 'x');
     expect(screen.getByText('18,000 of 20,000')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('18,000 of 20,000').childNodes).toHaveLength(1);
     expect(field).toHaveAccessibleDescription('18,000 of 20,000');
   });
 
@@ -141,6 +143,15 @@ describe('NotesField', () => {
       expect(button).toHaveAccessibleName();
     }
   });
+
+  it('draws Bold, Italic and Bulleted list as icons, never as letters or a bullet', async () => {
+    await inApp(<Field />);
+    for (const name of ['Bold', 'Italic', 'Bulleted list']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button).toHaveTextContent(/^$/);
+    }
+  });
 });
 
 describe('descriptions in the editors', () => {
@@ -153,14 +164,14 @@ describe('descriptions in the editors', () => {
   for (const layout of ['desktop', 'phone'] as const) {
     it(`a project task saves its description, and clears it (${layout})`, async () => {
       const t = await renderScreen('goals', { layout, seed: bread, params: { project: 'p1' } });
-      await userEvent.click(await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter' }));
       let editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
       await userEvent.type(within(editor).getByLabelText('Description'), 'Use **rye**');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.notes).toBe('Use **rye**'));
 
       // Its row now carries the mark for a task with details.
-      const row = await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h, has details' });
+      const row = await screen.findByRole('button', { name: 'Feed the starter, has details' });
       expect(within(row).getByRole('img', { name: 'Has details' })).toBeInTheDocument();
       await userEvent.click(row);
       editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
@@ -180,11 +191,11 @@ describe('descriptions in the editors', () => {
     await userEvent.type(within(editor).getByLabelText('Title'), 'Shape the dough');
     await userEvent.type(within(editor).getByLabelText('Description'), 'Tight *ball*');
     await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-    expect(await within(editor).findByText('Added Shape the dough.')).toBeVisible();
+    expect(await within(editor).findByText('Added Shape the dough to First loaf.')).toBeVisible();
     expect(within(editor).getByLabelText('Description')).toHaveValue('');
     await userEvent.type(within(editor).getByLabelText('Title'), 'Bake it');
     await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
-    await within(editor).findByText('Added Bake it.');
+    await within(editor).findByText('Added Bake it to First loaf.');
     const rows = await t.db.all<{ title: string; notes: string | null }>("SELECT title, notes FROM task WHERE id != 't1' ORDER BY id");
     expect(rows).toEqual([
       { title: 'Shape the dough', notes: 'Tight *ball*' },

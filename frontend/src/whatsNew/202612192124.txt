@@ -1,0 +1,1 @@
+On phone, a description now scrolls to keep the line you're typing in view above the keyboard.

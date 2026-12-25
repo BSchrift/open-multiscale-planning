@@ -1,0 +1,47 @@
+name: Go advisories
+# govulncheck over both Go modules, against the Go advisory database: on each PR that changes Go code or its modules,
+# and every night, so an advisory published later shows up without turning unrelated PRs red. It runs only where Go
+# changes, so it's never a required check. A nightly failure emails, and the fix is a module or toolchain update through
+# a normal PR.
+on:
+  pull_request:
+    paths:
+      - "**.go"
+      - "**/go.mod"
+      - "**/go.sum"
+      - .github/workflows/go-advisories.yml
+  schedule:
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-advisories-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: "1.26"
+          cache-dependency-path: |
+            backend/go.sum
+            config/go.sum
+      # The standard library is checked at the toolchain go.mod names, which the pipeline builds the Lambdas with, rather
+      # than the newest patch setup-go installed.
+      - name: Check each module
+        run: |
+          status=0
+          for module in config backend; do
+            cd "$GITHUB_WORKSPACE/$module"
+            echo "::group::$module"
+            GOTOOLCHAIN="$(sed -n 's/^toolchain //p' go.mod)" go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"

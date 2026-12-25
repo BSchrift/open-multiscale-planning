@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';
@@ -109,7 +109,7 @@ test('adding work answers the question: a project under the goal and it stops as
   const errors = await openGoals(page);
   await goal(page, 'Learn Spanish').click();
   await expect(page.getByRole('button', { name: 'Yes, not now' })).toBeVisible();
-  await page.getByRole('button', { name: phone ? '+ Project' : 'Add project' }).first().click();
+  await page.getByRole('button', { name: 'Add project' }).first().click();
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill('Finish the beginner course');
   await form.getByLabel('Ends').fill('2027-01-29');

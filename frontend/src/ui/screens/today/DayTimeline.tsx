@@ -28,10 +28,14 @@ import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { WORDS } from '../../components/blocks/MissedSheet';
 import { stageOf, useBlockCommands } from '../../components/blocks/useBlockCommands';
-import { describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
+import { dayName, describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
+import { KeptFree } from '../week/shift';
 import type { BlockKind } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
-import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
+import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
+import { BlockTags, blockTagLook } from '../../components/blocks/BlockTags';
+import type { BlockTagLook, CalendarTags } from '../../components/blocks/BlockTags';
+import { tagsOf } from '../../../core/tags';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { Menu, nativeMenu } from '../../components/Menu';
@@ -46,6 +50,7 @@ import { DraftCapture } from '../capture/DraftCapture';
 import { BlockPopup } from '../practice';
 import { DeleteTask } from '../task';
 import type { DayData } from './data';
+import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
@@ -127,12 +132,20 @@ interface Item {
   note?: string;
   clash?: boolean;
   cur?: boolean;
+  /** Its task's tags, how the tag filter draws it, and what its name says of them. */
+  tags?: BlockTagLook;
 }
 
 const touchGap = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
 
-export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay }) {
+/**
+ * tags: the tag filter, which veils the blocks without its tags, and each tag's colour, for the blocks' pills.
+ * offered: the times Plan today offers beside it, drawn dashed (PlanToday.tsx).
+ */
+export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay; tags?: CalendarTags; offered?: readonly Offered[] }) {
   const { data, events } = props;
+  const cal = props.tags;
+  const filtering = !!cal?.filter?.tags.length;
   const { clock, layout, platform } = useApp();
   const zone = clock.zone();
   const phone = layout === 'phone';
@@ -170,9 +183,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // Arrow steps save one after another, each from where the last one put the block, since the day can redraw from a
   // step's save while the next is still saving and show the block a step behind.
   const stepping = useRef(Promise.resolve());
-  // A dropped block stays where it landed until the saved position comes back.
+  // A dropped block stays where it landed until the saved position comes back. One grabbed again before that save
+  // lands stays lifted, as on Week: its own drop, cancel or tap puts it down.
   const positions = data.blocks.map((b) => `${b.id} ${b.start} ${b.end}`).join();
-  useEffect(() => setDrag(null), [positions]);
+  useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
   // A widget's link to a block: once it's drawn, it comes into view with focus on it.
   const show = useShowBlockRequest();
   useEffect(() => {
@@ -241,6 +255,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       path: info.path,
       clash: !!clash,
       cur: isCur,
+      tags: blockTagLook(tagsOf(task?.tags), cal, isCur),
       note: b.result ? OUTCOME_WORD[b.result] : clash ? `Conflicts with ${clash.title}` : isCur ? 'Now' : answering.includes(b.id) ? 'Ended, to answer' : '',
     };
   });
@@ -264,7 +279,16 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const hours: number[] = [];
   for (let h = from / 60; h < to / 60; h += hourLabelStep(ph)) hours.push(h);
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
-  const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  // A block's name holds the words on it in the order they're shown (WCAG 2.5.3 Label in Name): Now, Partly or Not done,
+  // its title, then its time, which an Inbox item's block shows after the word Inbox.
+  const alt = (i: Item) => {
+    const lead = i.block ? blockLead(blockState({ result: i.block.result, ended: ended(i.block), now: i.cur }), i.block.result) : '';
+    const shown = i.kind === 'inbox' ? `${i.title}, Inbox, ${i.time}` : `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}`;
+    return `${lead ? `${lead}, ` : ''}${shown}${i.tags?.said ?? ''}.${i.note && i.note !== lead ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  };
+  /** A block's classes for its tags: veiled outside the filter, and tagged when it has pills to show. */
+  const tagCls = (i: Item) => `${i.tags?.veiled ? ' veiled' : ''}${i.tags?.shown.length ? ' tagged' : ''}`;
+  const pills = (i: Item) => cal && i.tags && <BlockTags tags={i.tags.shown} colourOf={cal.colourOf} />;
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
   // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
   // and a row whose time a block shares keeps to the rail's side.
@@ -422,16 +446,15 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     });
   };
 
-  // The popup's Move… choices, so both move it alike; Choose a time opens Week ready to edit.
+  // The popup's Move… choices, so both move it alike; Choose a time moves it by hand, on Week on desktop.
   const moveTo = (b: BlockRow): MenuChoice[] => {
     const entries = actions.moveChoices(b, ctx);
     return entries.length ? [{ id: 'move', label: 'Move to', icon: 'calendar', submenu: entries }] : [];
   };
-  const chooseOnWeek = (b?: BlockRow) => {
-    if (pd?.choose && b) {
-      setPop(null);
-      pd.choose(b.id);
-    } else nav.go('week', { edit: 'this' });
+  const chooseOnWeek = (b: BlockRow) => {
+    setPop(null);
+    if (pd?.choose) pd.choose(b.id);
+    else nav.go('week', { move: b.id });
   };
   // What can be done to a block where it is in its day: the popup's own actions, with "Did it" and "Remove from calendar"
   // for a practice. None for a planning block, which has its own flow, nor for another calendar's event.
@@ -587,7 +610,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       ))}
       <div
         ref={measure}
-        className="day"
+        className={data.kept ? 'day kept' : 'day'}
         style={{ height: y(to), background: `repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) ${ph}px)` }}
         data-drop-date={data.date}
         data-drop-from={from}
@@ -604,10 +627,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} />}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
         {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
           <span className="nowfree" style={{ top: y(nowMin) }}>
-            Free until {formatTime(nextUp.start, zone)}
+            {`Free until ${formatTime(nextUp.start, zone)}`}
           </span>
         )}
         {gaps.map((g) =>
@@ -644,6 +667,19 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             onToggle={(row) => void (row.done ? ticks.untick(row) : ticks.tick(row))}
           />
         ))}
+        {/* Before the blocks, as the now line is, so a short block drawn taller than its time covers the outline of the
+            time offered after it rather than being struck through by it. Not lifted as Week's Suggested buttons are:
+            these are only a picture. */}
+        {props.offered?.map((o) => (
+          <div key={o.key} className={`cev strong ptoffer ${blockClass(LOOK[o.kind], 'suggested', { short: y(o.slot.end) - y(o.slot.start) < 20 })}`} style={{ top: y(o.slot.start), height: y(o.slot.end) - y(o.slot.start), left: '4px', right: '4px' }} aria-hidden="true">
+            {/* Too short for words at this zoom, it's only the dashed outline; the panel beside it names the time. */}
+            {y(o.slot.end) - y(o.slot.start) >= 20 && (
+              <>
+                <span className="strong">{o.title}</span> {formatTimeOfDay(o.slot.start)}
+              </>
+            )}
+          </div>
+        ))}
         {items.map((i) => {
           const top = i.from;
           const height = Math.max(13, y(i.to) - y(top) - 1);
@@ -672,7 +708,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${filtering ? ' veiled' : ''}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -693,7 +729,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
+              className={`cev ${cls}${compact}${tagCls(i)}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
               {...(slider
                 ? {
                     role: 'slider',
@@ -727,8 +763,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 <OutcomeTag result={i.block.result} />
                 {nextTagged === i.id && pd?.selected !== i.id && <span className="nexttag">Next</span>}
                 <span className="blktitle">{phone && lifted ? `${i.time}, ${i.title}` : i.title}</span>
-              </span>
+              </span>{' '}
               {said}
+              {pills(i)}
               {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
               {resize && phone && !compact && (
                 <span className="rz" aria-hidden="true" onPointerDown={press(i, 'resize')}>
@@ -958,7 +995,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           return (
             <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} {...mark(k)}>
               {timeCol(formatTime(i.start, zone), true)}
-              <div className={`tlcard ${blockClass(look, state)}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
+              <div className={`tlcard ${blockClass(look, state)}${i.tags?.veiled ? ' veiled' : ''}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
                 <button
                   className="tlbtn"
                   type="button"
@@ -977,6 +1014,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                         <span className={`blktitle${titleCls ? ` ${titleCls}` : ''}`}>{i.title}</span>
                       </span>
                       <span className="time">{line}</span>
+                      {pills(i)}
                     </>
                   )}
                 </button>
@@ -1003,6 +1041,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         </div>
       )}
       {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
+      {data.kept && (
+        <div className="keptline">
+          <span className="quiet">{dayName(data.date)}</span>
+          <KeptFree date={data.date} week={weekStart(data.date)} />
+        </div>
+      )}
       {view === 'calendar' ? calendar : (phoneList ?? <div className="tllist">{list}</div>)}
       {actions.asking}
       {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

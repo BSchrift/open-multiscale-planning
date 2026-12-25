@@ -1,16 +1,15 @@
 // Capture on a time drafted on a calendar, which can take a task you already have as well as a new one. It reads the
 // draft's week as Week does and offers what existing.ts finds. Picking one places it there by Week's own paths, a new
-// block as a To schedule card's drop makes or a block moved as a drag moves it, so it asks "Schedule both at the same
+// block as an Unscheduled card's drop makes or a block moved as a drag moves it, so it asks "Schedule both at the same
 // time?" first where it lands on a block, and its toast has Undo. A new task's draft never asks: it keeps its overlap.
 // Apart from Capture, which the app's first chunk carries, so Week's data loads only with a calendar.
 
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { weekStart } from '../../../core/dates';
 import { DRAWN_DAY } from '../../../core/slots';
 import type { Layout } from '../../app/registry';
-import { useApp, useQuery } from '../../app/store';
-import { loadWeek, weekModel } from '../week/data';
 import { useLanding } from '../week/landing';
+import { useWeek } from '../week/useWeek';
 import { useWeekActions } from '../week/useWeekActions';
 import { findable, search } from './existing';
 import { Capture } from '.';
@@ -25,17 +24,16 @@ export function DraftCapture(props: { layout: Layout; close(): void; slot: Captu
 
 function Draft(props: { layout: Layout; close(): void; slot: CaptureSlot }) {
   const { slot, close } = props;
-  const { clock } = useApp();
   const at = slot.slot;
   const week = weekStart(at.date);
-  const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  const read = useWeek(week);
   const act = useWeekActions();
-  const { landing, takeOff, asking } = useLanding(model?.blocks ?? [], week);
-  const found = useMemo(() => (data && model ? findable(data, model, at, to) : null), [data, model, at]);
+  const { landing, takeOff, asking } = useLanding(read?.model.blocks ?? [], week);
+  const found = useMemo(() => (read ? findable(read.data, read.model, at, to) : null), [read, at]);
 
+  const find = useCallback((typed: string) => (found ? search(found, typed) : []), [found]);
   const finder: TaskFinder = {
-    find: (typed) => (found ? search(found, typed) : []),
+    find,
     pick: async (key) => {
       const x = found && [...found.todo, ...found.other].find((f) => f.key === key);
       if (!x) return false;

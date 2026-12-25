@@ -1,0 +1,1 @@
+Picking tasks for the week, every project that has started shows its tasks from the start.

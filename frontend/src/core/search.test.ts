@@ -6,6 +6,7 @@ import { applyRemote, transact } from './records';
 import type { Writer } from './records';
 import { marks, matcher, readQuery, searchList, words } from './search';
 import type { Group } from './search';
+import { tickOneOff } from './tasks';
 import { openTestDb } from '../platform/node-sqlite';
 
 const clock = fixedClock('2026-12-10T15:00:00Z');
@@ -64,6 +65,27 @@ describe('the matcher', () => {
       [16, 19],
     ]);
     expect(marks('明日の会議資料', readQuery('会議'))).toEqual([[3, 5]]);
+  });
+
+  it("finds a note's words in its title and description, as Notes searches", () => {
+    const notes = [
+      { title: 'Émile’s café', body: null },
+      { title: 'Bike tyres', body: '700x28c, 85 psi' },
+      { title: 'Gate code', body: 'Ask EMILE for the new one' },
+    ];
+    const find = (q: string) => notes.filter((n) => matcher(q).test([n.title, n.body])).map((n) => n.title);
+    expect(find('emile')).toEqual(['Émile’s café', 'Gate code']);
+    expect(find('CAFE')).toEqual(['Émile’s café']);
+    expect(find('85 PSI')).toEqual(['Bike tyres']);
+    expect(find('  ')).toEqual(['Émile’s café', 'Bike tyres', 'Gate code']);
+    expect(find('nothing')).toEqual([]);
+    expect(marks('Cafe or CAFÉ', readQuery('café'))).toEqual([
+      [0, 4],
+      [8, 12],
+    ]);
+    // Accents typed as separate marks, as NFD text has them.
+    expect(marks('E\u0301mile', readQuery('emile'))).toEqual([[0, 6]]);
+    expect(marks('Bike', readQuery(''))).toEqual([]);
   });
 
   it('keeps a text as its folded words', () => {
@@ -182,6 +204,20 @@ describe('the search list', () => {
     ]);
   });
 
+  it('finds a ticked one off once in Done, though its finish is on the task and in its completion', async () => {
+    await write(async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Pick up the hedge shears' }, 'shears');
+      await tickOneOff(w, 'shears', clock);
+      // A repeating one's earlier finish, kept as it became a one-time task, is a finish of its own.
+      await w.create('task', { kind: 'one_off', title: 'Trim the hedge', done_at: '2026-11-08T10:00:00Z' }, 'trim');
+      await w.create('task_completion', { task_id: 'trim', done_at: '2026-11-01T10:00:00Z' }, 'trim:1');
+      await w.create('task_completion', { task_id: 'trim', done_at: '2026-11-08T10:00:00Z' }, 'trim:2');
+    });
+    const list = searchList(db);
+    await list.ready();
+    expect(ids(list.find('hedge'))).toEqual([['done', ['shears', 'trim', 'trim:1']]]);
+  });
+
   it('finds a task made a moment ago, and lets go of one deleted, reading only the records named', async () => {
     const list = searchList(db);
     await list.ready();
@@ -211,7 +247,7 @@ describe('the search list', () => {
 
   it("names a goal's backlog by its goal", async () => {
     await write(async (w) => {
-      await w.create('project', { title: 'New fence, Backlog', state: 'active', start: '2026-12-01', end: '2027-12-01', weekly_aim: 0 }, backlogId('goal'));
+      await w.create('project', { title: 'New fence, No project', state: 'active', start: '2026-12-01', end: '2027-12-01', weekly_aim: 0 }, backlogId('goal'));
       await w.create('task', { kind: 'project', project_id: backlogId('goal'), title: 'Ask the neighbours' }, 'ask');
     });
     const list = searchList(db);

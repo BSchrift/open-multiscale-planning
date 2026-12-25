@@ -126,6 +126,115 @@
   outline-offset: -1.5px;
 }
 
+/* Outside the tag filter: the block keeps its state's look under the veil, the ground at 70%. The veil lies over the
+   fill as an inset shadow, under the block's words, and the same mix goes over the edge. The title, and the pills'
+   names (tags.css), are drawn above it in ink-3. The block under way is never veiled. */
+.blk.veiled {
+  border-color: color-mix(in srgb, var(--kc) 30%, var(--ground));
+  box-shadow: inset 0 0 0 9999px var(--veil);
+  color: var(--ink-3);
+}
+
+.blk.veiled:is(.s-done, .s-notdone, .s-partly) {
+  border-color: color-mix(in srgb, var(--hairline) 30%, var(--ground));
+  border-left-color: color-mix(in srgb, var(--kc) 30%, var(--ground));
+}
+
+.blk.veiled.s-goneby {
+  border-color: transparent;
+  border-left-color: color-mix(in srgb, var(--kc) 30%, var(--ground));
+  outline-color: color-mix(in srgb, var(--ink-3) 30%, var(--ground));
+}
+
+.blk.veiled.k-event {
+  border-left-color: color-mix(in srgb, var(--line) 30%, var(--ground));
+}
+
+.blk.veiled .ansbadge.b-done {
+  background: var(--ink-3);
+}
+
+/* A block's tags (BlockTags): Caption pills on a line of their own under the title, shown only once the block is tall
+   enough for its title and that line, at any text size, so a short block never shows half a pill. The heights are of
+   the block's content box, in its own text size: a title line and the pill line on Today's desktop timeline and the
+   week grid, and the time's line as well on the phone's day. Where pills show, the title keeps to the lines left. */
+[data-layout] .blk.tagged {
+  container-type: size;
+}
+
+.blktags {
+  display: none;
+  flex-basis: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.blktags .tagpills,
+.blktags .tagpillsdrawn {
+  flex-wrap: nowrap;
+}
+
+.blk.tagged .blktop {
+  display: block;
+  min-width: 0;
+}
+
+[data-layout='desktop'] .cev.tagged {
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+
+[data-layout='desktop'] .cev.tagged > .cevt {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@container (min-height: 3em) {
+  [data-layout] .cev .blktags {
+    display: flex;
+  }
+}
+
+@container (min-height: 3.1em) {
+  [data-layout] .blktags {
+    display: flex;
+  }
+
+  [data-layout='desktop'] .blk.tagged :is(.cevt, .blktop) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+}
+
+@container (min-height: 4.3em) {
+  [data-layout='desktop'] .blk.tagged :is(.cevt, .blktop) {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@container (min-height: 5.6em) {
+  [data-layout='desktop'] .blk.tagged :is(.cevt, .blktop) {
+    -webkit-line-clamp: 3;
+  }
+}
+
+@container (max-height: 4.4em) {
+  [data-layout='phone'] .cev .blktags {
+    display: none;
+  }
+}
+
+/* The phone's list of the day, where a row grows with its words: always room, and the pills wrap as a row's do. */
+[data-layout] .tlcard .blktags {
+  display: flex;
+}
+
+[data-layout] .tlcard .blktags :is(.tagpills, .tagpillsdrawn) {
+  flex-wrap: wrap;
+}
+
 /* The marks before the title. */
 .ansbadge,
 .blknow,

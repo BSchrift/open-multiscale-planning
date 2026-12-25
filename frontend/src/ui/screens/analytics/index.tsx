@@ -11,12 +11,13 @@ import { getSettings, listRecords, SETTINGS_ID, updateSettings } from '../../../
 import type { AvoidedSlot, LocalDate } from '../../../core/types';
 import { ONE_OFFS_BUCKET } from '../../../core/types';
 import { recorded } from '../../../core/undo';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import './analytics.css';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import type { IconName } from '../../components/ds/Icon';
 
@@ -69,6 +70,7 @@ export default function Screen({ params, layout }: ScreenProps) {
 
   // Same root and header while loading, so focus and the heading survive the first read.
   useDrawn('nav.analytics', !!data);
+  useDrawnMark('analytics', !!data);
   if (!data) return <div className={wrapClass}>{header}</div>;
   // While a new view loads, data still holds the last one, so draw what it holds.
   const { figures, stretch, week, now } = data;
@@ -94,8 +96,7 @@ export default function Screen({ params, layout }: ScreenProps) {
       <section className="card stack8">
         <h2>Time by goal, and One offs</h2>
         <p className="small quiet">
-          {hm(figures.time.delivered_min)} delivered of {hm(figures.time.planned_min)} planned
-          {isWeek && figures.current ? ', with the week still in progress.' : '.'}
+          {`${hm(figures.time.delivered_min)} delivered of ${hm(figures.time.planned_min)} planned${isWeek && figures.current ? ', with the week still in progress.' : '.'}`}
         </p>
         {figures.time.rows.map((r) => (
           <Bar
@@ -132,10 +133,7 @@ export default function Screen({ params, layout }: ScreenProps) {
         <Reliability layout={layout} name="Project tasks" count={figures.reliability.project} />
         <Reliability layout={layout} name="One offs" count={figures.reliability.one_offs} oneOff />
         <p className="small quiet">
-          {figures.unanswered === 1
-            ? "1 block went unanswered and isn't included."
-            : `${figures.unanswered} blocks went unanswered and aren't included.`}{' '}
-          Moving a block before it starts doesn't count.
+          {`${figures.unanswered === 1 ? "1 block went unanswered and isn't included." : `${figures.unanswered} blocks went unanswered and aren't included.`} Moving a block before it starts doesn't count.`}
         </p>
       </section>
       <Trend layout={layout} figures={figures} now={now} note={trendNote(isWeek, !!stretch, phone)} delta={(r) => delta(r, isWeek, !!stretch)} />
@@ -297,8 +295,8 @@ function Reliability(props: { layout: Layout; name: string; count: ReliabilityCo
       <div className="between">
         <span className={`strong${oneOff && phone ? ' mhead' : ''}`}>{name}</span>
         <span>
-          <span className="strong">{count.pct}%</span>
-          <span className="small quiet"> of {count.total} {count.total === 1 ? 'block' : 'blocks'}</span>
+          <span className="strong">{`${count.pct}%`}</span>
+          <span className="small quiet">{` of ${count.total} ${count.total === 1 ? 'block' : 'blocks'}`}</span>
         </span>
       </div>
       <div className={phone ? 'asplit' : 'split'} role="img" aria-label={alt} title={phone ? undefined : alt}>
@@ -326,7 +324,7 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
   const head = (
     <>
       <h2>Time spent, week over week</h2>
-      <p className="small quiet">Each bar is one week, on the same scale. {props.note}</p>
+      <p className="small quiet">{`Each bar is one week, on the same scale. ${props.note}`}</p>
     </>
   );
 
@@ -397,13 +395,13 @@ function Trend(props: { layout: Layout; figures: WeekAnalytics; now: LocalDate; 
                 </span>
               ))}
             </div>
-            {nums && (
+            <Fold open={nums}>
               <div className="taxis tnums" aria-hidden="true">
                 {r.bars.map((b) => (
                   <span key={b.week}>{hm(b.min)}</span>
                 ))}
               </div>
-            )}
+            </Fold>
           </div>
         );
       })}

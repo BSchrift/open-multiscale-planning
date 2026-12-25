@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered } from '../tags-testing';
 import { renderApp, renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 
@@ -27,9 +27,6 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Email Dana about the offsite', tags: ['work'] }, 'i4');
   await w.create('task', { kind: 'inbox', title: 'Drop off the donations', tags: ['errands', 'town'] }, 'i5');
 }
-
-/** The tag filter as the slot keeps it on this device, chosen today (the harness's Monday). */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
 
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('process', { seed, presentation: 'overlay', ...options });
@@ -147,6 +144,32 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     expect(within(top()).getByText('1 of 3')).toBeInTheDocument();
     await skip();
     expect(title()).toHaveTextContent('Pick up the dry cleaning');
+  });
+});
+
+describe.each(['desktop', 'phone'] as const)('an item with tags and a description, on %s', (layout) => {
+  it('shows one Tags field and one description, however often the card draws', async () => {
+    const t = await open({
+      layout,
+      seed: async (w) => {
+        await w.create('task', { kind: 'inbox', title: 'Read the article' }, 'i1');
+        await w.create('task', { kind: 'inbox', title: 'Write the tax return', tags: ['someday'], notes: "Ask Sam for last year's." }, 'i2');
+      },
+    });
+    await screen.findByRole('heading', { level: 1, name: /Read the article/ });
+    await skip();
+    expect(title()).toHaveTextContent('Write the tax return');
+    // More opening and closing draws the card again, as a press on any of its buttons does. A field more each time moved
+    // the buttons below it out from under the press.
+    for (let i = 0; i < 3; i++) {
+      await userEvent.click(btn(/^More for/));
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(pills()).toEqual(['#someday']);
+    expect(card().querySelectorAll('.pxitem .tagfieldsec')).toHaveLength(1);
+    expect(card().querySelectorAll('.pxitem .pxdesc')).toHaveLength(1);
+    await userEvent.click(btn('Mark done'));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.done_at).toBeTruthy());
   });
 });
 

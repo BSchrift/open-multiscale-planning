@@ -11,7 +11,7 @@ import { recorded } from '../../../core/undo';
 import type { Recorded } from '../../../core/undo';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
-import { DRAWN_DAY, fits, GRID, slotInstants } from '../../../core/slots';
+import { DRAWN_DAY, firstFit, slotInstants } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
 import type { Minutes } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
@@ -65,10 +65,10 @@ export function useBlockCommands(say?: Say) {
     const length = end - start;
     const kind = block.task_kind === 'one_off' ? 'one_off' : 'project';
     const others = { ...ctx, placed: ctx.placed.filter((s) => s.id !== block.id) };
-    for (let at = end; at + length <= Math.max(DRAWN_DAY.to, end); at += GRID) if (fits(date, at, length, kind, others)) return { date, start: at, end: at + length };
-    return null;
+    const at = firstFit(date, end, length, kind, others, Math.max(DRAWN_DAY.to, end));
+    return at === null ? null : { date, start: at, end: at + length };
   };
-  /** The next day at the same time, while that's still in its week, whose picks and To schedule it's part of. */
+  /** The next day at the same time, while that's still in its week, whose picks and Unscheduled it's part of. */
   const nextDay = (block: BlockRow): Slot | null => {
     const slot = slotOf(block);
     const date = addDays(slot.date, 1);
@@ -113,7 +113,7 @@ export function useBlockCommands(say?: Say) {
     },
     /**
      * Move to's choices, none for a block that stays where it is: one started, answered or gone by, or one running past
-     * midnight. The next free time that day, the next day at the same time, back to To schedule for a task's block, and
+     * midnight. The next free time that day, the next day at the same time, back to Unscheduled for a task's block, and
      * Choose a time… to place it by hand, which Week can't do once its time has come.
      */
     moveChoices: (block: BlockRow, ctx: SlotContext): MenuEntry[] => {

@@ -10,11 +10,21 @@ class BridgeViewController: CAPBridgeViewController {
     private var backgroundAt: Date?
     /// Kept until the page loaded after the rollback asks, so telemetry can report it.
     var rolledBack: Int?
+    /// Kept here, since the web view holds its delegates weakly.
+    private var links: LinkGuard?
     #if DEBUG
     private var loading: NSKeyValueObservation?
+    private var battery: BatteryMarks?
     #endif
 
     override func capacitorDidLoad() {
+        // In front of Capacitor's delegate before the page loads, so no link the page makes reaches iOS unchecked.
+        if let webView, let capacitor = webView.navigationDelegate as? WebViewDelegationHandler {
+            let links = LinkGuard(capacitor, appScheme: bridge?.config.localURL.scheme)
+            webView.navigationDelegate = links
+            webView.uiDelegate = links
+            self.links = links
+        }
         bridge?.registerPluginInstance(ShareQueuePlugin())
         bridge?.registerPluginInstance(WidgetsPlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
@@ -42,6 +52,15 @@ class BridgeViewController: CAPBridgeViewController {
         // link opened its screen: a tab's KPI starts only from a tap on it, so a link never ends one.
         let screens = "new MutationObserver(() => webkit.messageHandlers.measured.postMessage('screen.' + document.documentElement.dataset.screen)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-screen'] });"
         content?.addUserScript(WKUserScript(source: screens, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // And each pointerdown and click the page gets, as witness.pointerdown and witness.click, so a test whose tap
+        // brought nothing can tell whether the page heard it, as WitnessWindow tells whether the app did.
+        let witness = "for (const type of ['pointerdown', 'click']) addEventListener(type, () => webkit.messageHandlers.measured.postMessage('witness.' + type), { capture: true, passive: true });"
+        content?.addUserScript(WKUserScript(source: witness, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // The test page runs the checks a launch names as it opens (capacitor-checks.ts), so a test's setup needs no tap.
+        if let names = ProcessInfo.processInfo.environment["MULTISCALE_CHECKS_RUN"]?.components(separatedBy: "\n"),
+           let json = try? JSONSerialization.data(withJSONObject: names), let list = String(data: json, encoding: .utf8) {
+            content?.addUserScript(WKUserScript(source: "window.multiscaleChecksRun = \(list);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         // XCUITest runs a seeded app on a clock of its choosing, which the Simulator's can't be: the page's Date runs
         // this far ahead of the real one, and on from there.
         if let shift = ProcessInfo.processInfo.environment["MULTISCALE_CLOCK_SHIFT_MS"].flatMap(Int.init) {
@@ -63,12 +82,26 @@ class BridgeViewController: CAPBridgeViewController {
         }
         // An XCUITest that taps a toast's Undo has the page's toasts stay until a tap (Toast.tsx): on CI's Simulator,
         // finding and tapping Undo has taken longer than a toast stays by itself.
+        // PerfUITests' battery run has the app note its CPU time, and the page's timer fires and syncs, each time it
+        // leaves the screen and comes back, for the test page to hand back.
+        if ProcessInfo.processInfo.environment["MULTISCALE_BATTERY"] != nil, let webView {
+            content?.addUserScript(WKUserScript(source: BatteryMarks.counting, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            battery = BatteryMarks(webView)
+        }
         if ProcessInfo.processInfo.environment["MULTISCALE_TOASTS_STAY"] != nil {
             content?.addUserScript(WKUserScript(source: "window.multiscaleToastsStay = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         // XCUITest answers a notification from its banner on the Home Screen, so it needs the notification to come after
         // the app has left the screen: the app's soonest reminder, as it scheduled it, comes two seconds after.
         if ProcessInfo.processInfo.environment["MULTISCALE_REMINDERS_ON_LEAVE"] != nil {
+            // Before it leaves, it asks for the reminders to be set from a fresh read, which the page answers with its mark
+            // reminders:set (reminders.ts), so the soonest is from the list as it is now.
+            let ask = "io.github.bschrift.multiscale.ask.settle-reminders" as CFString
+            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, observer, _, _, _ in
+                guard let observer else { return }
+                let controller = Unmanaged<BridgeViewController>.fromOpaque(observer).takeUnretainedValue()
+                controller.webView?.evaluateJavaScript("dispatchEvent(new Event('multiscale-settle-reminders'))")
+            }, ask, nil, .deliverImmediately)
             NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
                 let task = UIApplication.shared.beginBackgroundTask()
                 let done = { DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(task) } }
@@ -93,6 +126,8 @@ class BridgeViewController: CAPBridgeViewController {
             if let away = self?.backgroundAt, Date().timeIntervalSince(away) >= 30 * 60 { self?.applyNewest() }
         }
     }
+
+    override func router() -> Router { PageRouter() }
 
     override func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
@@ -156,6 +191,68 @@ class BridgeViewController: CAPBridgeViewController {
             WebBundles.reject(self.web.build)
             self.load(WebBundles.newest())
         }
+    }
+}
+
+/// Serves ios.html where Capacitor would serve index.html: the same page with its content security policy as a meta tag,
+/// which vite.config.ts writes into every build. Nothing here sends the policy as a header, as the web app's host and
+/// the Mac app do. A bundle without the file doesn't load, and one downloaded is then rolled back.
+struct PageRouter: Router {
+    private var capacitor = CapacitorRouter()
+    var basePath: String {
+        get { capacitor.basePath }
+        set { capacitor.basePath = newValue }
+    }
+
+    func route(for path: String) -> String {
+        let file = capacitor.route(for: path)
+        return file == basePath + "/index.html" ? basePath + "/ios.html" : file
+    }
+}
+
+/// Stands in front of Capacitor's navigation and UI delegate, which hands iOS any link that leaves the app, and any new
+/// window, whatever its scheme, so iOS would open whichever app claims it. Only web and mail links leave, as on the Mac
+/// (electron/security.ts), and the web view itself loads only the app's own pages and the web. Everything else is
+/// Capacitor's, as if it were the delegate itself.
+final class LinkGuard: NSObject {
+    private static let leaving: Set<String> = ["http", "https", "mailto"]
+    private let capacitor: WebViewDelegationHandler
+    private let appScheme: String?
+
+    init(_ capacitor: WebViewDelegationHandler, appScheme: String?) {
+        self.capacitor = capacitor
+        self.appScheme = appScheme?.lowercased()
+    }
+
+    private static func leaves(_ url: URL?) -> Bool { leaving.contains(url?.scheme?.lowercased() ?? "") }
+
+    override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || capacitor.responds(to: selector)
+    }
+
+    override func forwardingTarget(for selector: Selector!) -> Any? {
+        capacitor.responds(to: selector) ? capacitor : super.forwardingTarget(for: selector)
+    }
+}
+
+// In an extension, so only these two take the delegates' main actor, not the forwarding above.
+extension LinkGuard: WKNavigationDelegate, WKUIDelegate {
+    // The form with preferences, which WebKit calls in place of the plain one Capacitor has, so no navigation can reach
+    // Capacitor around this check. Named for Objective-C, so WebKit finds it whatever Swift makes of the closure types.
+    @objc(webView:decidePolicyForNavigationAction:preferences:decisionHandler:)
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        guard let scheme = navigationAction.request.url?.scheme?.lowercased(), scheme == appScheme || Self.leaving.contains(scheme) else {
+            return decisionHandler(.cancel, preferences)
+        }
+        capacitor.webView(webView, decidePolicyFor: navigationAction) { decisionHandler($0, preferences) }
+    }
+
+    @objc(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:)
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard Self.leaves(navigationAction.request.url) else { return nil }
+        return capacitor.webView(webView, createWebViewWith: configuration, for: navigationAction, windowFeatures: windowFeatures)
     }
 }
 
@@ -339,13 +436,15 @@ class UpdatesPlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 /// How the app runs, for telemetry: its memory footprint, iOS's memory warnings, and how the last run ended. Each sample
-/// is saved as it's taken, so a run iOS kills still leaves its last numbers for the next run to report.
+/// is saved as it's taken, so a run iOS kills still leaves its last numbers for the next run to report. Also shares the
+/// diagnostic log Settings exports.
 @objc(MultiscaleDiagnosticsPlugin)
 class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "MultiscaleDiagnosticsPlugin"
     let jsName = "MultiscaleDiagnostics"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise),
     ]
     private static let key = "multiscale.diagnostics.run"
     private let started = Date()
@@ -422,6 +521,29 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(result)
         }
     }
+
+    /// Settings > Export diagnostic log: the share sheet, with the text as a file, for Files, Mail or AirDrop. The web
+    /// view can't download a file itself. The file is removed once the sheet closes.
+    @objc func shareFile(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), let text = call.getString("text") else {
+            return call.reject("shareFile needs a name and the text")
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent((name as NSString).lastPathComponent)
+        do {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        } catch {
+            return call.reject("Couldn't write the file: \(error.localizedDescription)")
+        }
+        DispatchQueue.main.async {
+            guard let controller = self.bridge?.viewController else { return call.reject("there's no window to share from") }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            // An iPad shows the sheet as a popover, which needs somewhere to point.
+            sheet.popoverPresentationController?.sourceView = controller.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 0, height: 0)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
+            controller.present(sheet, animated: true) { call.resolve() }
+        }
+    }
 }
 
 #if DEBUG
@@ -434,6 +556,7 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openCapture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deliverEnergy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "batteryMarks", returnType: CAPPluginReturnPromise),
     ]
 
     /// The Control Center button's intent, which iOS runs in the app's process when the button is tapped.
@@ -470,6 +593,11 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
         }
     }
+
+    /// What BatteryMarks noted in the battery run, before this page's launch.
+    @objc func batteryMarks(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(["marks": UserDefaults.standard.array(forKey: BatteryMarks.key) ?? []]) }
+    }
 }
 #endif
 
@@ -500,8 +628,105 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
 private final class MeasureRelay: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let name = message.body as? String else { return }
-        let note = CFNotificationName("io.github.bschrift.multiscale.measured.\(name)" as CFString)
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), note, nil, nil, true)
+        postMeasured(name)
+    }
+}
+
+private func postMeasured(_ name: String) {
+    let note = CFNotificationName("io.github.bschrift.multiscale.measured.\(name)" as CFString)
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), note, nil, nil, true)
+}
+
+/// The debug build's window. It tells XCUITest of each touch that reaches the app, as witness.touch, or as
+/// witness.touch-while-scrolling when a scroll view under it is still being dragged or slowing down, so a test whose tap
+/// brought nothing can tell whether the tap reached the app at all (TapWitness in the UI tests).
+final class WitnessWindow: UIWindow {
+    override func sendEvent(_ event: UIEvent) {
+        for touch in event.allTouches ?? [] where touch.phase == .began {
+            var view = touch.view
+            var scrolling = false
+            while let under = view {
+                if let scroll = under as? UIScrollView, scroll.isDragging || scroll.isDecelerating { scrolling = true }
+                view = under.superview
+            }
+            postMeasured(scrolling ? "witness.touch-while-scrolling" : "witness.touch")
+        }
+        super.sendEvent(event)
+    }
+}
+#endif
+
+#if DEBUG
+/**
+ * For PerfUITests' battery run only (docs/performance.md, Battery): each time the app leaves the screen or comes back, its
+ * CPU time so far from task_info, and the page's timer fires, syncs and sync bytes so far, kept in order for the test
+ * page to hand back. The page's own work runs in WebKit's processes, outside the app's, so the Mac's side times that.
+ */
+final class BatteryMarks {
+    static let key = "multiscale.battery.marks"
+    /// Counts each setTimeout and setInterval callback the page runs, and each sync answered with its bytes, as
+    /// app.sync.count counts them (src/core/sync.ts): the request's JSON and the answer's text.
+    static let counting = """
+    (() => {
+      const counts = { timers: 0, syncs: 0, bytes: 0 };
+      window.multiscaleBattery = counts;
+      for (const name of ['setTimeout', 'setInterval']) {
+        const set = window[name].bind(window);
+        window[name] = (callback, ...rest) => set(typeof callback === 'function' ? function (...args) { counts.timers++; return callback.apply(this, args); } : callback, ...rest);
+      }
+      const send = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await send(input, init);
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.endsWith('/sync')) {
+          counts.syncs++;
+          counts.bytes += (typeof init?.body === 'string' ? init.body.length : 0) + (await response.clone().text().catch(() => '')).length;
+        }
+        return response;
+      };
+    })();
+    """
+    private weak var webView: WKWebView?
+
+    init(_ webView: WKWebView) {
+        self.webView = webView
+        UserDefaults.standard.removeObject(forKey: Self.key)
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.mark("background") }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.mark("foreground") }
+    }
+
+    /// The app's user and system CPU time in ms: its threads that ended, and those still running.
+    static func cpuMilliseconds() -> Double {
+        var basic = mach_task_basic_info()
+        var basicCount = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let basicResult = withUnsafeMutablePointer(to: &basic) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(basicCount)) { task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &basicCount) }
+        }
+        var threads = task_thread_times_info()
+        var threadsCount = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / MemoryLayout<natural_t>.size)
+        let threadsResult = withUnsafeMutablePointer(to: &threads) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(threadsCount)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &threadsCount) }
+        }
+        guard basicResult == KERN_SUCCESS, threadsResult == KERN_SUCCESS else { return -1 }
+        let ms = { (time: time_value_t) in Double(time.seconds) * 1000 + Double(time.microseconds) / 1000 }
+        return ms(basic.user_time) + ms(basic.system_time) + ms(threads.user_time) + ms(threads.system_time)
+    }
+
+    /// The CPU time now, then the page's counts, which come back a moment later: as the app leaves, a background task
+    /// lets that moment pass before iOS suspends it.
+    private func mark(_ state: String) {
+        let noted: [String: Any] = ["state": state, "at": Date().timeIntervalSince1970 * 1000, "cpuMs": Self.cpuMilliseconds()]
+        guard let webView else { return }
+        let task = UIApplication.shared.beginBackgroundTask()
+        webView.evaluateJavaScript("JSON.stringify(window.multiscaleBattery)") { result, _ in
+            var mark = noted
+            if let json = result as? String, let counts = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] {
+                mark.merge(counts) { $1 }
+            }
+            UserDefaults.standard.set((UserDefaults.standard.array(forKey: Self.key) ?? []) + [mark], forKey: Self.key)
+            UIApplication.shared.endBackgroundTask(task)
+        }
     }
 }
 #endif

@@ -1,0 +1,235 @@
+/* Search (screens/search): Capture's palette (capoverlay, capsheet, capinput, capfoot in desktop.css) and the shared
+   search list (searchlist.css), with only Search's own parts here. */
+
+[data-layout='desktop'] .srsheet {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 18vh - var(--space-4));
+  animation: srin var(--dur-medium) var(--ease);
+}
+
+/* It fades in; with motion allowed it also settles from a little higher. */
+@keyframes srin {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes srin {
+    from {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--space-2)));
+    }
+  }
+}
+
+[data-layout] .srfield {
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-4);
+}
+
+[data-layout] .srfield > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .srfield .tagfills,
+[data-layout] .srfield > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .srinput {
+  padding-left: var(--space-2);
+  font-size: var(--fs-body);
+}
+
+/* The placeholder isn't drawn in the layer behind the field, so it keeps the type's own word spacing, as in Notes. */
+[data-layout] .srinput::placeholder {
+  color: var(--ink-3);
+  word-spacing: normal;
+}
+
+[data-layout] .srchips {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+[data-layout] .srresults {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The results scroll as one, not a list inside a list. */
+[data-layout] .srresults .pkopts {
+  max-height: none;
+  overflow: visible;
+}
+
+[data-layout] .srresults .pkopt,
+[data-layout] .srcard .pkopt {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+/* A kind's mark sits on the title's line, whatever the text size. */
+[data-layout] .srmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-sm);
+  height: 1lh;
+  color: var(--ink-2);
+}
+
+[data-layout] .srmark svg {
+  width: 1em;
+  height: 1em;
+}
+
+/* The row's gap spaces it from the title. */
+[data-layout] .srmark .ansbadge {
+  margin-right: 0;
+}
+
+[data-layout] .srmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Where the match is, when it isn't in the title: one line on desktop. */
+[data-layout] .srctx {
+  overflow: hidden;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-layout] .srall {
+  padding-left: calc(var(--space-4) + var(--icon-sm) + var(--space-3));
+  color: var(--accent-text);
+  font-size: var(--fs-meta);
+}
+
+[data-layout] .srnone {
+  margin: 0;
+  padding: var(--space-4);
+  font-size: var(--fs-body);
+}
+
+[data-layout] .srstatus {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* On phone, Search is a page: the results in a card, and the field low above the tab bar, by the thumb, both above the
+   keyboard while it's up (shell.css). */
+/* Room under the results for the field, which grows with the text. */
+[data-layout='phone'] .srpage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: calc(2 * var(--lh-body) + var(--space-8));
+}
+
+/* Its title stays at the top, over the results that scroll under it, but for the accessibility text sizes, where the
+   results need its room. */
+[data-layout='phone'] .srpage:not(.big) > h1 {
+  position: sticky;
+  top: calc(-1 * var(--pane-start));
+  z-index: calc(var(--z-raised) + 2);
+  margin: calc(-1 * var(--pane-start)) calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding: var(--pane-start) var(--space-4) var(--space-2);
+  background: var(--ground);
+}
+
+/* Dragged past their end, the results don't take the page up with them while the keyboard covers its foot. */
+[data-layout='phone'] .pane:has(.srpage) {
+  overscroll-behavior: contain;
+}
+
+[data-layout='phone'] .pane:has(.srpage:not(.big)) {
+  scroll-padding-top: calc(var(--pane-start) + 1.2 * var(--fs-title) + 2 * var(--space-2));
+}
+
+/* A title wraps rather than end in an ellipsis. */
+[data-layout='phone'] .srcard .pktitle {
+  white-space: normal;
+}
+
+[data-layout='phone'] .srpage .srchips {
+  overflow-x: auto;
+  padding: 0;
+  border-bottom: 0;
+  scrollbar-width: none;
+}
+
+[data-layout='phone'] .srpage .srchips > .chip {
+  flex: none;
+}
+
+[data-layout='phone'] .srcard {
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-layout='phone'] .srdock {
+  position: fixed;
+  right: var(--space-4);
+  left: var(--space-4);
+  bottom: calc(60px + var(--barfoot) + var(--space-3));
+  z-index: calc(var(--z-raised) + 4);
+}
+
+/* The ground, not the results, behind the keyboard, whose bar and corners show what's under them. */
+[data-layout='phone'] .srdock::after {
+  position: absolute;
+  inset: calc(100% + 60px + var(--barfoot) + var(--space-3) - var(--keys)) calc(-1 * var(--space-4)) calc(-1 * (60px + var(--barfoot) + var(--space-3)));
+  background: var(--ground);
+}
+
+[data-layout='phone'] .srdock:is(:focus-within, [data-typing])::after {
+  content: '';
+}
+
+[data-layout='phone'] .srdock .srfield {
+  min-height: var(--tap);
+  padding-right: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+[data-layout='phone'] .srdock .srfield > svg {
+  width: 1em;
+  height: 1em;
+}
+
+[data-layout='phone'] .srdock .srinput {
+  width: 100%;
+  min-height: var(--tap);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--fs-body);
+}
+
+/* The match's line wraps, up to three lines, at the larger text sizes. */
+[data-layout='phone'] .srctx {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}

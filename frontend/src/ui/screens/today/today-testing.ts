@@ -3,21 +3,17 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import type { Layout } from '../../app/registry';
 import { renderScreen } from '../../app/testing';
-import type { HarnessOptions } from '../../app/testing';
 
 // Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
 export const ZONE = 'America/Chicago';
 export const DAY = '2026-11-02';
-export const at = (time: string, date = DAY) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+export const at = (time: string, date = DAY) => instantAt(date, time, ZONE);
 export const NOW = at('14:00');
 
 export const planned = (w: Writer) => w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
@@ -26,7 +22,7 @@ export const task = (w: Writer, id: string, title: string, extra: Record<string,
 export const block = (w: Writer, id: string, taskId: string, from: string, to: string, extra: Record<string, unknown> = {}) =>
   w.create('time_block', { task_id: taskId, start: at(from), end: at(to), tz: ZONE, ...extra }, id);
 
-export async function open(seed: (w: Writer) => Promise<unknown>, options: HarnessOptions = {}) {
+export async function open(seed: (w: Writer) => Promise<unknown>, options: Parameters<typeof renderScreen>[1] = {}) {
   return renderScreen('today', {
     now: NOW,
     zone: ZONE,
@@ -39,6 +35,15 @@ export async function open(seed: (w: Writer) => Promise<unknown>, options: Harne
 }
 
 export const dialog = (name: string | RegExp) => screen.findByRole('dialog', { name });
+/**
+ * On phone, the week's Unscheduled sheet from the strip footer's count. On today the count opens Plan today, whose link
+ * leads there.
+ */
+export async function weekSheet(count: string | RegExp = /^(This|Next) week: \d+ unscheduled/) {
+  await userEvent.click(await screen.findByRole('button', { name: count }));
+  await userEvent.click(await within(await dialog('Plan today')).findByRole('button', { name: 'Unscheduled this week' }));
+  return dialog('Unscheduled');
+}
 // The task's own popup, to read and change it, rather than a block's details, which on phone is a sheet of the same name.
 export const taskPopup = async (name: string) => {
   const popup = await dialog(name);

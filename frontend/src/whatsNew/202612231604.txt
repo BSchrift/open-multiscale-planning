@@ -1,0 +1,1 @@
+Info buttons open their words over the page, so nothing moves.

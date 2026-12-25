@@ -57,7 +57,7 @@ describe('hold to create on the timeline', () => {
         await userEvent.keyboard('{Enter}');
         expect(await screen.findByText('Saved to Inbox, 5:45pm to 6:45pm')).toBeVisible();
         expect(draft()).toBeNull();
-        const saved = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+        const saved = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
         expect(saved).toHaveClass('k-inbox');
         expect(await listRecords(t.db, 'task')).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'inbox', title: 'Book dentist', estimate_min: 60 })]));
       });
@@ -84,7 +84,7 @@ describe('hold to create on the timeline', () => {
         expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toEqual([]);
       });
 
-      it('Capture’s search lists To schedule, and picking a task there places it in the drafted time instead, with Undo', async () => {
+      it('Capture’s search lists Unscheduled, and picking a task there places it in the drafted time instead, with Undo', async () => {
         const t = await open(
           async (w) => {
             await day(w);
@@ -94,7 +94,7 @@ describe('hold to create on the timeline', () => {
           },
           { layout },
         );
-        // With work to schedule, the phone's blocks are buttons, so the day is ready once the block is drawn at all.
+        // With unscheduled work, the phone's blocks are buttons, so the day is ready once the block is drawn at all.
         await screen.findByLabelText(/^Write the report, 4pm to 5pm/, {}, { timeout: 5000 });
         press('17:46', layout);
         await pass(450);

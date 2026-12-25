@@ -7,7 +7,7 @@ import type { UtcRange } from './dates';
 import type { Clock } from './clock';
 import type { BlockRow } from './queries';
 import { isAway } from './queue';
-import type { AwayPeriod, Instant, Reminder, ReminderAction, ReminderSettings } from './types';
+import type { AwayPeriod, Instant, Minutes, Reminder, ReminderAction, ReminderKind, ReminderSettings } from './types';
 
 const SNOOZE_MIN = 10;
 /** How long a pause runs before one reminder that the block is still paused. */
@@ -44,6 +44,7 @@ const START_ACTIONS: ReminderAction[] = [
 ];
 const CHECK_IN_ACTIONS: ReminderAction[] = [
   { id: A.started, title: 'Yes, started' },
+  { id: A.taskFinished, title: 'Mark done' },
   { id: A.snooze, title: `Ask again in ${SNOOZE_MIN} minutes` },
   { id: A.nextBlock, title: 'Do next block instead' },
   { id: A.skip, title: 'Skip, choose a new time later' },
@@ -75,6 +76,8 @@ export function blockToTrade(blocks: readonly BlockRow[], blockId: string, clock
 type CanTrade = (at: Instant) => boolean;
 const offering = (actions: ReminderAction[], trade: boolean) => (trade ? actions : actions.filter((x) => x.id !== A.nextBlock));
 
+const beforeStartId = (blockId: string) => `reminder:${blockId}:before_start`;
+const beforeEndId = (blockId: string) => `reminder:${blockId}:before_end`;
 const startId = (blockId: string) => `reminder:${blockId}:start`;
 const checkInId = (blockId: string) => `reminder:${blockId}:check_in`;
 const endId = (blockId: string) => `reminder:${blockId}:end`;
@@ -192,11 +195,44 @@ function remindersFor(
 }
 
 /**
+ * A heads-up `lead` minutes before each block starts, and before a block under way ends, with no buttons. The end's is
+ * skipped where it would come in the block's first half, and for planning, which asks nothing at the end. When a block
+ * ends in the minute the next starts, the end's heads-up names the next and that block gets none of its own.
+ */
+function headsUpsFor(blocks: readonly BlockRow[], lead: Minutes, zone: string): Reminder[] {
+  const leadMs = lead * MINUTE_MS;
+  const before = (b: BlockRow, id: string, kind: ReminderKind, until: Instant, words: string): Reminder => ({
+    id,
+    kind,
+    block_id: b.id,
+    at: toInstant(instantMs(until) - leadMs),
+    until,
+    title: b.title ?? 'Time block',
+    body: `${words} ${formatTime(until, zone)}`,
+    actions: [],
+  });
+  const starts = blocks.filter((b) => !b.started_at).map((b) => before(b, beforeStartId(b.id), 'before_start', b.start, 'Starts at'));
+  const ends = blocks
+    .filter((b) => b.started_at && !isPaused(b) && !isPlanning(b) && instantMs(b.end) - instantMs(b.start) > 2 * leadMs)
+    .map((b) => before(b, beforeEndId(b.id), 'before_end', b.end, 'Ends at'));
+  const minute = (r: Reminder) => Math.floor(instantMs(r.at) / MINUTE_MS);
+  const merged = new Set<Reminder>();
+  for (const end of ends) {
+    const next = starts.find((s) => !merged.has(s) && minute(s) === minute(end));
+    if (!next) continue;
+    merged.add(next);
+    end.body += `. Next: ${next.title}`;
+  }
+  return [...ends, ...starts.filter((s) => !merged.has(s))];
+}
+
+/**
  * The full list for Notifications.replaceAll, soonest first, which the iPhone cuts to the 64 it keeps. A block that's
  * answered or ended gets nothing, and a started one only its end, so a reschedule always agrees with cancelling straight
  * away. snoozed maps a block id to when "Ask again" should ask. Keep it on this device, and drop it when you like: at
  * worst one snoozed question isn't asked again. inbox is the Inbox count a planning block's start mentions. A start or
  * check-in offers Do next block instead only when, as it shows, a block in `blocks` is still to start later that day.
+ * headsUp is this device's lead time for a heads-up before blocks start and end, or null for none.
  */
 export function remindersToSchedule(
   blocks: readonly BlockRow[],
@@ -205,13 +241,13 @@ export function remindersToSchedule(
   clock: Clock,
   snoozed: Readonly<Record<string, Instant>> = {},
   inbox = 0,
+  headsUp: Minutes | null = null,
 ): Reminder[] {
   const now = clock.now();
   const zone = clock.zone();
   const canTrade = (b: BlockRow) => (at: Instant) => !!blockToTrade(blocks, b.id, { now: () => instantMs(at), zone: () => zone });
-  return blocks
-    .filter((b) => !b.result && !b.ended_at && !isAway(localDate(b.start, zone), away))
-    .flatMap((b) => remindersFor(b, settings, snoozed[b.id], zone, inbox, canTrade(b)))
+  const open = blocks.filter((b) => !b.result && !b.ended_at && !isAway(localDate(b.start, zone), away));
+  return [...(headsUp ? headsUpsFor(open, headsUp, zone) : []), ...open.flatMap((b) => remindersFor(b, settings, snoozed[b.id], zone, inbox, canTrade(b)))]
     .filter((r) => instantMs(r.at) > now)
     .sort((a, b) => instantMs(a.at) - instantMs(b.at));
 }
@@ -226,6 +262,15 @@ export function missedBlocks(blocks: readonly BlockRow[], away: readonly AwayPer
   return blocks
     .filter((b) => b.task_id && !isPlanning(b) && !b.result && instantMs(b.ended_at ?? b.end) <= now && !isAway(localDate(b.start, zone), away))
     .sort((a, b) => instantMs(a.start) - instantMs(b.start));
+}
+
+/** Missed work older than this was time away, which the card to plan's Start planning marks Missed. */
+const MISSED_WINDOW_MS = 7 * DAY_MS;
+
+/** The missed blocks the check-in asks about: those of the last 7 days, oldest first. */
+export function recentMissed(blocks: readonly BlockRow[], away: readonly AwayPeriod[], clock: Clock): BlockRow[] {
+  const since = clock.now() - MISSED_WINDOW_MS;
+  return missedBlocks(blocks.filter((b) => instantMs(b.end) > since), away, clock);
 }
 
 /** Practice blocks that ended today with no answer, oldest first. A missed practice from an earlier day just passes. */

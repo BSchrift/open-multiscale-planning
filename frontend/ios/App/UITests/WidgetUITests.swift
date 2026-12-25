@@ -13,26 +13,23 @@ private let measured = "io.github.bschrift.multiscale.measured."
 final class WidgetUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    /// The test page, on the same clock as a seeded app, which runs from 10am: it reads the App Group and taps as a widget.
+    /// The test page, which reads the App Group and taps as a widget. Shifted, its clock runs from the 10am the seeded app's
+    /// did, on the same day, even when the real clock has passed 10am since.
     private func checksPage(shifted: Bool = true) -> XCUIApplication {
         let checks = XCUIApplication()
         checks.launchEnvironment = ["MULTISCALE_START_PAGE": "native-checks/index.html"]
-        if shifted { checks.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = String(Int(clockShift(now: Date()) * 1000)) }
+        if shifted { checks.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = String(Int(appToday().timeIntervalSinceNow * 1000)) }
         checks.launchLoaded()
         exists(checks.webText("ready"), timeout: launchPatience)
         return checks
     }
 
-    /// Taps a button on the test page and returns the line it logs that starts with `prefix`. A tap the page didn't hear,
-    /// as CI's Simulator now and then loses one, is tapped again; one it heard never is, since a widget tap changes the
-    /// queue.
+    /// Taps a button on the test page and returns the line it logs that starts with `prefix`.
     @discardableResult
     private func run(_ button: String, on checks: XCUIApplication, expect prefix: String, file: StaticString = #filePath, line: UInt = #line) -> String {
         let results = checks.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
-        let heard = checks.page.staticTexts.matching(identifier: "tapped:\(button)")
-        let (resultsBefore, heardBefore) = (results.count, heard.count)
+        let resultsBefore = results.count
         checks.webButton(button).tap()
-        if !heard.element(boundBy: heardBefore).waitForExistence(timeout: 5) { checks.webButton(button).tap() }
         let result = results.element(boundBy: resultsBefore)
         exists(result, in: checks, file: file, line: line)
         return result.label
@@ -144,20 +141,4 @@ final class WidgetUITests: XCTestCase {
         XCTAssertEqual(run("Widget refresh", on: checks, expect: "refresh:completed"), "refresh:completed:true")
         exists(checks.webText("refresh:heard"))
     }
-}
-
-/// Darwin notifications heard so far, by name, for a wait that needs to ask "has it come yet?" rather than block on it.
-private enum Heard {
-    private static var counts: [String: Int] = [:]
-    private static var listening = Set<String>()
-
-    static func listen(_ name: String) {
-        guard listening.insert(name).inserted else { return }
-        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, name, _, _ in
-            guard let name = name?.rawValue as String? else { return }
-            Heard.counts[name, default: 0] += 1
-        }, name as CFString, nil, .deliverImmediately)
-    }
-
-    static func count(_ name: String) -> Int { counts[name] ?? 0 }
 }

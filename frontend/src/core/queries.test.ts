@@ -1,9 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import initSqlJs from 'sql.js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
-import { sqlJsDriver } from '../platform/sqljs-driver';
 import { INDEXES, openDb, refreshStatistics } from './db';
 import type { Db } from './db';
 import {
@@ -17,13 +15,13 @@ import {
   finishedTasks,
   goalChanges,
   inboxCount,
+  datedFirst,
   inboxTasks,
   metMilestones,
   needsNewTime,
   notesForDay,
   notesList,
   oneOffTasks,
-  placedMinutes,
   projectTasks,
   tagCounts,
   tagList,
@@ -108,30 +106,23 @@ function answers(open: () => Promise<Db>) {
     expect(await blockRow(db, 'nothing')).toBeUndefined();
   });
 
-  it('placed time counts only what wasn’t picked, and only what is still to come', async () => {
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: week.from_utc })).toBe(90);
-    // Halfway through the 30 minute practice session.
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: '2026-11-02T20:15:00Z' })).toBe(75);
-  });
-
   it('queue is work answered partly or not, open, with no later block', async () => {
     const rows = await needsNewTime(db);
     expect(rows.map((r) => [r.title, r.result, r.remaining_min, r.block_id])).toEqual([['Outline', 'partly', 30, 'b3']]);
   });
 
-  it('finished tasks, with search', async () => {
-    expect((await finishedTasks(db)).map((r) => r.id)).toEqual(['c1']);
-    expect(await finishedTasks(db, { search: 'zzz' })).toEqual([]);
-    expect((await finishedTasks(db, { search: 'window' })).map((r) => r.id)).toEqual(['c1']);
+  it('finished tasks, ten at a time or every one, with what a search finds them by', async () => {
+    expect((await finishedTasks(db)).map((r) => [r.id, r.notes, r.tags])).toEqual([['c1', null, []]]);
+    expect((await finishedTasks(db, { limit: -1 })).map((r) => r.id)).toEqual(['c1']);
+    expect(await finishedTasks(db, { offset: 10 })).toEqual([]);
     expect(await finishedCount(db)).toBe(1);
-    expect(await finishedCount(db, { search: 'zzz' })).toBe(0);
   });
 
   it('one offs to list today, as whole records, and completions since a time', async () => {
-    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z' });
+    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' });
     expect(tasks.map((t) => t.title)).toEqual(['Paint the fence', 'Clean the windows']);
     expect(tasks[0]).toMatchObject({ id: 't4', kind: 'one_off', estimate_min: 60 });
-    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z' })).map((t) => t.id)).toContain('t8');
+    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' })).map((t) => t.id)).toContain('t8');
     expect((await completionsSince(db, { since: '2026-10-01T00:00:00Z' })).map((c) => c.id)).toEqual(['c1']);
     expect(await completionsSince(db, { since: '2026-10-21T00:00:00Z' })).toEqual([]);
   });
@@ -156,7 +147,7 @@ function answers(open: () => Promise<Db>) {
 
 describe('when each goal last changed', () => {
   it('is the newest field write to the goal or anything under it, on any device, but not an answer to Still a goal?', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
     await db.transaction(async (tx) => {
       await add(tx, 'g1', 'objective', { title: 'Learn to bake bread', state: 'active' }, at(1));
@@ -178,7 +169,7 @@ describe('when each goal last changed', () => {
   });
 
   it('leaves out the expiry that archiving a goal, or undoing that, writes with its state', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
     await db.transaction(async (tx) => {
       await add(tx, 'g1', 'objective', { title: 'Learn Spanish', state: 'active' }, at(3));
@@ -188,7 +179,7 @@ describe('when each goal last changed', () => {
   });
 
   it('leaves out a goal with no change but its answer to Still a goal?', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
     await db.transaction(async (tx) => {
       await add(tx, 'g1', 'objective', { title: 'Learn Spanish', state: 'active' }, at(3));
@@ -199,12 +190,12 @@ describe('when each goal last changed', () => {
 });
 
 describe('query answers on node:sqlite', () => {
-  answers(() => openDb(nodeSqliteDriver()));
+  answers(() => openTestDb());
 });
 
 describe('the queue and repeating one offs', () => {
   it('leaves out an occurrence finished since its block began, and brings it back if unticked', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' };
     await db.transaction(async (tx) => {
       await add(tx, 'r', 'task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-02' });
@@ -222,7 +213,7 @@ describe('the queue and repeating one offs', () => {
   });
 
   it('leaves out an occurrence whose row was dropped, and brings it back once that is undone', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' };
     await db.transaction(async (tx) => {
       await add(tx, 'r', 'task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-09' });
@@ -234,10 +225,6 @@ describe('the queue and repeating one offs', () => {
     await db.run(`UPDATE records SET data = json_set(data, '$.dropped_at', NULL) WHERE id = :id`, { id: outcomeId('b') });
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b']);
   });
-});
-
-describe('query answers on sql.js', () => {
-  answers(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
 });
 
 describe('query answers on SQLite Wasm', () => {
@@ -328,7 +315,7 @@ function tagged(open: () => Promise<Db>) {
 describe('finished tasks by tag', () => {
   let db: Db;
   beforeAll(async () => {
-    db = await openDb(nodeSqliteDriver());
+    db = await openTestDb();
     await db.transaction(async (tx) => {
       const done = (id: string, title: string, at: string, tags?: unknown) => add(tx, id, 'task', { kind: 'one_off', title, done_at: at, ...(tags === undefined ? {} : { tags }) });
       await done('o1', 'Return the library books', '2026-11-03T10:00:00Z', ['errands', 'town']);
@@ -340,7 +327,7 @@ describe('finished tasks by tag', () => {
       }
     });
   });
-  const ids = async (tags: string[], match: 'any' | 'all', search = '') => (await finishedTasks(db, { search, tags: { tags, match } })).map((r) => r.id);
+  const ids = async (tags: string[], match: 'any' | 'all', limit?: number) => (await finishedTasks(db, { limit, tags: { tags, match } })).map((r) => r.id);
 
   it('keeps those whose task has the tag, newest first, and counts them', async () => {
     expect(await ids(['errands'], 'any')).toEqual(['c5', 'c2', 'c1']);
@@ -353,23 +340,39 @@ describe('finished tasks by tag', () => {
     expect(await finishedCount(db, { tags: { tags: ['errands', 'town'], match: 'all' } })).toBe(2);
   });
 
-  it('takes the search with the tags, and no tags as every one', async () => {
-    expect(await ids(['town'], 'any', 'plumber')).toEqual(['c3']);
+  it('reads every one with the tags for a search, and no tags as every one', async () => {
+    expect(await ids(['town'], 'any', -1)).toEqual(['c5', 'c3', 'c1']);
     expect((await finishedTasks(db, { tags: null })).map((r) => r.id)).toEqual(['c5', 'c4', 'c3', 'c2', 'c1']);
     expect(await finishedCount(db, { tags: { tags: [], match: 'any' } })).toBe(5);
   });
 });
 
 describe('tags on node:sqlite', () => {
-  tagged(() => openDb(nodeSqliteDriver()));
-});
-
-describe('tags on sql.js', () => {
-  tagged(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
+  tagged(() => openTestDb());
 });
 
 describe('tags on SQLite Wasm', () => {
   tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
+});
+
+describe('Inbox rows with a day', () => {
+  it('carry their day, deadline and time range, and list first, by day then start, the rest in their order', async () => {
+    const db = await openDb(nodeSqliteDriver());
+    const on = (from: string) => ({ schedule: { type: 'once', from }, next_due: from });
+    await db.transaction(async (tx) => {
+      await add(tx, 'i1', 'task', { kind: 'inbox', title: 'No day', order: 1 });
+      await add(tx, 'i2', 'task', { kind: 'inbox', title: 'Buy a birthday card', order: 2, deadline: true, ...on('2026-12-11') });
+      await add(tx, 'i3', 'task', { kind: 'inbox', title: 'Book a haircut', order: 3, ...on('2026-12-09') });
+      await add(tx, 'i4', 'task', { kind: 'inbox', title: 'Pick up the parcel', order: 4, between_from: 900, between_to: 1020, ...on('2026-12-09') });
+      await add(tx, 'i5', 'task', { kind: 'inbox', title: 'Sealed', order: 5, schedule: 'e1.ZXJyYW5kcw' });
+    });
+    expect((await inboxTasks(db)).map((r) => r.id)).toEqual(['i1', 'i2', 'i3', 'i4', 'i5']);
+    const rows = datedFirst(await inboxTasks(db));
+    expect(rows.map((r) => r.id)).toEqual(['i4', 'i3', 'i2', 'i1', 'i5']);
+    expect(rows[0]).toMatchObject({ schedule: { type: 'once', from: '2026-12-09' }, between_from: 900, between_to: 1020 });
+    expect(rows[2]).toMatchObject({ deadline: true });
+    expect(rows[4]!.schedule).toBeNull();
+  });
 });
 
 function plans(open: () => Promise<Db>) {
@@ -386,11 +389,7 @@ function plans(open: () => Promise<Db>) {
 }
 
 describe('query plans on node:sqlite', () => {
-  plans(() => openDb(nodeSqliteDriver()));
-});
-
-describe('query plans on sql.js', () => {
-  plans(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
+  plans(() => openTestDb());
 });
 
 describe('query plans on SQLite Wasm', () => {

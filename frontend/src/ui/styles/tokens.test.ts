@@ -39,6 +39,7 @@ const DERIVED: [string, string, number, string?][] = [
   ['warn-tint', 'warn', 0.14],
   ['ok-tint', 'ok', 0.14],
   ['placing-tint', 'placing', 0.16],
+  ['veil', 'ground', 0.7],
 ];
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
 // The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
@@ -151,7 +152,7 @@ const OVER: [string, string, string, number][] = [
 
 describe('the colour tokens', () => {
   it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
+    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|motion-|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
@@ -167,6 +168,15 @@ describe('the colour tokens', () => {
     const used = [...text.matchAll(/var\((--[\w-]+)(\$\{)?/g)].filter((m) => !m[2]).map((m) => m[1]!);
     const unknown = [...new Set(used)].filter((name) => !defined.has(name));
     expect(unknown).toEqual([]);
+  });
+
+  // The Mac app's window is drawn in --ground before the page is, so a resize or a reload never flashes another colour.
+  // Electron's main process can't read the stylesheet, so it keeps a copy, which has to stay the same. Settings ›
+  // Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
+  it("give the Mac app's window the ground of each theme", () => {
+    const main = readFileSync(join(import.meta.dirname, '../../../electron/main.ts'), 'utf8');
+    const [dark, light] = /shouldUseDarkColors \? '(#[0-9a-f]{6})' : '(#[0-9a-f]{6})'/.exec(main)?.slice(1) ?? [];
+    expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
   });
 
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
@@ -221,6 +231,14 @@ describe('the colour tokens', () => {
     it.each(PAIRS)('%s on %s meets %s:1', (fg, bg, least) => {
       const surface = colour(bg);
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+    });
+
+    // A calendar block outside the tag filter keeps its state's fill under the veil, the ground at 70%, with its title
+    // and its pills' names drawn above it in ink-3 (docs/design.md, Calendar blocks).
+    const VEILED = ['project-tint', 'practice-tint', 'oneoff-tint', 'wash', 'pressed', 'card', ...TAG_COLOURS.map((colour) => `tag-${colour}-fill`)];
+    it.each(VEILED)('draw ink-3 on a veiled %s at 4.5:1', (fill) => {
+      const veiled = over(parse(raw('veil')), colour(fill));
+      expect(contrast(over(parse(raw('ink-3')), veiled), veiled)).toBeGreaterThanOrEqual(BODY);
     });
 
     it.each(OVER)('%s on %s over %s meets %s:1', (fg, bg, under, least) => {

@@ -7,8 +7,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, Ref } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
-import { LeavePopup } from '../../components/blocks/BlockSection';
+import { LeavePopup, PopupSaves } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { useFieldError } from '../../components/ds/Controls';
@@ -32,9 +33,18 @@ export function PopupShell(props: {
   /** The record's own way to go, at the bar's left, such as Delete task. */
   remove?: { label: string; run(): void };
   save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void };
+  /** Another class on the sheet, such as a note's. */
+  className?: string;
+  /** Esc and the backdrop, when they first close something open inside, as a note's Belongs to search. Else `leave`. */
+  onClose?(): void;
+  /** In the sheet before the form, such as a note's Belongs to search on phone, with `hideForm` while it shows. */
+  before?: ReactNode;
+  hideForm?: boolean;
 }) {
   const { layout } = useApp();
   const phone = layout === 'phone';
+  // At the accessibility sizes on phone the whole popup scrolls, its name and bar with the body (task.css).
+  const big = useLargeText() && phone;
   const [renaming, setRenaming] = useState(false);
   // A blank name is the one error about the name; the others are about the dates.
   const tie = useFieldError(props.error);
@@ -45,8 +55,9 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className="taskpop" onClose={props.leave}>
-      <form className="taskpopform" onSubmit={submit} noValidate>
+    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} onClose={props.onClose ?? props.leave}>
+      {props.before}
+      <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">
           {phone && <div className="taskpopgrab" aria-hidden="true" />}
           <div className="taskpophead">
@@ -75,7 +86,9 @@ export function PopupShell(props: {
           {props.top}
         </div>
         <div className="taskpopbody">
-          <LeavePopup.Provider value={props.leave}>{props.children}</LeavePopup.Provider>
+          <LeavePopup.Provider value={props.leave}>
+            <PopupSaves.Provider value={!!props.save}>{props.children}</PopupSaves.Provider>
+          </LeavePopup.Provider>
           {props.error && (
             <div className="fielderr" {...tie.message} role="alert">
               {props.error}

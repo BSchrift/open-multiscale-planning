@@ -35,9 +35,11 @@ import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import type { Closing } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
+import { PauseInfo } from '../../components/planning/PauseInfo';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
@@ -53,7 +55,9 @@ import { Diamond } from './PlanPage';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
 /** Within this many days of the band's end, a dropped diamond means "by the end" rather than a date. */
@@ -216,10 +220,17 @@ function ProjectRow(props: RowProps) {
     setMenu(false);
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
-  const close = (state: 'finished' | 'dropped') => {
+  const menuRef = useRef<HTMLButtonElement>(null);
+  // With open tasks, Mark done and Drop ask in the close dialog, in the menu's place.
+  const tasksOpen = plan.tasks.some(isOpenTask);
+  const askClose = (state: 'finished' | 'dropped') => {
+    if (tasksOpen) setMenu(false);
+    setAsking(state);
+  };
+  const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setMenu(false);
     setAsking(null);
-    void act(`proj-${project.id}`, state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`, (w) => closeProject(w, project.id, state, clock));
+    void act(`proj-${project.id}`, closing?.said ?? (state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`), (w) => closeProject(w, project.id, state, clock, closing));
   };
   const startTo = (day: LocalDate) => {
     if (day === project.start || day >= project.end) return;
@@ -409,21 +420,27 @@ function ProjectRow(props: RowProps) {
     </Track>
   );
 
+  const closeDialog = asking && tasksOpen && (
+    <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => menuRef.current} />
+  );
   const menuSheet = menu && (
     <Popover label={project.title} onClose={leave}>
       {phone && <h2>{project.title}</h2>}
-      {asking ? (
+      {asking && !tasksOpen ? (
         <CloseQuestion state={asking} name={project.title} left={stat.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : (
         <>
           <div className={phone ? 'stack8' : 'row'}>
-            <Button size="compact" type="button" onClick={pause}>
-              {project.state === 'paused' ? 'Resume' : 'Pause'}
-            </Button>
-            <Button ref={finishRef} size="compact" type="button" onClick={() => setAsking('finished')}>
+            <div className="row nowrap">
+              <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={pause}>
+                {project.state === 'paused' ? 'Resume' : 'Pause'}
+              </Button>
+              <PauseInfo />
+            </div>
+            <Button ref={finishRef} size="compact" type="button" onClick={() => askClose('finished')}>
               Mark done
             </Button>
-            <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
+            <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => askClose('dropped')}>
               Drop
             </Button>
           </div>
@@ -522,7 +539,7 @@ function ProjectRow(props: RowProps) {
         });
       }}
     >
-      <input className="field grow" autoFocus aria-label="Milestone name" placeholder="Milestone name" value={adding} onChange={(event) => setAdding(event.target.value)} />
+      <input maxLength={MAX_TITLE} className="field grow" autoFocus aria-label="Milestone name" placeholder="Milestone name" value={adding} onChange={(event) => setAdding(event.target.value)} />
       <div className="row">
         <Button variant={phone ? 'primary' : 'secondary'} size="compact" className={phone ? 'grow' : undefined} type="submit">
           Add
@@ -543,11 +560,12 @@ function ProjectRow(props: RowProps) {
         setEditing(null);
       }}
     >
-      + Milestone
+      <Icon name="plus" />
+      Add milestone
     </Button>
   );
   const menuButton = (
-    <button className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
+    <button ref={menuRef} className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
         setStartDraft(null);
         setMenuError('');
         setMenu(true);
@@ -601,6 +619,7 @@ function ProjectRow(props: RowProps) {
         </div>
         {addForm || addButton}
         {menuSheet}
+        {closeDialog}
         {dateForm}
       </div>
     );
@@ -613,6 +632,7 @@ function ProjectRow(props: RowProps) {
           {pill}
           <span className="small quiet">{hoursText}</span>
           {menuSheet}
+          {closeDialog}
           <div className="editrow">
             {goalButton}
             {goalPicker}
@@ -657,10 +677,15 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     leaving();
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
-  const close = (state: 'finished' | 'dropped') => {
+  const tasksOpen = plan.tasks.some(isOpenTask);
+  const close = (state: 'finished' | 'dropped', closing?: Closing) => {
     setAsking(null);
     leaving();
-    void act(`proj-${plan.project.id}`, state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
+    void act(
+      `proj-${plan.project.id}`,
+      closing?.said ?? (state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`),
+      (w) => closeProject(w, plan.project.id, state, clock, closing),
+    );
   };
   // A project past its end is extended to the end of this plan; an overdue milestone is kept in with a date in this
   // stretch. Only edits on two devices that crossed in sync can leave a milestone dated later than that end.
@@ -707,7 +732,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         </div>
         <div className="small quiet">{call.sub}</div>
       </div>
-      {asking ? (
+      {asking && !tasksOpen ? (
         <CloseQuestion state={asking} name={plan.project.title} left={call.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : m ? (
         <div className="row">
@@ -734,6 +759,9 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
             Mark project done
           </Button>
         </div>
+      )}
+      {asking && tasksOpen && (
+        <CloseDialog plan={plan} state={asking} onYes={(closing) => close(asking, closing)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       )}
       {m && keeping && (
         <DateForm
@@ -956,13 +984,13 @@ export function ProjectsStep(props: {
   return (
     <div className="stack planstep">
       <div ref={headRef} className="stack8">
-        <StepHead head={props.head}>What will you reach by {formatDate(st.end)}?</StepHead>
+        <StepHead head={props.head}>{`What will you reach by ${formatDate(st.end)}?`}</StepHead>
         <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
         {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
       </div>
       {calls.length > 0 && (
         <section className="stack8" aria-label={`Overdue (${calls.length})`}>
-          <h3>Overdue ({calls.length})</h3>
+          <h3>{`Overdue (${calls.length})`}</h3>
           <div ref={callsRef} className="card">
             {calls.map((call) => (
               <CallRow key={call.key} call={call} st={st} ctx={ctx} phone={phone} act={act} leaving={() => landAfter(call)} />
@@ -983,13 +1011,13 @@ export function ProjectsStep(props: {
         )}
         {active.map(row)}
         <div className={phone ? 'planadd' : 'planadd planlater'}>
-          <Button size="compact" type="button" onClick={() => setAdding(true)}>
-            + Add project
+          <Button size="compact" icon="plus" type="button" onClick={() => setAdding(true)}>
+            Add project
           </Button>
         </div>
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
-        {laterOpen && later.map(row)}
+        <Fold open={laterOpen}>{later.map(row)}</Fold>
         <Legend phone={phone} />
       </section>
       {(oneOffs.length > 0 || loose.length > 0) && (
@@ -1005,7 +1033,9 @@ export function ProjectsStep(props: {
           {loose.length > 0 && (
             <Caret open={looseOpen} label={`No date yet (${loose.length})`} onToggle={() => setLooseOpen(!looseOpen)} phone={phone} btnRef={looseRef} />
           )}
-          {looseOpen && loose.map((t, i) => <Undated key={t.id} task={t} phone={phone} act={act} onSave={() => landFrom(i)} />)}
+          <Fold open={looseOpen}>
+            {loose.map((t, i) => <Undated key={t.id} task={t} phone={phone} act={act} onSave={() => landFrom(i)} />)}
+          </Fold>
         </section>
       )}
       {!phone && (

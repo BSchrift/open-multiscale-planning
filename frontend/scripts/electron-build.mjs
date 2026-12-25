@@ -1,6 +1,6 @@
 // Builds the Mac app for one environment: ENV=staging npm run electron:build. Pass --dir to skip the disk image.
 // Signed with the keychain's Developer ID, else ad hoc, and notarized when APPLE_API_KEY, APPLE_API_KEY_ID and
-// APPLE_API_ISSUER are set, as scripts/release.sh sets them: see scripts/mac-signing.ts.
+// APPLE_API_ISSUER are set, as scripts/mac-app.sh sets them: see scripts/mac-signing.ts.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

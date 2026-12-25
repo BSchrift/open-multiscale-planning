@@ -27,7 +27,7 @@ const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const title = () => screen.getByRole('heading', { level: 1 });
 /** Save as a note, from the foot of the place list: under the field on desktop, in its sheet on phone. */
 const fromList = async (layout: 'desktop' | 'phone' = 'desktop') => {
-  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes' }));
+  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes: Search projects or One offs' }));
   else await userEvent.click(screen.getByRole('combobox', { name: 'Where it goes' }));
   await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));
 };
@@ -81,7 +81,8 @@ describe('Save as note in Process', () => {
     await userEvent.clear(field);
     await userEvent.type(field, 'Hall paint: Pale Oat{Enter}');
     await waitFor(() => expect(title()).toHaveTextContent('Hall paint: Pale Oat'));
-    expect(within(title()).getByRole('button')).toHaveFocus();
+    // On desktop focus goes on to where it goes, so the next Enter saves the note.
+    expect(layout === 'desktop' ? within(card()).getByRole('combobox', { name: 'Where it goes' }) : within(title()).getByRole('button')).toHaveFocus();
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ title: 'Hall paint: Pale Oat', kind: 'inbox' });
     expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
     await userEvent.click(within(card()).getByRole('button', { name: 'Edit description' }));

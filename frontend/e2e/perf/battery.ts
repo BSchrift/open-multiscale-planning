@@ -2,7 +2,7 @@
 // idle and busy of the performance runner. Each signs the app in against the stand-in API (e2e/api.ts), which counts the
 // syncs it answers, the JSON they carried and the telemetry the app sends. Each run gives one number per KPI, kept on
 // perf-data with the nightly's other results and reported against the budgets in config/perf.ts, never failing.
-//   PERF_SOAK_MINUTES  how long the idle soak leaves the app alone, in the app's own heartbeats, one a minute (10)
+//   PERF_SOAK_MINUTES  how long the idle soak leaves the app alone, by the app's own heartbeats, one every 5 (10)
 
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -25,6 +25,15 @@ export { standInApi };
 export const BLOCK_TASK = 'Return the books';
 
 /**
+ * The time zone the battery runs put the app in: one where it's about noon, so the busy minute's block two hours on
+ * stays on today and no new day starts during a run, whatever hour the nightly starts. GitHub can start a scheduled run
+ * many hours late, and in UTC a run after 10 pm put the block on tomorrow, where the busy minute waited for midnight
+ * with the 5-minute timer syncing. Etc/GMT's signs are the reverse of the offsets'.
+ */
+const ahead = 12 - new Date().getUTCHours();
+export const BATTERY_ZONE = ahead === 0 ? 'Etc/UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+
+/**
  * A year of history, and a one-off with a block two hours from now on a quarter hour, which the busy minute moves.
  * The history's recent captures are still in the Inbox for it to process.
  */
@@ -34,11 +43,10 @@ export function batteryData(): RecordChange[] {
   const start = Math.ceil((now + 2 * 3_600_000) / quarter) * quarter;
   const c = formatClock({ wall: now, counter: 0, device: 'battery' });
   const fields = (f: Record<string, unknown>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { v, c }]));
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return [
     ...scenarioData('one-year'),
     { type: 'task', id: 'battery-task', fields: fields({ kind: 'one_off', title: BLOCK_TASK, estimate_min: 60 }) },
-    { type: 'time_block', id: 'battery-block', fields: fields({ task_id: 'battery-task', start: toInstant(start), end: toInstant(start + 3_600_000), tz: zone }) },
+    { type: 'time_block', id: 'battery-block', fields: fields({ task_id: 'battery-task', start: toInstant(start), end: toInstant(start + 3_600_000), tz: BATTERY_ZONE }) },
   ];
 }
 

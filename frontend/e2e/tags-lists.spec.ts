@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane, readRecord, textSize } from './seed';
+import { openSeeded, pane, readRecord, screenStill, textSize } from './seed';
 import type { Seed } from './seed';
 
 // Tags in One offs, Done tasks, Done and Goals: pills on the rows, and the tag filter's slot, which carries from one
@@ -52,6 +52,8 @@ async function go(page: Page, phone: boolean, label: 'One offs' | 'Done') {
   } else {
     await nav.getByRole('button', { name: label, exact: true }).click();
   }
+  await expect(pane(page, label)).toBeVisible();
+  await screenStill(page);
 }
 
 /** Shows only one tag from the slot's picker, after Show all when a tag is chosen. */
@@ -71,7 +73,7 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   const errors = await open(page);
   await go(page, phone, 'One offs');
   const oneOffs = pane(page, 'One offs');
-  const rows = oneOffs.locator('.oneoffs > section > .card .maintrow');
+  const rows = oneOffs.locator('.oneoffs > section > .card .taskline');
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'Mend the gate' }).locator('.tagpill')).toHaveText(['#home', '#weekend']);
 
@@ -83,7 +85,7 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   await oneOffs.getByRole('button', { name: 'Done tasks' }).click();
   const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
   await expect(finished.getByText('2 done')).toBeVisible();
-  await expect(finished.locator('.maintrow').filter({ hasText: 'Return the library books' }).locator('.tagpill')).toHaveText(['#town']);
+  await expect(finished.locator('.taskline').filter({ hasText: 'Return the library books' }).locator('.tagpill')).toHaveText(['#town']);
 
   // Done keeps the filter: only the one off with #errands, and its totals.
   await go(page, phone, 'Done');
@@ -129,7 +131,7 @@ test('at the largest text size, the slots, the rows and their tags keep to the p
   await textSize(page, 53);
   const past = (label: string) =>
     pane(page, label).evaluate((root) =>
-      [...root.querySelectorAll<HTMLElement>('.tagslot, .tagpill, .maintrow, .donerow')].filter((el) => el.getBoundingClientRect().right > innerWidth).map((el) => el.textContent),
+      [...root.querySelectorAll<HTMLElement>('.tagslot, .tagpill, .taskline, .donerow')].filter((el) => el.getBoundingClientRect().right > innerWidth).map((el) => el.textContent),
     );
   await go(page, true, 'One offs');
   await showOnly(page, true, 'One offs', '#home, 2 here');

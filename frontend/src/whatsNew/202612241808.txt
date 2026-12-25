@@ -1,0 +1,1 @@
+When a block asks if you've started, Mark done is a choice, in the app and in its notification.

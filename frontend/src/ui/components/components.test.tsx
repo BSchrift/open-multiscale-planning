@@ -1,8 +1,8 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createEvent, fireEvent } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StrictMode, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fixedClock } from '../../core/clock';
 import { applyPlanChange } from '../../core/plan';
@@ -12,15 +12,18 @@ import { createTestPlatform } from '../../platform/testing';
 import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
-import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
+import { EST_STEPS, EstimateSlider } from './EstimateSlider';
+import { placeOf } from './estimateDrag';
 import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
+import { cellId, optionId, SearchList } from './SearchList';
+import type { ChoiceGroup } from './SearchList';
 import { Sheet } from './Sheet';
 import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
-import { ToastProvider, useToast } from './Toast';
+import { ToastProvider, ToastWords, useToast } from './Toast';
 
 afterEach(cleanup);
 
@@ -36,14 +39,14 @@ async function inApp(ui: ReactNode, layout: Layout = 'desktop') {
 }
 
 describe('EstimateSlider', () => {
-  it('has 5-minute steps to 2h, coarser to 16h, and starts from none', () => {
+  it('has stops 5 minutes apart to 2h and further apart to 16h, from none, with any other time between its two', () => {
     expect(EST_STEPS[0]).toBe(0);
     expect(EST_STEPS.slice(1, 25).every((s, i) => s === (i + 1) * 5)).toBe(true);
     expect(EST_STEPS[25]).toBe(150);
     expect(EST_STEPS[EST_STEPS.length - 1]).toBe(960);
-    expect(estIndex(0)).toBe(0);
-    expect(estIndex(52)).toBe(EST_STEPS.indexOf(50));
-    expect(estIndex(5000)).toBe(EST_STEPS.length - 1);
+    expect(placeOf(0)).toBe(0);
+    expect(placeOf(52.5)).toBe(EST_STEPS.indexOf(50) + 0.5);
+    expect(placeOf(5000)).toBe(EST_STEPS.length - 1);
   });
 
   it('reads as a value, and reports minutes', async () => {
@@ -78,6 +81,57 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(undo).toHaveBeenCalledOnce();
     expect(screen.queryByText('Moved')).toBeNull();
+  });
+
+  it('with focus moved to Undo, ignores an Enter still held from the key that saved, and takes a new press', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Saver />);
+      screen.getByText('save').focus();
+      // Held down: the first press saves, and the ones the key repeats land on Undo, which now has focus.
+      await userEvent.keyboard('{Enter>4}');
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+      expect(undo).not.toHaveBeenCalled();
+      await userEvent.keyboard('{/Enter}');
+      // A new press, once the moment a second press from habit would come has gone.
+      act(() => vi.advanceTimersByTime(600));
+      await userEvent.keyboard('{Enter}');
+      expect(undo).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with focus moved to Undo, ignores a second quick press of Enter or Space, made from habit, and still takes a click', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    await inApp(<Saver />);
+    screen.getByText('save').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(undo).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it('with focus moved to Undo, Undo is described by the message, so focus reads what it undoes', async () => {
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved to Inbox, 2pm to 2:30pm', { undo: vi.fn(), focusUndo: true, spoken: 'Call the bank, beside Team sync.' })}>save</button>;
+    }
+    await inApp(<Saver />);
+    await userEvent.click(screen.getByText('save'));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
   });
 
   it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
@@ -194,11 +248,129 @@ describe('Toast', () => {
     }
   });
 
+  /** A click as a mouse or finger makes it: pressed, then let go. */
+  const press = (el: Element) => {
+    fireEvent.pointerDown(el);
+    fireEvent.click(el, { detail: 1 });
+  };
+
+  it('stays until the next action when the change came from the keyboard or a screen reader, so Undo can be reached', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host undo={vi.fn()} />);
+      // Enter on the button: its key, then a click with no press.
+      fireEvent.keyDown(screen.getByText('go'), { key: 'Enter' });
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      // Keys, as Tab on the way to Undo, never put it away; the next tap does.
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      press(document.body);
+      expect(screen.queryByText('Moved')).toBeNull();
+
+      // A screen reader's or a switch's click comes with no key and no press.
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+
+      // A press, after all that, is back to 5 seconds.
+      press(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(6000));
+      await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** Esc, and what the page does with it, drawn. */
+  const esc = async (el: Element) => {
+    fireEvent.keyDown(el, { key: 'Escape' });
+    await act(async () => {});
+  };
+  /** Enter on the button, so its toast stays. */
+  const fromKeys = (el: Element) => {
+    fireEvent.keyDown(el, { key: 'Enter' });
+    fireEvent.click(el);
+  };
+
+  it('Esc puts away a toast that stays, without undoing, and focus stays or goes back where it was', async () => {
+    const undo = vi.fn();
+    await inApp(<Host undo={undo} />);
+    const go = screen.getByText('go');
+    act(() => go.focus());
+    fromKeys(go);
+    await esc(go);
+    expect(screen.queryByText('Moved')).toBeNull();
+    expect(go).toHaveFocus();
+
+    // From its Undo, focus goes back to the button.
+    fromKeys(go);
+    const undoButton = screen.getByRole('button', { name: 'Undo' });
+    act(() => undoButton.focus());
+    await esc(undoButton);
+    expect(screen.queryByText('Moved')).toBeNull();
+    expect(go).toHaveFocus();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('Esc goes first to an open dialog, menu or list, a text field, or anything else it closes', async () => {
+    function Panel() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <div onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
+          <button>Keep</button>
+        </div>
+      ) : null;
+    }
+    await inApp(
+      <>
+        <Host undo={vi.fn()} />
+        <input aria-label="Title" />
+        <Panel />
+      </>,
+    );
+    fromKeys(screen.getByText('go'));
+    for (const role of ['dialog', 'menu', 'listbox']) {
+      const open = document.createElement('div');
+      open.setAttribute('role', role);
+      document.body.append(open);
+      await esc(document.body);
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      open.remove();
+    }
+    const title = screen.getByLabelText('Title');
+    act(() => title.focus());
+    await esc(title);
+    expect(screen.getByText('Moved')).toBeInTheDocument();
+    const keep = screen.getByRole('button', { name: 'Keep' });
+    act(() => keep.focus());
+    await esc(keep);
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+    expect(screen.getByText('Moved')).toBeInTheDocument();
+    // Then nothing else has it.
+    await esc(document.body);
+    expect(screen.queryByText('Moved')).toBeNull();
+  });
+
+  it('goes on its own after a change from the keyboard when it has no Undo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      fireEvent.keyDown(screen.getByText('go'), { key: 'Enter' });
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(4000));
+      await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('waits while Undo has focus or the mouse is on it, but not for a finger', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Host undo={vi.fn()} />);
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       const undo = screen.getByRole('button', { name: 'Undo' });
       act(() => undo.focus());
       act(() => vi.advanceTimersByTime(20_000));
@@ -213,7 +385,7 @@ describe('Toast', () => {
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
 
       // WebKit sends a finger's touch as pointer events too; resting on it mustn't keep it up.
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       fireEvent.pointerEnter(toastOf(screen.getByRole('button', { name: 'Undo' })), { pointerType: 'touch' });
       act(() => vi.advanceTimersByTime(6000));
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
@@ -223,35 +395,32 @@ describe('Toast', () => {
   });
 
   it('still waits when another toast takes its place while Undo has focus or the mouse is on it', async () => {
+    // Changes that come with no tap or key of their own, as a widget's do when the app opens, so none puts the toast away
+    // or keeps it up by itself.
+    let toast!: ReturnType<typeof useToast>;
     function Changes() {
-      const toast = useToast();
-      return (
-        <>
-          <button onClick={() => toast.show('Moved', { undo: vi.fn() })}>move</button>
-          <button onClick={() => toast.show('Placed', { undo: vi.fn() })}>place</button>
-          <button onClick={() => toast.show('Saved')}>save</button>
-        </>
-      );
+      toast = useToast();
+      return null;
     }
+    const show = (message: string, undo = true) => act(() => toast.show(message, undo ? { undo: vi.fn() } : {}));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Changes />);
-      // Clicks with no press, as from the keyboard, so none puts the toast away.
-      fireEvent.click(screen.getByText('move'));
+      show('Moved');
       act(() => screen.getByRole('button', { name: 'Undo' }).focus());
-      fireEvent.click(screen.getByText('place'));
+      show('Placed');
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
       act(() => vi.advanceTimersByTime(20_000));
       expect(screen.getByText('Placed')).toBeInTheDocument();
       // One with no Undo takes the focus with it, so nothing holds the toast after.
-      fireEvent.click(screen.getByText('save'));
+      show('Saved', false);
       act(() => vi.advanceTimersByTime(4000));
       await waitFor(() => expect(screen.queryByText('Saved')).toBeNull());
 
-      fireEvent.click(screen.getByText('move'));
+      show('Moved');
       fireEvent.pointerEnter(toastOf(screen.getByRole('button', { name: 'Undo' })), { pointerType: 'mouse' });
       // The mouse never moves, so nothing tells the toast it's still on it: it has to be the toast the mouse was on.
-      fireEvent.click(screen.getByText('place'));
+      show('Placed');
       act(() => vi.advanceTimersByTime(20_000));
       expect(screen.getByText('Placed')).toBeInTheDocument();
     } finally {
@@ -266,7 +435,7 @@ describe('Toast', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Host undo={vi.fn()} />);
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       const undo = screen.getByRole('button', { name: 'Undo' });
       fireEvent(undo, createEvent.pointerOver(undo, { pointerType: 'mouse', relatedTarget: screen.getByText('go') }));
       for (const el of [toastOf(undo), undo]) fireEvent(el, createEvent.pointerEnter(el, { pointerType: 'mouse' }));
@@ -337,6 +506,284 @@ describe('Toast', () => {
       Reflect.deleteProperty(document, 'elementFromPoint');
     }
   });
+
+  it("measures nothing on a page with no bar, and goes on following one that goes and comes back", async () => {
+    function Page() {
+      const [bar, setBar] = useState(false);
+      return (
+        <>
+          <button onClick={() => setBar(!bar)}>bar</button>
+          {bar && <div data-dock>Continue</div>}
+        </>
+      );
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.textContent === 'Continue' ? DOMRect.fromRect({ x: 0, y: window.innerHeight - 90, width: 390, height: 90 }) : new DOMRect();
+    });
+    const measured = vi.spyOn(Element.prototype, 'scrollHeight', 'get');
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => screen.queryByText('Continue') });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <Page />
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const toast = () => toastOf(screen.getByText('Moved'));
+      expect(measured.mock.contexts).not.toContain(toast());
+      for (const there of [true, false, true]) {
+        act(() => screen.getByText('bar').click());
+        await waitFor(() => expect(toast().hasAttribute('data-docked')).toBe(there));
+      }
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('follows a bar that moves or grows while it shows, as a page fills in, slides or scrolls', async () => {
+    let bar = { y: 200, height: 90 };
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.textContent === 'Continue' ? DOMRect.fromRect({ x: 0, width: 390, ...bar }) : new DOMRect();
+    });
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => screen.queryByText('Continue') });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <div data-dock>Continue</div>
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const dock = () => toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock');
+      expect(dock()).toBe(`${window.innerHeight - 200}px`);
+      // Nothing says so: no element comes or goes, and nothing is resized.
+      bar = { y: window.innerHeight - 90, height: 90 };
+      await waitFor(() => expect(dock()).toBe('90px'));
+      bar = { y: window.innerHeight - 160, height: 160 };
+      await waitFor(() => expect(dock()).toBe('160px'));
+      // Scrolled off the foot of the screen, as a flow that scrolls whole takes it: the toast is at the foot, not the top.
+      bar = { y: window.innerHeight + 40, height: 160 };
+      await waitFor(() => expect(dock()).toBe('0px'));
+      expect(toastOf(screen.getByText('Moved'))).toHaveAttribute('data-docked');
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('never covers what a bar marks inside itself: it shrinks above the first of them where it fits nowhere, and goes on to the next bar once they have gone by', async () => {
+    // A dock taller than the screen, as at the largest text, two of its buttons marked, and the flow's own bar under it.
+    let scrolled = 0;
+    const at: Record<string, { y: number; height: number }> = { Leave: { y: 600, height: 150 }, Later: { y: 760, height: 90 }, Continue: { y: 860, height: 90 } };
+    const box = (el: Element) => (el.className === 'tall' ? { y: 0, height: 850 } : at[el.textContent ?? '']);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const b = box(this);
+      return b ? DOMRect.fromRect({ x: 0, y: b.y - scrolled, width: 390, height: b.height }) : new DOMRect();
+    });
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(200);
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (_x: number, y: number) => {
+        const name = Object.keys(at).find((n) => y + scrolled >= at[n]!.y && y + scrolled < at[n]!.y + at[n]!.height);
+        return name ? screen.getByText(name) : document.querySelector('.tall');
+      },
+    });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <div className="tall" data-dock>
+            <button data-dock>Leave</button>
+            <button data-dock>Later</button>
+          </div>
+          <div data-dock>Continue</div>
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const above = () => window.innerHeight - parseInt(toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock'));
+      // Room above the first of them.
+      await waitFor(() => expect(above()).toBe(600));
+      // Room above neither, and what's below is over them.
+      scrolled = 450;
+      await waitFor(() => expect(above()).toBe(150));
+      // The first is half off the top, and there's still no room under the second.
+      scrolled = 700;
+      await waitFor(() => expect(above()).toBe(-100));
+      // Both gone by.
+      scrolled = 700 + 160;
+      at.Continue = { y: 860 + 600, height: 90 };
+      await waitFor(() => expect(above()).toBe(600));
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
+  it('moves above a taller bar that comes in while it shows, as on the next step of a flow, and back down as that goes', async () => {
+    function Step() {
+      const [dock, setDock] = useState(false);
+      return (
+        <>
+          <button onClick={() => setDock(!dock)}>step</button>
+          {dock && <div data-dock>Place here</div>}
+          <div data-dock>Continue</div>
+        </>
+      );
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const height = this.textContent === 'Continue' ? 90 : this.textContent === 'Place here' ? 200 : 0;
+      return DOMRect.fromRect({ x: 0, y: window.innerHeight - height, width: 390, height });
+    });
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: (_x: number, y: number) => screen.queryByText(y === window.innerHeight - 45 ? 'Continue' : 'Place here'),
+    });
+    try {
+      await inApp(
+        <>
+          <Host />
+          <Step />
+        </>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      const dock = () => toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock');
+      expect(dock()).toBe('90px');
+      fireEvent.click(screen.getByText('step'));
+      await waitFor(() => expect(dock()).toBe('200px'));
+      // With no room for all of it above that one, it sits above the next.
+      const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(window.innerHeight - 200);
+      await waitFor(() => expect(dock()).toBe('90px'));
+      height.mockReturnValue(68);
+      await waitFor(() => expect(dock()).toBe('200px'));
+      fireEvent.click(screen.getByText('step'));
+      await waitFor(() => expect(dock()).toBe('90px'));
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+});
+
+describe('A toast fades', () => {
+  // jsdom runs no CSS, so the copy's fade is stood in for by an animation that finishes when the test lands it.
+  let landing: (() => void)[] = [];
+  const land = () => act(async () => landing.splice(0).forEach((done) => done()));
+  const gone = () => [...document.querySelectorAll<HTMLElement>('.toastgone')];
+  let toast!: ReturnType<typeof useToast>;
+  function Host() {
+    toast = useToast();
+    return <button type="button">Somewhere else</button>;
+  }
+  const open = async (strict = false) => {
+    const app = (
+      <div data-layout="desktop">
+        <ToastProvider>
+          <Host />
+        </ToastProvider>
+      </div>
+    );
+    const platform = await createTestPlatform();
+    return render(
+      <AppProvider platform={platform} clock={fixedClock(0)} layout="desktop">
+        {strict ? <StrictMode>{app}</StrictMode> : app}
+      </AppProvider>,
+    );
+  };
+  // A turn for the microtask that puts the copy in, as a browser takes before it paints.
+  const show = (message: string, undo = vi.fn()) => act(async () => toast.show(message, { undo, spoken: 'Two left' }));
+
+  beforeEach(() => {
+    landing = [];
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value(this: Element) {
+        return this.matches('.toastgone, .pktoastgone') ? [{ finished: new Promise<void>((done) => landing.push(done)) }] : [];
+      },
+    });
+  });
+  afterEach(() => {
+    delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['its time runs out', async () => act(async () => vi.advanceTimersByTime(6000))],
+    ['Undo is pressed', async () => userEvent.click(screen.getByRole('button', { name: 'Undo' }))],
+    ['a tap elsewhere puts it away', async () => userEvent.click(screen.getByRole('button', { name: 'Somewhere else' }))],
+    ['Cmd+Z undoes it', async () => act(async () => toast.undo())],
+    ['the green check covers it', async () => act(async () => toast.check('Inbox clear', '2 items processed', true))],
+  ])('out where it was as %s: a copy out of reach and unread, the toast itself gone at once', async (_, goes) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await open();
+    await show('Moved');
+    expect(gone()).toEqual([]);
+    const el = document.querySelector<HTMLElement>('.toast')!;
+    el.getBoundingClientRect = () => ({ left: 20, top: 700, width: 300.4, height: 44 }) as DOMRect;
+    await goes();
+
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    const [copy, ...more] = gone();
+    expect(more).toEqual([]);
+    expect(copy).toHaveTextContent(/^Moved. Two leftUndo$/);
+    expect(copy).toHaveClass('withaction');
+    expect(copy).toHaveStyle({ position: 'fixed', inset: '700px auto auto 20px', width: '301px', height: '44px' });
+    expect(copy).toHaveAttribute('aria-hidden', 'true');
+    expect(copy!.inert).toBe(true);
+    // Heard once: it's outside every live region, and its ids are the toast's no longer.
+    expect(copy!.closest('[role=status], [aria-live]')).toBeNull();
+    expect(copy!.querySelector('[id]')).toBeNull();
+    await land();
+    expect(gone()).toEqual([]);
+  });
+
+  it('out from under the next, which takes its place at once and is all that is read', async () => {
+    await open();
+    await show('Moved');
+    await show('Placed');
+    expect(document.querySelectorAll('.toast')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Placed. Two leftUndo$/);
+    expect(gone().map((el) => el.textContent)).toEqual(['Moved. Two leftUndo']);
+    // The next is the same toast, so only its words are new, and its own fade comes when it goes.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(gone().map((el) => el.textContent)).toEqual(['Moved. Two leftUndo', 'Placed. Two leftUndo']);
+    await land();
+    expect(gone()).toEqual([]);
+  });
+
+  it("out with the screen it's on, as the phone's Schedule step's own does when the step is left", async () => {
+    const step = (
+      <main>
+        <div className="pktoast" role="status">
+          <ToastWords>Placed Buy milk.</ToastWords>
+        </div>
+      </main>
+    );
+    const { rerender } = render(<div data-layout="phone">{step}</div>);
+    await act(async () => rerender(<div data-layout="phone" />));
+    const copy = document.querySelector<HTMLElement>('[data-layout] > .pktoastgone')!;
+    expect(copy).toHaveTextContent('Placed Buy milk.');
+    expect(copy).not.toHaveAttribute('role');
+    await land();
+    expect(document.querySelector('.pktoastgone')).toBeNull();
+  });
+
+  it('only as it goes: showing it draws no copy, in strict mode too, and with reduced motion there is none', async () => {
+    const { unmount } = await open(true);
+    await show('Moved');
+    expect(gone()).toEqual([]);
+    unmount();
+
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    await open();
+    await show('Moved');
+    await show('Placed');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(gone()).toEqual([]);
+  });
 });
 
 describe('The green check', () => {
@@ -386,6 +833,26 @@ describe('The green check', () => {
       await act(() => vi.advanceTimersByTimeAsync(200));
       expect(check()).toBeNull();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to read it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.multiscaleToastsStay = true;
+    try {
+      await inApp(<Host />);
+      fireEvent.click(screen.getByText('done'));
+      fireEvent.click(screen.getByText('add'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(check()).not.toHaveClass('leaving');
+      expect(document.querySelector('.toast')).toBeNull();
+      await userEvent.click(check()!.querySelector('.clearcount')!);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(check()).toBeNull();
+      expect(document.querySelector('.toast')).toHaveTextContent('Added Fix the gate to One offs.');
+    } finally {
+      delete window.multiscaleToastsStay;
       vi.useRealTimers();
     }
   });
@@ -567,6 +1034,40 @@ describe('Popover', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('stays open for a press in a popup it opened above it, or on a toast', async () => {
+    const onClose = vi.fn();
+    await inApp(
+      <>
+        <Popover label="Add task" onClose={onClose}>
+          <button>inside</button>
+        </Popover>
+        <div role="dialog" aria-modal="true" aria-label="Revise chapter three">
+          <button>in the popup</button>
+        </div>
+        <div className="toast">
+          <button className="toastact">Undo</button>
+        </div>
+      </>,
+    );
+    await userEvent.click(screen.getByText('in the popup'));
+    await userEvent.click(screen.getByText('Undo'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on a press elsewhere in the dialog it is in', async () => {
+    const onClose = vi.fn();
+    await inApp(
+      <div role="dialog" aria-modal="true" aria-label="Process Inbox">
+        <button>on the card</button>
+        <Popover label="Links and photos" onClose={onClose}>
+          <button>inside</button>
+        </Popover>
+      </div>,
+    );
+    await userEvent.click(screen.getByText('on the card'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('becomes a sheet on phone', async () => {
     await inApp(
       <Popover label="Edit milestone" onClose={() => undefined}>
@@ -575,6 +1076,46 @@ describe('Popover', () => {
       'phone',
     );
     expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toHaveClass('sheet');
+  });
+});
+
+describe('SearchList', () => {
+  const rows = (run: () => void): ChoiceGroup[] => [
+    { key: 'new', choices: [{ key: 'new', said: 'New task: chapter', body: 'New task: chapter' }] },
+    {
+      key: 'p',
+      label: 'Finish the first draft',
+      choices: [
+        { key: 't1', said: 'Draft chapter five, 3h', body: 'Draft chapter five', cell: { said: '3h this week: Draft chapter five', body: '3h' } },
+        { key: 't2', said: 'Revise chapter three, 1h 30m', body: 'Revise chapter three', cell: { said: 'Add 1h 30m to this week: Revise chapter three', body: '+ 1h 30m', run } },
+      ],
+    },
+  ];
+
+  it('is a listbox of options, or with a second cell on some rows, such as a week chip, a grid of rows', async () => {
+    const chose = vi.fn();
+    const run = vi.fn();
+    await inApp(<SearchList id="l" label="A new task or one you have" groups={rows(run).map((g) => ({ ...g, choices: g.choices.map(({ cell: _, ...c }) => c) }))} lit={0} onChoose={chose} />);
+    expect(screen.getByRole('listbox', { name: 'A new task or one you have' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    cleanup();
+
+    await inApp(<SearchList id="l" label="A new task or one you have" groups={rows(run)} lit={2} cell onChoose={chose} />);
+    const grid = screen.getByRole('grid', { name: 'A new task or one you have' });
+    expect(screen.getByRole('rowgroup', { name: 'Finish the first draft' })).toBeInTheDocument();
+    const [, , revise] = screen.getAllByRole('row');
+    expect(revise).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('gridcell').map((c) => c.id)).toEqual([optionId('l', 0), optionId('l', 1), cellId('l', 1), optionId('l', 2), cellId('l', 2)]);
+    expect(screen.getByRole('gridcell', { name: 'Add 1h 30m to this week: Revise chapter three' })).toHaveClass('lit');
+    // The chip runs its own action; the rest of the row chooses it. A chip that's on only says so.
+    await userEvent.click(screen.getByText('+ 1h 30m'));
+    expect(run).toHaveBeenCalledOnce();
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('3h'));
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('Revise chapter three'));
+    expect(chose).toHaveBeenCalledWith(expect.objectContaining({ key: 't2' }));
+    expect(grid).toBeInTheDocument();
   });
 });
 
@@ -697,14 +1238,16 @@ describe('TaskRow', () => {
   it('ticks, strikes through and unticks', async () => {
     function Host() {
       const [on, setOn] = useState(false);
-      return <TaskRow title="Paint the fence" checked={on} onToggle={setOn} line="Nov 2" />;
+      return <TaskRow title="Paint the fence" kind="one_off" checked={on} onToggle={setOn} line="Nov 2" />;
     }
     await inApp(<Host />);
     const box = screen.getByRole('checkbox', { name: 'Paint the fence done' });
-    expect(screen.getByText('Paint the fence')).not.toHaveClass('done');
+    const row = box.closest('.dlrow');
+    expect(row).toHaveClass('k-oneoff');
+    expect(row).not.toHaveClass('s-done');
     await userEvent.click(box);
     expect(box).toBeChecked();
-    expect(screen.getByText('Paint the fence')).toHaveClass('done');
+    expect(row).toHaveClass('s-done');
     await userEvent.click(box);
     expect(box).not.toBeChecked();
     expect(screen.getByText('Nov 2')).toBeInTheDocument();

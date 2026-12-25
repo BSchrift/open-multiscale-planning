@@ -22,7 +22,7 @@ async function seedList(w: Writer) {
 
 const checkboxes = (within_: HTMLElement = document.body) => within(within_).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
 const box = (title: string) => screen.getByRole('checkbox', { name: `${title} done` });
-const lineOf = (title: string) => box(title).closest('.maintrow')!.querySelector('.small.quiet')!.textContent;
+const lineOf = (title: string) => box(title).closest('.taskline')!.querySelector('.dlmeta')?.textContent ?? '';
 const repeating = () => screen.getByRole('region', { name: 'Repeating' });
 
 describe('One offs on desktop', () => {
@@ -33,7 +33,7 @@ describe('One offs on desktop', () => {
     expect(checkboxes()).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done', 'Sharpen the knives done']);
     expect(checkboxes(repeating())).toEqual(['Feed the fish done', 'Sharpen the knives done']);
     expect(lineOf('Mend the gate')).toBe('Nov 3 to Nov 6, 1h');
-    expect(lineOf('Tidy the shed')).toBe('No date');
+    expect(lineOf('Tidy the shed')).toBe('');
     expect(lineOf('Feed the fish')).toBe('Weekly, next Mon Nov 9');
     expect(lineOf('Sharpen the knives')).toBe('6 weeks after last done, next after first done');
     expect(screen.queryByText('Write the report')).toBeNull();
@@ -76,7 +76,7 @@ describe('One offs on desktop', () => {
     await userEvent.click(show);
     expect(show).toHaveAccessibleName('Hide done in One offs');
     expect(box('Return the drill')).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
+    expect(screen.getByRole('button', { name: 'Return the drill' }).closest('.taskline')).toHaveClass('s-done');
     expect(lineOf('Return the drill')).toBe('Done today');
     expect(screen.queryByRole('button', { name: /date for Return the drill/ })).toBeNull();
 
@@ -125,9 +125,13 @@ describe('One offs on desktop', () => {
     await waitFor(() => expect(checkboxes(repeating())).toContain('Clean the oven done'));
     expect(lineOf('Clean the oven')).toBe('Monthly on the 2nd, next Nov 2, 30m');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add date for Tidy the shed' }));
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-04' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
+    // Its date is in its popup, not on its row.
+    expect(screen.queryByRole('button', { name: /^(Add|Update) date/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Tidy the shed' }));
+    const popup = await screen.findByRole('dialog', { name: 'Tidy the shed' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(lineOf('Tidy the shed')).toBe('Nov 4'));
     expect(checkboxes().slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);
     expect((await getRecord(t.db, 'task', 'undated'))?.next_due).toBe('2026-11-04');
@@ -144,12 +148,21 @@ describe('a one off at a time of day', () => {
   it('asks for a time only with one date, and one added with a time lands then, said with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     const form = await screen.findByRole('form', { name: 'Add a one off' });
-    const time = () => within(form).queryByLabelText('At a time of day (optional)');
-    expect(time()).toBeNull();
+    const addTime = () => within(form).queryByRole('button', { name: 'Add time' });
+    const time = () => within(form).queryByLabelText('Starts at');
+    // It starts with no day and no time, and a time waits for a day.
+    expect(within(form).queryByLabelText('Day')).toBeNull();
+    expect(addTime()).toBeNull();
     await userEvent.type(within(form).getByLabelText('Title'), 'Renew passport');
-    fireEvent.change(within(form).getByLabelText('Date (optional)'), { target: { value: '2026-11-04' } });
-    expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
-    await userEvent.click(within(form).getByRole('button', { name: '+ End date' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    expect(within(form).getByRole('switch', { name: 'Deadline' })).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(addTime()!);
+    await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));
+    // No line under it to explain it: the time says what it does.
+    expect(time()).not.toHaveAccessibleDescription();
+    expect(within(form).queryByText(/placed then by itself/)).toBeNull();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
     expect(time()).toBeNull();
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '' } });
@@ -157,17 +170,74 @@ describe('a one off at a time of day', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
     expect(await screen.findByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
     await waitFor(() => expect(lineOf('Renew passport')).toBe('Nov 4, 9am, 30m'));
+    // The form starts again with no day and no time.
+    expect(within(form).queryByLabelText('Day')).toBeNull();
+    expect(time()).toBeNull();
+    expect(within(form).getByRole('button', { name: 'Add day' })).toBeInTheDocument();
     const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.id.startsWith('due:') && !b.cancelled);
     expect((await blocks()).map((b) => b.start)).toEqual(['2026-11-04T15:00:00Z']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await blocks()).toEqual([]));
   });
 
+  it('ends a set time at its start and Time estimate, each moving the other', async () => {
+    await renderScreen('oneoffs', { seed: seedList });
+    const form = await screen.findByRole('form', { name: 'Add a one off' });
+    const estimate = within(form).getByRole('slider', { name: 'Time estimate' });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));
+    const ends = () => within(form).getByLabelText<HTMLInputElement>('Ends at');
+    fireEvent.change(within(form).getByLabelText('Starts at'), { target: { value: '09:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add end time' }));
+    // The form's Time estimate starts at 30m.
+    expect(ends().value).toBe('09:30');
+    fireEvent.change(ends(), { target: { value: '10:30' } });
+    fireEvent.focusOut(ends());
+    expect(estimate).toHaveAttribute('aria-valuetext', '1h 30m');
+    fireEvent.change(within(form).getByLabelText('Starts at'), { target: { value: '11:00' } });
+    expect(ends().value).toBe('12:30');
+  });
+
+  it('adds one with a day and a time range, and Clear day and Clear time take them off before it is added', async () => {
+    const t = await renderScreen('oneoffs', { seed: seedList });
+    const form = await screen.findByRole('form', { name: 'Add a one off' });
+    await userEvent.type(within(form).getByLabelText('Title'), 'Book the vet');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-05' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
+    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '10:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Clear time' }));
+    expect(within(form).queryByLabelText('Start time')).toBeNull();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
+    expect(within(form).getByLabelText('Start time')).toHaveValue('');
+    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '14:00' } });
+    fireEvent.change(within(form).getByLabelText('End time'), { target: { value: '16:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+    await waitFor(async () => {
+      const added = (await listRecords(t.db, 'task')).find((r) => r.title === 'Book the vet');
+      expect(added).toMatchObject({ schedule: { type: 'once', from: '2026-11-05' }, between_from: 840, between_to: 960, time: null });
+    });
+
+    await userEvent.type(within(form).getByLabelText('Title'), 'Sort the post');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-06' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Clear day' }));
+    expect(within(form).getByRole('button', { name: 'Add day' })).toHaveFocus();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+    await waitFor(async () => {
+      const added = (await listRecords(t.db, 'task')).find((r) => r.title === 'Sort the post');
+      expect(added?.schedule ?? null).toMatchObject({ type: 'once' });
+      expect((added?.schedule as { from?: string } | null)?.from ?? null).toBeNull();
+    });
+  });
+
   it('moves its block when its popup gives it a new time, with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: timed });
     await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
     const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
-    fireEvent.change(within(popup).getByLabelText('At a time of day (optional)'), { target: { value: '10:30' } });
+    fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '10:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T16:30:00Z');
@@ -176,12 +246,13 @@ describe('a one off at a time of day', () => {
     expect((await getRecord(t.db, 'task', 'pass'))?.time).toBe(540);
   });
 
-  it('takes its block to a new date set in place, with Undo', async () => {
+  it('takes its block to a new date set in its popup, with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: timed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Update date for Renew passport' }));
-    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-05' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(await screen.findByText('Renew passport, Nov 5. Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
+    const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-05' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Placed Renew passport at its set time, Thu 9am\./)).toBeVisible();
     expect((await block(t, '2026-11-04'))?.cancelled).toBe(true);
     expect((await block(t, '2026-11-05'))?.start).toBe('2026-11-05T15:00:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -297,14 +368,39 @@ describe('Done tasks', () => {
     expect(within(finished()).getByRole('searchbox')).toHaveValue('');
   });
 
+  it("searches each word's start in a finished task's title, description and tags, ignoring accents, ten at a time", async () => {
+    await renderScreen('oneoffs', {
+      seed: async (w) => {
+        await seedFinished(w);
+        await w.create('task', { kind: 'one_off', title: 'Call Émile', notes: 'About the cedar posts', tags: ['errands'], schedule: { type: 'once' }, done_at: '2026-10-29T15:00:00Z' }, 'emile');
+        await w.create('task_completion', { task_id: 'emile', done_at: '2026-10-29T15:00:00Z', previous_next: null }, 'emile-done');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
+    const box = within(finished()).getByRole('searchbox', { name: 'Search done tasks' });
+    await userEvent.type(box, 'cedar emile');
+    await waitFor(() => expect(checkboxes(finished())).toEqual(['Call Émile done']));
+    await userEvent.clear(box);
+    await userEvent.type(box, 'errand');
+    await waitFor(() => expect(checkboxes(finished())).toEqual(['Call Émile done']));
+    await userEvent.clear(box);
+    await userEvent.type(box, 'ence');
+    expect(await within(finished()).findByText('No done tasks match.')).toBeVisible();
+    // Twenty-five finishes of one task: ten, then more on request.
+    await userEvent.clear(box);
+    await userEvent.type(box, 'fish');
+    await waitFor(() => expect(checkboxes(finished())).toHaveLength(10));
+    expect(within(finished()).getByText('25 matching')).toBeVisible();
+  });
+
   it('unticking there reopens a one-time task and keeps the row to re-tick', async () => {
     const t = await renderScreen('oneoffs', { seed: seedFinished });
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const fence = await within(finished()).findByRole('checkbox', { name: 'Paint the fence done' });
-    expect(fence.closest('.maintrow')).toHaveTextContent('Done Oct 28');
+    expect(fence.closest('.taskline')).toHaveTextContent('Done Oct 28');
     await userEvent.click(fence);
     await waitFor(() => expect(within(finished()).getByRole('checkbox', { name: 'Paint the fence done' })).not.toBeChecked());
-    expect(within(finished()).getByRole('checkbox', { name: 'Paint the fence done' }).closest('.maintrow')).toHaveTextContent('Not done');
+    expect(within(finished()).getByRole('checkbox', { name: 'Paint the fence done' }).closest('.taskline')).toHaveTextContent('Not done');
     await waitFor(() => expect(checkboxes().filter((c) => c === 'Paint the fence done')).toHaveLength(2));
     expect((await getRecord(t.db, 'task', 'fence'))?.done_at).toBeNull();
 
@@ -338,7 +434,7 @@ describe('Done tasks', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const link = await within(finished()).findByRole('button', { name: 'Became the practice Meditate' });
-    expect(link.closest('.maintrow')).toHaveTextContent('Done Nov 1');
+    expect(link.closest('.taskline')).toHaveTextContent('Done Nov 1');
     await userEvent.click(link);
     expect(t.nav().route).toMatchObject({ area: 'goals', params: { show: 'pr1' } });
     await userEvent.click(within(finished()).getByRole('button', { name: 'Became the project Japan trip' }));
@@ -349,7 +445,7 @@ describe('Done tasks', () => {
 describe('One offs on phone', () => {
   it('adds through a sheet and ticks like the desktop', async () => {
     await renderScreen('oneoffs', { layout: 'phone', seed: seedList });
-    expect(await screen.findByText('Not part of a project or goal.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
     expect(screen.queryByRole('form', { name: 'Add a one off' })).toBeNull();
     const add = screen.getByRole('button', { name: 'Add one off' });
     await userEvent.click(add);
@@ -359,7 +455,7 @@ describe('One offs on phone', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add one off' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Post the letter')).toBeVisible();
-    expect(lineOf('Post the letter')).toBe('No date, 30m');
+    expect(lineOf('Post the letter')).toBe('30m');
     expect(add).toHaveFocus();
 
     await userEvent.click(box('Post the letter'));

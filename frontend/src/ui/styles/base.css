@@ -26,7 +26,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 /* Show completed as a list card's last row, in line with the rows above it. */
 .card>div:has(>.showcompleted){padding:var(--space-1) var(--space-4) var(--space-2);border-top:1px solid var(--hairline)}
 /* A row's trailing icons, the Inbox's pencil and every row's chevron: one size and weight, so they read as a set. */
-.rowpen .ico,.inboxgo .ico,.ico.chev{display:block;width:var(--icon-md);height:var(--icon-md)}
+.ico.chev{display:block;width:var(--icon-md);height:var(--icon-md)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .quiet{color:var(--ink-3)}
 /* A hint to hold a block before dragging it is for a finger: a mouse drags at once (holdToDrag), so it goes there. */
@@ -39,8 +39,9 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
    title, and outlined dashed, in amber when nothing was done. */
 /* A block under 24px keeps its one line of text clear of the outline, which sits over its border. */
 .outw{font-weight:var(--fw-strong);color:var(--ink-2)}
-/* A processed Inbox card on its way out: above the Process overlay, and never in the way. */
-.pxghost{position:fixed;z-index:var(--z-toast);margin:0;pointer-events:none;transform-origin:center bottom}
+/* A copy of a Process card on its way off or back (screens/process/swipe.ts): over Process, under the toast, and never
+   in the way. */
+.pxghost{position:fixed;z-index:calc(var(--z-dialog) + 1);margin:0;background:var(--card);pointer-events:none}
 /* Something under way that the person waits on, such as a sign-in finishing. */
 .signing{display:flex;align-items:center;gap:var(--space-3);color:var(--ink-2)}
 .spinner{flex:none;width:20px;height:20px;border:2px solid var(--hairline);border-top-color:var(--accent);border-radius:var(--radius-circle);animation:spin .8s linear infinite}
@@ -63,6 +64,9 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .mfill.off{background:var(--line)}
 .mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink)}
 .checkcircle:checked{border-color:var(--accent);background-color:var(--accent);background-image:var(--check)}
+.checkcircle:disabled{opacity:.35;cursor:default}
+/* With forced colours the fill a drawn tick shows on goes, so the system draws both ticks. */
+@media (forced-colors:active){input.checkcircle,input.checkbox{appearance:auto;-webkit-appearance:auto}}
 .capbar{display:flex;gap:var(--space-1);height:16px;border-radius:var(--radius-block);background:var(--wash);overflow:hidden}
 .capbar span{display:block;height:100%}
 .seg-project{background:var(--project)}
@@ -97,17 +101,3 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
 .gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--accent)}
-
-/* Finish or Drop's box that moves open tasks to the goal's backlog: the whole label is the target. */
-[data-layout] .movecheck {
-  gap: var(--space-2);
-  min-height: var(--tap);
-  cursor: pointer;
-}
-
-[data-layout] .movecheck input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--accent);
-}

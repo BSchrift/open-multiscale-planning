@@ -1,18 +1,21 @@
 // The performance runner's report (docs/performance.md): each KPI's percentiles per build, platform and scenario
-// against its target in config/perf.ts, and with two builds, whether the second made each one slower. Report-only: it
-// never fails a run on a timing. Reads the raw samples e2e/perf writes, and writes one summary per build, which the main
-// and nightly runs keep on the perf-data branch.
+// against its target in config/perf.ts, and with two builds, whether the second made each one slower. It never fails a
+// run on a timing: with --blocked it lists the slower KPIs that block a merge, and the PR check decides.
+// Reads the raw samples e2e/perf writes, and writes one summary per build, which the main and nightly runs keep on the
+// perf-data branch.
 //   node scripts/perf-report.ts <raw folder> [--summary <folder>]
 //     [--base <build> --head <build> [--again <second round's raw folder>] [--notes <file>] [--markdown <file>]
-//      [--flagged <file>]]
+//      [--flagged <file>] [--blocked <file>] [--twin <build>] [--slower <file>]]
+// --twin is the head timed a second time, as the nightly does: a KPI is slower only if both say so, and what the head and
+// its twin differ in are the false alarms --flagged lists.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_SCENARIO, kpi, KPIS, targetFor } from '../../config/perf.ts';
-import type { Platform } from '../../config/perf.ts';
+import { BLOCKING, DEFAULT_SCENARIO, kpi, KPIS, targetFor } from '../../config/perf.ts';
+import type { Kpi, Platform } from '../../config/perf.ts';
 import { compare, summarize } from './perf-stats.ts';
-import type { Summary, Verdict } from './perf-stats.ts';
+import type { At, Summary, Verdict } from './perf-stats.ts';
 
 export interface Raw {
   target: string;
@@ -60,13 +63,15 @@ export interface Change {
   base: Summary;
   head: Summary;
   verdict: Verdict;
+  /** The percentile that says so, and its change. */
+  at: At;
   change: number;
 }
 
-/**
- * Each KPI both builds measured many times, compared by perf-stats' rule. sync.push is for trends, so it's never
- * compared, and one-a-run numbers such as the heap need the nightly's 14 runs.
- */
+/** Whether a KPI is ever compared: sync.push is for trends, and one-a-run numbers such as the heap need the nightly's 14 runs. */
+export const compared = (k: Kpi | undefined): k is Kpi => !!k && !k.trendOnly && k.kind !== 'run' && k.kind !== 'build';
+
+/** Each KPI both builds measured many times, compared by perf-stats' rule. */
 export function changes(base: readonly Raw[], head: readonly Raw[]): Change[] {
   const out: Change[] = [];
   for (const h of head) {
@@ -75,9 +80,9 @@ export function changes(base: readonly Raw[], head: readonly Raw[]): Change[] {
     for (const [name, values] of Object.entries(h.samples)) {
       const k = kpi(name);
       const before = b.samples[name];
-      if (!k || k.trendOnly || k.kind === 'run' || k.kind === 'build' || !before?.length || !values.length) continue;
-      const { verdict, change } = compare(before, values, k.floorMs ?? 0);
-      out.push({ kpi: name, platform: h.platform, scenario: h.scenario, base: summarize(before), head: summarize(values), verdict, change });
+      if (!compared(k) || !before?.length || !values.length) continue;
+      const { verdict, at, change } = compare(before, values, k.floorMs ?? 0);
+      out.push({ kpi: name, platform: h.platform, scenario: h.scenario, base: summarize(before), head: summarize(values), verdict, at, change });
     }
   }
   return out.sort((a, b) => order({ ...a, ...a.head }, { ...b, ...b.head }));
@@ -92,17 +97,28 @@ export function confirm(first: readonly Change[], again: readonly Change[]): Cha
   });
 }
 
+/** The confirmed slower KPIs that block a merge. */
+export function blocked(found: readonly Change[], blocking: readonly string[] = BLOCKING): Change[] {
+  return found.filter((c) => c.verdict === 'slower' && blocking.includes(c.kpi));
+}
+
+/** A slower KPI on one line, as the nightly lists it. */
+const slowerLine = (c: Pick<Change, 'kpi' | 'platform' | 'scenario' | 'base' | 'head'>) =>
+  `${c.kpi} on ${c.platform}, ${c.scenario}: p50 ${show(c.kpi, c.base.p50)} to ${show(c.kpi, c.head.p50)}, p95 ${show(c.kpi, c.base.p95)} to ${show(c.kpi, c.head.p95)}`;
+
 const percent = (x: number) => `${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)}%`;
 
 /** The PR comment's table: slower and faster first, the rest folded away. */
-export function markdown(found: readonly Change[], intro: string, options: { noBase?: boolean; notes?: readonly string[] } = {}): string {
-  const footer = [...(options.notes ?? []), 'Report only. To accept a slowdown on purpose, add the `perf-accepted` label and say why under "Performance" in the PR description.'];
+export function markdown(found: readonly Change[], intro: string, options: { noBase?: boolean; notes?: readonly string[]; blocking?: readonly string[] } = {}): string {
+  const blocking = [...(options.blocking ?? BLOCKING)].sort();
+  const gate = blocking.length === 0 ? 'Report only.' : `${blocking.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${blocking.length === 1 ? 'blocks' : 'block'} a merge when slower; the rest report only.`;
+  const footer = [...(options.notes ?? []), `${gate} To accept a slowdown on purpose, add the \`perf-accepted\` label and say why under "Performance" in the PR description.`];
   if (options.noBase) return [`**Performance: no comparison.** The base is from before the performance runner, so only this PR was timed. ${intro}`, '', ...footer].join('\n');
   const slower = found.filter((c) => c.verdict === 'slower');
   const faster = found.filter((c) => c.verdict === 'faster');
   const same = found.filter((c) => c.verdict === 'unchanged');
   const row = (c: Change) =>
-    `| ${c.kpi} | ${c.platform}${c.scenario === DEFAULT_SCENARIO ? '' : `, ${c.scenario}`} | ${c.base.p50} | ${c.head.p50} | ${c.base.p95} | ${c.head.p95} | ${c.head.p99} | ${c.verdict === 'unchanged' ? 'no change' : `${percent(c.change)} ${c.verdict}`} |`;
+    `| ${c.kpi} | ${c.platform}${c.scenario === DEFAULT_SCENARIO ? '' : `, ${c.scenario}`} | ${c.base.p50} | ${c.head.p50} | ${c.base.p95} | ${c.head.p95} | ${c.head.p99} | ${c.verdict === 'unchanged' ? 'no change' : `${percent(c.change)} ${c.verdict} at ${c.at}`} |`;
   const head = '| KPI | Platform | main p50 | PR p50 | main p95 | PR p95 | PR p99 | |\n| --- | --- | --- | --- | --- | --- | --- | --- |';
   return [
     `**Performance: ${slower.length} slower, ${faster.length} faster, ${same.length} unchanged.** ${intro}`,
@@ -134,11 +150,14 @@ function main(argv: string[]) {
       writeFileSync(join(out, `${build}.json`), JSON.stringify(rows, null, 1));
     }
   }
-  const [base, head, again] = [option('--base'), option('--head'), option('--again')];
+  const [base, head, again, twin] = [option('--base'), option('--head'), option('--again'), option('--twin')];
   if (base && head) {
-    const compared = (from: readonly Raw[]) => changes(from.filter((r) => r.target === base), from.filter((r) => r.target === head));
-    let found = compared(raws);
-    if (again && existsSync(again)) found = confirm(found, compared(readRaw(again)));
+    const second = again && existsSync(again) ? readRaw(again) : undefined;
+    const between = (from: string, to: string) => {
+      const pair = (all: readonly Raw[]) => changes(all.filter((r) => r.target === from), all.filter((r) => r.target === to));
+      return second ? confirm(pair(raws), pair(second)) : pair(raws);
+    };
+    const found = twin ? confirm(between(base, head), between(base, twin)) : between(base, head);
     const notes = option('--notes') && existsSync(option('--notes')!) ? readFileSync(option('--notes')!, 'utf8').split('\n').filter(Boolean) : [];
     const text = markdown(found, process.env.PERF_INTRO ?? '', { noBase: !raws.some((r) => r.target === base), notes });
     console.log(`\n${text}`);
@@ -146,7 +165,13 @@ function main(argv: string[]) {
     if (file) writeFileSync(file, `${text}\n`);
     // An A/A run's false alarms, for the nightly to keep: each KPI called slower or faster, as "kpi platform scenario".
     const flagged = option('--flagged');
-    if (flagged) writeFileSync(flagged, found.filter((c) => c.verdict !== 'unchanged').map((c) => `${c.kpi} ${c.platform} ${c.scenario}\n`).join(''));
+    if (flagged) writeFileSync(flagged, (twin ? between(head, twin) : found).filter((c) => c.verdict !== 'unchanged').map((c) => `${c.kpi} ${c.platform} ${c.scenario}\n`).join(''));
+    // What the nightly fails on: each KPI slower, with its median and p95 before and after.
+    const slower = option('--slower');
+    if (slower) writeFileSync(slower, found.filter((c) => c.verdict === 'slower').map((c) => `${slowerLine(c)}\n`).join(''));
+    // The slower KPIs that block, for the PR check to fail on unless the slowdown is accepted.
+    const blocks = option('--blocked');
+    if (blocks) writeFileSync(blocks, blocked(found).map((c) => `${c.kpi} ${c.platform} ${percent(c.change)} at ${c.at}\n`).join(''));
   }
   return 0;
 }

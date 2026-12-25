@@ -1,9 +1,10 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
 import { availableHours } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
+import { diagnosticLog, diagnosticReport, MAX_LOG_AGE_DAYS } from '../../../core/diagnosticLog';
 import { applyPlanChange, cadenceLabel } from '../../../core/plan';
 import { addAwayDates, awayError, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
@@ -14,9 +15,12 @@ import { recorded } from '../../../core/undo';
 import type { SyncErrorCode } from '../../../core/sync';
 import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
+import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
+import type { BrowserPermission } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
+import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
@@ -33,6 +37,8 @@ import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Checkbox } from '../../components/ds/Checkbox';
+import { Fold } from '../../components/ds/Fold';
 
 function Section(props: { title: string; children: ReactNode }) {
   const id = useId();
@@ -68,7 +74,7 @@ const noSyncs = () => () => {};
 function Account(props: { layout: Layout }) {
   const { sync, clock, history } = useApp();
   const nav = useNav();
-  const { data: status } = useQuery((sql) => syncStatus(sql), []);
+  const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;
@@ -88,7 +94,7 @@ function Account(props: { layout: Layout }) {
             <Pill tone={state.tone}>{state.pill}</Pill>
           </div>
           {state.line && <span className="small">{state.line}</span>}
-          {status.lastSyncAt && <span className="small quiet">Last synced {when(status.lastSyncAt, clock)}</span>}
+          {status.lastSyncAt && <span className="small quiet">{`Last synced ${when(status.lastSyncAt, clock)}`}</span>}
         </div>
         {sync && (
           <div className="row">
@@ -229,7 +235,7 @@ function Calendar(props: { layout: Layout }) {
         {calendar?.connected ? (
           <div>
             <div>Connected. Blocks go to your Time blocks calendar.</div>
-            {calendar.synced_at && <div className="small quiet">Last pushed {when(calendar.synced_at, clock)}</div>}
+            {calendar.synced_at && <div className="small quiet">{`Last pushed ${when(calendar.synced_at, clock)}`}</div>}
           </div>
         ) : (
           <span>Not connected.</span>
@@ -253,15 +259,14 @@ function Calendar(props: { layout: Layout }) {
           </div>
         )}
       </div>
-      {sync && calendar?.connected && confirming && (
-        <div className="stack8">
+      <Fold open={!!sync && !!calendar?.connected && confirming} className="stack8">
           <p>Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.</p>
           <div className="row">
             <Button
               {...btn} variant="destructive" filled
               type="button"
               disabled={busy}
-              onClick={() => void call(sync.disconnectCalendar).then(() => setConfirming(false))}
+              onClick={() => sync && void call(sync.disconnectCalendar).then(() => setConfirming(false))}
             >
               Disconnect Google Calendar
             </Button>
@@ -269,8 +274,7 @@ function Calendar(props: { layout: Layout }) {
               Cancel
             </Button>
           </div>
-        </div>
-      )}
+      </Fold>
       {error && (
         <div className="attn warn" role="status">
           {error}
@@ -372,9 +376,78 @@ function Away(props: { layout: Layout }) {
   );
 }
 
+/** In a browser: whether this site may show notifications, with Turn on, which asks it, while that's undecided. */
+function BrowserNotifications(props: { permission: BrowserPermission; row: string; onAllowed(): void }) {
+  const { permission } = props;
+  const state = useSyncExternalStore(permission.onChange, permission.state);
+  if (state === 'granted') return null;
+  if (state === 'denied') {
+    return (
+      <div className={props.row}>
+        <span>Notifications are blocked in this browser's settings</span>
+      </div>
+    );
+  }
+  const turnOn = async () => {
+    await permission.ask();
+    if (permission.state() === 'granted') props.onAllowed();
+  };
+  return (
+    <div className={props.row}>
+      <span>Notifications are off in this browser</span>
+      <Button size="compact" type="button" aria-label="Turn on notifications" onClick={() => void turnOn()}>
+        Turn on
+      </Button>
+    </div>
+  );
+}
+
+/** The heads-up before blocks start and end, kept on this device. */
+function HeadsUp(props: { row: string; switchRef: RefObject<HTMLInputElement | null> }) {
+  const [on, setOn] = useHeadsUpOn();
+  const lead = useHeadsUp();
+  const [, setMin] = useHeadsUpMinState();
+  const id = useId();
+  const before = `${lead ?? HEADS_UP_MINUTES[0]} minutes`;
+  return (
+    <div className={props.row}>
+      <label className="taskrow">
+        <Checkbox ref={props.switchRef} checked={on} onChange={() => setOn(!on)} />
+        <span>Notify before block start and end</span>
+      </label>
+      <p className="small quiet">For this device only.</p>
+      {lead && (
+        <div className="stack8 delay">
+          <div className="between">
+            <label className="small quiet" htmlFor={id}>
+              Before
+            </label>
+            <span className="strong" aria-hidden>
+              {before}
+            </span>
+          </div>
+          <input
+            id={id}
+            type="range"
+            min={HEADS_UP_MINUTES[0]}
+            max={HEADS_UP_MINUTES.at(-1)}
+            step={5}
+            value={lead}
+            aria-label="Before block start and end"
+            aria-valuetext={before}
+            onChange={(event) => setMin(Number(event.target.value))}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Reminders(props: { layout: Layout }) {
+  const { platform } = useApp();
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   const id = useId();
+  const headsUp = useRef<HTMLInputElement>(null);
   const set = useMutation(async (w, patch: Partial<ReminderSettings>) => {
     const { reminders } = await getSettings(w.sql);
     await updateSettings(w, { reminders: { ...reminders, ...patch } });
@@ -382,19 +455,23 @@ function Reminders(props: { layout: Layout }) {
   if (!settings) return null;
   const r = settings.reminders;
   const row = props.layout === 'phone' ? 'rowline' : 'setrow';
+  const browser = platform.notifications.permission;
   const toggle = (key: 'block_start' | 'check_in' | 'block_end', label: string) => (
     <label className="taskrow">
-      <input type="checkbox" checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
+      <Checkbox checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
       <span>{label}</span>
     </label>
   );
   const delay = `${r.check_in_delay_min} minutes`;
   return (
     <Section title="Reminders">
+      {browser && <BrowserNotifications permission={browser} row={row} onAllowed={() => headsUp.current?.focus()} />}
+      {/* A browser that can't show a page's notifications gets no heads-up. */}
+      {(platform.kind !== 'web' || browser) && <HeadsUp row={row} switchRef={headsUp} />}
       <div className={row}>{toggle('block_start', 'Notify at block start')}</div>
       <div className={row}>
         {toggle('check_in', "Ask if I've started, unless I already tapped Start")}
-        {r.check_in && <p className="small quiet">A paused block also gets one reminder after {PAUSE_REMINDER_MIN} minutes.</p>}
+        {r.check_in && <p className="small quiet">{`A paused block also gets one reminder after ${PAUSE_REMINDER_MIN} minutes.`}</p>}
         {r.check_in && (
           <div className="stack8 delay">
             <div className="between">
@@ -419,7 +496,7 @@ function Reminders(props: { layout: Layout }) {
       <div className={row}>{toggle('block_end', 'Ask at block end')}</div>
       <div className={row}>
         <label className="taskrow">
-          <input type="checkbox" checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
+          <Checkbox checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
           <span>Remind me when next week's planning has no time</span>
         </label>
       </div>
@@ -462,7 +539,7 @@ function ProcessKeys() {
     <Section title="Keyboard">
       <div className="setrow">
         <label className="taskrow">
-          <input type="checkbox" checked={on} onChange={() => set(!on)} />
+          <Checkbox checked={on} onChange={() => set(!on)} />
           <span>Single-key shortcuts</span>
         </label>
       </div>
@@ -484,6 +561,36 @@ function DataRetention(props: { layout: Layout }) {
         <span className={props.layout === 'phone' ? 'small' : undefined}>How long your history is kept before it's removed.</span>
         <Button size="compact" type="button" onClick={() => nav.go('settings', { page: 'retention' })}>
           Data retention
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
+/** Recent errors and syncs on this device as a file, for looking into a problem (core/diagnosticLog.ts). */
+function Diagnostics(props: { layout: Layout }) {
+  const { platform, db, clock } = useApp();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const phone = props.layout === 'phone';
+  const save = async () => {
+    setBusy(true);
+    try {
+      const text = await diagnosticReport(db, diagnosticLog, { userAgent: navigator.userAgent });
+      await (platform.saveFile ?? downloadFile)(`multiscale-diagnostics-${today(clock)}.json`, text);
+    } catch (error) {
+      console.error('Exporting the diagnostic log failed', error);
+      toast.show("Couldn't export the diagnostic log. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Diagnostics">
+      <div className={phone ? 'stack8' : 'setrow'}>
+        <span className={phone ? 'small' : undefined}>{`This device's errors and syncs from the last ${MAX_LOG_AGE_DAYS} days.`}</span>
+        <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
+          Export diagnostic log
         </Button>
       </div>
     </Section>
@@ -678,7 +785,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
     <Section title="Updates">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
         <div className="stack8">
-          <span>Version {updates.version}</span>
+          <span>{`Version ${updates.version}`}</span>
           {line && <span className="small quiet">{line}</span>}
           {status.state === 'app-downloading' && (
             <div className="updbar" role="progressbar" aria-label="Downloading an update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
@@ -707,7 +814,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
 
 export default function Screen(props: ScreenProps) {
   const { layout } = props;
-  const { updates } = useApp();
+  const { updates, privacyUrl } = useApp();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
   if (props.params.page === 'tags') return <TagsPage layout={layout} />;
@@ -727,10 +834,19 @@ export default function Screen(props: ScreenProps) {
       <CaptureKeys />
       {updates && <Updates layout={layout} updates={updates} />}
       <DataRetention layout={layout} />
-      {/* AGPL-3.0: the app shows where its source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
-      <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
-        Source code
-      </a>
+      <Diagnostics layout={layout} />
+      {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). AGPL-3.0: the app shows where its
+          source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
+      <div className="row links">
+        {privacyUrl && (
+          <a className="small source" href={privacyUrl} target="_blank" rel="noreferrer">
+            Privacy policy
+          </a>
+        )}
+        <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
+          Source code
+        </a>
+      </div>
     </div>
   );
 }

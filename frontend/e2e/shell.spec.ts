@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { actMidSlide, expect, test } from './platform';
 import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
-import { openSeeded, pane, settled, textSize } from './seed';
+import { openSeeded, pane, screenStill, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
@@ -61,8 +61,9 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
 
   await tabButton(page, 'Today').click();
   await expect(pane(page, 'Today')).toBeVisible();
+  // Out of the layout once Today has come in over it.
   const hidden = page.locator(".pane[aria-label='Inbox']");
-  expect(await hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  await expect.poll(() => hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
 
   await tabButton(page, 'Inbox').click();
   await expect(inbox).toBeVisible();
@@ -100,6 +101,7 @@ test('desktop: the first Tab shows Skip to content, which takes focus past the n
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.
 test('screens whose code is slow to arrive, tapped through quickly, each end drawn', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's tabs");
+  await actMidSlide(page);
   const held: Route[] = [];
   let holding = true;
   await page.route(/\/src\/ui\/(screens\/(plan|inbox|goals)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
@@ -127,7 +129,7 @@ const busy: Seed[] = [
 /** The controls and words of the page shown that lie under the + button, its page scrolled to the end. */
 const underCapture = (page: Page) =>
   page.evaluate(() => {
-    const visible = document.querySelector<HTMLElement>('.pane:not([hidden])')!;
+    const visible = document.querySelector<HTMLElement>('.pane[aria-hidden="false"]')!;
     for (const el of [visible, ...visible.querySelectorAll<HTMLElement>('*')]) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
     const fab = document.querySelector('.fab')!.getBoundingClientRect();
     return [...visible.querySelectorAll<HTMLElement>('button, a, input, select, textarea, h1, h2, h3, p, li, [role="button"]')]
@@ -149,6 +151,7 @@ test('phone: each tab scrolled to the end leaves nothing under the + button, at 
       await tabButton(page, tab).click();
       await expect(pane(page, tab)).toBeVisible();
       await settled(page);
+      await screenStill(page);
       expect(await underCapture(page), `${tab} at ${body}pt`).toEqual([]);
       await page.screenshot({ path: info.outputPath(`end-${tab}-${body}.png`) });
     }
@@ -161,18 +164,57 @@ test("phone: the page doesn't show beside or under the floating tab bar as it sc
   await tabButton(page, 'Inbox').click();
   const inbox = pane(page, 'Inbox');
   await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
-  const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  await screenStill(page);
   const view = page.viewportSize()!;
-  // Beside the bar, clear of its rounded corners, and under it to the foot of the screen.
-  const beside = { x: 0, y: bar.y + 20, width: bar.x, height: bar.height - 40 };
-  const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
-  const looks = async () => Promise.all([beside, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
-  const before = await looks();
-  for (const top of [120, 240]) {
-    await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
-    await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
-    const now = await looks();
-    expect(now[0]!.equals(before[0]!), `beside the bar, scrolled to ${top}`).toBe(true);
-    expect(now[1]!.equals(before[1]!), `under the bar, scrolled to ${top}`).toBe(true);
+  // At the usual and the largest text, with a home button and with a home indicator, which WebKit here has no way to add.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const [body, foot] of [[17, 8], [17, 34], [53, 34], [53, 8]] as const) {
+      const at = `${colorScheme}, ${body}pt text, ${foot}px below the bar`;
+      await page.emulateMedia({ colorScheme });
+      await textSize(page, body);
+      await page.addStyleTag({ content: `[data-layout='phone'] .tabs { margin-bottom: ${foot}px !important; } [data-layout='phone'] .tabsearch { bottom: ${foot}px !important; }` });
+      await inbox.evaluate((el) => el.scrollTo({ top: 0 }));
+      await settled(page);
+      const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+      const circle = (await page.getByRole('button', { name: 'Search', exact: true }).boundingBox())!;
+      expect(bar.y + bar.height, at).toBeCloseTo(view.height - foot, 0);
+      // Search's circle at the bar's end stands level with it, as tall as it is.
+      expect([Math.round(circle.y), Math.round(circle.height), Math.round(circle.width)], at).toEqual([bar.y, bar.height, bar.height].map(Math.round));
+      // Beside the bar, clear of its rounded corners: before it, and after it round Search's circle; and under both to the
+      // foot of the screen.
+      const beside = { x: 0, y: bar.y + 20, width: bar.x, height: bar.height - 40 };
+      const after = { ...beside, x: bar.x + bar.width, width: view.width - bar.x - bar.width };
+      const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
+      const looks = async () => Promise.all([beside, after, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
+      const before = await looks();
+      for (const top of [120, 240]) {
+        await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
+        await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
+        const now = await looks();
+        for (const [i, where] of ['beside the bar', "beside the bar and Search's circle", 'under the bar'].entries()) {
+          expect(now[i]!.equals(before[i]!), `${where}, scrolled to ${top}, ${at}`).toBe(true);
+        }
+      }
+    }
   }
+});
+
+// design.md's layers, lowest first: the page with its sticky bars, the tab bar and the + button, scrims and sheets, the
+// toast. A sheet's scrim dims all of the page, Today's sticky strip too, which once stayed bright over it.
+test("phone: a sheet's scrim covers the whole page, Today's strip, the tab bar and the + button with it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's sheets");
+  await page.clock.install({ time: new Date('2026-11-02T20:00:00Z') });
+  await openSeeded(page, busy);
+  const parts = ['.sffold', '.tabs', '.fab'];
+  const boxes = await Promise.all(parts.map(async (sel) => (await page.locator(sel).boundingBox())!));
+  // The strip's top, where its slim bar is drawn on the ground.
+  boxes[0]!.height = 40;
+  const looks = () => Promise.all(boxes.map((clip) => page.screenshot({ clip, animations: 'disabled' })));
+  await settled(page);
+  const bare = await looks();
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toBeVisible();
+  // Each looks different once the scrim, or the sheet over it, comes over it.
+  await expect.poll(async () => (await looks()).map((shot, i) => `${parts[i]}: ${shot.equals(bare[i]!) ? 'as it was' : 'covered'}`)).toEqual(parts.map((sel) => `${sel}: covered`));
+  await page.screenshot({ path: info.outputPath('capture-over-today.png') });
 });

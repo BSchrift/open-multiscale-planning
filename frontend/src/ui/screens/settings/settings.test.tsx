@@ -13,6 +13,7 @@ import { moreLine } from './moreLine';
 import { describePeriod } from './Retention';
 import { parsePeriod } from '../../../../../config/retention';
 import { noFiles } from '../../../core/sync-testing';
+import { diagnosticLog } from '../../../core/diagnosticLog';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
@@ -38,6 +39,7 @@ function fakeSync() {
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
+    onCalendarConnect: () => () => {},
     stop: vi.fn(),
     email: vi.fn(async () => null),
     eraseAndSignIn: vi.fn(async () => undefined),
@@ -66,7 +68,7 @@ describe('Settings', () => {
     it('shows each section', async () => {
       await renderScreen('settings', { layout });
       expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-      for (const name of ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', 'Data retention']) {
+      for (const name of ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', 'Data retention', 'Diagnostics']) {
         expect(screen.getByRole('heading', { level: 2, name })).toBeVisible();
       }
     });
@@ -94,6 +96,21 @@ describe('Settings', () => {
       const link = await screen.findByRole('link', { name: 'Source code' });
       expect(link).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
       expect(link).toHaveAttribute('target', '_blank');
+    });
+
+    // App Review asks for the policy inside the app as well as on the store listing (guideline 5.1.1(i)).
+    it('links to the privacy policy, opening outside the app, when the build has the site', async () => {
+      await renderScreen('settings', { layout, privacyUrl: 'https://www.example.com/privacy.html' });
+      const link = await screen.findByRole('link', { name: 'Privacy policy' });
+      expect(link).toHaveAttribute('href', 'https://www.example.com/privacy.html');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noreferrer');
+    });
+
+    it('has no privacy policy link in a build with no site to link to', async () => {
+      await renderScreen('settings', { layout });
+      await screen.findByRole('link', { name: 'Source code' });
+      expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
     });
   });
 
@@ -183,6 +200,8 @@ describe('Settings', () => {
         expect(screen.getByText(/Your goals, projects, milestones, tasks, practices, notes, time blocks/)).toBeVisible();
         expect(screen.getByText(/Your Google Calendar connection/)).toBeVisible();
         expect(screen.getByText(/Copies in Multiscale's backups are kept for 35 days/)).toBeVisible();
+        // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+        expect(screen.getByText(/Copies in Multiscale's backups are kept for 35 days/).childNodes).toHaveLength(1);
         const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
         expect(sections).toEqual(["What's deleted", '1. Export your data first', '2. Sign in again', '3. Delete']);
         expect(within(screen.getByRole('region', { name: '1. Export your data first' })).getByRole('button', { name: 'Export my data' })).toBeVisible();
@@ -190,6 +209,7 @@ describe('Settings', () => {
 
       it('needs a sign-in of the last few minutes first', async () => {
         const { sync } = await open(NOW - 11 * 60_000);
+        expect(screen.getByText("To make sure it's you, sign in again. You then have 10 minutes to delete.").childNodes).toHaveLength(1);
         await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
         expect(remove()).toBeDisabled();
         await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
@@ -213,6 +233,7 @@ describe('Settings', () => {
       it('names the account it deletes', async () => {
         await open(NOW - 60_000);
         expect(await screen.findByText(/This deletes the account reader@example\.com/)).toBeVisible();
+        expect(screen.getByText(/This deletes the account reader@example\.com/).childNodes).toHaveLength(1);
       });
 
       it("signed in again as another account than this device's, deletes nothing", async () => {
@@ -264,6 +285,7 @@ describe('Settings', () => {
       const account = section('Account');
       expect(await within(account).findByText('Synced')).toBeVisible();
       expect(within(account).getByText('Last synced 1:30pm')).toBeVisible();
+      expect(within(account).getByText('Last synced 1:30pm').childNodes).toHaveLength(1);
       await userEvent.click(within(account).getByRole('button', { name: 'Sync now' }));
       expect(sync.syncNow).toHaveBeenCalledOnce();
       // Signing out empties the undo history.
@@ -516,6 +538,7 @@ describe('Settings', () => {
       const cal = await screen.findByRole('region', { name: 'Google Calendar' });
       expect(await within(cal).findByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
       expect(within(cal).getByText('Last pushed 1:58pm')).toBeVisible();
+      expect(within(cal).getByText('Last pushed 1:58pm').childNodes).toHaveLength(1);
       const selects = within(cal).getAllByRole('combobox');
       expect(selects.map((s) => (s as HTMLSelectElement).labels[0]?.textContent)).toEqual(['Family', 'Work']);
       expect(within(cal).getByRole('combobox', { name: 'Work' })).toHaveValue('block');
@@ -682,11 +705,94 @@ describe('Settings', () => {
       const delay = within(rem).getByRole('slider', { name: 'After' });
       expect(delay).toHaveAttribute('aria-valuetext', '5 minutes');
       expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.')).toBeVisible();
+      expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.').childNodes).toHaveLength(1);
       fireEvent.change(delay, { target: { value: '15' } });
       await waitFor(() => expect(within(rem).getByRole('slider', { name: 'After' })).toHaveAttribute('aria-valuetext', '15 minutes'));
       await userEvent.click(within(rem).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }));
       await waitFor(() => expect(within(rem).queryByRole('slider', { name: 'After' })).toBeNull());
       expect((await stored(t)).reminders).toEqual({ block_start: false, check_in: false, check_in_delay_min: 15, block_end: false });
+    });
+
+    it('has a heads-up switch first, off to begin with and kept on this device, with a lead time of 5, 10 or 15 minutes', async () => {
+      const t = await renderScreen('settings');
+      const rem = await screen.findByRole('region', { name: 'Reminders' });
+      const headsUp = within(rem).getByRole('checkbox', { name: 'Notify before block start and end' });
+      expect(within(rem).getAllByRole('checkbox')[0]).toBe(headsUp);
+      expect(headsUp).not.toBeChecked();
+      expect(within(rem).getByText('For this device only.')).toBeVisible();
+      expect(within(rem).queryByRole('slider', { name: 'Before block start and end' })).toBeNull();
+
+      await userEvent.click(headsUp);
+      const before = within(rem).getByRole('slider', { name: 'Before block start and end' });
+      expect(before).toHaveAttribute('aria-valuetext', '5 minutes');
+      expect(before).toHaveAttribute('min', '5');
+      expect(before).toHaveAttribute('max', '15');
+      expect(before).toHaveAttribute('step', '5');
+      fireEvent.change(before, { target: { value: '15' } });
+      expect(within(rem).getByRole('slider', { name: 'Before block start and end' })).toHaveAttribute('aria-valuetext', '15 minutes');
+      expect(localStorage.getItem('multiscale.headsUp')).toBe('true');
+      expect(localStorage.getItem('multiscale.headsUpMin')).toBe('15');
+      // Nothing synced: the account's reminder settings are as they were.
+      expect((await stored(t)).reminders).toEqual({ block_start: true, check_in: true, check_in_delay_min: 5, block_end: true });
+    });
+
+    describe('in a browser that can show notifications', () => {
+      const browser = (initial: NotificationPermission) => {
+        let state = initial;
+        const listeners = new Set<() => void>();
+        return {
+          state: () => state,
+          ask: vi.fn(async () => {
+            state = 'granted';
+            listeners.forEach((l) => l());
+          }),
+          onChange: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)),
+          /** As when it's changed in the browser's own site settings. */
+          set(next: NotificationPermission) {
+            state = next;
+            listeners.forEach((l) => l());
+          },
+        };
+      };
+
+      it('offers Turn on first, which asks the browser, then goes, with focus on the heads-up switch', async () => {
+        const permission = browser('default');
+        await renderScreen('settings', { kind: 'web', notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText('Notifications are off in this browser')).toBeVisible();
+        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toBeVisible();
+        expect(permission.ask).not.toHaveBeenCalled();
+        await userEvent.click(within(rem).getByRole('button', { name: 'Turn on notifications' }));
+        expect(permission.ask).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(within(rem).queryByText('Notifications are off in this browser')).toBeNull());
+        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toHaveFocus();
+      });
+
+      it("says when they're blocked, with no button, and follows the browser's own settings", async () => {
+        const permission = browser('denied');
+        await renderScreen('settings', { kind: 'web', notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText("Notifications are blocked in this browser's settings")).toBeVisible();
+        expect(within(rem).queryByRole('button', { name: 'Turn on notifications' })).toBeNull();
+        act(() => permission.set('granted'));
+        await waitFor(() => expect(within(rem).queryByText("Notifications are blocked in this browser's settings")).toBeNull());
+        act(() => permission.set('default'));
+        expect(await within(rem).findByRole('button', { name: 'Turn on notifications' })).toBeVisible();
+      });
+
+      it('shows no row once allowed', async () => {
+        await renderScreen('settings', { kind: 'web', notificationPermission: browser('granted') });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getAllByRole('checkbox')[0]).toHaveAccessibleName('Notify before block start and end');
+        expect(within(rem).queryByText(/Notifications are/)).toBeNull();
+      });
+    });
+
+    it("has no heads-up switch in a browser that can't show notifications", async () => {
+      await renderScreen('settings', { kind: 'web' });
+      const rem = await screen.findByRole('region', { name: 'Reminders' });
+      expect(within(rem).queryByRole('checkbox', { name: 'Notify before block start and end' })).toBeNull();
+      expect(within(rem).getByRole('checkbox', { name: 'Notify at block start' })).toBeVisible();
     });
 
     it("has a switch for the weekly reminder about next week's planning, on until switched off, kept when another changes", async () => {
@@ -725,6 +831,7 @@ describe('Settings updates', () => {
     const updates = fakeUpdater({ state: 'idle' });
     await renderScreen('settings', { updates });
     expect(await within(section('Updates')).findByText('Version 0.1.0-aaaaaaa')).toBeVisible();
+    expect(within(section('Updates')).getByText('Version 0.1.0-aaaaaaa').childNodes).toHaveLength(1);
     await userEvent.click(within(section('Updates')).getByRole('button', { name: 'Check for updates' }));
     expect(updates.check).toHaveBeenCalled();
     expect(await within(section('Updates')).findByText('Up to date.')).toBeVisible();
@@ -928,6 +1035,9 @@ describe('Data retention', () => {
     expect(page.getByRole('heading', { level: 2, name: 'Kept until you delete it' })).toBeVisible();
     expect(page.getByText('Notes: kept until you delete them, even once what they belong to is done or gone.')).toBeVisible();
     expect(page.getByText('Photos and files on notes: kept with the note, and counted in your storage while kept.')).toBeVisible();
+    // What's copied from Google goes with the connection, not when they delete it (docs/retention.md).
+    expect(page.queryByText(/and your calendars\./)).toBeNull();
+    expect(page.getByText('Google Calendar: the calendars and events copied from it, until you disconnect or remove access in Google.')).toBeVisible();
     expect(page.queryAllByRole('button').filter((b) => !/^Back/.test(b.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(page.queryAllByRole('textbox')).toEqual([]);
     expect(screen.getByRole('button', { name: 'Back to Settings' })).toBeVisible();
@@ -946,5 +1056,61 @@ describe('Data retention', () => {
     expect(describePeriod(parsePeriod('P1W'))).toBe('7 days');
     expect(describePeriod(parsePeriod('PT1H30M'))).toBe('1 hour and 30 minutes');
     expect(describePeriod(parsePeriod('P1Y2M3DT4H'))).toBe('1 year, 2 months, 3 days and 4 hours');
+  });
+});
+
+describe('Diagnostics', () => {
+  it.each(['desktop', 'phone'] as const)('exports the diagnostic log on %s as a file named for today, holding what the log kept and nothing anyone wrote', async (layout) => {
+    const t = await renderScreen('settings', {
+      layout,
+      seed: async (w) => {
+        await w.create('task', { kind: 'inbox', title: 'Buy milk' });
+      },
+    });
+    diagnosticLog.add('warn', 'sync', 'Sync failed: offline');
+    const row = within(await screen.findByRole('region', { name: 'Diagnostics' }));
+    expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
+    expect(row.getByText("This device's errors and syncs from the last 7 days.").childNodes).toHaveLength(1);
+    // One line and the button: nothing that explains or reassures (docs/design.md, Words).
+    expect(row.queryByText(/leaves out|looking into/)).toBeNull();
+    await userEvent.click(row.getByRole('button', { name: 'Export diagnostic log' }));
+
+    await waitFor(() => expect(t.platform.saved).toHaveLength(1));
+    const [{ name, text }] = t.platform.saved as [{ name: string; text: string }];
+    expect(name).toBe('multiscale-diagnostics-2026-11-02.json');
+    const file = JSON.parse(text);
+    expect(file).toMatchObject({ file: 'multiscale-diagnostic-log', records: { task: 1 }, sync: { outbox: { byType: { task: 1 } } } });
+    expect(file.entries.at(-1)).toMatchObject({ level: 'warn', source: 'sync', message: 'Sync failed: offline' });
+    expect(text).not.toContain('milk');
+  });
+
+  it('downloads the file where the platform has no other way to save it, as in a browser or the Mac app', async () => {
+    const t = await renderScreen('settings');
+    delete (t.platform as { saveFile?: unknown }).saveFile;
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => (blobs.push(blob), 'blob:diagnostics'));
+    URL.revokeObjectURL = vi.fn();
+    const clicked: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    click.mockRestore();
+    expect(clicked[0]).toMatchObject({ href: 'blob:diagnostics', download: 'multiscale-diagnostics-2026-11-02.json' });
+    expect(JSON.parse(await blobs[0]!.text())).toMatchObject({ file: 'multiscale-diagnostic-log' });
+  });
+
+  it("says when the file couldn't be saved", async () => {
+    const t = await renderScreen('settings');
+    Object.assign(t.platform, {
+      saveFile: async () => {
+        throw new Error('the share sheet is not there');
+      },
+    });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
+    expect(await screen.findByText("Couldn't export the diagnostic log. Try again.")).toBeVisible();
+    quiet.mockRestore();
   });
 });

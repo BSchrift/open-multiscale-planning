@@ -31,9 +31,9 @@ async function backlogs(w: Writer) {
   await w.create('objective', { title: 'Grow vegetables', state: 'active', order: 3 }, 'g3');
   // Its placeholder end falls this week, which must never make a backlog task due.
   const backlog = { state: 'active' as const, start: '2026-10-01', end: '2026-11-06', weekly_aim: 300 };
-  await w.create('project', { objective_id: 'g1', title: 'Learn to bake bread, Backlog', ...backlog }, 'backlog:g1');
-  await w.create('project', { objective_id: 'g2', title: 'Stay fit, Backlog', ...backlog }, 'backlog:g2');
-  await w.create('project', { objective_id: 'g3', title: 'Grow vegetables, Backlog', ...backlog }, 'backlog:g3');
+  await w.create('project', { objective_id: 'g1', title: 'Learn to bake bread, No project', ...backlog }, 'backlog:g1');
+  await w.create('project', { objective_id: 'g2', title: 'Stay fit, No project', ...backlog }, 'backlog:g2');
+  await w.create('project', { objective_id: 'g3', title: 'Grow vegetables, No project', ...backlog }, 'backlog:g3');
   const task = (id: string, project: string, title: string, order: number, extra = {}) =>
     w.create('task', { kind: 'project', project_id: project, title, estimate_min: 60, order, ...extra }, id);
   await task('k2', 'backlog:g1', 'Read the book', 2);
@@ -64,18 +64,18 @@ describe('Pick tasks with goal backlogs', () => {
     expect(view.backlogs).toEqual([]);
   });
 
-  it('puts a picked backlog task in Schedule, read as its goal and Backlog', async () => {
+  it('puts a picked backlog task in Schedule, read as its goal and No project', async () => {
     const { data, m, clock } = await load(async (w) => {
       await backlogs(w);
       await w.create('week_pick', { week_start: WEEK, task_id: 'k1', minutes: 60 }, weekPickId(WEEK, 'k1'));
     });
     const row = scheduleModel(data, m, [], clock).rows.find((t) => t.id === 'k1');
-    expect(row?.context).toBe('Learn to bake bread, Backlog');
+    expect(row?.context).toBe('Learn to bake bread, No project');
   });
 });
 
 describe('Week with a picked backlog task', () => {
-  it('waits in To schedule, and Edit this week lists the backlog after the projects', async () => {
+  it('waits in Unscheduled, and Edit this week lists the backlog after the projects', async () => {
     const clock = fixedClock(NOW, 'America/Chicago');
     const db = await openTestDb();
     await transact(db, clock, async (w) => {
@@ -85,6 +85,6 @@ describe('Week with a picked backlog task', () => {
     const view = weekView(await loadWeek(db, clock, WEEK), clock);
     expect(view.unscheduled.map((i) => i.id)).toContain('k1');
     const names = view.addGroups.map((g) => g.name);
-    expect(names.indexOf('Learn to bake bread, Backlog')).toBeGreaterThan(names.indexOf('Write the report'));
+    expect(names.indexOf('Learn to bake bread, No project')).toBeGreaterThan(names.indexOf('Write the report'));
   });
 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, readRecord, saved, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
@@ -79,15 +79,15 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await (await openStrip(page)).getByRole('button', { name: /^Thu/ }).tap();
-    await page.getByRole('button', { name: /^\d+ to schedule/ }).tap();
-    const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Practice, 30 minutes on Thursday, 7 AM is taken, to schedule' });
-    await expect(card).toBeVisible();
-    await expect(card.getByText('Thu · 7am is taken')).toBeVisible();
+    await page.getByRole('button', { name: /^Next week: \d+ unscheduled/ }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
+    await expect(sheet.getByRole('button', { name: 'Morning run, Practice, 30 minutes, Thu, 7am is taken' })).toBeVisible();
+    await expect(sheet.getByText('Thu, 7am is taken')).toBeVisible();
   } else {
     await expect(week.getByRole('button', { name: /^Morning run, Mon Nov 30, 7am to 7:30am/ })).toBeVisible();
     await expect(week.getByRole('button', { name: /^Piano practice, Fri Dec 4, 6pm to 6:45pm/ })).toBeVisible();
     await expect(week.getByRole('button', { name: /^Morning run, \w{3} \w{3} \d+, 7am/ })).toHaveCount(4);
-    const chip = week.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Thursday, 7 AM is taken, to schedule' });
+    const chip = week.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Thursday, 7 AM is taken, unscheduled' });
     await expect(chip.locator('[data-icon="warning"]')).toBeVisible();
   }
   await shoot(page, info, 'week');
@@ -122,7 +122,7 @@ test("planning's Schedule step ticks the sessions at their set times, and asks f
   }
 });
 
-test('Today shows the session at its set time, and Remove from calendar puts it in To schedule with its time first', async ({ page }, info) => {
+test('Today shows the session at its set time, and Remove from calendar puts it in Unscheduled with its time first', async ({ page }, info) => {
   // Tuesday Dec 1, 6:40am, with the week planned.
   await page.clock.install({ time: new Date('2026-12-01T12:40:00Z') });
   await openSeeded(page, [...records, { type: 'week_plan', id: 'week:2026-11-30', fields: { week_start: NEXT, finished_at: '2026-11-30T14:00:00Z' } }]);
@@ -138,18 +138,18 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   // first tap selects the block and a second opens it.
   await openBlock(page, block, info.project.name === 'phone');
   const popup = page.getByRole('dialog', { name: 'Morning run' });
-  await expect(popup.getByText("Taken off, it waits in To schedule for another time today. Next Tuesday it's back at 7am.")).toBeVisible();
+  await expect(popup.getByText("Taken off, it waits in Unscheduled for another time today. Next Tuesday it's back at 7am.")).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Change its set times' })).toBeVisible();
   await shoot(page, info, 'remove');
   await popup.getByRole('button', { name: 'Remove from calendar' }).click();
-  await expect(page.getByText("Removed Morning run from Tue 7am. It's in To schedule.")).toBeVisible();
+  await expect(page.getByText("Removed Morning run from Tue 7am. It's in Unscheduled.")).toBeVisible();
   // The popup stays, with the practice's fields; Cancel puts it away.
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
-  // On phone, To schedule is in the sheet behind the count in Today's strip footer.
-  const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Morning run, Practice, 30 minutes on Tuesday around 7 AM/ });
-  await expect(card.getByText('30m · usually 7am')).toBeVisible();
+  // On phone, it's in the sheet behind the count in Today's strip footer.
+  const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'Unscheduled' });
+  const card = lane.getByRole('button', { name: 'Morning run, Practice, 30 minutes, usually 7am' });
+  await expect(lane.getByText('usually 7am')).toBeVisible();
   await card.click();
   // Its set time first: in the card on desktop, in a sheet on phone.
   await expect(page.getByRole('button', { name: /^Tue 7am to 7:30am$/ })).toBeVisible();
@@ -169,8 +169,14 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
     form = page.getByRole('dialog', { name: 'Add a one off' });
   }
   await form.getByLabel('Title').fill('Renew passport');
-  await form.getByLabel('Date (optional)').fill('2026-12-02');
-  await form.getByLabel('At a time of day (optional)').fill('09:00');
+  await form.getByRole('button', { name: 'Add day' }).click();
+  await form.getByLabel('Day', { exact: true }).fill('2026-12-02');
+  await form.getByRole('button', { name: 'Add time' }).click();
+  await form.getByRole('button', { name: 'Set time' }).click();
+  await form.getByLabel('Starts at', { exact: true }).fill('09:00');
+  // Add end time shows where it ends: where its estimate does, 30m on.
+  await form.getByRole('button', { name: 'Add end time' }).click();
+  await expect(form.getByLabel('Ends at', { exact: true })).toHaveValue('09:30');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();

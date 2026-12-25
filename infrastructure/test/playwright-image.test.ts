@@ -101,14 +101,15 @@ describe("CI's browser jobs", () => {
 
   it("run in Playwright's image, or drive its browsers from beside Docker", () => {
     const ci = parse(read('ci.yml'));
-    assert.deepEqual(ci.jobs['e2e-browser'].container, { image, options: '--ipc=host --privileged' });
+    assert.deepEqual(ci.jobs['e2e-browser-shard'].container, { image, options: '--ipc=host --privileged' });
     for (const job of ['e2e-stack', 'e2e-compat', 'e2e-staging-retention']) {
       assert.ok(ci.jobs[job].steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')), job);
     }
     assert.deepEqual(parse(read('perf.yml')).jobs.time.container, { image, options: '--ipc=host' });
-    for (const name of ['perf-main.yml', 'perf-nightly.yml']) {
+    // The nightly empties the file cache before a cold start, which only a privileged container may do.
+    for (const [name, options] of [['perf-main.yml', '--ipc=host'], ['perf-nightly.yml', '--ipc=host --privileged']]) {
       // The Mac app's rows drive Electron, which brings its own Chromium, on the runner.
-      assert.deepEqual(parse(read(name)).jobs.time.container, { image: `\${{ matrix.platform != 'mac' && '${image}' || '' }}`, options: '--ipc=host' }, name);
+      assert.deepEqual(parse(read(name!)).jobs.time.container, { image: `\${{ matrix.platform != 'mac' && '${image}' || '' }}`, options }, name);
     }
     for (const job of ['sync', 'battery']) {
       assert.ok(parse(read('perf-nightly.yml')).jobs[job].steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')), job);

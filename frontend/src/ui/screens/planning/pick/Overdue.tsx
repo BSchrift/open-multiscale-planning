@@ -1,9 +1,9 @@
-// Overdue work, asked about where it is, as the stretch flow's Overdue rows ask: Mark done, Update date, or Drop on
-// an overdue milestone, and Mark done, Add to this week, or Drop on a task that needs a new time. Each asks on its own
-// line; on phone each is one line with Answer, which opens the three in place. Update date opens the milestone's date
-// editor, the one stretch planning uses, for any day from today; a new date keeps it in the plan, and adding its open
-// tasks to this week is a separate tick, on to start with, since choosing the week's work is this step's job. On a task
-// that needs a new time, Add to this week adds it at its estimate. Each answer is one change with a toast and Undo.
+// An overdue milestone, asked about where it is, as the stretch flow's Overdue rows ask: Mark done, Update date, or
+// Drop. It asks on its own line; on phone it's one line with Answer, which opens the three in place. Update date opens
+// the milestone's date editor, the one stretch planning uses, under it or on phone in a sheet, for any day from today;
+// a new date keeps it in the plan, and adding its open tasks to this week is a separate tick, on to start with, since
+// choosing the week's work is this step's job. Each answer is one change with a toast and Undo. With two or more
+// overdue, the line over the list asks about them all (OverdueDates.tsx), and each stays on its line here as red text.
 
 import { useId, useRef, useState } from 'react';
 import { addDays, formatDate, formatMinutes, isDay, today } from '../../../../core/dates';
@@ -13,11 +13,12 @@ import { fixSummary } from '../../../../core/status';
 import type { Milestone } from '../../../../core/types';
 import { DateForm } from '../../../components/editors';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
-import { useOpenTask } from '../../../components/task/TaskName';
 import { useFit } from '../WeekFit';
 import type { ListProps } from './Cards';
 import type { PickGroup, PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { Checkbox } from '../../../components/ds/Checkbox';
+import { Fold } from '../../../components/ds/Fold';
 
 /** 'A (2h)', 'A (2h) and B (1h)', 'A (2h), B (1h) and C (30m)'. */
 const listed = (rows: readonly PickTask[]) => {
@@ -25,8 +26,26 @@ const listed = (rows: readonly PickTask[]) => {
   return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 };
 
-/** Update date: the milestone's date editor, as in stretch planning, with a tick to add its open tasks to this week. */
-function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Milestone; adding: PickTask[]; outside: boolean; onClose(): void }) {
+interface UpdateDateProps extends ListProps {
+  plan: ProjectPlan;
+  milestone: Milestone;
+  adding: PickTask[];
+  outside: boolean;
+  onClose(): void;
+}
+
+/** Update date's editor while it's open: in place on desktop, easing open and shut, and in its own sheet on phone. */
+export function UpdateDate(props: UpdateDateProps & { open: boolean }) {
+  if (props.phone) return props.open && <DateEditor {...props} />;
+  return (
+    <Fold open={props.open}>
+      <DateEditor {...props} />
+    </Fold>
+  );
+}
+
+/** The milestone's date editor, as in stretch planning, with a tick to add its open tasks to this week. */
+function DateEditor(props: UpdateDateProps) {
   const { milestone: m, adding: add } = props;
   const on = today(props.model.ctx.clock);
   // The end of the week being planned, or today for a week already gone; any later day will do.
@@ -46,11 +65,11 @@ function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Milestone
         <>
           {add.length > 0 && (
             <label className="keeptick">
-              <input type="checkbox" checked={tick} onChange={(event) => setTick(event.target.checked)} />
-              Add its open {add.length === 1 ? 'task' : 'tasks'}, {listed(add)}, to this week
+              <Checkbox checked={tick} onChange={(event) => setTick(event.target.checked)} />
+              {`Add its open ${add.length === 1 ? 'task' : 'tasks'}, ${listed(add)}, to this week`}
             </label>
           )}
-          {joins(date) && <p className="small keepnote">{formatDate(date)} is inside this stretch, so the project joins it and its tag goes.</p>}
+          {joins(date) && <p className="small keepnote">{`${formatDate(date)} is inside this stretch, so the project joins it and its tag goes.`}</p>}
         </>
       )}
       onSet={(date) => {
@@ -65,7 +84,7 @@ function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Milestone
 }
 
 /** Answer, on phone: one line until it's opened, then the three choices in place. */
-function Answer(props: { name: string; open: boolean; onToggle(): void }) {
+export function Answer(props: { name: string; open: boolean; onToggle(): void }) {
   return (
     <button className="link answer" type="button" aria-expanded={props.open} aria-label={`Answer: ${props.name}`} onClick={props.onToggle}>
       Answer
@@ -112,60 +131,22 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
         {!phone && <span className="small msub">{sub}</span>}
       </div>
       {phone ? <Answer name={`${m.title}, overdue since ${due}`} open={open} onToggle={() => setOpen(!open)} /> : choices}
-      {phone && open && (
-        <>
+      {phone && (
+        <Fold open={open}>
           <span className="small msub">{sub}</span>
           {choices}
-        </>
+        </Fold>
       )}
-      {keeping && (!phone || open) && (
-        <UpdateDate
-          {...props}
-          adding={allIn ? [] : add}
-          onClose={() => {
-            setKeeping(false);
-            // The sheet gives focus back itself on phone.
-            if (!phone) keepRef.current?.focus();
-          }}
-        />
-      )}
+      <UpdateDate
+        {...props}
+        open={keeping && (!phone || open)}
+        adding={allIn ? [] : add}
+        onClose={() => {
+          setKeeping(false);
+          // The sheet gives focus back itself on phone.
+          if (!phone) keepRef.current?.focus();
+        }}
+      />
     </div>
-  );
-}
-
-/** A task that needs a new time and isn't in the week yet: its row asks, in place of its time. */
-export function AskRow(props: ListProps & { row: PickTask }) {
-  const { row: r, phone } = props;
-  const openTask = useOpenTask();
-  const [open, setOpen] = useState(false);
-  const btn = { size: 'compact' as const, className: phone ? 'grow' : undefined };
-  const choices = (
-    <span className={phone ? 'acts' : 'row ovacts'}>
-      <Button {...btn} type="button" aria-label={`Mark done: ${r.title}`} onClick={() => props.markDone(r, true)}>
-        Mark done
-      </Button>
-      <Button {...btn} type="button" aria-label={`Add to this week: ${r.title}`} onClick={() => props.keepCarried(r)}>
-        Add to this week
-      </Button>
-      <Button {...btn} type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
-        Drop
-      </Button>
-    </span>
-  );
-  return (
-    <li className="tk ask" data-ask={r.c.task.id} data-task={r.c.task.id} tabIndex={-1}>
-      <span className="ckt" />
-      <span className="tkw">
-        <button className="tt" type="button" aria-haspopup="dialog" aria-label={`Edit task ${r.title}`} onClick={() => openTask(r.c.task.id, r.note)}>
-          {r.title}
-        </button>
-        <span className="tm late">
-          Needs a new time: {r.reason ? `${r.reason.charAt(0).toLowerCase()}${r.reason.slice(1)}, ` : ''}
-          {formatMinutes(r.c.left)}
-        </span>
-      </span>
-      {phone ? <Answer name={`${r.title}, needs a new time`} open={open} onToggle={() => setOpen(!open)} /> : choices}
-      {phone && open && choices}
-    </li>
   );
 }

@@ -27,6 +27,18 @@ describe('the stylesheet rules', () => {
     expect(rules(cssViolations('a.css', css))).toEqual([]);
   });
 
+  // design.md: one curve. A keyword or a curve of its own moves differently from everything else.
+  it('report a timing function other than the curve token, and pass linear and the token', () => {
+    const css = `.a { animation: pop var(--dur-medium) ease-out; } .b { transition: opacity var(--dur-fast) ease; }
+      .c { animation-timing-function: cubic-bezier(0.4, 0, 1, 1); } .d { transition: opacity var(--dur-fast) var(--ease); }
+      .e { animation: spin .8s linear infinite; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual([
+      'motion: animation: pop var(--dur-medium) ease-out',
+      'motion: transition: opacity var(--dur-fast) ease',
+      'motion: animation-timing-function: cubic-bezier(0.4, 0, 1, 1)',
+    ]);
+  });
+
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;
@@ -65,6 +77,36 @@ describe('the stylesheet rules', () => {
     expect(cssViolations('components/ds/tags.css', '.tag-red { --pill-ink: var(--tag-red); --pill-fill: var(--tag-red-fill); }')).toEqual([]);
   });
 
+  // design.md: a fold and a screen change move one way everywhere, so their motion lives in styles/motion.css alone.
+  it("report a fold's or a screen's motion outside the shared motion stylesheet", () => {
+    const css = `.a { transition: grid-template-rows var(--dur-medium) var(--ease); }
+      .pane[data-enter] { animation: fade var(--dur-medium) var(--ease) both; }
+      .row[data-arrive] { animation: fade var(--dur-medium) var(--ease) both; }
+      .b { transition: opacity var(--dur-fast) var(--ease); }`;
+    expect(rules(cssViolations('screens/a.css', css))).toEqual([
+      'shared: transition: grid-template-rows var(--dur-medium) var(--ease)',
+      'shared: animation: fade var(--dur-medium) var(--ease) both',
+      'shared: animation: fade var(--dur-medium) var(--ease) both',
+    ]);
+  });
+
+  // With reduced motion a fold opens and a screen changes at once, so each motion there says how it goes with reduced
+  // motion, rather than leaning on shell.css's reset, which shortens transitions rather than taking them away.
+  it('report a shared motion with no reduced-motion form', () => {
+    const css = `.foldbox { transition: grid-template-rows var(--dur-medium) var(--ease); }
+      .pane[data-enter] { animation: screen-in var(--dur-medium) var(--ease) both; }
+      .pane[data-enter='back'] { animation-name: screen-back; }
+      @media (prefers-reduced-motion: reduce) { .foldbox, .pane[data-enter] { transition: none; animation: none; } }`;
+    expect(rules(cssViolations('styles/motion.css', css))).toEqual(["reduced: .pane[data-enter='back']"]);
+  });
+
+  // A slide is multiplied by --motion-distance, which reduced motion sets to 0, as every layer's is.
+  it('report a shared slide not multiplied by --motion-distance', () => {
+    const css = `@keyframes screen-in { from { opacity: 0; transform: translateX(var(--space-6)); } }
+      @keyframes screen-back { from { transform: translateX(calc(-1 * var(--space-6) * var(--motion-distance))); } }`;
+    expect(rules(cssViolations('styles/motion.css', css))).toEqual(['distance: transform: translateX(var(--space-6))']);
+  });
+
   it('leave the tokens file and comments alone', () => {
     expect(cssViolations('styles/tokens.css', ':root { --ink: #1e2126; }')).toEqual([]);
     expect(cssViolations('a.css', '/* gap: 6px; color: #fff */ .a { color: var(--ink); }')).toEqual([]);
@@ -77,15 +119,38 @@ describe('the component rules', () => {
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['glyph: ›', 'glyph: ▾', 'glyph: ▸']);
   });
 
+  it('report a bullet, a star or a leading + drawn as text, but not a sign on a number', () => {
+    const tsx = `export const A = () => <div><b>•</b><span>★ Suggested</span><Button>+ Task</Button>{phone ? '+ Project' : 'Add project'}<i>+{more}</i><i>+ {minutes}</i><i>+3 more</i></div>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['glyph: •', 'glyph: ★', 'glyph: +', 'glyph: +']);
+  });
+
   it('report a button hand-built with the btn class, outside the design-system components', () => {
     const tsx = `export const A = () => <><button className="btn pri" type="button">Save</button><button className={\`btn \${x}\`}>B</button><button className="icbtn">C</button></>;`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['button: <button className="btn pri"', 'button: <button className={`btn ${x}`}']);
     expect(tsxViolations('components/ds/Button.tsx', tsx)).toEqual([]);
   });
 
+  // design.md: done is the check circle, a choice the shared Checkbox. The system's own square is neither.
+  it("report a checkbox the system draws, outside the parts that draw the app's, and pass a switch", () => {
+    const tsx = `export const A = () => <><input type="checkbox" checked={on} /><input className="x" type={'checkbox'} /><Checkbox checked={on} /><input type="checkbox" role="switch" /><input type="text" /></>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['checkbox: <input type="checkbox">', 'checkbox: <input type="checkbox">']);
+    for (const part of ['components/TaskRow.tsx', 'components/DayChips.tsx', 'components/ds/Checkbox.tsx']) expect(tsxViolations(part, tsx)).toEqual([]);
+  });
+
   it("report a field's error with no id for its field to name", () => {
     const tsx = `export const A = () => <><div className="fielderr" role="alert">No</div><p className="fielderr" id={id}>Ok</p><p className="fielderr" {...err.message}>Ok</p></>;`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['fielderr: className="fielderr"']);
+  });
+
+  // A build writes 200ms as .2s, so only app/motion.ts, whose ms() reads the unit too, takes a duration from the styles.
+  it('report a duration token read by hand, by name or through a helper, and pass a length and the shared reader', () => {
+    const ts = `const a = parseFloat(getComputedStyle(root).getPropertyValue('--dur-medium')) || 200;
+      const ms = (el: HTMLElement, token: string) => parseFloat(getComputedStyle(el).getPropertyValue(token));
+      const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
+      const ease = css.getPropertyValue('--ease').trim();
+      const b = ms('--dur-medium');`;
+    expect(rules(tsxViolations('screens/a.ts', ts))).toEqual(["duration: getPropertyValue('--dur-medium')", 'duration: getPropertyValue(token)']);
+    expect(tsxViolations('app/motion.ts', ts)).toEqual([]);
   });
 
   it('pass text and buttons that use the shared components', () => {
@@ -94,8 +159,8 @@ describe('the component rules', () => {
   });
 });
 
-// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
-// saying where it is.
+// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button, a system checkbox, an untied field error or a duration read
+// by hand fails here, saying where it is.
 describe('the app', () => {
   const ui = join(import.meta.dirname, '..');
   const files = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => !/\.test\.tsx?$/.test(file));
@@ -103,7 +168,7 @@ describe('the app', () => {
   it('breaks none of the design rules', () => {
     const found = files.flatMap((file) => {
       if (file.endsWith('.css')) return cssViolations(file, readFileSync(join(ui, file), 'utf8'));
-      if (file.endsWith('.tsx')) return tsxViolations(file, readFileSync(join(ui, file), 'utf8'));
+      if (/\.tsx?$/.test(file)) return tsxViolations(file, readFileSync(join(ui, file), 'utf8'));
       return [];
     });
     expect(found.map((v) => `${v.file}:${v.line} ${v.rule}: ${v.text}`)).toEqual([]);

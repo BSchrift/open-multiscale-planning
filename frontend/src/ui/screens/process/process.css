@@ -286,11 +286,6 @@
   color: var(--accent-text);
 }
 
-/* Its words in line with the text above: a compact button's padding on desktop; a quiet one has none on its left on phone. */
-[data-layout='desktop'] .pxshowall {
-  margin-left: calc(-1 * var(--space-3));
-}
-
 [data-layout] .pxdesc > .btn {
   flex: none;
   margin-top: calc(-1 * var(--space-2));
@@ -299,6 +294,11 @@
 
 [data-layout='phone'] .pxdesc > .btn {
   min-width: var(--tap);
+}
+
+/* Only a pencil, so nothing to line up with the text above: in the middle of its button. */
+[data-layout='desktop'] .pxdesc > .btn.plain {
+  padding-inline: var(--space-3);
 }
 
 /* Time's slider keeps its own height in the card's column. */
@@ -328,7 +328,6 @@
 }
 
 [data-layout='desktop']:has(.pxwrap) .toast {
-  z-index: calc(var(--z-dialog) + 1);
   box-shadow: var(--shadow-2);
 }
 
@@ -337,6 +336,13 @@
 [data-layout='phone']:has(.pxflow):not(:has(.sheet)) .toast {
   min-height: 56px;
   box-shadow: var(--shadow-2);
+}
+
+/* At the accessibility text sizes each card opens at its top, its buttons out of sight below, so the toast sits at the
+   foot of the screen, clear of the title, until they scroll into view. */
+[data-layout='phone']:has(.pxflow.big):not(:has(.sheet)) .toast:not([data-docked]) {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + var(--space-2));
 }
 
 /* Where it goes: one searchable field. Its list opens under it on desktop, and in a sheet on phone. */
@@ -706,6 +712,42 @@
   white-space: nowrap;
 }
 
+/* Later: Until a date's day under the choices, and on phone the sheet's rows, each a whole row to tap. */
+[data-layout] .pxlaterdate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .pxlaterrows {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-2);
+}
+
+[data-layout] .pxlaterrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+}
+
+[data-layout] .pxlaterrow .quiet {
+  flex: none;
+  color: var(--ink-3);
+}
+
 /* The card's slots, top to bottom: the question, the place field, the place line with the week at its end, the one filled
    button, then Skip, Mark done and More over the line of keys. */
 [data-layout] .pxask {
@@ -901,120 +943,81 @@
   white-space: nowrap;
 }
 
+/* With Later there are four choices, two by two beside Undo's icon, so none drops to a row of its own in the pinned
+   bar. At the accessibility text sizes the bar follows the card, and the row wraps as it does without Later. */
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+}
+
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn-icon {
+  grid-row: span 2;
+  align-self: stretch;
+  height: auto;
+}
+
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn:not(.btn-icon) {
+  white-space: normal;
+}
+
 /* While a field on the card has the keyboard up, the bar steps out of the way. */
 [data-layout='phone'] .pxflow:has(.pxscroll :is(input:not([type]), input[type='text'], input[type='url'], textarea):focus) .pxthumb {
   display: none;
 }
 
-/* How a choice leaves the card (Leave.tsx). A copy of the item shrinks in place toward its top left. */
-[data-layout] .pxghost {
-  transform-origin: left top;
-  border-radius: var(--radius-card);
-  background: var(--card);
+/* Where the item went (Went.tsx), on its card as that swipes off: under the title, on Time's row, so nothing on the card
+   shifts, and at its left, the last of it to go out of sight. A kind's edge and tint, as its blocks have, or else an
+   icon. What would change the item goes, as it's handled. */
+[data-layout] .pxhead {
+  position: relative;
 }
 
-/* Made into a home: the new kind's edge and tint, before it shrinks. */
-[data-layout] .pxghost-home {
-  border-left: 3px solid var(--project);
-  background: var(--project-tint);
-}
-
-[data-layout] .pxghost-home.pxghost-practice {
-  border-left-color: var(--practice);
-  background: var(--practice-tint);
-}
-
-[data-layout] .pxghost-home.pxghost-goal {
-  border-left-color: var(--ink-2);
-  background: var(--wash);
-}
-
-/* Skipped: in the dialog's own layer, under the next item (Leave.tsx). */
-[data-layout] .pxghost-skip {
-  z-index: 0;
-}
-
-/* The chip that says where it went, in its kind's look: it grows in with the item's change, holds, then fades. */
-[data-layout] .pxleave {
-  position: fixed;
-  z-index: calc(var(--z-toast) + 1);
+[data-layout] .pxwent {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--wash);
   color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
   font-weight: var(--fw-strong);
-  white-space: nowrap;
-  pointer-events: none;
-  transform-origin: left center;
-  animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
 }
 
-[data-layout] .pxleave-project {
-  border-left-color: var(--project);
+[data-layout] .pxitem:has(.pxwent) :is(.estslider, .pen, .pxdesc > .btn) {
+  visibility: hidden;
+}
+
+[data-layout] :is(.pxwent-project, .pxwent-one_off, .pxwent-practice, .pxwent-skip) {
+  border-left: var(--edge) solid var(--project);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+[data-layout] .pxwent-project {
   background: var(--project-tint);
   color: var(--project-ink);
 }
 
-[data-layout] .pxleave-one_off {
-  border-left: 3px dotted var(--oneoff);
+[data-layout] .pxwent-one_off {
+  border-left: var(--edge) dotted var(--oneoff);
   background: var(--oneoff-tint);
   color: var(--oneoff-ink);
 }
 
-[data-layout] .pxleave-practice {
-  border-left-color: var(--practice);
+[data-layout] .pxwent-practice {
+  border-left: var(--edge) double var(--practice);
   background: var(--practice-tint);
+  color: var(--practice-ink);
 }
 
-[data-layout] .pxleave-goal {
-  border-left-color: var(--ink-2);
-}
-
-[data-layout] .pxleave-done {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-@keyframes pxleave {
-  0% {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  45% {
-    opacity: 1;
-    transform: none;
-  }
-  73% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes pxleavefade {
-  0% {
-    opacity: 0;
-  }
-  45%,
-  73% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* Less motion: fades only. */
-@media (prefers-reduced-motion: reduce) {
-  [data-layout] .pxleave {
-    animation-name: pxleavefade;
-  }
+/* Still in the Inbox, in the Inbox's look. */
+[data-layout] .pxwent-skip {
+  border-left: var(--edge) dashed var(--ink-3);
 }
 
 /* The tag filter's slot in the top bar, where the count is: at rest only its quiet Tags button. It takes the room its

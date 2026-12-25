@@ -1,0 +1,1 @@
+Add a task while planning and the week's ring grows for a moment to show how much it added.

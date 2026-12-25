@@ -43,8 +43,20 @@ export interface DayListRow {
   between?: Between;
   /** Ticked on the day, so it folds away under "N done". */
   done: boolean;
+  /** What it says in place of its estimate (NoDayRow). */
+  news?: string;
+  /** Why it's here, on the line under its name, beside what gives it a time: 'Not done Nov 1'. */
+  why?: string;
   /** A repeating one off's finish that day, which unticking it removes. */
   completion?: TaskCompletion;
+}
+
+/** A task with no day, as the end of a day's list shows it under No day yet: `day` is the day shown. */
+export interface NoDayRow extends DayListRow {
+  /** Why it's waiting, where that's news: 'Not done Nov 1', or '1h of 3h left' with the rest on the calendar. */
+  news: string;
+  /** Whether it can be given a day (canHaveDay). */
+  canHaveDay: boolean;
 }
 
 /** When a task is for, as of a day. */
@@ -253,7 +265,7 @@ export function rangesOn(tasks: readonly Task[], day: LocalDate, clock: Clock): 
 
 /**
  * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
- * of whose days is from this week's start on. To schedule and Needs a new time leave such a task to the list. A day
+ * of whose days is from this week's start on. Unscheduled and Needs a new time leave such a task to the list. A day
  * before this week counts as none, so the task waits there for a new time.
  */
 export function onDayList(task: Task, clock: Clock): boolean {
@@ -261,6 +273,14 @@ export function onDayList(task: Task, clock: Clock): boolean {
   const todayDate = today(clock);
   const when = whenOf(task, todayDate, clock.zone());
   return !!when && when.to >= weekStart(todayDate);
+}
+
+/**
+ * Whether giving an open task a day would put it on that day's list: not a repeat, whose days are its schedule's, nor one
+ * with a block that keeps it off (held), as with part of its time on the calendar. Pass the blocks the list is drawn from.
+ */
+export function canHaveDay(task: Task, blocks: readonly DayBlock[]): boolean {
+  return !isRepeating(task) && !blocks.some((b) => b.task_id === task.id && b.result !== 'partly' && b.result !== 'not');
 }
 
 /**
@@ -275,13 +295,13 @@ export function backOnList(task: Task, blockStart: Instant, clock: Clock): boole
 
 /**
  * What is left from before this week, oldest first: the plans, deadlines and ranges whose day went by in an earlier
- * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead.
+ * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead. Planning
+ * passes the week it plans, so planning next week also takes in what this week left.
  */
-export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock[], clock: Clock): DayListRow[] {
+export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock[], clock: Clock, week = weekStart(today(clock))): DayListRow[] {
   const zone = clock.zone();
   const now = clock.now();
   const todayDate = today(clock);
-  const week = weekStart(todayDate);
   const blocksOf = byTask(blocks);
   const rows: DayListRow[] = [];
   for (const task of tasks) {

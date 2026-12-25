@@ -5,9 +5,10 @@
 [data-layout] .missed .misshead { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; }
 [data-layout] .missed .misshead h2 { margin: 0; }
 [data-layout] .missed .misscount { flex: 1; text-align: center; font-weight: var(--fw-strong); }
-[data-layout] .missed .missinfo { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--accent-text); }
 [data-layout] .missed svg .solid { fill: currentColor; stroke: none; }
-[data-layout] .missed .missinfo svg {width: var(--icon-md);height: var(--icon-md)}
+
+/* The key keeps clear of the answers it explains, which start past the names. */
+[data-layout] .missed .misskey { max-width: 10.5em; }
 
 [data-layout] .missed .misslist { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 [data-layout] .missed .missrow { display: flex; align-items: center; gap: var(--space-2); min-height: 56px; padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--hairline); }
@@ -20,13 +21,7 @@
 [data-layout] .missed .missans.pri:hover:not(:disabled) { border-color: var(--accent-hover); background: var(--accent-hover); }
 [data-layout] .missed .missans svg {width: var(--icon-md);height: var(--icon-md)}
 [data-layout] .missed .misstick { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; min-height: 44px; cursor: pointer; }
-[data-layout] .missed .misstick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 [data-layout] .missed .misstick .quiet { flex: none; }
-
-/* The key behind the ⓘ: under the title on desktop, above the sheet on phone, where the rows stay in sight. */
-[data-layout] .missed .misskey { position: absolute; z-index: calc(var(--z-raised) + 1); left: 0; top: calc(100% + 4px); display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1.5px solid var(--accent); border-radius: var(--radius-control); background: var(--card); box-shadow: var(--shadow-2); }
-[data-layout] .missed .misskeyrow { display: flex; align-items: center; gap: var(--space-2); }
-[data-layout] .missed .misskey svg {flex: none;width: var(--icon-sm);height: var(--icon-sm)}
 
 /* The Partly step: a stepper for each row, and for a block's Partly in a task's popup. */
 [data-layout] .missed .missstep { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--hairline); }
@@ -42,26 +37,22 @@
 [data-layout] .missed .missnote { flex: 1 1 100%; margin: 0; }
 
 [data-layout='desktop'] .overlay:has(> .sheet.missed) { align-items: center; padding: var(--space-6); }
-[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) ease-out; }
-/* Its answers' toasts, with Undo, sit over the dimmed page rather than under it. */
-[data-layout='desktop']:has(.sheet.missed) .toast { z-index: calc(var(--z-overlay) + 1); }
+[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) var(--ease); }
 
 /* On phone, as tall as its rows up to about 60% of the screen, above the keyboard; the top strip takes the swipe. */
 [data-layout='phone'] .sheet.missed {
   max-height: min(60vh, var(--sheet-room));
   max-height: min(60dvh, var(--sheet-room));
   padding-top: 0;
-  animation: missed-up var(--dur-slow) ease-out;
+  animation: missed-up var(--dur-slow) var(--ease);
 }
 [data-layout='phone'] .missed .misstop { touch-action: none; }
 [data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }
-[data-layout='phone'] .missed .missans,
-[data-layout='phone'] .missed .missinfo { width: 44px; height: 44px; }
+[data-layout='phone'] .missed .missans { width: 44px; height: 44px; }
 [data-layout='phone'] .missstepper button { height: 44px; }
 /* Three answers with their words across a phone's width, each on one line. */
 [data-layout='phone'] .missed .missbar .btn { flex: 1 1 0; padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; }
 [data-layout='phone'] .missed .missbar .btn.pri { flex-grow: 3; }
-[data-layout='phone'] .missed .misskey { top: auto; bottom: calc(100% + 8px); }
 
 @keyframes missed-up { from { transform: translateY(100%); } }
 @keyframes missed-in { from { opacity: 0; transform: translateY(8px); } }

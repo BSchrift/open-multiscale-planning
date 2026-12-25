@@ -1,14 +1,25 @@
 // Does it fit: the week's time against its open time, pinned under the steps on desktop and in the top bar on phone,
-// on every step. Each change shows beside it for a few seconds, "+1h" or "2h freed", which screen readers skip: the
-// step that made the change says it. A step can preview a change before it's made, such as what a selection would add.
+// on every step: the week-fit ring and the words every screen uses (core/weekNumbers.ts), with Nearly full here only.
+// On phone a tap opens the figures it's worked out from. Each change shows beside it for a few seconds, "+1h" or "2h freed", which screen readers skip: the step that
+// made the change says it. A step can preview a change before it's made, such as what a selection would add.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import type { LocalDate, Minutes } from '../../../core/types';
+import { fitState, numbersWords } from '../../../core/weekNumbers';
+import type { WeekNumbers } from '../../../core/weekNumbers';
+import { still } from '../../app/motion';
 import { useApp, useQuery } from '../../app/store';
 import type { AddItem } from '../../components/AddMenu';
-import { loadFit, weekFit } from './model';
+import { Sheet } from '../../components/Sheet';
+import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { FitPop } from '../../components/week/FitPop';
+import type { FitAdd } from '../../components/week/FitPop';
+import { FitRing } from '../../components/week/FitRing';
+import { onAddedToWeek } from '../../components/week/ownAdd';
+import { WeekBar, weekSegments } from '../../components/week/TimeUse';
+import { loadFit, weekFit } from './model';
 
 const DELTA_MS = 3000;
 
@@ -20,8 +31,6 @@ export interface FitPreview {
 
 interface FitHooks {
   preview(p: FitPreview | null): void;
-  /** What the phone's fit line opens on this step, if anything. */
-  show(open: (() => void) | null): void;
   /** What + Add offers on this step, if anything; without it the phone's + captures to the Inbox. */
   add(items: readonly AddItem[] | null): void;
   /** What the phone's + does on a step that makes a new task at a time, rather than capturing to the Inbox. */
@@ -35,7 +44,7 @@ export interface NextName {
   describedBy?: string;
 }
 
-export const FitContext = createContext<FitHooks>({ preview: () => {}, show: () => {}, add: () => {}, newTask: () => {}, next: () => {} });
+export const FitContext = createContext<FitHooks>({ preview: () => {}, add: () => {}, newTask: () => {}, next: () => {} });
 
 /** For a step: names the phone's Continue in full while it's showing, such as with what still needs you. */
 export function useNextName(name: NextName) {
@@ -73,8 +82,8 @@ export function useNewTask(open?: () => void) {
   }, [!!open]);
 }
 
-/** For a step: shows its preview while it has one, and gives the phone's fit line something to open. */
-export function useFit(preview: FitPreview | null, open?: () => void) {
+/** For a step: shows its preview while it has one. */
+export function useFit(preview: FitPreview | null) {
   const hooks = useContext(FitContext);
   const text = preview ? `${preview.minutes}:${preview.text}` : '';
   useEffect(() => {
@@ -82,31 +91,45 @@ export function useFit(preview: FitPreview | null, open?: () => void) {
     return () => hooks.preview(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
-  const opener = useRef(open);
-  opener.current = open;
-  useEffect(() => {
-    if (!opener.current) return;
-    hooks.show(() => opener.current?.());
-    return () => hooks.show(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!open]);
 }
 
-const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
-
-export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPreview | null; onShow: (() => void) | null }) {
+export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPreview | null }) {
   const { clock } = useApp();
+  const [sheet, setSheet] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const data = useQuery((sql) => loadFit(sql, clock, props.week), [props.week]).data;
   const fit = useMemo(() => data && weekFit(data, clock), [data, clock]);
   const used = fit?.use.used;
   // The last change, until it's had its few seconds.
   const [delta, setDelta] = useState<Minutes | null>(null);
-  const before = useRef<Minutes | undefined>(undefined);
+  const before = useRef<WeekNumbers | undefined>(undefined);
+  // What someone just added here, on the larger ring until it has gone. An add is said once it's saved, before the read
+  // it starts has come, so the next figures are that add's.
+  const [pop, setPop] = useState<FitAdd | null>(null);
+  const mine = useRef(false);
+  const bar = useRef<HTMLElement>(null);
+  // What was last pressed, whose row is the one an add in a list added.
+  const pressed = useRef<Element | null>(null);
   useEffect(() => {
-    if (used === undefined) return;
-    if (before.current !== undefined && used !== before.current) setDelta(used - before.current);
-    before.current = used;
-  }, [used]);
+    const press = (event: MouseEvent) => void (pressed.current = event.target as Element);
+    document.addEventListener('click', press, true);
+    return () => document.removeEventListener('click', press, true);
+  }, []);
+  useEffect(() => onAddedToWeek((week) => void (mine.current ||= week === props.week)), [props.week]);
+  useEffect(() => {
+    if (!fit) return;
+    const [was, now] = [before.current, fit.numbers];
+    const change = was ? now.planned.total - was.planned.total : 0;
+    if (was && change) {
+      setDelta(change);
+      const own = mine.current && change > 0 && !still();
+      const as = (n: WeekNumbers) => ({ share: n.share, state: fitState(n, true) });
+      // Any other change puts the larger ring away, so the two never disagree.
+      setPop((p) => (own ? { n: (p?.n ?? 0) + 1, minutes: change, from: as(was), to: as(now) } : null));
+    }
+    mine.current = false;
+    before.current = now;
+  }, [fit]);
   useEffect(() => {
     if (delta === null) return;
     const timer = setTimeout(() => setDelta(null), DELTA_MS);
@@ -114,50 +137,108 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   }, [delta]);
   if (!fit || used === undefined) return null;
 
-  const { open } = fit;
-  const free = open - used;
-  const over = free < 0;
-  const left = over ? `${formatMinutes(-free)} over` : `${formatMinutes(free)} free`;
+  const { open, numbers } = fit;
+  const state = fitState(numbers, true);
   const { preview } = props;
-  // Just added shows pale at the end of the bar, just freed as an outline after it, and a preview pale after it.
-  const added = preview ? 0 : Math.max(0, delta ?? 0);
-  const freed = preview ? 0 : Math.max(0, -(delta ?? 0));
-  const extra = preview?.minutes ?? added;
-  const fill = used - added;
-  const scale = Math.max(fill + extra + freed, open, 1);
-  const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
-  const words = `${formatMinutes(used)} of ${formatMinutes(open)}`;
+  // The ring sweeps to each change; a preview shows pale after the fill until it's made.
+  const change = !preview && delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null;
+  const words = numbersWords(numbers);
+  const said = [state === 'nearly' ? 'Nearly full' : '', words.planned, words.rest].filter(Boolean).join(', ');
   const body = (
     <>
-      <span className="strong fitname">Does it fit?</span>
-      <span className="mmeter" aria-hidden="true">
-        <span className={`mfill${over ? '' : ' calm'}`} style={{ width: pct(fill / scale) }} />
-        {extra > 0 && <span className="mnew" style={{ left: pct(fill / scale), width: pct(extra / scale) }} />}
-        {freed > 0 && <span className="mgone" style={{ left: pct(fill / scale), width: pct(freed / scale) }} />}
-        <span className="mtick" style={{ left: pct(open / scale) }} />
+      <span className="fitslot">
+        <span className="strong fitname">Does it fit?</span>
+        {change && (
+          <span key={change} className="fdelta" aria-hidden="true">
+            {change}
+          </span>
+        )}
       </span>
-      <span className={over ? 'over' : undefined}>
-        {words} · {left}
+      <FitRing share={numbers.share} state={state} extra={preview ? preview.minutes / (open || 1) : 0} />
+      <span>
+        {state === 'nearly' && <span className="weeknearly">Nearly full · </span>}
+        {`${words.planned} · `}
+        <span className={state === 'over' ? 'over' : undefined}>
+          {state === 'over' && <Icon name="warning" size={16} className="fwarn" />}
+          {words.rest}
+        </span>
       </span>
-      {note && (
-        <span key={note} className="fdelta" aria-hidden="true">
-          {note}
+      {preview && (
+        <span key={preview.text} className="fdelta" aria-hidden="true">
+          {preview.text}
         </span>
       )}
     </>
   );
 
-  if (props.phone && props.onShow) {
+  // The larger ring keeps off the row just added, and on phone, off Process's next card.
+  const off = () => pressed.current?.closest('li') ?? (props.phone ? document.querySelector('.pxitem') : null);
+  const larger = pop && <FitPop add={pop} ring={() => (opener.current ?? bar.current)!.querySelector('.fitring')} off={off} onGone={() => setPop(null)} />;
+
+  if (props.phone) {
+    const close = () => {
+      setSheet(false);
+      opener.current?.focus();
+    };
     return (
-      <button className="fitline" type="button" aria-label={`Does it fit? ${words}, ${left}. Show This week`} onClick={props.onShow}>
-        {body}
-        <Icon name="chevron-right" size={16} className="fend" />
-      </button>
+      <>
+        <button ref={opener} className="fitline" type="button" aria-haspopup="dialog" aria-label={`Does it fit? ${said}`} onClick={() => setSheet(true)}>
+          {body}
+          <Icon name="chevron-right" size={16} className="fend" />
+        </button>
+        {sheet && <FitSheet numbers={numbers} onClose={close} />}
+        {larger}
+      </>
     );
   }
   return (
-    <section className={props.phone ? 'fitline' : 'fitbar'} aria-label="Does it fit?">
+    <section ref={bar} className="fitbar" aria-label="Does it fit?">
       {body}
+      {larger}
     </section>
+  );
+}
+
+/** What Does it fit is worked out from: what's planned, the hours available, the events, what's free and each kind. */
+function FitSheet(props: { numbers: WeekNumbers; onClose(): void }) {
+  const n = props.numbers;
+  const kinds = weekSegments(n).filter((g) => g.cls !== 'seg-events');
+  return (
+    <Sheet label="Does it fit?" onClose={props.onClose}>
+      <div className="between">
+        <h2>Does it fit?</h2>
+        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
+      </div>
+      <div>
+        <span className="fitbig">{formatMinutes(n.planned.total)}</span> planned
+      </div>
+      <WeekBar numbers={n} />
+      <dl className="fitrows">
+        <div>
+          <dt>Available</dt>
+          <dd>{formatMinutes(n.available)}</dd>
+        </div>
+        <div>
+          <dt>
+            <i className="seg-events" />
+            Events
+          </dt>
+          <dd>{formatMinutes(n.events)}</dd>
+        </div>
+        <div className="strong">
+          <dt>{n.free < 0 ? 'Over' : 'Free'}</dt>
+          <dd className={n.free < 0 ? 'weekover' : undefined}>{formatMinutes(Math.abs(n.free))}</dd>
+        </div>
+        {kinds.map((g) => (
+          <div key={g.cls}>
+            <dt>
+              <i className={g.cls} />
+              {g.label}
+            </dt>
+            <dd>{formatMinutes(g.min)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Sheet>
   );
 }

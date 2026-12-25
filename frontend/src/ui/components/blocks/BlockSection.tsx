@@ -1,7 +1,7 @@
 // A block, at the top of its task's, practice's or planning's popup when it opens from the block: when it is, how it
 // went and what it belongs to, as its details panel said, then what can be done to it. Start, or Start now for one later
 // today, for one not yet started today; Mark done for one later today or under way, and for a task's block on another
-// day or already answered, which finishes the task as from a list; Pause or Resume once the one under way has started;
+// day or already answered, which finishes the task as from a list, and Unmark done once it's done; Pause or Resume once the one under way has started;
 // How did it go for one gone by with no answer, as the missed blocks sheet asks it, in a practice's words for a
 // practice's session, whose Some asks the time done; for planning, Start planning or Keep going, which open planning,
 // and neither Mark done nor How did it go, since finishing the plan finishes it; and
@@ -18,6 +18,7 @@ import { planningWeekOf } from '../../../core/planning';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
+import { useWeekActions } from '../../screens/week/useWeekActions';
 import { practiceDays, practiceTime } from '../../../core/slots';
 import type { SlotContext } from '../../../core/slots';
 import type { LocalDate, Minutes, Practice } from '../../../core/types';
@@ -33,7 +34,7 @@ import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 
 /**
- * "Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.", or with no set time that
+ * "Taken off, it waits in Unscheduled for another time today. Next Monday it's back at 4pm.", or with no set time that
  * day, only the first sentence.
  */
 function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined): string {
@@ -41,7 +42,7 @@ function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined):
   const name = formatDayLong(date).split(',')[0]!;
   const when = today ? 'today' : `on ${name}`;
   const time = p && p.per === 'day' && practiceDays(p).includes(day) ? practiceTime(p, day) : null;
-  return `Taken off, it waits in To schedule for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
+  return `Taken off, it waits in Unscheduled for another time ${when}.${time === null ? '' : ` Next ${name} it's back at ${formatTimeOfDay(time)}.`}`;
 }
 
 /** Focus on the first of the practice's schedule fields in the popup around the section, to change its set times. */
@@ -60,6 +61,19 @@ const MENU_GAP = 8;
  */
 export const LeavePopup = createContext<(() => boolean) | null>(null);
 
+/** Whether the popup around the section has a filled Save, so the section's own buttons are outlined beside it. */
+export const PopupSaves = createContext(false);
+
+/** What a done task's popup has in Mark done's place. */
+export function UnmarkDone(props: { onClick(): void }) {
+  return (
+    <Button size="compact" type="button" onClick={props.onClick}>
+      <Icon name="undo" size={16} />
+      Unmark done
+    </Button>
+  );
+}
+
 export function BlockSection(props: {
   block: BlockRow;
   /** Where the calendar it opened from can move it: the week's time, for the next free time, and Choose a time…. */
@@ -70,8 +84,11 @@ export function BlockSection(props: {
   const { block } = props;
   const { clock } = useApp();
   const actions = useBlockCommands();
+  const week = useWeekActions();
   const nav = useNav();
   const leave = useContext(LeavePopup);
+  // One filled button per view (docs/design.md, principle 2): beside the popup's Save, Start and Done are outlined.
+  const loud = useContext(PopupSaves) ? 'secondary' : 'primary';
   // A control that answers or starts goes once it's pressed, so focus lands on the section rather than the page.
   const land = useFocusLanding();
   const ref = useRef<HTMLElement>(null);
@@ -100,6 +117,7 @@ export function BlockSection(props: {
   // A task's block on another day, or answered, still finishes its task, while the task is open.
   const open = !!task && !task.done_at && !task.cancelled_at;
   const doable = !planning && ((today && !block.result && !gone) || (!asking && open));
+  const finished = !planning && !!task?.done_at;
   const underWay = today && !block.result && !gone && !early;
   // Mark done now says when the next block is, as the Now card does.
   const day = useQuery((sql) => (underWay ? blocksInRange(sql, dayRange(date, zone)) : Promise.resolve(undefined)), [underWay, date, zone]).data;
@@ -144,9 +162,7 @@ export function BlockSection(props: {
 
   return (
     <section ref={ref} className="blocksec stack8" aria-label="Time block" tabIndex={-1}>
-      <div className="strong">
-        {dayName(date)}, {formatRange(block.start, block.end, zone)}
-      </div>
+      <div className="strong">{`${dayName(date)}, ${formatRange(block.start, block.end, zone)}`}</div>
       <div className="stack8 small">
         <BlockDetailBody block={block} />
       </div>
@@ -161,7 +177,7 @@ export function BlockSection(props: {
               {CHOICES.map((c) => (
                 <Button
                   key={c}
-                  variant={c === 'done' ? 'primary' : 'secondary'} size="compact"
+                  variant={c === 'done' ? loud : 'secondary'} size="compact"
                   type="button"
                   disabled={actions.pending}
                   onClick={() => (c === 'partly' ? setLeft(practice ? halfOfPractice(block) : task ? partlyLeft(task, block) : workMinutes(block)) : answer(c))}
@@ -174,7 +190,7 @@ export function BlockSection(props: {
           ) : (
             <div className="row blocksecacts">
               <Stepper block={block} value={left} onChange={setLeft} />
-              <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
+              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => answer('partly', left)}>
                 {practice ? `Log ${formatMinutes(left)}` : 'Save Partly'}
               </Button>
               <Button size="compact" type="button" onClick={() => setLeft(null)}>
@@ -184,15 +200,15 @@ export function BlockSection(props: {
           )}
         </div>
       )}
-      {(doable || startable || (underWay && block.started_at) || moves.length > 0 || props.onRemove) && (
+      {(doable || finished || startable || (underWay && block.started_at) || moves.length > 0 || props.onRemove) && (
         <div className="row blocksecacts">
           {planning && (startable || (underWay && block.started_at)) ? (
-            <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={() => void openPlanning()}>
+            <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={() => void openPlanning()}>
               {block.started_at ? 'Keep going' : 'Start planning'}
             </Button>
           ) : (
             startable && (
-              <Button variant="primary" size="compact" type="button" disabled={actions.pending} onClick={start}>
+              <Button variant={loud} size="compact" type="button" disabled={actions.pending} onClick={start}>
                 {early ? 'Start now' : 'Start'}
               </Button>
             )
@@ -202,6 +218,14 @@ export function BlockSection(props: {
               <Icon name="done" size={16} />
               Mark done
             </Button>
+          )}
+          {finished && (
+            <UnmarkDone
+              onClick={() => {
+                land(() => ref.current);
+                void week.unmarkDone(task!);
+              }}
+            />
           )}
           {underWay && block.started_at && !planning && (
             <Button size="compact" type="button" disabled={actions.pending} onClick={() => void (paused ? actions.resume(block) : actions.pause(block))}>

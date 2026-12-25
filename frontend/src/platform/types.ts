@@ -17,6 +17,12 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
 export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
 
+/** The Mac app's Edit › Undo: what it says, and whether it's on. */
+export interface UndoItem {
+  label: string;
+  enabled: boolean;
+}
+
 export interface ReminderResponse {
   reminder_id: string;
   block_id: string;
@@ -31,9 +37,21 @@ export interface Notifications {
   replaceAll(reminders: readonly Reminder[]): Promise<void>;
   /** Removes these reminders, including any already showing. */
   cancel(ids: readonly string[]): Promise<void>;
+  /** Removes every reminder, scheduled or already showing. */
+  clear(): Promise<void>;
   scheduled(): Promise<Reminder[]>;
   /** Called when the user responds to a notification. Returns an unsubscribe function. */
   onResponse(listener: (response: ReminderResponse) => void): () => void;
+  /** Only in a browser that can show a page's notifications: whether this site may, which the person decides. */
+  readonly permission?: BrowserPermission;
+}
+
+export interface BrowserPermission {
+  state(): NotificationPermission;
+  /** Asks the browser, which it allows only from a click. */
+  ask(): Promise<void>;
+  /** Called when the state may have changed, here or in the browser's own site settings. Returns an unsubscribe function. */
+  onChange(listener: () => void): () => void;
 }
 
 /** Sign-in tokens, in the OS keychain or its equivalent. Only ever store them here. */
@@ -99,10 +117,10 @@ export interface Platform {
   /** Opens a URL in the system browser. Sign-in starts here and returns through onDeepLink. */
   openExternal(url: string): Promise<void>;
   /**
-   * Only where the page can't download a file itself: the Mac app, whose default browser downloads it, and the iPhone,
-   * whose Safari saves it to Files. Elsewhere screens download it (openDownload.ts).
+   * Downloads a file the server sends as an attachment, such as an export. The browser saves it in place, the Mac app
+   * hands it to the default browser, and the iPhone to Safari, which saves it to Files.
    */
-  openDownload?(url: string): Promise<void>;
+  openDownload(url: string): Promise<void>;
   /** The URL the identity provider sends the browser back to. */
   readonly signInRedirectUri: string;
   /** A deep link opened the app, such as the sign-in callback. Returns an unsubscribe function. */
@@ -114,6 +132,8 @@ export interface Platform {
   onAppLink?(listener: (link: AppLink) => void): () => void;
   /** Only on desktop: the computer woke from sleep or its screen unlocked. Returns an unsubscribe function. */
   onWake?(listener: () => void): () => void;
+  /** Only in the Mac app: Edit › Find… was chosen. Returns an unsubscribe function. */
+  onFind?(listener: () => void): () => void;
   /** Only where a global shortcut exists. */
   readonly hotkey?: {
     /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */
@@ -137,8 +157,26 @@ export interface Platform {
    * null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.
    */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
+  /**
+   * Only in the Mac app: Edit › Undo, chosen, or pressed where the page left Cmd+Z alone. The listener returns false to
+   * leave it to the focused text field's own undo. Returns an unsubscribe function. Missing in a Mac app from before it,
+   * whose Edit › Undo is only for text.
+   */
+  onUndo?(listener: () => boolean): () => void;
+  /**
+   * Only in the Mac app: what Edit › Undo says, such as "Undo Mark Done", and whether it's on. Missing in a Mac app from
+   * before it, whose Edit › Undo always says Undo.
+   */
+  setUndoItem?(item: UndoItem): void;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
+  /** The SQLite build the database runs on, for the diagnostic log. */
+  readonly database?: string;
+  /**
+   * Only where the page can't download a file: the iPhone, which offers it in the share sheet, for Files, Mail or
+   * AirDrop. Elsewhere screens download it (download.ts), and the Mac app asks where to save it.
+   */
+  saveFile?(name: string, text: string): Promise<void>;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */
   readonly energy?: Energy;
   /** Only in the apps, whose native code checks and installs a downloaded web bundle. */

@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { pane } from '../seed';
+import { pane, taskRow } from '../seed';
 
 export { pane };
 
@@ -74,7 +74,7 @@ export function projectScope(page: Page, phone: boolean, name: string): Locator 
 export async function addProject(page: Page, phone: boolean, goal: string, name: string, ends: string) {
   const g = page.getByRole('button', { name: new RegExp(`^${goal}`) }).first();
   if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click();
-  await page.getByRole('button', { name: phone ? '+ Project' : 'Add project' }).click();
+  await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Ends').fill(ends);
@@ -135,11 +135,11 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
     await editor.getByLabel('Title').fill(t.title);
     await slide(editor.getByRole('slider', { name: 'Time estimate' }), t.step, t.estimate);
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText(`Added ${t.title}.`);
+    await expect(editor.getByRole('status')).toHaveText(`Added ${t.title} to ${milestone}.`);
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
+  for (const t of tasks) await expect(taskRow(pageOf(page), t.title, page)).toContainText(t.estimate);
 }
 
 /**
@@ -165,9 +165,14 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   }
 }
 
-/** Delete, from Process's More: the app's menu on desktop, a sheet on phone. The question that follows is the caller's. */
+/**
+ * Delete, from Process's More: the app's menu on desktop, macOS's own in the Mac app, a sheet on phone. The question
+ * that follows is the caller's.
+ */
 export async function deleteFromProcess(page: Page) {
+  await chooseFromMenu(page, 'Delete');
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
+  if (onMac) return;
   await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
 }
 

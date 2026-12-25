@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../../core/dates';
@@ -92,7 +92,7 @@ describe('Schedule on desktop', () => {
 
   it("marks the current time across today's column only", async () => {
     await open();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(document.querySelectorAll('.nowline')).toHaveLength(1);
     expect(document.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 40px an hour.
@@ -111,9 +111,9 @@ describe('Schedule on desktop', () => {
     expect(within(next).getByRole('heading', { name: 'Write chapter one' })).toBeInTheDocument();
     expect(within(next).getByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeInTheDocument();
     expect(within(next).getByText('2h more of this task stays to place')).toBeInTheDocument();
-    expect(within(next).getByRole('button', { name: 'Skip for now' })).toBeInTheDocument();
     await userEvent.click(within(next).getByRole('button', { name: 'Place here' }));
-    expect(await within(now()).findByRole('button', { name: 'Skip for now' })).toBeInTheDocument();
+    await waitFor(() => expect(within(now()).queryByText('2h more of this task stays to place')).toBeNull());
+    expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toBeInTheDocument();
     expect(screen.getByText('1 of 3 placed')).toBeInTheDocument();
     expect(await blocks(t, 't2')).toHaveLength(1);
   });
@@ -131,37 +131,197 @@ describe('Schedule on desktop', () => {
     expect(within(cur).getByText('15m over your estimate')).toBeInTheDocument();
   });
 
-  it('Skip for now moves on and marks it Skipped; clicking it brings it back', async () => {
+  /** The Tasks list as it reads: each row's mark, name and line. */
+  const listed = () => [...screen.getByRole('list', { name: 'Tasks' }).querySelectorAll('.schedbtn')].map((b) => b.textContent);
+  const choose = (name: string) => userEvent.click(within(now()).getByRole('button', { name }));
+
+  it('offers four choices for each task, Place here the main one', async () => {
     await open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
-    expect(within(row('Collect the sources')).getByText('Skipped')).toBeInTheDocument();
-    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('–');
-    expect(rowButton(/^Write chapter one/)).toHaveAttribute('aria-current', 'step');
-    await userEvent.click(rowButton(/^Collect the sources/));
-    expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
-    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Place here' });
+    expect(within(now()).getAllByRole('button').slice(1).map((b) => b.textContent)).toEqual(['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']);
+    expect(now().querySelectorAll('.btn.pri')).toHaveLength(1);
   });
 
-  it('keeps keyboard focus at the top, on the next task under Now, after Place here, Skip for now, Enter on the block and Done editing', async () => {
+  it('Leave unscheduled keeps the task in the week with no time and stops asking; its row brings it back, and so does Undo', async () => {
+    const t = await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    await choose('Leave unscheduled');
+    expect(listed()).toEqual(['–Collect the sourcesUnscheduled', '▸Write chapter one', '3Paint the fence']);
+    expect(screen.getByText('0 of 3 placed · 1 unscheduled')).toBeInTheDocument();
+    // Decided, so the step's tab doesn't count it.
+    expect(screen.getByRole('button', { name: '3. Schedule, 2 to place' })).toBeInTheDocument();
+    expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 't1')))?.deleted_at).toBeFalsy();
+    expect(await blocks(t, 't1')).toEqual([]);
+
+    expect(screen.getByText('Left Collect the sources unscheduled.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+    expect(screen.getByText('0 of 3 placed')).toBeInTheDocument();
+
+    await choose('Leave unscheduled');
+    await userEvent.click(rowButton(/^Collect the sources/));
+    await closePopup();
+    expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
+    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3. Schedule, 3 to place' })).toBeInTheDocument();
+  });
+
+  it('with every task placed or left unscheduled, the step has nothing left to place, and Place the rest has nothing to do', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    for (let i = 0; i < 3; i++) await choose('Leave unscheduled');
+    expect(screen.getByRole('heading', { name: 'Nothing left to place' })).toBeInTheDocument();
+    expect(screen.getByText('0 of 3 placed · 3 unscheduled')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3. Schedule, nothing to decide' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Place the rest at suggested times' })).toBeNull();
+  });
+
+  it('a task placed in part and then left says when it is on and that the rest is unscheduled', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Collect the sources from this week' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toBeInTheDocument());
+    await choose('Place here');
+    await waitFor(async () => expect(await blocks(t, 't2')).toHaveLength(1));
+    await waitFor(() => expect(within(now()).queryByText(/stays to place$/)).toBeNull());
+    await choose('Leave unscheduled');
+    expect(within(row('Write chapter one')).getByText('Mon 5pm, rest unscheduled')).toBeInTheDocument();
+    // Its block changes and comes off without the step asking about it again.
+    screen.getByRole('group', { name: /^Write chapter one, Mon Nov 2, 5pm to 7pm/ }).focus();
+    await userEvent.keyboard('{Enter}');
+    await closePopup();
+    await choose('Done editing');
+    expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
+  });
+
+  it('Place later sends the task to the bottom of the queue, and it comes back after the others; Undo puts it back in its place', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    await choose('Place later');
+    expect(listed()).toEqual(['▸Write chapter one', '2Paint the fence', '3Collect the sources']);
+    // Put off, so it still counts.
+    expect(screen.getByText('0 of 3 placed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3. Schedule, 3 to place' })).toBeInTheDocument();
+    expect(screen.getByText('Moved Collect the sources to the end of the list.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+
+    // Round the queue, in the order they were put off.
+    await choose('Place later');
+    await choose('Place later');
+    expect(listed()).toEqual(['▸Paint the fence', '2Collect the sources', '3Write chapter one']);
+    await choose('Place later');
+    expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+  });
+
+  it('once their toasts have gone, Undo still steps back through each choice, newest first', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
+    await screen.findByText('Placed Collect the sources, Mon 2pm.');
+    await choose('Place later');
+    await choose('Leave unscheduled');
+    expect(t.history.next().undo).toBe('Leave unscheduled');
+    await act(() => t.history.undo());
+    expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
+    expect(t.history.next().undo).toBe('Place later');
+    await act(() => t.history.undo());
+    expect(listed()).toEqual(['✓Collect the sourcesMon 2pm', '▸Write chapter one', '3Paint the fence']);
+    await act(() => t.history.undo());
+    await waitFor(async () => expect(await blocks(t, 't1')).toEqual([]));
+  });
+
+  it('a task left unscheduled is asked about again once Review says to place it, or once it leaves the week and comes back', async () => {
+    const t = await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    for (let i = 0; i < 3; i++) await choose('Leave unscheduled');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Place now' }));
+    expect(await screen.findByRole('region', { name: 'Now' })).toBeInTheDocument();
+    expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+
+    await choose('Leave unscheduled');
+    await userEvent.click(screen.getByRole('button', { name: '2. Pick tasks' }));
+    await t.write((w) => w.delete('week_pick', weekPickId(WEEK, 't1')));
+    await screen.findByRole('button', { name: '3. Schedule, 2 to place' });
+    await t.write((w) => setWeekPick(w, WEEK, 't1', 120));
+    expect(await screen.findByRole('button', { name: '3. Schedule, 3 to place' })).toBeInTheDocument();
+  });
+
+  it('Place later is there only while another waits', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    await choose('Leave unscheduled');
+    await choose('Leave unscheduled');
+    expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();
+    expect(within(now()).getByRole('button', { name: 'Place here' })).toBeInTheDocument();
+    expect(within(now()).queryByRole('button', { name: 'Place later' })).toBeNull();
+  });
+
+  it('Remove from this week on the card asks as the row does, then moves on, and Undo brings the task back to Now', async () => {
+    const t = await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    await choose('Remove from this week');
+    // One question, though the task has a row too.
+    const ask = screen.getByRole('dialog', { name: 'Remove Collect the sources from this week' });
+    expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(within(now()).getByRole('button', { name: 'Remove from this week' })).toHaveFocus();
+    await choose('Remove from this week');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Removed Collect the sources from this week.')).toBeInTheDocument();
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toHaveFocus());
+    expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 't1')))?.deleted_at).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument());
+    expect(listed()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+  });
+
+  it('Place here says so with Undo, which takes the block off and brings the task back to Now', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
+    expect(await screen.findByText('Placed Collect the sources, Mon 2pm.')).toBeInTheDocument();
+    expect(t.history.next().undo).toBe('Place here');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await blocks(t, 't1')).toEqual([]));
+    expect(await within(now()).findByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
+  });
+
+  it('what was put off or left unscheduled holds while planning is open: another step and back', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Place here' });
+    await choose('Leave unscheduled');
+    await choose('Place later');
+    await userEvent.click(screen.getByRole('button', { name: '4. Review' }));
+    // Still decided from the other steps.
+    await userEvent.click(await screen.findByRole('button', { name: '3. Schedule, 2 to place' }));
+    await screen.findByRole('button', { name: 'Place here' });
+    expect(listed()).toEqual(['–Collect the sourcesUnscheduled', '▸Paint the fence', '3Write chapter one']);
+  });
+
+  it('keeps keyboard focus at the top, on the next task under Now, after each choice, Enter on the block and Done editing', async () => {
     await open();
     (await screen.findByRole('button', { name: 'Place here' })).focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('1 of 3 placed')).toBeInTheDocument();
     await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toHaveFocus());
 
-    within(now()).getByRole('button', { name: 'Skip for now' }).focus();
+    within(now()).getByRole('button', { name: 'Place later' }).focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Paint the fence' })).toHaveFocus());
 
     screen.getByRole('group', { name: /^Paint the fence, .*Enter places it\.$/ }).focus();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('2 of 3 placed')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'All tasks are placed' })).toHaveFocus());
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toHaveFocus());
+
+    within(now()).getByRole('button', { name: 'Leave unscheduled' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Nothing left to place' })).toHaveFocus());
 
     await userEvent.click(rowButton(/^Collect the sources/));
     within(now()).getByRole('button', { name: 'Done editing' }).focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'All tasks are placed' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Nothing left to place' })).toHaveFocus());
   });
 
   it('a placed task opens its block, with Done editing, and Remove from calendar that offers Undo', async () => {
@@ -254,11 +414,14 @@ describe('Schedule on desktop', () => {
     // Nothing of the practice is left to place, so it isn't under Practices.
     expect(screen.queryByRole('list', { name: 'Practices' })).toBeNull();
     const group = screen.getByRole('list', { name: 'At their set times · 2' });
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByRole('heading', { name: 'At their set times · 2' }).childNodes).toHaveLength(1);
     expect(within(group).getByText('Morning stretch')).toBeInTheDocument();
     expect(within(group).getByText('Tue and Wed at 7am')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show sessions at their set times' }));
+    expect(screen.getByText('Tue Nov 3, 7am').childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Remove from calendar: Morning stretch, Tue 7am' }));
-    expect(await screen.findByText("Removed Morning stretch from Tue 7am. It's in To schedule.")).toBeInTheDocument();
+    expect(await screen.findByText("Removed Morning stretch from Tue 7am. It's in Unscheduled.")).toBeInTheDocument();
     expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-03'))?.cancelled).toBe(true);
     // Tuesday waits under Practices now, at its set time first.
     expect(within(await screen.findByRole('list', { name: 'Practices' })).getByRole('button', { name: /^Morning stretch/ })).toBeInTheDocument();
@@ -277,10 +440,70 @@ describe('Schedule on desktop', () => {
     expect(within(cur).getByText('Wed Nov 4, 8am to 8:30am (30m)')).toBeInTheDocument();
     expect(within(cur).getByText('7am is taken by Dentist, so 8am')).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'At their set times · 1' })).getByText('Tue at 7am')).toBeInTheDocument();
+    expect(within(cur).getAllByRole('button').map((b) => b.textContent)).toEqual(['Place here', 'Leave unscheduled', 'Skip Wednesday', 'Place later']);
     await userEvent.click(within(cur).getByRole('button', { name: 'Skip Wednesday' }));
     expect(await screen.findByText('Skipped Morning stretch on Wednesday this week.')).toBeInTheDocument();
     expect((await getRecord(t.db, 'week_plan', `week:${WEEK}`))?.skipped_sessions).toEqual(['pr:2026-11-04']);
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Practices' })).toBeNull());
+  });
+
+  const piano = (w: Writer) => w.create('practice', { title: 'Piano', target_min: 60, per: 'week', sessions: 2, state: 'active' }, 'pi');
+  /** Each list's name with its rows', in the order they come up. */
+  const queue = () => [...document.querySelectorAll('.schedcard .schedlist')].map((l) => [document.getElementById(l.getAttribute('aria-labelledby')!)!.textContent, ...[...l.querySelectorAll('.schedbtn .subline:first-child')].map((x) => x.textContent)]);
+
+  it('a practice has the same four choices, with Skip this week for Remove, and Undo puts its sessions back', async () => {
+    const t = await open({
+      seed: async (w) => {
+        await picked(w);
+        await piano(w);
+        await w.create('time_block', { practice_id: 'pi', start: at('2026-11-04', 18), end: at('2026-11-04', 18, 30), tz: ZONE }, 'p1');
+      },
+    });
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Piano' })).toBeInTheDocument());
+    expect(within(now()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Place here', 'Leave unscheduled', 'Skip this week', 'Place later']);
+    await choose('Skip this week');
+    expect(await screen.findByText('Skipped Piano this week, and removed its session from the calendar.')).toBeInTheDocument();
+    expect((await getRecord(t.db, 'week_plan', `week:${WEEK}`))?.skipped_practices).toEqual(['pi']);
+    expect((await getRecord(t.db, 'time_block', 'p1'))?.deleted_at).toBeTruthy();
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Piano' })).toBeInTheDocument());
+    expect((await getRecord(t.db, 'time_block', 'p1'))?.deleted_at).toBeFalsy();
+  });
+
+  it('a session with no open time on its day is skipped for that day only, not the week', async () => {
+    const t = await open({
+      seed: async (w) => {
+        await atSetTimes(w);
+        await w.delete('time_block', 'session:pr:2026-11-04');
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'primary', title: 'Conference', start: at('2026-11-04', 0), end: at('2026-11-05', 0) }] }, 'calendar');
+      },
+    });
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Morning stretch' })).toBeInTheDocument());
+    await choose('Skip Wednesday');
+    expect(await screen.findByText('Skipped Morning stretch on Wednesday this week.')).toBeInTheDocument();
+    expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-03'))?.deleted_at).toBeFalsy();
+  });
+
+  it('a practice placed later moves below the tasks, where it comes up again', async () => {
+    await open({ seed: async (w) => (await picked(w), piano(w)) });
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Piano' })).toBeInTheDocument());
+    await choose('Place later');
+    expect(queue()).toEqual([['Tasks', 'Collect the sources', 'Write chapter one', 'Paint the fence'], ['Practices', 'Piano']]);
+    await choose('Place later');
+    expect(queue()).toEqual([['Tasks', 'Write chapter one', 'Paint the fence'], ['Practices', 'Piano'], ['Tasks placed later', 'Collect the sources']]);
+    // Numbered through both lists.
+    expect(row('Collect the sources').querySelector('.schedmark')).toHaveTextContent('3');
+  });
+
+  it('a practice left unscheduled stays off the week when the rest is placed', async () => {
+    const t = await open({ seed: async (w) => (await picked(w), await piano(w), stretch(w)) });
+    await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Piano' })).toBeInTheDocument());
+    await choose('Leave unscheduled');
+    expect(within(row('Piano')).getByText('Unscheduled')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Place the rest at suggested times' }));
+    expect(await screen.findByText('Nothing left to place · 1 unscheduled · 2 at their set times')).toBeInTheDocument();
+    expect((await listRecords(t.db, 'time_block')).filter((b) => b.practice_id === 'pi')).toEqual([]);
   });
 
   it('a practice can be skipped this week, which takes its sessions off, and included again with nothing placed', async () => {
@@ -579,7 +802,7 @@ describe('Schedule on desktop', () => {
     expect(within(now()).getByRole('heading', { name: 'Collect the sources' })).toBeInTheDocument();
   });
 
-  it("counts what's left to place as Week's To schedule does: a block running into next week counts only its hour in this one", async () => {
+  it("counts what's left to place as Week's Unscheduled does: a block running into next week counts only its hour in this one", async () => {
     await open({
       seed: async (w) => {
         await picked(w);
@@ -615,6 +838,7 @@ describe('Schedule on desktop', () => {
     await userEvent.click(action);
     const ask = screen.getByRole('dialog', { name: 'Remove Write chapter one from this week' });
     expect(ask).toHaveTextContent("Remove Write chapter one from this week's plan? It stays in its project.");
+    expect(within(ask).getByText("Remove Write chapter one from this week's plan? It stays in its project.").childNodes).toHaveLength(1);
     expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -699,7 +923,7 @@ describe("a task's placed block made shorter in Schedule", () => {
     expect(await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'o1'))).toMatchObject({ minutes: 75 });
   });
 
-  it('on phone asks in a sheet, and closing it unanswered keeps the rest to schedule', async () => {
+  it('on phone asks in a sheet, and closing it unanswered keeps the rest unscheduled', async () => {
     const t = await open({ layout: 'phone', seed: fence });
     await userEvent.click(await screen.findByRole('button', { name: /^Tue Nov 3,/ }));
     const placed = await screen.findByRole('slider', { name: /^Paint the fence\./ });
@@ -734,8 +958,8 @@ describe('Schedule on phone', () => {
   it('compares days in the strip, shows the current task in the dock, and places it', async () => {
     const t = await phone();
     const strip = await screen.findByRole('group', { name: 'Compare days' });
-    expect(within(strip).getByRole('button', { name: /^Mon Nov 2, .* free, suggested 2pm$/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(strip).getByRole('button', { name: /^Tue Nov 3, .* free, suggested 7am$/ })).toHaveTextContent('7am');
+    expect(within(strip).getByRole('button', { name: /^Mon Nov 2, M 2, .*, 2pm suggested, .* free$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(strip).getByRole('button', { name: /^Tue Nov 3, T 3, .*, 7am suggested, .* free$/ })).toHaveTextContent('7am');
     expect(screen.getByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
     expect(screen.getByText('Collect the sources', { selector: '.strong, .strong .taskname' })).toBeInTheDocument();
     expect(screen.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
@@ -744,6 +968,57 @@ describe('Schedule on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 14), at(WEEK, 16)]]));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 1 of 3 placed' })).toBeInTheDocument();
+  });
+
+  it('puts focus on the next one in the dock after a choice and after Undo, whose toast goes with a tap elsewhere but waits for keys', async () => {
+    await phone();
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave unscheduled' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Write chapter one' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Collect the sources' })).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Place later' }));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('heading', { name: 'Mon Nov 2' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      screen.getByRole('button', { name: 'Place later' }).focus();
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+      fireEvent.click(document.activeElement!);
+      act(() => void vi.advanceTimersByTime(20_000));
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers the four choices in the dock, each with Undo above it, and All tasks shows what they did', async () => {
+    const t = await phone();
+    const dock = () => document.querySelector<HTMLElement>('.flowdock')!;
+    const press = (name: string) => userEvent.click(within(dock()).getByRole('button', { name }));
+    await screen.findByRole('button', { name: 'Place here' });
+    expect([...dock().querySelectorAll('.btn')].map((b) => b.textContent)).toEqual(['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']);
+    await press('Place later');
+    expect(within(screen.getByText('Moved Collect the sources to the end of the list.').closest<HTMLElement>('.pktoast')!).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(within(dock()).getByRole('button', { name: 'Write chapter one' })).toBeInTheDocument();
+    await press('Leave unscheduled');
+    expect(within(dock()).getByRole('button', { name: 'Paint the fence' })).toBeInTheDocument();
+    await press('All picked tasks, 0 of 3 placed · 1 unscheduled');
+    const sheet = await screen.findByRole('dialog', { name: 'All picked tasks' });
+    expect([...sheet.querySelectorAll('.projbtn')].map((b) => b.textContent)).toEqual(['–Write chapter oneUnscheduled', '▸Paint the fence', '3Collect the sources']);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+
+    await press('Remove from this week');
+    const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
+    const said = await screen.findByText('Removed Paint the fence from this week.');
+    expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'o1')))?.deleted_at).toBeTruthy();
+    // The last one left has nothing to be placed after.
+    await waitFor(() => expect(within(dock()).queryByRole('button', { name: 'Place later' })).toBeNull());
+    await userEvent.click(within(said.closest<HTMLElement>('.pktoast')!).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(within(dock()).getByRole('button', { name: 'Paint the fence' })).toBeInTheDocument());
   });
 
   it('says why a set time is taken in the dock, offers Skip for its day, and lists the sessions at their set times', async () => {
@@ -792,7 +1067,7 @@ describe('Schedule on phone', () => {
 
   it('marks the current time on today', async () => {
     await phone();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(line.closest('.dragday')).not.toBeNull();
     // 8 hours after 6am, at 48px an hour.
     expect(line).toHaveStyle({ top: `${8 * 48}px` });
@@ -806,7 +1081,7 @@ describe('Schedule on phone', () => {
       },
     });
     const days = within(await screen.findByRole('group', { name: 'Compare days' })).getAllByRole('button');
-    expect(days[0]).toHaveAccessibleName(/^Mon Nov 2, 30m free, packed/);
+    expect(days[0]).toHaveAccessibleName(/^Mon Nov 2, M 2, .*, 30m free, packed/);
     expect(days[0]).toHaveClass('tight');
     await userEvent.click(days[0]!);
     expect(await screen.findByText('Mon Nov 2 is packed')).toBeVisible();
@@ -897,7 +1172,7 @@ describe('Schedule on phone', () => {
     fireEvent.pointerUp(window, { clientY: 300 });
     expect(await screen.findByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
-    // A practice's session is taken off its day, to wait in To schedule.
+    // A practice's session is taken off its day, to wait in Unscheduled.
     expect(screen.getByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
     // A practice isn't a task to finish.
     expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
@@ -1044,6 +1319,27 @@ describe('Schedule on phone', () => {
     await userEvent.click(within(said.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
   });
+
+  it("keeps what it says above the dock until a tap in the iPhone tests that ask, as the app's toast does", async () => {
+    holdTimers();
+    window.multiscaleToastsStay = true;
+    try {
+      await phone();
+      await userEvent.click(await screen.findByRole('button', { name: 'All picked tasks, 0 of 3 placed' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'All picked tasks' })).getByRole('button', { name: 'Remove Write chapter one from this week' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove Write chapter one from this week' })).getByRole('button', { name: 'Remove' }));
+      const said = await screen.findByText('Removed Write chapter one from this week.');
+      await pass(60_000);
+      expect(said).toBeInTheDocument();
+      // A tap elsewhere puts it away and goes on to what it tapped.
+      await userEvent.click(screen.getByRole('button', { name: 'All picked tasks, 0 of 2 placed' }));
+      expect(screen.queryByText('Removed Write chapter one from this week.')).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'All picked tasks' })).toBeInTheDocument();
+    } finally {
+      delete window.multiscaleToastsStay;
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s', (layout) => {
@@ -1068,15 +1364,204 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     await w.create('time_block', { task_id: 't1', start: at('2026-11-03', 9), end: at('2026-11-03', 10), tz: ZONE }, 'b1');
   };
 
-  it('a hold on empty time drafts nothing while the step’s task is being placed', async () => {
+  /** Today's column or day, where the step's first task waits from 2pm to 4pm, so a new task there adds to its day. */
+  const today = () => (layout === 'phone' ? target() : document.querySelector<HTMLElement>(`.colbody[data-drop-date="${WEEK}"]`)!);
+  const waiting = () => document.querySelector<HTMLElement>('.evdraft, .dragblock.draft');
+  // Nothing says when it's due, so its suggested time goes to the emptiest day, which is today until something is there.
+  const undated = async (w: Writer) => {
+    await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'report');
+    await w.create('task', { kind: 'project', project_id: 'report', title: 'Collect the sources', estimate_min: 120 }, 't1');
+    await setWeekPick(w, WEEK, 't1', 120);
+  };
+
+  it('while the step’s task waits, a hold on empty time drafts an hour there, and saving it leaves the task waiting where it was', async () => {
+    const waitingAt = () => screen.getByText('Mon Nov 2, 5pm to 7pm (2h)');
+    const t = await open({ layout, seed: undated });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    fireEvent.pointerDown(today(), { clientX: 20, clientY: y(20 * 60), button: 0, pointerType, pointerId: 1 });
+    await pass(450);
+    expect(draft()).toHaveAttribute('title', '8pm to 9pm');
+    expect(t.platform.haptics).toEqual(['light']);
+    letGo(20 * 60);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(waitingAt()).toBeInTheDocument();
+    await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(draft()).toBeNull());
+    const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
+    expect(await blocks(t, item.id as string)).toEqual([[at(WEEK, 20), at(WEEK, 21)]]);
+    // Drawn in the step, and today, with more on it now, is still where the task waits, still to be placed.
+    await waitFor(() => expect([...document.querySelectorAll('.colbody .ev, .dragday .cev')].some((e) => e.textContent?.includes('Book dentist'))).toBe(true));
+    expect(waiting()).toHaveTextContent(/^Collect the sources/);
+    expect(waitingAt()).toBeInTheDocument();
+    expect(await blocks(t, 't1')).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
+    await waitFor(async () => expect(await blocks(t, 't1')).toEqual([[at(WEEK, 17), at(WEEK, 19)]]));
+  });
+
+  it('a new task over the suggested time of the task waiting takes it, and the one waiting is suggested another, the day in view staying', async () => {
+    const t = await open({ layout, seed: undated });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    expect(screen.getByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeInTheDocument();
+    // Four to five, moved an hour on with Capture open, onto the start of the time suggested.
+    fireEvent.pointerDown(today(), { clientX: 20, clientY: y(16 * 60), button: 0, pointerType, pointerId: 1 });
+    await pass(450);
+    fireEvent.pointerMove(window, { clientX: 20, clientY: y(17 * 60), pointerType, pointerId: 1 });
+    letGo(17 * 60);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(within(capture).getByText('Today, 5pm to 6pm')).toBeVisible();
+    await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeNull());
+    expect(screen.queryByText(/^Overlaps /)).toBeNull();
+    const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
+    expect(await blocks(t, item.id as string)).toEqual([[at(WEEK, 17), at(WEEK, 18)]]);
+    if (layout === 'phone') expect(target().dataset.dropDate).toBe(WEEK);
+  });
+
+  it('while the step’s task waits, Cancel in Capture saves nothing and the task still waits where it was', async () => {
     const t = await open({ layout });
-    // The step's first task, waiting at its best time to be placed.
-    await waitFor(() => expect(document.querySelector('.evdraft, .dragblock.draft')).toHaveTextContent(/^Collect the sources/));
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
     await hold(18 * 60);
     letGo(18 * 60);
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
+    expect(draft()).toBeNull();
+    expect(screen.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
+    expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toEqual([]);
+  });
+
+  /** The task being placed, by its part of the page, which takes focus once a new task has been drafted. */
+  const current = (name: string) => (layout === 'phone' ? screen.getByRole('group', { name }) : within(now()).getByRole('heading', { name }));
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+  const tab = (left: string) => screen.getByRole('button', { name: `${layout === 'phone' ? '' : '3. '}Schedule, ${left}` });
+  const make = async (title: string) => {
+    await hold(20 * 60);
+    letGo(20 * 60);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), title);
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(draft()).toBeNull());
+  };
+  const made = async (t: Awaited<ReturnType<typeof open>>) => (await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox' && !x.deleted_at).map((x) => x.title);
+  /** The Tasks list as it reads, from All tasks on phone, which closes again. */
+  const order = async () => {
+    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: /^All picked tasks/ }));
+    const rows = [...screen.getByRole('list', { name: 'Tasks' }).querySelectorAll('button[aria-haspopup]:not(.schedx)')].map((b) => b.textContent);
+    if (layout === 'phone') await userEvent.click(within(screen.getByRole('dialog', { name: 'All picked tasks' })).getByRole('button', { name: 'Close' }));
+    return rows;
+  };
+
+  it.each([
+    [1, 'Write chapter one', ['▸Write chapter one', '2Paint the fence', '3Collect the sources']],
+    [3, 'Collect the sources', ['▸Collect the sources', '2Write chapter one', '3Paint the fence']],
+  ] as const)('after Place later %i times, a new task saved or cancelled leaves %s waiting where it was and the order as it was, and Undo steps back through both', async (times, title, rows) => {
+    const t = await open({ layout });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    for (let i = 0; i < times; i++) await press('Place later');
+    expect(waiting()).toHaveTextContent(new RegExp(`^${title}`));
+    const when = screen.getByText(/^Mon Nov 2, .* \(2h\)$/).textContent!;
+
+    await hold(20 * 60);
+    letGo(20 * 60);
+    await screen.findByRole('dialog', { name: 'Capture' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());
+    await waitFor(() => expect(current(title)).toHaveFocus());
+    expect(await made(t)).toEqual([]);
+
+    await make('Book dentist');
+    expect(await made(t)).toEqual(['Book dentist']);
+    await waitFor(() => expect(current(title)).toHaveFocus());
+    expect(waiting()).toHaveTextContent(new RegExp(`^${title}`));
+    expect(screen.getByText(when)).toBeInTheDocument();
+    expect(await order()).toEqual(rows);
+    expect(tab('3 to place')).toBeInTheDocument();
+
+    await act(() => t.history.undo());
+    expect(await made(t)).toEqual([]);
+    expect(await order()).toEqual(rows);
+    for (let i = 0; i < times; i++) await act(() => t.history.undo());
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    expect(await order()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+  });
+
+  it('a new task leaves what is unscheduled, and what is left to place, as they were, and Undo steps back through both', async () => {
+    const t = await open({ layout });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    await press('Leave unscheduled');
+    const rows = ['–Collect the sourcesUnscheduled', '▸Write chapter one', '3Paint the fence'];
+    await make('Book dentist');
+    expect(await made(t)).toEqual(['Book dentist']);
+    expect(await order()).toEqual(rows);
+    expect(screen.getAllByText('0 of 3 placed · 1 unscheduled')).not.toHaveLength(0);
+    expect(tab('2 to place')).toBeInTheDocument();
+
+    await act(() => t.history.undo());
+    expect(await made(t)).toEqual([]);
+    expect(tab('2 to place')).toBeInTheDocument();
+    await act(() => t.history.undo());
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    expect(tab('3 to place')).toBeInTheDocument();
+    expect(await order()).toEqual(['▸Collect the sources', '2Write chapter one', '3Paint the fence']);
+  });
+
+  it.runIf(layout === 'desktop')('while the step’s task waits, a mouse dragged on empty time draws the draft, and a click that wobbles draws nothing', async () => {
+    const t = await open({ layout });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    const press = (from: number, to: { x: number; y: number }) => {
+      fireEvent.pointerDown(target(), { clientX: 20, clientY: y(from), button: 0, pointerType, pointerId: 1 });
+      fireEvent.pointerMove(window, { clientX: 20 + to.x, clientY: y(from) + to.y, pointerType, pointerId: 1 });
+    };
+    press(16 * 60, { x: 3, y: 4 });
+    fireEvent.pointerUp(window, { clientX: 23, clientY: y(16 * 60) + 4, pointerType, pointerId: 1 });
+    await pass(450);
     expect(draft()).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+
+    press(16 * 60, { x: 0, y: 50 });
+    await waitFor(() => expect(draft()).toHaveAttribute('title', '4pm to 5:30pm'));
+    letGo(17 * 60 + 30);
+    expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Thu Nov 5, 4pm to 5:30pm')).toBeVisible();
     expect(t.platform.haptics).toEqual([]);
+  });
+
+  it('while the step’s task waits, a hold on time gone by drafts nothing and says why', async () => {
+    await open({ layout });
+    await waitFor(() => expect(waiting()).toHaveTextContent(/^Collect the sources/));
+    fireEvent.pointerDown(today(), { clientX: 20, clientY: y(9 * 60), button: 0, pointerType, pointerId: 1 });
+    await pass(450);
+    letGo(9 * 60);
+    expect(await screen.findByText('That time has gone by. Hold on a later time.')).toBeVisible();
+    expect(draft()).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+  });
+
+  it('with a placed block chosen, a hold on empty time still drafts an hour there', async () => {
+    await open({ layout, seed: allPlaced });
+    await waitFor(() => expect(target()).not.toBeNull());
+    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: /^All picked tasks/ }));
+    await userEvent.click(within(layout === 'phone' ? screen.getByRole('dialog', { name: 'All picked tasks' }) : document.body).getByRole('button', { name: /^Collect the sources/ }));
+    await closePopup();
+    expect(screen.getByRole('button', { name: 'Done editing' })).toBeInTheDocument();
+    await hold(18 * 60);
+    letGo(18 * 60);
+    expect(await screen.findByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
+    expect(draft()).toHaveAttribute('title', '6pm to 7pm');
+  });
+
+  it.runIf(layout === 'desktop')('Capture says what a new task overlaps, the placed block chosen too', async () => {
+    await open({ layout, seed: allPlaced });
+    await userEvent.click(await screen.findByRole('button', { name: /^Collect the sources/ }));
+    await closePopup();
+    const tuesday = document.querySelector<HTMLElement>('.colbody[data-drop-date="2026-11-03"]')!;
+    fireEvent.pointerDown(tuesday, { clientX: 20, clientY: y(8 * 60), button: 0, pointerType, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: y(9 * 60 + 25), pointerType, pointerId: 1 });
+    letGo(9 * 60 + 25);
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(within(capture).getByText(/^Overlaps Collect the sources/)).toBeVisible();
+    expect(draft()).toHaveClass('beside');
   });
 
   it('with nothing left to place, a hold on empty time drafts an hour there, and Capture saves it as an Inbox item with its block', async () => {
@@ -1211,6 +1696,7 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     // The default hours open at 7am, and nothing is on Thursday yet.
     const item = await save(t, 'Thu Nov 5, 7am to 8am');
     expect(await blocks(t, item.id as string)).toEqual([[at('2026-11-05', 7), at('2026-11-05', 8)]]);
+    await waitFor(() => expect(day).toHaveFocus());
   });
 
   it('a right-click on time gone by offers nothing', async () => {

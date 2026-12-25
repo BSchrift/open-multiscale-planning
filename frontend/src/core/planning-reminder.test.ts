@@ -14,7 +14,10 @@ const ID = weekPlanningId(WEEK);
 const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const WEDNESDAY = at('2026-11-11', '10:00');
 
-async function remind(seed: (w: Writer) => Promise<unknown> = async () => undefined, options: { on?: boolean; away?: { start: string; end: string }[] } = {}) {
+async function remind(
+  seed: (w: Writer) => Promise<unknown> = async () => undefined,
+  options: { on?: boolean; away?: { start: string; end: string }[]; counts?: string[] } = {},
+) {
   const clock = fixedClock(WEDNESDAY, ZONE);
   const db = await openTestDb();
   await transact(db, clock, seed);
@@ -26,6 +29,7 @@ async function remind(seed: (w: Writer) => Promise<unknown> = async () => undefi
     clock,
     plans: [],
     inbox: 3,
+    counts: options.counts ?? [],
     on: options.on ?? true,
     away: (options.away ?? []).map((a, i) => ({ id: `a${i}`, ...a })),
   });
@@ -42,6 +46,11 @@ describe('the weekly reminder', () => {
       body: 'About 30m. Fri 5pm is free.',
       actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
     });
+  });
+
+  it('carries the counts line of the card to plan, counts only, never names', async () => {
+    const counts = ['3 in your Inbox', '4 need a new time', '2 one offs due'];
+    expect((await remind(undefined, { counts }))!.body).toBe('About 30m. 3 in your Inbox · 4 need a new time · 2 one offs due. Fri 5pm is free.');
   });
 
   it('goes once planning is scheduled, finished or deleted, with the switch off, or on away dates', async () => {

@@ -19,7 +19,7 @@ import { transact, updateSettings } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
 import type { TestPlatform } from '../../platform/testing';
-import type { CaptureShortcut, Platform, PlatformKind, Widgets } from '../../platform/types';
+import type { BrowserPermission, CaptureShortcut, Platform, PlatformKind, Widgets } from '../../platform/types';
 import { HOLD_MS } from '../components/weekgrid';
 import { ToastProvider } from '../components/Toast';
 import { NavProvider, useNav, useOverlay } from './nav';
@@ -32,6 +32,7 @@ import { createUndoHistory } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
+import { noFiles } from '../../core/sync-testing';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -46,6 +47,8 @@ export interface HarnessOptions {
   sync?: AppSync;
   /** Over-the-air updates as the page sees them. Absent by default, as in a browser. */
   updates?: Updater;
+  /** The public site's privacy policy. Absent by default, as in a build with no site. */
+  privacyUrl?: string;
   /** The native side of updates, on the platform. */
   nativeUpdates?: NativeUpdates;
   /** The platform the screens think they're on. */
@@ -56,8 +59,14 @@ export interface HarnessOptions {
   filesBlocked?: true;
   /** As in the Mac app, where macOS draws a block's menu. */
   showMenu?: Platform['showMenu'];
+  /** As in the Mac app, whose Edit › Undo asks the page first. */
+  onUndo?: Platform['onUndo'];
+  /** As in the Mac app, whose Edit › Undo names what it would undo. */
+  setUndoItem?: Platform['setUndoItem'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
+  /** As in a browser that can show a page's notifications. */
+  notificationPermission?: BrowserPermission;
   /** When the running bundle was built, in seconds, as main.tsx passes it. */
   build?: number;
 }
@@ -73,12 +82,17 @@ export interface Harness extends RenderResult {
   history: UndoHistory;
 }
 
-// The app loads the code of Capture, a task's popup and the More tab as soon as it has drawn, so a tap opens them at
-// once. Tests start from there.
-const loadedAhead = Promise.all([AREAS.capture.Screen, AREAS.task.Screen, MorePage].map((s) => s.preload?.()));
+// Every screen's code, and what the shell loads once it has drawn, loaded before a file's first test starts. Otherwise the
+// first test to need one waits on that load too, which on a busy machine takes longer than a find waits, or the test
+// itself has.
+await Promise.all([
+  ...[...Object.values(AREAS).map((a) => a.Screen), MorePage].map((s) => s.preload?.()),
+  import('./setTimesRun'),
+  import('./WhatsNew'),
+  import('./widgets'),
+]);
 
 async function prepare(options: HarnessOptions) {
-  await loadedAhead;
   const clock = fixedClock(options.now ?? '2026-11-02T20:00:00Z', options.zone ?? 'America/Chicago');
   const platform: TestPlatform = Object.assign(
     await createTestPlatform(),
@@ -87,8 +101,11 @@ async function prepare(options: HarnessOptions) {
     options.captureShortcut ? { captureShortcut: options.captureShortcut } : {},
     options.filesBlocked ? { filesBlocked: true as const } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
+    options.onUndo ? { onUndo: options.onUndo } : {},
+    options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
+  if (options.notificationPermission) Object.assign(platform.notifications, { permission: options.notificationPermission });
   const write = <R,>(fn: (w: Writer) => Promise<R>) => transact(platform.db, clock, fn);
   if (!options.firstRun) await write((w) => updateSettings(w, { setup_done_at: '2026-11-01T00:00:00Z' }));
   if (options.seed) await write(options.seed);
@@ -104,7 +121,7 @@ function harness(
 ): Harness {
   const { platform, clock, write, history } = prepared;
   const result = render(
-    <AppProvider platform={platform} clock={clock} history={history} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})}>
+    <AppProvider platform={platform} clock={clock} history={history} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})} {...(options.privacyUrl ? { privacyUrl: options.privacyUrl } : {})}>
       {ui}
     </AppProvider>,
   );
@@ -207,9 +224,6 @@ export async function renderScreen(
 ): Promise<Harness> {
   const layout = options.layout ?? 'desktop';
   const { Screen } = AREAS[area];
-  // Its code loaded first, as the screens loaded ahead are: otherwise the first test in a file, or the one picked out by
-  // name, waits on that load longer than a find waits.
-  await Screen.preload?.();
   return renderInApp(
     <Screen params={options.params ?? {}} layout={layout} presentation={options.presentation ?? 'page'} close={options.close ?? (() => undefined)} />,
     options,
@@ -293,6 +307,40 @@ export function fakeUpdater(
     /** Moves it to another state, as a check would. */
     set,
   } satisfies Updater & { set(next: UpdateStatus): UpdateStatus };
+}
+
+/** Sync as the app sees it, signed in as `email` (no one by default). Nothing reaches a server. */
+export function fakeSync({ email = null }: { email?: string | null } = {}) {
+  const watchers = new Set<() => void>();
+  let syncing = false;
+  return {
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => undefined),
+    syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => syncing,
+    onSyncing: (listener: () => void) => {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
+    /** A sync starting or ending, as the runner tells it. */
+    setSyncing(on: boolean) {
+      syncing = on;
+      for (const watcher of watchers) watcher();
+    },
+    connectCalendar: vi.fn(async () => undefined),
+    refreshCalendar: vi.fn(async () => undefined),
+    disconnectCalendar: vi.fn(async () => undefined),
+    onCalendarConnect: () => () => {},
+    stop: vi.fn(),
+    email: vi.fn(async () => email),
+    eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
+    files: noFiles(),
+  } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 
 /** Renders the whole app, with navigation. */

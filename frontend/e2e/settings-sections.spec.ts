@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord, seed } from './seed';
 import type { Seed } from './seed';
@@ -43,11 +43,11 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test("the browser's Settings has each section in order, Keyboard and Tags on desktop alone, and ends with a link to the source code", async ({ page }, info) => {
+test('Settings has each section in order, Keyboard and Tags on desktop alone, Capture shortcut in the Mac app alone, and ends with a link to the source code', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  // Capture shortcut and Updates are the apps'.
-  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), 'Data retention'];
+  // Capture shortcut is the Mac app's, and Updates a signed app's.
+  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), ...(onMac ? ['Capture shortcut'] : []), 'Data retention', 'Diagnostics'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
   const source = settings(page).getByRole('link', { name: 'Source code' });
   await expect(source).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
@@ -173,7 +173,10 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   await expect(disconnect).toHaveAttribute('aria-expanded', 'true');
   await expect(cal.getByText('Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.')).toBeVisible();
   if (phone) for (const name of ['Disconnect Google Calendar', 'Cancel']) await expectTapTarget(cal.getByRole('button', { name }));
-  await cal.getByRole('button', { name: 'Cancel' }).click();
+  // By keyboard, since WebKit doesn't focus a button it clicks: focus goes back to Disconnect as the question goes.
+  await cal.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(disconnect).toBeFocused();
   await expect(cal.getByText(/^Your blocks stay here/)).toHaveCount(0);
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
 

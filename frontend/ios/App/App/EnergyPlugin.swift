@@ -113,7 +113,7 @@ class EnergyPlugin: CAPPlugin, CAPBridgedPlugin, MXMetricManagerSubscriber {
         return day
     }
 
-    /// MetricKit's JSON of a call stack tree, of which the page reads only the top frame's binary and offset.
+    /// MetricKit's JSON of a call stack tree, of which the page reads only one frame's binary and offset (topFrame).
     private static func tree(_ stacks: MXCallStackTree) -> Any {
         (try? JSONSerialization.jsonObject(with: stacks.jsonRepresentation())) ?? [String: Any]()
     }

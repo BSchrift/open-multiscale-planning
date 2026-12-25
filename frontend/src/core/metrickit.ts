@@ -58,23 +58,46 @@ export function dailyAttributes(day: MetricDay): Attributes {
   };
 }
 
+/** The binaries our own code is built into: the app, the widgets and the share sheet, each named as its Xcode target. */
+const OURS = /^(App|CaptureWidget|ShareExtension)(\.debug\.dylib)?$/;
+
 /**
- * The frame the samples landed in most, as its binary and offset, such as App+0x28a3c, which the build's symbols turn
- * into a function. MetricKit roots each stack at its newest frame. Never the rest of the stack, or any names in it.
+ * The function of ours that did the most work, as its binary and offset, such as CaptureWidget+0x28a3c, which the
+ * build's symbols turn into a name; the binary says whether it was the app or its widgets. MetricKit roots an exception's
+ * stacks at what started the work, most often the Swift runtime's start of a task, which says nothing, so this looks
+ * below it, counting for each of our functions the samples no other of ours below it accounts for. Where none of ours
+ * was sampled, the system function most of the work was in. Never the rest of the stack, or any names in it.
  */
 export function topFrame(tree: MetricException['callStackTree']): string | undefined {
   // Read as untyped JSON: a report of another shape gives no frame rather than stopping telemetry.
-  const stacks: unknown = tree?.callStacks;
-  if (!Array.isArray(stacks)) return undefined;
-  const frames: unknown = (stacks.find((stack) => stack?.threadAttributed) ?? stacks[0])?.callStackRootFrames;
-  if (!Array.isArray(frames)) return undefined;
+  const framesOf = (frames: unknown): Frame[] => (Array.isArray(frames) ? frames.filter((frame) => !!frame && typeof frame === 'object') : []);
   const count = (f: Frame) => (typeof f.sampleCount === 'number' ? f.sampleCount : 0);
-  const top = frames
-    .filter((frame): frame is Frame => !!frame && typeof frame === 'object')
-    .reduce<Frame | undefined>((best, frame) => (count(frame) > (best ? count(best) : -1) ? frame : best), undefined);
-  const offset = top?.offsetIntoBinaryTextSegment;
-  if (typeof top?.binaryName !== 'string' || !top.binaryName || !Number.isSafeInteger(offset) || offset! < 0) return undefined;
-  return `${top.binaryName}+0x${offset!.toString(16)}`;
+  const place = ({ binaryName, offsetIntoBinaryTextSegment: offset }: Frame) =>
+    typeof binaryName === 'string' && binaryName && Number.isSafeInteger(offset) && offset! >= 0 ? `${binaryName}+0x${offset!.toString(16)}` : undefined;
+  const stacks: unknown = tree?.callStacks;
+  const roots = Array.isArray(stacks) ? stacks.flatMap((stack) => framesOf(stack?.callStackRootFrames)) : [];
+
+  const ours = { name: '', own: -Infinity };
+  // The samples under these frames that functions of ours account for.
+  const visit = (frames: Frame[]): number =>
+    frames.reduce((sum, frame) => {
+      const below = visit(framesOf(frame.subFrames));
+      const name = place(frame);
+      if (!name || !OURS.test(frame.binaryName!)) return sum + below;
+      const own = count(frame) - below;
+      if (own > ours.own) Object.assign(ours, { name, own });
+      return sum + Math.max(count(frame), below);
+    }, 0);
+  visit(roots);
+  if (ours.name) return ours.name;
+
+  let deepest: string | undefined;
+  for (let frames = roots; frames.length > 0; ) {
+    const most = frames.reduce((best, frame) => (count(frame) > count(best) ? frame : best));
+    deepest = place(most) ?? deepest;
+    frames = framesOf(most.subFrames);
+  }
+  return deepest;
 }
 
 export function exceptionAttributes(exception: MetricException): Attributes {

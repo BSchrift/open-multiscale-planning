@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import CryptoKit
 import UserNotifications
+import WidgetCore
 
 class BridgeViewController: CAPBridgeViewController {
     /// The web bundle loaded: the one inside the app, or a newer one downloaded over the air.
@@ -477,18 +478,21 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
     private var peak = 0
     private var warnings = 0
     private var pageLoads = 0
-    // active, background or terminated: the last one saved says how the run ended.
-    private var state = "active"
+    // The last one saved says how the run ended.
+    private var state = RunState.active
     private var timer: Timer?
 
     override func load() {
         previous = UserDefaults.standard.dictionary(forKey: Self.key)
+        state = RunState(inBackground: UIApplication.shared.applicationState == .background)
         sample()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.sample() }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(memoryWarning), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
+        // An app opened from closed is in the background too until its scene is, so this says it came to the front.
+        center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.willTerminateNotification, object: nil)
     }
 
@@ -508,7 +512,7 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
         let now = Self.footprint()
         peak = max(peak, now)
         UserDefaults.standard.set([
-            "peak": peak, "last": now, "warnings": warnings, "state": state,
+            "peak": peak, "last": now, "warnings": warnings, "state": state.rawValue,
             "uptime": Int(Date().timeIntervalSince(started)),
         ], forKey: Self.key)
         return now
@@ -522,9 +526,9 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc private func moved(_ note: Notification) {
         switch note.name {
-        case UIApplication.didEnterBackgroundNotification: state = "background"
-        case UIApplication.willTerminateNotification: state = "terminated"
-        default: state = "active"
+        case UIApplication.didEnterBackgroundNotification: state = .background
+        case UIApplication.willTerminateNotification: state = .terminated
+        default: state = .active
         }
         sample()
     }

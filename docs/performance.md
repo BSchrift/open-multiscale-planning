@@ -491,7 +491,7 @@ failing a release; real devices' numbers don't have budgets yet (Budgets, below)
 | On `app.heartbeat` | Mac | Every 5 minutes | `device.battery.charging` (on AC power) and `device.thermal_state` |
 | On `app.heartbeat` | iPhone | Every 5 minutes | `device.battery.charging` (plugged in), `device.low_power` (Low Power Mode) and `device.thermal_state` |
 | `app.energy.daily` | iPhone | When MetricKit delivers a day, about once a day, in the next run | `energy.day`, the day it covers; `energy.cpu_seconds`, `energy.gpu_seconds`, `energy.cellular_bytes`, `energy.wifi_bytes`, `energy.foreground_seconds`, `energy.background_seconds`, and `energy.hang_seconds`, from MetricKit's histogram of hangs, each bucket's middle times its count |
-| `app.energy.exception` | iPhone | When MetricKit reports that iOS stopped the app for too much CPU in the background, or for writing too much to disk | `energy.exception.kind` (cpu or disk), `energy.exception.cpu_seconds` or `energy.exception.disk_bytes`, and `code.function`, the frame sampled most as its binary and offset (App+0x28a3c), never the rest of the stack |
+| `app.energy.exception` | iPhone | When MetricKit reports that iOS stopped the app for too much CPU in the background, or for writing too much to disk | `energy.exception.kind` (cpu or disk), `energy.exception.cpu_seconds` or `energy.exception.disk_bytes`, and `code.function`, the function of ours that did the most work as its binary and offset (App+0x28a3c, or CaptureWidget+0x28a3c for the widgets), or the system's where none of ours was sampled, never the rest of the stack |
 
 Idle wakeups are macOS's own measure of what drains a laptop in the background, and with CPU they're most of what
 Activity Monitor's Energy Impact shows, which an app can't read itself. The Mac app keeps running in the menu bar
@@ -502,8 +502,15 @@ The plugin (`ios/App/App/EnergyPlugin.swift`) reads its measurements in seconds 
 page takes it, and telemetry sends it at launch or with the next heartbeat. MetricKit has no count of background
 wakeups, so the plan's `energy.background_wakeups` isn't sent; background time and CPU stand in for it. The frame in an
 exception is an offset into a binary, not a function name, since MetricKit doesn't symbolicate on the phone: the build's
-symbols (its dSYM) turn it into one. The Simulator never gets a report, so the only check of real ones is on a phone,
+symbols (its dSYM) turn it into one, with `atos -o <binary> -arch arm64 -offset 0x28a3c`. The Simulator never gets a report, so the only check of real ones is on a phone,
 with Xcode's Debug menu, Simulate MetricKit Payloads, then the event in the API's log group.
+
+The widgets' own processor time is part of this. iOS draws every entry of a widget's timeline at each reload. In
+December 2026 a phone reported about three CPU exceptions a day, each at 16 seconds, in SwiftUI's layout and Swift's
+tasks, which the widgets run and the app's own code doesn't. Today and Capture had an entry a minute they drew no
+differently, up to 240 each, and every sync reloaded every widget. So a widget has an entry only
+where it draws differently (`WidgetTimeline.entryDates`), and the app reloads the widgets only for a write that changes
+what they draw, or as it leaves the screen when only the last sync's time has (`WidgetReloads`).
 
 Each sync wakes the radio, so a sync loop is the battery bug most likely to slip in, and `app.sync.count` is the web
 app's only battery signal: browsers don't say how much power a page uses.

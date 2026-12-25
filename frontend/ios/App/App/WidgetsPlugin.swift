@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Capacitor
+import UIKit
 import WidgetCore
 import WidgetKit
 
@@ -33,8 +34,17 @@ class WidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private var files: WidgetFiles? { WidgetFiles.appGroup() }
 
+    /// Read and changed on the main thread only.
+    private var reloads = WidgetReloads()
+
     override func load() {
         WidgetsPlugin.current = self
+        // Still in front, so this reload doesn't count against the widgets' daily budget either.
+        NotificationCenter.default.addObserver(self, selector: #selector(leaving), name: UIApplication.willResignActiveNotification, object: nil)
+    }
+
+    @objc private func leaving() {
+        if reloads.leaving() { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     @objc func status(_ call: CAPPluginCall) {
@@ -44,13 +54,18 @@ class WidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func write(_ call: CAPPluginCall) {
         guard let files else { return call.reject("This build has no App Group for widgets") }
         guard let json = call.getString("json") else { return call.reject("No snapshot") }
+        let change: WidgetFiles.Change
         do {
-            try files.writeSnapshot(Data(json.utf8))
+            change = try files.writeSnapshot(Data(json.utf8))
         } catch {
             return call.reject("The widgets couldn't read that snapshot", nil, error)
         }
         // Reloads asked for while the app is in front don't count against the widgets' daily budget.
-        WidgetCenter.shared.reloadAllTimelines()
+        DispatchQueue.main.async {
+            if self.reloads.wrote(change, inFront: UIApplication.shared.applicationState == .active) {
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        }
         #if DEBUG
         // XCUITest waits for these to know the app wrote the snapshot after a change, and with how many blocks started,
         // so it can wait for the one write a change leads to rather than any write.

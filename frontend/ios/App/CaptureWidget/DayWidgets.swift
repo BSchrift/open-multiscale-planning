@@ -21,7 +21,7 @@ struct Looked<Content: View>: View {
 /// widget's button opens Today with the Now card in view.
 struct NowNextWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "now-next", provider: DayProvider()) { entry in
+        StaticConfiguration(kind: "now-next", provider: DayProvider(minutes: true)) { entry in
             NowNextEntry(entry: entry)
         }
         .configurationDisplayName("Now and next")
@@ -49,7 +49,7 @@ private struct NowNextEntry: View {
 /// Capture: one tap into Capture, and how full the Inbox is.
 struct CaptureHomeWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "capture-home", provider: DayProvider()) { entry in
+        StaticConfiguration(kind: "capture-home", provider: DayProvider(minutes: false)) { entry in
             Looked { CaptureView(state: entry.state) }
         }
         .configurationDisplayName("Capture")
@@ -87,7 +87,7 @@ struct WeekEntry: TimelineEntry {
 }
 
 /// This week's timeline: an entry now and at each midnight, read from the App Group's snapshot. The app reloads it
-/// whenever it writes a snapshot, which is when anything else it shows changes.
+/// when it writes a snapshot that draws differently, which is when anything else it shows changes.
 struct WeekProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekEntry { WeekProvider.sample(at: Date()) }
 

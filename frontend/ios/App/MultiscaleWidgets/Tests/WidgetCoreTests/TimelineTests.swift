@@ -58,6 +58,55 @@ final class TimelineTests: XCTestCase {
         XCTAssertTrue(WidgetTimeline.entryDates(started, from: t("2026-11-18T17:06:00Z")).contains(t("2026-11-18T17:11:00Z")))
     }
 
+    /// Six blocks an hour or more apart, today and tomorrow, seen from 8am.
+    private func spacedDays() -> (loaded: LoadedSnapshot, now: Date) {
+        let now = t("2026-11-18T16:00:00Z")
+        var s = Fixtures.snapshot("now")
+        let base = s.blocks[1]
+        s.syncedAt = now
+        s.blocks = [0, 24].flatMap { day in
+            [1, 3.5, 5.5, 7, 9, 11].map { hour in
+                var b = base
+                b.id = "b\(day)-\(hour)"
+                b.start = now.addingTimeInterval((Double(day) + hour) * 3600)
+                b.end = b.start.addingTimeInterval(3600)
+                (b.startedAt, b.pausedAt, b.endedAt, b.answer) = (nil, nil, nil, nil)
+                return b
+            }
+        }
+        return (.ok(s), now)
+    }
+
+    func testAWidgetThatCountsNoMinutesHasNoEntryForThem() {
+        // iOS draws every entry each time the widgets reload, and counts the processor time that takes.
+        let (loaded, now) = spacedDays()
+        XCTAssertEqual(WidgetTimeline.entryDates(loaded, from: now).count, WidgetTimeline.maxEntries)
+        let dates = WidgetTimeline.entryDates(loaded, from: now, minutes: false)
+        XCTAssertLessThanOrEqual(dates.count, 25)
+        XCTAssertEqual(dates.last, t("2026-11-19T08:00:00Z"), "and still covers the day, to its midnight")
+    }
+
+    func testTodayCaptureAndInboxDrawTheSameBetweenTheirEntries() {
+        func drawn(_ s: WidgetState) -> [String] {
+            let (earlier, rows) = s.day(limit: 20)
+            return [s.mode.rawValue, s.todayHead.left, s.todayHead.right, s.todayHeadSaid, s.todayLabel(limit: 20), s.countsSaid, "\(s.counts)",
+                    s.tomorrowSaid ?? "", "\(String(describing: earlier))", "\(rows)", s.captureLabel, s.inboxLine, s.inboxCircle.said]
+        }
+        let days = Fixtures.scenarios.map { (Fixtures.loaded($0), Fixtures.moment($0)) } + [spacedDays()]
+        for (loaded, start) in days {
+            let dates = WidgetTimeline.entryDates(loaded, from: start, minutes: false)
+            for (from, to) in zip(dates, dates.dropFirst()) {
+                let entry = WidgetState(loaded, at: from)
+                for d in stride(from: from, to: to, by: 60).dropFirst() {
+                    let s = WidgetState(loaded, at: d)
+                    XCTAssertEqual(drawn(s), drawn(entry), "\(d)")
+                    // The Smart Stack's order too.
+                    XCTAssertEqual(WidgetTimeline.relevance(s).score, WidgetTimeline.relevance(entry).score, "\(d)")
+                }
+            }
+        }
+    }
+
     func testSignedOutOrWithoutASnapshotNeedsOneEntry() {
         let now = Date()
         XCTAssertEqual(WidgetTimeline.entryDates(.missing, from: now), [now])

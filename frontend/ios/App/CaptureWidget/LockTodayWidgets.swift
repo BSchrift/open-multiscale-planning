@@ -7,7 +7,7 @@ import WidgetUI
 /// Today after unlock.
 struct LockNowWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "lock-now-next", provider: DayProvider()) { entry in
+        StaticConfiguration(kind: "lock-now-next", provider: DayProvider(minutes: true)) { entry in
             LockEntry(state: entry.state, family: nil)
         }
         .configurationDisplayName("Now and next")
@@ -20,7 +20,7 @@ struct LockNowWidget: Widget {
 /// already sit in the Lock Screen's corner, so there's no second Capture button.
 struct LockInboxWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "lock-inbox", provider: DayProvider()) { entry in
+        StaticConfiguration(kind: "lock-inbox", provider: DayProvider(minutes: false)) { entry in
             LockEntry(state: entry.state, family: .inbox)
         }
         .configurationDisplayName("Inbox")
@@ -57,7 +57,7 @@ private struct LockEntry: View {
 /// anywhere else opens Today.
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "today", provider: DayProvider()) { entry in
+        StaticConfiguration(kind: "today", provider: DayProvider(minutes: false)) { entry in
             TodayEntry(state: entry.state)
         }
         .configurationDisplayName("Today")

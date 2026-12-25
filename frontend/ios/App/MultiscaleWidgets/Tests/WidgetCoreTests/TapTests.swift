@@ -134,6 +134,40 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(files.readSnapshot(), .missing)
     }
 
+    func testAWriteSaysWhetherTheWidgetsWouldDrawItDifferently() throws {
+        func write(_ change: (inout Snapshot) -> Void = { _ in }) throws -> WidgetFiles.Change {
+            var s = Fixtures.snapshot("now")
+            change(&s)
+            return try files.writeSnapshot(WidgetJSON.encoder.encode(s))
+        }
+        XCTAssertEqual(try write(), .drawn, "the first")
+        XCTAssertEqual(try write { $0.writtenAt += 60 }, .nothing)
+        let later = Fixtures.moment("now").addingTimeInterval(600)
+        XCTAssertEqual(try write { $0.syncedAt = later }, .syncTime)
+        XCTAssertEqual(files.readSnapshot().snapshot?.syncedAt, later, "saved all the same, for the next timeline")
+        XCTAssertEqual(try write { $0.blocks[0].end += 60 }, .drawn)
+        files.clear()
+        XCTAssertEqual(try write(), .drawn, "after signing out")
+    }
+
+    func testWidgetsReloadForAChangeAtOnceAndForASyncsTimeAsTheAppLeaves() {
+        var reloads = WidgetReloads()
+        XCTAssertTrue(reloads.wrote(.drawn, inFront: true))
+        XCTAssertFalse(reloads.leaving(), "nothing since")
+        // Several syncs with nothing new, while the app covers the widgets, are one reload.
+        XCTAssertFalse(reloads.wrote(.syncTime, inFront: true))
+        XCTAssertFalse(reloads.wrote(.syncTime, inFront: true))
+        XCTAssertTrue(reloads.leaving())
+        XCTAssertFalse(reloads.leaving())
+        XCTAssertFalse(reloads.wrote(.nothing, inFront: false))
+        // A background refresh, with the widgets in view.
+        XCTAssertTrue(reloads.wrote(.syncTime, inFront: false))
+        // A change's reload tells them the sync's time too.
+        XCTAssertFalse(reloads.wrote(.syncTime, inFront: true))
+        XCTAssertTrue(reloads.wrote(.drawn, inFront: true))
+        XCTAssertFalse(reloads.leaving())
+    }
+
     func testClearTakesTheSnapshotAndTheQueue() throws {
         try files.writeSnapshot(Fixtures.data("snapshots/now.json"))
         try files.actions.enqueue(.pause, blockId: "spec", rev: "x", at: Date())

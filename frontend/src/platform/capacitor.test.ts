@@ -60,6 +60,7 @@ vi.mock('@capacitor/local-notifications', () => ({
       native.timeline.push(pendingIds());
     }),
     removeDeliveredNotificationsById: vi.fn(async () => undefined),
+    removeAllDeliveredNotifications: vi.fn(async () => undefined),
     getPending: vi.fn(async () => {
       native.timeline.push(pendingIds());
       return { notifications: native.pending };
@@ -334,6 +335,21 @@ describe('notifications', () => {
     expect(scheduled.map((n) => (n.extra as { reminder: Reminder }).reminder.id)).toEqual(list.slice(0, 64).map((r) => r.id));
   });
 
+  it('past 64, heads-ups are the first to go, latest first', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    const minute = (i: number) => new Date(Date.parse('2030-01-01T10:00:00Z') + i * 60_000).toISOString();
+    const list = Array.from({ length: 66 }, (_, i) =>
+      i % 2 ? reminder({ id: `h${i}`, kind: 'before_start', at: minute(i), until: minute(i + 5), actions: [] }) : reminder({ id: `r${i}`, at: minute(i) }),
+    );
+    await notifications.replaceAll(list);
+    const scheduled = vi.mocked(LocalNotifications.schedule).mock.calls[0]![0].notifications;
+    const ids = scheduled.map((n) => (n.extra as { reminder: Reminder }).reminder.id);
+    expect(ids).toHaveLength(64);
+    expect(ids).not.toContain('h63');
+    expect(ids).not.toContain('h65');
+    expect(ids).toContain('r64');
+  });
+
   it('does not call schedule with an empty list', async () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([]);
@@ -354,6 +370,14 @@ describe('notifications', () => {
     await notifications.cancel(['b1:end']);
     expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id }] });
     expect(LocalNotifications.removeDeliveredNotificationsById).toHaveBeenCalledWith({ ids: [id] });
+  });
+
+  it('clear cancels everything pending and removes every delivered one', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder()]);
+    await notifications.clear();
+    expect(native.pending).toEqual([]);
+    expect(LocalNotifications.removeAllDeliveredNotifications).toHaveBeenCalled();
   });
 
   it('reads back what is pending', async () => {

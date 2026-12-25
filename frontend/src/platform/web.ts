@@ -1,19 +1,20 @@
 // The browser build: the web app on the environment's zone, `vite dev` and Playwright screens. Its database is SQLite on
 // the origin private file system (OPFS), in a worker (opfs.worker.ts), so each change is on disk once it commits. Where
-// the browser can't run that, as in Safari's private windows, it's sql.js in memory, saved whole to IndexedDB after each
-// change, as every browser did before OPFS. Sign-in lives in IndexedDB.
-// shortcut: reminders are in-memory, so the web app never notifies; use the Notifications API if it should.
+// the browser can't run that, as in Safari's private windows, it's the same SQLite build in memory, saved whole to
+// IndexedDB after each change, as every browser did before OPFS. Sign-in lives in IndexedDB. Notifications come from
+// the open tab (web-notifications.ts).
 
-import initSqlJs from 'sql.js';
-import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
+import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import { openDb } from '../core/db';
 import type { SqlDriver } from '../core/db';
 import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle, memoryNotifications } from './memory';
 import type { OpfsCall, OpfsResponse } from './opfs.worker';
-import { sqlJsDriver } from './sqljs-driver';
-import type { Platform } from './types';
+import { sqliteWasmDriver } from './sqlite-wasm-driver';
+import type { Notifications, Platform } from './types';
 import { FILE, get, openStore, put, STORE } from './web-file';
+import { webNotifications } from './web-notifications';
 
 /** SQLite on OPFS, in its worker. Undefined where this browser can't run it. */
 async function openOpfs(): Promise<SqlDriver | undefined> {
@@ -53,7 +54,8 @@ async function openOpfs(): Promise<SqlDriver | undefined> {
     opened = await call<boolean>({ op: 'open' });
   } catch (err) {
     // One that couldn't open the database is a failure. One that never ran, such as a module worker this browser
-    // can't load, leaves IndexedDB, which still has a copy (opfs.worker.ts).
+    // can't load, keeps the database in IndexedDB, as a browser without OPFS does. Where the worker ran before, that
+    // starts empty and fills from the server: the database it moved to OPFS stays there for its next run.
     if (!stopped) throw err;
     console.warn('Keeping the database in IndexedDB:', stopped.message);
   }
@@ -72,19 +74,29 @@ async function openOpfs(): Promise<SqlDriver | undefined> {
   };
 }
 
-/** sql.js in memory, from the file in IndexedDB, and saved back whole after each change. */
+/** SQLite in memory, from the file in IndexedDB, and saved back whole after each change. */
 async function openInIndexedDb() {
-  const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+  // Loaded only here, so a browser on OPFS never loads it on the page, only in its worker.
+  const { default: init } = await import('@sqlite.org/sqlite-wasm');
+  // The bundler's URL for the WebAssembly, as in opfs.worker.ts.
+  const sqlite3 = await (init as unknown as (module: { locateFile(): string }) => Promise<Sqlite3Static>)({ locateFile: () => wasmUrl });
+  const { capi, wasm } = sqlite3;
+  const sqlite = new sqlite3.oo1.DB(':memory:');
   // Private windows can block IndexedDB; the app then simply starts empty on reload.
-  const sqlite = new SQL.Database(await get<Uint8Array>(FILE).catch(() => undefined));
-  const db = await openDb(sqlJsDriver(sqlite));
+  const file = await get<Uint8Array>(FILE).catch(() => undefined);
+  if (file?.byteLength) {
+    // SQLite frees the copy in its memory when the database closes, and grows it as the database does.
+    const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
+    sqlite.checkRc(capi.sqlite3_deserialize(sqlite, 'main', wasm.allocFromTypedArray(file), file.byteLength, file.byteLength, flags));
+  }
+  const db = await openDb(sqliteWasmDriver(sqlite));
 
   // shortcut: a reload or a closed tab within 200ms of an edit loses it, since a browser drops a write started as the page
   // goes, and each save writes the whole file. Only browsers without OPFS take this path.
   let timer: ReturnType<typeof setTimeout> | undefined;
   db.subscribe(() => {
     clearTimeout(timer);
-    timer = setTimeout(() => void put({ [FILE]: sqlite.export() }).catch(() => undefined), 200);
+    timer = setTimeout(() => void put({ [FILE]: capi.sqlite3_js_db_export(sqlite) }).catch(() => undefined), 200);
   });
   return db;
 }
@@ -133,6 +145,31 @@ function holdDatabase(): Promise<boolean> {
   });
 }
 
+/**
+ * The tab's notifications, where a page's can show: not in Safari on the iPhone outside a Home Screen app, which has
+ * none, nor in Chrome on Android, which shows them only from a service worker. There they're kept and never shown.
+ */
+function tabNotifications(): Notifications {
+  if (typeof Notification === 'undefined' || /Android/i.test(navigator.userAgent)) return memoryNotifications();
+  const onVisible = (listener: () => void) =>
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') listener();
+    });
+  return webNotifications({
+    Notification,
+    onVisible,
+    onPermissionChange(listener) {
+      navigator.permissions?.query({ name: 'notifications' }).then(
+        (status) => status.addEventListener('change', listener),
+        () => undefined,
+      );
+      // Where the browser doesn't report a change, it's read again as the tab comes back.
+      onVisible(listener);
+    },
+    focus: () => window.focus(),
+  });
+}
+
 /** A phone browser's short vibration, as on Android. Desktop browsers and iPhones have none, and it does nothing there. */
 export async function vibrateOnce(): Promise<void> {
   navigator.vibrate?.(10);
@@ -168,9 +205,9 @@ export async function createWebPlatform(): Promise<Platform> {
   return {
     kind: 'web',
     db,
-    // The worker can stop later and leave IndexedDB's copy, which the diagnostic log notes as a warning.
-    database: opfs ? 'sqlite-wasm on OPFS' : 'sql.js in IndexedDB',
-    notifications: memoryNotifications(),
+    // The worker can stop later, which the diagnostic log notes as a warning.
+    database: opfs ? 'sqlite-wasm on OPFS' : 'sqlite-wasm in IndexedDB',
+    notifications: tabNotifications(),
     tokens: {
       get: async (key) => ((await tokenRequest('readonly', (files) => files.get(`token:${key}`))) as string | undefined) ?? null,
       set: async (key, value) => void (await tokenRequest('readwrite', (files) => files.put(value, `token:${key}`))),

@@ -7,7 +7,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { addDays, formatDate, localDate, today } from '../../../core/dates';
-import { readSearch, restore, searchNotes } from '../../../core/memos';
+import { restore } from '../../../core/memos';
+import { matcher } from '../../../core/search';
 import { deletedNotes, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
@@ -16,7 +17,7 @@ import { recorded } from '../../../core/undo';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { Button, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
+import { Button, Fold, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
 import { NotePopup } from './NotePopup';
@@ -60,9 +61,9 @@ export default function Screen(props: ScreenProps) {
 
   const term = query.trim();
   // The typed tags are why a note is found, so its row leaves them out, and only the other words are underlined.
-  const typed = readSearch(term, known);
+  const m = matcher(term, known);
   const tagged = notes?.filter((n) => matchesFilter(n.tags, filter)) ?? [];
-  const hits = searchNotes(tagged, term, known);
+  const hits = tagged.filter((n) => m.test([n.title, n.body], n.tags));
   const listed = hits.slice(0, shown);
   const more = hits.length - listed.length;
 
@@ -101,7 +102,7 @@ export default function Screen(props: ScreenProps) {
 
   const thisYear = today(clock).slice(0, 4);
   const tagColour = (tag: string) => colourOf(tag, data?.settings ?? {});
-  const shownTags = (note: NoteRow) => tagsShown(note.tags, filter).filter((tag) => !typed.tags.includes(tag));
+  const shownTags = (note: NoteRow) => tagsShown(note.tags, filter).filter((tag) => !m.query.tags.includes(tag));
   const opener = (note: NoteRow) => (el: HTMLButtonElement) => setOpen({ id: note.id, opener: el });
   const rowRef = (id: string) => (el: HTMLButtonElement | null) => void (el ? rows.current.set(id, el) : rows.current.delete(id));
   const list = (items: readonly NoteRow[]) => (
@@ -110,7 +111,7 @@ export default function Screen(props: ScreenProps) {
         <li key={note.id}>
           <NoteRowButton
             note={note}
-            term={typed.text}
+            term={m.query.words.join(' ')}
             homes={names}
             today={today(clock)}
             tags={shownTags(note)}
@@ -234,8 +235,8 @@ export default function Screen(props: ScreenProps) {
             <span className="strong">Recently deleted</span>
             <span className="small quiet">{deleted.length}</span>
           </button>
-          {binOpen && (
-            <ul id={ids.deleted} className="nlist">
+          <Fold open={binOpen} id={ids.deleted}>
+            <ul className="nlist">
               {deleted.map((note) => {
                 const day = note.deleted_at ? localDate(note.deleted_at, clock.zone()) : today(clock);
                 return (
@@ -254,7 +255,7 @@ export default function Screen(props: ScreenProps) {
                 );
               })}
             </ul>
-          )}
+          </Fold>
         </div>
       )}
       {open && (

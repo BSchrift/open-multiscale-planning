@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { PaneShown } from '../../app/store';
 import { renderInApp, renderScreen } from '../../app/testing';
 import type { Layout } from '../../app/registry';
 import { TagFilter, useTagFilter } from '../../components/ds';
@@ -118,9 +119,15 @@ describe('Capture with tags, on desktop', () => {
         await w.create('task', { kind: 'inbox', title: 'Call the bank' });
       },
     });
-    await userEvent.type(await screen.findByRole('combobox', { name: /Capture to/ }), 'Call the plumber #home ');
-    const list = screen.getByRole('listbox', { name: 'A new task or one you have' });
-    expect(within(list).getAllByRole('option')[0]).toHaveAccessibleName('New Inbox task: Call the plumber');
+    await userEvent.type(await screen.findByRole('combobox', { name: /Capture to/ }), 'Call the ');
+    const first = () => within(screen.getByRole('listbox', { name: 'A new task or one you have' })).getAllByRole('option')[0];
+    await waitFor(() => expect(first()).toHaveAccessibleName('New Inbox task: Call the'));
+    // In a tag word the list is the tags', and then the search's again.
+    await userEvent.type(field(), 'plumber #home');
+    expect(screen.queryByRole('listbox', { name: 'A new task or one you have' })).toBeNull();
+    expect(options()).toHaveLength(1);
+    await userEvent.type(field(), ' ');
+    await waitFor(() => expect(first()).toHaveAccessibleName('New Inbox task: Call the plumber'));
   });
 
   it('keeps the words of a tag before other words, and tags the task', async () => {
@@ -220,14 +227,56 @@ describe('Capture with tags, on phone', () => {
   });
 });
 
+// Main's other readings of the line: a day and time, an address, and Capture's own day.
+describe.each(['desktop', 'phone'] as const)('Capture with tags beside what else it finds in the name, on %s', (layout) => {
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  it('takes a day and time out of the name before its tags, and saves the day, the tags and what is left', async () => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Call the dentist tomorrow #calls ');
+    await userEvent.click(screen.getByRole('button', { name: 'Add this day and time: Tomorrow' }));
+    expect(field()).toHaveValue('Call the dentist #calls');
+    expect(screen.getByText('Saves as “Call the dentist”')).toBeInTheDocument();
+    // With Day showing, the list of tasks is closed, and a tag word still has its own.
+    await userEvent.type(field(), ' #ho');
+    expect(options().map((o) => o.getAttribute('aria-label'))).toEqual(['#home, 1 item', 'New tag #ho']);
+    await userEvent.type(field(), 'me');
+    await save();
+    await waitFor(async () => expect(await saved(t.db)).toEqual([{ title: 'Call the dentist', tags: ['calls', 'home'] }]));
+    expect((await listRecords(t.db, 'task'))[0]!.schedule).toMatchObject({ type: 'once' });
+  });
+
+  it("offers no day from a tag's own word, nor one that would leave only tags", async () => {
+    await open(layout);
+    await userEvent.type(field(), 'Plan the party #friday ');
+    expect(screen.queryByRole('button', { name: /^Add this day and time/ })).toBeNull();
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'Tomorrow #errands ');
+    await waitFor(() => expect(fills()).toEqual(['#errands']));
+    expect(screen.queryByRole('button', { name: /^Add this day and time/ })).toBeNull();
+  });
+
+  it('takes an address as a link, the tags after it leaving the name', async () => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Pay https://a.example/bill #home ');
+    await userEvent.click(screen.getByRole('button', { name: 'Add this link: a.example' }));
+    await waitFor(() => expect(field()).toHaveValue('Pay a.example #home '));
+    await save();
+    await waitFor(async () => expect(await saved(t.db)).toEqual([{ title: 'Pay a.example', tags: ['home'] }]));
+    expect(await listRecords(t.db, 'attachment')).toMatchObject([{ kind: 'link', url: 'https://a.example/bill' }]);
+  });
+});
+
 describe('Capture over a screen showing the tag filter', () => {
-  function Filtered(props: { untagged?: boolean; slot?: boolean }) {
+  function Filtered(props: { untagged?: boolean; slot?: boolean; behind?: boolean }) {
     const { filter, setFilter } = useTagFilter();
     const [capturing, setCapturing] = useState(false);
     return (
       <>
         {props.slot !== false && (
-          <TagFilter filter={filter} onChange={setFilter} known={['errands', 'home']} here={new Map()} shown={1} total={2} colourOf={() => 'red'} phone={false} statusId="status" />
+          <PaneShown.Provider value={!props.behind}>
+            <TagFilter filter={filter} onChange={setFilter} known={['errands', 'home']} here={new Map()} shown={1} total={2} colourOf={() => 'red'} phone={false} statusId="status" />
+          </PaneShown.Provider>
         )}
         <button type="button" onClick={() => setFilter({ tags: ['errands'], match: 'any' })}>
           Choose
@@ -263,6 +312,11 @@ describe('Capture over a screen showing the tag filter', () => {
     cleanup();
     localStorage.clear();
     await capture(<Filtered slot={false} />);
+    expect(document.querySelector('.capsaves')).toBeNull();
+    cleanup();
+    localStorage.clear();
+    // A tab left behind another stays mounted, its filter with it.
+    await capture(<Filtered behind />);
     expect(document.querySelector('.capsaves')).toBeNull();
   });
 

@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSideways, expectTapTarget, openSeeded } from './seed';
 import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
 
 // A practice's session and a planning block open one popup everywhere, in the task popup's frame: from Today's
-// calendar and list, Week's grid and phone day, the Now card, Done, To schedule, the prompts and Goals. Its block's section
+// calendar and list, Week's grid and phone day, the Now card, Done, Unscheduled, the prompts and Goals. Its block's section
 // comes first, then the practice's goal, schedule and notes, then Drop practice, Cancel and Save.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -91,7 +91,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // The Now card's name opens it with the session under way; on phone, the block under way does.
-  if (phone) await openBlock(page, timeline.getByRole('button', { name: /^Piano practice, 1:45pm to 2:30pm/ }), true);
+  if (phone) await openBlock(page, timeline.getByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }), true);
   else await page.getByRole('region', { name: 'Current block' }).getByRole('button', { name: 'Piano practice' }).click();
   await expectFrame(popup, 'Time block', phone);
   await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Mark done', 'Pause']);
@@ -118,12 +118,12 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   expect(errors).toEqual([]);
 });
 
-test("To schedule and Done: a practice's name opens the same popup, with Pause practice where there's no block", async ({ page }, info) => {
+test("Unscheduled and Done: a practice's name opens the same popup, with Pause practice where there's no block", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
-  // On phone, To schedule is in the sheet behind the strip's count, today's cards first.
-  await (phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: /^Stretch, Practice/ }).click();
+  // On phone, it's in the sheet behind the strip's count, where a session opens a sheet of its own.
+  await (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' })).getByRole('button', { name: /^Stretch, Practice, / }).first().click();
   const card = phone ? page.getByRole('dialog', { name: 'Stretch' }) : page.getByRole('group', { name: 'Stretch' });
   await card.getByRole('button', { name: 'Stretch', exact: true }).click();
   const stretch = page.getByRole('dialog', { name: 'Stretch' }).and(page.locator('.taskpop'));
@@ -184,26 +184,14 @@ test("Week: a session opens the same popup from the grid, while editing too, and
     await (await openStrip(page)).getByRole('button').nth(2).tap();
     await openBlock(page, page.getByRole('slider', { name: /^Piano practice, 7am to 7:30am/ }), true);
     await expectFrame(popup, 'Time block', phone);
-    await shoot(page, popup, shot('week'));
-    await popup.getByRole('button', { name: 'Cancel' }).click();
-    // Editing the week, its section has the session's length too.
-    await phoneView(page, "Edit this week's plan");
-    await (await openStrip(page)).getByRole('button').nth(2).tap();
-    await page.getByRole('slider', { name: /^Piano practice\./ }).tap();
-    await expectFrame(popup, 'Time block', phone);
+    // Its section has the session's length.
     await expectTapTarget(popup.getByRole('region', { name: 'Time block' }).getByRole('slider', { name: 'Length' }));
-    await shoot(page, popup, shot('week-editing'));
+    await shoot(page, popup, shot('week'));
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
     await page.getByRole('button', { name: /^Piano practice, Wed Nov 4, 7am to 7:30am/ }).click();
     await expectFrame(popup, 'Time block', phone);
     await shoot(page, popup, shot('week'));
-    await popup.getByRole('button', { name: 'Cancel' }).click();
-    // While editing, where a click on a practice did nothing before.
-    await page.getByRole('button', { name: "Edit this week's plan" }).click();
-    await page.getByRole('group', { name: /^Piano practice, Wed Nov 4/ }).click();
-    await expectFrame(popup, 'Time block', phone);
-    await shoot(page, popup, shot('week-editing'));
   }
   expect(errors).toEqual([]);
 });

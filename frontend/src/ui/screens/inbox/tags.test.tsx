@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { filtered, pills, slotButton } from '../tags-testing';
+import { filtered, findSlotButton, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -51,7 +51,7 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     await screen.findByText('Book the car service');
     const heading = screen.getByRole('heading', { name: 'Inbox', level: 1 });
     // After the title on its line on desktop, on its own row under it on phone.
-    const slot = slotButton().closest('.tagslot')!;
+    const slot = (await findSlotButton()).closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling).toBe(layout === 'desktop' ? true : slot);
     expect(screen.getByRole('button', { name: 'Process 7 items' })).toBeInTheDocument();
 
@@ -134,9 +134,9 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     expect(reads()).toBe(0);
     await t.write((w) => w.set('task', 'i6', { tags: ['reading'] }));
     await waitFor(() => expect(pills(row('Read the long article'))).toEqual(['#reading']));
-    await userEvent.click(slotButton());
+    await userEvent.click(await findSlotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
-    expect(within(picker).getByRole('option', { name: '#reading, 1 here' })).toBeInTheDocument();
+    expect(await within(picker).findByRole('option', { name: '#reading, 1 here' })).toBeInTheDocument();
     expect(reads()).toBe(1);
   });
 

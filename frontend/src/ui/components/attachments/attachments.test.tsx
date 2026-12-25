@@ -67,6 +67,23 @@ async function open(options: HarnessOptions & { signedIn?: boolean; layout?: Lay
 const photoFile = (name = 'Whiteboard.png', size = 3) => new File([new Uint8Array(size)], name, { type: 'image/png' });
 
 describe('attachments in the popup', () => {
+  // As Address takes focus, the iPhone settles which fields its keyboard bar's arrows reach, and leaves out one that's
+  // covered or off the screen.
+  it("Add link shows both of its fields before Address takes focus, so the keyboard's Next reaches the name", async () => {
+    const { section } = await open({ signedIn: false });
+    const scrolled: [Element, unknown, boolean][] = [];
+    Element.prototype.scrollIntoView = function (options) {
+      scrolled.push([this, options, document.activeElement?.tagName === 'INPUT']);
+    };
+    try {
+      await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+    expect(scrolled).toEqual([[within(section).getByRole('group', { name: 'Paste a link' }), { block: 'nearest' }, false]]);
+    expect(within(section).getByRole('textbox', { name: 'Address' })).toHaveFocus();
+  });
+
   it('adds a link, opens it outside the app, and removes it with Undo', async () => {
     const { t, section } = await open({ signedIn: false });
     // Not signed in, so there's nowhere to keep a photo: only Add link, which opens its fields at once.
@@ -236,6 +253,8 @@ describe('attachments in the popup', () => {
     };
     const { section } = await open({ seed: ten, signedIn: false });
     expect(await within(section).findByText('A task can have up to 10 attachments.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(section).getByText('A task can have up to 10 attachments.').childNodes).toHaveLength(1);
     expect(within(section).queryByRole('button', { name: /^Add (link|photo)$/ })).toBeNull();
   });
 });

@@ -151,6 +151,8 @@ p {
   inset: 0;
   overflow-y: auto;
   padding: var(--space-6) var(--space-8) calc(var(--space-16) + var(--space-8));
+  /* With the corner card up (BlockPrompts.tsx sets --prompt), room at the foot for it and the gap under it. */
+  padding-bottom: max(calc(var(--space-16) + var(--space-8)), calc(var(--prompt, 0px) + var(--space-6) + var(--space-4)));
 }
 
 [data-layout='desktop'] .flowpane {
@@ -170,6 +172,30 @@ p {
   background: var(--ground);
   font-size: var(--fs-body);
   line-height: 1.4;
+  /* How far above the foot of the screen the tab bar stands, clear of the home indicator, and with it all that stands on
+     the bar: a page's last row, a tray, a toast, Search's field. */
+  --home: max(var(--space-2), env(safe-area-inset-bottom));
+  --barfoot: var(--home);
+  /* How much of the page the keyboard covers, or is about to (app/keyboard.ts). */
+  --keys: max(var(--keyboard, 0px), var(--keyboard-coming, 0px));
+}
+
+/* The keyboard with its bar, before the first has come up to be measured: a little under half the screen on each iPhone. */
+:root[data-platform='ios'] {
+  --keyboard-coming: max(45vh, 336px);
+}
+
+/* While Search's field is typed in, the page stays where it is, and the tab bar and the field on it stand above the
+   keyboard. It has data-typing a moment longer than focus (screens/search), so a tap on the bar, which takes focus as it
+   begins, ends where it began. */
+[data-layout='phone']:has(.srdock:is(:focus-within, [data-typing])) {
+  --barfoot: max(var(--home), calc(var(--keys) + var(--space-2)));
+}
+
+/* At the accessibility text sizes the bar and the field together would leave the results hardly a row, so the bar stays
+   at the foot, under the keyboard, and the field stands where the bar would. */
+[data-layout='phone']:has(.srdock.big:is(:focus-within, [data-typing])) {
+  --barfoot: max(var(--home), calc(var(--keys) + var(--space-2) - 60px - var(--space-3)));
 }
 
 [data-layout='phone'] .mainarea {
@@ -189,15 +215,15 @@ p {
   overflow-y: auto;
   /* Room for the tab bar and a docked tray above it, as when the page stopped at the tab bar. */
   --pane-start: calc(var(--space-4) + var(--space-1));
-  padding: var(--pane-start) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + max(var(--space-2), env(safe-area-inset-bottom)) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
-  scroll-padding-bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 76px);
+  padding: var(--pane-start) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + var(--barfoot) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
+  scroll-padding-bottom: calc(60px + var(--barfoot) + 76px);
 }
 
 /* A flow covers everything, tab bar included, and brings its own bottom bar. */
 [data-layout='phone'] .flowpane {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-raised) + 6);
+  z-index: calc(var(--z-nav) + 2);
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
@@ -213,25 +239,74 @@ p {
 }
 
 [data-layout='phone'] .fab {
-  bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
+  bottom: calc(60px + var(--barfoot) + 12px);
 }
 
 /* The docked tray clears the tab bar and the home indicator, centred on the + button beside it. */
 [data-layout='phone'] .tray {
-  bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
+  bottom: calc(60px + var(--barfoot) + 16px);
 }
 
-/* The page scrolls behind the bar, so the ground fills its margins, beside it and down to the foot of the screen, and
-   the page shows only above it: two solid shadows, 16px wider each way, one down past the home indicator. */
+/* Search's circle stands at the tab bar's end, as iOS puts a search tab, and the bar leaves it room. It's as tall as the
+   bar: a button's padding, icon, gap and words, or its least height (phone.css), then the bar's own padding and edges. */
+[data-layout='phone'] :is(.tabs, .tabsearch) {
+  --bar: calc(max(50px, 3 * var(--space-1) + var(--icon-lg) + 1.2 * var(--fs-caption)) + 2 * var(--space-1) + 2px);
+  --circle: calc(var(--bar) + var(--space-2));
+}
+
+/* The page scrolls behind the bar and the circle, so the ground fills round both and down to the foot of the screen, and
+   the page shows only above them: two solid shadows, 16px wider each way, one down past the home indicator, and the same
+   two again as far along as the circle goes. */
 [data-layout='phone'] .tabs {
   position: absolute;
-  inset: auto 0 0;
-  z-index: calc(var(--z-raised) + 3);
-  box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
+  inset: auto var(--circle) 0 0;
+  z-index: var(--z-nav);
+  box-shadow:
+    var(--shadow-1),
+    0 var(--space-4) 0 var(--space-4) var(--ground),
+    0 var(--space-12) 0 var(--space-4) var(--ground),
+    var(--circle) var(--space-4) 0 var(--space-4) var(--ground),
+    var(--circle) var(--space-12) 0 var(--space-4) var(--ground);
+}
+
+[data-layout='phone']:has(.srdock.big) :is(.tabs, .tabsearch) {
+  --barfoot: var(--home);
+}
+
+[data-layout='phone'] .tabsearch {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--barfoot);
+  z-index: var(--z-nav);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bar);
+  height: var(--bar);
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-circle);
+  background: var(--raised);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-1);
+}
+
+[data-layout='phone'] .tabsearch[aria-current='page'] {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+[data-layout='phone'] .tabsearch svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+[data-layout='phone'] .tabsearch:focus-visible {
+  outline-offset: -2px;
 }
 
 [data-layout='phone'] .toast {
-  bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 84px);
+  bottom: calc(60px + var(--barfoot) + 84px);
 }
 
 /* Over a sheet or Process there's no tab bar, and the bottom is busy, so the toast drops from the top. */
@@ -244,7 +319,7 @@ p {
    Over a sheet it still drops from the top. */
 [data-layout]:not(:has(.sheet)) .toast[data-docked] {
   top: auto;
-  bottom: calc(var(--dock) + var(--space-2));
+  bottom: calc(max(var(--dock), env(safe-area-inset-bottom)) + var(--space-2));
   /* At the largest text sizes it scrolls rather than run off the top of the screen. */
   max-height: calc(100vh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
   max-height: calc(100dvh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
@@ -282,6 +357,33 @@ p {
   max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+  /* The browser scrolls a field it focuses, and the line being typed in it, only as far as the sheet's edge, under the
+     buttons pinned at its foot (below) and the padding their shadow fills, so the words being written were hidden. They
+     stop above them instead: the padding, a button's height at the text size, and a gap or a bar's own padding.
+     shortcut: buttons that wrap onto a second row at the largest text still cover the line's foot; measure the bar if
+     that's seen. */
+  scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
+}
+
+/* What was just done in a sheet, with Undo, held at its foot (SheetSays.tsx), over the padding below it. */
+.sheetsaid:not(:empty) {
+  --foot: max(var(--space-8), env(safe-area-inset-bottom));
+  position: sticky;
+  bottom: calc(-1 * var(--foot));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--foot));
+  padding: var(--space-1) var(--space-4) var(--foot);
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: var(--raised);
+}
+
+/* Its words wrap beside Undo, or over it at the largest text. */
+.sheetsaid > span {
+  flex: 1 1 8em;
 }
 
 /* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
@@ -293,16 +395,19 @@ p {
   box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
-/* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
-   grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of its row. */
-[data-layout='phone'] input[type='date'].field {
+/* iOS draws a date or time field as its own control, which kept its width past the field's width: 100%, so a popup
+   holding one grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of
+   its row. */
+[data-layout='phone'] input[type='date'].field,
+[data-layout='phone'] input[type='time'].field {
   display: block;
   -webkit-appearance: none;
   appearance: none;
   min-width: 0;
   max-width: 100%;
 }
-[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value {
+[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value,
+[data-layout='phone'] input[type='time'].field::-webkit-date-and-time-value {
   text-align: left;
 }
 
@@ -312,6 +417,84 @@ p {
   appearance: none;
   padding-right: calc(var(--space-8) + var(--space-1));
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23777' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px;
+}
+
+/* A task's day and time, the same in Capture, the task popup and One offs' add form (components/TimeFields.tsx): Day
+   and Time each with its label above, then its fields. Each is the container its lines are laid out by, so Day's and
+   Time's change together as the text grows. */
+.whenfield {
+  container: when / inline-size;
+}
+
+/* A field and its Clear button on one line at one height, the button at the line's end, so Clear day sits over Clear
+   time. Two fields share the line evenly: a set time's Starts at and Ends at, each labelled above (labelled), or a
+   range's two ends either side of "to" (to). */
+.whenline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.whenline.two {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.whenline.to {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+}
+
+.whenline > span {
+  align-self: center;
+}
+
+/* Labels above their fields. Ends at's is a line with the length the end gives after it: "Ends at · 1h" (.whenlabel). */
+.whenline.labelled > :is(label, .whenlabel) {
+  grid-row: 1;
+}
+
+.whenline.labelled > :not(label, .whenlabel) {
+  grid-row: 2;
+}
+
+/* Once a date or a time no longer fits its share of the line, at the larger text sizes, each field takes the whole
+   width, one under another, and the Clear button a line of its own at the end, so Clear day stays over Clear time. */
+@container when (max-width: 18em) {
+  .whenline,
+  .whenline.two,
+  .whenline.to {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .whenline.labelled > :is(label, .whenlabel),
+  .whenline.labelled > :not(label, .whenlabel) {
+    grid-row: auto;
+  }
+
+  .whenline.labelled > .field + :is(label, .whenlabel) {
+    margin-top: var(--space-2);
+  }
+
+  .whenline > .btn-icon {
+    justify-self: end;
+  }
+}
+
+/* Add day, Add end date, Add time, Add end time and Add to milestone: quiet, each on a line of its own under what it
+   adds to, flush with the labels. The line keeps the button its own width, rather than the column's. */
+.whenadd {
+  display: flex;
+}
+
+/* Words that wrap at the larger text sizes, such as Add to milestone's, stay beside their plus. */
+.whenadd > .btn {
+  text-align: start;
+}
+
+/* Their plus grows with their words, as Add tag's does under them (tags.css), so the two keep lined up as text grows. */
+.whenadd > .btn .ico {
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 /* Inbox clear: a green check over a light, see-through veil, which pops up, holds, then quickly fades (Toast.tsx). */
@@ -448,9 +631,24 @@ p {
   }
 }
 
+/* A toast fades in as it comes, and as it goes a still copy of it fades out where it was, over whatever has taken its
+   place (ToastWords in Toast.tsx, fadeAway in motion.ts). .pktoast is planning's Schedule step's own, on phone. */
+.toast,
+.pktoast {
+  animation: fade-in var(--dur-medium) var(--ease);
+}
+
+.toastgone,
+.pktoastgone {
+  z-index: var(--z-toast);
+  overflow: hidden;
+  pointer-events: none;
+  animation: ck-out var(--dur-medium) var(--ease) both;
+}
+
 /* Toast with an action. The words take at least 12em beside Undo, so at the accessibility text sizes, where that's
    wider than the screen, Undo wraps under them rather than being pushed off the edge. */
-.toast.withaction {
+:is(.toast, .toastgone).withaction {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -459,19 +657,22 @@ p {
   padding-right: var(--space-1);
 }
 
-.toast.withaction > span:first-child {
+:is(.toast, .toastgone).withaction > span:first-child {
   flex: 1 1 12em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+/* Kept in sight at the foot of a toast that scrolls, as one above a tall bar does at the largest text sizes. */
 .toastact {
+  position: sticky;
+  bottom: 0;
   flex: none;
   margin-left: auto;
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: 0;
-  background: transparent;
+  background: var(--ink);
   color: var(--ink-action);
   font-weight: var(--fw-strong);
 }
@@ -487,6 +688,12 @@ p {
   z-index: calc(var(--z-raised) + 7);
 }
 
+/* With too little room below its anchor, it opens above it (Popover.tsx). */
+[data-layout='desktop'] .qpop.popover.up {
+  top: auto;
+  bottom: 100%;
+}
+
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
 .bothask {
   width: 320px;
@@ -496,11 +703,11 @@ p {
 
 /* On phone it's a sheet, above the task popup when Move… in the popup asks. */
 [data-layout='phone'] .sheet.bothsheet {
-  z-index: calc(var(--z-sticky) + 4);
+  z-index: calc(var(--z-overlay) + 5);
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.bothsheet) {
-  z-index: calc(var(--z-sticky) + 3);
+  z-index: calc(var(--z-overlay) + 4);
 }
 
 /* Shared widgets that need the same frame on both layouts. */
@@ -559,9 +766,10 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   background: var(--line);
 }
 
-/* The label takes the room its words need first, as it would at its natural size, but counts only its longest word
-   when the line is laid out, so only at the larger text sizes, when even that, the slider and the value don't fit, does
-   the value wrap under the slider's end rather than run off the sheet's edge. */
+/* The label takes the room its words need first, as it would at its natural size, and the slider the rest, the value
+   keeping one width whatever it reads (.estbtn), so the track stays put as the value changes. The label counts only its
+   longest word when the line is laid out, so only at the larger text sizes, when even that, the slider and the value
+   don't fit, does the value wrap under the slider's end rather than run off the sheet's edge. */
 [data-layout='phone'] .estslider {
   display: flex;
   flex-wrap: wrap;
@@ -578,9 +786,11 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   margin-left: auto;
 }
 
+/* From nothing, so the label's words come first: at 375pt wide "Time estimate" and "No estimate" leave it 111px. Its
+   least grows with the text, so at the largest sizes it takes a line of its own rather than a sliver beside the label. */
 [data-layout='phone'] .estslider > input {
-  flex: 1 1 auto;
-  min-width: 120px;
+  flex: 1 1 0;
+  min-width: calc(96 * var(--pt));
   min-height: var(--tap);
 }
 
@@ -605,9 +815,10 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 }
 
 .estbtn {
-  display: inline-flex;
+  display: inline-grid;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: end;
+  justify-items: end;
   box-sizing: border-box;
   width: 100%;
   min-height: var(--tap-compact);
@@ -620,6 +831,18 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   font-weight: var(--fw-strong);
   white-space: nowrap;
   cursor: text;
+}
+
+/* The value, and hidden under it the none label, such as No estimate, in one cell: the button is as wide as the wider
+   of the two whatever the value reads. */
+.estbtn > span,
+.estbtn::after {
+  grid-area: 1 / 1;
+}
+
+.estbtn::after {
+  content: attr(data-none);
+  visibility: hidden;
 }
 
 .estbtn:hover {
@@ -670,18 +893,14 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   background: transparent;
 }
 
+[data-layout='phone'] .estbtn::after {
+  padding: var(--space-1) var(--space-3);
+}
+
 [data-layout='phone'] .estbtn > span {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-control);
   background: var(--wash);
-}
-
-[data-layout='phone'] .maintrow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--hairline);
 }
 
 .checktarget {

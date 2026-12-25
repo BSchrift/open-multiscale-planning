@@ -5,7 +5,7 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../core/dates';
-import { foldMatches } from '../../../core/memos';
+import { marks, readQuery } from '../../../core/search';
 import { notesForDay, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
@@ -14,6 +14,7 @@ import type { TagColour, TagFilter } from '../../../core/tags';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
+import { Fold } from '../../components/ds/Fold';
 import { TagPills } from '../../components/ds/TagPill';
 import { homeKey, useHomeNames } from './HomePicker';
 import { NotePopup } from './NotePopup';
@@ -39,11 +40,11 @@ function firstLine(body: string | null): string {
   return line.length > 120 ? `${line.slice(0, 119).trimEnd()}…` : line;
 }
 
-/** Text with what was searched for underlined. */
+/** Text with the words searched for underlined where they match. */
 function Marked(props: { text: string; term: string }) {
   const parts: ReactNode[] = [];
   let at = 0;
-  for (const [start, end] of foldMatches(props.text, props.term)) {
+  for (const [start, end] of marks(props.text, readQuery(props.term))) {
     parts.push(props.text.slice(at, start), <mark key={start}>{props.text.slice(start, end)}</mark>);
     at = end;
   }
@@ -203,16 +204,14 @@ export function GoalNotes(props: { goal: Objective; homes: readonly { home: Memo
           </span>
         </button>
       </div>
-      {open && (
-        <div id={listId} className="detail stack8">
-          {groups.map((g) => (
-            <div key={homeKey(g.home)} className="stack8">
-              <h4 className="small quiet">{g.title}</h4>
-              <NoteList notes={g.notes} colourOf={tagColour} />
-            </div>
-          ))}
-        </div>
-      )}
+      <Fold open={open} id={listId} className="detail stack8">
+        {groups.map((g) => (
+          <div key={homeKey(g.home)} className="stack8">
+            <h4 className="small quiet">{g.title}</h4>
+            <NoteList notes={g.notes} colourOf={tagColour} />
+          </div>
+        ))}
+      </Fold>
     </div>
   );
 }

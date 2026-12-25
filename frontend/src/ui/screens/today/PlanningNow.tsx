@@ -52,10 +52,7 @@ export function PlanningNow(props: { block: BlockRow; layout: Layout }) {
   return (
     <section className="now stack" aria-label="Current block">
       <h2>{block.title}</h2>
-      <div className="small quiet">
-        {now.range}
-        {now.inbox ? ` · ${now.inbox} in your Inbox` : ''}
-      </div>
+      <div className="small quiet">{`${now.range}${now.inbox ? ` · ${now.inbox} in your Inbox` : ''}`}</div>
       {now.planned && <p>This week is already planned.</p>}
       <div className="row">
         <Button variant={now.action.primary ? 'primary' : 'secondary'} className={grow} type="button" disabled={now.action.pending} onClick={now.action.run}>

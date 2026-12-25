@@ -1,6 +1,6 @@
 // "What about the other 30m?" after a task's placed block was made shorter: on Week while editing, in planning's
 // Schedule step and on Today, in the place a practice's session asks KeepAsk's question. Split it keeps the rest of the
-// task to schedule, as a shorter block always did, so leaving the question unanswered is the same. Change the estimate
+// task unscheduled, as a shorter block always did, so leaving the question unanswered is the same. Change the estimate
 // takes the rest off the task's estimate and its plan for the week instead. It never blocks: it's announced as it
 // appears rather than taking focus, and from inside it, Escape is Split it. A task with no estimate never asks.
 
@@ -8,16 +8,15 @@ import { useEffect, useId, useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import type { PlanChange } from '../../../core/plan';
 import { getRecord } from '../../../core/records';
-import type { Writer } from '../../../core/records';
 import { GRID, slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import { shortenEstimate } from '../../../core/tasks';
-import { recorded } from '../../../core/undo';
 import type { LocalDate, Minutes } from '../../../core/types';
-import { useApp, useMutation, useQuery } from '../../app/store';
+import { useApp, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { Button } from '../ds/Button';
 import { Sheet } from '../Sheet';
+import { useUndoable } from '../useUndoable';
 
 /** A task's block made shorter, and how long it was when the shortening began, so steps in a row add up. */
 export interface Shortened {
@@ -53,7 +52,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
   const toast = useToast();
   const id = useId();
   // Each comes back with what it wrote, for the undo history.
-  const { run } = useMutation(async (w: Writer, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
+  const { run, withUndo } = useUndoable();
   const estimate = useQuery((sql) => getRecord(sql, 'task', ask.taskId), [ask.taskId]).data?.estimate_min;
   const by = ask.wasMin - (ask.slot.end - ask.slot.start);
   const rest = formatMinutes(by);
@@ -69,8 +68,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
     // Nothing is written: Undo puts the block back to its length before the shortening.
     const back = { ...ask.slot, end: ask.slot.start + ask.wasMin };
     const reverse: PlanChange = { writes: [{ type: 'time_block', id: ask.blockId, fields: slotInstants(back, clock.zone()) }] };
-    const done = await run(async () => reverse);
-    if (done) toast.show(`Split ${ask.title}: ${rest} stays to schedule.`, { step: { name: 'Split', subject: { type: 'time_block', id: ask.blockId }, ...done } });
+    await withUndo(async () => reverse, `Split ${ask.title}: ${rest} stays unscheduled.`, { name: 'Split', subject: { type: 'time_block', id: ask.blockId } });
   };
   const change = async () => {
     props.onDone();
@@ -108,7 +106,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
           Change the estimate
         </Button>
       </div>
-      <div className="small quiet">Split it keeps {rest} to schedule. Change the estimate takes it off the task.</div>
+      <div className="small quiet">{`Split it keeps ${rest} unscheduled. Change the estimate takes it off the task.`}</div>
       <div className="sr" role="status">
         {said}
       </div>

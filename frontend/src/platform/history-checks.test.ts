@@ -9,7 +9,7 @@ import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
-import { blocksInRange, goalChanges, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
+import { blocksInRange, doneTasks, goalChanges, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
 import { applyRemote, getSettings, listRecords } from '../core/records';
 import { tagsOf } from '../core/tags';
@@ -80,8 +80,8 @@ describe('the history on a device', () => {
     expect(today.milestones.length).toBeLessThan(whole.milestones.length / 3);
     expect(counted.rows).toBeLessThan(6000);
 
-    // What Today draws from its tasks: the One offs list, Pick one thing and Next up, the timeline's blocks, the queue's
-    // rows, the day's list, and the line under the prompt to plan (gateLine in Views.tsx).
+    // What Today draws from its tasks: the One offs list, Next up, the timeline's blocks, the queue's
+    // rows, the day's list, and the card to plan's counts (planCard).
     const byId = (data: TodayData) => new Map(data.tasks.map((t) => [t.id, t]));
     expect(oneOffRows(today.tasks, today.completions, clock)).toEqual(oneOffRows(all, today.completions, clock));
     expect(welcomeOptions(today.tasks, today.milestones, today.projects, clock)).toEqual(welcomeOptions(all, whole.milestones, whole.projects, clock));
@@ -122,10 +122,11 @@ describe('the history on a device', () => {
       expect(data.records.blocks.length).toBeLessThan(records.blocks.length / 10);
       expect(counted.rows).toBeLessThan(6000);
 
-      const { itemFor, canChoose, addList, ...model } = weekModel(data, clock);
-      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, addList: wholeAddList, ...wholeModel } = weekModel(whole, clock);
+      const { itemFor, canChoose, addList, workOfBlock, ...model } = weekModel(data, clock);
+      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, addList: wholeAddList, workOfBlock: wholeWorkOfBlock, ...wholeModel } = weekModel(whole, clock);
       expect(model).toEqual(wholeModel);
       expect(addList()).toEqual(wholeAddList());
+      for (const b of data.blocks) expect(workOfBlock(b)).toEqual(wholeWorkOfBlock(b));
       const open = records.tasks.filter((t: Task) => !t.done_at && !t.cancelled_at);
       for (const t of open) {
         expect(canChoose(t.id)).toBe(wholeCanChoose(t.id));
@@ -167,8 +168,8 @@ describe('the history on a device', () => {
       expect(scheduleModel(data, model, sessions, clock)).toEqual(scheduleModel(whole, wholeModel, sessions, clock));
       expect(model.aimRows(model.placedBy)).toEqual(wholeModel.aimRows(wholeModel.placedBy));
       expect(model.aimRows(model.planned)).toEqual(wholeModel.aimRows(wholeModel.planned));
-      const figures = ({ ctx, ranked, backlogs, weekPlan, queue, picks, open, repeating, use, input, hints, pushback, planned, placedBy }: typeof model) =>
-        ({ ctx, ranked, backlogs, weekPlan, queue, picks, open, repeating, use, input, hints, pushback, planned, placedBy });
+      const figures = ({ ctx, ranked, backlogs, weekPlan, queue, picks, numbers, open, use, input, hints, pushback, planned, placedBy }: typeof model) =>
+        ({ ctx, ranked, backlogs, weekPlan, queue, picks, numbers, open, use, input, hints, pushback, planned, placedBy });
       expect(figures(model)).toEqual(figures(wholeModel));
     }
   }, 120_000);
@@ -187,6 +188,8 @@ describe('the history on a device', () => {
       tasks: await listRecords(db, 'task'),
       practices: await listRecords(db, 'practice'),
       away: await listRecords(db, 'away_period'),
+      done: await doneTasks(db, weekRange(week, clock.zone())),
+      completions: await listRecords(db, 'task_completion'),
     };
     expect(data.week).toEqual(widgetWeek(records, clock, await listRecords(db, 'week_plan')));
   }, 60_000);
@@ -213,7 +216,7 @@ describe('the history on a device', () => {
     // Each change has every open screen read again, through the one queue to the database (core/db.ts), so a statement
     // sent once another has answered joins the back of it, behind what every other screen has sent since. In rounds,
     // Week's read-back on prod's shared test user waited behind the rest that many times over, the sync's own changes
-    // landed in it and threw it away, and its card stayed in To schedule 15 seconds after it was placed
+    // landed in it and threw it away, and its card stayed in Unscheduled 15 seconds after it was placed
     // (e2e/stack/history-journey.spec.ts).
     let answered = false;
     const late: string[] = [];
@@ -313,9 +316,9 @@ describe('the history on a device', () => {
     expect(await tagList(db)).toEqual([...counts].map(([tag, n]) => ({ tag, n })).sort((a, b) => (a.tag < b.tag ? -1 : 1)));
   }, 60_000);
 
-  it("times Today, Week, Week's figures, Plan your week, the widgets, Done, Notes, the tag list and a tag's rename as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
+  it("times Today, Week, Week's figures, Plan your week, the widgets, Done, Notes, the tag list, a tag's rename and the stretch review's untouched tasks as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
     const before = await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock });
-    const { today_query_ms, week_query_ms, week_figures_ms, planning_query_ms, widget_data_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, records, deleted_records } = await timeHistoryQueries(db);
+    const { today_query_ms, week_query_ms, week_figures_ms, planning_query_ms, widget_data_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, untouched_query_ms, records, deleted_records } = await timeHistoryQueries(db);
     // The rename is rolled back, so the device keeps nothing of it and sends nothing.
     expect(await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock })).toEqual(before);
     expect((await tagList(db)).find((t) => t.tag === 'renamed')).toBeUndefined();
@@ -330,6 +333,7 @@ describe('the history on a device', () => {
     expect(notes_list_ms).toBeGreaterThan(0);
     expect(notes_search_ms).toBeGreaterThan(0);
     expect(tag_list_ms).toBeGreaterThan(0);
+    expect(untouched_query_ms).toBeGreaterThan(0);
     expect(records).toBe(historyFacts().live);
     expect(deleted_records).toBe(historyFacts().deleted);
   }, 60_000);
@@ -337,7 +341,10 @@ describe('the history on a device', () => {
   it("times Search's list being made and a keystroke's work on it, and the same with an FTS5 index, leaving nothing behind", async () => {
     const tables = () => db.all("SELECT name FROM sqlite_temp_master UNION ALL SELECT name FROM sqlite_master WHERE name LIKE 'search%'");
     const before = await tables();
-    const { search_ready_ms, search_key_ms, search_hits, fts_ready_ms, fts_key_ms, fts_hits } = await timeSearch(db);
+    const { search_ready_ms, search_key_ms, search_hits, search_text_mb, fts_ready_ms, fts_key_ms, fts_hits } = await timeSearch(db);
+    // Its folded text, in megabytes: about 3 on this history.
+    expect(search_text_mb).toBeGreaterThan(1);
+    expect(search_text_mb).toBeLessThan(10);
     expect(search_ready_ms).toBeGreaterThan(0);
     expect(search_key_ms).toBeGreaterThan(0);
     expect(fts_ready_ms).toBeGreaterThan(0);

@@ -3,7 +3,7 @@ import { parsePeriod } from '../../../config/retention';
 import { fixedClock, formatClock } from './clock';
 import { getMeta, META, setMeta } from './db';
 import type { Db } from './db';
-import { backfillExpiry, expireLocal } from './expiry';
+import { backfillExpiry, expireLocal, trimLists } from './expiry';
 import { applyRemote, getRecord, outcomeId, transact } from './records';
 import { configureRetention } from './retention';
 import type { Retention } from './retention';
@@ -182,5 +182,24 @@ describe('expireLocal', () => {
   it('ignores an expiry that is not an instant', async () => {
     await applyRemote(db, [{ type: 'task', id: 'odd', fields: { title: { v: 'x', c: other(NOW) }, expires_at: { v: 5, c: other(NOW) } } }]);
     expect(await expireLocal(db, clock)).toBe(0);
+  });
+});
+
+describe('trimLists', () => {
+  it('drops list entries past the scheduling period from records no one has written since, and writes nothing else', async () => {
+    const entry = (at: string) => ({ at, kind: 'move' as const, text: 'Moved.' });
+    const { old, recent } = await before(async () => ({
+      old: await transact(db, clock, (w) => w.create('project', { title: 'Shed', state: 'active', start: '2024-01-01', end: '2027-06-01', slip_log: [entry('2024-02-01T00:00:00Z'), entry('2026-03-01T00:00:00Z')] })),
+      recent: await transact(db, clock, (w) => w.create('project', { title: 'Garden', state: 'active', start: '2026-01-01', end: '2027-06-01', slip_log: [entry('2026-03-01T00:00:00Z')] })),
+      settings: await transact(db, clock, (w) => w.create('settings', { plan_stretch: { one_offs: [{ start: '2024-10-01', end: '2024-10-31' }] } }, 'settings')),
+    }));
+    await db.run('DELETE FROM outbox');
+
+    expect(await trimLists(db, clock)).toBe(2);
+    expect((await data(old))!.slip_log).toEqual([entry('2026-03-01T00:00:00Z')]);
+    expect(await outbox(old)).toEqual([{ field: 'slip_log', clock: expect.not.stringMatching(/^0000000000000-/) }]);
+    expect((await data('settings'))!.plan_stretch).toEqual({ one_offs: [] });
+    expect(await outbox(recent)).toEqual([]);
+    expect(await trimLists(db, clock)).toBe(0);
   });
 });

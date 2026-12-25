@@ -157,12 +157,13 @@ export function planningDue(settings: CadenceSettings, on: LocalDate): boolean {
 /**
  * New cadence settings. 'end' pins the current stretch as a one-off so only what follows takes the new cadence;
  * 'now' pins it as ending today, so its undated milestones are due today, and starts again tomorrow, with planning
- * due for that rather than a first plan of today. A null cadence is no fixed schedule. Changing cadence never moves a date.
+ * due for that rather than a first plan of today. A null cadence is no fixed schedule: the stretch under way is pinned
+ * to run to its end, with no set stretches after it. Changing cadence never moves a date.
  */
 export function changeCadence(settings: CadenceSettings, cadence: PlanCadence | null, when: 'end' | 'now', on: LocalDate): CadenceSettings {
   const pinned: PlanStretch = settings.plan_stretch;
-  if (!cadence) return { plan_cadence: null, plan_stretch: { ...pinned, one_offs: [] } };
   const cur = currentStretch(settings, on);
+  if (!cadence) return { plan_cadence: null, plan_stretch: { ...pinned, one_offs: cur ? [cur] : [] } };
   if (!cur) return { plan_cadence: { ...cadence, anchor: cadence.anchor ?? on }, plan_stretch: pinned };
   if (when === 'now') {
     return { plan_cadence: { ...cadence, anchor: addDays(on, 1) }, plan_stretch: { ...pinned, one_offs: [{ start: cur.start, end: on }], last_planned: cur.start } };
@@ -355,20 +356,23 @@ export function sortedMilestones(plan: ProjectPlan, ctx: PlanContext): Milestone
 }
 
 /**
- * The projects planning can schedule now, soonest date first, so there's no order to keep up. Goal backlogs, when a
- * caller passes them, come after every dated project, whatever their placeholder dates say.
+ * The projects planning can schedule now, soonest date first, so there's no order to keep up. For a week, one that
+ * starts by its end counts too. Goal backlogs, when a caller passes them, come after every dated project, whatever
+ * their placeholder dates say.
  */
-export function plannable(plans: readonly ProjectPlan[], ctx: PlanContext): ProjectPlan[] {
+export function plannable(plans: readonly ProjectPlan[], ctx: PlanContext, weekStart?: LocalDate): ProjectPlan[] {
   const backlogs = plans.filter(({ project }) => isBacklog(project) && project.state === 'active');
-  return [...plannableProjects(plans.filter(({ project }) => !isBacklog(project)), ctx), ...backlogs];
+  return [...plannableProjects(plans.filter(({ project }) => !isBacklog(project)), ctx, weekStart), ...backlogs];
 }
 
-function plannableProjects(plans: readonly ProjectPlan[], ctx: PlanContext): ProjectPlan[] {
+function plannableProjects(plans: readonly ProjectPlan[], ctx: PlanContext, weekStart?: LocalDate): ProjectPlan[] {
   const on = today(ctx.clock);
+  const weekEnd = weekStart ? addDays(weekStart, 6) : on;
+  const startsBy = weekEnd > on ? weekEnd : on;
   const when = (plan: ProjectPlan) =>
     openMilestones(plan).filter((m) => m.due).map((m) => m.due!).sort()[0] ?? plan.project.end;
   return plans
-    .filter(({ project }) => project.state === 'active' && project.start <= on)
+    .filter(({ project }) => project.state === 'active' && project.start <= startsBy)
     // A project past its end with an overdue milestone still needs that sorted out, so it stays.
     .filter((plan) => plan.project.end >= on || lateMilestone(plan, ctx))
     .map((plan) => ({ plan, date: when(plan) }))
@@ -423,9 +427,17 @@ export function taskWork(t: Task, due: TaskDue, weekStart: LocalDate): Work {
   };
 }
 
-/** What a task is due by, from a milestone or a one off's dates, which sets the day that's best for it. */
+/**
+ * What a task is due by, from a milestone or a one off's dates, which sets the day that's best for it, and the day its
+ * project starts, when that's after Monday.
+ */
 export function taskDue(t: Task, plan: ProjectPlan | null, weekStart: LocalDate, ctx: PlanContext): TaskDue {
   if (!plan) return oneOffDue(t, weekStart);
+  const opens = diffDays(weekStart, plan.project.start);
+  return { ...milestoneDue(t, plan, weekStart, ctx), ...(opens > 0 ? { opensDay: opens } : {}) };
+}
+
+function milestoneDue(t: Task, plan: ProjectPlan, weekStart: LocalDate, ctx: PlanContext): TaskDue {
   const m = plan.milestones.find((x) => x.id === t.milestone_id && !x.dropped_at && !x.met_at);
   if (!m) return { label: '', why: EMPTIEST_DAY };
   const due = effectiveDue(plan, m, ctx);
@@ -547,22 +559,25 @@ export function projectCandidates(plan: ProjectPlan, week: WeekInput, ctx: PlanC
 
 /** The week's open one offs, those due this week first. withPicked also keeps picked or placed ones whose time is all placed. */
 export function oneOffCandidates(tasks: readonly Task[], week: WeekInput, ctx: PlanContext, withPicked = false): Candidate[] {
-  const due = (c: Candidate) => (taskDue(c.task, null, week.weekStart, ctx).dueDay != null ? 0 : 1);
-  return tasks
+  const found = tasks
     .filter((t) => t.kind === 'one_off' && isOpen(t) && !t.deleted_at)
     .map((t) => candidate(t, week, ctx))
-    .filter((c) => toPlace(c) || (withPicked && (c.picked || c.placed)))
-    .sort((a, b) => due(a) - due(b));
+    .filter((c) => toPlace(c) || (withPicked && (c.picked || c.placed)));
+  const due = new Set(found.filter((c) => taskDue(c.task, null, week.weekStart, ctx).dueDay != null));
+  return [...due, ...found.filter((c) => !due.has(c))];
 }
 
 const inWeek = (dates: { from: LocalDate; to: LocalDate | null }, weekStart: LocalDate) =>
   dates.from <= addDays(weekStart, 6) && (dates.to ?? dates.from) >= weekStart;
 
-/** One offs that start picked: nothing else is picked until you add it. One with no estimate is picked like one added by hand. */
+/**
+ * Tasks that start picked: a one off dated in the week, and a project task or an Inbox item given a day in it. Nothing
+ * else is picked until you add it. One with no estimate is picked like one added by hand.
+ */
 export function autoPickedOneOffs(tasks: readonly Task[], weekStart: LocalDate): Task[] {
   return tasks.filter((t) => {
     const dates = t.schedule?.type === 'once' ? oneOffDates(t) : null;
-    return t.kind === 'one_off' && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
+    return (t.kind === 'one_off' || t.kind === 'project' || t.kind === 'inbox') && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
   });
 }
 
@@ -625,7 +640,7 @@ export function suggestions(plans: readonly ProjectPlan[], oneOffs: readonly Tas
   const counted = weekMinutesByTask(week);
   const plannedFor = (tasks: readonly Task[]) => tasks.reduce((sum, t) => sum + (counted.get(t.id) ?? 0), 0);
   // Nothing in a backlog is due, so nothing there is suggested, whatever aim an older app gave it.
-  for (const plan of plannable(plans, ctx).filter((p) => !isBacklog(p.project))) {
+  for (const plan of plannable(plans, ctx, week.weekStart).filter((p) => !isBacklog(p.project))) {
     const aim = week.aims?.[plan.project.id] ?? plan.project.weekly_aim ?? 0;
     fill(projectCandidates(plan, week, ctx), plan, plannedFor(plan.tasks), aim);
   }
@@ -646,7 +661,7 @@ export function isPlanned(t: Pick<Task, 'milestone_id'>, plan: ProjectPlan | nul
 
 /** Everything picked, due work first, then project order with one offs last, then carried work and milestone date. */
 export function scheduleOrder(plans: readonly ProjectPlan[], oneOffs: readonly Task[], week: WeekInput, ctx: PlanContext): Candidate[] {
-  const ranked = plannable(plans, ctx);
+  const ranked = plannable(plans, ctx, week.weekStart);
   const projectRows = ranked.flatMap((plan, rank) =>
     projectCandidates(plan, week, ctx, true)
       .filter((c) => c.picked)

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 type Surface = 'web' | 'mac' | 'iphone';
-type Measure = 'first_sync_ms' | 'edit_save_ms' | 'today_query_ms' | 'week_query_ms' | 'week_figures_ms' | 'planning_query_ms' | 'widget_data_ms' | 'estimate_drag_ms' | 'done_query_ms' | 'notes_list_ms' | 'notes_search_ms' | 'tag_list_ms' | 'rename_tag_ms' | 'rename_tag_write_ms'
+type Measure = 'first_sync_ms' | 'edit_save_ms' | 'today_query_ms' | 'week_query_ms' | 'week_figures_ms' | 'planning_query_ms' | 'widget_data_ms' | 'estimate_drag_ms' | 'done_query_ms' | 'notes_list_ms' | 'notes_search_ms' | 'tag_list_ms' | 'untouched_query_ms' | 'rename_tag_ms' | 'rename_tag_write_ms'
   | 'search_ready_ms' | 'search_key_ms' | 'fts_ready_ms' | 'fts_key_ms';
 /** What a first sync brought down, from the sync API's answers on the web and the Mac, and what each device then held. */
 type Count = 'sync_requests' | 'sync_records' | 'sync_deleted' | 'sync_bytes' | 'deleted_records';
@@ -29,6 +29,7 @@ const LABELS: Record<Measure, string> = {
   notes_list_ms: 'Notes list',
   notes_search_ms: 'Notes search',
   tag_list_ms: 'Tag list',
+  untouched_query_ms: 'Untouched tasks query',
   rename_tag_ms: 'Rename a tag on 700 records',
   rename_tag_write_ms: 'Rename a tag, its batched write',
   search_ready_ms: 'Search ready',
@@ -58,6 +59,8 @@ export const BUDGETS: { measure: Measure; surface: Surface; budget: number; repo
   // A step of a drag drawn within three frames.
   ...(['web', 'mac'] as const).map((surface) => ({ measure: 'estimate_drag_ms' as const, surface, budget: 50, reportOnly: true as const })),
   ...(['done_query_ms', 'notes_list_ms', 'notes_search_ms', 'tag_list_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 100, reportOnly: true as const }))),
+  // What stretch planning's Goals step reads for Keep or Delete: open backlog tasks and Later one offs.
+  ...SURFACES.map((surface) => ({ measure: 'untouched_query_ms' as const, surface, budget: 100, reportOnly: true as const })),
   // A rename closes Settings' sheet with a toast, so it has a little longer.
   ...(['rename_tag_ms', 'rename_tag_write_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 300, reportOnly: true as const }))),
   // Search's list ready on first use, and each keystroke within a frame; FTS5 beside it, to say where it's needed.

@@ -1,0 +1,1 @@
+With Reduce Motion on, Process shows where each item went.

@@ -2,7 +2,7 @@
 // itself, from today to the end of this week, and next week from when its planning appears, whenever that time, or one
 // of the practice's other listed times, is free. So does a one off with a time of day, on its one date or a repeating
 // one's next. Everything else still waits to be placed: a practice at any time, a counted one, a one off with a range
-// or a window, and a day whose times are all taken, which waits in To schedule saying why.
+// or a window, and a day whose times are all taken, which waits in Unscheduled saying why.
 //
 // Each session is an ordinary block under the day's id (practiceSessionId, or dueBlockId for a one off), written as an
 // automatic write, and only where no record has that id, deleted or not, and no block of it is on or for that day. So two devices make
@@ -20,15 +20,14 @@ import { keepPracticeChange } from './blocks';
 import type { PracticeKeep } from './blocks';
 import type { Clock } from './clock';
 import { addDays, addWeeks, blockMinutes, dayRange, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isTime, localDate, localMinutes, nowInstant, thisWeek, today, weekday, weekRange, weekStart } from './dates';
-import type { Sql } from './db';
 import { applyPlanChange, minutesLeft, NO_ESTIMATE_MIN } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { PLANNING_LEAD_DAYS } from './planning';
 import { blocksInRange, weekPractices } from './queries';
 import type { BlockRow } from './queries';
-import { CALENDAR_ID, getRecord, getSettings, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
+import { dueBlockId, getRecord, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
-import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotContext, slotInstants, takenBy, whyNot } from './slots';
+import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, weekContext, whyNot } from './slots';
 import type { SlotContext, Span } from './slots';
 import type { LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
@@ -92,9 +91,6 @@ export function atSetTime(p: Practice, b: { id: string; start: string; end: stri
 
 const isLive = (p: Practice) => wantsSessions(p, []);
 
-/** A one off's block for the day it's due, so two devices placing it make one, as a practice's session does. */
-export const dueBlockId = (taskId: string, date: LocalDate) => `due:${taskId}:${date}`;
-
 /**
  * The day and time a one off is set to: its one date, or a repeating one's next, with its time of day. Null for one
  * that's finished, has no time, or has a range, a window or months rather than a day.
@@ -132,19 +128,6 @@ const TASK_BLOCKS = `
   SELECT start FROM time_block WHERE task_id = :task AND start >= :from_utc AND start < :to_utc AND deleted_at IS NULL`;
 const weeksOf = (days: readonly LocalDate[]) => [...new Set(days.map(weekStart))];
 
-/** A week's free time as slots.ts sees it, with its blocks, the same context Week and planning work from. */
-async function weekContext(sql: Sql, week: LocalDate, clock: Clock): Promise<{ ctx: SlotContext; blocks: BlockRow[] }> {
-  const [settings, sources, calendar, blocks, away] = await Promise.all([
-    getSettings(sql),
-    listRecords(sql, 'calendar_source'),
-    getRecord(sql, 'calendar', CALENDAR_ID),
-    blocksInRange(sql, weekRange(week, clock.zone())),
-    listRecords(sql, 'away_period'),
-  ]);
-  const ctx = slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar: calendar ?? null, blocks, clock, away });
-  return { ctx, blocks };
-}
-
 const sessionSpan = (p: Practice, id: string, date: LocalDate, start: TimeOfDay): Span => ({
   id,
   date,
@@ -176,7 +159,7 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id 
 /**
  * Places each set-time session missing from the days setTimesDays gives, at its set time where that's free, then each
  * one off with a time of day. Pass w.automatic when the app does it on its own. With `only`, places just that practice
- * or one off, as it is given, for a change the person made. The reverse takes each off, so it waits in To schedule and
+ * or one off, as it is given, for a change the person made. The reverse takes each off, so it waits in Unscheduled and
  * is never placed again.
  */
 export async function placeSetTimes(w: Writer, clock: Clock, only?: Practice | Task): Promise<SetTimesChange> {
@@ -213,7 +196,7 @@ export async function placeSetTimes(w: Writer, clock: Clock, only?: Practice | T
       const had = new Set(sessions.filter((s) => s.practice_id === p.id).flatMap((s) => [sessionDay(s.id, p.id) ?? localDate(s.start, zone), localDate(s.start, zone)]));
       for (const date of days.filter((d) => weekStart(d) === week)) {
         const id = practiceSessionId(p.id, date);
-        if (existing.has(id) || had.has(date) || ctx.away?.includes(date) || plan?.skipped_sessions?.includes(skippedSessionKey(p.id, date))) continue;
+        if (existing.has(id) || had.has(date) || ctx.away?.includes(date) || ctx.keptFree?.includes(date) || plan?.skipped_sessions?.includes(skippedSessionKey(p.id, date))) continue;
         const fit = setTimeFit(p, date, ctx);
         if (!fit || !('start' in fit)) continue;
         const span = sessionSpan(p, id, date, fit.start);
@@ -261,7 +244,7 @@ export interface FollowChange extends PlanChange {
   /** Sessions kept at their time with the new length, and that length. */
   resized?: number;
   length?: Minutes;
-  /** Sessions whose new time is taken, now waiting in To schedule. */
+  /** Sessions whose new time is taken, now waiting in Unscheduled. */
   waiting: number;
   /** Sessions on days the practice no longer has. */
   dropped: number;
@@ -270,7 +253,7 @@ export interface FollowChange extends PlanChange {
 
 /**
  * After a practice's set days, time or length change: each session still to come that sits at the old set time and
- * hasn't started moves to the new one if that's free, and otherwise comes off to wait in To schedule. Sessions on days it
+ * hasn't started moves to the new one if that's free, and otherwise comes off to wait in Unscheduled. Sessions on days it
  * no longer has come off. Sessions moved by hand stay where they are, as do all of them when it's no longer set to a
  * time. Then its new days are placed. Write the practice's new fields first, in the same transaction.
  */
@@ -334,20 +317,20 @@ export async function keepSetTime(w: Writer, blockId: string, keep: PracticeKeep
   return { ...follow, writes: [...follow.writes, ...kept.writes] };
 }
 
-/** What a schedule's sessions did, for its toast: "Moved 3 sessions to 7:30am. 1 waits in To schedule." */
+/** What a schedule's sessions did, for its toast: "Moved 3 sessions to 7:30am. 1 waits in Unscheduled." */
 export function followMessage(r: Omit<FollowChange, 'writes'>): string {
   const said: string[] = [];
   if (r.moved) said.push(`Moved ${sessions(r.moved)} to ${r.to.length === 1 ? formatTimeOfDay(r.to[0]!) : 'their new times'}.`);
   if (r.resized) said.push(`${r.resized === 1 ? 'Made 1 session' : `Made ${r.resized} sessions`} ${formatMinutes(r.length!)}.`);
   if (r.placed.length) said.push(`Placed ${sessions(r.placed.length)} at ${r.placed.length === 1 ? 'its set time' : 'their set times'}.`);
   if (r.dropped) said.push(`Removed ${sessions(r.dropped)} from the calendar.`);
-  if (r.waiting) said.push(`${r.waiting} ${r.waiting === 1 ? 'waits' : 'wait'} in To schedule.`);
+  if (r.waiting) said.push(`${r.waiting} ${r.waiting === 1 ? 'waits' : 'wait'} in Unscheduled.`);
   return said.join(' ');
 }
 
 /**
  * After a one off's dates, time or estimate change: its block still to come at the old time on the old day moves to the
- * new time if that's free on the same day, and otherwise comes off to wait in To schedule, as it does on a new day,
+ * new time if that's free on the same day, and otherwise comes off to wait in Unscheduled, as it does on a new day,
  * where it's then placed. Cleared, its time leaves what's placed alone. Write the task's new fields first, in the same
  * transaction. Returns the exact reverse, with what to say: 'Moved Renew passport to Wed 10am.', or ''.
  */
@@ -375,7 +358,7 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
       }
     } else {
       await set({ cancelled: true });
-      if (!now || now.date === was!.date) said.push(`Removed ${after.title} from ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in To schedule.`);
+      if (!now || now.date === was!.date) said.push(`Removed ${after.title} from ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in Unscheduled.`);
     }
   }
   const placed = await placeSetTimes(w, clock, after);

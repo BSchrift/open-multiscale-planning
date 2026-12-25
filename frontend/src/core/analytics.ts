@@ -160,7 +160,7 @@ export interface StretchAnalytics extends WeekAnalytics {
   estimate_drift: number | null;
 }
 
-/** What one block adds up to. Cancelled blocks and blocks whose task or practice is gone have none. */
+/** What one block adds up to. Cancelled blocks, planning blocks and blocks whose task or practice is gone have none. */
 interface Fact {
   block: TimeBlock;
   week: LocalDate;
@@ -203,6 +203,8 @@ function blockFacts(data: AnalyticsData, zone: string): Fact[] {
     const task = block.task_id ? tasks.get(block.task_id) : undefined;
     const practice = block.practice_id ? practices.get(block.practice_id) : undefined;
     if (!task && !practice) continue;
+    // Planning is busy time, not work, as the aims count it (plannedByKind).
+    if (task?.kind === 'planning') continue;
     const row = practice
       ? goalRow(practice.objective_id)
       : task!.project_id

@@ -3,8 +3,8 @@
 // phone, on the Saves as line; both saved with the task, whose popup shows them. At the largest text on phone, the line
 // and Saves as wrap inside the sheet.
 
-import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './platform';
 import { expectTapTarget, go, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 

@@ -142,8 +142,18 @@ export function appUpdates(deps: {
     if (typeof release?.manifest !== 'string' || typeof release.signature !== 'string' || !verify(null, Buffer.from(release.manifest), key, Buffer.from(release.signature, 'base64'))) {
       throw refused('app-mismatch', 'The release signature does not match');
     }
-    const manifest = JSON.parse(release.manifest) as Manifest;
+    // Signed, but any shape but a manifest's is refused as such rather than failing on a field it lacks.
+    const malformed = () => refused('app-mismatch', 'The app record is malformed');
+    const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
+    let manifest: Manifest;
+    try {
+      manifest = JSON.parse(release.manifest) as Manifest;
+    } catch {
+      throw malformed();
+    }
+    if (!isObject(manifest) || typeof manifest.build !== 'number' || !isObject(manifest.shell)) throw malformed();
     const app = manifest.app;
+    if (app && (!isObject(app) || typeof app.build !== 'number' || typeof app.version !== 'string' || typeof app.file !== 'string')) throw malformed();
     if (!app || manifest.build <= info.build || app.build <= info.build) throw refused('app-mismatch', `Build ${manifest.build} names no app newer than this one`);
     if (app.shell !== manifest.shell.electron) throw refused('app-mismatch', "The release names an app for other native code than its own");
     if (!/^\d+\.\d+\.\d+$/.test(app.version) || app.folder !== `mac/${app.version}/` || !/^[\w.-]+\.zip$/.test(app.file)) throw refused('app-mismatch', 'The app record is malformed');

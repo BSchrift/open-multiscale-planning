@@ -3,10 +3,11 @@
 // ended asks on itself, what's waiting for a time is one row and one sheet, the prompt to plan is
 // a row, and the hours before the day opens fold into one row. Desktop's Today is unchanged, so these run on phone.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, touchDrag } from './seed';
+import { expectTapTarget, openSeeded, planCard, touchDrag } from './seed';
 import type { Seed } from './seed';
+import { waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "Today's phone layout"));
@@ -52,7 +53,7 @@ test('the block in progress stays within its own times and right of the hour lab
   await expect(now).toContainText('Write chapter two');
   await expect(now).toContainText('50 min left');
   // Not tapped: exactly its block's times, its left edge clear of the hour labels and ticks, a little wider to the right.
-  const lane = (await page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
+  const lane = (await page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
   const gutter = (await page.locator('.day').boundingBox())!;
   let raised = (await now.boundingBox())!;
   expect(Math.abs(raised.y - lane.y)).toBeLessThan(1);
@@ -174,7 +175,7 @@ test("a next block beside another calendar's event keeps to its own lane, drawn 
     block('b4', 't4', '14:00', '14:30'),
     { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Team sync', start: at('14:00'), end: at('15:00') }] } },
   ]);
-  const lane = page.getByRole('slider', { name: /^Call the bank, 2pm to 2:30pm/ });
+  const lane = page.getByRole('slider', { name: /^Call the bank, Inbox, 2pm to 2:30pm/ });
   const early = card(page).getByRole('button', { name: 'Start early' });
   // Scrolled to 2pm: the conflict's banner above the day holds it below the tab bar as Today opens.
   await lane.scrollIntoViewIfNeeded();
@@ -218,7 +219,10 @@ test('the morning is drawn above where the day opens, and a block there still to
   await open(page, '14:10', [...day, task('t0', 'Write chapter one'), block('b0', 't0', '09:00', '10:30')]);
   const morning = page.getByRole('button', { name: /^Write chapter one, 9am to 10:30am/ });
   await expect(page.getByRole('button', { name: /^Earlier, / })).toHaveCount(0);
-  await expect(morning).not.toBeInViewport();
+  // Up behind the day row and the day's list pinned under it.
+  const list = (await page.getByRole('region', { name: 'For today' }).boundingBox())!;
+  const up = (await morning.boundingBox())!;
+  expect(up.y + up.height).toBeLessThanOrEqual(list.y + list.height);
   const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
   await expectTapTarget(cue);
   await cue.click();
@@ -226,15 +230,14 @@ test('the morning is drawn above where the day opens, and a block there still to
   await expect(morning).toBeInViewport();
 });
 
-test("what's waiting for a time is one row and one sheet; a card held there lifts out, and the sheet steps aside for the day", async ({ page }) => {
+test("what's waiting for a time is one row and one sheet; a row held there lifts out, and the sheet steps aside for the day", async ({ page }) => {
   await open(page, '14:10', [
     ...day,
     task('t4', 'Read the Q4 report', { estimate_min: 60 }),
     { type: 'week_pick', id: 'pick:2026-11-02:t4', fields: { week_start: '2026-11-02', task_id: 't4', minutes: 60 } },
   ]);
-  await page.getByRole('button', { name: '1 to schedule' }).click();
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
-  const report = sheet.getByRole('button', { name: /^Read the Q4 report, Project/ });
+  const sheet = await waitingSheet(page);
+  const report = sheet.getByRole('button', { name: /^Read the Q4 report, Project, / });
   await expect(report).toBeVisible();
   // Held and dragged over the day at 7pm, where nothing is.
   const hour = page.locator('.dayhr', { hasText: /^7pm$/ });
@@ -245,16 +248,15 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
   await expect(sheet).toHaveCount(0);
 });
 
-test("an unplanned week's prompt is the strip's footer over today's calendar; its sheet's Skip is the saved skip", async ({ page }) => {
+test("an unplanned week's card to plan stands over today's calendar; its Skip for now is the saved skip", async ({ page }) => {
   await open(page, '09:40', [settings, project, task('t1', 'Write chapter two')]);
-  await expect(page.getByText('Not planned yet')).toBeVisible();
-  await page.getByRole('button', { name: 'Plan this week' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Plan this week' });
-  await expect(sheet.getByText("This week isn't planned yet")).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Start planning' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Skip planning this week' }).click();
+  const card = planCard(page);
+  await expect(card).toHaveAccessibleName('Plan Nov 2 to 8');
+  for (const name of ['Start planning', 'Skip for now']) await expectTapTarget(card.getByRole('button', { name }));
+  await expect(page.getByRole('button', { name: 'Plan this week' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByText('Skipped planning this week.')).toBeVisible();
-  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
   // Nothing on the day: the free time you're in offers Start something.
   await page.getByRole('button', { name: 'Start something' }).click();
   await expect(page.getByRole('dialog', { name: 'Start something' }).getByRole('button', { name: 'Start Write chapter two' })).toBeVisible();

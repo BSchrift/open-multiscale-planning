@@ -405,6 +405,22 @@ export function onceWhen(s: Extract<TaskSchedule, { type: 'once' }>): string {
   return s.to && s.to !== s.from ? `${formatDate(s.from)} to ${formatDate(s.to)}` : formatDate(s.from);
 }
 
+/**
+ * A one-time task's day as its chip says it, with what makes it a must: 'Nov 9, 3pm to 5pm', 'Nov 9, before 4pm',
+ * 'Nov 9, deadline', or onceWhen's for a plan.
+ */
+export function dayWhen(task: Pick<Task, 'deadline' | 'between_from' | 'between_to' | 'time'>, s: Extract<TaskSchedule, { type: 'once' }>): string {
+  const when = onceWhen(s);
+  const one = !!s.from && (!s.to || s.to === s.from);
+  if (!when || !one) return when;
+  const [from, to] = [task.between_from ?? null, task.between_to ?? null];
+  if (task.time == null && (from !== null || to !== null)) {
+    const hours = from !== null && to !== null ? `${formatTimeOfDay(from)} to ${formatTimeOfDay(to)}` : from !== null ? `after ${formatTimeOfDay(from)}` : `before ${formatTimeOfDay(to!)}`;
+    return `${when}, ${hours}`;
+  }
+  return task.deadline === true ? `${when}, deadline` : when;
+}
+
 function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
   if (!due) return s.type === 'float' ? 'next after first done' : 'no more dates';
   const date = formatDate(due);
@@ -422,14 +438,14 @@ function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
   }
 }
 
-/** The line under a row's title. */
+/** What a row says after its title: its date or how it repeats, then its estimate, and nothing for one it hasn't. */
 export function rowLine({ task, checked }: OneOffRow): string {
   const s = task.schedule ?? { type: 'once' as const };
   if (checked) return s.type === 'once' ? 'Done today' : `Done today, ${nextText(s, task.next_due)}`;
-  const when = s.type === 'once' ? onceWhen(s) || 'No date' : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
+  const when = s.type === 'once' ? onceWhen(s) : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
   // A time of day goes with the one date it's on.
   const line = task.time != null && hasOneDate(s) ? `${when}, ${formatTimeOfDay(task.time)}` : when;
-  return task.estimate_min ? `${line}, ${formatMinutes(task.estimate_min)}` : line;
+  return [line, task.estimate_min ? formatMinutes(task.estimate_min) : ''].filter(Boolean).join(', ');
 }
 
 /** A schedule with one day at a time to put a time of day on: one date, or a repeat whose next is a day. */

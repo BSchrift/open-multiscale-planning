@@ -62,7 +62,9 @@ import { ProjectsStep } from './ProjectsStep';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
+import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
@@ -104,7 +106,7 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
       </p>
       <div className="card stack8">
         <CadenceFields value={draft} showAnchor onChange={change} />
-        <p>Your first stretch: {range(props.st)}</p>
+        <p>{`Your first stretch: ${range(props.st)}`}</p>
       </div>
       <Continue phone={props.phone} onClick={props.onNext} />
     </div>
@@ -289,14 +291,11 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
         const { project } = plan;
         return (
           <div key={project.id}>
-            {lineAbove && <div className="paceline">Your pace runs out here (about {total(fit.capacity!)})</div>}
+            {lineAbove && <div className="paceline">{`Your pace runs out here (about ${total(fit.capacity!)})`}</div>}
             <div className={phone ? 'prow' : 'inboxrow'}>
               <div>
                 <div className={phone ? 'small strong' : undefined}>{project.title}</div>
-                <div className="small quiet">
-                  {hours ? `${formatMinutes(hours)} planned` : 'No hours yet'}
-                  {fit.startsLater(plan) ? `, starts ${formatDate(project.start)}` : ''}
-                </div>
+                <div className="small quiet">{`${hours ? `${formatMinutes(hours)} planned` : 'No hours yet'}${fit.startsLater(plan) ? `, starts ${formatDate(project.start)}` : ''}`}</div>
               </div>
               <div className="aimfield">
                 <span className="small quiet">Weekly aim</span>
@@ -369,7 +368,7 @@ function FinishStep(props: {
   const link = phone ? 'btn' : 'link small';
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
-      <StepHead head={props.head}>Ready for {range(st)}</StepHead>
+      <StepHead head={props.head}>{`Ready for ${range(st)}`}</StepHead>
       <div className="card stack8">
         <FitBlock
           fit={fit}
@@ -388,10 +387,12 @@ function FinishStep(props: {
           </div>
         )}
       </div>
-      {aims && <Aims fit={fit} st={st} phone={phone} act={props.act} />}
+      <Fold open={aims}>
+        <Aims fit={fit} st={st} phone={phone} act={props.act} />
+      </Fold>
       {props.unseen.length > 0 && (
         <div className={warn}>
-          <span className="grow">Not looked at: {andList(props.unseen.map((s) => NAMES[s]))}.</span>
+          <span className="grow">{`Not looked at: ${andList(props.unseen.map((s) => NAMES[s]))}.`}</span>
           <button className={link} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
             Look now
           </button>
@@ -399,11 +400,11 @@ function FinishStep(props: {
       )}
       {overdue.length > 0 && (
         <section className="stack8" aria-label={`Projects · ${overdue.length} overdue`}>
-          <h3>Projects · {overdue.length} overdue</h3>
+          <h3>{`Projects · ${overdue.length} overdue`}</h3>
           <div className="card stack8">
             {overdue.map((c) => (
               <div key={c.key} className="small">
-                {c.title}. {c.sub}
+                {`${c.title}. ${c.sub}`}
               </div>
             ))}
           </div>
@@ -415,7 +416,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
-              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{line.title}:</span> {line.items}
+              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{`${line.title}:`}</span> {line.items}
             </div>
           ))}
         </div>
@@ -439,12 +440,13 @@ function FinishStep(props: {
           )}
         </div>
       </section>
-      {empty.length > 0 && <p className="small">Nothing planned for {empty.join(', ')}.</p>}
+      {empty.length > 0 && <p className="small">{`Nothing planned for ${empty.join(', ')}.`}</p>}
       <div className="stack8">
         <label className="small quiet" htmlFor={noteId}>
           Anything to do differently this stretch? (optional)
         </label>
         <textarea
+          maxLength={MAX_TITLE}
           id={noteId}
           className="field"
           rows={2}
@@ -574,6 +576,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState<Exclude<AddKind, 'task'> | null>(null);
   const [changing, setChanging] = useState(false);
+  const datesId = useId();
   const leaveDates = useRef<(() => boolean) | null>(null);
   // The Inbox as Process opened on it, so the step can say what it sorted once Process closes.
   const [ran, setRan] = useState<string[] | null>(null);
@@ -595,6 +598,13 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (!readFlow().begun) beginFlow();
     if (!readFlow().begunOn) writeFlow({ begunOn: on });
     if (welcome) setSaid(welcome);
+  }, []);
+  // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
+  // reads or taps the flow: the tree can keep a flow it read before it drew. The flow opens with its data, so that's on
+  // opening. Cleared first, so the page holds one.
+  useEffect(() => {
+    performance.clearMarks('stretch:drawn');
+    performance.mark('stretch:drawn');
   }, []);
 
   // Which stretch this planning is for, so it ends everywhere once that stretch is planned. A first plan's can change.
@@ -852,7 +862,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
               <>
                 {i + 1}. {NAMES[key]}
                 {done && <span className="stepmark"><Icon name="done" size={16} /></span>}
-                {n && <span className="stepmark">· {n.short}</span>}
+                {n && <span className="stepmark">{`· ${n.short}`}</span>}
               </>
             )}
           </button>
@@ -864,17 +874,19 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
     <>
-      <span className={phone ? 'small quiet grow' : undefined}>
-        {datesLabel}: {range(st)}{' '}
-      </span>
-      {!changing && (
-        <button className="link small" type="button" onClick={() => setChanging(true)}>
-          Change
-        </button>
-      )}
+      <span className={phone ? 'small quiet grow' : undefined}>{`${datesLabel}: ${range(st)} `}</span>
+      {/* In place on desktop, under it, where pressing it again leaves the dates as Esc does; in a sheet on phone. */}
+      <button
+        className="link small"
+        type="button"
+        {...(phone ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': changing, 'aria-controls': datesId })}
+        onClick={() => (changing ? leaveDates.current?.() : setChanging(true))}
+      >
+        Change
+      </button>
     </>
   );
-  const nextDates = changing && (
+  const nextDates = (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
   const fitBar = step !== 'finish' && <FitBlock fit={fit} />;
@@ -982,8 +994,8 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         </div>
         <div className="row">
           <div className="editrow addwrap">
-            <Button ref={addRef} type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-              + Add <Icon name="chevron-down" size={16} />
+            <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              Add <Icon name="chevron-down" size={16} />
             </Button>
             {menuEl}
           </div>
@@ -992,7 +1004,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </Button>
         </div>
       </div>
-      {nextDates}
+      <Fold open={changing} id={datesId}>
+        {nextDates}
+      </Fold>
       <div className="stepsnav">
         <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
           <Icon name="chevron-left" />

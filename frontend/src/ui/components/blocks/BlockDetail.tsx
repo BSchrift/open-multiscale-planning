@@ -31,7 +31,7 @@ export function BlockDetailBody(props: { block: BlockRow }) {
       )}
       {info?.path && (
         <div>
-          <span className="quiet">{info.word}: </span>
+          <span className="quiet">{`${info.word}: `}</span>
           {info.path}
         </div>
       )}

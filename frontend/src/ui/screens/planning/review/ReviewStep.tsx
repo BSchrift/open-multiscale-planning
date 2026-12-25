@@ -1,72 +1,261 @@
-// Review: which weekly aims the placed time doesn't reach, what was picked but not placed, and how the week's time is
-// used. Aims are soft, so the plan can still finish short of them.
+// Review: the week by day, each opening Schedule on that day (last on phone); the aims, reached or not; what's picked
+// and unscheduled, to tick off, give a day or Place now; and the next planning, which Finish plan makes. The week's time
+// is Does it fit's, above.
+// Aims are soft, so the plan can still finish short of them.
 
-import { plannedByKind, weekAlerts } from '../../../../core/capacity';
-import { spansAhead } from '../../../../core/slots';
-import { addWeeks, formatMinutes } from '../../../../core/dates';
-import { loadWeekPlanning } from '../../../../core/planning';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { addDays, addWeeks, formatMinutes, formatTimeOfDay, formatWeekday, localDate, localMinutes, thisWeek, today } from '../../../../core/dates';
+import { onDayList } from '../../../../core/dayList';
+import type { DayListRow } from '../../../../core/dayList';
+import { blockAhead, isPlanned, loadWeekPlanning, nextPlanningTime } from '../../../../core/planning';
+import type { Slot } from '../../../../core/slots';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
-import type { Instant, LocalDate } from '../../../../core/types';
-import { NextPlanning } from './NextPlanning';
+import type { Instant, LocalDate, Task } from '../../../../core/types';
+import { KIND_LABELS } from '../../../../core/weekNumbers';
+import type { DayNumbers, WeekNumbers } from '../../../../core/weekNumbers';
 import type { Layout } from '../../../app/registry';
+import { useLargeText } from '../../../app/largeText';
 import { useApp, useQuery } from '../../../app/store';
-import { usePlanningTimes } from '../../../components/planning/usePlanning';
-import { TimeUse } from '../../../components/week/TimeUse';
-import { placedBlocks } from '../../../components/weekgrid';
-import { loadPlanning, weekModel } from '../model';
+import type { PlanningData, WeekModel } from '../model';
+import { GiveDay } from '../../../components/day/GiveDay';
+import { useDayRows } from '../../../components/day/useDayRows';
 import { Button } from '../../../components/ds/Button';
+import { Icon } from '../../../components/ds/Icon';
+import { PlanningTimes } from '../../../components/planning/PlanningTimes';
+import { usePlanningTimes } from '../../../components/planning/usePlanning';
+import { KIND_SEG } from '../../../components/week/TimeUse';
+import { dayName, placedBlocks } from '../../../components/weekgrid';
 
-export function ReviewStep(props: { week: LocalDate; began: Instant; layout: Layout; onFinish(): void }) {
-  const { week, layout } = props;
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** "Sun Nov 22, 4pm", as the row and Finish's toast say it. */
+export const planningWhen = (slot: Slot) => `${dayName(slot.date)}, ${formatTimeOfDay(slot.start)}`;
+
+/** data and model: the week as planning read it for every step. */
+export function ReviewStep(props: {
+  week: LocalDate;
+  data: PlanningData | undefined;
+  model: WeekModel | undefined;
+  began: Instant;
+  layout: Layout;
+  onFinish(): void;
+  /** The next planning Finish plan makes, or null when it makes none. */
+  onNextPlanning(slot: Slot | null): void;
+  /** Opens Schedule, on a day when one is given. */
+  onSchedule(day?: LocalDate): void;
+}) {
+  const { week, layout, data } = props;
+  const phone = layout === 'phone';
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   // Next planning's row sits above Finish plan and has reads of its own, which can come after the rest. Both wait for
   // them, so Finish plan never moves down from under the pointer.
   const next = addWeeks(week, 1);
   const planning = usePlanningTimes(next);
   const ahead = useQuery((sql) => loadWeekPlanning(sql, next), [next]).data;
-  if (!data) return null;
-  const m = weekModel(data, clock);
-  const aims = m.aimRows(m.placedBy);
-  const unmet = aims.filter((r) => r.short > 0);
+  const [choosing, setChoosing] = useState(false);
+  const daysHead = useRef<HTMLHeadingElement>(null);
+
+  // The next planning: the time it already has, else the one Finish plan makes. With the reminder off in Settings,
+  // there's no row and Finish makes nothing.
+  const on = data?.settings.reminders?.planning !== false;
+  const set = ahead ? blockAhead(ahead, clock) : undefined;
+  const zone = clock.zone();
+  const found =
+    on && ahead && planning && !set && !isPlanned(ahead) ? nextPlanningTime(week, props.began, planning.estimate.minutes, planning.input, planning.usual) : null;
+  const makes = found?.slot ?? null;
+  const shown: Slot | null = !on ? null : set ? { date: localDate(set.start, zone), start: localMinutes(set.start, zone), end: localMinutes(set.end, zone) } : makes;
+  const { onNextPlanning } = props;
+  useEffect(() => onNextPlanning(makes), [onNextPlanning, makes?.date, makes?.start, makes?.end]);
+
+  const m = props.model;
+  if (!data || !m) return null;
+  const aims = m.aimRows(m.placedBy).filter((r) => r.aim > 0 && !r.skipped);
   const name = (bucket: string) => (bucket === ONE_OFFS_BUCKET ? 'One offs' : (data.records.projects.find((p) => p.id === bucket)?.title ?? ''));
-  // From the blocks as drawn on the week, as Week and Schedule count them: one running into next week counts only its part in this one.
+  // What's picked and not yet placed, from the blocks as drawn on the week, as Week and Schedule count them: one running
+  // into next week counts only its part in this one. A task given a day in the week stays, showing it, after those with
+  // none; one whose day is in another week waits on that day.
   const drawn = placedBlocks(m.slot.placed, data.blocks, clock.now());
   const placedFor = (taskId: string) => drawn.filter((b) => b.task_id === taskId).reduce((sum, b) => sum + b.end - b.start, 0);
-  const left = m.picks.reduce((sum, p) => sum + Math.max(0, p.minutes - placedFor(p.task_id)), 0);
+  const taskOf = new Map(data.records.tasks.map((t) => [t.id, t]));
+  const dayIn = ({ schedule }: Task) => (schedule?.type === 'once' && schedule.from && schedule.from <= addDays(week, 6) && (schedule.to || schedule.from) >= week ? schedule.from : '');
+  const waiting: DayListRow[] = m.picks
+    .flatMap((p) => {
+      const task = taskOf.get(p.task_id);
+      const left = p.minutes - placedFor(p.task_id);
+      if (!task || left <= 0 || task.done_at || task.cancelled_at) return [];
+      const day = dayIn(task);
+      if (!day && onDayList(task, clock)) return [];
+      // Its row says what's left to place, never a set time that was taken.
+      return [{ task: { ...task, remaining_min: left, time: null }, reason: 'own' as const, day, done: false }];
+    })
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  const nextName = next === addWeeks(thisWeek(clock), 1) ? 'next week' : 'the week after';
 
-  // Set against the open time left, so only what's still ahead.
-  const used = plannedByKind(spansAhead(m.slot.placed, m.slot));
-  const free = Math.max(0, m.open - used.total);
-
+  // On phone the days come last, so the aims and the next planning are on the first screen.
+  const days = <WeekByDay numbers={m.numbers} phone={phone} head={daysHead} onDay={props.onSchedule} />;
+  const unscheduled = <Unscheduled rows={waiting} week={week} after={daysHead} onPlace={() => props.onSchedule()} />;
   return (
-    <div className={layout === 'phone' ? 'scroll' : 'wrap stack'}>
-      <div className="stack8">
-        <h2>{unmet.length ? `${unmet.length} ${unmet.length === 1 ? 'aim' : 'aims'} not reached` : 'Ready to finish'}</h2>
-        <div className="card stack8">
-          {!unmet.length && <p className="quiet">All weekly aims are reached.</p>}
-          {unmet.map((r) => (
-            <div key={r.bucket} className="small">
-              {name(r.bucket)}: {formatMinutes(r.got)} of {formatMinutes(r.aim)} aim
+    <div className={phone ? 'scroll' : 'wrap stack'}>
+      {!phone && days}
+      {aims.length > 0 && (
+        <section className="card stack8 rvcard" aria-labelledby="rv-aims">
+          <h3 id="rv-aims">Aims</h3>
+          <ul className="rvaims">
+            {aims.map((r) => (
+              <li key={r.bucket}>
+                <span className="rvname">{name(r.bucket)}</span>
+                <span className="rvof">
+                  {`${formatMinutes(r.got)} of ${formatMinutes(r.aim)}`}
+                </span>
+                <span className="rvmet">
+                  <Icon name={r.met ? 'done' : 'minus'} size={16} />
+                  {r.met ? 'Reached' : 'Not reached'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!phone && unscheduled}
+      {planning && ahead && shown && (
+        <div className="card stack8 rvcard">
+          <section className="rvrow" aria-label="Next planning">
+            <div>
+              <h3>Next planning</h3>
+              <div>{planningWhen(shown)}</div>
             </div>
+            <Button variant="quiet" type="button" aria-label={`Change when to plan ${nextName}`} onClick={() => setChoosing(true)}>
+              Change
+            </Button>
+          </section>
+        </div>
+      )}
+      {phone && unscheduled}
+      {phone && days}
+      {data.calendar?.connected && <p className="small quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
+      {!phone && planning && ahead && (
+        <div className="row">
+          <Button variant="primary" type="button" onClick={props.onFinish}>
+            Finish plan
+          </Button>
+        </div>
+      )}
+      {choosing && <PlanningTimes for={next} name={nextName} flow={week} onClose={() => setChoosing(false)} />}
+    </div>
+  );
+}
+
+/** How many rows show before Show more, so Finish plan stays in reach under a long list. */
+const SHOWN_ROWS = 12;
+
+/** What's picked with no time yet, a task a row as on a day's list, each with its day. after: where focus goes once the last is ticked. */
+function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObject<HTMLElement | null>; onPlace(): void }) {
+  const { rows: open, week } = props;
+  const todayDate = today(useApp().clock);
+  const big = useLargeText();
+  const id = useId();
+  const box = useRef<HTMLElement>(null);
+  const [all, setAll] = useState(false);
+  // Those given a day here, which stay in view under the rows that show, to see and change.
+  const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
+  // A task leaves the week's picks as it's ticked, so its row is kept from before, for it to fade.
+  const seen = useRef(new Map<string, DayListRow>());
+  for (const r of open) seen.current.set(r.task.id, r);
+  const rows = [...open, ...[...seen.current.values()].filter((r) => !open.some((o) => o.task.id === r.task.id)).map((r) => ({ ...r, done: true }))];
+  const { listed, fading, focus, draw } = useDayRows(rows, todayDate, box, props.after, {
+    end: (row) => (
+      <GiveDay
+        task={row.task}
+        week={week}
+        today={todayDate}
+        onGive={(day) => {
+          if (!day) return;
+          // Given its first day it moves below those with none, so focus goes on to the next of them, now, before the
+          // calendar gives it back to a row on its way down.
+          const undated = shown.filter((r) => !r.done && (r === row || !r.day));
+          const at = undated.indexOf(row);
+          const next = row.day ? undefined : (undated[at + 1] ?? undated[at - 1]);
+          if (next) box.current?.querySelector<HTMLElement>(`[data-giveday="${CSS.escape(next.task.id)}"]`)?.focus();
+          setGiven((was) => new Set(was).add(row.task.id));
+        }}
+      />
+    ),
+  });
+  if (!listed.length) return null;
+  const shown = listed.filter((r, i) => all || i < SHOWN_ROWS + fading || given.has(r.task.id));
+  const more = listed.length - shown.length;
+  return (
+    <section ref={box} className={`card stack8 rvcard${big ? ' dlbig' : ''}`} aria-labelledby={id}>
+      <div className="rvhead rvwait">
+        <div>
+          <h3 id={id}>Unscheduled</h3>
+          <div className="small quiet">
+            {plural(open.length, 'task')} · {formatMinutes(open.reduce((sum, r) => sum + r.task.remaining_min!, 0))}
+          </div>
+        </div>
+        <Button type="button" onClick={props.onPlace}>
+          Place now
+        </Button>
+      </div>
+      <ul className="dllist rvtasks">{shown.map(draw)}</ul>
+      {more > 0 && (
+        <div>
+          <Button
+            size="compact"
+            type="button"
+            onClick={() => {
+              setAll(true);
+              focus(listed.find((r) => !shown.includes(r))!.task.id);
+            }}
+          >
+            {`Show ${more} more`}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Each day's planned time by kind and its day tasks: seven columns on desktop, seven rows on phone, each opening Schedule there. */
+function WeekByDay(props: { numbers: WeekNumbers; phone: boolean; head: RefObject<HTMLHeadingElement | null>; onDay(day: LocalDate): void }) {
+  const n = props.numbers;
+  const tallest = Math.max(1, ...n.days.map((d) => d.total));
+  const said = (d: DayNumbers) => `${dayName(d.date)}: ${formatMinutes(d.total)} planned${d.dayTasks ? `, ${plural(d.dayTasks, 'day task')}` : ''}`;
+  const short = (d: DayNumbers) => `${formatWeekday(d.date)} ${Number(d.date.slice(8))}`;
+  return (
+    <section className="card stack8 rvcard" aria-labelledby="rv-days">
+      <div className="rvhead">
+        <h3 ref={props.head} id="rv-days" tabIndex={-1}>
+          Week by day
+        </h3>
+        <div className="legend">
+          {KIND_LABELS.map(({ kind, label }) => (
+            <span key={kind}>
+              <i className={KIND_SEG[kind]} />
+              {`${label} ${formatMinutes(n.planned[kind])}`}
+            </span>
           ))}
-          {left > 0 && <p className="quiet">{formatMinutes(left)} of what you picked isn't scheduled.</p>}
-          {data.calendar?.connected && <p className="quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
         </div>
       </div>
-      <TimeUse open={m.open} planned={used} free={free} alerts={weekAlerts(m.slot, aims, m.pushback)} />
-      {planning && ahead && (
-        <>
-          <NextPlanning week={week} began={props.began} planning={planning} ahead={ahead} />
-          {layout === 'desktop' && (
-            <div className="row">
-              <Button variant="primary" type="button" onClick={props.onFinish}>
-                Finish plan
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
+      <div className={props.phone ? 'rvdayrows' : 'rvdays'}>
+        {n.days.map((d) => (
+          <button key={d.date} type="button" className="rvday" aria-label={said(d)} onClick={() => props.onDay(d.date)}>
+            <span className="rvdn">{short(d)}</span>
+            {!props.phone && (
+              <span className="rvbar" aria-hidden="true">
+                {KIND_LABELS.map(({ kind }) => (
+                  <span key={kind} className={KIND_SEG[kind]} style={{ height: `${Math.round((d[kind] / tallest) * 100)}%` }} />
+                ))}
+              </span>
+            )}
+            <span className="rvdt">
+              <span>{formatMinutes(d.total)}</span>
+              {d.dayTasks > 0 && <span className="small quiet">{plural(d.dayTasks, 'day task')}</span>}
+            </span>
+            {props.phone && <Icon name="chevron-right" size={16} className="rvchev" />}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

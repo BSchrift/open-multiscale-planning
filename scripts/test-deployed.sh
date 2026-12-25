@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every suite that can run against a deployment, run against one, as make release does after each release:
+# Every suite that can run against a deployment, run against one:
 #   web app      the deployed web app as people get it (frontend/e2e/deployed), desktop and phone sizes, and the feeds
 #                the apps update from
 #   sync         two browser devices signing in and syncing through its API (frontend/e2e/stack); staging only

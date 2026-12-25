@@ -1,0 +1,1 @@
+Unscheduled, once To schedule, lists only this week's tasks, to tick off or give a day or a time.

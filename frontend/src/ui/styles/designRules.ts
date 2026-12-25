@@ -1,7 +1,7 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
-// components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
-// to name. docs/design.md explains the rules;
+// components draw icons with the SVG set, buttons with the shared Button and ticks with the check circle or the shared
+// Checkbox, and a field's error has an id for its field to name, and only app/motion.ts reads a duration token. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -52,25 +52,84 @@ function ruleFor(prop: string, value: string): string | null {
   return null;
 }
 
-/** Each declaration outside tokens.css that takes a raw value instead of a token. */
+/** Each block in a stylesheet: what comes before its brace, such as a selector or an at-rule, and where it runs. */
+function blocksOf(text: string): { head: string; start: number; end: number }[] {
+  const blocks: { head: string; start: number; end: number }[] = [];
+  const open: { head: string; start: number }[] = [];
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '{') open.push({ head: text.slice(from, i).trim(), start: i });
+    else if (text[i] === '}') {
+      const block = open.pop();
+      if (block) blocks.push({ ...block, end: i });
+    } else if (text[i] !== ';') continue;
+    from = i + 1;
+  }
+  return blocks;
+}
+
+const MOTION = /^(transition|animation)(-name|-property|-duration|-timing-function)?$/;
+const REDUCED = /prefers-reduced-motion:\s*reduce/;
+// A fold's height, rows arriving in a list and a screen change move one way, from the shared motion stylesheet only.
+const SHARED_MOTION = /(^|\/)styles\/motion\.css$/;
+const selectorsOf = (head: string) => head.split(',').map((s) => s.trim().replace(/\s+/g, ' '));
+
+/**
+ * Each declaration outside tokens.css that takes a raw value instead of a token; a fold's or a screen's motion outside
+ * the shared motion stylesheet; and in it, a motion with no reduced-motion form or a slide not multiplied by
+ * --motion-distance.
+ */
 export function cssViolations(file: string, css: string): Violation[] {
   if (file.endsWith('tokens.css')) return [];
   // Blank out comments, keeping their newlines, so line numbers stay true.
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  const blocks = blocksOf(text);
+  const around = (at: number) => blocks.filter((b) => b.start < at && at < b.end).sort((a, b) => a.start - b.start);
+  const shared = SHARED_MOTION.test(file);
+  const lineOf = (at: number) => text.slice(0, at).split('\n').length;
   const found: Violation[] = [];
+  const unreduced: { selector: string; line: number }[] = [];
   for (const m of text.matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)) {
     // A selector such as a:hover isn't a declaration: declarations follow { or ; on their own.
-    const before = text.slice(0, m.index).replace(/\s+$/, '').at(-1);
-    if (before !== '{' && before !== ';') continue;
+    // Read back a character at a time: copying the file so far for each of its declarations took seconds over the app.
+    let start = m.index;
+    while (start > 0 && /\s/.test(text[start - 1]!)) start--;
+    if (text[start - 1] !== '{' && text[start - 1] !== ';') continue;
+    const [prop, value] = [m[1]!.toLowerCase(), m[2]!.trim()];
+    const line = lineOf(m.index);
     // A tag's colour is only ever inside its pill, so only the pill's stylesheet reads the tag colours.
-    const tagColour = /var\(--tag-/.test(m[2]!) && !/(^|\/)components\/ds\/tags\.css$/.test(file);
-    const rule = tagColour ? 'tag' : ruleFor(m[1]!.toLowerCase(), m[2]!);
-    if (rule) found.push({ file, line: text.slice(0, m.index).split('\n').length, rule, text: `${m[1]}: ${m[2]!.trim()}` });
+    const tagColour = /var\(--tag-/.test(value) && !/(^|\/)components\/ds\/tags\.css$/.test(file);
+    const rule = tagColour ? 'tag' : ruleFor(prop, value);
+    if (rule) found.push({ file, line, rule, text: `${m[1]}: ${value}` });
+    const heads = around(m.index).map((b) => b.head);
+    const selector = heads.at(-1) ?? '';
+    const moves = MOTION.test(prop) && value !== 'none';
+    if (!shared && moves && (/grid-template-rows/.test(value) || /\[data-(enter|leave|arrive)\b/.test(selector))) {
+      found.push({ file, line, rule: 'shared', text: `${m[1]}: ${value}` });
+    }
+    if (!shared) continue;
+    if (heads.some((h) => h.startsWith('@keyframes'))) {
+      if (prop === 'transform' && /translate/.test(value) && !/var\(--motion-distance\)/.test(value) && !/translate[XY]?\(0\)/.test(value)) {
+        found.push({ file, line, rule: 'distance', text: `transform: ${value}` });
+      }
+    } else if (moves && !heads.some((h) => REDUCED.test(h))) {
+      for (const one of selectorsOf(selector)) unreduced.push({ selector: one, line });
+    }
   }
-  return found;
+  // In the shared motion stylesheet, each rule that moves something says how it goes with reduced motion.
+  const reduced = new Set(blocks.filter((b) => around(b.start).some((a) => REDUCED.test(a.head))).flatMap((b) => selectorsOf(b.head)));
+  const said = new Set<string>();
+  for (const { selector, line } of unreduced) {
+    if (reduced.has(selector) || said.has(selector)) continue;
+    said.add(selector);
+    found.push({ file, line, rule: 'reduced', text: selector });
+  }
+  return found.sort((a, b) => a.line - b.line);
 }
 
-const GLYPHS = /[›‹▾▸✓×✕]/g;
+const GLYPHS = /[›‹▾▸✓×✕•★]/g;
+// A + before a word is the plus icon typed as text, as in "+ Task"; one before a number is a sign, as in "+3 more".
+const PLUS = /^\s*\+ ?\p{L}/u;
 type Node = { type: string; start: number; [key: string]: unknown };
 const isNode = (x: unknown): x is Node => typeof x === 'object' && x !== null && typeof (x as Node).type === 'string';
 
@@ -86,11 +145,18 @@ function strings(node: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Text glyphs used as icons, and buttons built by hand with the btn class outside components/ds. */
+// The parts that draw a tick: the check circle, for done; Checkbox, for a choice; and the day chips, whose box is the chip.
+const TICKS = /(^|\/)components\/(TaskRow|DayChips|ds\/Checkbox)\.tsx$/;
+
+/**
+ * Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, the system's own checkboxes,
+ * and durations read from the styles anywhere but app/motion.ts.
+ */
 export function tsxViolations(file: string, source: string): Violation[] {
   const found: (Violation & { start: number })[] = [];
   const at = (start: number) => source.slice(0, start).split('\n').length;
   const buttonsAllowed = /(^|\/)components\/ds\//.test(file);
+  const readsDurations = /(^|\/)app\/motion\.ts$/.test(file);
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!isNode(node)) return;
@@ -98,6 +164,7 @@ export function tsxViolations(file: string, source: string): Violation[] {
       for (const child of node.children as Node[]) {
         const texts = child.type === 'JSXText' ? [String(child.value)] : child.type === 'JSXExpressionContainer' ? strings(child.expression) : [];
         for (const glyph of texts.join('').match(GLYPHS) ?? []) found.push({ file, line: at(child.start), rule: 'glyph', text: glyph, start: child.start });
+        if (texts.some((t) => PLUS.test(t))) found.push({ file, line: at(child.start), rule: 'glyph', text: '+', start: child.start });
       }
     }
     if (node.type === 'JSXOpeningElement' && !buttonsAllowed && (node.name as Node & { name?: string }).name === 'button') {
@@ -105,6 +172,21 @@ export function tsxViolations(file: string, source: string): Violation[] {
       if (cls && strings(cls.value).some((s) => /(^|\s)btn(\s|$)/.test(s))) {
         const end = (cls as { end?: number }).end ?? cls.start;
         found.push({ file, line: at(node.start), rule: 'button', text: `<button ${source.slice(cls.start, end)}`, start: node.start });
+      }
+    }
+    // The system's square fits nothing here: done is the check circle, and a choice is Checkbox. A switch is drawn as one.
+    if (node.type === 'JSXOpeningElement' && !TICKS.test(file) && (node.name as Node & { name?: string }).name === 'input') {
+      const value = (name: string) => strings((node.attributes as Node[]).find((a) => a.type === 'JSXAttribute' && (a.name as { name?: string }).name === name)?.value);
+      if (value('type').includes('checkbox') && !value('role').includes('switch')) {
+        found.push({ file, line: at(node.start), rule: 'checkbox', text: '<input type="checkbox">', start: node.start });
+      }
+    }
+    // A build writes 200ms as .2s, so a duration's number means nothing without its unit, which motion.ts's ms() reads. A
+    // property named by a variable may be a duration, as in a helper that takes the token.
+    if (node.type === 'CallExpression' && !readsDurations && ((node.callee as Node).property as Node | undefined)?.name === 'getPropertyValue') {
+      const [name] = node.arguments as Node[];
+      if (name && (name.type !== 'Literal' || /^--dur-/.test(String(name.value)))) {
+        found.push({ file, line: at(node.start), rule: 'duration', text: `getPropertyValue(${source.slice(name.start, (name as { end?: number }).end)})`, start: node.start });
       }
     }
     // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).
@@ -119,6 +201,6 @@ export function tsxViolations(file: string, source: string): Violation[] {
     }
     for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);
   };
-  visit(parseAst(source, { lang: 'tsx' } as never));
+  visit(parseAst(source, { lang: file.endsWith('.ts') ? 'ts' : 'tsx' } as never));
   return found.sort((a, b) => a.start - b.start).map(({ start: _, ...v }) => v);
 }

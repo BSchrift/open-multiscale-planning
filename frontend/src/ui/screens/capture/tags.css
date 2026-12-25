@@ -27,7 +27,7 @@
   border-top: 1px solid var(--hairline);
 }
 
-[data-layout='desktop'] .capsheet .capsaves ~ .captime {
+[data-layout='desktop'] .capsheet .capsaves ~ .capgrid {
   padding-top: 0;
   border-top: 0;
 }
@@ -44,12 +44,4 @@
    keeps its height and the sheet scrolls, as the popups and Process scroll whole at these sizes. */
 [data-layout='phone'] .capform.big > .pkopts:has(> .tagopt) {
   flex: none;
-}
-
-/* On phone, + Tag beside Add details. */
-.caplinkrow {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-4);
 }

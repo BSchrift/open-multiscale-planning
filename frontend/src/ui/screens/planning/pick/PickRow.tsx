@@ -15,9 +15,11 @@ import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { TimePopover } from './TimePopover';
 import { Icon } from '../../../components/ds/Icon';
+import { Checkbox } from '../../../components/ds/Checkbox';
 import { TagPills } from '../../../components/ds/TagPill';
+import '../../../components/later/later.css';
 
-/** What a row's time button says, and its name: '+ 1h', '2h of 4h', '15m on calendar', 'On the calendar'. */
+/** What a row's time button says, and its name: '1h' after a plus icon, '2h of 4h', '15m on calendar', 'On the calendar'. */
 export function timeWords(r: PickTask) {
   const t = r.c.task;
   const none = t.estimate_min == null && t.remaining_min == null;
@@ -30,31 +32,49 @@ export function timeWords(r: PickTask) {
   }
   // All of it is on this week's calendar already, so there's nothing to add.
   if (!r.c.left && r.c.placed && !none) return { text: 'On the calendar', name: '', opens: false, full: true };
-  if (!r.adds) return { text: '+ Add', name: `Add to this week: ${r.title}`, opens: true };
-  return { text: `+ ${formatMinutes(r.adds)}`, name: `Add ${formatMinutes(r.adds)} to this week: ${r.title}`, opens: false };
+  if (!r.adds) return { text: 'Add', name: `Add to this week: ${r.title}`, opens: true, plus: true };
+  return { text: formatMinutes(r.adds), name: `Add ${formatMinutes(r.adds)} to this week: ${r.title}`, opens: false, plus: true };
 }
 
-/** The line under the title: why it's suggested, a date, or that it has no estimate, then its tags. Picked, the tint says so. */
+/**
+ * The line under the title: Back, for a task back from Later, then why it's suggested, a date, or that it has no
+ * estimate, then its tags. Picked, the tint says so.
+ */
 function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
   const { row: r, pills } = props;
   const t = r.c.task;
   if (r.done) return null;
   // Selecting, the only tint is the selection, so being in the week is said in words.
-  if (props.selecting && r.c.picked) return <Line pills={pills}>In this week · {weekText(r.c)}</Line>;
+  if (props.selecting && r.c.picked) return <Line pills={pills}>{`In this week · ${weekText(r.c)}`}</Line>;
   const suggested = !r.c.picked && r.hint;
   const rest = r.note.replace(/^Suggested: [^.]*(\. )?/, '');
   const none = t.estimate_min == null && t.remaining_min == null && !r.c.picked;
-  if (!suggested && !rest && !none && !pills) return null;
+  const back = r.back;
+  const words = rest || (none ? 'No estimate' : '');
+  if (!suggested && !rest && !none && !pills && !back) return null;
   return (
     <Line pills={pills}>
-      {suggested && (
+      {back && (
         <>
-          <span className="why">★ Suggested</span>: {r.hint!.why.replace(/^Suggested: /, '')}
-          {rest && '. '}
+          {/* Spoken with the whole weekday: 'Back since Monday'. */}
+          <span className="laterback" aria-hidden={back.spoken !== back.text || undefined}>
+            {back.text}
+          </span>
+          {back.spoken !== back.text && <span className="sr">{back.spoken}</span>}
+          {suggested && '. '}
         </>
       )}
-      {rest}
-      {none && !suggested && !rest && 'No estimate'}
+      {suggested ? (
+        <>
+          <span className="why">
+            <Icon name="star" size={16} />
+            Suggested
+          </span>
+          {`: ${suggested.why.replace(/^Suggested: /, '')}${rest && `. ${rest}`}`}
+        </>
+      ) : (
+        words && `${back ? '. ' : ''}${words}`
+      )}
     </Line>
   );
 }
@@ -103,6 +123,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       aria-expanded={time.opens && r.c.picked ? open : undefined}
       onClick={() => (time.opens ? setOpen(!open) : props.add(r))}
     >
+      {'plus' in time && <Icon name="plus" size={16} />}
       {time.text}
       {r.c.picked && (
         <span className="tv" aria-hidden="true">
@@ -122,9 +143,8 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       {selecting ? (
         <span className="ckt">
           {!done && (
-            <input
+            <Checkbox
               className="selbox"
-              type="checkbox"
               aria-label={`Select ${r.title}${source}${r.c.picked ? ', in this week' : ''}`}
               aria-describedby={props.describedBy}
               checked={chosen}
@@ -161,8 +181,9 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       {open && !done && (
         <TimePopover
           row={r}
+          week={props.week}
           phone={phone}
-          onSave={(week, estimate) => props.saveTime(r, week, estimate)}
+          onSave={(week, estimate, when) => props.saveTime(r, week, estimate, when)}
           onDone={() => {
             setOpen(false);
             props.markDone(r, true);

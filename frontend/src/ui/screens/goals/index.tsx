@@ -3,6 +3,7 @@
 
 import { useMemo } from 'react';
 import type { PlanContext } from '../../../core/plan';
+import { useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
@@ -20,6 +21,8 @@ export default function Screen(props: ScreenProps) {
   const page = !!(props.params.project || props.params.backlog);
   const { data } = useQuery((sql, c) => loadGoals(sql, c, page), [day, page]);
   const ctx = useMemo<PlanContext | null>(() => (data ? { settings: data.settings, clock, away: data.away } : null), [data, clock]);
+  // The hierarchy's, not a project's page, which Plan's tab can show too.
+  useDrawnMark('goals', !!ctx && !page);
   if (!data || !ctx) return null;
 
   const goalId = props.params.backlog;

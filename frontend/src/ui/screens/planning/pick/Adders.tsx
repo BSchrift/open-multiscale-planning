@@ -1,8 +1,10 @@
 // Adding while you pick: one adder at the foot of each project's tasks, "+ Task · + Milestone", "+ One off" at the
 // foot of One offs, and "+ Add project" after the list, as the stretch flow adds while it plans. The task form is
-// TaskEditor, with the week pills named by their dates, the week planned on to start, and its milestone on the last one used; + Milestone takes a name
-// and an optional date, then opens the task form under it; + Add project is ProjectAdd with its goal. Each add saves at
-// once with a toast whose Undo deletes it, so the forms close with Close, not Cancel.
+// TaskEditor, with the week pills named by their dates, the week planned on to start; + Milestone takes a name and an
+// optional date, then opens the task form under it; + Add project is ProjectAdd with its goal. Each add saves at
+// once with a toast whose Undo deletes it, so the forms close with Close, not Cancel. In the task and one off forms,
+// Title finds the tasks you have, and one that can go in the week has its row's time button beside it as a chip, since
+// its popup has no week control.
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -15,19 +17,37 @@ import { useNav } from '../../../app/nav';
 import type { AddItem } from '../../../components/AddMenu';
 import { useAddItems } from '../WeekFit';
 import type { PickProps } from './PickStep';
+import { timeWords } from './PickRow';
+import type { FoundChip } from '../../capture/TaskSearch';
 import { Button } from '../../../components/ds/Button';
 import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
+import { Icon } from '../../../components/ds/Icon';
+import { MAX_TITLE } from '../../../../core/captureTitle';
 import { useFieldError } from '../../../components/ds/Controls';
 
+/**
+ * Beside a task found in an add form's search, its row's time button as a chip, when one tap adds it to the week, or
+ * saying so, without a press, once it's in. A task with nothing to add in one tap, or done here, has none.
+ */
+function weekChip(props: PickProps) {
+  const { view } = props;
+  const rows = new Map([...view.projects.flatMap((p) => p.groups), ...view.backlogs, view.oneOffs].flatMap((g) => g.rows).map((r) => [r.c.task.id, r]));
+  return (key: string): FoundChip | undefined => {
+    const r = rows.get(key);
+    if (!r || props.isDone(r)) return undefined;
+    const time = timeWords(r);
+    if (r.c.picked) return { text: time.text, said: time.name, on: true, oneOff: r.oneOff };
+    return time.opens || time.full ? undefined : { text: time.text, said: time.name, oneOff: r.oneOff, plus: 'plus' in time, run: () => props.add(r) };
+  };
+}
+
 /** What's being added, and where. */
-export type Adding = { kind: 'task'; project: string; milestone?: string | null } | { kind: 'milestone'; project: string } | { kind: 'project' } | { kind: 'oneoff' } | null;
+export type Adding = { kind: 'task'; project: string; milestone?: string } | { kind: 'milestone'; project: string } | { kind: 'project' } | { kind: 'oneoff' } | null;
 
 export function useAdding() {
   const [adding, setAdding] = useState<Adding>(null);
-  // The milestone each project's task form starts on: the last one used there.
-  const [last, setLast] = useState<Record<string, string | null>>({});
-  return { adding, setAdding, last, setLast };
+  return { adding, setAdding };
 }
 export type AddingState = ReturnType<typeof useAdding>;
 
@@ -72,12 +92,11 @@ export function CardAdder(
   const taskId = `addtask-${project.id}`;
   const msId = `addms-${project.id}`;
   if (here?.kind === 'task') {
-    const start = here.milestone !== undefined ? here.milestone : (add.last[project.id] ?? firstMilestone(plan));
     return (
       <TaskEditor
         plan={plan}
         ctx={model.ctx}
-        milestoneId={start}
+        milestoneId={here.milestone ?? null}
         inPlace
         label={`New task in ${project.title}`}
         week={props.weekNames}
@@ -86,12 +105,12 @@ export function CardAdder(
           return props.addTask(plan, fields, week, landed.current);
         }}
         onAdded={(_, milestone) => {
-          add.setLast((l) => ({ ...l, [project.id]: milestone }));
           if (!landed.current) return;
           add.setAdding(null);
           props.toFold?.(milestone);
         }}
         onClose={back(taskId)}
+        chip={weekChip(props)}
       />
     );
   }
@@ -108,20 +127,19 @@ export function CardAdder(
   return (
     <div className="pkadd">
       <button id={taskId} className="addlink" type="button" aria-label={`Add task to ${project.title}`} onClick={() => add.setAdding({ kind: 'task', project: project.id })}>
-        + Task
+        <Icon name="plus" size={16} />
+        Add task
       </button>
       <span className="dot" aria-hidden="true">
         ·
       </span>
       <button id={msId} className="addlink" type="button" aria-label={`Add milestone to ${project.title}`} onClick={() => add.setAdding({ kind: 'milestone', project: project.id })}>
-        + Milestone
+        <Icon name="plus" size={16} />
+        Add milestone
       </button>
     </div>
   );
 }
-
-/** The next milestone not yet met, for a project's first task form. */
-const firstMilestone = (plan: ProjectPlan) => plan.milestones.find((m) => !m.dropped_at && !plan.tasks.every((t) => t.milestone_id !== m.id || t.done_at))?.id ?? plan.milestones.find((m) => !m.dropped_at)?.id ?? null;
 
 /** A milestone's name and, if it has one yet, its date. Add makes it and opens the task form under it. */
 function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; onAdded(id: string): void; onClose(): void }) {
@@ -142,9 +160,10 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
   return (
     <SheetOnPhone label={`New milestone in ${plan.project.title}`} onClose={props.onClose}>
       <form className="addform stack8" aria-label={`New milestone in ${plan.project.title}`} noValidate onSubmit={submit}>
-        <span className="small strong">New milestone in {plan.project.title}</span>
+        <span className="small strong">{`New milestone in ${plan.project.title}`}</span>
         <div className={props.phone ? 'stack8' : 'row'}>
           <input
+            maxLength={MAX_TITLE}
             className="field grow"
             autoFocus
             aria-label="Milestone name"
@@ -193,6 +212,7 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
         <OneOffForm
           onSave={(fields) => props.addOneOff(fields, week)}
           onCancel={close}
+          chip={weekChip(props)}
           extra={<WeekPills className="stacked" names={props.weekNames} value={week} onChange={setWeek} />}
         />
       </SheetOnPhone>
@@ -201,7 +221,8 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
   return (
     <div className="pkadd">
       <button id="addoneoff" className="addlink oo" type="button" aria-label="Add one off" onClick={() => add.setAdding({ kind: 'oneoff' })}>
-        + One off
+        <Icon name="plus" size={16} />
+        Add one off
       </button>
     </div>
   );
@@ -240,7 +261,8 @@ export function ProjectAdder(props: PickProps & { adder: AddingState; onAdded(id
         add.setAdding({ kind: 'project' });
       }}
     >
-      + Add project
+      <Icon name="plus" />
+      Add project
     </Button>
   );
 }

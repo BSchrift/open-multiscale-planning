@@ -26,8 +26,6 @@ import { count, optionId, SearchList } from '../../components/SearchList';
 import type { Choice } from '../../components/SearchList';
 import './tags.css';
 
-/** How long typing pauses before a screen reader hears how many tags match, as for the tasks found. */
-const SAY_MS = 500;
 const TOO_MANY = `${MAX_TAGS} tags is the most`;
 
 /** What Capture's line takes from the tags: CaptureLine's own props. */
@@ -80,7 +78,8 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
   const settings = useQuery((sql) => (wanted ? getSettings(sql) : Promise.resolve(null)), [wanted]).data;
   const colour = (tag: string) => colourOf(tag, settings ?? {});
 
-  const typed = captureTags(text, names, picked, extra);
+  const read = (line: string) => captureTags(line, names, picked, extra);
+  const typed = read(text);
   const tags = [...typed.tags, ...extra.filter((tag) => !typed.tags.includes(tag))];
   const title = captureTitle(typed.title) ?? '';
 
@@ -153,12 +152,6 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tagsKey, text]);
   const said = [open ? count(choices.length) : '', willBe].filter(Boolean).join('. ');
-  const [heard, setHeard] = useState('');
-  useEffect(() => {
-    if (!said) return setHeard('');
-    const timer = setTimeout(() => setHeard(said), SAY_MS);
-    return () => clearTimeout(timer);
-  }, [said]);
 
   const kept = extra.filter((tag) => !typed.tags.includes(tag));
   const remove = (tag: string) => {
@@ -201,16 +194,20 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
   return {
     /** The title Enter saves: the line without the tags at its end. */
     title: typed.title,
+    /** The name in a line, as title is of this one. */
+    titleOf: (line: string) => read(line).title,
     /** The tags the new task gets, typed and picked. */
     fields: tags.length ? { tags } : {},
     line: { fills: (tag) => (typed.tags.includes(tag) ? colour(tag) : null), input, onCaret: setCaret, onComposing: setComposing, onKeyDownCapture, describedBy: shown ? ids.saves : undefined } satisfies LineTags,
-    /** Whether the list of tags is open, in place of the tasks found, and what the field points at while it is. */
+    /** Whether the list of tags is open, in place of the tasks found, and what makes the field its combobox while it is. */
     open,
-    combo: { 'aria-controls': ids.list, ...(at >= 0 ? { 'aria-activedescendant': optionId(ids.list, at) } : {}) },
+    combo: open
+      ? { role: 'combobox', autoComplete: 'off', 'aria-expanded': true, 'aria-autocomplete': 'list' as const, 'aria-controls': ids.list, ...(at >= 0 ? { 'aria-activedescendant': optionId(ids.list, at) } : {}) }
+      : undefined,
     onKeys,
     list: open && <SearchList id={ids.list} label="Tags" groups={[{ key: 'tags', choices }]} lit={at} onChoose={complete} />,
-    /** What Capture's live text says instead of its own, while there's something to say about tags. */
-    heard: said ? heard : null,
+    /** What Capture's live text says in place of how many tasks match, while there's something to say about tags. */
+    said,
     saves,
     /** On phone, beside Add details once someone has a tag: + Tag, which opens the Tags sheet. */
     plusTag: phone && names.length > 0 && (

@@ -1,0 +1,1 @@
+Settings can notify you 5, 10 or 15 minutes before a block starts and before it ends.

@@ -1,0 +1,273 @@
+/* The app's own motion between two states it draws: a section folding open and shut in place, rows fading in as a list
+   shows more of them, the screen changing, and Process's cards. One way for each, here and nowhere else
+   (designRules.test.ts checks), from the motion tokens. Sheets, popovers, menus and toasts move in their own
+   stylesheets. docs/design.md (Motion) says how each moves. */
+
+/* Fold (components/ds/Fold.tsx): its height eases between none and its content's, by its one grid row going from 0fr to
+   1fr, on the slower duration that larger surfaces take, and the content fades with it. The content keeps its own
+   height throughout, at the top of the row, so the fold reveals it rather than squeezing it, and it's laid out once
+   rather than on each frame. It clips only while it moves, so focus rings and shadows inside show at rest. Shut, it
+   takes back below itself the gap its parent puts beside it (--fold-gap, measured as it moves), so nothing below jumps
+   and what's in it stays where it ends while the height eases. */
+.foldbox {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--dur-slow) var(--ease), margin-block-end var(--dur-slow) var(--ease);
+}
+
+.foldbox[hidden] {
+  display: none;
+}
+
+.foldbox[data-shut] {
+  grid-template-rows: 0fr;
+  margin-block-end: calc(-1 * var(--fold-gap, 0px));
+}
+
+.foldbox[data-moving] {
+  overflow: clip;
+}
+
+/* Starting to open, before it's painted: where it eases from, so nothing eases to there. */
+.foldbox[data-moving='start'],
+.foldbox[data-moving='start'] > .foldin {
+  transition: none;
+}
+
+.foldin {
+  align-self: start;
+  min-height: 0;
+  transition: opacity var(--dur-medium) var(--ease);
+}
+
+.foldbox[data-shut] > .foldin {
+  opacity: 0;
+}
+
+/* Rows a list shows among the others, as its done tasks do on Show done (app/motion.ts, arrivals), fade in where they
+   go. Rows it hides go at once. */
+[data-arrive] {
+  animation: fade-in var(--dur-medium) var(--ease) both;
+}
+
+/* Screens (app/motion.ts): the screen slides as it changes, while the bars around it stay put. The new page is the live
+   page from its first frame, so it takes taps as it comes in, and the page left stays drawn under it or beside it, out
+   of reach, until it has come in. Each slides on the slower duration larger surfaces take, by its share of the width,
+   multiplied by --motion-distance. A change that takes over part way starts each page from where it had got to
+   (--from, set by motion.ts). */
+
+/* Where a page starts and ends, set on the page alone: a page's own, so setting it restyles nothing inside the page. */
+@property --from {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+@property --to {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* The pages slide within the area beside the sidebar and above the tab bar, and nothing shows outside it or scrolls
+   sideways. */
+.mainarea {
+  overflow: clip;
+}
+
+/* The page coming in, over the page left, with the ground under it. */
+.pane[data-enter] {
+  --from: 100%;
+  z-index: var(--z-raised);
+  background: var(--ground);
+  animation: screen-in var(--dur-slow) var(--ease) both;
+}
+
+/* Between tabs, from the side its tab is on: a tab further right, or further down the sidebar, from the right. */
+.pane[data-enter='previous'] {
+  --from: -100%;
+}
+
+/* Into a page: over the page left, with an edge that lifts it off it. */
+.pane[data-enter='forward'] {
+  box-shadow: var(--shadow-2);
+}
+
+/* Back: the page shown again comes back from a third of the way left, brightening, under the page leaving. */
+.pane[data-enter='back'] {
+  --from: -30%;
+  z-index: 0;
+  animation-name: screen-in, undim;
+}
+
+/* The page left: still and under until the new page starts to come in, then moving with it, out of reach on its own
+   layer, so what it floats, such as Inbox's Process button, goes with it. */
+.pane[data-leave] {
+  z-index: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--from) * var(--motion-distance)));
+}
+
+/* Between tabs, edge to edge with the page coming in, out the other side. */
+.pane[data-leave='next'] {
+  --to: -100%;
+  animation: screen-out var(--dur-slow) var(--ease) both;
+}
+
+.pane[data-leave='previous'] {
+  --to: 100%;
+  animation: screen-out var(--dur-slow) var(--ease) both;
+}
+
+/* Into a page: a third of the way left, dimming, under the page coming in. */
+.pane[data-leave='forward'] {
+  --to: -30%;
+  animation: screen-out var(--dur-slow) var(--ease) both, dim var(--dur-slow) var(--ease) both;
+}
+
+/* Back: off to the right, over the page shown again, with the ground under it. */
+.pane[data-leave='back'] {
+  --to: 100%;
+  z-index: var(--z-raised);
+  background: var(--ground);
+  box-shadow: var(--shadow-2);
+  animation: screen-out var(--dur-slow) var(--ease) both;
+}
+
+/* What a page floats on the window, Inbox's Process button and Search's field, keeps its place on the page while it moves.
+   Moving, the page holds it from the top of what it scrolls rather than from the window, so it's put back by the
+   page's scroll, which motion.ts sets on it (--scrolled). */
+.pane[data-enter] :is(.tray, .srdock),
+.pane[data-leave] :is(.tray, .srdock) {
+  translate: 0 var(--scrolled);
+}
+
+/* Process's cards (screens/process/swipe.ts): the one just handled swipes off to the right, whole, until all of it is out
+   of the window, and the next one is there under it. Undo brings it back the way it went. Coming back it settles on
+   --ease as everything does. Going off it keeps one speed: --ease covers four fifths of the way in the first quarter of
+   the time, so a card that never comes to rest in sight would be gone before it was seen to go. A line and a shadow lift
+   it off the card under it, which is the same colour. */
+.pxghost:is([data-leave], [data-enter]) {
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-3);
+}
+
+.pxghost[data-leave='go'] {
+  --to: calc(100vw - var(--at) + var(--space-12));
+  animation: screen-out calc(var(--dur-medium) + 2 * var(--dur-fast)) linear both;
+}
+
+/* Where it comes back from, until it starts to. */
+.pxghost[data-enter] {
+  --from: calc(100vw - var(--at) + var(--space-12));
+  transform: translateX(calc(var(--from) * var(--motion-distance)));
+}
+
+.pxghost[data-enter='go'] {
+  transform: none;
+  animation: screen-in calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
+}
+
+/* Phone's card has a hairline of its own, which would draw a second line inside that one. */
+.pxghost.card:is([data-leave], [data-enter]) {
+  border-color: var(--card);
+}
+
+/* Where shadows aren't drawn, or are too faint to tell one card from the other. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .pxghost:is([data-leave], [data-enter]) {
+    outline: var(--border-hairline) solid currentColor;
+  }
+}
+
+/* The last card goes over the Inbox clear check, as over any next card. */
+:root:has(.clearveil) .pxghost[data-leave] {
+  z-index: calc(var(--z-toast) + 1);
+}
+
+/* A copy starts as the card stood: what fades in as it's drawn, such as the filled button's words, doesn't again. */
+[data-layout] .pxghost[inert] * {
+  animation: none;
+}
+
+/* The live card, in its place and taking input, unseen until its copy has come back over the card that was showing. */
+[data-under] {
+  opacity: 0;
+}
+
+@keyframes screen-in {
+  from {
+    transform: translateX(calc(var(--from) * var(--motion-distance)));
+  }
+}
+
+@keyframes screen-out {
+  from {
+    transform: translateX(calc(var(--from) * var(--motion-distance)));
+  }
+  to {
+    transform: translateX(calc(var(--to) * var(--motion-distance)));
+  }
+}
+
+@keyframes dim {
+  to {
+    filter: brightness(0.9);
+  }
+}
+
+@keyframes undim {
+  from {
+    filter: brightness(0.9);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Stays as it is for as long as the animation runs. */
+@keyframes stay {
+  to {
+    transform: none;
+  }
+}
+
+/* With reduced motion a fold opens and shuts at once, rows show at once, and the screen changes at once, the page left
+   going as the new one shows (app/motion.ts doesn't ask for any of it either, and --motion-distance is 0). */
+@media (prefers-reduced-motion: reduce) {
+  .foldbox,
+  .foldin,
+  [data-arrive],
+  .pane[data-enter],
+  .pane[data-enter='back'],
+  .pane[data-leave='next'],
+  .pane[data-leave='previous'],
+  .pane[data-leave='forward'],
+  .pane[data-leave='back'] {
+    transition: none;
+    animation: none;
+  }
+  /* Undo's card is just there, and one handled stays put, with where the item went on it, for as long as it would have
+     taken to go, then is gone at once. shell.css cuts every animation short, so its length is set over that. */
+  .pxghost[data-enter='go'] {
+    animation: none;
+  }
+
+  /* Nor does its height ease to the next item's: shell.css gives every change a moment, which would show the old one. */
+  .pxghost[data-leave] {
+    transition: none;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .pxghost[data-leave='go'] {
+    animation-name: stay;
+    animation-duration: calc(var(--dur-medium) + 2 * var(--dur-fast)) !important;
+  }
+
+  .pxghost.card[data-leave] {
+    border-color: var(--hairline);
+  }
+}

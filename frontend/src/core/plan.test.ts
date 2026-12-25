@@ -24,6 +24,7 @@ import {
   msLate,
   nextStretch,
   NO_ESTIMATE_MIN,
+  oneOffCandidates,
   originalDue,
   parkMilestone,
   pauseProject,
@@ -238,10 +239,18 @@ describe('changing cadence', () => {
     expect(effectiveDue(reportPlan({ end: '2027-03-31' }), loaf, ctx)).toBe(on);
   });
 
-  it('turning it off clears the one-off dates', () => {
+  it('turning it off keeps this stretch to its end date and clears the one-off dates after it', () => {
     const next = changeCadence({ ...was, plan_stretch: { one_offs: [{ start: '2026-11-01', end: '2026-12-01' }] } }, null, 'end', '2026-10-30');
     expect(next.plan_cadence).toBeNull();
+    expect(next.plan_stretch.one_offs).toEqual([{ start: '2026-08-01', end: '2026-10-31' }]);
+    expect(currentStretch(next, '2026-10-30')).toEqual({ start: '2026-08-01', end: '2026-10-31' });
+    expect(currentStretch(next, '2026-11-01')).toBeNull();
+  });
+
+  it('turning it off between stretches leaves no stretch', () => {
+    const next = changeCadence(cadence({ every: 1, unit: 'quarters', anchor: '2026-11-15' }), null, 'end', '2026-11-01');
     expect(next.plan_stretch.one_offs).toEqual([]);
+    expect(currentStretch(next, '2026-11-01')).toBeNull();
   });
 
   it('with no current stretch, the first stretch starts on the chosen date', () => {
@@ -354,6 +363,12 @@ describe('soonest-date project order', () => {
     expect(plannable([ended, reportPlan({ id: 'paused', state: 'paused' }), reportPlan({ id: 'later', start: '2026-11-15' })], ctx)).toEqual([]);
   });
 
+  it('counts one starting by the end of the week asked about, and one started since a past week', () => {
+    const starts = [reportPlan({ id: 'sunday', start: '2026-11-08' }), reportPlan({ id: 'after', start: '2026-11-09' })];
+    expect(plannable(starts, ctx, '2026-11-02').map((p) => p.project.id)).toEqual(['sunday']);
+    expect(plannable([reportPlan({ id: 'since', start: '2026-10-29' })], ctx, '2026-10-19')).toHaveLength(1);
+  });
+
   it('keeps a past-end project with an overdue milestone', () => {
     expect(plannable([reportPlan({ end: '2026-10-20' })], ctx)).toHaveLength(1);
   });
@@ -408,6 +423,11 @@ describe('what a task is due by, in a week', () => {
     expect(dueOf('2026-10-18', { dropped_at: NOW }).dueDay).toBeUndefined();
   });
 
+  it("opens on its project's first day, when that's after Monday", () => {
+    const due = (start: string) => taskDue(task('t', 'm', 1), { ...reportPlan({ start }), milestones: [milestone('m', 'Check figures', '2026-11-20')] }, WEEK, ctx).opensDay;
+    expect([due('2026-11-05'), due(WEEK), due('2026-10-01')]).toEqual([3, undefined, undefined]);
+  });
+
   it('gives a one off its dates', () => {
     const dated = (from: string, to?: string) => task('o', null, 1, { kind: 'one_off', project_id: null, schedule: { type: 'once', from, to: to ?? null } });
     expect(taskDue(dated('2026-11-03', '2026-11-06'), null, WEEK, ctx)).toEqual({
@@ -435,6 +455,24 @@ describe('what a task is due by, in a week', () => {
 });
 
 describe('the candidates for a week', () => {
+  // The reminders work out what next week's planning would say after every change, and put years of one offs in order of
+  // due date by working out both dates again at each comparison: 17 ms on a slowed-down phone, which a key in Capture
+  // waited for.
+  it('works out when each one off is due as often however many there are', () => {
+    const dated = (n: number) => {
+      let read = 0;
+      const tasks = Array.from({ length: n }, (_, i) => {
+        const t = task(`o${i}`, null, 1, { kind: 'one_off' });
+        const schedule = i % 3 ? null : { type: 'once' as const, from: '2026-11-04', to: null };
+        return Object.defineProperty({ ...t }, 'schedule', { enumerable: true, get: () => (read++, schedule) });
+      });
+      const found = oneOffCandidates(tasks, { weekStart: '2026-11-02', picks: [], blocks: [] }, context());
+      expect(found.map((c) => c.task.id).slice(0, 3)).toEqual(['o0', 'o3', 'o6']);
+      return read / n;
+    };
+    expect(dated(300)).toBe(dated(30));
+  });
+
   const ctx = context();
   const week = (fields: Partial<WeekInput> = {}): WeekInput => ({ weekStart: '2026-11-02', picks: [], blocks: [], ...fields });
   const pick = (task_id: string, minutes: number): WeekPick => ({ id: `pick:${task_id}`, week_start: '2026-11-02', task_id, minutes });
@@ -493,6 +531,18 @@ describe('the candidates for a week', () => {
       { ...once('used-up', '2026-11-06'), remaining_min: 0 },
     ];
     expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['in', 'spans', 'no-time']);
+  });
+
+  it('starts a project task or an Inbox item given a day in the week as picked too', () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from, to: null } });
+    const list = [
+      task('proj', null, 1, on('2026-11-04')),
+      task('inbox', null, 1, { kind: 'inbox', project_id: null, ...on('2026-11-05') }),
+      task('proj-later', null, 1, on('2026-11-12')),
+      task('proj-undated', null, 1),
+      task('planning', null, 1, { kind: 'planning', ...on('2026-11-04') }),
+    ];
+    expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['proj', 'inbox']);
   });
 
   it('adds a suggestion where a milestone is overdue or due soon, in full', () => {
@@ -628,6 +678,12 @@ describe('the candidates for a week', () => {
     const picked = ['a-later', 'a-soon', 'b-soon', 'b-later', 'b-carried', 'off-t', 'one-dated', 'one-plain'].map((id) => pick(id, 60));
     const order = scheduleOrder([a, b, off], [plain, dated], week({ picks: picked, carried: new Set(['b-carried']) }), ctx);
     expect(order.map((c) => c.task.id)).toEqual(['b-soon', 'a-soon', 'one-dated', 'b-carried', 'b-later', 'a-later', 'one-plain']);
+  });
+
+  it('schedules and suggests work of a project that starts later in the week', () => {
+    const p = reportPlan({ start: '2026-11-08' });
+    expect(scheduleOrder([p], [], week({ picks: [pick('t5', 60)] }), ctx).map((c) => c.task.id)).toEqual(['t5']);
+    expect(Object.keys(suggestions([p], [], week({ freeMin: 6000 }), ctx))).not.toEqual([]);
   });
 
   it('keeps a picked task listed once all its time is placed, so the list shows progress', () => {
@@ -988,6 +1044,11 @@ describe('replanning a project', () => {
     });
 
     const pausedEntry = { at: '2026-10-16T12:00:00Z', kind: 'pause', text: 'Oct 16: Paused.', undo: [] } as const;
+
+    it('pausing changes the project alone, so its tasks and blocks stay as they are, as the ⓘ beside Pause says (PauseInfo.tsx)', () => {
+      const p = reportPlan();
+      expect([...new Set(pauseProject(p, ctx).writes.map((w) => `${w.type} ${w.id}`))]).toEqual([`project ${p.project.id}`]);
+    });
 
     it('resumes a project paused before it kept the day, by its pause entry', () => {
       const p = reportPlan({ state: 'paused', slip_log: [pausedEntry] });

@@ -15,6 +15,8 @@ export interface TestPlatform extends Platform {
   openDeepLink(url: string): void;
   /** Acts as a widget opening one of the app's links. */
   openAppLink(link: AppLink): void;
+  /** Acts as the computer waking from sleep. */
+  wake(): void;
   /** Every URL passed to openExternal or openDownload. */
   readonly opened: string[];
   /** Every appearance passed to setAppearance. */
@@ -31,6 +33,7 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
   const opened: string[] = [];
   const appearances: Appearance[] = [];
   const haptics: 'light'[] = [];
+  const wakes = new Set<() => void>();
   const saved: { name: string; text: string }[] = [];
   return {
     kind: 'test',
@@ -46,6 +49,11 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
     openDeepLink: links.open,
     onAppLink: ownLinks.onAppLink,
     openAppLink: ownLinks.open,
+    onWake: (listener) => {
+      wakes.add(listener);
+      return () => void wakes.delete(listener);
+    },
+    wake: () => wakes.forEach((listener) => listener()),
     opened,
     setAppearance: async (appearance) => void appearances.push(appearance),
     appearances,

@@ -2,7 +2,7 @@
 // mouse, it's placed where it's let go, its ghost saying the hours it would take; on desktop a right-click opens Mark
 // done, Schedule and Move to.
 
-import { expect, test } from '@playwright/test';
+import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { grabMouse, openSeeded, readRecord, touchDrag } from './seed';
 import type { Seed } from './seed';
@@ -51,6 +51,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('.dayhr', { hasText: /^3pm$/ }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await touchDrag(page, books, await threePm(page), 600, 300);
     } else {
+      // Unscheduled is read on its own, and moves the day down when it draws, so 3pm is found only after it has.
+      await expect(page.getByRole('region', { name: 'Unscheduled' })).toBeVisible();
       const box = (await books.boundingBox())!;
       await grabMouse(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
       const to = await threePm(page);
@@ -69,14 +71,25 @@ for (const theme of ['light', 'dark'] as const) {
 test('on desktop, a right-click opens Mark done, Schedule and Move to, and Move to gives a row another day', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the menu is a right-click');
   await open(page);
-  await row(page, 'Buy stamps').getByRole('button', { name: /^Buy stamps/ }).click({ button: 'right' });
-  const menu = page.getByRole('menu', { name: 'Buy stamps' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Mark done', 'Schedule', 'Move to']);
-  await menu.getByRole('menuitem', { name: 'Move to' }).click();
-  const days = page.getByRole('menu', { name: 'Move to' });
-  await expect(days.getByRole('menuitem')).toHaveText(['Tomorrow', 'Friday', 'Saturday', 'Sunday', 'Pick a day…']);
-  await page.screenshot({ path: shots('menu-desktop-light') });
-  await days.getByRole('menuitem', { name: 'Friday' }).click();
+  if (onMac) {
+    // macOS draws the menu, with the same items in its title case, and the test chooses Friday from it.
+    await chooseFromMenu(page, 'Friday');
+    await row(page, 'Buy stamps').getByRole('button', { name: /^Buy stamps/ }).click({ button: 'right' });
+    await expect.poll(() => menuShown(page)).toEqual([
+      'Mark Done',
+      { Schedule: expect.arrayContaining(['Choose a Time']) },
+      { 'Move To': ['Tomorrow', 'Friday', 'Saturday', 'Sunday', '-', 'Pick a Day'] },
+    ]);
+  } else {
+    await row(page, 'Buy stamps').getByRole('button', { name: /^Buy stamps/ }).click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: 'Buy stamps' });
+    await expect(menu.getByRole('menuitem')).toHaveText(['Mark done', 'Schedule', 'Move to']);
+    await menu.getByRole('menuitem', { name: 'Move to' }).click();
+    const days = page.getByRole('menu', { name: 'Move to' });
+    await expect(days.getByRole('menuitem')).toHaveText(['Tomorrow', 'Friday', 'Saturday', 'Sunday', 'Pick a day…']);
+    await page.screenshot({ path: shots('menu-desktop-light') });
+    await days.getByRole('menuitem', { name: 'Friday' }).click();
+  }
   await expect(page.getByText('Moved Buy stamps to Friday, no set time')).toBeVisible();
   await expect.poll(async () => (await readRecord(page, 'task', 't-stamps'))?.schedule).toEqual({ type: 'once', from: '2026-12-11', to: null });
   await expect(row(page, 'Buy stamps')).toHaveCount(0);

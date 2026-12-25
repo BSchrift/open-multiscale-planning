@@ -11,7 +11,8 @@ name: iPhone against staging
 
 on:
   schedule:
-    # Away from the pipeline's nightly run at 10:00 UTC, whose suites sign in as the same test user.
+    # Away from the pipeline's nightly run at 10:00 UTC, whose suites sign in as the same test user. The lease on that user
+    # makes any run that overlaps wait its turn.
     - cron: '41 6 * * *'
   workflow_dispatch:
 
@@ -24,21 +25,25 @@ concurrency:
 jobs:
   signed-in:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' }}
-    # CI's iPhone job's Mac and Simulator, which scripts/test-ios.sh expects.
-    runs-on: macos-15
+    # CI's iPhone job's Mac, Xcode and Simulator, which scripts/test-ios.sh expects.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     environment: release
     # About 30 minutes: two builds, as with and without the extensions, and four tests against staging, each waiting
-    # up to 3 minutes for the test user's first sync.
-    timeout-minutes: 60
+    # up to 3 minutes for the test user's first sync. Plus up to 30 waiting for the test user's lease.
+    timeout-minutes: 90
     permissions:
       contents: read
+      # For the control account's role, which takes the lease on staging's test users.
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 25
+          node-version: 26
       # From the lockfile, running no package's install script. Not cached: nothing another workflow wrote goes in.
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
@@ -79,12 +84,23 @@ jobs:
           '
           echo "MULTISCALE_CONFIG_DIR=$RUNNER_TEMP/config" >>"$GITHUB_ENV"
 
-      # No result bundle is kept: against a deployment it would hold what XCTest typed, the password included.
+      # The release environment's role in the control account, the one the Mac release uploads with, which may also take
+      # the lease on staging's test users. Its session lasts an hour, so it's taken just before the tests.
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_INBOX_ROLE_ARN || vars.AWS_INBOX_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      # No result bundle is kept: against a deployment it would hold what XCTest typed, the password included. The tests
+      # run holding the lease on staging's test users, in turn with the release pipeline's runs (scripts/staging-lease.sh),
+      # for at most the job's 90 minutes.
       - name: Run the signed-in tests against staging
         env:
           ENV: staging
           MULTISCALE_TARGET: ${{ secrets.STAGING_TEST_TARGET }}
-        run: scripts/test-ios.sh
+          STAGING_LEASE_SECONDS: 5400
+        run: scripts/staging-lease.sh "iPhone against staging, run $GITHUB_RUN_ID" scripts/test-ios.sh
 
       - name: Delete the config
         if: always()

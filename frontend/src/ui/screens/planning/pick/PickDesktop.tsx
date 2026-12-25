@@ -1,14 +1,18 @@
-// Pick tasks on desktop: one list, this stretch first. Each project's name is over its tasks, with its overdue
-// question on the milestone's line, then One offs, with the week's shape beside it. The lede line says how much is
-// outside this stretch and where, and is the toggle; the end of the list repeats it. Select ticks rows that show to act
-// on together.
+// Pick tasks on desktop: what needs you first, the overdue line and Needs a new time, then one list, this stretch first.
+// Each project's name is over its tasks, with its overdue question on the milestone's line, then One offs, with the
+// week's shape beside it. The lede line says how much is outside this stretch, and is the toggle that hides and shows it;
+// the end of the list repeats it. Select ticks rows that show to act on together.
 
 import { useEffect, useId, useRef } from 'react';
 import { BacklogsSection } from './Backlogs';
-import { asking, EmptyCard, OneOffsSection, Others, ProjectSection } from './Cards';
+import { EmptyCard, OneOffsSection, OtherProjects, Others, ProjectSections, underOther } from './Cards';
 import type { ListProps } from './Cards';
+import { LATER_GROUP } from './model';
+import type { PickProject } from './model';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { EndToggle, Lede, StretchLine, useOutside } from './Outside';
+import { NewTimeGroup } from './NewTime';
+import { OverdueLine } from './OverdueDates';
 import type { Outside } from './Outside';
 import { PastEnd } from './PastEnd';
 import type { PickProps } from './PickStep';
@@ -16,15 +20,21 @@ import { SelectBar, useSelection } from './Select';
 import { WeekShape } from './WeekShape';
 import { Button } from '../../../components/ds/Button';
 
-/** Every row that can be selected: open, showing, and not asking for a new time. A folded row never is. */
+/** The projects whose tasks show, in the list's order: Other projects last, less those closed there. */
+export const showing = (props: PickProps, out: Outside): PickProject[] => {
+  const shown = props.view.projects.filter((s) => s.listed && out.visible(s));
+  return [...shown.filter((s) => !underOther(props, s)), ...shown.filter((s) => underOther(props, s) && !out.closed(s.plan.project.id))];
+};
+
+/** Every row that can be selected: open and showing. A folded row never is, nor one in Needs a new time. */
 export const selectable = (props: PickProps, out: Outside) =>
   [
-    ...props.view.projects.filter((s) => out.visible(s)).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
-    ...props.view.backlogs.filter((b) => out.backlogOpen(b.goalId)).flatMap((b) => b.rows),
-    ...props.view.oneOffs.rows,
-  ].filter((r) => !props.isDone(r) && !asking(r, false));
+    ...showing(props, out).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
+    ...props.view.backlogs.filter((b) => !out.closed(b.goalId)).flatMap((b) => [...b.rows, ...(out.laterOpen(b.goalId) ? b.later : [])]),
+    ...props.view.oneOffs.groups.filter((g) => !g.later || out.laterOpen(LATER_GROUP)).flatMap((g) => g.rows),
+  ].filter((r) => !props.isDone(r));
 
-/** The list itself, the same at both sizes: projects, goal backlogs, One offs, what can't be planned now, then the toggle again. */
+/** The list itself, the same at both sizes: projects, goal backlogs, One offs, Other projects, what can't be planned now, then the toggle again. */
 export function PickList(props: ListProps & { descId: string }) {
   const { view, model, out } = props;
   return (
@@ -35,11 +45,10 @@ export function PickList(props: ListProps & { descId: string }) {
         </div>
       ))}
       <div className="card plist">
-        {view.projects.map((s) => (
-          <ProjectSection key={s.plan.project.id} {...props} s={s} />
-        ))}
+        <ProjectSections {...props} projects={view.projects.filter((s) => s.listed && !underOther(props, s))} />
         <BacklogsSection {...props} />
         <OneOffsSection {...props} />
+        <OtherProjects {...props} />
         <Others {...props} />
       </div>
       <EndToggle view={view} out={out} descId={props.descId} />
@@ -56,8 +65,8 @@ export function PickDesktop(props: PickProps) {
   const adder = useAdding();
   const out = useOutside(view, props.week);
   const descId = useId();
-  // + Add's task and milestone go to the first project that shows.
-  usePickAddMenu(props, adder, view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, sel.exit);
+  // + Add's task and milestone go to the first project whose tasks show.
+  usePickAddMenu(props, adder, showing(props, out)[0]?.plan.project.id, sel.exit);
   const root = useRef<HTMLDivElement>(null);
   const selectRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;
@@ -76,7 +85,7 @@ export function PickDesktop(props: PickProps) {
       <div className="cleft">
         <div className="between pickhead">
           <div className="tagtitle">
-            <h2 aria-describedby={props.tags.statusId}>Pick tasks for the week</h2>
+            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks for the week</h2>
             {props.tags.slot}
           </div>
           {!empty && (
@@ -86,6 +95,8 @@ export function PickDesktop(props: PickProps) {
           )}
         </div>
         {props.tags.nothing && <p className="quiet">{props.tags.nothing}</p>}
+        <OverdueLine {...list} />
+        <NewTimeGroup {...list} />
         <Lede view={view} out={out} phone={false} descId={descId} />
         <StretchLine view={view} />
         {sel.on && (

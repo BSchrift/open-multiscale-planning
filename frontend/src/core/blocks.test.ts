@@ -37,6 +37,7 @@ import { blocksInRange } from './queries';
 import { getRecord, listRecords, outcomeId, setWeekPick, transact, weekPickId, weekPlanId } from './records';
 import type { Writer } from './records';
 import { missedBlocks } from './reminders';
+import { keepDaysFree } from './shiftDays';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { tickOneOff } from './tasks';
@@ -548,6 +549,13 @@ describe("placing the week's practices", () => {
     expect(await sessions(t.db, 'pr')).toEqual([[at('17:00'), at('17:30')]]);
   });
 
+  it('places none for a practice left unscheduled', async () => {
+    const t = await setup(sketch());
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock, ['sk']));
+    expect(await sessions(t.db)).toEqual([]);
+    expect(await sessions(t.db, 'pr')).toHaveLength(7);
+  });
+
   it('places nothing on a day away', async () => {
     const t = await setup(async (w) => {
       await alone()(w);
@@ -637,6 +645,16 @@ describe("placing the week's practices", () => {
     expect(await sessions(t.db)).toEqual([
       ['2026-11-03T09:00:00Z', '2026-11-03T10:00:00Z'],
       ['2026-11-05T07:00:00Z', '2026-11-05T08:00:00Z'],
+    ]);
+  });
+
+  it('places nothing on a day Shift days kept free', async () => {
+    const t = await setup(alone({ days: [1, 2, 4] }));
+    await t.run((w) => keepDaysFree(w, WEEK, ['2026-11-04'], true));
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toEqual([
+      ['2026-11-03T07:00:00Z', '2026-11-03T08:00:00Z'],
+      ['2026-11-06T07:00:00Z', '2026-11-06T08:00:00Z'],
     ]);
   });
 

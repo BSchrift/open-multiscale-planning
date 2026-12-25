@@ -85,6 +85,38 @@ describe('the stylesheets', () => {
     expect(card).toEqual([]);
   });
 
+  // design.md's layers, on both layouts: the tab bar and the + button on --z-nav, scrims and sheets on --z-overlay and
+  // the toast on --z-toast, each a step up within its own layer at most. Built as offsets from --z-raised and
+  // --z-sticky, the phone's scrim sat under Today's sticky strip, which stayed bright over a dimmed page, and each
+  // desktop dialog had to lift the toast over itself.
+  it('put the tab bar, the + button, scrims, sheets and toasts on their own layers', () => {
+    const layer: Record<string, string> = { tabs: 'nav', fab: 'nav', scrim: 'overlay', overlay: 'overlay', sheet: 'overlay', toast: 'toast' };
+    const off = sheets.flatMap((file) =>
+      readFileSync(join(ui, file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split('}')
+        .map((rule) => rule.split('{').map((part) => part.trim()) as [string, string])
+        .filter(([, body]) => body && /z-index/.test(body))
+        .flatMap(([sel, body]) => {
+          const z = body.match(/z-index:\s*([^;]+)/)![1]!.trim();
+          return sel.split(',').flatMap((one) => {
+            const last = one.replace(/:has\([^)]*\)/g, '').trim().split(/[\s>+~]+/).pop()!;
+            const want = layer[last.match(/^\.([\w-]+)/)?.[1] ?? ''];
+            const on = new RegExp(`^(var\\(--z-${want}\\)|calc\\(var\\(--z-${want}\\) \\+ \\d\\))$`);
+            return want && !on.test(z) ? [`${file}: ${one.trim()} { z-index: ${z} }`] : [];
+          });
+        }),
+    );
+    expect(off).toEqual([]);
+  });
+
+  // A search list can open in any form, so a :has() that looks for one there is checked on every form and sheet the app
+  // opens, one with no list too: four of them made Capture open about 40% slower on a phone. The code that shows the list
+  // marks what holds it instead (data-finding, screens/capture/TaskSearch.tsx).
+  it('find no search list with :has()', () => {
+    expect(readFileSync(join(ui, 'components/searchlist.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain(':has(');
+  });
+
   // Dark mode reaches only colours that come from tokens.css. Black shadows suit both themes, and the select's
   // mid-grey chevron, inside an image, is 3:1 on both themes' fields.
   it('take every colour from the tokens', () => {

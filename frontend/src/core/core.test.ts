@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import initSqlJs from 'sql.js';
 import { describe, expect, it, vi } from 'vitest';
-import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock } from './clock';
+import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock, systemClock } from './clock';
 import {
   addDays,
   addMonths,
@@ -26,7 +26,7 @@ import {
   weekStart,
 } from './dates';
 import { createDb, getMeta, INDEXES, META, MIGRATIONS, openDb, RECORD_FIELDS, setMeta, toPositional } from './db';
-import { QUERY_INDEX } from './queries';
+import { cachedTagList, QUERY_INDEX } from './queries';
 import type { Db, DbChange, Migration, SqlDriver } from './db';
 import {
   applyRemote,
@@ -49,7 +49,6 @@ import { RECORD_TYPES } from './types';
 import type { PlanStretch, RecordChange } from './types';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
-import { sqlJsDriver } from '../platform/sqljs-driver';
 
 const clock = fixedClock('2026-11-02T15:00:00Z', 'America/Chicago');
 
@@ -94,6 +93,27 @@ const RELEASED = {
     practice: ['id', 'objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'state', 'deleted_at'],
   },
 };
+
+describe("the device's clock", () => {
+  // Working out the reminders asked for the zone once for each open task, after every change: 40 ms on a slowed-down phone
+  // with a year of data, which the letters being typed in Capture waited for.
+  it('asks the device for its zone once however often it is read in one go, and again the next time', async () => {
+    let zone = 'America/Chicago';
+    const asked = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function () {
+      return { resolvedOptions: () => ({ timeZone: zone }) } as Intl.DateTimeFormat;
+    } as never);
+    try {
+      expect(Array.from({ length: 1000 }, () => systemClock.zone()).every((z) => z === zone)).toBe(true);
+      expect(asked).toHaveBeenCalledTimes(1);
+      // The Mac wakes somewhere else.
+      zone = 'Europe/Paris';
+      await Promise.resolve();
+      expect(systemClock.zone()).toBe('Europe/Paris');
+    } finally {
+      asked.mockRestore();
+    }
+  });
+});
 
 describe('hybrid clock', () => {
   it('round trips and sorts as text', () => {
@@ -290,6 +310,28 @@ describe('db', () => {
     expect(await db.get(`SELECT ${RELEASED.views.task.join(', ')} FROM task`)).toMatchObject({ id: 't1', kind: 'inbox', title: 'Paint the fence' });
   });
 
+  it('zeroes what it deletes, so a removed value leaves nothing in the file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'db-'));
+    try {
+      const driver = nodeSqliteDriver(join(dir, 'app.db'));
+      const db = await openDb(driver);
+      await setMeta(db, 'note', 'Paint the fence before the rain');
+      await db.run("DELETE FROM meta WHERE key = 'note'");
+      await driver.close();
+      expect(readFileSync(join(dir, 'app.db')).includes('Paint the fence')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['this platform', async () => nodeSqliteDriver()],
+    ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
+  ])('turns secure_delete on at open, on %s', async (_, make) => {
+    const db = await openDb(await make());
+    expect(await db.all('PRAGMA secure_delete')).toEqual([{ secure_delete: 1 }]);
+  });
+
   it('keeps every column of the version 4 views', async () => {
     const db = await openTestDb();
     for (const [type, columns] of Object.entries(RELEASED.views)) {
@@ -301,7 +343,6 @@ describe('db', () => {
   // SQLite keeps a view's text as given, so it compares the same in each build the app uses.
   it.each([
     ['this platform', async () => nodeSqliteDriver()],
-    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
     ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
   ])('writes nothing on an open that finds the views as this code makes them, on %s', async (_, make) => {
     const inner = await make();
@@ -493,6 +534,60 @@ describe('db', () => {
       'SELECT 3',
     ]);
   });
+
+  it("runs none of a stopped read's statements still waiting, answering them as an empty database would", async () => {
+    // A screen's read that a change has made stale is thrown away, and its statements still waiting held up every
+    // screen's read of that change: on the five-year journey an Undo showed seconds late (e2e/stack/history-journey.spec.ts).
+    const inner = nodeSqliteDriver();
+    const log: string[] = [];
+    let begun!: () => void;
+    const reading = new Promise<void>((r) => (begun = r));
+    let letGo!: () => void;
+    const held = new Promise<void>((r) => (letGo = r));
+    const all = async (sql: string, values: Parameters<typeof inner.all>[1]) => {
+      log.push(sql);
+      if (sql === 'SELECT 1') {
+        begun();
+        await held;
+      }
+      return inner.all(sql, values);
+    };
+    const db = createDb({ ...inner, all });
+    const stopping = new AbortController();
+    const stale = db.reading(stopping.signal);
+    const first = stale.all('SELECT 1');
+    await reading;
+    const waiting = [stale.all('SELECT 2'), stale.get('SELECT 3')];
+    const next = db.reading(new AbortController().signal).all('SELECT 4');
+    stopping.abort();
+    letGo();
+    await expect(first).resolves.toEqual([{ 1: 1 }]);
+    expect(await Promise.all(waiting)).toEqual([[], undefined]);
+    await expect(next).resolves.toEqual([{ 4: 4 }]);
+    expect(log).toEqual(['SELECT 1', 'SELECT 4']);
+  });
+
+  it('holds back the reads of a screen behind while asked to, and nothing else', async () => {
+    const inner = nodeSqliteDriver();
+    const log: string[] = [];
+    const db = createDb({ ...inner, all: (sql, values) => (log.push(sql), inner.all(sql, values)) });
+    const release = db.hold();
+    const waiting = db.reading(new AbortController().signal, { behind: true }).all('SELECT 1');
+    await db.reading(new AbortController().signal).all('SELECT 2');
+    await db.transaction((tx) => tx.all('SELECT 3'));
+    expect(log).toEqual(['SELECT 2', 'SELECT 3']);
+    release();
+    await expect(waiting).resolves.toEqual([{ 1: 1 }]);
+    expect(log).toEqual(['SELECT 2', 'SELECT 3', 'SELECT 1']);
+  });
+
+  it("shares the tag list between screens' reads, so stopping one stops no other", async () => {
+    const db = await openTestDb();
+    const stopping = new AbortController();
+    const one = cachedTagList(db.reading(stopping.signal));
+    expect(cachedTagList(db.reading(new AbortController().signal))).toBe(one);
+    expect(cachedTagList(db)).toBe(one);
+  });
 });
 
 describe('records', () => {
@@ -532,6 +627,25 @@ describe('records', () => {
       [id, 'task', 'title', clocks.title],
     ]);
     expect(await getMeta(db, META.clock)).toBe(clocks.title);
+  });
+
+  it('saves a description and a note with every control dropped and every line break as \\n, by every write', async () => {
+    const db = await openTestDb();
+    // Every C0 character, with CRLF and the two Unicode line breaks: only tab and line breaks are left.
+    const typed = `a${Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)).join('')}\r\nb\rc\u2028d\u2029e`;
+    const saved = 'a\t\n\n\nb\nc\nd\ne';
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Made', notes: typed }, 'made');
+      await w.create('task', { kind: 'inbox', title: 'Set' }, 'set');
+      await w.set('task', 'set', { notes: typed });
+      await w.create('task', { kind: 'inbox', title: 'Many' }, 'many');
+      await w.setMany([{ type: 'task', id: 'many', fields: { notes: typed } }]);
+      await w.create('memo', { title: 'Note', body: typed, saved_on: '2026-11-07', home: null }, 'memo');
+      await w.create('task', { kind: 'inbox', title: 'Only controls', notes: '\x01\x02' }, 'empty');
+    });
+    for (const id of ['made', 'set', 'many']) expect((await getRecord(db, 'task', id))!.notes).toBe(saved);
+    expect((await getRecord(db, 'memo', 'memo'))!.body).toBe(saved);
+    expect((await getRecord(db, 'task', 'empty'))!.notes).toBeNull();
   });
 
   it('an automatic write creates with the lowest clock, so any device’s write wins, but changes a record already here like any edit', async () => {
@@ -804,7 +918,6 @@ describe('applyRemote', () => {
   // A first sync applies tens of thousands of records, and on the Mac and the iPhone every statement crosses a bridge.
   const drivers: [string, () => Promise<SqlDriver>][] = [
     ['this platform', async () => nodeSqliteDriver()],
-    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
     ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
   ];
   const history = historyChanges({ weeks: 16 });
@@ -868,7 +981,6 @@ describe('applyRemote', () => {
 describe('setMany', () => {
   const drivers: [string, () => Promise<SqlDriver>][] = [
     ['this platform', async () => nodeSqliteDriver()],
-    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
     ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
   ];
   // A year: about 2,600 tasks and notes, more than one chunk of 2,000.

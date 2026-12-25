@@ -18,6 +18,7 @@ export function SwitchAccount() {
     async (sql) =>
       sync && (await syncStatus(sql)).lastError === 'other_account' ? { email: await sync.email(), unsynced: await unsyncedChanges(sql) } : null,
     [sync],
+    { status: true },
   );
   if (!sync || !data) return null;
   const run = async (action: () => Promise<void>) => {
@@ -48,10 +49,9 @@ export function SwitchAccount() {
     // The dialog itself takes focus, so the warning is its description, read out with its name.
     <Sheet label="Switch accounts" describedBy={unsynced > 0 ? `${id}q ${id}n` : `${id}q`} onClose={cancel}>
       <p id={`${id}q`}>
-        This device has data from another account. {email ? `Signing in as ${email}` : 'Signing in'} erases it from this device; it stays in the
-        other account.
+        {`This device has data from another account. ${email ? `Signing in as ${email}` : 'Signing in'} erases it from this device; it stays in the other account.`}
       </p>
-      {unsynced > 0 && <p id={`${id}n`}>{unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.</p>}
+      {unsynced > 0 && <p id={`${id}n`}>{`${unsynced === 1 ? "1 change hasn't" : `${unsynced} changes haven't`} synced and will be lost.`}</p>}
       <div className="row">
         <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void run(erase)}>
           Erase and sign in

@@ -33,7 +33,10 @@ func Table(t *testing.T, prefix string) (*dynamodb.Client, string) {
 	})
 	// The PID keeps names apart across the packages go test runs at once, and the sequence within one.
 	table := fmt.Sprintf("%s-test-%d-%d", prefix, os.Getpid(), tableSeq.Add(1))
-	if err := fakes.CreateTable(context.Background(), client, table); err != nil {
+	// No stream, since no test on these tables reads one. DynamoDB Local looks a table's stream up on every request, which
+	// takes longer the more streams and stream records the server has ever held, those of deleted tables and of the
+	// integration suite before these tests included.
+	if _, err := client.CreateTable(context.Background(), fakes.TableShape(table)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {

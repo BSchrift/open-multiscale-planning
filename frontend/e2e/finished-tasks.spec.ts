@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -110,7 +110,7 @@ test('unticking a finish reopens a one off, gives a repeating one back its date 
   const drill = list.getByRole('checkbox', { name: 'Return the drill done' });
   await drill.click();
   await expect(drill).not.toBeChecked();
-  const entry = list.locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: 'Return the drill done' }) });
+  const entry = list.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: 'Return the drill done' }) });
   await expect(entry).toContainText('Not done');
   // Its row in the list above, and its finish here.
   const rows = oneOffRow(page, 'Return the drill');

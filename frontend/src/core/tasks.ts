@@ -2,18 +2,18 @@
 // future blocks and picks here, or it would keep its time and fire reminders. Also making a home for an Inbox item,
 // which can close it.
 
-import { backlogId, fileToBacklog } from './backlog';
+import { backlogId, fileToBacklog, isBacklog } from './backlog';
 import type { Clock } from './clock';
 import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStart } from './dates';
 import type { Params, Sql } from './db';
 import { applyPlanChange, undoLastChange } from './plan';
 import type { PlanChange, ProjectPlan, RecordWrite, ScheduledWork } from './plan';
 import { futureBlocks, futurePicks } from './queries';
-import { getRecord, weekPickId } from './records';
+import { getRecord, listRecords, weekPickId } from './records';
 import { GRID } from './slots';
 import type { Writer } from './records';
 import { blocksToRelease, isRepeating, retick, tick, untick } from './schedule';
-import type { Fields, Instant, LocalDate, Minutes, Practice, Project, SlipEntry, Task, TaskCompletion, TimeBlock, WeekPick } from './types';
+import type { Fields, Instant, LocalDate, Minutes, Practice, SlipEntry, Task, TaskCompletion, TimeBlock, WeekPick } from './types';
 
 export type TaskClose = 'done' | 'cancelled' | 'deleted';
 
@@ -41,6 +41,14 @@ export async function closeTask(w: Writer, taskId: string, how: TaskClose, clock
     ...picks.map(({ id }): RecordWrite => ({ type: 'week_pick', id, fields: { deleted_at: now } })),
   ];
   return applyPlanChange(w, { writes });
+}
+
+/** Deletes tasks as each one's Delete does, freeing what they had picked or placed, in one change with one reverse. */
+export async function deleteTasks(w: Writer, ids: readonly string[], clock: Clock): Promise<PlanChange> {
+  const reverse: RecordWrite[] = [];
+  // The last task closed is the first put back.
+  for (const id of ids) reverse.unshift(...(await closeTask(w, id, 'deleted', clock)).writes);
+  return { writes: reverse };
 }
 
 /**
@@ -71,15 +79,45 @@ export async function scheduledWork(sql: Sql, taskIds: readonly string[], clock:
 }
 
 /**
- * Finishes or drops a project, cancelling its open tasks through closeTask, or with moveToBacklog and a goal, moving
- * them to the goal's backlog. Returns the exact reverse, for Undo.
+ * The goals whose backlogs, and the projects and open milestones, a task can move to, as Belongs to and closing a
+ * project list them: goals in their order, projects by id, milestones by date then name. `keep` is where a task is now,
+ * listed even when it's no longer open.
+ */
+export async function taskHomes(sql: Sql, keep: { goal?: string | undefined; project?: string | null | undefined; milestone?: string | null | undefined } = {}) {
+  const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === keep.project));
+  const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || g.id === keep.goal);
+  goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
+  const milestones = (await listRecords(sql, 'milestone'))
+    .filter((m) => (!m.met_at && !m.dropped_at) || m.id === keep.milestone)
+    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title));
+  return { goals, projects, milestones };
+}
+
+/**
+ * Where one of a closing project's open tasks goes: its goal's backlog, One offs, the Inbox, another project's milestone
+ * (or, with none, its Done), done or deleted. Drop, only for the rest, cancels it with the project, as Restore expects.
+ */
+export type TaskGoes = 'backlog' | 'oneoffs' | 'inbox' | 'done' | 'delete' | { project: string; milestone: string | null };
+
+/** The fields that move a task, as Belongs to writes them: One offs keeps a dated task's date, the Inbox holds none. */
+function movedTo(goes: 'oneoffs' | 'inbox' | { project: string; milestone: string | null }): Fields<'task'> {
+  if (goes === 'inbox') return { kind: 'inbox', project_id: null, milestone_id: null, schedule: null, next_due: null };
+  if (goes === 'oneoffs') return { kind: 'one_off', project_id: null, milestone_id: null };
+  return { kind: 'project', project_id: goes.project, milestone_id: goes.milestone, moved_from: null };
+}
+
+/**
+ * Finishes or drops a project, sending each open task where `each` says and every other one where `rest` says, by
+ * default dropping it with the project. Done and delete close through closeTask, freeing the time still ahead; a moved
+ * task keeps its blocks and picks, since it's still open work. A task sent to the backlog remembers its milestone in
+ * moved_from; with no goal, it's dropped instead. Returns the exact reverse of it all, for one Undo.
  */
 export async function closeProject(
   w: Writer,
   projectId: string,
   state: 'finished' | 'dropped',
   clock: Clock,
-  options: { moveToBacklog?: boolean } = {},
+  { each = {}, rest = 'drop' }: { each?: Readonly<Record<string, TaskGoes>>; rest?: TaskGoes | 'drop' } = {},
 ): Promise<PlanChange> {
   const open = await w.sql.all<{ id: string; milestone_id: string | null }>(
     'SELECT id, milestone_id FROM task WHERE project_id = :project AND done_at IS NULL AND cancelled_at IS NULL AND deleted_at IS NULL',
@@ -87,49 +125,46 @@ export async function closeProject(
   );
   const project = await getRecord(w.sql, 'project', projectId);
   if (!project) throw new Error(`No project ${projectId}`);
-  if (options.moveToBacklog && project.objective_id) return closeMovingTasks(w, project, state, open, clock);
-  const reverses: PlanChange[] = [];
-  for (const { id } of open) reverses.unshift(await closeTask(w, id, 'cancelled', clock));
-  // Each task is marked, so Restore can reopen it later; the time it gave up stays free. The entry is history, and
-  // what Restore goes by for an older app or a close from before the marks.
-  const entry: SlipEntry = {
-    at: nowInstant(clock),
-    kind: 'close',
-    text: `${formatDate(today(clock))}: ${state === 'finished' ? 'Done' : 'Dropped'}.`,
-    undo: [
-      { type: 'project', id: projectId, fields: { state: project.state } },
-      ...open.map(({ id }): RecordWrite => ({ type: 'task', id, fields: { cancelled_at: null, cancelled_by: null } })),
-    ] satisfies RecordWrite[],
-  };
-  const writes: RecordWrite[] = [
-    { type: 'project', id: projectId, fields: { state, slip_log: [...(project.slip_log ?? []), entry] } },
-    ...open.map(({ id }): RecordWrite => ({ type: 'task', id, fields: { cancelled_by: projectId } })),
-  ];
-  reverses.unshift(await applyPlanChange(w, { writes }));
-  return { writes: reverses.flatMap((r) => r.writes) };
-}
-
-/**
- * Closes a project and moves its open tasks to its goal's backlog, each remembering its milestone in moved_from. A
- * milestone they leave with nothing open would read as met, so it is dropped, as cancelling would have left it. Only
- * the state goes in the close's log entry, since Restore in any app version only reopens the project; the toast's Undo
- * reverses the rest from the change returned.
- */
-async function closeMovingTasks(w: Writer, project: Project, state: 'finished' | 'dropped', open: readonly { id: string; milestone_id: string | null }[], clock: Clock): Promise<PlanChange> {
   const now = nowInstant(clock);
-  const losing = [...new Set(open.map((t) => t.milestone_id).filter((m): m is string => !!m))];
-  const milestones = (await Promise.all(losing.map((id) => getRecord(w.sql, 'milestone', id)))).filter((m) => m && !m.met_at && !m.dropped_at);
-  const reverses: PlanChange[] = [await fileToBacklog(w, project.objective_id!, open.map((t) => t.id), clock)];
-  const from = open.filter((t) => t.milestone_id).map((t): RecordWrite => ({ type: 'task', id: t.id, fields: { moved_from: t.milestone_id } }));
-  reverses.unshift(await applyPlanChange(w, { writes: from }));
+  const goesOf = (id: string) => {
+    const goes = each[id] ?? rest;
+    return goes === 'backlog' && !project.objective_id ? 'drop' : goes;
+  };
+  const dropped = open.filter((t) => goesOf(t.id) === 'drop');
+  const filed = open.filter((t) => goesOf(t.id) === 'backlog');
+  const reverses: PlanChange[] = [];
+  const moves: RecordWrite[] = [];
+  for (const { id, milestone_id } of open) {
+    const goes = goesOf(id);
+    if (goes === 'drop') reverses.unshift(await closeTask(w, id, 'cancelled', clock));
+    else if (goes === 'done' || goes === 'delete') reverses.unshift(await closeTask(w, id, goes === 'done' ? 'done' : 'deleted', clock));
+    else if (goes === 'backlog') {
+      if (milestone_id) moves.push({ type: 'task', id, fields: { moved_from: milestone_id } });
+    } else moves.push({ type: 'task', id, fields: movedTo(goes) });
+  }
+  if (filed.length) reverses.unshift(await fileToBacklog(w, project.objective_id!, filed.map((t) => t.id), clock));
+  reverses.unshift(await applyPlanChange(w, { writes: moves }));
+  // A milestone a move or delete leaves with nothing open would read as met, or as open in a closed project, so it is
+  // dropped. One still holding a task dropped with the project stays, so Restore brings both back; one whose tasks were
+  // marked done reads as met, which it is.
+  const leaving = new Set(open.filter((t) => t.milestone_id && goesOf(t.id) !== 'done' && goesOf(t.id) !== 'drop').map((t) => t.milestone_id!));
+  for (const t of dropped) if (t.milestone_id) leaving.delete(t.milestone_id);
+  const milestones = (await Promise.all([...leaving].map((id) => getRecord(w.sql, 'milestone', id)))).filter((m) => m && !m.met_at && !m.dropped_at);
+  // Each dropped task is marked, so Restore can reopen it later; the time it gave up stays free. The entry is history,
+  // and what Restore goes by for an older app or a close from before the marks. Restore in any app version only reopens
+  // the project and what it dropped, so moves, finishes and deletes stay out of it; the toast's Undo reverses those.
   const entry: SlipEntry = {
     at: now,
     kind: 'close',
     text: `${formatDate(today(clock))}: ${state === 'finished' ? 'Done' : 'Dropped'}.`,
-    undo: [{ type: 'project', id: project.id, fields: { state: project.state } }] satisfies RecordWrite[],
+    undo: [
+      { type: 'project', id: projectId, fields: { state: project.state } },
+      ...dropped.map(({ id }): RecordWrite => ({ type: 'task', id, fields: { cancelled_at: null, cancelled_by: null } })),
+    ] satisfies RecordWrite[],
   };
   const writes: RecordWrite[] = [
-    { type: 'project', id: project.id, fields: { state, slip_log: [...(project.slip_log ?? []), entry] } },
+    { type: 'project', id: projectId, fields: { state, slip_log: [...(project.slip_log ?? []), entry] } },
+    ...dropped.map(({ id }): RecordWrite => ({ type: 'task', id, fields: { cancelled_by: projectId } })),
     ...milestones.map((m): RecordWrite => ({ type: 'milestone', id: m!.id, fields: { dropped_at: now } })),
   ];
   reverses.unshift(await applyPlanChange(w, { writes }));
@@ -269,15 +304,35 @@ export async function stillAhead(w: Writer, undo: readonly RecordWrite[], clock:
   return kept;
 }
 
-/** Unticks one finish of a one off, from its row or the finished list. Only the latest finish changes the task. */
-export async function untickOneOff(w: Writer, completionId: string, clock: Clock): Promise<void> {
+/**
+ * Unticks one finish of a one off, from its row or the finished list. Only the latest finish changes the task. Returns
+ * the exact reverse.
+ */
+export async function untickOneOff(w: Writer, completionId: string, clock: Clock): Promise<PlanChange> {
   const { completion, task, all } = await readFinish(w, completionId);
   const result = untick(task, completion, all, clock);
-  await w.set('task', task.id, result.task);
-  await w.set('task_completion', completionId, result.completion);
-  if (Object.keys(result.task).length) {
-    await applyPlanChange(w, { writes: await stillAhead(w, (completion.undo ?? []) as RecordWrite[], clock) });
-  }
+  const latest = Object.keys(result.task).length > 0;
+  return applyPlanChange(w, {
+    writes: [
+      ...(latest ? [{ type: 'task' as const, id: task.id, fields: result.task }] : []),
+      { type: 'task_completion', id: completionId, fields: result.completion },
+      ...(latest ? await stillAhead(w, (completion.undo ?? []) as RecordWrite[], clock) : []),
+    ],
+  });
+}
+
+/**
+ * Opens a done task again, as unticking it in its list does: a one off gives up its last finish. `marked` is what marking
+ * it done changed, where that's known, whose time still ahead comes back too. Returns the exact reverse, for Undo.
+ */
+export async function unmarkDone(w: Writer, taskId: string, clock: Clock, marked?: PlanChange): Promise<PlanChange> {
+  const task = await getRecord(w.sql, 'task', taskId);
+  if (!task?.done_at) return { writes: [] };
+  if (marked) return applyPlanChange(w, { writes: await stillAhead(w, marked.writes, clock) });
+  const finishes = await w.sql.all<TaskCompletion>('SELECT * FROM task_completion WHERE task_id = :task ORDER BY done_at DESC', { task: taskId });
+  const last = finishes.find((c) => !c.deleted_at);
+  if (last) return untickOneOff(w, last.id, clock);
+  return applyPlanChange(w, { writes: [{ type: 'task', id: taskId, fields: { done_at: null } }] });
 }
 
 /**

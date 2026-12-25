@@ -7,6 +7,7 @@ import { formatDate } from '../src/core/dates';
 import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
+import { macApp } from './platform';
 
 export interface Seed {
   type: string;
@@ -42,55 +43,98 @@ export async function openSeeded(page: Page, records: readonly Seed[] = []): Pro
   await seed(page, [{ type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } }, ...records]);
 }
 
-/** How long a change may take to reach the database file the browser build keeps in IndexedDB. */
+/** How long a change may take to reach the database file the browser build keeps. */
 export const SAVED_TIMEOUT_MS = 15_000;
 
 /**
- * Waits until the database file the browser build keeps in IndexedDB has this text in it, so a reload keeps it. Without
- * OPFS, as in phone's WebKit here, the browser build saves the whole file there 200ms after the last change, and a
- * reload sooner loses it (a shortcut in platform/web.ts); with OPFS, a copy follows once 2 seconds pass without a change
- * (platform/opfs.worker.ts). The app's own writes after a launch or a sync, such as its planning tasks and the sync that
- * sends them, can keep changing it for several seconds before that.
+ * The database file the app keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is the file
+ * in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte header
+ * taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms after the
+ * last change, and a reload sooner loses it (a shortcut in platform/web.ts). In the Mac app, it is the file its main
+ * process writes as each change commits. Null before there is one.
+ */
+export async function savedFile(page: Page): Promise<Buffer | null> {
+  const app = macApp(page);
+  const fromMac = app?.evaluate(({ app: a }) => {
+    const fs = process.getBuiltinModule('node:fs');
+    const path = `${a.getPath('userData')}/multiscale.sqlite`;
+    return fs.existsSync(path) ? fs.readFileSync(path).toString('base64') : null;
+  });
+  const base64 = fromMac ? await fromMac : await page.evaluate(
+    async ({ store, file }) => {
+      const encode = (bytes: Uint8Array) => {
+        let text = '';
+        for (const byte of bytes) text += String.fromCharCode(byte);
+        return btoa(text);
+      };
+      let pool: FileSystemDirectoryHandle | undefined;
+      try {
+        pool = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('.opfs-sahpool')).getDirectoryHandle('.opaque');
+      } catch {
+        // No OPFS here, or none in use.
+      }
+      if (pool) {
+        // Each file in the pool names the file it holds at its start.
+        for await (const handle of (pool as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
+          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+          if (new TextDecoder().decode(bytes.subarray(0, 512)).split('\0')[0] === '/multiscale.sqlite') return encode(bytes.subarray(4096));
+        }
+        return null;
+      }
+      return new Promise<string | null>((resolve, reject) => {
+        // The database web-file.ts opens. Never made here: one without its store would break the app's.
+        const open = indexedDB.open('multiscale-dev');
+        open.onupgradeneeded = () => open.transaction!.abort();
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const read = open.result.transaction(store).objectStore(store).get(file);
+          read.onerror = () => reject(read.error);
+          read.onsuccess = () => resolve(read.result ? encode(read.result as Uint8Array) : null);
+          open.result.close();
+        };
+      });
+    },
+    { store: STORE, file: FILE },
+  );
+  return base64 === null ? null : Buffer.from(base64, 'base64');
+}
+
+/**
+ * Waits until the database file the app keeps has this text in it, so a reload keeps it. The app's own writes
+ * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
+ * seconds.
  */
 export async function saved(page: Page, text: string): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        ({ store, file, text }) =>
-          new Promise<boolean>((resolve, reject) => {
-            // The database web-file.ts opens. Never made here: one without its store would break the app's.
-            const open = indexedDB.open('multiscale-dev');
-            open.onupgradeneeded = () => open.transaction!.abort();
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const read = open.result.transaction(store).objectStore(store).get(file);
-              read.onerror = () => reject(read.error);
-              read.onsuccess = () => resolve(new TextDecoder().decode(read.result as Uint8Array | undefined).includes(text));
-              open.result.close();
-            };
-          }),
-        { store: STORE, file: FILE, text },
-      ),
-      { timeout: SAVED_TIMEOUT_MS },
-    )
-    .toBe(true);
+  await expect.poll(async () => (await savedFile(page))?.toString('utf8').includes(text) ?? false, { timeout: SAVED_TIMEOUT_MS }).toBe(true);
 }
 
 /**
  * Waits until the browser build has loaded every screen's code and the app's font, so a page measured next keeps its
  * layout. Once it has drawn, the app loads each screen's code in turn (preloadScreens in app/screenLoad.tsx), and each
  * brings its stylesheet, which can restyle the page already drawn: one moves Today's timeline down a few pixels. This
- * loads them all now, through the app's own registry, which the dev server shares with the page.
+ * loads them all now, through the app's own registry (main.tsx).
  */
 export async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => 'multiscaleLoadScreens' in window);
   await page.evaluate(async () => {
-    // A variable, so TypeScript leaves the dev server's path alone.
-    const registry = '/src/ui/app/registry.tsx';
-    const { AREAS } = (await import(registry)) as { AREAS: Record<string, { Screen: { preload?(): Promise<boolean> } }> };
-    const loaded = await Promise.all(Object.values(AREAS).map((a) => a.Screen.preload?.() ?? true));
-    if (loaded.includes(false)) throw new Error("A screen's code didn't load");
+    await (window as unknown as { multiscaleLoadScreens(): Promise<void> }).multiscaleLoadScreens();
     await document.fonts.ready;
   });
+}
+
+/**
+ * A page waits up to --dur-medium to draw from its data before it slides in, and after that is just there (the last tests
+ * in motion.spec.ts check the wait, and motion.test.ts the deadline). A slow machine can take longer than that, so with
+ * this the wait is long enough for every page to slide, for a test of how it does.
+ */
+export const waitForPages = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '2000ms'));
+
+/**
+ * Waits until a change of screen has stopped moving: the page shown has slid in and the page left has gone. Pages slide
+ * as the screen changes (app/motion.ts), so a page measured, or pressed at a point measured, before then is part way.
+ */
+export async function screenStill(page: Page): Promise<void> {
+  await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
 }
 
 /**
@@ -111,6 +155,29 @@ export async function expectOnTop(target: Locator): Promise<void> {
     return 'nothing over it';
   });
   expect(covered, 'what the browser hits on it').toBe('nothing over it');
+}
+
+/**
+ * Capture's sheet is inside the window, with Cancel and Save whole in it wherever its fields are scrolled to, and its
+ * first and last fields scroll clear of them.
+ */
+export async function expectCaptureFits(page: Page): Promise<void> {
+  const sheet = page.getByRole('dialog', { name: 'Capture' });
+  const inside = () => sheet.evaluate((e) => ({ top: e.getBoundingClientRect().top >= 0, bottom: e.getBoundingClientRect().bottom <= innerHeight }));
+  await expect.poll(inside, { message: 'Capture is inside the window' }).toEqual({ top: true, bottom: true });
+  const foot = async () => {
+    for (const name of ['Cancel', 'Save']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  };
+  await foot();
+  // Its fields are read once Add details has finished unfolding, which uncovers them a frame at a time.
+  await expect(sheet.locator('.foldbox[data-moving]')).toHaveCount(0);
+  for (const field of [sheet.getByRole('combobox', { name: /^Capture to/ }), sheet.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: 'Add link' })]) {
+    await field.focus();
+    await expectOnTop(field);
+    await foot();
+  }
+  // And once it has finished growing.
+  await expect.poll(inside, { message: 'Capture is still inside the window' }).toEqual({ top: true, bottom: true });
 }
 
 /** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
@@ -162,6 +229,7 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
   // Inbox carries its count.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${label}( \\d+)?$`) }).click();
   await expect(pane(page, label).getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+  await screenStill(page);
 }
 
 /**
@@ -177,30 +245,33 @@ export async function syncNow(page: Page, timeout = 30_000) {
 /** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
 export const SYNCING = /^(Syncing…|Sync now)$/;
 
+/** Today's card to plan a week, "Plan Nov 2 to 8". */
+export const planCard = (scope: Page | Locator): Locator => scope.getByRole('region', { name: /^Plan [A-Z][a-z]{2} \d+ to / });
+
 /**
- * Starts planning from Today's prompt to plan this week: its button on desktop, and on phone, where the prompt is a row
- * above the day, its Plan it, then Start planning.
+ * Starts planning from Today's card to plan. The last release had no card: its Start planning was on the prompt, or on
+ * phone in the sheet the strip footer's Plan this week (or Plan next week) opened, or a planning row's Start now.
  */
 export async function startPlanningOnToday(page: Page): Promise<void> {
-  // On phone, the strip footer's Plan this week, or Plan next week once that's due, opens the way to start.
   const planIt = page.getByRole('button', { name: /^Plan (this|next) week$/ });
-  // Start planning, or a planning row's Start now; the last release named that one Start planning now.
   const start = page.getByRole('button', { name: /Start planning|^Start now: planning$/ });
   await expect(planIt.or(start).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
   await start.first().click();
 }
 
-/** Skip planning this week from Today: on phone, in the sheet the strip footer's Plan this week opens. */
+/** Skip for now on Today's card to plan; in the last release, Skip planning this week, on phone in the footer's sheet. */
 export async function skipPlanningOnToday(page: Page): Promise<void> {
   const planIt = page.getByRole('button', { name: 'Plan this week', exact: true });
-  await expect(planIt.or(page.getByRole('button', { name: /^Skip (for now|planning this week)$/ })).first()).toBeVisible();
+  const skip = planCard(page).getByRole('button', { name: 'Skip for now' }).or(page.getByRole('button', { name: 'Skip planning this week' }));
+  await expect(planIt.or(skip).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
-  await page.getByRole('button', { name: /^Skip (for now|planning this week)$/ }).click();
+  await skip.first().click();
 }
 
-/** Today's prompt to plan this week: on phone, the strip footer's Plan this week. */
-export const planPrompt = (page: Page): Locator => page.getByRole('button', { name: 'Plan this week', exact: true }).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
+/** Today's card to plan, or in the last release the prompt to plan this week. */
+export const planPrompt = (page: Page): Locator =>
+  planCard(page).or(page.getByRole('button', { name: 'Plan this week', exact: true })).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
 
 /**
  * Start planning, then its toast's Undo, which keeps this week's times free: Start puts planning on the clock from now.
@@ -214,15 +285,42 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }
 
-/** A one off's row. */
+/** A task's row on Goals or One offs: its circle, its name, what's known about it, and its handle. */
+export const taskRow = (page: Page, title: string, scope: Page | Locator = page) =>
+  scope.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: `${title} done`, exact: true }) });
+
+/** A one off's row, in the last release's bundle too, which compat runs beside this one. */
 export const oneOffRow = (page: Page, title: string) =>
-  pane(page, 'One offs').locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+  pane(page, 'One offs').locator('.taskline, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+
+/** Opens a one off's popup from its row on One offs. */
+async function oneOffPopup(page: Page, title: string) {
+  await oneOffRow(page, title).getByRole('button', { name: title }).first().click();
+  return page.getByRole('dialog', { name: title, exact: true });
+}
+
+/** Gives a one off with no date one, in its popup, from its row on One offs. */
+export async function addDay(page: Page, title: string, date: string) {
+  await (await oneOffPopup(page, title)).getByRole('button', { name: 'Add day' }).click();
+  await saveDay(page, title, date);
+}
+
+/** Changes the date a one off has, in its popup, from its row on One offs. */
+export async function changeDay(page: Page, title: string, date: string) {
+  await oneOffPopup(page, title);
+  await saveDay(page, title, date);
+}
+
+async function saveDay(page: Page, title: string, date: string) {
+  const popup = page.getByRole('dialog', { name: title, exact: true });
+  await popup.getByLabel('Day', { exact: true }).fill(date);
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup).toHaveCount(0);
+}
 
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');
-  await pane(page, 'One offs').getByRole('button', { name: `Add date for ${title}` }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill(date);
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, title, date);
   // The row's line starts with the date, then its estimate if it has one.
   await expect(oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`))).toBeVisible();
 }
@@ -355,4 +453,23 @@ export async function expectNoSideways(popup: Locator) {
   });
   expect(fit.past).toEqual([]);
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+}
+
+/**
+ * Opens stretch planning from the Plan page, in scope: the stretch card's one button when it has one, else More for
+ * Plan's Plan the next stretch early, or Plan without a cadence. The last release's page, which compat runs beside this
+ * one, had a button of its own for each way in.
+ */
+export async function planStretch(page: Page, scope: Page | Locator = page, timeout?: number): Promise<void> {
+  await (await wayIntoPlanning(page, scope, timeout)).click();
+}
+
+/** planStretch's way in, unpressed: the card's button, or the menu item with More for Plan open. */
+export async function wayIntoPlanning(page: Page, scope: Page | Locator = page, timeout?: number): Promise<Locator> {
+  const button = scope.getByRole('button', { name: /^(Keep planning the stretch|Plan (the next|your first) stretch|Continue planning|Plan now|Plan without a cadence)$/ });
+  const more = scope.getByRole('button', { name: 'More for Plan' });
+  await expect(button.or(more).first()).toBeVisible(timeout ? { timeout } : {});
+  if (await button.count()) return button.first();
+  await more.click();
+  return page.getByRole('menuitem', { name: /^(Plan the next stretch early|Plan without a cadence)$/ });
 }

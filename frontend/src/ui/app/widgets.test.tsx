@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { META, setMeta } from '../../core/db';
 import { getRecord, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import type { WidgetSnapshot } from '../../core/widgetSnapshot';
@@ -57,10 +58,19 @@ describe('the widget snapshot, written by the app', () => {
     await waitFor(() => expect(last(widgets).inbox).toEqual({ count: 1 }), { timeout: 500 });
   });
 
+  it('is written again with the time of a sync that changed nothing', async () => {
+    const widgets = memoryWidgets();
+    const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone' });
+    await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
+    await setMeta(t.platform.db, META.lastSyncAt, at('20:05'));
+    act(() => t.platform.db.notifyChanged({ source: 'status' }));
+    await waitFor(() => expect(last(widgets).syncedAt).toBe(at('20:05')), { timeout: 3000 });
+  });
+
   it('is rewritten when iOS wakes the app to refresh the widgets, after a sync', async () => {
     const widgets = memoryWidgets();
     const order: string[] = [];
-    const sync = { syncNow: vi.fn(async () => void order.push('sync')) } as unknown as AppSync;
+    const sync = { syncNow: vi.fn(async () => void order.push('sync')), onCalendarConnect: () => () => {} } as unknown as AppSync;
     await renderApp({ seed, widgets, kind: 'ios', layout: 'phone', sync });
     await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
     const write = widgets.write;
@@ -116,7 +126,7 @@ describe('what the widget’s buttons queued', () => {
   it('is applied when the app comes back to the front, after a sync', async () => {
     const rev = await firstRev('now');
     const widgets = memoryWidgets();
-    const sync = { syncNow: vi.fn(async () => undefined) } as unknown as AppSync;
+    const sync = { syncNow: vi.fn(async () => undefined), onCalendarConnect: () => () => {} } as unknown as AppSync;
     const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone', sync });
     await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
     sync.syncNow = vi.fn(async () => undefined);

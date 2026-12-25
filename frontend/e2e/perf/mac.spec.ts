@@ -10,10 +10,12 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { openDb } from '../../src/core/db';
 import { applyRemote } from '../../src/core/records';
+import { HEARTBEAT_MINUTES } from '../../src/core/telemetry';
 import type { RecordChange } from '../../src/core/types';
 import { nodeSqliteDriver } from '../../src/platform/node-sqlite';
 import type { ElectronBridge } from '../../electron/bridge';
-import { batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, SOAK_MINUTES, standInApi } from './battery';
+import { inTurn } from '../../scripts/perf-stats';
+import { BATTERY_ZONE, batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, SOAK_MINUTES, standInApi } from './battery';
 import { capture, heapMb, interleave, keep, LAUNCHES, purgeFileCache, Results, ROUND, SAMPLES, scenarioData, SCENARIOS, screens, settled, waitForMeasure, WARMUP } from './harness';
 import type { Action } from './harness';
 
@@ -38,9 +40,10 @@ async function dataFolder(scenario: string, changes?: RecordChange[]): Promise<s
   return dir;
 }
 
-async function launch(dir: string, data: string): Promise<{ app: ElectronApplication; page: Page; launched: number }> {
+async function launch(dir: string, data: string, zone?: string): Promise<{ app: ElectronApplication; page: Page; launched: number }> {
   const launched = Date.now();
-  const app = await electron.launch({ args: [...KEYCHAIN, dir, `--user-data-dir=${data}`, '--use-mock-keychain'], env: { ...process.env, ELECTRON_RUN_AS_NODE: '' } });
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '', ...(zone ? { TZ: zone } : {}) };
+  const app = await electron.launch({ args: [...KEYCHAIN, dir, `--user-data-dir=${data}`, '--use-mock-keychain'], env });
   const page = await app.firstWindow();
   return { app, page, launched };
 }
@@ -86,7 +89,7 @@ for (const scenario of DATA_SCENARIOS) {
     // Starts, from the launch to Today interactive: the first launch of a pair after the data folder was last opened,
     // which CI's nightly makes cold by purging the OS file cache first (PERF_PURGE), and the next one warm.
     for (let i = 0; i < LAUNCHES; i++) {
-      for (const { target, own, results } of i % 2 === 0 ? builds : [...builds].reverse()) {
+      for (const { target, own, results } of inTurn(builds, i)) {
         for (const kpi of ['start.cold', 'start.warm']) {
           if (kpi === 'start.cold') purgeFileCache();
           const { app, page, launched } = await launch(target.dir, own);
@@ -119,7 +122,7 @@ async function interleaveShortcut(builds: { app: ElectronApplication; results: R
   };
   for (const { app } of builds) await take(app, WARMUP);
   for (let round = 0; round * ROUND < SAMPLES; round++) {
-    for (const { app, results } of round % 2 === 0 ? builds : [...builds].reverse()) results.add('capture.global', await take(app, ROUND));
+    for (const { app, results } of inTurn(builds, round)) results.add('capture.global', await take(app, ROUND));
   }
 }
 
@@ -145,18 +148,18 @@ const cpuMs = (app: ElectronApplication) =>
 const thisBuild = () => macTargets().find((t) => t.name === 'this') ?? macTargets()[0]!;
 
 // Battery's idle soak: the app signed in on a year of history, its window closed, as the close button leaves it, so only
-// the menu bar's sync, reminders and telemetry run, for SOAK_MINUTES of the app's own heartbeats. Its CPU time, and the
+// the menu bar's sync, reminders and telemetry run, for SOAK_MINUTES by the app's own heartbeats. Its CPU time, and the
 // idle wakeups a second its telemetry reported for every process, which macOS's Energy Impact is mostly made of.
 if (SCENARIOS.includes('idle')) {
   test('idle: the idle soak, window closed', async () => {
     const data = await dataFolder('idle', batteryData());
-    const { app, page } = await launch(thisBuild().dir, data);
+    const { app, page } = await launch(thisBuild().dir, data, BATTERY_ZONE);
     await settled(page);
     const api = await signedIn(app, page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()));
     const [from, syncs, cpu] = [api.events.length, api.syncs, await cpuMs(app)];
     const since = (name: string) => api.events.slice(from).filter((e) => e.name === name);
-    await expect.poll(() => since('app.heartbeat').length, { timeout: (SOAK_MINUTES + 3) * 60_000, intervals: [5_000] }).toBeGreaterThanOrEqual(SOAK_MINUTES);
+    await expect.poll(() => since('app.heartbeat').length, { timeout: (SOAK_MINUTES + 3) * 60_000, intervals: [5_000] }).toBeGreaterThanOrEqual(SOAK_MINUTES / HEARTBEAT_MINUTES);
     const used = (await cpuMs(app)) - cpu;
     const heartbeats = since('app.heartbeat').length;
     const samples = since('app.energy.sample');
@@ -176,7 +179,7 @@ if (SCENARIOS.includes('idle')) {
 if (SCENARIOS.includes('busy')) {
   test('busy: the busy minute', async () => {
     const data = await dataFolder('busy', batteryData());
-    const { app, page } = await launch(thisBuild().dir, data);
+    const { app, page } = await launch(thisBuild().dir, data, BATTERY_ZONE);
     await settled(page);
     const api = await signedIn(app, page);
     const [cpu, bytes] = [await cpuMs(app), api.bytes];

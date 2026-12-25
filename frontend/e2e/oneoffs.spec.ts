@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { addDay, expectTapTarget, openSeeded, pane, screenStill } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -31,6 +31,7 @@ async function openOneOffs(page: Page, phone: boolean) {
     await nav.getByRole('button', { name: 'One offs' }).click();
   }
   await expect(pane(page, 'One offs').getByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
+  await screenStill(page);
 }
 
 const boxes = (page: Page) => pane(page, 'One offs').getByRole('checkbox');
@@ -106,16 +107,14 @@ test('adds one offs of each kind, and dates one in place', async ({ page }, info
   await form.getByLabel('Title').fill('Test the doorbell');
   await form.getByLabel('Repeats').selectOption('rule');
   await form.getByLabel('Which').selectOption('Last');
-  await form.getByLabel('Day').selectOption('Weekday');
+  await form.getByLabel('Day', { exact: true }).selectOption('Weekday');
   await form.getByLabel('Of each').selectOption('Quarter');
   if (phone) await expectTapTarget(form.getByLabel('Of each'));
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(pane(page, 'One offs').getByText(/on the last weekday, next Dec 31/)).toBeVisible();
   if (phone) await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await pane(page, 'One offs').getByRole('button', { name: 'Add date for Tidy the shed' }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-04');
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+  await addDay(page, 'Tidy the shed', '2026-11-04');
   await expect(pane(page, 'One offs').getByText('Nov 4', { exact: true })).toBeVisible();
   const names = await boxes(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(names.slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);

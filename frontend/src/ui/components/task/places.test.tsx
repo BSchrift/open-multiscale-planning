@@ -85,12 +85,9 @@ describe('the task popup opens from', () => {
     await closeBackTo(details);
   });
 
-  it('a To schedule card, whose tap still opens its times', async () => {
+  it('an unscheduled row', async () => {
     await open('today');
-    await userEvent.click(await screen.findByRole('button', { name: /^Check the totals, Project, .*to schedule$/ }));
-    const panel = screen.getByRole('group', { name: 'Check the totals' });
-    expect(within(panel).getByRole('group', { name: /^Suggested times for / })).toBeVisible();
-    const name = within(panel).getByRole('button', { name: 'Check the totals' });
+    const name = await screen.findByRole('button', { name: /^Check the totals, Project, / });
     await userEvent.click(name);
     await popup('Check the totals');
     await closeBackTo(name);

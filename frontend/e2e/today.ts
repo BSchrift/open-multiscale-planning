@@ -11,14 +11,14 @@ export async function isPhone(page: Page): Promise<boolean> {
 }
 
 /**
- * Today has read the week: To schedule's line on desktop, and on phone, Today no longer busy. Without `phone`, the layout
+ * Today has read the week: Unscheduled's line on desktop, and on phone, Today no longer busy. Without `phone`, the layout
  * drawn says which. With no stretch planned yet, the row for the first stretch's planning task, which Today makes once
  * it has drawn, can still come in above the day after this, so a spec that measures the day waits for that row too.
  */
 export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
   if (phone ?? (await page.locator('[data-layout="phone"]').count()) > 0) await expect(page.locator('.tdphone')).toHaveAttribute('aria-busy', 'false');
-  else await expect(page.getByRole('region', { name: 'To schedule' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
+  else await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
@@ -43,22 +43,23 @@ export async function showNow(page: Page, phone: boolean): Promise<Locator> {
 
 /**
  * Opens a block from the day: a click on desktop; on phone the first tap selects it, raising it as a card over it, and a
- * second, on the card, opens it. In the phone's list the block's own button is the card's tap, under its buttons.
+ * second, on the card, opens it. In the phone's list the block's own button is the card's tap, under its buttons. Today
+ * can change from one to the other between the taps, as it does a moment after the text grows, so each tap is aimed at
+ * whichever is drawn as it lands, not at the one drawn before.
  */
 export async function openBlock(page: Page, block: Locator, phone: boolean): Promise<void> {
   if (!phone) return block.click();
-  if (await block.evaluate((el) => !!el.closest('.tdlist'))) {
-    if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) await block.tap();
-    await expect(block).toHaveAccessibleName(/Selected\.$/);
-    return block.tap();
-  }
+  const row = block.and(page.locator('.tdlist [data-block]'));
   if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) {
-    // Selected by Today rather than a tap, it's drawn in its lane over its block, so the tap that grows it lands there.
-    const over = page.locator(`.cev.raised.inlane[data-raised="${await block.getAttribute('data-block')}"]`);
-    await ((await over.count()) > 0 ? over.locator('.blktitle') : block).tap();
+    // Selected by Today rather than a tap, the calendar draws it in its lane over its block, so the tap that grows it
+    // lands there.
+    const over = page.locator(`.day .cev.raised.inlane[data-raised="${await block.getAttribute('data-block')}"] .blktitle`);
+    await ((await over.count()) > 0 ? over.or(row) : block).tap();
   }
   await expect(block).toHaveAccessibleName(/Selected\.$/);
-  await nowCard(page, true).locator('.rctitle').tap();
+  // Once it has grown into its card: Playwright scrolls the day to reach one still moving, away from where it was measured.
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.day .cev.raised')].flatMap((card) => card.getAnimations()).map((a) => a.finished.catch(() => undefined))));
+  await page.locator('.day .cev.raised:not(.settling) .rctitle').or(row).tap();
 }
 
 /**
@@ -67,7 +68,7 @@ export async function openBlock(page: Page, block: Locator, phone: boolean): Pro
  */
 export async function phoneView(
   page: Page,
-  choice: 'Zoom in' | 'Zoom out' | 'Show as a list' | 'Show as a calendar' | "Edit this week's plan" | "Reset this week's plan" | "See this week's analytics" | "See that week's analytics",
+  choice: 'Zoom in' | 'Zoom out' | 'Show as a list' | 'Show as a calendar' | "Change this week's plan" | "Reset this week's plan" | "See this week's analytics" | "See that week's analytics" | 'Plan next week',
 ): Promise<void> {
   await page.getByRole('button', { name: 'View and week' }).click();
   await page.getByRole('menuitem', { name: choice }).click();
@@ -81,6 +82,11 @@ export async function phoneView(
  */
 export async function openStrip(page: Page): Promise<Locator> {
   const days = page.getByRole('group', { name: 'Choose a day' });
+  const bar = page.getByRole('button', { name: /\. Show the week$/ });
+  // The app draws nothing until it has read its settings, which can be after the seed, so the strip, open or folded
+  // into its bar, is waited for before the page it's in is read. The fold hides one from screen readers as it shows the
+  // other, so one of them is found.
+  await expect(days.or(bar)).toBeVisible();
   // A day just chosen keeps its time of day, which can scroll the page and fold the strip, and a half fold then springs
   // to an end: so the page is let rest first, for longer than the spring waits before it starts (140ms). A scroll, such
   // as focus going to a block, reaches the strip only at the browser's next rendering update, which a test's clock
@@ -110,25 +116,31 @@ export async function openStrip(page: Page): Promise<Locator> {
       }),
   );
   if (!(await days.isVisible())) {
-    const bar = (await page.getByRole('button', { name: /\. Show the week$/ }).boundingBox())!;
-    await page.touchscreen.tap(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    const box = (await bar.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(days.locator('[aria-pressed="true"]')).toBeFocused();
   }
   await expect(days).toBeVisible();
   return days;
 }
 
-/** The sheet behind the strip footer's count of what's waiting for a time: Needs a new time, the week's cards and missed blocks. */
+/**
+ * The sheet behind the strip footer's count of what's unscheduled: the week's tasks and practices, work that didn't get
+ * done among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
+ */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ to schedule|missed blocks? to check in on|^Connect Google Calendar$/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  await page.getByRole('button', { name: /\d+ unscheduled|missed blocks? to check in on/ }).click();
+  const plan = page.getByRole('dialog', { name: 'Plan today' });
+  const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
+  await expect(plan.or(sheet)).toBeVisible();
+  if (await plan.isVisible()) await plan.getByRole('button', { name: 'Unscheduled this week' }).click();
   await expect(sheet).toBeVisible();
   return sheet;
 }
 
-/** Closes the waiting sheet once it's back from a card's sheet, which it's drawn again after, so a key isn't lost. */
+/** Closes the waiting sheet once it's back from a session's sheet, which it's drawn again after, so a key isn't lost. */
 export async function closeWaiting(page: Page): Promise<void> {
-  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);

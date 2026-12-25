@@ -15,25 +15,25 @@ final class TodayTests: XCTestCase {
         let day = state("now").day(limit: 6)
         XCTAssertEqual(day.earlier, WidgetState.Counts(done: 1))
         XCTAssertEqual(said(day.rows), [
-            "9am, Write widget spec, now", "10:30am, Standup, calendar event", "11am, Call the dentist",
-            "1pm, Review pull requests", "5:30pm, Piano",
+            "9am, Write widget spec, project, now", "10:30am, Standup, calendar event", "11am, Call the dentist, one off",
+            "1pm, Review pull requests, project", "5:30pm, Piano, practice",
         ])
         XCTAssertEqual(day.rows.map(\.status), [.now, .event, .planned, .planned, .planned])
         XCTAssertEqual(day.rows.map(\.kind), [.project, nil, .oneoff, .project, .practice])
     }
 
     func testEachStateReadsAsWords() {
-        XCTAssertEqual(state("start").day(limit: 1).rows.first?.said, "9am, Write widget spec, not started")
-        XCTAssertEqual(state("paused").day(limit: 1).rows.first?.said, "9am, Write widget spec, paused")
+        XCTAssertEqual(state("start").day(limit: 1).rows.first?.said, "9am, Write widget spec, project, not started")
+        XCTAssertEqual(state("paused").day(limit: 1).rows.first?.said, "9am, Write widget spec, project, paused")
         let next = state("next").day(limit: 6)
         // The standup has gone by, so it drops out; the spec, answered, folds into Earlier with the run.
         XCTAssertEqual(next.earlier, WidgetState.Counts(done: 2))
-        XCTAssertEqual(said(next.rows), ["11am, Call the dentist", "1pm, Review pull requests", "5:30pm, Piano"])
+        XCTAssertEqual(said(next.rows), ["11am, Call the dentist, one off", "1pm, Review pull requests, project", "5:30pm, Piano, practice"])
         let finished = state("finished").day(limit: 6)
         XCTAssertNil(finished.earlier)
         XCTAssertEqual(said(finished.rows), [
-            "7am, Run, did it", "9am, Write widget spec, done", "10:30am, Standup, calendar event",
-            "11am, Call the dentist, not done", "1pm, Review pull requests, partly", "5:30pm, Piano, to answer",
+            "7am, Run, practice, did it", "9am, Write widget spec, project, done", "10:30am, Standup, calendar event",
+            "11am, Call the dentist, one off, not done", "1pm, Review pull requests, project, partly", "5:30pm, Piano, practice, to answer",
         ])
         XCTAssertEqual(finished.rows.map(\.status), [.done, .done, .event, .notDone, .partly, .toAnswer])
         XCTAssertEqual(finished.rows.map(\.answer), ["Did it", "Done", nil, "Not done", "Partly", nil])
@@ -49,18 +49,18 @@ final class TodayTests: XCTestCase {
             snapshot.blocks[run].answer = answer
             rows += WidgetState(.ok(snapshot), at: Fixtures.moment("finished")).day(limit: 6).rows.prefix(1)
         }
-        XCTAssertEqual(rows.map(\.said), ["7am, Run, did it", "7am, Run, some", "7am, Run, skipped"])
+        XCTAssertEqual(rows.map(\.said), ["7am, Run, practice, did it", "7am, Run, practice, some", "7am, Run, practice, skipped"])
         XCTAssertEqual(rows.map(\.answer), ["Did it", "Some", "Skipped"])
     }
 
     /// With less room, the day keeps the next rows; a finished day keeps its last ones, the earlier folded.
     func testFewerRowsKeepWhatMattersMost() {
         XCTAssertEqual(said(state("now").day(limit: 3).rows), [
-            "9am, Write widget spec, now", "10:30am, Standup, calendar event", "11am, Call the dentist",
+            "9am, Write widget spec, project, now", "10:30am, Standup, calendar event", "11am, Call the dentist, one off",
         ])
         let finished = state("finished").day(limit: 3)
         XCTAssertEqual(finished.earlier, WidgetState.Counts(done: 2))
-        XCTAssertEqual(said(finished.rows), ["11am, Call the dentist, not done", "1pm, Review pull requests, partly", "5:30pm, Piano, to answer"])
+        XCTAssertEqual(said(finished.rows), ["11am, Call the dentist, one off, not done", "1pm, Review pull requests, project, partly", "5:30pm, Piano, practice, to answer"])
     }
 
     func testRowsLinkToTodayAtTheirBlock() {
@@ -102,10 +102,10 @@ final class TodayTests: XCTestCase {
     /// The medium widget is one element, read in order; the large one's rows are each their own link.
     func testVoiceOverReadsTheDayInOrder() {
         XCTAssertEqual(state("now").todayLabel(limit: 3),
-                       "Today, Wednesday, Nov 18. 9am, Write widget spec, now. 10:30am, Standup, calendar event. 11am, Call the dentist.")
+                       "Today, Wednesday, Nov 18. 9am, Write widget spec, project, now. 10:30am, Standup, calendar event. 11am, Call the dentist, one off.")
         XCTAssertEqual(state("next").todayLabel(limit: 3),
-                       "Today, Wednesday, Nov 18. Free until 11am. 11am, Call the dentist. 1pm, Review pull requests. 5:30pm, Piano.")
-        XCTAssertEqual(state("stale").todayLabel(limit: 1), "Today, Wednesday, Nov 18. 9am, Write widget spec, now. Synced at 7:58am.")
+                       "Today, Wednesday, Nov 18. Free until 11am. 11am, Call the dentist, one off. 1pm, Review pull requests, project. 5:30pm, Piano, practice.")
+        XCTAssertEqual(state("stale").todayLabel(limit: 1), "Today, Wednesday, Nov 18. 9am, Write widget spec, project, now. Synced at 7:58am.")
         XCTAssertEqual(state("finished").todayLabel(limit: 3),
                        "Today. Nothing else planned today. 2 done, 1 partly, 1 not done, 1 to answer. Tomorrow at 9am: Draft release notes.")
         XCTAssertEqual(state("empty").todayLabel(limit: 3), "Today. Nothing planned today. This week isn't planned yet. Inbox is empty.")
@@ -123,7 +123,7 @@ final class TodayTests: XCTestCase {
         s.events[0].title = nil
         let rows = WidgetState(.ok(s), at: Fixtures.moment("encrypted")).day(limit: 2).rows
         XCTAssertEqual(rows[0].shown, WidgetText("Acme work"))
-        XCTAssertEqual(rows[0].said, "9am, a block in Acme work, now")
+        XCTAssertEqual(rows[0].said, "9am, a block in Acme work, project, now")
         XCTAssertEqual(rows[1].shown, WidgetText("Calendar event"))
         XCTAssertEqual(rows[1].said, "10:30am, calendar event")
         // Every other name is marked for a locked phone to hide.

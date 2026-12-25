@@ -82,6 +82,12 @@ describe('Done', () => {
     ]);
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmMark how it went']);
     expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('4 done').childNodes).toHaveLength(1);
+    expect(screen.getByText('Practice, 8:30am to 9am').childNodes).toHaveLength(1);
+    expect(screen.getByText('Website refresh, 3:30pm to 4:30pm').childNodes).toHaveLength(1);
+    expect(screen.getByText('9am to 10:30am · 1h 30m').lastChild).toHaveTextContent('9am to 10:30am · 1h 30m');
+    expect(screen.getByText('Projects 3h').lastChild).toHaveTextContent('Projects 3h');
     // Today is as far as it goes.
     expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
@@ -93,6 +99,7 @@ describe('Done', () => {
     for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
+    expect(screen.getByText('Website refresh, until 4:30pm').childNodes).toHaveLength(1);
   });
 
   it('steps a day at a time, with Today to come back, and opens a day with nothing done', async () => {
@@ -160,7 +167,7 @@ describe('Done', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
-    expect(await screen.findByText("Fix the login redirect: not done. It's in Needs a new time.")).toBeVisible();
+    expect(await screen.findByText("Fix the login redirect: not done. It's in Unscheduled.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });

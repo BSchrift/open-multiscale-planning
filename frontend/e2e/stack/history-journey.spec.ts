@@ -89,13 +89,13 @@ test("the deployed suite's journey, from Capture to the calendar and back, works
   // the toast's: the journey before #312 fails here as it did on prod, waiting for Undo.
   const cdp = await d.context.newCDPSession(d.page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
-  // And from the step that failed on prod on 26 November, once the check waits in To schedule to be placed by a
+  // And from the step that failed on prod on 26 November, once the check waits in Unscheduled to be placed by a
   // suggested time, the database answers as slowly as prod's did. Each change has every open screen read again through
   // one queue to it, and a read the sync's own changes land in is thrown away. With #374's Week reading in three rounds,
   // each behind the other screens' reads, its read-back took 12 seconds here, was thrown away, and the card was still
-  // in To schedule after 15, as on prod. Slowed from the start, every screen's reads starve, whichever build it is.
+  // in Unscheduled after 15, as on prod. Slowed from the start, every screen's reads starve, whichever build it is.
   const title = `Deployed check ${new Date().toISOString().slice(11, 19)}`;
-  const toSchedule = d.page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: `${title}, One off, 30m, to schedule` });
+  const toSchedule = d.page.getByRole('region', { name: 'Unscheduled' }).getByRole('button', { name: `${title}, One off, 30 minutes` });
   const slowed = toSchedule.waitFor({ timeout: 5 * 60_000 }).then(() => d.page.evaluate(() => (window as unknown as { slowDatabase(ms: number): void }).slowDatabase(80)));
   // Awaited after the journey; handled here too, so a journey that fails first leaves no rejection unhandled.
   slowed.catch(() => undefined);

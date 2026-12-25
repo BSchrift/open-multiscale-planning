@@ -104,7 +104,7 @@ describe('the timeline', () => {
       // 3h estimated, 1h spent.
       expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '2h');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+      expect(await screen.findByText('Added to Unscheduled.')).toBeVisible();
       expect(await getRecord(t.db, 'block_outcome', outcomeId('b0'))).toMatchObject({ result: 'partly', remaining_min: 120 });
     });
   });
@@ -118,10 +118,11 @@ describe('the timeline', () => {
     const popup = await taskPopup('Write the report');
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     expect(within(popup).queryByRole('button', { name: /^Start/ })).toBeNull();
-    // The end-of-block prompt's answers: each word after its icon, Done filled.
+    // The end-of-block prompt's answers: each word after its icon, all outlined, as Save is the popup's one filled button.
     const answers = ['Done', 'Partly', 'Not done'].map((name) => within(asks).getByRole('button', { name }));
     for (const b of answers) expect(b.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(answers.map((b) => b.classList.contains('pri'))).toEqual([true, false, false]);
+    expect(answers.map((b) => b.classList.contains('pri'))).toEqual([false, false, false]);
+    expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save']);
     await userEvent.click(within(asks).getByRole('button', { name: 'Partly' }));
     // 3 hours estimated, an hour of it done.
     expect(within(asks).getByText('2h left')).toBeVisible();
@@ -134,11 +135,11 @@ describe('the timeline', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b0')))?.deleted_at).toBeTruthy());
   });
 
-  it("Remove from calendar in a block's popup takes it off and into To schedule, with Undo", async () => {
+  it("Remove from calendar in a block's popup takes it off and into Unscheduled, with Undo", async () => {
     const t = await open(day);
     await userEvent.click(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }));
     await userEvent.click(within(await taskPopup('Write the report')).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in Unscheduled on Week.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
@@ -197,8 +198,8 @@ describe('the timeline', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00')));
 
 
-    // By hand: the popup goes, and Week opens ready to edit, with the block where it was. On phone the block waits on
-    // Today's own day, ready to drag or carry to another day on the strip, with Move here and Cancel.
+    // By hand: the popup goes, and Week opens with the block to move, where it was. On phone the block waits on Today's
+    // own day, ready to drag or carry to another day on the strip, with Move here and Cancel.
     await pick('Choose a time…');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     if (layout === 'phone') {
@@ -206,7 +207,7 @@ describe('the timeline', () => {
       expect(await screen.findByText('Moving Write the report, 1h, from Mon 4pm')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByText(/^Moving Write the report/)).toBeNull());
-    } else expect(t.nav().route).toMatchObject({ area: 'week', params: { edit: 'this' } });
+    } else expect(t.nav().route).toMatchObject({ area: 'week', params: { move: 'b1' } });
     expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00'));
   });
 
@@ -227,6 +228,9 @@ describe('the timeline', () => {
       await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
       const ask = await screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
       expect(ask).toHaveTextContent('Write the report overlaps Paint the fence.');
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(within(ask).getByText('Write the report overlaps Paint the fence.').childNodes).toHaveLength(1);
+      expect(within(ask).getByText('Replace takes Paint the fence off the calendar, to place again.').childNodes).toHaveLength(1);
       await waitFor(() => expect(within(ask).getByRole('button', { name: 'Keep both' })).toHaveFocus());
       return ask;
     };
@@ -236,7 +240,7 @@ describe('the timeline', () => {
     expect(popup).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00') });
 
-    // Replace sends the fence back to To schedule, with one Undo for both.
+    // Replace sends the fence back to Unscheduled, with one Undo for both.
     await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Replace' }));
     expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00', TOMORROW) });
@@ -272,7 +276,7 @@ describe('the timeline', () => {
     await userEvent.keyboard('{Escape}');
     await close('Read the brief');
     // Started, or gone by, it stays where it is.
-    expect(within(await sectionOf(/^Plan the talk, 1pm to 3pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
+    expect(within(await sectionOf(/^Now, Plan the talk, 1pm to 3pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
     await close('Plan the talk');
     expect(within(await sectionOf(/^Plan the talk, 11am to 12pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
   });
@@ -318,7 +322,7 @@ describe('the timeline', () => {
       await block(w, 'b5', 't3', '11:00', '12:00');
       await w.create('block_outcome', { result: 'partly', answered_at: at('12:00') }, outcomeId('b5'));
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Read the brief, 11am to 12pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Partly, Read the brief, 11am to 12pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mark done']);
     await userEvent.click(within(section).getByRole('button', { name: 'Mark done' }));
@@ -337,7 +341,7 @@ describe('the timeline', () => {
       await task(w, 't3', 'Read the brief');
       await block(w, 'b0', 't3', '13:30', '15:00', { started_at: at('13:30') });
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Read the brief, 1:30pm to 3pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mark done', 'Pause']);
     await userEvent.click(within(section).getByRole('button', { name: 'Pause' }));
@@ -363,7 +367,7 @@ describe('the timeline', () => {
       await task(w, 't3', 'Read the brief');
       await block(w, 'b0', 't3', '13:30', '15:00');
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Read the brief, 1:30pm to 3pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start', 'Mark done', 'Move…', 'Remove from calendar']);
   });
@@ -585,13 +589,17 @@ describe.each(['desktop', 'phone'] as const)('blocks at the same time on the tim
       const more = screen.getByRole('button', { name: '+2 more: Piano practice and Call the editor' });
       await userEvent.click(more);
       const list = await dialog('Blocks from 4pm to 5pm');
+      expect(within(list).getByText('Practice, 4pm to 4:30pm').childNodes).toHaveLength(1);
       await userEvent.click(within(list).getByRole('button', { name: /^Piano practice, 4pm to 4:30pm, Practice\. Overlaps Write the report and Call the editor\.$/ }));
       // A task's block in the list opens the task's popup, with its section.
       await userEvent.click(within(await dialog('Piano practice')).getByRole('button', { name: 'Cancel' }));
       await userEvent.click(screen.getByRole('button', { name: '+2 more: Piano practice and Call the editor' }));
       await userEvent.click(within(await dialog('Blocks from 4pm to 5pm')).getByRole('button', { name: /^Call the editor, 4:15pm to 4:45pm/ }));
       const popup = await taskPopup('Call the editor');
-      expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByText('Mon Nov 2, 4:15pm to 4:45pm')).toBeVisible();
+      const section = within(popup).getByRole('region', { name: 'Time block' });
+      expect(within(section).getByText('Mon Nov 2, 4:15pm to 4:45pm')).toBeVisible();
+      expect(within(section).getByText('Mon Nov 2, 4:15pm to 4:45pm').childNodes).toHaveLength(1);
+      expect((await within(section).findByText(/^(Goal|Project):$/)).childNodes).toHaveLength(1);
     } finally {
       measure.mockRestore();
     }
@@ -635,7 +643,7 @@ describe.each(['desktop', 'phone'] as const)('blocks gone by on the timeline, on
     expect([await badge('Write the report'), await badge('Read the notes'), await badge('Email the editor'), await badge('File the receipts')]).toEqual(['done', 'not-done', 'partly', 'no-answer']);
     expect(await drawn('File the receipts')).not.toHaveClass('s-done');
     expect(await drawn('File the receipts')).toHaveTextContent(/^File the receipts/);
-    expect(await drawn('Read the notes')).toHaveAccessibleName('Read the notes, 9am to 10am, Project. Not done.');
+    expect(await drawn('Read the notes')).toHaveAccessibleName('Not done, Read the notes, 9am to 10am, Project.');
   });
 
   it('in the list, strikes through only what was done; Partly and Not done say so in words instead', async () => {
@@ -664,7 +672,7 @@ describe.each(['desktop', 'phone'] as const)('an Inbox item’s block on the tim
       },
       { layout },
     );
-    const el = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+    const el = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
     expect(el).toHaveClass('blk', 'k-inbox', 's-planned');
     expect(el.querySelector('svg[data-icon="inbox"]')).not.toBeNull();
     // The word goes on a second line, beside the title on desktop and under it on phone, whose day opens zoomed in to
@@ -690,7 +698,7 @@ describe('a block landing on another on the timeline', () => {
     return screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
   };
 
-  it('asks, and Replace sends the block landed on back to To schedule, with one Undo for both', async () => {
+  it('asks, and Replace sends the block landed on back to Unscheduled, with one Undo for both', async () => {
     const t = await open(day);
     await userEvent.click(within(await step()).getByRole('button', { name: 'Replace' }));
     expect(await screen.findByText(/^Write the report is now 4:15pm to 5:15pm\. Removed Paint the fence from the calendar\./)).toBeVisible();
@@ -726,7 +734,7 @@ describe("a task's block made shorter on the timeline", () => {
     expect(await screen.findByText('Write the report is now 2h 45m. Its estimate was 3h.')).toBeVisible();
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ estimate_min: 165 }));
 
-    const now = await screen.findByRole('button', { name: /^Paint the fence, 1:30pm to 3pm/ });
+    const now = await screen.findByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ });
     now.focus();
     await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
     expect(await screen.findByText(/^Paint the fence is now 1:30pm to 2:45pm/)).toBeVisible();

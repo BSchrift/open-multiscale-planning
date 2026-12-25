@@ -1,9 +1,9 @@
 // Today's timeline beyond moving a block, which today.spec.ts has: Calendar or List, the calendar's zoom, and changing
 // a block's length, both one still to come and the one under way.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
+import { expectCaptureFits, expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -39,7 +39,7 @@ async function open(page: Page, records: Seed[]) {
 /**
  * What's above the day changes height once it has read the week, so blocks are measured after that. With no stretch
  * planned yet, Today also makes the first stretch's planning task once it has drawn, and that row comes in above the
- * day after To schedule's line can, moving the day down the page: so it's waited for too, as in today.spec.ts.
+ * day after Unscheduled's line can, moving the day down the page: so it's waited for too, as in today.spec.ts.
  */
 const settled = async (page: Page) => {
   await todayRead(page);
@@ -238,7 +238,7 @@ test('the block under way keeps its start and changes only its end, from its edg
   const errors = await open(page, [planned, fence, block('b0', { task_id: 't2' }, '13:30', '15:00', { started_at: at('13:30') })]);
   await settled(page);
   // Under way, it's a button on phone too, since it no longer moves.
-  const b = page.getByRole('button', { name: /^Paint the fence, 1:30pm to 3pm, One off\. Now\./ });
+  const b = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm, One off\./ });
   // Mid-screen on phone, clear of the edges where a drag scrolls the day on.
   await b.evaluate((el, phone) => el.scrollIntoView({ block: phone ? 'center' : 'nearest' }), phone);
   if (phone) {
@@ -264,7 +264,7 @@ test('the block under way keeps its start and changes only its end, from its edg
   await expect(page.getByText('Paint the fence is now 1:30pm to 3:30pm.')).toBeVisible();
   await expect((await showNow(page, phone)).getByText(phone ? '1:30pm to 3:30pm' : 'Now, 1:30pm to 3:30pm')).toBeVisible();
   if (!phone) {
-    const longer = page.getByRole('button', { name: /^Paint the fence, 1:30pm to 3:30pm/ });
+    const longer = page.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3:30pm/ });
     await longer.focus();
     // Plain arrows would move a block still to come; this one stays where it started.
     await page.keyboard.press('ArrowDown');
@@ -279,7 +279,7 @@ test('an Inbox item’s block shows it isn’t sorted yet, on Today and on Week:
   const item: Seed = { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book dentist' } };
   const errors = await open(page, [planned, item, block('bi', { task_id: 'i1' }, '17:45', '18:45')]);
   await settled(page);
-  const drawn = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+  const drawn = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await drawn.scrollIntoViewIfNeeded();
   await expect(drawn).toHaveClass(/\bk-inbox\b/);
   await expect(drawn.locator('svg[data-icon="inbox"]')).toBeVisible();
@@ -420,13 +420,14 @@ test('a mouse pressed on empty time and dragged draws the draft at once, down or
 
 /**
  * Puts a pointer down on the day at a time: a finger on phone, a mouse on desktop. The day is measured in the same moment,
- * since what loads above it can still move it down the page. Returns where it pressed.
+ * since what loads above it can still move it down the page. down scrolls the time to that share of the window's height
+ * first. Returns where it pressed.
  */
-async function pressOnDay(page: Page, time: string, phone: boolean) {
+async function pressOnDay(page: Page, time: string, phone: boolean, down?: number) {
   await page.locator('.day').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const [h, m] = time.split(':').map(Number);
   return page.evaluate(
-    ({ minutes, pointerType }) => {
+    ({ minutes, pointerType, down }) => {
       // Where the drawn day says the time is: desktop's from 7am, the phone's from where it opens.
       const day = document.querySelector<HTMLElement>('.day')!;
       const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
@@ -436,12 +437,17 @@ async function pressOnDay(page: Page, time: string, phone: boolean) {
       };
       // On phone, the time is brought to the middle of the screen, clear of the week's strip stuck over the day.
       if (pointerType === 'touch') document.querySelector('.pane')!.scrollBy(0, point().y - innerHeight / 2);
+      if (down !== undefined) {
+        let scroller = day.parentElement;
+        while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+        (scroller ?? document.scrollingElement!).scrollBy({ top: point().y - innerHeight * down, behavior: 'instant' });
+      }
       const at = point();
       const init = { bubbles: true, cancelable: true, pointerId: 7, pointerType, isPrimary: true, button: 0, buttons: 1, clientX: at.x, clientY: at.y };
       document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent('pointerdown', init));
       return at;
     },
-    { minutes: h! * 60 + (m ?? 0), pointerType: phone ? 'touch' : 'mouse' },
+    { minutes: h! * 60 + (m ?? 0), pointerType: phone ? 'touch' : 'mouse', down },
   );
 }
 
@@ -503,12 +509,45 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
 
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, 5:45pm to 6:45pm');
   await expect(draft).toHaveCount(0);
-  const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+  const saved = page.getByRole(phone ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(saved).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// A slot high, in the middle and low in a laptop's window, and low in a larger one and in the smallest the Mac app's goes.
+for (const [width, height, place, down] of [
+  [1280, 720, 'high', 0.15],
+  [1280, 720, 'in the middle', 0.5],
+  [1280, 720, 'low', 0.88],
+  [1440, 900, 'low', 0.88],
+  [900, 600, 'low', 0.88],
+] as const) {
+  test(`desktop: beside a slot ${place} in a ${width} by ${height} window, Capture stays in the window with Cancel and Save in view as Add details opens`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
+    await page.setViewportSize({ width, height });
+    await open(page, [planned, report, block('b1', { task_id: 't1' }, '16:00', '17:00')]);
+    await settled(page);
+    // Room under the day, so the slot can be scrolled as high as a long page would let it.
+    await page.addStyleTag({ content: '.day { margin-bottom: 100vh }' });
+    const at = await pressOnDay(page, '17:50', false, down);
+    expect(at.y / height, 'where the slot is in the window').toBeCloseTo(down, 1);
+    const draft = page.locator('.cev.holddraft');
+    await expect(draft).toBeVisible();
+    await letGo(page, at, false);
+    const capture = page.getByRole('dialog', { name: 'Capture' });
+    await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
+    await page.screenshot({ path: info.outputPath('beside-placed.png') });
+    // Only now, once it has been placed at its height without them.
+    await capture.getByRole('button', { name: 'Add details' }).click();
+    await expectCaptureFits(page);
+    await page.screenshot({ path: info.outputPath('beside-details.png') });
+    await capture.getByRole('textbox', { name: 'Description' }).fill(Array.from({ length: 40 }, (_, i) => `Question ${i + 1}.`).join('\n'));
+    await expectCaptureFits(page);
+    await page.screenshot({ path: info.outputPath('beside-filled.png') });
+  });
+}
 
 test('on desktop, a new task\'s draft moves with the mouse while Capture is open on it, its bottom edge changes its length, and Save puts it there', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
@@ -554,18 +593,18 @@ test('on desktop, a new task\'s draft moves with the mouse while Capture is open
 
   await page.keyboard.press('Enter');
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, 6:45pm to 8:15pm');
-  await expect(page.getByRole('button', { name: 'Book dentist, 6:45pm to 8:15pm, Inbox.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Book dentist, Inbox, 6:45pm to 8:15pm.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("Capture on a draft is a search too: it starts on a new Inbox task, typing finds the tasks you have, and one to schedule picked goes there, with Undo; Esc leaves nothing", async ({ page }, info) => {
+test("Capture on a draft is a search too: it starts on a new Inbox task, typing finds the tasks you have, and an unscheduled one picked goes there, with Undo; Esc leaves nothing", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const pick: Seed = { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 60 } };
   const errors = await open(page, [planned, project, report, pick, fence]);
   // Waiting to be placed: above the day on desktop, and on phone behind Today's waiting row.
-  const lane = page.getByRole('region', { name: 'To schedule' });
+  const lane = page.getByRole('region', { name: 'Unscheduled' });
   const waiting = () =>
-    phone ? expect(page.getByRole('button', { name: /^\d+ to schedule/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, Project/ })).toBeVisible();
+    phone ? expect(page.getByRole('button', { name: /^This week: \d+ unscheduled/ })).toBeVisible() : expect(lane.getByRole('button', { name: /^Write the report, Project, / })).toBeVisible();
   await waiting();
   await settled(page);
   const capture = page.getByRole('dialog', { name: 'Capture' });
@@ -586,7 +625,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await expect(list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' })).toBeVisible();
   // The drafted time already gives the length, so Time waits in Add details.
-  await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(0);
+  await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(capture).toHaveCount(0);
   await expect(draft).toHaveCount(0);
@@ -628,6 +667,29 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await expect(placed).toHaveCount(0);
   await waiting();
   expect(errors).toEqual([]);
+});
+
+test("desktop: Capture beside a draft is narrow, so Send to and Milestone take a line each, Milestone's × beside its choice", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On phone every field takes its own line');
+  await open(page, [planned, project, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'First draft', due: '2026-11-20' } }]);
+  await settled(page);
+  const at = await pressOnDay(page, '17:50', false);
+  await expect(page.locator('.cev.holddraft')).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await letGo(page, at, false);
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await capture.getByRole('combobox', { name: 'Send to' }).selectOption('Annual report');
+  await capture.getByRole('button', { name: 'Add to milestone' }).click();
+  await capture.getByRole('combobox', { name: 'Milestone' }).selectOption('First draft');
+  await settled(page);
+  await page.screenshot({ path: info.outputPath('capture-draft-milestone.png') });
+  // Read together, since Capture can still be moving to fit what was added.
+  const [to, choice, off] = await capture.evaluate((el) =>
+    [...el.querySelectorAll('.capplace select'), el.querySelector('[aria-label="Remove from milestone"]')!].map((x) => x.getBoundingClientRect().toJSON() as DOMRect),
+  ) as [DOMRect, DOMRect, DOMRect];
+  expect(choice.y).toBeGreaterThan(to.y + to.height);
+  expect(off.y).toBe(choice.y);
+  expect(off.x).toBeGreaterThan(choice.x + choice.width);
 });
 
 test('a press held on time gone by drafts nothing, and a toast says why; a quick press drafts nothing either', async ({ page }, info) => {

@@ -1,5 +1,5 @@
 // "Schedule both at the same time?" when a block lands on another block: a drag on Week or Today, Move here or Place
-// here, or a card dropped from To schedule. Keep both, the default and Enter's choice, leaves both, side by side.
+// here, or a card dropped from Unscheduled. Keep both, the default and Enter's choice, leaves both, side by side.
 // Replace sends the blocks landed on back to be placed again. Cancel changes nothing, and Esc is Cancel. Other
 // calendars' events never ask, and a block under way or gone by can only be kept. On desktop it hangs under what
 // has focus, the block let go or the button pressed; on phone it's a sheet, as the app's Popover is. Hold to create
@@ -57,9 +57,7 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
   const canReplace = props.on.some((x) => !x.fixed);
   const body = (
     <>
-      <p className="small">
-        {props.title} overlaps {names.format(props.on.map((x) => x.title))}.
-      </p>
+      <p className="small">{`${props.title} overlaps ${names.format(props.on.map((x) => x.title))}.`}</p>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>
         <Button variant="primary" size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" autoFocus onClick={() => props.answer('keep')}>
           Keep both
@@ -73,7 +71,7 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
           Cancel
         </Button>
       </div>
-      {canReplace && <p className="small quiet">Replace takes {names.format(props.on.filter((x) => !x.fixed).map((x) => x.title))} off the calendar, to place again.</p>}
+      {canReplace && <p className="small quiet">{`Replace takes ${names.format(props.on.filter((x) => !x.fixed).map((x) => x.title))} off the calendar, to place again.`}</p>}
     </>
   );
   if (layout === 'phone') {
@@ -88,7 +86,7 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
 }
 
 /** Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges. */
-function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
+export function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   // Placed as it opens from roughly its size, rather than hidden while it's measured, when it couldn't take focus.
   const [style] = useState<CSSProperties>(() => {

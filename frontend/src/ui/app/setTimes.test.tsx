@@ -33,7 +33,7 @@ describe('practices at their set times', () => {
   it('wait for the sync under way, and leave alone what another device placed', async () => {
     let release = () => {};
     const settled = new Promise<void>((resolve) => (release = resolve));
-    const sync = { settled: vi.fn(() => settled), syncNow: vi.fn(async () => {}) } as unknown as AppSync;
+    const sync = { settled: vi.fn(() => settled), syncNow: vi.fn(async () => {}), onCalendarConnect: () => () => {} } as unknown as AppSync;
     const t = await renderApp({ now: FRIDAY_NOON, seed, sync });
     await act(async () => await new Promise((resolve) => setTimeout(resolve, 50)));
     expect(await live(t)).toEqual([]);

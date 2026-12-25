@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, opensOutside, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -30,7 +30,7 @@ async function openProject(page: Page, phone: boolean) {
 }
 
 async function editTask(page: Page, details = false) {
-  await page.getByRole('button', { name: `Edit task Draft the summary, 2h${details ? ', has details' : ''}` }).click();
+  await page.getByRole('button', { name: `Draft the summary${details ? ', has details' : ''}`, exact: true }).click();
   return page.getByRole('dialog', { name: 'Draft the summary' });
 }
 
@@ -71,9 +71,7 @@ test('writes a description with the bar, shows it formatted, and opens its links
   await expect(shown.getByRole('listitem')).toHaveText(['Check the totals with finance', 'Send it to Sam by Friday']);
   const link = shown.getByRole('link', { name: 'https://example.com/brief' });
   await expect(link).toHaveAttribute('target', '_blank');
-  const popup = page.waitForEvent('popup');
-  await link.click();
-  await (await popup).close();
+  await (await opensOutside(page, link))?.close();
   await expect(editor.getByRole('textbox', { name: 'Description' })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`description-${info.project.name}.png`) });
   if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Edit description' }));

@@ -55,22 +55,18 @@ describe("the stretch's planning row on Today", () => {
     expect(within(row).getByText(/Ends Dec 31 · About 1h/)).toBeVisible();
   });
 
-  it('shares one row and one block with next week when both are due, and parts them on request', async () => {
-    // Friday, Dec 25: next week's planning is due too, and together they take 1h 15m.
-    const t = await renderScreen('today', { now: at('2026-12-25', '10:00'), zone: ZONE, seed: planned });
-    const row = await screen.findByRole('region', { name: 'Plan the next stretch and next week' });
-    expect(within(row).getByText(/Jan 1 to Mar 31, then the week of Dec 28 · About 1h 15m/)).toBeVisible();
-    expect(screen.queryByRole('region', { name: 'Plan next week' })).toBeNull();
-    await userEvent.click(within(row).getByRole('button', { name: /^Schedule for .*: planning$/ }));
-    expect(await screen.findByText(/^Planning scheduled for /)).toBeVisible();
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan the next stretch and next week' })).toBeNull());
-    expect(screen.queryByRole('region', { name: 'Plan next week' })).toBeNull();
-    expect(await getRecord(t.db, 'task', ID)).toMatchObject({ title: 'Plan Jan 1 to Mar 31 and the week of Dec 28' });
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    const again = await screen.findByRole('region', { name: 'Plan the next stretch and next week' });
-    await userEvent.click(within(again).getByRole('button', { name: 'Choose a time to plan the next stretch and next week' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Plan them at separate times' }));
-    expect(await screen.findByRole('region', { name: 'Plan the next stretch' })).toBeVisible();
+  it("waits behind the card to plan next week when both are due", async () => {
+    // Friday, Dec 25: next week's planning is due too.
+    await renderScreen('today', {
+      now: at('2026-12-25', '10:00'),
+      zone: ZONE,
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'inbox', title: 'Rake the leaves' });
+      },
+    });
+    expect(await screen.findByRole('region', { name: 'Plan Dec 28 to Jan 3' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Plan the next stretch' })).toBeNull();
   });
 });
 

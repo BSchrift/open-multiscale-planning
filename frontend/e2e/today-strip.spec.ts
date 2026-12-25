@@ -4,9 +4,10 @@
 // to the whole week at the top. Playwright's WebKit can't move a real finger, so a swipe here is the touch pointer
 // events one makes; the iPhone test swipes and scrolls the app itself.
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, seed } from './seed';
+import { signIn, standInApi } from './api';
+import { expectTapTarget, openSeeded, planCard, saved, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -49,7 +50,7 @@ async function open(page: Page) {
 }
 
 const strip = (page: Page) => page.getByRole('group', { name: 'Choose a day' });
-const slim = (page: Page) => page.getByRole('button', { name: 'Today, Monday 2. Show the week' });
+const slim = (page: Page) => page.getByRole('button', { name: 'Today, Mon 2. Show the week' });
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
 /** Where the day row docks: the bottom of the week row, in the page's scroll. */
@@ -62,7 +63,10 @@ const scrollTo = (page: Page, top: number) => page.evaluate((top) => document.qu
 const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('.pane')!.scrollTop);
 /** How tall the day row's band is drawn: 100pt open, 56pt folded. */
 const band = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().height);
-/** The screen y of a time of day on today's calendar, and the bottom of the strip's band, where the day shows from. */
+/**
+ * The screen y of a time of day on today's calendar, and the bottom of the strip's band, or of the day's list pinned under
+ * it, where the day shows from.
+ */
 const yOf = (page: Page, time: string) =>
   page.evaluate((time) => {
     const day = document.querySelector<HTMLElement>('.dppane:not(.dpside) .day')!;
@@ -71,7 +75,7 @@ const yOf = (page: Page, time: string) =>
     const box = day.getBoundingClientRect();
     return box.top + ((h! * 60 + (m ?? 0) - from) / (to - from)) * box.height;
   }, time);
-const bandBottom = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().bottom);
+const bandBottom = (page: Page) => page.evaluate(() => (document.querySelector('.dlband.pinned') ?? document.querySelector('.sfbg'))!.getBoundingClientRect().bottom);
 /** How tall an hour's label is drawn, centred on its hour's line. */
 const labelHeight = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.dppane:not(.dpside) .dayhr')!.offsetHeight);
 /**
@@ -119,6 +123,17 @@ async function swipe(page: Page, from: { x: number; y: number }, dx: number, ste
     { from, dx, steps, ms },
   );
 }
+
+test("the strip's helper waits for the strip to be drawn, so a spec can open it straight after the seed", async ({ page }) => {
+  // The app draws nothing until it has read its settings, which can come after the seed: here, a page that draws the
+  // strip, and the pane it's in, only once the helper has started.
+  await page.setContent('<meta name="viewport" content="width=device-width">');
+  const opened = openStrip(page);
+  await page.evaluate(() => {
+    document.body.innerHTML = '<div class="pane"><div role="group" aria-label="Choose a day"><button aria-pressed="true">Mon</button></div></div>';
+  });
+  await expect(await opened).toBeVisible();
+});
 
 test('a day tapped on the strip shows under its name, a swipe goes on to the next, and Today comes back', async ({ page }) => {
   await open(page);
@@ -276,6 +291,57 @@ test('with the conflict dismissed, Today opens where the day opens again, as wit
   await expect(heading(page)).not.toBeInViewport();
 });
 
+test('a conflict brought back by Undo, once the day has been scrolled to, leaves the day where it is, on every frame', async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Quiz night', start: at(2, '16:00'), end: at(2, '16:30') }] } },
+  ]);
+  await todayRead(page, true);
+  await settled(page);
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  const { height } = (await page.locator('.shiftwarn').boundingBox())!;
+  await dismiss.tap();
+  await expect(page.locator('.shiftwarn')).toHaveCount(0);
+  await scrollTo(page, (await yOf(page, '13:00')) - (await bandBottom(page)));
+  await still(page);
+  const [top, there] = [await scrollTop(page), await yOf(page, '13:00')];
+  // Where the day is each time the page has changed size and Today has answered it, just before it's painted.
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    Object.assign(window, { dayTops: seen });
+    new ResizeObserver(() => seen.push(document.querySelector('.dppane:not(.dpside) .day')!.getBoundingClientRect().top)).observe(document.querySelector('.tdphone')!);
+  });
+  await page.getByRole('button', { name: 'Undo' }).tap();
+  await expect(dismiss).toBeFocused();
+  // The conflict is back, above, the page scrolled by the room it takes.
+  await expect.poll(async () => (await scrollTop(page)) - top).toBeGreaterThan(height);
+  await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+  expect(Math.abs((await yOf(page, '13:00')) - there)).toBeLessThan(1);
+  const tops = await page.evaluate(() => (window as unknown as { dayTops: number[] }).dayTops);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1);
+});
+
+test("with the week to plan, Today opens with the card to plan just under the folded strip; skipped, where the day opens", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records.filter((r) => r.type !== 'week_plan'));
+  await todayRead(page, true);
+  const card = planCard(page);
+  await expect(slim(page)).toBeVisible();
+  await expect.poll(async () => Math.abs((await card.boundingBox())!.y - (await bandBottom(page)))).toBeLessThan(1);
+  await expect(card.getByRole('button', { name: 'Start planning' })).toBeInViewport();
+  await expect(heading(page)).not.toBeInViewport();
+
+  // Skipped, its one line asks nothing more: Today tapped goes to the top, and tapped again lands where the day opens.
+  await card.getByRole('button', { name: 'Skip for now' }).tap();
+  await expect(page.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
+  await todayTab(page).click();
+  await expect.poll(() => scrollTop(page)).toBe(0);
+  await todayTab(page).click();
+  await atBand(page, '13:00');
+  await expect(heading(page)).not.toBeInViewport();
+});
+
 test('in the evening, with nothing left on the day, Today opens at the top, what got done in view', async ({ page }) => {
   // Paint the fence ended at 5pm and still asks how it went, so Today stays on today.
   await page.clock.install({ time: new Date(at(2, '20:00')) });
@@ -321,6 +387,30 @@ test('back on Today after half an hour away, it opens again at the time you are 
   await atBand(page, '10:00');
 });
 
+test('left while it scrolls, Today comes back with the strip folded over the time it scrolled to', async ({ page }) => {
+  await open(page);
+  const opened = await scrollTop(page);
+  await scrollTo(page, 0);
+  await expect(strip(page)).toBeVisible();
+  // The frame that folds the strip for a scroll is still to come as Plan is tapped, and comes once Today has gone.
+  await page.evaluate(() => {
+    const [frame, held] = [window.requestAnimationFrame, [] as FrameRequestCallback[]];
+    window.requestAnimationFrame = (draw) => held.push(draw);
+    (window as unknown as { drawHeld(): void }).drawHeld = () => {
+      window.requestAnimationFrame = frame;
+      for (const draw of held) draw(performance.now());
+    };
+  });
+  await scrollTo(page, opened);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await expect(page.locator('.pane[aria-label="Today"]')).toBeHidden();
+  await page.evaluate(() => (window as unknown as { drawHeld(): void }).drawHeld());
+  await todayTab(page).click();
+  await expect(slim(page)).toBeVisible();
+  await expect(strip(page)).toBeHidden();
+  expect(await scrollTop(page)).toBeCloseTo(opened, 0);
+});
+
 test('a new day that starts while Today is out of sight opens where it opens once Today shows again', async ({ page }) => {
   // 11:45pm, Paint the fence still asking: Today stays on Monday, at the top with what got done.
   await page.clock.install({ time: new Date(at(2, '23:45')) });
@@ -332,7 +422,7 @@ test('a new day that starts while Today is out of sight opens where it opens onc
   await page.clock.fastForward('00:20:00');
   await todayTab(page).tap();
   await expect(heading(page)).toHaveText('Today');
-  await expect(page.getByRole('button', { name: 'Today, Tuesday 3. Show the week' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Today, Tue 3. Show the week' })).toBeVisible();
   await atBand(page, '07:00');
 });
 
@@ -346,7 +436,7 @@ test('Today opens on the block under way an hour down, and keeps the time being 
   await todayRead(page, true);
   // Draft the letter, under way since 11am, opens an hour down the day, at 10am.
   await atBand(page, '10:00');
-  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Draft the letter, 11am to 12pm/ })).toBeInViewport();
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Now, Draft the letter, 11am to 12pm/ })).toBeInViewport();
 
   // An event at 6am comes in, as a sync brings one: the day is drawn from 6am now, an hour more above, and the time being
   // read stays where it was.
@@ -373,7 +463,7 @@ test('late in the day, with little of it left, Today opens folded at the end of 
   await expect(slim(page)).toBeVisible();
   await expect.poll(() => band(page)).toBeCloseTo(56, 0);
   expect(await yOf(page, '19:00')).toBeGreaterThan(await bandBottom(page));
-  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Read a chapter, 8:30pm to 9:30pm/ })).toBeInViewport();
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Now, Read a chapter, 8:30pm to 9:30pm/ })).toBeInViewport();
   // It stays folded: nothing settles it back open.
   await page.clock.runFor(1000);
   await expect(slim(page)).toBeVisible();
@@ -469,17 +559,62 @@ test('at the largest accessibility text size Today opens its list at an hour bef
   expect(box.height).toBeLessThan(2 * (await cue.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))));
 });
 
-test("Plan's This week card edits the week on Today, and the tab bar has no Week", async ({ page }) => {
+test("Plan has no week cards, Today's menu changes the week's plan in planning, on Schedule, and the tab bar has no Week", async ({ page }) => {
   await open(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('button', { name: 'Week' })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Plan' }).tap();
-  const thisWeek = page.getByRole('region', { name: 'This week' });
-  await expect(thisWeek.getByText('2h planned,', { exact: false })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Next week' })).toBeVisible();
-  await thisWeek.getByRole('button', { name: "Edit this week's plan" }).tap();
-  await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('button', { name: 'Done editing' }).tap();
-  await expect(heading(page)).toHaveText('Today');
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'This week' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Next week' })).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Today' }).tap();
+  await page.getByRole('button', { name: 'View and week' }).tap();
+  await page.getByRole('menuitem', { name: "Change this week's plan" }).tap();
+  await expect(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+});
+
+test('with no calendar connected, one row to connect it stays under the strip where Today opens, the day below it, until × puts it away', async ({ page, baseURL }, info) => {
+  await standInApi(page.context(), baseURL!);
+  await open(page);
+  // A block this morning, above where Today opens, is the first control after the row.
+  await seed(page, answeredAtNoon);
+  await saved(page, 'Rake the leaves');
+  await signIn(page);
+  await page.reload();
+  await todayRead(page, true);
+  const connect = page.getByRole('button', { name: 'Connect Google Calendar', exact: true });
+  await expect(connect).toBeVisible();
+  const row = page.locator('.tdcal');
+  const box = async () => (await row.boundingBox())!;
+  // An hour before now is just under the row, its label whole, as it is under the strip without one.
+  const underRow = () => expect.poll(async () => Math.abs((await yOf(page, '13:00')) - ((await box()).y + (await box()).height) - (await labelHeight(page)))).toBeLessThan(1);
+  await underRow();
+  expect(Math.abs((await box()).y - (await bandBottom(page))), 'the row is right under the strip').toBeLessThan(1);
+  expect((await box()).height, 'one row').toBeLessThanOrEqual(56);
+  const skip = page.getByRole('button', { name: 'Skip for now: Connect Google Calendar' });
+  await expectTapTarget(connect);
+  await expectTapTarget(skip);
+  await page.screenshot({ path: info.outputPath('connect-row.png') });
+
+  // At the largest text it takes several lines, so it scrolls with the page, and it stays inside the screen.
+  await textSize(page, 53);
+  await expect(row).not.toHaveClass(/pinned/);
+  expect(await row.evaluate((e) => [...e.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth))).toBe(true);
+  await page.screenshot({ path: info.outputPath('connect-row-largest.png') });
+  await textSize(page, 17);
+  await todayTab(page).tap();
+  await underRow();
+
+  // Where it's drawn, as a finger lands: Playwright's own tap first scrolls what's stuck clear of the page's padding.
+  const at = (await skip.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(connect).toHaveCount(0);
+  // Focus goes to something in view, so the day stays where it was.
+  await expect.poll(() => page.evaluate(() => (document.activeElement?.closest('.pane')?.contains(document.activeElement) ? document.activeElement.getBoundingClientRect().top : -1))).toBeGreaterThan(0);
+  await atBand(page, '13:00');
+  // Kept through a reload, for the week.
+  await page.reload();
+  await todayRead(page, true);
+  await atBand(page, '13:00');
+  await expect(connect).toHaveCount(0);
 });

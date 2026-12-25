@@ -68,6 +68,8 @@ describe('first-run setup', () => {
     // Connecting needs a sign-in, so there's no calendar step.
     expect(await heading('Unavailable hours')).toHaveFocus();
     expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Step 2 of 3').childNodes).toHaveLength(1);
     await click('Back');
     expect(await heading('Welcome')).toBeVisible();
   });
@@ -158,6 +160,7 @@ describe('first-run setup', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
     expect((await getSettings(t.db)).setup_done_at).toBeTruthy();
     expect(await listRecords(t.db, 'objective')).toHaveLength(0);
-    expect(await listRecords(t.db, 'task')).toHaveLength(0);
+    // Today, as it draws, makes the task to plan the first stretch. Nothing else is there.
+    expect((await listRecords(t.db, 'task')).filter((task) => task.kind !== 'planning')).toHaveLength(0);
   });
 });

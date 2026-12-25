@@ -1,0 +1,1 @@
+The page now blurs softly as it passes under the tab bar on the phone.

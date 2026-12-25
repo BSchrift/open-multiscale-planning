@@ -249,27 +249,111 @@ p {
 
 /* Search's circle stands at the tab bar's end, as iOS puts a search tab, and the bar leaves it room. It's as tall as the
    bar: a button's padding, icon, gap and words, or its least height (phone.css), then the bar's own padding and edges. */
-[data-layout='phone'] :is(.tabs, .tabsearch) {
+[data-layout='phone'] :is(.tabs, .tabsearch, .tabblur) {
   --bar: calc(max(50px, 3 * var(--space-1) + var(--icon-lg) + 1.2 * var(--fs-caption)) + 2 * var(--space-1) + 2px);
   --circle: calc(var(--bar) + var(--space-2));
 }
 
-/* The page scrolls behind the bar and the circle, so the ground fills round both and down to the foot of the screen, and
-   the page shows only above them: two solid shadows, 16px wider each way, one down past the home indicator, and the same
-   two again as far along as the circle goes. */
+/* The page scrolls behind the bar and the circle, blurring as it goes (.tabblur). Where the browser has no blur, or
+   someone has asked for less transparency, the ground fills round both and down to the foot of the screen, and the page
+   shows only above them: two solid shadows, 16px wider each way, one down past the home indicator, and the same two
+   again as far along as the circle goes. */
+[data-layout='phone'] {
+  --barground: var(--ground);
+  --haze: none;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-layout='phone'] {
+    --barground: transparent;
+    --haze: block;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-layout='phone'] {
+    --barground: var(--ground);
+    --haze: none;
+  }
+}
+
+/* The same choice on the iPhone, which WebKit doesn't tell the page: the app marks the root (BridgeViewController). */
+:root[data-solid] [data-layout='phone'] {
+  --barground: var(--ground);
+  --haze: none;
+}
+
 [data-layout='phone'] .tabs {
   position: absolute;
   inset: auto var(--circle) 0 0;
   z-index: var(--z-nav);
   box-shadow:
     var(--shadow-1),
-    0 var(--space-4) 0 var(--space-4) var(--ground),
-    0 var(--space-12) 0 var(--space-4) var(--ground),
-    var(--circle) var(--space-4) 0 var(--space-4) var(--ground),
-    var(--circle) var(--space-12) 0 var(--space-4) var(--ground);
+    0 var(--space-4) 0 var(--space-4) var(--barground),
+    0 var(--space-12) 0 var(--space-4) var(--barground),
+    var(--circle) var(--space-4) 0 var(--space-4) var(--barground),
+    var(--circle) var(--space-12) 0 var(--space-4) var(--barground);
 }
 
-[data-layout='phone']:has(.srdock.big) :is(.tabs, .tabsearch) {
+/* From a little above the bar to the foot of the screen, or to the keyboard: three blurs, each stronger and starting
+   lower than the last, then the ground coming up over them. No more than four layers: each
+   is drawn again in every frame the page scrolls. */
+[data-layout='phone'] .tabblur {
+  --above: calc(var(--space-12) + var(--space-2));
+  position: absolute;
+  inset: auto 0 calc(var(--barfoot) - var(--home));
+  z-index: var(--z-nav);
+  height: calc(var(--above) + var(--bar) + var(--home));
+  pointer-events: none;
+}
+
+/* It starts below what a page docks over the bar, Inbox's Process button and Search's field, which stand by the bar's least
+   height: as the page slides, those move under it. */
+[data-layout='phone']:has(.pane:is([aria-hidden='false'], [data-leave]) :is(.tray, .srdock)) .tabblur {
+  --above: calc(60px + var(--space-3) - var(--bar));
+}
+
+/* Beside and under the bar the page can't be read, so it can't be pressed. */
+[data-layout='phone'] .tabblur::after {
+  content: '';
+  position: absolute;
+  inset: var(--above) 0 0;
+  pointer-events: auto;
+}
+
+[data-layout='phone'] .tabblur i {
+  display: var(--haze);
+  position: absolute;
+  inset: 0;
+}
+
+[data-layout='phone'] .tabblur i:nth-child(1) {
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
+  -webkit-mask: linear-gradient(transparent, var(--ink) 30%);
+  mask: linear-gradient(transparent, var(--ink) 30%);
+}
+
+[data-layout='phone'] .tabblur i:nth-child(2) {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask: linear-gradient(transparent 22%, var(--ink) 55%);
+  mask: linear-gradient(transparent 22%, var(--ink) 55%);
+}
+
+[data-layout='phone'] .tabblur i:nth-child(3) {
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  -webkit-mask: linear-gradient(transparent 45%, var(--ink) 80%);
+  mask: linear-gradient(transparent 45%, var(--ink) 80%);
+}
+
+[data-layout='phone'] .tabblur i:nth-child(4) {
+  background: linear-gradient(transparent, var(--ground) 60%);
+  opacity: 0.62;
+}
+
+[data-layout='phone']:has(.srdock.big) :is(.tabs, .tabsearch, .tabblur) {
   --barfoot: var(--home);
 }
 

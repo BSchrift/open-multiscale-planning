@@ -46,10 +46,8 @@
   font-size: var(--fs-body);
 }
 
-/* The placeholder isn't drawn in the layer behind the field, so it keeps the type's own word spacing, as in Notes. */
 [data-layout] .srinput::placeholder {
   color: var(--ink-3);
-  word-spacing: normal;
 }
 
 [data-layout] .srchips {

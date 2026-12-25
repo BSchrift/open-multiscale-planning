@@ -190,12 +190,12 @@ function rangeOf(m: RegExpExecArray): Between | null {
 /** The word before a match, lowercased, without its punctuation. */
 const wordBefore = (text: string, m: RegExpExecArray) => (/([\p{L}']+)[^\p{L}']*$/u.exec(text.slice(0, m.index))?.[1] ?? '').toLowerCase();
 
-/** The first match that's a word of its own: not part of a possessive, a name like Monday.com, or a range like 3-4pm. */
+/** The first match that's a word of its own: not part of a possessive, a name like Monday.com, a range like 3-4pm or a #tag. */
 function firstWord(re: RegExp, text: string, valid: (m: RegExpExecArray) => boolean = () => true): RegExpExecArray | null {
   for (const m of text.matchAll(re)) {
     const before = text[m.index - 1] ?? '';
     const after = text.slice(m.index + m[0].length, m.index + m[0].length + 2);
-    if (/[-–/:.]/.test(before) || /^(?:['’.\-–/:]\w|[-–/:%])/.test(after)) continue;
+    if (/[-–/:.#＃]/.test(before) || /^(?:['’.\-–/:]\w|[-–/:%])/.test(after)) continue;
     if (valid(m)) return m;
   }
   return null;

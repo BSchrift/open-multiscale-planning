@@ -17,7 +17,6 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await expect(page.getByRole('heading', { name: 'Today', level: 1 }).first()).toBeVisible();
   await expect(planCard(page)).toHaveCount(0);
 
-  await tab(page, phone, 'Goals');
   await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2026-12-18');
   await addMilestones(page, [
     { name: 'Outline done', due: '2026-11-06' },

@@ -1,9 +1,9 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openGoal, openSeeded } from './seed';
 import type { Seed } from './seed';
 
-// A practice's popup on Goals, the one its sessions open everywhere: a number of times a week with a session length and
+// A practice's popup from its row on Plan, the one its sessions open everywhere: a number of times a week with a session length and
 // no set time, and Pause practice, Resume practice and Drop practice, which act at once.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -20,8 +20,7 @@ async function openPractice(page: Page) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Practices with no goal/ }).click();
+  await openGoal(page, 'No goal');
   return { errors, open: () => edit(page) };
 }
 
@@ -30,7 +29,7 @@ async function edit(page: Page) {
   return page.getByRole('dialog', { name: 'Stretch' });
 }
 
-test('Pause marks a practice Paused until Resume, and Drop practice takes it off Goals with Undo', async ({ page }, info) => {
+test('Pause marks a practice Paused until Resume, and Drop practice takes it off Plan with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const { errors, open } = await openPractice(page);
   const row = page.getByRole('button', { name: /^Stretch/ });

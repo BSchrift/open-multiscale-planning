@@ -1,6 +1,6 @@
 import { expect, opensOutside, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openInGoal, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -22,12 +22,7 @@ const records: Seed[] = [
 /** The caret at the end of a field: End moves it only to the end of the line, and not at all on a Mac. */
 const toEnd = (field: Locator) => field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
 
-async function openProject(page: Page, phone: boolean) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
-  await page.getByRole('button', { name: /^Report/ }).click();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
-}
+const openProject = (page: Page) => openInGoal(page, 'Write the quarterly report', 'Report');
 
 async function editTask(page: Page, details = false) {
   await page.getByRole('button', { name: `Draft the summary${details ? ', has details' : ''}`, exact: true }).click();
@@ -40,7 +35,7 @@ test('writes a description with the bar, shows it formatted, and opens its links
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await openProject(page, phone);
+  await openProject(page);
   let editor = await editTask(page);
 
   const field = editor.getByLabel('Description');

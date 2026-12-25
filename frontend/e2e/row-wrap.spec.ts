@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { goals, openProject } from './journeys/journey';
+import { openGoal, openProject } from './journeys/journey';
 import { openSeeded, pane, screenStill, startPlanningOnToday, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
@@ -99,7 +99,7 @@ for (const size of [0, 28]) {
     await page.screenshot({ path: info.outputPath(`milestone-${info.project.name}${size ? `-${size}pt` : ''}.png`), fullPage: true });
 
     // A goal's backlog: in place on desktop, its own page on phone.
-    await goals(page, phone);
+    await openGoal(page, 'Keep the house');
     await page.getByRole('button', { name: /^No project, 2 tasks/ }).click();
     const backlog = page.locator('.taskline').filter({ hasText: 'Oil the hinges' });
     await expect(backlog).toBeVisible();

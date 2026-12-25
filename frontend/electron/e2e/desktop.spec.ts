@@ -841,7 +841,7 @@ test('a clock installed as soon as launch() returns reaches the hidden capture w
 });
 
 /** Each main area's tab on desktop, by the start of its name. */
-const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
+const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
 
 test('the window keeps to 900 by 600 at its smallest, and every main screen fits it without scrolling sideways', async () => {
   // Past the content security policy, as the screen specs run, for the clock's stand-in.

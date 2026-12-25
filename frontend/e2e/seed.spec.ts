@@ -34,7 +34,7 @@ test('a click on a page still sliding in waits until it rests', async ({ page })
       if (pane) document.documentElement.dataset.pressed = pane.hasAttribute('data-enter') ? 'sliding' : 'at rest';
     }),
   );
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await page.waitForFunction(() => document.querySelector('.pane[data-enter]'));
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   await expect(page.locator('html')).toHaveAttribute('data-pressed', 'at rest');

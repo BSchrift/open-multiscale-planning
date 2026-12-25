@@ -1,9 +1,9 @@
 import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page } from '@playwright/test';
-import { deleteFromProcess, goals, tab } from './journeys/journey';
+import { deleteFromProcess, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { addDay, grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { addDay, addTo, grabMouse, openCards, openCurrentPlan, openGoal, openInGoal, openSeeded, pane, planPrompt, planStretch, projectRow, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -62,7 +62,7 @@ test('every main screen opens offline for the first time, once the app has loade
 
   const offline = await goOffline(page, context);
   // The phone has no Week: its Today draws the week.
-  for (const name of ['Today', 'Inbox', ...(phone ? [] : ['Week']), 'Plan', 'Goals', 'One offs', 'Analytics', 'Done', 'Settings']) {
+  for (const name of ['Today', 'Inbox', ...(phone ? [] : ['Week']), 'Plan', 'One offs', 'Analytics', 'Done', 'Settings']) {
     await tab(page, phone, name);
     await expect(broken(page), name).toHaveCount(0);
   }
@@ -352,18 +352,13 @@ test('answers time blocks on Today offline: how the last one went, then Start an
   expectOffline(offline);
 });
 
-test("saves a task's popup offline, and Undo takes it back", async ({ page, context }, info) => {
-  const phone = info.project.name === 'phone';
+test("saves a task's popup offline, and Undo takes it back", async ({ page, context }) => {
   const offline = await openOffline(page, context, [
     { type: 'objective', id: 'g1', fields: { title: 'Write the quarterly report', state: 'active' } },
     { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Report', ...running } },
     { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', title: 'Draft the summary', estimate_min: 120 } },
   ]);
-  const openProject = async () => {
-    await tab(page, phone, 'Goals');
-    await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
-    await page.getByRole('button', { name: /^Report/ }).click();
-  };
+  const openProject = () => openInGoal(page, 'Write the quarterly report', 'Report');
   const rename = async (from: string, to: string) => {
     await page.getByRole('button', { name: from, exact: true }).click();
     const popup = page.getByRole('dialog', { name: from });
@@ -426,26 +421,21 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   expectOffline(offline);
 });
 
-test('adds a goal, a project and a task offline, and finishes a task', async ({ page, context }, info) => {
-  const phone = info.project.name === 'phone';
+test('adds a goal, a project and a task offline, and finishes a task', async ({ page, context }) => {
   const offline = await openOffline(page, context, [
     { type: 'objective', id: 'g1', fields: { title: 'Learn to bake bread', state: 'active' } },
     { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Bake a sourdough loaf', ...running } },
     { type: 'milestone', id: 'm1', fields: { project_id: 'p1', title: 'Make a starter', due: '2026-11-25' } },
     { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Feed the starter', estimate_min: 120 } },
   ]);
-  const openProject = async () => {
-    await goals(page, phone);
-    await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-    await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
-  };
-  await goals(page, phone);
+  const openProject = () => openInGoal(page, 'Learn to bake bread', 'Bake a sourdough loaf');
+  await openCards(page);
 
-  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
   await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
-  await page.getByRole('button', { name: /^Write a book/ }).click();
-  await page.getByRole('button', { name: 'Add project' }).click();
+  await openGoal(page, 'Write a book');
+  await addTo(page, 'Write a book', 'Add project');
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');
@@ -466,9 +456,8 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await expectSaved(page, 'task', 't2', { done_at: expect.any(String) });
 
   await reloadOnline(page, offline);
-  await goals(page, phone);
-  await page.getByRole('button', { name: /^Write a book/ }).click();
-  await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
+  await openGoal(page, 'Write a book');
+  await expect(projectRow(page, 'Draft chapters')).toBeVisible();
   await openProject();
   await expect(page.getByRole('button', { name: 'Proof the dough', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
@@ -491,12 +480,13 @@ test('plans the next stretch offline: a milestone in, then Finish', async ({ pag
   await steps(page).getByRole('button', { name: /Finish/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
   await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await openCurrentPlan(page);
   await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ plan_stretch: { last_planned: '2027-01-01' } });
   await expectSaved(page, 'settings', 'settings', { plan_stretch: { last_planned: '2027-01-01' } });
 
   await reloadOnline(page, offline);
-  await tab(page, phone, 'Plan');
+  await openCurrentPlan(page);
   await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expectOffline(offline);
 });

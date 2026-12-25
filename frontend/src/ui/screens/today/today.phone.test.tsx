@@ -435,12 +435,12 @@ describe("on phone, Week's tab is Today's strip, and Today has the week's jobs",
     expect(within(main()).queryByRole('button', { name: 'Week' })).toBeNull();
   });
 
-  it('Plan opens on the stretch, with no week cards: their jobs are on Today', async () => {
+  it('Plan opens on its cards, with none for the week: its jobs are on Today', async () => {
     await renderApp({ layout: 'phone', now: NOW, zone: ZONE, seed: week });
     await screen.findByRole('navigation', { name: 'Main' });
     await userEvent.click(within(main()).getByRole('button', { name: 'Plan' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
-    expect(await screen.findByRole('region', { name: /^(This stretch|Next stretch|No stretch yet)$/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /^Current plan, / })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'This week' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Next week' })).toBeNull();
   });

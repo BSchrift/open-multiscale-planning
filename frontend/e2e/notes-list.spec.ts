@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord } from './seed';
+import { expectTapTarget, openGoal, openSeeded, projectRow, readRecord } from './seed';
 import type { Seed } from './seed';
 
 // Notes: an Inbox item saved as a note from Process in one tap, found again by search on the Notes screen, opened in its
@@ -132,13 +132,12 @@ test("a note attached to a project shows on its goal's card and its page, and on
   await page.screenshot({ path: info.outputPath('today.png'), fullPage: true, animations: 'disabled' });
   if (phone) await page.keyboard.press('Escape');
 
-  // On the goal's card, in one Notes row, and on the project's own page.
-  await nav(page).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Home/ }).first().click();
+  // In the goal, in one Notes row, and on the project's own page.
+  await openGoal(page, 'Home');
   await page.getByRole('button', { name: 'Notes, 1 note' }).click();
   await expect(page.getByRole('heading', { level: 4, name: 'Kitchen redo' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('goal.png'), fullPage: true, animations: 'disabled' });
-  await page.getByRole('button', { name: /^Kitchen redo/ }).first().click();
+  await projectRow(page, 'Kitchen redo').click();
   await expect(page.getByRole('region', { name: 'Notes' }).last().getByRole('button', { name: /^Tiles: 10x10 white, matt/ })).toBeVisible();
 });
 

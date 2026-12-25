@@ -1,8 +1,8 @@
-// Goal backlogs: a goal's tasks that aren't part of a project, on Goals, at desktop and phone sizes.
+// Goal backlogs: a goal's tasks that aren't part of a project, in the goal on Plan, at desktop and phone sizes.
 
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord, taskRow, textSize, touchDrag } from './seed';
+import { expectTapTarget, openGoal, openSeeded, readRecord, taskRow, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -23,9 +23,9 @@ const records: Seed[] = [
 async function openBacklog(page: Page, phone: boolean) {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  const row = page.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' });
+  await openGoal(page, 'Learn to bake bread');
+  const row = page.getByRole('button', { name: /^No project/ });
+  await expect(row).toHaveAccessibleName('No project, 2 tasks, 1h 20m');
   if (phone) await expectTapTarget(row);
   await row.click();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Learn to bake bread No project' })).toBeFocused();
@@ -34,7 +34,7 @@ async function openBacklog(page: Page, phone: boolean) {
 
 const ticks = (page: Page) => page.getByRole('group', { name: 'Tasks in Learn to bake bread, No project' }).getByRole('checkbox');
 
-test('a goal backlog on Goals: add a task, tick one done and drag one to a new place, each undone', async ({ page }, info) => {
+test('a goal backlog: add a task, tick one done and drag one to a new place, each undone', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

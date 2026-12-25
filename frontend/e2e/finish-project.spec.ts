@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
+import { openInGoal, openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
@@ -88,9 +88,7 @@ test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs",
 test("Mark done on the project's past-end panel asks where the tasks still on Choose go, then closes with them there", async ({ page }) => {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Home/ }).first().click();
-  await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
+  await openInGoal(page, 'Home', 'Kitchen renovation');
   const panel = page.locator('.panel', { has: page.getByRole('button', { name: 'Drop', exact: true }) }).first();
   await panel.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.

@@ -285,7 +285,54 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
 }
 
-/** A task's row on Goals or One offs: its circle, its name, what's known about it, and its handle. */
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Opens Plan on its cards, whatever it was left on: its tab, pressed again, goes back to them. */
+export async function openCards(page: Page): Promise<void> {
+  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true });
+  await tab.click();
+  await expect(pane(page, 'Plan').getByRole('heading').first()).toBeVisible();
+  if (await page.getByRole('button', { name: /^Back to / }).isVisible()) await tab.click();
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
+  await screenStill(page);
+}
+
+/** A goal's card on Plan, or No goal's. */
+export const goalCard = (page: Page, goal: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(goal)}\\. `) });
+
+/** Opens a goal in full from its card on Plan. */
+export async function openGoal(page: Page, goal: string): Promise<void> {
+  await openCards(page);
+  await goalCard(page, goal).click();
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: goal })).toBeVisible();
+  await screenStill(page);
+}
+
+/** Opens the current plan in full from its card on Plan. */
+export async function openCurrentPlan(page: Page): Promise<void> {
+  await openCards(page);
+  await pane(page, 'Plan').getByRole('button', { name: /^Current plan, / }).click();
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();
+  await screenStill(page);
+}
+
+/** A project's row in its goal or in the current plan. It opens the project's page on phone, and opens it in place on desktop. */
+export const projectRow = (page: Page, project: string): Locator => pane(page, 'Plan').locator('[data-project] > button').and(page.getByRole('button', { name: new RegExp(`^${escaped(project)}, `) }));
+
+/** Opens a project from its goal's card. */
+export async function openInGoal(page: Page, goal: string, project: string): Promise<void> {
+  await openGoal(page, goal);
+  await projectRow(page, project).click();
+  await expect(pane(page, 'Plan').getByRole('button', { name: 'Project settings' })).toBeVisible();
+}
+
+/** Presses Add by the title of the goal that's open, and chooses from it. */
+export async function addTo(page: Page, goal: string, what: 'Add project' | 'Add practice' | 'Add task'): Promise<void> {
+  await pane(page, 'Plan').getByRole('button', { name: `Add to ${goal}` }).first().click();
+  await page.getByRole('menuitem', { name: what }).click();
+}
+
+/** A task's row in a project, a goal's own tasks or One offs: its circle, its name, what's known about it, and its handle. */
 export const taskRow = (page: Page, title: string, scope: Page | Locator = page) =>
   scope.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: `${title} done`, exact: true }) });
 

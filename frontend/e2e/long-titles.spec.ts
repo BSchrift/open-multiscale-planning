@@ -91,7 +91,7 @@ test('a 200-character title with nowhere to break stays inside its card', async 
   await openSeeded(page, records);
   const nav = page.getByRole('navigation', { name: 'Main' });
   const tab = async (name: string) => {
-    if (phone && !['Today', 'Plan', 'Inbox', 'Goals'].includes(name)) {
+    if (phone && !['Today', 'Plan', 'Inbox', 'One offs'].includes(name)) {
       await nav.getByRole('button', { name: 'More' }).click();
       await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
     } else {
@@ -100,13 +100,20 @@ test('a 200-character title with nowhere to break stays inside its card', async 
     }
   };
 
-  // Goals, a goal's projects, and a project's milestones and tasks.
-  await tab('Goals');
-  await expectContained(page, 'Goals');
-  await page.getByRole('button', { name: /^.?\s*GoalSuper/ }).first().click();
+  // Plan's cards, the current plan, a goal's projects, and a project's milestones and tasks.
+  await tab('Plan');
+  await expectContained(page, 'Plan');
+  await page.screenshot({ path: info.outputPath('plan.png'), fullPage: true });
+  await page.getByRole('button', { name: /^Current plan, / }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();
+  await expectContained(page, 'the current plan');
+  await page.screenshot({ path: info.outputPath('current-plan.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Back to Plan' }).click();
+  await page.getByRole('button', { name: /^GoalSuper/ }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: /^GoalSuper/ })).toBeVisible();
   await expectContained(page, 'a goal');
-  await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
-  await page.getByRole('button', { name: /^.?\s*ProjectSuper/ }).first().click();
+  await page.screenshot({ path: info.outputPath('goal.png'), fullPage: true });
+  await page.getByRole('button', { name: /^ProjectSuper/ }).first().click();
   await expect(page.locator('.pane[aria-hidden="false"]').getByText(/^TaskSuper/).first()).toBeVisible();
   await expectContained(page, 'a project');
   await page.screenshot({ path: info.outputPath('project.png'), fullPage: true });
@@ -125,10 +132,6 @@ test('a 200-character title with nowhere to break stays inside its card', async 
   await expectContained(page, 'the Process card', page.getByRole('dialog', { name: 'Process Inbox' }));
   await page.screenshot({ path: info.outputPath('process.png'), fullPage: true });
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
-
-  await tab('Plan');
-  await expectContained(page, 'Plan');
-  await page.screenshot({ path: info.outputPath('plan.png'), fullPage: true });
 
   await tab('Done');
   await expectContained(page, 'Done');

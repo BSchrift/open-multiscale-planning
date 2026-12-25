@@ -53,8 +53,9 @@ test('first run counts its steps and Back returns to each, and Capture puts the 
   await expect(nav).toBeVisible();
   await nav.getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
   await expect(pane(page, 'Inbox').locator('.inboxrow, .morerow')).toHaveText([/Book the boiler service/]);
-  await nav.getByRole('button', { name: /^Goals/ }).click();
-  await expect(pane(page, 'Goals').getByText('Book the boiler service')).toHaveCount(0);
+  await nav.getByRole('button', { name: 'Plan' }).click();
+  await expect(pane(page, 'Plan').getByRole('button', { name: 'Add goal' })).toBeVisible();
+  await expect(pane(page, 'Plan').getByText('Book the boiler service')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

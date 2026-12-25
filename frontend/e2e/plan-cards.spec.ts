@@ -320,7 +320,8 @@ test('in narrower windows the cards, the current plan and a goal fit, their colu
   for (const width of [1280, 1100, 900, 768].filter((w) => !onMac || w >= 900)) {
     await page.setViewportSize({ width, height: 800 });
     await still(page);
-    expect((await names(page)).bad, `names at ${width}`).toEqual([]);
+    // Names are placed again once the browser says the card's new width.
+    await expect.poll(async () => (await names(page)).bad, `names at ${width}`).toEqual([]);
     expect(await faults(page, false), `the cards at ${width}`).toEqual([]);
     for (const open of [plan(page), goalCard(page, 'Renovate the house')]) {
       await open.click();

@@ -121,6 +121,9 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   };
 
   return {
+    /** What marking a task done changed, while that's still the finish it has, so unmarking it can give back its time. */
+    marked: (task: { id: string; done_at?: string | null }): PlanChange | undefined =>
+      undos.findLast((step) => step.wrote.some((w) => w.type === 'task' && w.id === task.id && !!task.done_at && w.fields.done_at === task.done_at))?.reverse,
     /** Records a change. A new change empties the redo list. */
     push(step: UndoStep): void {
       if (!step.apply && step.reverse.writes.length === 0) return;

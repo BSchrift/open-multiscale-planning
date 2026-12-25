@@ -439,7 +439,7 @@ final class TodayUITests: ShellTestCase {
         exists(app.webElement(startingWith: "Now, Knead the dough, "))
 
         onToday(app.startedNow("Knead the dough"), in: app) {
-            answerNotification(with: "Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], notOffering: ["Do next block instead"])
+            answerNotification(with: "Yes, started", alsoOffering: ["Mark done", "Ask again in 10 minutes", "Skip, choose a new time later"], notOffering: ["Do next block instead"])
             app.activate()
         }
     }
@@ -454,7 +454,7 @@ final class TodayUITests: ShellTestCase {
         let times = first.label.components(separatedBy: ", ")[2]
 
         onToday(app.webElement(startingWith: "Now, Shape the loaf, \(times), "), in: app) {
-            answerNotification(with: "Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes", "Skip, choose a new time later"])
+            answerNotification(with: "Do next block instead", alsoOffering: ["Yes, started", "Mark done", "Ask again in 10 minutes", "Skip, choose a new time later"])
             app.activate()
         }
     }

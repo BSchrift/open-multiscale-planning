@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo, wobblyClick } from './seed';
 import type { Seed } from './seed';
 
@@ -403,7 +403,7 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
   const row = page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Collect the sources/ });
   await row.click();
   const popup = page.getByRole('dialog', { name: 'Collect the sources' });
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(row).toBeFocused();
@@ -416,7 +416,7 @@ test('desktop: a task moved by hand stays where it was put when it is clicked, a
   await expect(placed).toBeVisible();
   const at = (await placed.boundingBox())!;
   await placed.click();
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-block-popup-desktop.png') });
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
@@ -448,7 +448,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
   await expectTapTarget(row);
   await row.click();
   const popup = page.getByRole('dialog', { name: 'Collect the sources' });
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'All picked tasks' })).toHaveCount(0);
@@ -461,7 +461,7 @@ test('phone: a task moved by hand stays where it was put when it is tapped, and 
   const placed = page.getByRole('slider', { name: /^Collect the sources\./ });
   await expect(placed).toHaveAttribute('aria-valuetext', 'Thu Nov 5, 8am to 10am');
   await placed.tap();
-  await expect(popup.getByRole('button', { name: 'Mark done' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-block-popup-phone.png') });
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
@@ -548,6 +548,58 @@ test('while a task waits in the Schedule step, a press held on empty time drafts
   expect(errors).toEqual([]);
 });
 
+test('a new task drafted after Place later and Leave unscheduled changes neither, and Undo steps back through all three', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors = await openSchedule(page, phone);
+  const card = phone ? page.locator('.flowdock') : page.getByRole('region', { name: 'Now' });
+  const choice = (name: string) => card.getByRole('button', { name, exact: true });
+  /** The task being placed, which has focus again once a new task has been drafted. */
+  const current = (name: string) => (phone ? card.getByRole('group', { name }) : card.getByRole('heading', { name }));
+  const toPlace = (n: number) => expect(page.getByRole('button', { name: `${phone ? '' : '3. '}Schedule, ${n} to place`, exact: true })).toBeVisible();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  const made = page.locator('.colbody .ev, .dragday .cev').filter({ hasText: 'Book dentist', visible: true });
+  // Four to five, clear of what waits at two and at five.
+  const hold = async () => {
+    const at = await pressOn(holdTarget(page, phone), 16 * 60 + 5, phone, { from: 360, to: 1380 });
+    await expect(page.locator('.holddraft')).toHaveAttribute('title', '4pm to 5pm');
+    await release(page, at, phone);
+    await expect(capture).toBeVisible();
+  };
+
+  await choice('Place later').click();
+  await expect(current('Write chapter one')).toBeFocused();
+  await hold();
+  await page.keyboard.press('Escape');
+  await expect(capture).toHaveCount(0);
+  await expect(current('Write chapter one')).toBeFocused();
+  await toPlace(3);
+
+  await choice('Leave unscheduled').click();
+  await expect(current('Paint the fence')).toBeFocused();
+  await hold();
+  await page.keyboard.type('Book dentist');
+  await page.keyboard.press('Enter');
+  await expect(capture).toHaveCount(0);
+  await expect(made).toHaveCount(1);
+  await expect(current('Paint the fence')).toBeFocused();
+  await toPlace(2);
+  const counts = '2 to place · 1 unscheduled · 2 at their set times';
+  await expect(phone ? page.getByRole('button', { name: `All picked tasks, ${counts}` }) : page.getByText(counts)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('schedule-choices-new-task.png') });
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(made).toHaveCount(0);
+  await expect(current('Paint the fence')).toBeVisible();
+  await toPlace(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(current('Write chapter one')).toBeVisible();
+  await toPlace(3);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(current('Collect the sources')).toBeVisible();
+  await toPlace(3);
+  expect(errors).toEqual([]);
+});
+
 test('desktop: while a task waits in the Schedule step, a mouse dragged on empty time draws a new task, and a click that wobbles draws nothing', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'A finger holds; only a mouse draws');
   const errors = await openSchedule(page, false);
@@ -606,6 +658,63 @@ test('with nothing left to place in the Schedule step, a press held on empty tim
   // In the step: Today's day draws it too, behind the flow.
   await expect(page.locator('.cev, .ev').filter({ hasText: 'Book dentist', visible: true }).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-hold-saved.png') });
+  expect(errors).toEqual([]);
+});
+
+test('each choice for the task being placed moves on to the next, with Undo', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors = await openSchedule(page, phone);
+  const card = phone ? page.locator('.flowdock') : page.getByRole('region', { name: 'Now' });
+  const choice = (name: string) => card.getByRole('button', { name, exact: true });
+  const placing = (title: string) => expect(card.getByRole('button', { name: title, exact: true })).toBeVisible();
+  const toPlace = (n: number) => expect(page.getByRole('button', { name: `${phone ? '' : '3. '}Schedule, ${n} to place`, exact: true })).toBeVisible();
+  const said = (text: string) => page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: text });
+  const undo = async (text: string) => {
+    await expectOnTop(said(text));
+    await said(text).getByRole('button', { name: 'Undo' }).click();
+    await placing('Collect the sources');
+    await toPlace(3);
+  };
+  await placing('Collect the sources');
+  for (const name of ['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']) {
+    if (phone) await expectTapTarget(choice(name));
+    else await expect(choice(name)).toBeVisible();
+  }
+  if (!phone) {
+    // Two lines on the narrow card, the words of the second starting where the task's name does.
+    const at = (target: Locator) =>
+      target.evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const r = words.getBoundingClientRect();
+        return { left: Math.round(r.left), top: Math.round(r.top) };
+      });
+    const [place, leave, remove, later, name] = await Promise.all([choice('Place here'), choice('Leave unscheduled'), choice('Remove from this week'), choice('Place later'), card.getByRole('heading', { name: 'Collect the sources' })].map(at));
+    expect([leave!.top, later!.top]).toEqual([place!.top, remove!.top]);
+    expect(Math.abs(remove!.left - name!.left)).toBeLessThanOrEqual(1);
+  }
+
+  await choice('Leave unscheduled').click();
+  await placing('Write chapter one');
+  await toPlace(2);
+  await undo('Left Collect the sources unscheduled.');
+
+  await choice('Place later').click();
+  await placing('Write chapter one');
+  await toPlace(3);
+  await undo('Moved Collect the sources to the end of the list.');
+
+  await choice('Remove from this week').click();
+  await page.getByRole('dialog', { name: 'Remove Collect the sources from this week' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await placing('Write chapter one');
+  await toPlace(2);
+  await undo('Removed Collect the sources from this week.');
+
+  await choice('Place here').click();
+  await placing('Write chapter one');
+  await toPlace(2);
+  await undo('Placed Collect the sources, Mon 2pm.');
+  await page.screenshot({ path: info.outputPath('schedule-choices.png') });
   expect(errors).toEqual([]);
 });
 

@@ -282,6 +282,9 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
           <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>
             Yes, started
           </Button>
+          <Button type="button" disabled={actions.pending} onClick={() => void actions.markDoneNow(block, next).then(props.onClose)}>
+            Mark done
+          </Button>
           <Button
            
             type="button"

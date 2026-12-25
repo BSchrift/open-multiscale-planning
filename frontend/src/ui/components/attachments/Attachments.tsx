@@ -4,7 +4,7 @@
 // offered only where the server stores them and this app may reach its storage: signed in, on a server with attachments,
 // and not on a Mac app from before them.
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { protocol } from '@multiscale/config';
 import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine, webAddress } from '../../../core/attachments';
@@ -390,6 +390,14 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   const [error, setError] = useState('');
   const tie = useFieldError(error);
   const ids = { url: useId(), name: useId() };
+  const form = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLInputElement>(null);
+  // Not autoFocus: the iPhone settles which fields its keyboard bar's arrows reach as a field takes focus, before the
+  // page scrolls to it, and leaves out any that's covered or off the screen, as the name then was.
+  useLayoutEffect(() => {
+    form.current?.scrollIntoView?.({ block: 'nearest' });
+    first.current?.focus();
+  }, []);
   const btn = { size: 'compact' as const };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -401,6 +409,7 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   return (
     // Not a form of its own, which can't sit inside the popup's: Enter adds the link rather than saving the task.
     <div
+      ref={form}
       className="attachlink stack8"
       role="group"
       aria-label="Paste a link"
@@ -411,7 +420,7 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
       <label className="popfield" htmlFor={ids.url}>
         Address
       </label>
-      <input id={ids.url} className="field" {...tie.field()} type="url" inputMode="url" autoFocus maxLength={MAX_LINK} value={url} onChange={(e) => (setUrl(e.target.value), setError(''))} />
+      <input ref={first} id={ids.url} className="field" {...tie.field()} type="url" inputMode="url" maxLength={MAX_LINK} value={url} onChange={(e) => (setUrl(e.target.value), setError(''))} />
       <label className="popfield" htmlFor={ids.name}>
         Name (optional)
       </label>

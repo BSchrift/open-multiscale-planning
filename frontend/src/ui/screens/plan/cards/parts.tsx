@@ -79,31 +79,40 @@ export function useGoalChanges(ctx: PlanContext) {
   };
 }
 
-type Adding = 'project' | 'practice' | 'task';
+export type Adding = 'project' | 'practice' | 'task';
 
-/** + Add in a goal's view: a project, a practice or a task under it. With no goal, a project or a practice. */
-export function AddUnder(props: { goal: Objective | null; data: PlanData }) {
-  const { goal, data } = props;
-  const [adding, setAdding] = useState<Adding | null>(null);
-  const close = () => setAdding(null);
+/** + Add in a goal's view, by its title and at its foot: a project, a practice or a task under it. With no goal, not a task. */
+export function AddButton(props: { goal: Objective | null; iconOnly?: boolean; onChoose(what: Adding): void }) {
+  const { goal } = props;
   const name = goal ? `Add to ${goal.title}` : 'Add with no goal';
   return (
-    <div className="pcadd">
       <MenuButton
         label={name}
         entries={[{ id: 'project', label: 'Add project' }, { id: 'practice', label: 'Add practice' }, ...(goal ? [{ id: 'task', label: 'Add task' }] : [])]}
-        onChoose={(id) => setAdding(id as Adding)}
+        onChoose={(id) => props.onChoose(id as Adding)}
       >
-        {(open, on) => (
-          <Button variant="quiet" icon="plus" type="button" aria-haspopup="menu" aria-expanded={on} aria-label={name} onClick={open}>
-            Add
-          </Button>
-        )}
+        {(open, on) =>
+          props.iconOnly ? (
+            <Button variant="icon" icon="plus" label={name} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open} />
+          ) : (
+            <Button variant="quiet" icon="plus" type="button" aria-haspopup="menu" aria-expanded={on} aria-label={name} onClick={open}>
+              Add
+            </Button>
+          )
+        }
       </MenuButton>
+  );
+}
+
+/** The form for what Add was asked for, where it was asked. */
+export function AddForm(props: { goal: Objective | null; data: PlanData; adding: Adding | null; onClose(): void }) {
+  const { goal, data, adding, onClose: close } = props;
+  return (
+    <>
       {adding === 'project' && <ProjectAdd objectiveId={goal?.id ?? null} {...(goal ? { goalTitle: goal.title } : { goals: data.objectives })} onClose={close} />}
       {adding === 'practice' && <PracticeAdd goals={data.objectives} objectiveId={goal?.id ?? null} onClose={close} />}
       {adding === 'task' && goal && <BacklogAdd goal={goal} onClose={close} />}
-    </div>
+    </>
   );
 }
 

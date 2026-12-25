@@ -14,6 +14,7 @@ import { useLargeText } from '../../../app/largeText';
 import { useApp } from '../../../app/store';
 import { useOpenPractice } from '../../../components/blocks/BlockName';
 import { Button } from '../../../components/ds/Button';
+import { Chip } from '../../../components/ds/Controls';
 import { Fold } from '../../../components/ds/Fold';
 import { Icon } from '../../../components/ds/Icon';
 import { InfoTip } from '../../../components/ds/InfoTip';
@@ -33,8 +34,10 @@ import { dayDate, oneOffsIn, oneOffWhen, planContext, planGroups, range } from '
 import type { StretchRow } from '../model';
 import { AimBar, plural } from '../Timeline';
 import { Months, ProjectTrack } from './Bars';
+import { needALook } from './model';
 import type { GoalCard } from './model';
-import { AddUnder, MenuButton, useGoalChanges } from './parts';
+import { AddButton, AddForm, MenuButton, useGoalChanges } from './parts';
+import type { Adding } from './parts';
 import type { PlanModel } from './usePlan';
 
 interface ViewProps {
@@ -72,11 +75,14 @@ function Head(props: ViewProps & { title: string; menu?: ReactNode; instead?: Re
 }
 
 /** A section of a view: a card with its name. */
-function Section(props: { name: string; head?: ReactNode; className?: string; children: ReactNode }) {
+function Section(props: { name: string; beside?: ReactNode; head?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section className={`card pcsection ${props.className ?? ''}`} aria-label={props.name}>
       <div className="pcsechead">
-        <h3 className="sttitle">{props.name}</h3>
+        <div className="pcsecname">
+          <h3 className="sttitle">{props.name}</h3>
+          {props.beside}
+        </div>
         {props.head}
       </div>
       {props.children}
@@ -109,19 +115,25 @@ const Key = () => (
       </span>
       Work done
     </span>
+    <span>
+      <span className="pcbar is-late pckey">
+        <b />
+      </span>
+      Work late
+    </span>
   </div>
 );
 
 /** A project in the stretch: its status, its next milestone and its track. Its page on phone, and in place on desktop. */
-function ProjectItem(props: { plan: PlanModel; row: StretchRow; open: boolean; onToggle(): void }) {
-  const { row, open } = props;
+function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | undefined; open: boolean; onToggle(): void }) {
+  const { row, goal, open } = props;
   const { st, on, wk, phone, ctx, data } = props.plan;
   const nav = useNav();
   const { clock } = useApp();
   const { project } = row.plan;
   const aim = wk?.aims[project.id];
   // The words shown, in their order, then what only the timeline shows (WCAG 2.5.3 Label in Name).
-  const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${plural(row.tasks, 'task')}. ${aim ? `${aim.text}. ` : ''}${row.span}`;
+  const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${plural(row.tasks, 'task')}. ${goal ? `${goal}. ` : ''}${aim ? `${aim.text}. ` : ''}${row.span}`;
   return (
     <div className="pcproj" data-project={project.id}>
       <button
@@ -138,6 +150,7 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; open: boolean; o
           <span className="pcrowline small quiet">
             <span className={`grow${row.next.late ? ' latetext' : ''}`}>{row.next.text}</span> <span className="pcrowtasks">{plural(row.tasks, 'task')}</span>
           </span>{' '}
+          {goal && <span className="small quiet">{goal}</span>}{' '}
           {aim && (
             <span className="pcaim small quiet">
               {!phone && <AimBar aim={aim} />}
@@ -157,21 +170,40 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; open: boolean; o
   );
 }
 
-/** Projects over the stretch's months: a goal's, or every goal's in turn, each under its name. */
-function StretchProjects(props: { plan: PlanModel; name: string; groups: readonly { key: string; title?: string; now: readonly StretchRow[] }[]; empty: string }) {
+/**
+ * Projects over the stretch's months: a goal's, or every goal's in turn, each under its name. With `look`, a press leaves
+ * only the ones that need a look, worst first, each with its goal, and another brings the rest back.
+ */
+function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean; groups: readonly { key: string; title?: string; now: readonly StretchRow[] }[]; empty: string }) {
   const { plan } = props;
   const large = useLargeText();
   const [open, setOpen] = useState<string | null>(null);
-  const groups = props.groups.filter((g) => g.now.length);
+  const [only, setOnly] = useState(false);
+  const look = props.look ? needALook(plan.now) : [];
+  const looking = only && look.length > 0;
+  const goalOf = (row: StretchRow) => plan.cards.find((c) => c.now.includes(row))?.title;
+  const groups = looking ? [{ key: 'look', now: look }] : props.groups.filter((g) => g.now.length);
   return (
-    <Section name={props.name} className="pcprojects" head={groups.length > 0 && <Months st={plan.st} on={plan.on} large={large} />}>
+    <Section
+      name={props.name}
+      className="pcprojects"
+      beside={
+        look.length > 0 && (
+          <Chip pressed={looking} onClick={() => setOnly(!looking)}>
+            {look.length === 1 ? '1 needs a look' : `${look.length} need a look`}
+            {looking && <Icon name="close" size={16} />}
+          </Chip>
+        )
+      }
+      head={groups.length > 0 && <Months st={plan.st} on={plan.on} large={large} />}
+    >
       {groups.length === 0 && <p className="quiet pcempty">{props.empty}</p>}
       {groups.map((g) => (
         <div key={g.key}>
-          {g.title && <h4 className="pcgoal small">{g.title}</h4>}
+          {'title' in g && g.title && <h4 className="pcgoal small">{g.title}</h4>}
           {g.now.map((row) => {
             const { id } = row.plan.project;
-            return <ProjectItem key={id} plan={plan} row={row} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />;
+            return <ProjectItem key={id} plan={plan} row={row} goal={looking ? goalOf(row) : undefined} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />;
           })}
         </div>
       ))}
@@ -360,7 +392,7 @@ export function PlanView(props: ViewProps & { cadence?: boolean }) {
       <div className="pccolumns">
         <div className="pccol">
           {phone && <ThisWeek plan={plan} />}
-          <StretchProjects plan={plan} name="Projects" groups={plan.cards} empty="No projects yet." />
+          <StretchProjects plan={plan} name="Projects" look groups={plan.cards} empty="No projects yet." />
         </div>
         <div className="pccol pcside">
           {!phone && <ThisWeek plan={plan} />}
@@ -464,6 +496,9 @@ export function GoalView(props: ViewProps & { card: GoalCard; onGone(): void }) 
   const box = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // What's being added, and where Add was pressed: its form opens there.
+  const [adding, setAdding] = useState<{ what: Adding; at: 'top' | 'foot' } | null>(null);
+  const formAt = (at: 'top' | 'foot') => <AddForm goal={goal} data={plan.data} adding={adding?.at === at ? adding.what : null} onClose={() => setAdding(null)} />;
   const { notNow, asks } = plan.goalState(card.key);
   const line = notNow ? `Not now. Asking again ${formatDate(goal!.not_now_until!)}.` : '';
   const done = card.closed.filter((p) => p.project.state === 'finished');
@@ -486,7 +521,9 @@ export function GoalView(props: ViewProps & { card: GoalCard; onGone(): void }) 
           ) : undefined
         }
         menu={
-          goal && (
+          <>
+            <AddButton goal={goal} iconOnly={plan.phone} onChoose={(what) => setAdding({ what, at: 'top' })} />
+            {goal && (
             <MenuButton
               label={`More for ${goal.title}`}
               entries={[
@@ -497,9 +534,11 @@ export function GoalView(props: ViewProps & { card: GoalCard; onGone(): void }) 
             >
               {(open, on) => <Button variant="icon" icon="more" label={`More for ${goal.title}`} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open} />}
             </MenuButton>
-          )
+            )}
+          </>
         }
       >
+        {formAt('top')}
         {line && <p className="small quiet">{line}</p>}
         {asks && goal && (
           <div className="row pcasks">
@@ -542,7 +581,10 @@ export function GoalView(props: ViewProps & { card: GoalCard; onGone(): void }) 
               <DoneProjects plans={done} />
             </section>
           )}
-          <AddUnder goal={goal} data={plan.data} />
+          <div className="pcadd">
+            <AddButton goal={goal} onChoose={(what) => setAdding({ what, at: 'foot' })} />
+            {formAt('foot')}
+          </div>
         </div>
       </div>
       {deleting && goal && <DeleteGoal goal={goal} onClose={() => setDeleting(false)} onDeleted={props.onGone} />}

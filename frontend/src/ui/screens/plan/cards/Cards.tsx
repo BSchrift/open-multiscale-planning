@@ -11,8 +11,8 @@ import { Icon } from '../../../components/ds/Icon';
 import { range } from '../model';
 import type { StretchRow } from '../model';
 import { plural } from '../Timeline';
-import { Lanes, Months, NamedBars, Pieces, ThinBars } from './Bars';
-import { futureText, lookOf, NO_GOAL, PLAN, planOption, saidGoal, saidPlan, wrong } from './model';
+import { Lanes, Months, NamedBars, Piece, Pieces, ThinBars } from './Bars';
+import { futureText, needALook, NO_GOAL, PLAN, planOption, saidGoal, saidPlan, wrong } from './model';
 import type { Count, GoalCard } from './model';
 import { AddGoalOrPractice, Archived } from './parts';
 import type { PlanModel } from './usePlan';
@@ -28,7 +28,7 @@ interface CardsProps {
   onCadence(): void;
 }
 
-/** What's wrong and what's ahead, as "1 overdue · 2 future", each wrong thing in its colour. */
+/** What's wrong and what's ahead, as "1 overdue · 2 future projects", each wrong thing in its colour. */
 function Counts(props: { first?: string | false; counts: readonly Count[]; rest?: readonly (string | false | null | 0)[]; className?: string }) {
   const parts = [...(props.first ? [{ text: props.first, cls: 'quiet' }] : []), ...props.counts.map((c) => ({ text: c.text, cls: c.tone === 'red' ? 'latetext' : 'pcwarn' })), ...(props.rest ?? []).flatMap((text) => (text ? [{ text, cls: 'quiet' }] : []))];
   if (!parts.length) return null;
@@ -84,7 +84,18 @@ function PlanCard(props: CardsProps) {
         </span>
         <Icon name="chevron-right" size={16} />
         {now.length > 0 && <span className="pcdrawing">{drawing}</span>}
-        <Counts counts={counts} rest={now.length ? [] : [cur && range(plan.shown ?? cur), 'No projects']} className="pcwrong" />
+        {/* With no room for names on the bars, the ones that need a look are named under them. */}
+        {option === 3 && large && counts.length > 0 ? (
+          <span className="pcwronglist small">
+            {needALook(now).map((r) => (
+              <span key={r.plan.project.id}>
+                {r.plan.project.title} <span className={r.st.tone === 'red' ? 'latetext' : 'pcwarn'}>{r.st.pill}</span>
+              </span>
+            ))}
+          </span>
+        ) : (
+          <Counts counts={counts} rest={now.length ? [] : [cur && range(plan.shown ?? cur), 'No projects']} className="pcwrong" />
+        )}
       </CardButton>
       {/* Open beside it, the view has the button. */}
       {cta && props.current !== PLAN && (
@@ -112,15 +123,14 @@ const future = (card: GoalCard) => card.future.length > 0 && futureText(card.fut
 /** Option 1: the goal's name over its bars, on the plan's own scale. */
 function ThinCard(props: CardsProps & { card: GoalCard }) {
   const { plan, card } = props;
-  const counts = wrong(card.now);
   return (
     <CardButton {...props} id={card.key} label={`${card.title}. ${idle(plan, card)}${idle(plan, card) && '. '}${saidGoal(card)}`}>
       <span className="pctop">
         <span className="pcname strong" data-name>
           {card.title}
         </span>
-        {/* On phone the worst alone, so it and the name share a line: the bars show the rest. */}
-        <Counts counts={plan.phone ? counts.slice(0, 1) : counts} rest={[idle(plan, card), future(card)]} />
+        {/* On the name's line where they fit, and under it where they don't. */}
+        <Counts counts={wrong(card.now)} rest={[idle(plan, card), future(card)]} />
       </span>
       <Icon name="chevron-right" size={16} />
       {card.now.length > 0 && <ThinBars st={plan.st} on={plan.on} groups={[card.now]} />}
@@ -134,9 +144,7 @@ function PeekLine({ row, later }: { row: StretchRow; later?: boolean }) {
   const bad = row.st.tone === 'red' || row.st.tone === 'amber';
   return (
     <li>
-      <span className={`pcbar ${later ? 'is-later' : lookOf(row)}`} aria-hidden="true">
-        <i style={{ width: `${later ? 0 : row.st.pct}%` }} />
-      </span>
+      <Piece row={row} later={!!later} />
       <span className="grow">{project.title}</span>
       <span className={row.st.tone === 'red' ? 'latetext' : bad ? 'pcwarn' : 'quiet'}>
         {later ? (row.st.pill === 'Not started' ? `Starts ${formatDate(project.start)}` : `Ends ${formatDate(project.end)}`) : bad || row.st.pill === 'Paused' ? row.st.pill : formatDate(project.end)}
@@ -145,26 +153,25 @@ function PeekLine({ row, later }: { row: StretchRow; later?: boolean }) {
   );
 }
 
-/** Option 2: a slim row, whose chevron opens a line a project in place. */
+/** Option 2: a slim row, whose small triangle, as Archived's, opens a line a project in place. */
 function SlimCard(props: CardsProps & { card: GoalCard }) {
   const { plan, card } = props;
+  const counts = wrong(card.now);
   const [peek, setPeek] = useState(false);
   const id = useId();
   const any = card.now.length + card.future.length > 0;
   return (
     <>
-      <div className="pcslim">
+      <div className={`pcslim${any ? '' : ' bare'}`}>
+        {any && <button type="button" className="pcpeek" aria-expanded={peek} aria-controls={id} aria-label={`Projects in ${card.title}`} onClick={() => setPeek(!peek)} />}
         <CardButton {...props} id={card.key} label={`${card.title}. ${idle(plan, card)}${idle(plan, card) && '. '}${saidGoal(card)}`}>
           <span className="pcname strong" data-name>
             {card.title}
           </span>
-          <Counts counts={wrong(card.now)} first={card.now.length > 0 && plural(card.now.length, 'project')} rest={[idle(plan, card), future(card)]} />
+          {/* How many only where nothing is wrong, so it's one line: the lanes and the peek have the rest. */}
+          <Counts counts={counts} first={!counts.length && card.now.length > 0 && plural(card.now.length, 'project')} rest={[idle(plan, card), future(card)]} />
+          <Icon name="chevron-right" size={16} />
         </CardButton>
-        {any && (
-          <button type="button" className="pcpeek" aria-expanded={peek} aria-controls={id} aria-label={`Projects in ${card.title}`} onClick={() => setPeek(!peek)}>
-            <Icon name={peek ? 'chevron-up' : 'chevron-down'} size={20} />
-          </button>
-        )}
       </div>
       <Fold open={peek} id={id}>
         <ul className="pcpeeked small">
@@ -190,7 +197,8 @@ function Tile(props: CardsProps & { card: GoalCard }) {
         {card.title}
       </span>
       {card.now.length > 0 && <Pieces rows={card.now} />}
-      <Counts counts={plan.phone ? counts.slice(0, 1) : counts} rest={[!counts.length && card.now.length > 0 && plural(card.now.length, 'project'), idle(plan, card), future(card)]} />
+      <Counts counts={plan.phone ? counts.slice(0, 1) : counts} rest={[!counts.length && !card.future.length && card.now.length > 0 && plural(card.now.length, 'project'), idle(plan, card), future(card)]} />
+      <Icon name="chevron-right" size={16} />
     </CardButton>
   );
 }

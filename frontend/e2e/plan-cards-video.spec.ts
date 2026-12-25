@@ -178,6 +178,7 @@ for (const option of OPTIONS) {
     const card = (key: string) => shown(page).locator(`[data-card="${key}"] .pcopen`);
     const back = () => shown(page).getByRole('button', { name: /^Back to/ });
     const project = (id: string) => shown(page).locator(`${phone || option === 3 ? '' : `${PANEL} `}[data-project="${id}"] .pcrow`);
+    const look = () => shown(page).getByRole('button', { name: '7 need a look' });
     const peek = (title: string) => shown(page).getByRole('button', { name: `Projects in ${title}` });
 
     await film.hold(1800);
@@ -186,7 +187,9 @@ for (const option of OPTIONS) {
       await film.hold(500);
       await film.scroll(PAGE, -600, 800);
       await film.hold(200);
-      await film.press(card('plan'), 1200);
+      await film.press(card('plan'), 800);
+      await film.press(look(), 1100);
+      await film.press(look(), 300);
       await expect(page.getByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();
       await film.scroll(PAGE, 430, 1300);
       await film.hold(600);
@@ -206,7 +209,9 @@ for (const option of OPTIONS) {
       await film.scroll(PAGE, -900, 700);
       await film.press(back(), 1000);
     } else if (option === 1) {
-      await film.press(card('plan'), 1100, { x: 0.12, y: 0.3 });
+      await film.press(card('plan'), 800, { x: 0.12, y: 0.3 });
+      await film.press(look(), 1200);
+      await film.press(look(), 300);
       await film.scroll(PANEL, 520, 1300);
       await film.hold(500);
       await film.press(project('p09'), 1300, { x: 0.25 });
@@ -220,6 +225,8 @@ for (const option of OPTIONS) {
       await film.press(card('g2'), 1100, { x: 0.4 });
       await film.press(page.locator(PANEL).getByRole('button', { name: 'Close Speak Spanish' }), 1000);
     } else if (option === 2) {
+      await film.press(look(), 1200);
+      await film.press(look(), 300);
       await film.scroll(PANEL, 560, 1300);
       await film.hold(500);
       await film.press(project('p09'), 1300, { x: 0.25 });
@@ -233,7 +240,9 @@ for (const option of OPTIONS) {
       await film.hold(600);
       await film.press(card('plan'), 1200, { x: 0.3, y: 0.1 });
     } else {
-      await film.press(card('plan'), 1100, { x: 0.5, y: 0.4 });
+      await film.press(card('plan'), 800, { x: 0.5, y: 0.4 });
+      await film.press(look(), 1200);
+      await film.press(look(), 300);
       await film.scroll(PAGE, 420, 1300);
       await film.hold(500);
       await film.press(project('p09'), 1300, { x: 0.25 });

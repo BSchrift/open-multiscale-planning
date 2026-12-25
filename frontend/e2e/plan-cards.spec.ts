@@ -52,6 +52,54 @@ async function faults(page: Page, phone: boolean) {
   }, phone);
 }
 
+/** Every bar's outline, or its dots, against the card behind it, as a WCAG contrast ratio: the least of them, by look. */
+const outlines = (page: Page) =>
+  shown(page).evaluate((pane) => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const light = (colour: string) => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const out: Record<string, number> = {};
+    for (const bar of pane.querySelectorAll('.pcbar')) {
+      const style = getComputedStyle(bar);
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--tone)';
+      bar.append(probe);
+      const [tone, card] = [light(getComputedStyle(probe).color), light(getComputedStyle(bar.closest('.card, .pcpanel, .pcpage')!).backgroundColor)];
+      probe.remove();
+      const look = [...bar.classList].find((c) => c.startsWith('is-')) ?? 'on track';
+      // The outline is the tone itself, unmixed, or for no tasks the dots are.
+      if (!look.includes('empty') && !style.boxShadow.includes('inset')) out[`${look} without an outline`] = 0;
+      out[look] = Math.min(out[look] ?? 99, (Math.max(tone, card) + 0.05) / (Math.min(tone, card) + 0.05));
+    }
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+  });
+
+/** Names on or beside bars that run over another bar, an end of their own, or today's line. And which are cut. */
+const names = (page: Page) =>
+  shown(page).evaluate((pane) => {
+    const bad: string[] = [];
+    const cut: string[] = [];
+    const today = pane.querySelector('.named .pctoday')!.getBoundingClientRect();
+    for (const name of pane.querySelectorAll<HTMLElement>('.pconbar')) {
+      const n = name.getBoundingClientRect();
+      const own = name.parentElement!.querySelector('.pcbar')!;
+      if (name.scrollWidth > name.clientWidth) cut.push(name.textContent!);
+      if (n.left < today.right && n.right > today.left) bad.push(`${name.textContent} crosses today`);
+      for (const bar of name.closest('.pcline')!.querySelectorAll('.pcbar')) {
+        const b = bar.getBoundingClientRect();
+        const apart = n.right <= b.left || n.left >= b.right;
+        const within = n.left >= b.left && n.right <= b.right;
+        if (!apart && !(bar === own && within)) bad.push(`${name.textContent} runs over ${bar === own ? 'its own end' : 'another bar'}`);
+      }
+    }
+    return { bad, cut };
+  });
+
 for (const option of OPTIONS) {
   test(`option ${option}`, async ({ page }, info) => {
     test.setTimeout(240_000);
@@ -78,6 +126,28 @@ for (const option of OPTIONS) {
       return { cards, bar, page: pane.scrollHeight };
     });
     const goals = size.cards.slice(1);
+    // Bars stay in the order of the cards below them.
+    const bars = await shown(page).evaluate((pane) => [...pane.querySelectorAll('.pccard')].map((c) => [...c.querySelectorAll<HTMLElement>('.pcchart.thin [data-bar]')].map((b) => b.dataset.bar)));
+    if (option === 1) expect(bars[0]).toEqual(bars.slice(1).flat());
+    if (option === 2) {
+      const off = await shown(page).evaluate((pane) =>
+        [...pane.querySelectorAll('.pclane')].map((lane) => {
+          const middle = (els: Element[]) => {
+            const boxes = els.map((e) => e.getBoundingClientRect());
+            return (Math.min(...boxes.map((b) => b.top)) + Math.max(...boxes.map((b) => b.bottom))) / 2;
+          };
+          return Math.abs(middle([lane.querySelector('.pclanename')!]) - middle([...lane.querySelectorAll('.pcbar')]));
+        }),
+      );
+      expect(Math.max(...off), 'a lane\'s name is in the middle of its bars').toBeLessThanOrEqual(1);
+    }
+    if (option === 3) {
+      const { bad, cut } = await names(page);
+      expect(bad).toEqual([]);
+      console.log(`${at}: names cut: ${cut.join(', ') || 'none'}`);
+    }
+    console.log(`${at}: light outlines ${JSON.stringify(await outlines(page))}`);
+    expect(Math.min(...Object.values(await outlines(page)))).toBeGreaterThanOrEqual(3);
     console.log(
       `${at}: plan card ${Math.round(size.cards[0]!.height)}, goal cards ${goals.map((c) => Math.round(c.height)).join(' ')}, whole on the first screen ${goals.filter((c) => c.bottom <= size.bar).length} of ${goals.length}, begun ${goals.filter((c) => c.top < size.bar).length}, page ${size.page}`,
     );
@@ -93,6 +163,14 @@ for (const option of OPTIONS) {
     // With a lane a goal it's open from the start on desktop, and nothing takes focus.
     if (phone || option !== 2) await expect(page.locator('.pctitle:focus')).toHaveText('Current plan');
     await shot('plan-open');
+    // Only what's wrong, worst first, by name, and back.
+    const rows = shown(page).locator('.pcview .pcrow .strong');
+    await expect(rows).toHaveCount(16);
+    await shown(page).getByRole('button', { name: '7 need a look' }).click();
+    await expect(rows).toHaveText(['Kitchen renovation', 'Switch banks', 'Clear out the pantry', 'Insulate the loft', 'Finish the B1 course', 'Sort the family photos', 'Enter two spring races']);
+    await shot('plan-open-needs-a-look');
+    await shown(page).getByRole('button', { name: '7 need a look', pressed: true }).click();
+    await expect(rows).toHaveCount(16);
     if (option === 1 && phone) {
       await shown(page).evaluate((p) => p.scrollTo(0, p.scrollHeight));
       await shot('plan-open-end');
@@ -104,6 +182,7 @@ for (const option of OPTIONS) {
     await card('g1').locator('.pcopen').click();
     await still(page);
     await expect(page.locator('.pctitle:focus')).toHaveText('Renovate the house');
+    await expect(shown(page).getByRole('button', { name: 'Add to Renovate the house' }).first()).toBeInViewport();
     await shot('goal-open');
     if (phone && option === 1) {
       await shown(page).evaluate((p) => p.scrollTo(0, p.scrollHeight));
@@ -122,6 +201,8 @@ for (const option of OPTIONS) {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await shot('dark');
+    console.log(`${at}: dark outlines ${JSON.stringify(await outlines(page))}`);
+    expect(Math.min(...Object.values(await outlines(page)))).toBeGreaterThanOrEqual(3);
     await card('g1').locator('.pcopen').click();
     await shot('dark-goal-open');
     if (phone || option !== 2) await back();
@@ -130,6 +211,11 @@ for (const option of OPTIONS) {
       await textSize(page, 53);
       await shown(page).evaluate((p) => p.scrollTo(0, 0));
       await shot('largest-text');
+      if (option === 3) {
+        await expect(card('plan').locator('.pcwronglist > span')).toHaveCount(7);
+        await card('plan').locator('.pcwronglist').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+        await shot('largest-text-wrong-by-name');
+      }
       await card('g1').evaluate((e) => e.scrollIntoView({ block: 'start' }));
       await shot('largest-text-goals');
       await card('g1').locator('.pcopen').click();
@@ -161,7 +247,7 @@ for (const option of OPTIONS) {
     const find = async (words: string) => {
       await page.getByRole('button', { name: phone ? 'Search' : /^Search/, exact: phone }).first().click();
       await page.getByRole('combobox', { name: 'Search' }).fill(words);
-      await page.getByRole('option', { name: new RegExp(words) }).first().click();
+      await page.getByRole('option', { name: new RegExp(`^${words}`) }).first().click();
       await still(page);
     };
     const title = (name: string) => shown(page).getByRole('heading', { name, exact: true }).first();
@@ -213,6 +299,12 @@ for (const option of OPTIONS) {
     await shown(page).getByRole('button', { name: 'Done, 1 project' }).click();
     await shown(page).getByRole('button', { name: 'Restore Clear the gutters' }).click();
     await expect(shown(page).locator('.pcview .pcrow', { hasText: 'Clear the gutters' })).toBeVisible();
+    // Add, by the goal's title, puts a project under it.
+    await shown(page).getByRole('button', { name: 'Add to Renovate the house' }).first().click();
+    await page.getByRole('menuitem', { name: 'Add project' }).click();
+    await page.getByRole('form', { name: 'Add project' }).getByLabel('Name').fill('Hang the new doors');
+    await page.keyboard.press('Enter');
+    await expect(shown(page).locator('.pcview .pcrow', { hasText: 'Hang the new doors' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

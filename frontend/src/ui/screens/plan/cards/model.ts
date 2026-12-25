@@ -112,10 +112,17 @@ const states = (rows: readonly StretchRow[]) =>
     }),
   ].join(', ');
 
-export const futureText = (n: number) => `${n} future`;
+export const futureText = (n: number) => plural(n, 'future project');
 
-/** The plan card's name past its own words: what its bars show. */
-export const saidPlan = (rows: readonly StretchRow[]) => (rows.length ? `${plural(rows.length, 'project')}: ${states(rows)}.` : 'No projects.');
+/** The projects something is wrong with, worst first, by name. */
+export const needALook = (rows: readonly StretchRow[]) => WRONG.flatMap(({ pill }) => rows.filter((r) => r.st.pill === pill));
+
+/** The plan card's name past its own words: what its bars show, and which projects need a look. */
+export const saidPlan = (rows: readonly StretchRow[]) => {
+  if (!rows.length) return 'No projects.';
+  const look = needALook(rows);
+  return `${plural(rows.length, 'project')}: ${states(rows)}.${look.length ? ` ${look.map((r) => `${r.plan.project.title}, ${r.st.pill.toLowerCase()}`).join('; ')}.` : ''}`;
+};
 
 const endOf = ({ plan: { project }, st }: StretchRow) => `${st.ended ? 'was due to end' : 'ends'} ${formatDate(project.end)}`;
 
@@ -134,28 +141,39 @@ export interface Span {
   width: number;
   /** Share of the bar filled, 0 to 100: short of today's line, a project is behind. */
   fill: number;
+  /** Where the work that's late ends, from the fill: all that's left once a project is late, or as far as today when it's behind. */
+  owed: number;
   /** Runs on past the stretch's start or end. */
   before: boolean;
   after: boolean;
 }
 
-export function spanOf({ plan: { project }, st }: StretchRow, stretch: Stretch): Span {
+const share = (n: number) => Math.max(0, Math.min(100, n));
+
+export function spanOf({ plan: { project }, st }: StretchRow, stretch: Stretch, on: LocalDate): Span {
   const from = project.start > stretch.start ? project.start : stretch.start;
   const to = project.end < stretch.end ? project.end : stretch.end;
   // Over before the stretch began: a stub at its start.
-  if (to < from) return { left: 0, width: 1.5, fill: st.pct, before: true, after: false };
+  if (to < from) return { left: 0, width: 1.5, fill: st.pct, owed: 100, before: true, after: false };
   const days = dayNumber(to) - dayNumber(from) + 1;
   const all = dayNumber(project.end) - dayNumber(project.start) + 1;
   const reached = dayNumber(project.start) + (all * st.pct) / 100;
   const left = axisPercent(stretch, from);
+  const fill = share(((reached - dayNumber(from)) / days) * 100);
   return {
     left,
     width: axisPercent(stretch, addDays(to, 1)) - left,
-    fill: Math.max(0, Math.min(100, ((reached - dayNumber(from)) / days) * 100)),
+    fill,
+    owed: owedOf(st, fill, share(((dayNumber(on) + 0.5 - dayNumber(from)) / days) * 100)),
     before: project.start < stretch.start,
     after: project.end > stretch.end,
   };
 }
+
+const owedOf = (st: StretchRow['st'], fill: number, now: number) => (st.tone === 'red' ? 100 : st.pill === 'Behind' ? Math.max(fill, now) : fill);
+
+/** A project's share of work done and late, for a short piece with no dates. */
+export const pieceOf = ({ st }: StretchRow) => ({ fill: st.pct, owed: owedOf(st, st.pct, st.expected) });
 
 /** How a project's bar is drawn, by its state. */
 export const lookOf = ({ st }: StretchRow) => (st.pill === 'No tasks' ? 'is-empty' : st.pill === 'Paused' ? 'is-paused' : st.tone === 'red' ? 'is-late' : st.tone === 'amber' ? 'is-behind' : '');

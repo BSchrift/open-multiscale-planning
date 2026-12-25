@@ -14,6 +14,10 @@
   gap: var(--space-2);
 }
 
+[data-layout='phone'] .pcgoals {
+  margin-top: calc(-1 * var(--space-1));
+}
+
 [data-layout] .pccard {
   min-width: 0;
   overflow: clip;
@@ -209,6 +213,14 @@
   background: var(--tone);
 }
 
+/* Late work is hatched: all that's left of a late project, and what one that's behind should have done by today. */
+[data-layout] .pcbar > b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(-45deg, var(--tone) 0 1.5px, transparent 1.5px 4px);
+}
+
 [data-layout] .pcbar.is-late {
   --tone: var(--danger);
 }
@@ -219,6 +231,16 @@
 
 [data-layout] .pcbar:is(.is-paused, .is-later) {
   --tone: var(--line);
+}
+
+/* Paused: a pause's two gaps in what's left of the bar. */
+[data-layout] .pcbar > em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  margin-left: -4px;
+  background: linear-gradient(90deg, var(--card) 0 3px, var(--tone) 3px 5px, var(--card) 5px);
 }
 
 /* No tasks: dashes, since there's nothing to fill it with. */
@@ -299,31 +321,38 @@
   visibility: hidden;
 }
 
-/* Option 2: a lane a goal, its name beside it. */
+/* Option 2: a lane a goal, between hairlines, its name beside its bars and in the middle of them. */
 [data-layout] .pclanes {
   display: grid;
   grid-template-columns: minmax(0, 9.7em) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
+  column-gap: var(--space-2);
   font-size: var(--fs-caption);
   line-height: var(--lh-caption);
 }
 
 [data-layout] .pclane {
-  display: contents;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  border-top: var(--border-hairline) solid var(--hairline);
 }
 
 [data-layout] .pclanename {
+  padding-block: 2px;
   overflow-wrap: break-word;
   color: var(--ink-2);
 }
 
-/* Today's line runs down the lanes as one. */
+/* Today's line runs down the lanes as one, through the hairlines. */
 [data-layout] .pclane .pcchart {
   align-self: stretch;
   justify-content: center;
-  margin-block: calc(-1 * var(--space-1) / 2);
-  padding-block: calc(var(--space-1) / 2 + 1px);
+  padding-block: 3px;
+}
+
+[data-layout] .pclane .pctoday {
+  top: -1px;
 }
 
 [data-layout] .pcslim {
@@ -335,8 +364,12 @@
   flex: 1 1 auto;
   gap: 0;
   min-width: 0;
-  padding-right: 0;
-  padding-block: calc(var(--space-1) + 2px);
+  padding: calc(var(--space-1) + 2px) calc(var(--space-3) + var(--icon-sm) + var(--space-1)) calc(var(--space-1) + 2px) 0;
+}
+
+[data-layout] .pcslim .pcopen > .ico,
+[data-layout] .o3 .pcgoals .pcopen > .ico {
+  top: calc(50% - var(--icon-sm) / 2);
 }
 
 [data-layout] .pcslim .pcname {
@@ -344,16 +377,40 @@
   line-height: var(--lh-label);
 }
 
+/* The small triangle Archived has, for the lines a project under the row. A goal with none keeps its room. */
 [data-layout] .pcpeek {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: calc(var(--tap) + var(--space-1));
+  justify-content: flex-end;
+  width: var(--tap);
   min-height: var(--tap);
-  padding: 0;
+  padding: 0 var(--space-3) 0 0;
   border: 0;
   background: transparent;
+  color: var(--ink-2);
+}
+
+[data-layout='desktop'] .pcpeek {
+  width: var(--tap-compact);
+}
+
+[data-layout] .pcpeek::before {
+  content: '';
+  border-left: 0.3em solid;
+  border-block: 0.23em solid transparent;
+}
+
+[data-layout] .pcpeek[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+
+[data-layout] .pcslim.bare .pcopen {
+  padding-left: var(--tap);
+}
+
+[data-layout='desktop'] .pcslim.bare .pcopen {
+  padding-left: var(--tap-compact);
 }
 
 [data-layout] .pcpeeked {
@@ -361,8 +418,12 @@
   flex-direction: column;
   gap: var(--space-1);
   margin: 0;
-  padding: var(--space-1) var(--space-4) var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-3) var(--tap);
   list-style: none;
+}
+
+[data-layout='desktop'] .pcpeeked {
+  padding-left: var(--tap-compact);
 }
 
 [data-layout] .pcpeeked li {
@@ -387,7 +448,7 @@
   flex: none;
 }
 
-/* Option 3: bars that carry their names, today's line fainter behind the words. */
+/* Option 3: bars that carry their names, which keep clear of today's line and lie over it. */
 [data-layout] .pcnamed {
   display: block;
   font-size: var(--fs-caption);
@@ -402,18 +463,18 @@
   height: var(--lh-caption);
 }
 
-[data-layout] .named .pctoday {
-  background: color-mix(in srgb, var(--ink) 45%, transparent);
-}
-
 [data-layout] .named .pcbar {
   border-radius: var(--radius-block);
   background: color-mix(in srgb, var(--tone) 14%, var(--card));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 60%, var(--card));
 }
 
 [data-layout] .named .pcbar > i {
   background: color-mix(in srgb, var(--tone) 34%, var(--card));
+}
+
+/* Under a name the hatching is fainter and wider, so the words read. */
+[data-layout] .named .pcbar > b {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tone) 45%, var(--card)) 0 1.5px, transparent 1.5px 6px);
 }
 
 [data-layout] .named .pcbar.is-empty {
@@ -436,8 +497,9 @@
   position: absolute;
   top: 0;
   z-index: calc(var(--z-raised) + 1);
-  padding: 0 calc(var(--space-1) + 2px);
+  overflow: hidden;
   color: var(--ink);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -477,6 +539,36 @@
   position: relative;
   flex: 0 1 var(--space-8);
   height: 6px;
+}
+
+/* A tile's words a line each on phone, clear of its chevron. */
+[data-layout] .o3 .pcpieces {
+  padding-right: calc(var(--icon-sm) + var(--space-1));
+}
+
+[data-layout='phone'] .o3 .pcgoals .pccounts > span {
+  display: block;
+}
+
+[data-layout='phone'] .o3 .pcgoals .pccounts > span > .quiet:last-child:not(:first-child) {
+  display: none;
+}
+
+/* At the largest text, the projects that need a look, a name and its state each. */
+[data-layout] .pcwronglist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+[data-layout] .pcwronglist > span {
+  overflow-wrap: break-word;
+  line-height: var(--lh-meta);
+}
+
+[data-layout] .pcwronglist > span > span {
+  display: block;
+  font-weight: var(--fw-strong);
 }
 
 [data-layout] .o3.pcbig .pcgoals {
@@ -604,6 +696,21 @@
   padding-block: var(--space-2) var(--space-1);
 }
 
+/* A section's name, and what it can be cut down to. */
+[data-layout] .pcsecname {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+[data-layout] .pcsecname .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 [data-layout='phone'] .pcprojects > .pcsechead {
   flex-direction: column;
   gap: var(--space-1);
@@ -629,9 +736,10 @@
   display: none;
 }
 
-/* A count a line, with nothing between them. */
+/* A count a line, wrapping where it's longer than one, with nothing between them. */
 [data-layout] .pcbig .pccounts > span {
   display: block;
+  white-space: normal;
 }
 
 [data-layout] .pcbig .pccounts > span > .quiet:last-child:not(:first-child) {
@@ -771,6 +879,11 @@
 
 [data-layout] .pckey > i {
   width: 60%;
+}
+
+[data-layout] .pckey > b {
+  left: 0;
+  right: 0;
 }
 
 /* A goal's name over its projects, among the plan's. */

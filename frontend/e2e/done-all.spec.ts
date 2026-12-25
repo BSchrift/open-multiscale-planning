@@ -111,7 +111,11 @@ async function toAll(page: Page) {
   await view(page, 'All').click();
   await expect(day(page, 'Yesterday')).toBeVisible();
 }
-const shot = (page: Page, info: TestInfo, name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
+/** A picture once nothing is moving, such as a popup fading in. */
+async function shot(page: Page, info: TestInfo, name: string) {
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+  await page.screenshot({ path: info.outputPath(`${name}.png`) });
+}
 
 test('All lists everything done under each day with how many, and its top stays put as the view changes', async ({ page }, info) => {
   const phone = info.project.name === 'phone';

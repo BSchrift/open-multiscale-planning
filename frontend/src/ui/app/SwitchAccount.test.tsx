@@ -120,17 +120,19 @@ describe('switching accounts', () => {
       expect(localStorage.getItem('multiscale.appearance')).toBe('dark');
     });
 
-    it("keeps this device's Show done and Process keys choices, which aren't the account's either", async () => {
+    it("keeps this device's Show done, Process keys and Diagnostics choices, which aren't the account's either", async () => {
       const sync = fakeSync({ email: 'reader@example.com' });
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.showCompleted', 'true');
       localStorage.setItem('multiscale.processKeys', 'true');
+      localStorage.setItem('multiscale.diagnostics', '{"on":false}');
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true }));
       await signedInAsAnother(t, 1);
       await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
       await waitFor(() => expect(localStorage.getItem('multiscale.plan.flow')).toBeNull());
       expect(localStorage.getItem('multiscale.showCompleted')).toBe('true');
       expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
+      expect(localStorage.getItem('multiscale.diagnostics')).toBe('{"on":false}');
     });
 
     it('a failed erase says so and keeps asking, with everything still here', async () => {

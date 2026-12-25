@@ -6,6 +6,7 @@ import { CALENDAR_ID, getSettings, listRecords, updateSettings } from '../../../
 import type { Writer } from '../../../core/records';
 import type { AppSync } from '../../../core/syncRunner';
 import { configureRetention } from '../../../core/retention';
+import { diagnosticsKept } from '../../app/diagnostics';
 import { fakeUpdater, renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { UpdateStatus } from '../../../core/updates';
 import type { Harness } from '../../app/testing';
@@ -25,6 +26,7 @@ function fakeSync() {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    setReports: vi.fn(),
     settled: vi.fn(async () => undefined),
     syncing: () => syncing,
     onSyncing: (listener: () => void) => {
@@ -96,6 +98,21 @@ describe('Settings', () => {
       const link = await screen.findByRole('link', { name: 'Source code' });
       expect(link).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
       expect(link).toHaveAttribute('target', '_blank');
+    });
+
+    it("reports how the app runs until Diagnostics is unticked, and keeps the choice on this device's storage", async () => {
+      const sync = fakeSync();
+      await renderScreen('settings', { layout, sync: sync as unknown as AppSync });
+      const reports = await screen.findByRole('checkbox', { name: 'Diagnostics' });
+      expect(reports).toBeChecked();
+      await userEvent.click(reports);
+      expect(reports).not.toBeChecked();
+      expect(sync.setReports).toHaveBeenLastCalledWith({ on: false });
+      expect(diagnosticsKept()).toEqual({ on: false });
+      await userEvent.click(reports);
+      const again = { on: true, since: '2026-11-02' };
+      expect(sync.setReports).toHaveBeenLastCalledWith(again);
+      expect(diagnosticsKept()).toEqual(again);
     });
 
     // App Review asks for the policy inside the app as well as on the store listing (guideline 5.1.1(i)).

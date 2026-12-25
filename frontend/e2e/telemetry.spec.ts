@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page, Request } from '@playwright/test';
+import type { BrowserContext, Page, Request } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import type { SentEvent } from './api';
 import { openSeeded, saved } from './seed';
@@ -23,18 +23,28 @@ const stepsUntil = (page: Page, sending: () => number, done: () => boolean) =>
     )
     .toBe(true);
 
+/** Telemetry's batches: how many the app has sent, and how many are still on their way to the stand-in. */
+function watchBatches(context: BrowserContext) {
+  let sent = 0;
+  let sending = 0;
+  const isBatch = (request: Request) => request.method() === 'POST' && request.url().endsWith('/v1/logs');
+  context.on('request', (request) => {
+    if (!isBatch(request)) return;
+    sent++;
+    sending++;
+  });
+  const gone = (request: Request) => void (isBatch(request) && sending--);
+  context.on('requestfinished', gone);
+  context.on('requestfailed', gone);
+  return { sent: () => sent, sending: () => sending };
+}
+
 const total = (events: SentEvent[], key: string) => events.reduce((sum, event) => sum + Number(event.attributes[key]), 0);
 
 // Battery monitoring's signal from every platform: every 5 minutes, how many syncs the app made and what they carried.
 test('signed in, it reports every 5 minutes the syncs it made and their bytes', async ({ page, context, baseURL }) => {
   const api = await standInApi(context, baseURL!);
-  // Telemetry's batches on their way to the stand-in.
-  let sending = 0;
-  const isBatch = (request: Request) => request.method() === 'POST' && request.url().endsWith('/v1/logs');
-  context.on('request', (request) => void (isBatch(request) && sending++));
-  const gone = (request: Request) => void (isBatch(request) && sending--);
-  context.on('requestfinished', gone);
-  context.on('requestfailed', gone);
+  const { sending } = watchBatches(context);
   await page.clock.install({ time: NOW });
   await openSeeded(page);
   // Its screen loaded, as a module of its own, so the reload cancels none.
@@ -51,11 +61,47 @@ test('signed in, it reports every 5 minutes the syncs it made and their bytes', 
   // app's own sync timer comes round with the heartbeat, every 5 minutes, so that sync can be in the next report.
   const missing = () => api.syncs - total(reported(), 'sync.count');
   for (const reports of [1, 2, 3]) {
-    await stepsUntil(page, () => sending, () => reported().length >= reports);
+    await stepsUntil(page, sending, () => reported().length >= reports);
     expect([0, 1], `after report ${reports}`).toContain(missing());
   }
   // Each request and reply, as JSON.
   expect(total(reported(), 'sync.bytes')).toBeGreaterThan(40);
   // Each says how many minutes it covers.
   expect(reported().every((event) => event.attributes['sync.minutes'] === 5)).toBe(true);
+});
+
+async function goSettings(page: Page, phone: boolean) {
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (phone) await nav.getByRole('button', { name: 'More' }).click();
+  await (phone ? page.getByRole('button', { name: /^Settings/ }) : nav.getByRole('button', { name: 'Settings' })).click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+}
+
+test('Diagnostics off in Settings drops what waits to be sent and sends nothing more, after a reload too, until turned on again', async ({ page, context, baseURL }, info) => {
+  const phone = info.project.name === 'phone';
+  const api = await standInApi(context, baseURL!);
+  const { sent, sending } = watchBatches(context);
+  await page.clock.install({ time: NOW });
+  await openSeeded(page);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await saved(page, 'setup_done_at');
+  await signIn(page);
+  await page.reload();
+  await expect.poll(() => api.syncs).toBe(1);
+  await goSettings(page, phone);
+  const reports = page.getByRole('checkbox', { name: 'Diagnostics', exact: true });
+  await expect(reports).toBeChecked();
+  // Its start waits up to a minute to be sent, and now never is.
+  await reports.uncheck();
+  await page.clock.runFor('06:00');
+  await page.reload();
+  await goSettings(page, phone);
+  await expect(reports).not.toBeChecked();
+  await page.clock.runFor('06:00');
+  // Syncs go on, so the app ran and reached the API throughout.
+  await expect.poll(() => api.syncs).toBeGreaterThan(2);
+  expect(sent()).toBe(0);
+  await reports.check();
+  await stepsUntil(page, sending, () => api.events.length > 0);
+  expect(api.events.map((event) => event.name)).toEqual(['app.start']);
 });

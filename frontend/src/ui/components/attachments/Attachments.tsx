@@ -175,7 +175,7 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: New
 
   return (
     <>
-      <p className="sr" aria-live="polite">
+      <p className="sr attachsaid" aria-live="polite">
         {added}
       </p>
       {problem && (
@@ -369,7 +369,7 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
           ))}
         </ul>
       )}
-      <p className="sr" aria-live="polite">
+      <p className="sr attachsaid" aria-live="polite">
         {removed}
       </p>
       <AddAttachment

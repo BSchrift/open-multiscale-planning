@@ -159,6 +159,8 @@ test('the body scrolls once the popup reaches 70% of the window, with its name a
   await expectShape(page, popup, phone);
   const body = popup.locator('.taskpopbody');
   expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // Only the body scrolls: nothing in it stretches what's behind the popup.
+  expect(await popup.evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight)).toBe(0);
   await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(popup.getByRole('heading', { name: 'Draft the summary' })).toBeInViewport();
   await expect(popup.getByRole('button', { name: 'Save' })).toBeInViewport();

@@ -124,7 +124,9 @@ test('a link, a photo and a file added on one device reach another, which opens 
   await viewer.getByRole('button', { name: 'Close' }).click();
   const [download] = await Promise.all([b.page.waitForEvent('download', NETWORK), popup.getByRole('button', { name: 'Download Lease.pdf' }).click()]);
   expect(download.suggestedFilename()).toBe('Lease.pdf');
-  expect(readFileSync((await download.path())!, 'utf8')).toBe(lease);
+  const saved = info.outputPath('Lease.pdf');
+  await download.saveAs(saved);
+  expect(readFileSync(saved, 'utf8')).toBe(lease);
   // Kept on this device now, it's the row's thumbnail.
   await expect(popup.locator('.attachicon img')).toBeVisible();
   await b.page.screenshot({ path: info.outputPath('attachments-desktop.png') });

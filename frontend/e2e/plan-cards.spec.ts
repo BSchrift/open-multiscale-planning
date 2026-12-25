@@ -340,6 +340,9 @@ const settings = (fields: Record<string, unknown>): Seed => ({ type: 'settings',
 const planned = settings({ plan_stretch: { last_planned: '2026-10-01' } });
 const LONG = 'Rebuild the greenhouse with reclaimed windows, and the cold frame beside it, before the first hard frost of the year comes';
 
+/** The sample with nothing placed this week, for another day than its own. */
+const UNPLACED = RECORDS.filter((r) => r.type !== 'time_block');
+
 /** Accounts the sample isn't: what each card and its page say and hold, checked for how they're laid out. */
 const STATES: Record<string, { records: Seed[]; now?: Date; says: RegExp; open: string; holds: string }> = {
   'a new account': { records: [], says: /^Current plan, Week 7 of 14, Nov 18 to Dec 31\. No projects\.$/, open: 'plan', holds: 'Plan your first stretch' },
@@ -352,8 +355,8 @@ const STATES: Record<string, { records: Seed[]; now?: Date; says: RegExp; open: 
   },
   'a goal resting until the next stretch': { records: [planned, goal('g1', 'Learn to sail', { state: 'not_now', not_now_until: '2027-01-01' })], says: /No projects\.$/, open: 'g1', holds: 'Not now. Asking again Jan 1.' },
   // Today's word and a first or last day's would run into each other.
-  'the first day of a stretch': { records: RECORDS, now: new Date('2026-10-01T20:00:00Z'), says: /^Current plan, Week 1 of 14/, open: 'plan', holds: 'Renovate the house' },
-  'the last day of a stretch': { records: RECORDS, now: new Date('2026-12-31T20:00:00Z'), says: /^Current plan, Week 14 of 14/, open: 'plan', holds: 'Renovate the house' },
+  'the first day of a stretch': { records: UNPLACED, now: new Date('2026-10-01T20:00:00Z'), says: /^Current plan, Week 1 of 14/, open: 'plan', holds: 'Renovate the house' },
+  'the last day of a stretch': { records: UNPLACED, now: new Date('2026-12-31T20:00:00Z'), says: /^Current plan, Week 14 of 14/, open: 'plan', holds: 'Renovate the house' },
   'the next stretch planned': {
     records: [...RECORDS.filter((r) => r.type !== 'settings'), settings({ plan_stretch: { last_planned: '2027-01-01' } })],
     says: /^Current plan, Week 7 of 14/,

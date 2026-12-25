@@ -279,6 +279,36 @@ describe('useQuery', () => {
     });
   });
 
+  it("draws a kept answer at once where the same is asked again, until a record changes", async () => {
+    let answers = 0;
+    function Kept(props: { id: string }) {
+      const { data } = useQuery(async (sql) => ({ read: ++answers, tasks: (await listRecords(sql, 'task')).length }), [], { keep: 'tasks' });
+      return <div data-testid={props.id}>{data ? data.tasks : 'none yet'}</div>;
+    }
+    const platform = await createTestPlatform();
+    const show = (ids: string[]) => (
+      <AppProvider platform={platform} clock={clock} layout="desktop">
+        <ToastProvider>
+          {ids.map((id) => (
+            <Kept key={id} id={id} />
+          ))}
+        </ToastProvider>
+      </AppProvider>
+    );
+    const view = render(show(['a']));
+    expect(screen.getByTestId('a').textContent).toBe('none yet');
+    await waitFor(() => expect(screen.getByTestId('a').textContent).toBe('0'));
+    view.rerender(show(['a', 'b']));
+    expect(screen.getByTestId('b').textContent).toBe('0');
+    // It reads all the same, as what it asks may depend on the time.
+    await waitFor(() => expect(answers).toBe(2));
+    view.unmount();
+    await transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'x' }));
+    render(show(['c']));
+    expect(screen.getByTestId('c').textContent).toBe('none yet');
+    await waitFor(() => expect(screen.getByTestId('c').textContent).toBe('1'));
+  });
+
   it('reports a failed query instead of throwing, and stops listening when unmounted', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let calls = 0;

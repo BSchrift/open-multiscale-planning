@@ -19,7 +19,7 @@ export default function PlanScreen(props: ScreenProps) {
 
 function Planning(props: ScreenProps) {
   const flow = props.presentation === 'flow';
-  const { data } = useQuery((sql, clock) => loadPlan(sql, clock, flow), [flow]);
+  const { data } = useQuery((sql, clock) => loadPlan(sql, clock, flow), [flow], flow ? {} : { keep: 'plan' });
   if (!data) return null;
   return flow ? (
     <PlanFlow data={data} layout={props.layout} close={props.close} />

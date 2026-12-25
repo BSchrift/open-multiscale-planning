@@ -157,7 +157,8 @@ export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on:
         {slim.length > 0 && (
           <span className="pcqplain" aria-hidden="true">
             <span>{fine(slim).join(', ')}</span>
-            {slim.map((row) => {
+            {/* One paused and over before the stretch is counted, with no dates in it to draw. */}
+            {slim.filter((row) => row.plan.project.end >= st.start).map((row) => {
               const s = spanOf(row, st);
               return (
                 <span key={row.plan.project.id} className="pcqslim">

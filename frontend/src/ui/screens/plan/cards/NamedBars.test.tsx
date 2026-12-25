@@ -87,14 +87,16 @@ describe.each(['desktop', 'phone'] as const)('the named bars on %s', (layout) =>
         await task(w, `ok${i}`, true);
       }
       await project(w, 'rest', 'Resting', '2026-10-20', '2026-12-15', { state: 'paused' });
+      // Its dates are all before the stretch, so there's nothing of it to draw.
+      await project(w, 'long', 'Long resting', '2025-03-01', '2025-06-01', { state: 'paused' });
       await project(w, 'late', 'Late', '2026-10-01', '2026-10-20');
       await task(w, 'late');
     });
     await waitFor(() => expect(names().map((n) => n.textContent)).toEqual(['Late']));
     expect(document.querySelectorAll('.pcqslim')).toHaveLength(18);
-    expect(document.querySelector('.pcqplain')).toHaveTextContent('17 on track, 1 paused');
+    expect(document.querySelector('.pcqplain')).toHaveTextContent('17 on track, 2 paused');
     // Said whole all the same.
-    expect(screen.getByRole('button', { name: /^Current plan, .* 19 projects: 1 late, 17 on track, 1 paused\. Late, past end date\.$/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Current plan, .* 20 projects: 1 late, 17 on track, 2 paused\. Late, past end date\.$/ })).toBeVisible();
   });
 });
 

@@ -132,8 +132,20 @@ export function sameData(a: unknown, b: unknown): boolean {
   return true;
 }
 
-function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefined, status: boolean, inPane: boolean) {
-  let snapshot: QueryResult<T> = { data: seed, error: undefined };
+/** Answers kept by name for a page that asks the same thing again, all dropped by the next change to a record. */
+const keptAnswers = new WeakMap<Db, Map<string, unknown>>();
+
+function answersOf(db: Db): Map<string, unknown> {
+  let kept = keptAnswers.get(db);
+  if (!kept) {
+    keptAnswers.set(db, (kept = new Map()));
+    db.subscribe((change) => change.source !== 'status' && keptAnswers.set(db, new Map()));
+  }
+  return kept;
+}
+
+function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefined, status: boolean, inPane: boolean, keep: string | undefined) {
+  let snapshot: QueryResult<T> = { data: seed ?? (keep === undefined ? undefined : (answersOf(db).get(keep) as T | undefined)), error: undefined };
   let generation = 0;
   let subscribers = 0;
   let stale = true;
@@ -184,6 +196,8 @@ function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefine
     mixed = false;
     const mine = generation;
     const current = () => mine === generation && !mixed;
+    // The answers as this read starts: a change made meanwhile leaves them behind, and this read's with them.
+    const kept = keep === undefined ? null : answersOf(db);
     const stopping = new AbortController();
     stop = stopping;
     // A page with nothing drawn yet is read even behind Capture, so a sheet over a launch never keeps the page empty.
@@ -193,6 +207,7 @@ function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefine
       .then(
         (data) => {
           if (!current()) return;
+          kept?.set(keep!, data);
           if (snapshot.error !== undefined || !sameData(snapshot.data, data)) publish({ data, error: undefined });
           if (remote) perf.stopAfterPaint('sync.pull');
           remote = false;
@@ -239,12 +254,14 @@ function queryStore<T>(run: (sql: Sql) => Promise<T>, db: Db, seed: T | undefine
 /**
  * In a pane out of sight, the query waits to read until the pane shows again. `whileHidden` keeps it reading every
  * change there, for what shows on every tab, such as Today's prompts. A sync's status, such as when it last synced, is
- * read again only by a query that says it reads it with `status`, as one that reads syncStatus does.
+ * read again only by a query that says it reads it with `status`, as one that reads syncStatus does. `keep` names what's
+ * asked, for a page opened from another that asks the same: until a record changes it's drawn from that answer at once,
+ * then read again. On a long history that read alone takes a second.
  */
 export function useQuery<T>(
   query: (sql: Sql, clock: Clock) => Promise<T>,
   deps: DependencyList,
-  opts: { whileHidden?: boolean; status?: boolean } = {},
+  opts: { whileHidden?: boolean; status?: boolean; keep?: string } = {},
 ): QueryResult<T> {
   const { db, clock } = useApp();
   const pane = useContext(PaneShown);
@@ -255,7 +272,7 @@ export function useQuery<T>(
   const previous = useRef<T | undefined>(undefined);
   const status = !!opts.status;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const store = useMemo(() => queryStore((sql) => latest.current(sql, clock), db, previous.current, status, inPane), [db, clock, status, inPane, ...deps]);
+  const store = useMemo(() => queryStore((sql) => latest.current(sql, clock), db, previous.current, status, inPane, opts.keep), [db, clock, status, inPane, opts.keep, ...deps]);
   // Before the frame that shows the pane, so its read starts as it draws.
   useLayoutEffect(() => store.show(shown), [store, shown]);
   const result = useSyncExternalStore(store.subscribe, store.getSnapshot);

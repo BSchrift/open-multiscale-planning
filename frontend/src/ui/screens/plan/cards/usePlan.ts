@@ -30,7 +30,7 @@ export function usePlan(data: PlanData) {
   const planning = useStretchPlanning();
   const act = usePlanningActions();
   const ctx = useMemo(() => planContext(data, clock, false), [data, clock]);
-  const pw = useQuery((sql, c) => loadPlanWeek(sql, c), [thisWeek(clock)]).data;
+  const pw = useQuery((sql, c) => loadPlanWeek(sql, c), [thisWeek(clock)], { keep: `plan-week ${thisWeek(clock)}` }).data;
   const wk = useMemo(() => (pw ? weekOnPlan(pw, data, ctx) : null), [pw, data, ctx]);
 
   // Planning resumes where it was, here or on another device, or begins at its first step. A plan that's due gets a

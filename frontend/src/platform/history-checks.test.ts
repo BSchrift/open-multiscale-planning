@@ -270,7 +270,7 @@ describe('the history on a device', () => {
   }, 60_000);
 
   it('works out when each goal last changed in the database, bringing back a row a goal, as every record’s clocks would', async () => {
-    // Goals and Plan read this again on every change while open. Bringing back every record's clocks to find the newest
+    // Plan reads this again on every change while open. Bringing back every record's clocks to find the newest
     // in the page took 84 to 110 ms in Node and 26,089 rows, each crossing the iPhone's bridge.
     const counted = counting();
     const changed = await goalChanges(counted.sql);

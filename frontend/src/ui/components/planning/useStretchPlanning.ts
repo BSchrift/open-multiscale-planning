@@ -16,6 +16,7 @@ export function useStretchPlanning() {
       return due ? { due, ...(await loadTaskPlanning(sql, planningId(due))) } : null;
     },
     [on],
+    { keep: `stretch-planning ${on}` },
   ).data;
   const ahead = data ? blockAhead(data, clock) : undefined;
   const zone = clock.zone();

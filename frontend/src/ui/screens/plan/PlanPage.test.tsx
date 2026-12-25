@@ -74,6 +74,17 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 
+  it('open what they already hold at once, before any of it is read again', async () => {
+    const { db } = await plan(layout);
+    const goal = await screen.findByRole('button', { name: /^Run a 10k\./ });
+    // No read answers any more, as on a long history one takes a second.
+    const reading = db.reading.bind(db);
+    vi.spyOn(db, 'reading').mockImplementation((signal, options) => ({ ...reading(signal, options), all: () => new Promise(() => undefined), get: () => new Promise(() => undefined) }));
+    await userEvent.click(goal);
+    expect(await title('Run a 10k')).toBeVisible();
+    expect(names(await section('This stretch'))).toHaveLength(1);
+  });
+
   it('hold one button for planning, by where planning stands, and it starts there and then', async () => {
     await plan(layout, { now: '2026-12-26T18:00:00Z' });
     const card = (await planCard()).closest('section')!;

@@ -296,7 +296,8 @@ p {
 }
 
 /* From a little above the bar to the foot of the screen, or to the keyboard: three blurs, each stronger and starting
-   lower than the last, then the ground coming up over them. Four layers, as each one costs a frame's time to draw. */
+   lower than the last, then the ground coming up over them. No more than four layers: each
+   is drawn again in every frame the page scrolls. */
 [data-layout='phone'] .tabblur {
   --above: calc(var(--space-12) + var(--space-2));
   position: absolute;

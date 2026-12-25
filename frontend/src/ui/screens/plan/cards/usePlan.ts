@@ -1,9 +1,9 @@
-// PROTOTYPE: Plan as cards. What the page and each opened view read of the plan: the stretch, where planning stands, this
-// week, and every goal's projects.
+// What the Plan page and each opened view read of the plan: the stretch, where planning stands, this week, and every
+// goal's projects.
 
 import { useMemo } from 'react';
-import { addDays, addMonths, thisWeek } from '../../../../core/dates';
-import { planningOpens } from '../../../../core/plan';
+import { addDays, addMonths, localDate, thisWeek } from '../../../../core/dates';
+import { cadenceBefore, planningOpens } from '../../../../core/plan';
 import { updateSettings } from '../../../../core/records';
 import type { Fields } from '../../../../core/types';
 import { useNav } from '../../../app/nav';
@@ -15,8 +15,8 @@ import { loadPlanWeek } from '../data';
 import type { PlanData } from '../data';
 import { adoptProgress, beginFlow, readFlow, usePlanFlow, withProgress } from '../flowState';
 import { firstStretch, planContext, stretchCounts, stretchRows, stretchWeek, weekOnPlan, whereNow } from '../model';
-import { goalCards } from './model';
-import { useGoalState } from './parts';
+import { goalCards, isActive, NO_GOAL } from './model';
+import type { GoalCard } from './model';
 
 export function usePlan(data: PlanData) {
   const { settings } = data;
@@ -75,8 +75,21 @@ export function usePlan(data: PlanData) {
   // With no stretch, projects show over the months a new one would take.
   const st = useMemo(() => cur ?? { start: on, end: addMonths(on, 3) }, [cur?.start, cur?.end, on]);
   const rows = useMemo(() => stretchRows(data, st, ctx), [data, st, ctx]);
-  const cards = useMemo(() => goalCards(data, rows, st), [data, rows, st]);
-  const goalState = useGoalState(data, ctx);
+  const homes = useMemo(() => goalCards(data, rows, st), [data, rows, st]);
+  // What has no goal has a card only while there's something in it.
+  const cards = homes.filter((c) => c.goal || isActive(c));
+
+  /** Where a goal stands with nothing active under it: not now, until a date, or asked about. */
+  const goalState = (card: GoalCard) => {
+    const { goal } = card;
+    if (!goal || isActive(card)) return { notNow: false, asks: false };
+    const notNow = goal.state === 'not_now' && !!goal.not_now_until && goal.not_now_until > on;
+    // Asked once a Not now runs out, or when nothing under the goal has changed for a cadence.
+    const changed = data.changed[goal.id];
+    const quiet = changed !== undefined && localDate(changed, clock.zone()) <= cadenceBefore(settings, on);
+    return { notNow, asks: !notNow && (goal.state === 'not_now' || quiet) };
+  };
+
   return {
     data,
     on,
@@ -101,14 +114,15 @@ export function usePlan(data: PlanData) {
     cta,
     entries,
     /** Starts or resumes planning. */
-    plan: open,
+    open,
     /** Every project in the current plan, goal by goal. */
     now: cards.flatMap((c) => c.now),
     cards,
-    goalState: (key: string) => {
-      const card = cards.find((c) => c.key === key);
-      return card?.goal ? goalState(card.goal, card.now.length + card.future.length + card.practices.length > 0) : { notNow: false, asks: false };
-    },
+    /** A goal's own card, or what has no goal, with or without anything in it. Nothing for a goal dropped or deleted. */
+    cardOf: (key: string) => homes.find((c) => c.key === key),
+    /** Where a practice is. */
+    homeOf: (practice: string) => homes.find((c) => c.practices.some((p) => p.id === practice))?.key ?? NO_GOAL,
+    goalState,
   };
 }
 

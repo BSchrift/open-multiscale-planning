@@ -1,11 +1,10 @@
-// PROTOTYPE: Plan as cards. What the page and its opened views share: menus, changes to a goal, adding, and Archived.
+// What the Plan page and its opened views share: a menu under a button, changes to a goal, adding, and Archived.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import { MAX_TITLE } from '../../../../core/captureTitle';
-import { localDate, nowInstant } from '../../../../core/dates';
-import { cadenceBefore, nextStretch, restoreProject } from '../../../../core/plan';
-import type { PlanContext } from '../../../../core/plan';
+import { nowInstant } from '../../../../core/dates';
+import { nextStretch, restoreProject } from '../../../../core/plan';
 import type { Fields, Objective } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import { useApp, useMutation, useToday } from '../../../app/store';
@@ -16,11 +15,16 @@ import { Menu } from '../../../components/Menu';
 import type { MenuEntry } from '../../../components/Menu';
 import { Pill } from '../../../components/Pill';
 import { useToast } from '../../../components/Toast';
+import { useFocusLanding } from '../../../components/useFocusLanding';
 import { BacklogAdd } from '../../goals/BacklogView';
-import { DeleteGoal } from '../../goals/GoalsPage';
+import { DeleteGoal } from '../../goals/GoalDialogs';
 import type { PlanData } from '../data';
+import { isGoing } from './model';
 
-/** A button that opens a menu under it. */
+/** Where a button's menu opens: this far below it, as a block's Move…'s does. */
+const MENU_GAP = 8;
+
+/** A button that opens a menu under it. Focus is back on the button as its choice runs. */
 export function MenuButton(props: { label: string; entries: readonly MenuEntry[]; onChoose(id: string): void; children(open: (e: MouseEvent<HTMLButtonElement>) => void, on: boolean): ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const close = () => {
@@ -31,7 +35,7 @@ export function MenuButton(props: { label: string; entries: readonly MenuEntry[]
     <>
       {props.children((e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        setAt({ x: r.left, y: r.bottom + 4, from: e.currentTarget });
+        setAt({ x: r.left, y: r.bottom + MENU_GAP, from: e.currentTarget });
       }, !!at)}
       {at && (
         <Menu
@@ -49,69 +53,58 @@ export function MenuButton(props: { label: string; entries: readonly MenuEntry[]
   );
 }
 
-/** Where a goal stands with nothing active under it: resting until a date, or asked about, as Goals asked. */
-export function useGoalState(data: PlanData, ctx: PlanContext) {
-  const { clock } = useApp();
-  const on = useToday();
-  return (goal: Objective, has: boolean) => {
-    const notNow = !has && goal.state === 'not_now' && !!goal.not_now_until && goal.not_now_until > on;
-    const changed = data.changed[goal.id];
-    const quiet = changed !== undefined && localDate(changed, clock.zone()) <= cadenceBefore(ctx.settings, on);
-    return { notNow, asks: !has && !notNow && (goal.state === 'not_now' || quiet) };
-  };
-}
-
-/** What changes a goal: rename, delete, Not now, Drop and Restore, each with its Undo. */
-export function useGoalChanges(ctx: PlanContext) {
+/** What changes a goal: rename, Not now, Drop and Restore, each with its Undo. */
+export function useGoalChanges(data: PlanData) {
   const on = useToday();
   const toast = useToast();
   const set = useMutation(async (w, id: string, fields: Fields<'objective'>) => recorded(w.sql, { writes: [{ type: 'objective', id, fields: await w.set('objective', id, fields) }] }));
-  const change = async (goal: Objective, fields: Fields<'objective'>, name: string, message: string) => {
+  const change = async (goal: Objective, fields: Fields<'objective'>, name: string, message: string, focusUndo = false) => {
     const done = await set.run(goal.id, fields);
-    if (done) toast.show(message, { step: { name, subject: { type: 'objective', id: goal.id }, ...done } });
-    return done;
+    if (done) toast.show(message, { step: { name, subject: { type: 'objective', id: goal.id }, ...done }, focusUndo });
+    return !!done;
   };
   return {
-    rename: (goal: Objective, title: string) => change(goal, { title }, 'Rename', `Renamed to ${title}.`),
-    notNow: (goal: Objective) => change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `${goal.title}: not now.`),
+    rename: (goal: Objective, title: string) => (title === goal.title ? Promise.resolve(true) : change(goal, { title }, 'Rename', `Renamed to ${title}.`)),
+    notNow: (goal: Objective) => change(goal, { state: 'not_now', not_now_until: nextStretch(data.settings, on).start }, 'Not now', `${goal.title}: not now.`),
     drop: (goal: Objective) => change(goal, { state: 'archived' }, 'Drop', `Dropped ${goal.title}.`),
-    restore: (goal: Objective) => change(goal, { state: 'active', not_now_until: null }, 'Restore', `Restored ${goal.title}.`),
+    // Its row goes with it, so focus goes to Undo.
+    restore: (goal: Objective) => change(goal, { state: 'active', not_now_until: null }, 'Restore', `Restored ${goal.title}.`, true),
   };
 }
 
 export type Adding = 'project' | 'practice' | 'task';
 
-/** + Add in a goal's view, by its title and at its foot: a project, a practice or a task under it. With no goal, not a task. */
+/** Add in a goal's view, by its title and at its foot: a project, a practice or a task under it. With no goal, not a task. */
 export function AddButton(props: { goal: Objective | null; iconOnly?: boolean; onChoose(what: Adding): void }) {
   const { goal } = props;
   const name = goal ? `Add to ${goal.title}` : 'Add with no goal';
   return (
-      <MenuButton
-        label={name}
-        entries={[{ id: 'project', label: 'Add project' }, { id: 'practice', label: 'Add practice' }, ...(goal ? [{ id: 'task', label: 'Add task' }] : [])]}
-        onChoose={(id) => props.onChoose(id as Adding)}
-      >
-        {(open, on) =>
-          props.iconOnly ? (
-            <Button variant="icon" icon="plus" label={name} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open} />
-          ) : (
-            <Button variant="quiet" icon="plus" type="button" aria-haspopup="menu" aria-expanded={on} aria-label={name} onClick={open}>
-              Add
-            </Button>
-          )
-        }
-      </MenuButton>
+    <MenuButton
+      label={name}
+      entries={[{ id: 'project', label: 'Add project' }, { id: 'practice', label: 'Add practice' }, ...(goal ? [{ id: 'task', label: 'Add task' }] : [])]}
+      onChoose={(id) => props.onChoose(id as Adding)}
+    >
+      {(open, on) =>
+        props.iconOnly ? (
+          <Button variant="icon" icon="plus" label={name} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open} />
+        ) : (
+          <Button variant="quiet" icon="plus" type="button" aria-haspopup="menu" aria-expanded={on} aria-label={name} onClick={open}>
+            Add
+          </Button>
+        )
+      }
+    </MenuButton>
   );
 }
 
 /** The form for what Add was asked for, where it was asked. */
 export function AddForm(props: { goal: Objective | null; data: PlanData; adding: Adding | null; onClose(): void }) {
-  const { goal, data, adding, onClose: close } = props;
+  const { goal, data, adding, onClose } = props;
   return (
     <>
-      {adding === 'project' && <ProjectAdd objectiveId={goal?.id ?? null} {...(goal ? { goalTitle: goal.title } : { goals: data.objectives })} onClose={close} />}
-      {adding === 'practice' && <PracticeAdd goals={data.objectives} objectiveId={goal?.id ?? null} onClose={close} />}
-      {adding === 'task' && goal && <BacklogAdd goal={goal} onClose={close} />}
+      {adding === 'project' && <ProjectAdd objectiveId={goal?.id ?? null} {...(goal ? { goalTitle: goal.title } : { goals: data.objectives })} onClose={onClose} />}
+      {adding === 'practice' && <PracticeAdd goals={data.objectives} objectiveId={goal?.id ?? null} onClose={onClose} />}
+      {adding === 'task' && goal && <BacklogAdd goal={goal} onClose={onClose} />}
     </>
   );
 }
@@ -123,10 +116,15 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
   const [open, setOpen] = useState(false);
   const [practice, setPractice] = useState(false);
   const [title, setTitle] = useState('');
+  const button = useRef<HTMLButtonElement>(null);
   const add = useMutation(async (w, name: string) => {
     const id = await w.create('objective', { title: name, state: 'active' });
     return { id, ...(await recorded(w.sql, { writes: [{ type: 'objective', id, fields: { deleted_at: nowInstant(clock) } }] })) };
   });
+  const close = () => {
+    button.current?.focus();
+    setOpen(false);
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const name = title.trim();
@@ -135,13 +133,13 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
     if (!added) return;
     const { id, ...done } = added;
     setTitle('');
-    setOpen(false);
+    close();
     toast.show(`Added ${name}.`, { step: { name: 'Add', subject: { type: 'objective', id }, ...done } });
   };
   return (
     <div className="pcfoot">
       <div className="row">
-        <Button variant="quiet" icon="plus" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button ref={button} variant="quiet" icon="plus" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           Add goal
         </Button>
         {!props.loose && (
@@ -151,7 +149,7 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
         )}
       </div>
       <Fold open={open}>
-        <form className="row nowrap pcnewgoal" onSubmit={submit}>
+        <form className="row nowrap pcnewgoal" onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && close()}>
           <input maxLength={MAX_TITLE} className="field grow" aria-label="New goal" autoFocus value={title} onChange={(event) => setTitle(event.target.value)} />
           <Button type="submit">Add</Button>
         </form>
@@ -161,20 +159,21 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
   );
 }
 
-/** Done and dropped projects, and dropped goals, each with Restore. */
-export function Archived(props: { data: PlanData; ctx: PlanContext }) {
-  const { data } = props;
-  const goals = useGoalChanges(props.ctx);
+/** Dropped goals, and done and dropped projects, each with Restore. */
+export function Archived({ data }: { data: PlanData }) {
+  const goals = useGoalChanges(data);
   const apply = usePlanChange();
+  const land = useFocusLanding();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<Objective | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const dropped = data.objectives.filter((g) => g.state === 'archived');
-  const closed = data.plans.filter((p) => p.project.state !== 'active' && p.project.state !== 'paused');
+  const closed = data.plans.filter((p) => !isGoing(p));
   if (!dropped.length && !closed.length) return null;
   return (
     <div className="stack8 archived">
       <div>
-        <button className="seclabel" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button ref={button} className="seclabel" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           Archived ({dropped.length + closed.length})
         </button>
       </div>
@@ -202,7 +201,10 @@ export function Archived(props: { data: PlanData; ctx: PlanContext }) {
               size="compact"
               type="button"
               aria-label={`Restore ${plan.project.title}`}
-              onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
+              onClick={() => {
+                land(() => button.current);
+                void apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } });
+              }}
             >
               Restore
             </Button>

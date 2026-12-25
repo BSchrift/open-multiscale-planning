@@ -1,8 +1,8 @@
 // Navigation, as plain state.
 //
 //   const nav = useNav();
-//   nav.go('goals');                       // that area's root
-//   nav.go('goals', { project: id });      // a sub-page: back returns here, even across tabs
+//   nav.go('plan');                        // that area's root
+//   nav.go('plan', { project: id });       // a sub-page: back returns here, even across tabs
 //   nav.openFlow('planning');              // full screen on phone; exit returns to where you were
 //   nav.openOverlay('capture');            // above everything
 //
@@ -21,6 +21,8 @@ export interface Route {
   params: RouteParams;
   /** Set when this route was reached from another tab, which back returns to. */
   returnTab?: TabId;
+  /** The page's own name, as a goal's on Plan, which back says on a page opened from it. */
+  title?: string;
 }
 
 export interface Overlay {
@@ -48,6 +50,8 @@ export interface Nav {
   back(): void;
   /** Label for the back button, such as More, or null at a tab's root. */
   backLabel: string | null;
+  /** Names the page these params opened, once its screen has read what it's called, and again as that changes. */
+  nameRoute(params: RouteParams, title: string): void;
   openFlow(area: AreaId, params?: RouteParams): void;
   closeFlow(): void;
   openOverlay(area: AreaId, params?: RouteParams): void;
@@ -99,11 +103,7 @@ const stackOf = (state: NavState, tab: TabId): Route[] => state.stacks[tab] ?? [
 export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[], byTab = false): ScreenMotion | null {
   if (was.flow || now.flow) return null;
   const [from, to] = [stackOf(was, was.tab), stackOf(now, now.tab)];
-  // A page opened from a card, as a goal's on Plan with thin bars, grows out of it and shrinks back into it.
-  if (was.tab === now.tab) {
-    if (to.length === from.length) return null;
-    return to.length > from.length ? (to[to.length - 1]!.params.card ? 'grow' : 'forward') : from[from.length - 1]!.params.card ? 'shrink' : 'back';
-  }
+  if (was.tab === now.tab) return to.length === from.length ? null : to.length > from.length ? 'forward' : 'back';
   if (!byTab && to[to.length - 1]!.returnTab === was.tab) return 'forward';
   if (!byTab && from[from.length - 1]!.returnTab === now.tab) return 'back';
   const place = (tab: TabId) => (tab === 'search' ? tabs.length : tabs.indexOf(tab));
@@ -127,9 +127,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   const move = useCallback((change: (s: NavState) => NavState, byTab = false) => {
     setState((s) => {
       const now = change(s);
-      const way = screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab);
-      const paged = way === 'shrink' ? s : now;
-      screenMoves(way, stackOf(paged, paged.tab).at(-1)?.params.card);
+      screenMoves(screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab));
       return now;
     });
   }, [layout]);
@@ -181,12 +179,19 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
     });
   }, [move]);
 
+  const nameRoute = useCallback((params: RouteParams, title: string) => {
+    setState((s) => {
+      const named = (r: Route) => r.params === params && r.title !== title;
+      if (!Object.values(s.stacks).some((stack) => stack?.some(named))) return s;
+      return { ...s, stacks: Object.fromEntries(Object.entries(s.stacks).map(([tab, stack]) => [tab, stack?.map((r) => (named(r) ? { ...r, title } : r))])) };
+    });
+  }, []);
+
   const value = useMemo<Nav>(() => {
     const stack = stackOf(state, state.tab);
     const route = stack[stack.length - 1]!;
     const previous = stack[stack.length - 2];
-    // A page with a name of its own, as a goal's on Plan, is what back says.
-    const backLabel = !previous ? null : ((!route.returnTab && previous.params.title) || tabLabel(route.returnTab ?? previous.area));
+    const backLabel = !previous ? null : ((!route.returnTab && previous.title) || tabLabel(route.returnTab ?? previous.area));
     return {
       tabs: layout === 'phone' ? PHONE_TABS : DESKTOP_TABS,
       tab: state.tab,
@@ -198,12 +203,13 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       selectTab,
       back,
       backLabel,
+      nameRoute,
       openFlow: (area, params = {}) => setState((s) => ({ ...s, flow: { area, params } })),
       closeFlow: () => setState((s) => ({ ...s, flow: null })),
       openOverlay,
       closeOverlay,
     };
-  }, [state, layout, go, selectTab, back, openOverlay, closeOverlay]);
+  }, [state, layout, go, selectTab, back, nameRoute, openOverlay, closeOverlay]);
 
   return (
     <NavContext.Provider value={value}>

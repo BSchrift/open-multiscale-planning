@@ -694,7 +694,7 @@
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
-/* A hollow ring, as a backlog has on Goals, where a project has its filled square. */
+/* A hollow ring, as a goal's own tasks have, where a project has its filled square. */
 [data-layout] .pxbacklogpick .kring {
   flex: none;
   width: 10px;

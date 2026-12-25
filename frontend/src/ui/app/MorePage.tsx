@@ -4,7 +4,6 @@ import type { Clock } from '../../core/clock';
 import type { Sql } from '../../core/db';
 import { moreLine as analyticsLine } from '../screens/analytics/moreLine';
 import { moreLine as doneLine } from '../screens/done/moreLine';
-import { moreLine as oneoffsLine } from '../screens/oneoffs/moreLine';
 import { moreLine as planLine } from '../screens/plan/moreLine';
 import { moreLine as settingsLine } from '../screens/settings/moreLine';
 import { inputTime, perf } from '../../core/perf';
@@ -17,7 +16,6 @@ import { Icon } from '../components/ds/Icon';
 
 const LINES: Partial<Record<AreaId, (sql: Sql, clock: Clock) => Promise<string | null>>> = {
   plan: planLine,
-  oneoffs: oneoffsLine,
   analytics: analyticsLine,
   done: doneLine,
   settings: settingsLine,
@@ -32,7 +30,7 @@ function MoreRow(props: { area: AreaId; line: string | null }) {
         nav.go(props.area);
       }}
     >
-      <span className={props.area === 'oneoffs' ? 'mhead' : undefined}>
+      <span>
         <span style={{ display: 'block' }}>{AREAS[props.area].label}</span>
         {line && (
           <span className="small quiet" style={{ display: 'block' }}>

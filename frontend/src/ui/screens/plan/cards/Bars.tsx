@@ -1,5 +1,5 @@
-// PROTOTYPE: Plan as cards. Drawings of the stretch: a slim bar a project and a lane a goal, for versions 1 and 2, and a
-// project's own timeline. Version 3's are in Quiet.tsx. Each says nothing to a screen reader: the card it's on has its words.
+// Drawings of the stretch: its months, a slim bar a project, and a project's own timeline. The current plan's card draws
+// named ones (NamedBars.tsx). Each says nothing to a screen reader: what it's on has its words.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -7,11 +7,9 @@ import { formatDate, formatMonth } from '../../../../core/dates';
 import type { Stretch } from '../../../../core/plan';
 import type { LocalDate } from '../../../../core/types';
 import { TimelineDiamond } from '../../../components/MilestoneDiamond';
-import { axisMonths, axisPercent } from '../../../components/TimelineBar';
-import type { StretchRow } from '../model';
-import { weekColumn } from '../Timeline';
-import { lookOf, monthsNamed, pack, pieceOf, planOption, spanOf, todayAt } from './model';
-import type { GoalCard } from './model';
+import { axisPercent } from '../../../components/TimelineBar';
+import type { StretchRow, WeekAim } from '../model';
+import { lookOf, monthsNamed, spanOf, todayAt } from './model';
 
 interface Scale {
   st: Stretch;
@@ -20,14 +18,14 @@ interface Scale {
 }
 
 /** The stretch's first and last days, the months between and Today, over a timeline. */
-export function Months(props: Scale & { room?: number; large?: boolean }) {
+export function Months(props: Scale & { large?: boolean }) {
   const { st, on, large } = props;
   return (
     <span className="pcmonths" aria-hidden="true">
       <span>{formatDate(st.start)}</span>
       {/* At the accessibility text sizes only the ends fit. */}
       {!large &&
-        monthsNamed(st, on, props.room ?? 10).map(({ month, left }) => (
+        monthsNamed(st, on).map(({ month, left }) => (
           <span key={month} style={{ left: `${left}%` }}>
             {formatMonth(month)}
           </span>
@@ -38,56 +36,35 @@ export function Months(props: Scale & { room?: number; large?: boolean }) {
   );
 }
 
-/** The months' lines and today's, behind and over the bars in them. */
+/** Today's line over the bars. */
 function Chart(props: Scale & { className: string; children: ReactNode }) {
-  const { st, on } = props;
   return (
     <span className={`pcchart ${props.className}`} aria-hidden="true">
-      {axisMonths(st).map((m) => (
-        <i key={m} className="gtick" style={{ left: `${axisPercent(st, m)}%` }} />
-      ))}
       {props.children}
-      <i className="pctoday" style={{ left: `${todayAt(st, on)}%` }} />
+      <i className="pctoday" style={{ left: `${todayAt(props.st, props.on)}%` }} />
     </span>
   );
 }
 
-/** What's done of a bar, solid, what's late, hatched (but not in version 3, which is quieter), and a pause's gaps in what's left, so none rests on colour. */
-const Work = (props: { fill: number; owed: number; paused: boolean }) => (
-  <>
-    {props.paused && <em style={{ left: `${(props.fill + 100) / 2}%` }} />}
-    <i style={{ width: `${props.fill}%` }} />
-    {props.owed > props.fill && planOption() !== 3 && <b style={{ left: `${props.fill}%`, width: `${props.owed - props.fill}%` }} />}
-  </>
-);
-
-/** A project's bar: outlined over its dates, filled as far as its work is done, and hatched where work is late. */
-function Bar(props: Scale & { row: StretchRow }) {
-  const s = spanOf(props.row, props.st, props.on);
-  const cls = ['pcbar', lookOf(props.row), s.before && 'before', s.after && 'after'].filter(Boolean).join(' ');
+/** A project's bar: outlined over its dates and filled as far as its work is done, with a pause's gaps in what's left. */
+function Bar(props: { row: StretchRow; st: Stretch }) {
+  const { row, st } = props;
+  const s = spanOf(row, st);
+  const cls = ['pcbar', lookOf(row), s.before && 'before', s.after && 'after'].filter(Boolean).join(' ');
   return (
-    <span className={cls} data-bar={props.row.plan.project.id} style={{ left: `${s.left}%`, width: `${s.width}%` }}>
-      <Work fill={s.fill} owed={s.owed} paused={props.row.st.pill === 'Paused'} />
+    <span className={cls} style={{ left: `${s.left}%`, width: `${s.width}%` }}>
+      {row.st.pill === 'Paused' && <em style={{ left: `${(s.fill + 100) / 2}%` }} />}
+      <i style={{ width: `${s.fill}%` }} />
     </span>
   );
 }
 
-/** A project as a short piece, with no dates, in a peek. */
-export const Piece = ({ row, later }: { row: StretchRow; later?: boolean }) => (
-  <span className={`pcbar ${later ? 'is-later' : lookOf(row)}`} aria-hidden="true">
-    {!later && <Work {...pieceOf(row)} paused={row.st.pill === 'Paused'} />}
-  </span>
-);
-
-/** A project's own timeline, in an opened view: its bar, its milestones and end, and this week. */
-export function ProjectTrack(props: Scale & { row: StretchRow; week: LocalDate }) {
-  const { st, on, row } = props;
-  const week = weekColumn(st, props.week);
+/** A project's own timeline, in an opened view: its bar, its milestones and its end. */
+export function ProjectTrack({ row, st, on }: Scale & { row: StretchRow }) {
   return (
     <Chart st={st} on={on} className="track">
-      {week && <i className="pcweek" style={{ left: `${week.left}%`, width: `${week.width}%` }} />}
       <span className="pcline">
-        <Bar row={row} st={st} on={on} />
+        <Bar row={row} st={st} />
       </span>
       {row.marks.map((m) => (
         <TimelineDiamond key={m.key} percent={axisPercent(st, m.date)} state={m.state} />
@@ -96,7 +73,7 @@ export function ProjectTrack(props: Scale & { row: StretchRow; week: LocalDate }
   );
 }
 
-/** Option 1: a slim bar a project, one under the other, the goals' a little apart in the order of their cards. */
+/** A slim bar a project, goal by goal, for the largest text sizes, where a name has no room on its bar. */
 export function ThinBars(props: Scale & { groups: readonly StretchRow[][] }) {
   return (
     <Chart st={props.st} on={props.on} className="thin">
@@ -106,7 +83,7 @@ export function ThinBars(props: Scale & { groups: readonly StretchRow[][] }) {
           <span key={g[0]!.plan.project.id} className="pcgroup">
             {g.map((row) => (
               <span key={row.plan.project.id} className="pcline">
-                <Bar row={row} st={props.st} on={props.on} />
+                <Bar row={row} st={props.st} />
               </span>
             ))}
           </span>
@@ -115,35 +92,15 @@ export function ThinBars(props: Scale & { groups: readonly StretchRow[][] }) {
   );
 }
 
-/** Option 2: a lane a goal, its name beside it, with its bars on as few lines as they fit. */
-export function Lanes(props: Scale & { cards: readonly GoalCard[] }) {
-  const { st, on } = props;
+/** An aim's week on desktop: done solid, planned striped, the aim as a tick. Its words are beside it and in the row's name. */
+export function AimBar(props: { aim: WeekAim }) {
+  const { aim, done, ahead } = props.aim;
+  const pct = (n: number) => `${(n / Math.max(aim, done + ahead, 1)) * 100}%`;
   return (
-    <span className="pclanes" aria-hidden="true">
-      <span />
-      <Months st={st} on={on} room={17} />
-      {props.cards
-        .filter((c) => c.now.length)
-        .map((card) => {
-          const bars = card.now.map((row) => {
-            const s = spanOf(row, st, on);
-            return { row, from: s.left, to: s.left + s.width };
-          });
-          return (
-            <span key={card.key} className="pclane">
-              <span className="pclanename">{card.title}</span>
-              <Chart st={st} on={on} className="thin">
-                {pack(bars.toSorted((a, b) => a.from - b.from), 1).map((line) => (
-                  <span key={line[0]!.row.plan.project.id} className="pcline">
-                    {line.map(({ row }) => (
-                      <Bar key={row.plan.project.id} row={row} st={st} on={on} />
-                    ))}
-                  </span>
-                ))}
-              </Chart>
-            </span>
-          );
-        })}
+    <span className="staim" aria-hidden="true">
+      <span className="stdone" style={{ width: pct(done) }} />
+      <span className="stplanned" style={{ left: pct(done), width: pct(ahead) }} />
+      <span className="stmtick" style={{ left: pct(aim) }} />
     </span>
   );
 }

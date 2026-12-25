@@ -3,20 +3,19 @@
 // list's names, for the tag filter on its Inbox step. Looking back reads time worked, which is heavier, so it loads on
 // its own.
 
-import { loadAnalyticsData, recentPace, stretchAnalytics } from '../../../core/analytics';
-import type { Pace, TimeRow } from '../../../core/analytics';
+import { loadAnalyticsData, recentPace, stretchAnalytics, weekAnalytics } from '../../../core/analytics';
+import type { Pace, PracticeRow, TimeRow } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
-import { dayRange, nowInstant, thisWeek, today } from '../../../core/dates';
+import { dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { backlogTouches } from '../../../core/backlog';
 import { gatherBacklogs, gatherPlans } from '../../../core/plan';
 import type { ProjectPlan, Stretch } from '../../../core/plan';
-import { cachedTagList, goalChanges, inboxTasks, oneOffTasks, projectTasks } from '../../../core/queries';
+import { blocksInRange, cachedTagList, goalChanges, inboxTasks, oneOffTasks, projectTasks } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
-import { getSettings, listRecords } from '../../../core/records';
+import { getRecord, getSettings, listRecords, outcomeId } from '../../../core/records';
 import { isOpenTask } from '../../../core/tasks';
-import type { AwayPeriod, Objective, Practice, Settings, Task } from '../../../core/types';
-import { practiceWeekTime } from '../goals/data';
+import type { AwayPeriod, BlockOutcome, Objective, Practice, Settings, Task, TimeBlock } from '../../../core/types';
 import { loadWeek } from '../week/data';
 
 export interface PlanData {
@@ -74,6 +73,27 @@ export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<Pl
 export async function loadPlanWeek(sql: Sql, clock: Clock) {
   const week = await loadWeek(sql, clock, thisWeek(clock));
   return { week, practiceWeek: await practiceWeekTime(sql, clock, week.records) };
+}
+
+/** This week's time against target, by practice id. */
+async function practiceWeekTime(
+  sql: Sql,
+  clock: Clock,
+  records: { objectives: Objective[]; practices: Practice[]; away: AwayPeriod[] },
+): Promise<Record<string, PracticeRow>> {
+  const week = thisWeek(clock);
+  const blocks: TimeBlock[] = (await blocksInRange(sql, weekRange(week, clock.zone())))
+    .filter((b) => b.practice_id)
+    .map((b) => ({ id: b.id, practice_id: b.practice_id, start: b.start, end: b.end, tz: b.tz ?? clock.zone(), started_at: b.started_at, ended_at: b.ended_at }));
+  const outcomes = (await Promise.all(blocks.map((b) => getRecord(sql, 'block_outcome', outcomeId(b.id))))).filter(
+    (o): o is BlockOutcome => !!o && !o.deleted_at,
+  );
+  const time = weekAnalytics(
+    { ...records, projects: [], milestones: [], tasks: [], blocks, outcomes, avoided_slots: [] },
+    clock,
+    week,
+  );
+  return Object.fromEntries(time.practices.map((row) => [row.id, row]));
 }
 
 export type PlanWeek = Awaited<ReturnType<typeof loadPlanWeek>>;

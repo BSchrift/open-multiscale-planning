@@ -5,13 +5,8 @@
 // the new one has come in. The new page takes taps, focus and what a screen reader reads from its first frame. The way
 // each moves is data from the navigation (nav.tsx), never a guess from timing.
 
-import { growFrom, shrinkInto } from './grow';
-
-/**
- * Into a page and back out of one, or to a tab further right (or down the sidebar) and to one further left (or up). Or
- * out of a card on the page left and back into it.
- */
-export type ScreenMotion = 'forward' | 'back' | 'next' | 'previous' | 'grow' | 'shrink';
+/** Into a page and back out of one, or to a tab further right (or down the sidebar) and to one further left (or up). */
+export type ScreenMotion = 'forward' | 'back' | 'next' | 'previous';
 
 /** With reduced motion nothing slides, grows or fades on its own. */
 export const still = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -48,8 +43,6 @@ export function fadeAway(toast: HTMLElement, words: HTMLElement): void {
 /** A change of screen: the way it went, the page it brings in, and the pages it left, each with what lets it go. */
 interface ScreenMove {
   way: ScreenMotion;
-  /** The card a page grows out of or shrinks into, by its data-card. */
-  card?: string | undefined;
   page: HTMLElement | null;
   left: Map<HTMLElement, () => void>;
   /** Where each page the change before was moving had got to as this one took over, as a share of its width. */
@@ -110,8 +103,8 @@ function end(move: ScreenMove): void {
 }
 
 /** Says which way the change drawn next moves the screen, or that it doesn't (nav.tsx). */
-export function screenMoves(way: ScreenMotion | null, card?: string): void {
-  coming = way && !still() ? { way, card, page: null, left: new Map(), at: new Map(), stops: [], over: false } : null;
+export function screenMoves(way: ScreenMotion | null): void {
+  coming = way && !still() ? { way, page: null, left: new Map(), at: new Map(), stops: [], over: false } : null;
 }
 
 /**
@@ -151,7 +144,6 @@ export function enterScreen(page: HTMLElement, move = screenMove()): void {
   void getComputedStyle(page).animationName;
   page.dataset.enter = move.way;
   for (const left of move.left.keys()) left.dataset.leave = move.way;
-  if (move.way === 'grow') growFrom(page, cardOn([...move.left.keys()], move.card));
   void Promise.allSettled(page.getAnimations().map((a) => a.finished)).then(() => {
     if (entering.get(page) === move) {
       entering.delete(page);
@@ -195,10 +187,7 @@ function hold(move: ScreenMove, page: HTMLElement, gone: () => void): void {
   // Read between, so a page that was leaving the same way starts over from where it is.
   void getComputedStyle(page).animationName;
   page.dataset.leave = move.way;
-  if (move.way === 'shrink') shrinkInto(page, cardOn([move.page], move.card));
 }
-
-const cardOn = (pages: HTMLElement[], card = '') => pages.map((p) => p.querySelector<HTMLElement>(`[data-card="${CSS.escape(card)}"]`)).find((c) => !!c) ?? null;
 
 /** Holds a page the screen moved from, moving it with the page coming in until that has come in; then `gone`. */
 export function leaveScreen(page: HTMLElement, gone: () => void): void {
@@ -226,7 +215,6 @@ export function leaveCopy(page: HTMLElement): void {
     copy.setAttribute('aria-hidden', 'true');
     copy.setAttribute('inert', '');
     parent.append(copy);
-    copy.dataset.scrolled = String(top);
     // shortcut: only the page's own scroll is kept; a box scrolled inside it shows from its start while it goes. Copy
     // those too if a page taken away ever has one.
     copy.scrollTop = top;

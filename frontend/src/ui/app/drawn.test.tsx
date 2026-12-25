@@ -60,15 +60,21 @@ const cases: Case[] = [
   { mark: 'week:drawn', layout: 'desktop', tab: 'Week', pane: 'Week', seed: withBlock, drawn: () => holds('Week', /Write the report/) },
   { mark: 'done:drawn', layout: 'desktop', tab: 'Done', pane: 'Done', drawn: () => !!pane('Done') && !!within(pane('Done')!).queryByRole('heading', { name: 'Monday, Nov 2', level: 1 }) },
   { mark: 'analytics:drawn', layout: 'desktop', tab: 'Analytics', pane: 'Analytics', drawn: () => !!pane('Analytics') && !!within(pane('Analytics')!).queryByRole('heading', { name: 'Reliability' }) },
-  // Its stretch's card, and This week's, from a read of its own.
-  { mark: 'plan:drawn', layout: 'phone', tab: 'Plan', pane: 'Plan', drawn: () => !!pane('Plan') && !!within(pane('Plan')!).queryByRole('button', { name: /^This week, / }) },
   {
-    mark: 'goals:drawn',
+    mark: 'plan:drawn',
     layout: 'phone',
-    tab: 'Goals',
-    pane: 'Goals',
+    tab: 'Plan',
+    pane: 'Plan',
     seed: (w) => w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1'),
-    drawn: () => !!pane('Goals') && !!within(pane('Goals')!).queryByRole('button', { name: /^Learn to bake bread/ }),
+    drawn: () => !!pane('Plan') && !!within(pane('Plan')!).queryByRole('button', { name: /^Learn to bake bread/ }),
+  },
+  {
+    mark: 'oneoffs:drawn',
+    layout: 'phone',
+    tab: 'One offs',
+    pane: 'One offs',
+    seed: (w) => w.create('task', { kind: 'one_off', title: 'Fix the gate', schedule: { type: 'once' } }, 'o1'),
+    drawn: () => !!pane('One offs') && !!within(pane('One offs')!).queryByRole('button', { name: 'Fix the gate' }),
   },
   {
     mark: 'inbox:drawn',
@@ -91,7 +97,7 @@ describe('drawn marks', () => {
       if (c.pane !== 'Today') await userEvent.click(await tab(c.tab));
       await waitFor(() => expect(drawn.seen.length).toBeGreaterThan(0));
       // Shown again, its pane is drawn afresh.
-      await userEvent.click(await tab(c.pane === 'Today' ? 'Goals' : 'Today'));
+      await userEvent.click(await tab(c.pane === 'Today' ? 'Plan' : 'Today'));
       const away = drawn.seen.length;
       await userEvent.click(await tab(c.tab));
       await waitFor(() => expect(drawn.seen.length).toBeGreaterThan(away));

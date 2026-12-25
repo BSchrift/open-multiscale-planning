@@ -1,7 +1,8 @@
 // Every area of the app, each rendered from src/ui/screens/<area>/index.tsx with a default export taking
 // ScreenProps. Areas navigate to each other with useNav, and what several of them show lives in components/. A few
 // files are another area's own, reused as they are: Today's Unscheduled is Week's lane, Setup asks for hours and
-// Google Calendar as Settings does, and the Schedule step drags blocks on Week's phone day.
+// Google Calendar as Settings does, and the Schedule step drags blocks on Week's phone day. A project's page and a goal's
+// own tasks', in screens/goals, are Plan's.
 
 import type { ComponentType } from 'react';
 import { lazyScreen } from './screenLoad';
@@ -31,7 +32,6 @@ export type AreaId =
   | 'practice'
   | 'planning'
   | 'plan'
-  | 'goals'
   | 'oneoffs'
   | 'notes'
   | 'analytics'
@@ -71,7 +71,6 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
   practice: { label: 'Practice', Screen: lazyScreen(() => import('../screens/practice')) },
   planning: { label: 'Plan your week', Screen: lazyScreen(() => import('../screens/planning')) },
   plan: { label: 'Plan', Screen: lazyScreen(() => import('../screens/plan')) },
-  goals: { label: 'Goals', Screen: lazyScreen(() => import('../screens/goals')) },
   oneoffs: { label: 'One offs', Screen: lazyScreen(() => import('../screens/oneoffs')) },
   notes: { label: 'Notes', Screen: lazyScreen(() => import('../screens/notes')) },
   analytics: { label: 'Analytics', Screen: lazyScreen(() => import('../screens/analytics')) },
@@ -102,11 +101,9 @@ export function tabLabel(tab: TabId): string {
 
 /**
  * Where an area opens. On phone, Week is Today's: a link to Week, from the app, a widget, a notification or `#/week`,
- * opens Today on that week, with the same params, such as a task to place. Goals is Plan's on both layouts: a link to a
- * goal, a project or a goal's own tasks opens it there, with the same params.
+ * opens Today on that week, with the same params, such as a task to place.
  */
-export function areaOn<A extends TabId>(area: A, layout: Layout): A | 'today' | 'plan' {
-  if (area === 'goals') return 'plan';
+export function areaOn<A extends TabId>(area: A, layout: Layout): A | 'today' {
   return layout === 'phone' && area === 'week' ? 'today' : area;
 }
 

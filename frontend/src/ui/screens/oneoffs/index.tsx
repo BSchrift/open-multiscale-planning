@@ -14,6 +14,7 @@ import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../..
 import { placedMessage, placeSetTimes } from '../../../core/setTimes';
 import type { Fields, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useDrawnMark } from '../../app/drawn';
 import { useLater } from '../../app/laterSetting';
 import type { ScreenProps } from '../../app/registry';
 import { useShowCompleted } from '../../app/showCompleted';
@@ -41,6 +42,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     },
     [day],
   ).data;
+  useDrawnMark('oneoffs', !!data);
   const all = data?.rows ?? [];
   const tags = useFilterTags(!!data)?.known;
   const known = tags ?? [];

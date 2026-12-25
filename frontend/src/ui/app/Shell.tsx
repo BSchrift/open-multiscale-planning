@@ -136,7 +136,8 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
-          <Icon name="chevron-left" size={16} /> {nav.backLabel}
+          <Icon name="chevron-left" size={16} />
+          <span>{nav.backLabel}</span>
         </button>
       )}
       <PaneShown.Provider value={visible}>

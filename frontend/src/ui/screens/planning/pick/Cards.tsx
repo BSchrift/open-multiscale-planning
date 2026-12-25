@@ -309,7 +309,7 @@ export function Others(props: ListProps) {
   );
 }
 
-/** No projects yet: the way to Goals, where projects are made. */
+/** No projects yet: the way to Plan, where projects are made. */
 export function EmptyCard(props: { children?: ReactNode }) {
   const nav = useNav();
   const toast = useToast();
@@ -322,7 +322,7 @@ export function EmptyCard(props: { children?: ReactNode }) {
           className="link small"
           type="button"
           onClick={() => {
-            nav.go('goals');
+            nav.go('plan');
             toast.show('Planning saved.');
           }}
         >

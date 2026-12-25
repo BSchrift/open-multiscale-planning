@@ -29,7 +29,7 @@ import { SelectToggleBar, toggled } from '../goals/BacklogView';
 import { Said, SelectRow } from '../../components/TaskRow';
 import { spokenMinutes } from '../../components/planning/usePlanning';
 import { ProjectProgress } from '../goals/ProjectTimeline';
-// The project timeline's finer points live with the Goals screen, which may not have loaded yet.
+// The project timeline's finer points live with a project's page, which may not have loaded yet.
 import '../goals/goals.css';
 import type { LookBack, PlanData } from './data';
 import { paceLine } from './FitBlock';
@@ -131,7 +131,7 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
  * A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then its Later tasks with no date, each
  * with Bring back and Drop, as the stretch reviews One offs' (LaterReview.tsx), then the rest, each with its tags. A Later
  * task with a day comes back on it, so it isn't listed. Make a project from these ticks tasks for a new project under the
- * goal, as Select does on Goals.
+ * goal, as Select does in the goal.
  */
 function BacklogPreview(props: {
   goal: Objective;
@@ -170,7 +170,7 @@ function BacklogPreview(props: {
   const rest = open.filter((t) => !since(t) && !parked(t));
   const oldest = untouched.map((t) => since(t)!).sort()[0];
   const pills = (t: Task) => <TagPills tags={tagsOf(t.tags)} colourOf={props.colourOf} size="meta" />;
-  // Each answer takes its row away, so focus moves to the next row's first button in its group, else to Open in Goals.
+  // Each answer takes its row away, so focus moves to the next row's first button in its group, else to Open in Plan.
   const answer = (t: Task, how: 'keep' | 'back' | 'drop') => {
     const group = untouched.includes(t) ? 'keep' : 'back';
     const at = (group === 'keep' ? untouched : undated).indexOf(t);
@@ -333,7 +333,7 @@ export function GoalsStep(props: {
   onNext(): void;
   /** Leaves planning, saved, for the project's own page. */
   onOpenProject(id: string): void;
-  /** Leaves planning, saved, for a goal on Goals, where its backlog is. */
+  /** Leaves planning, saved, for a goal on Plan, where its backlog is. */
   onOpenGoal(id: string): void;
 }) {
   const { data, ctx, st, behind, look, phone, act } = props;
@@ -388,7 +388,7 @@ export function GoalsStep(props: {
   const notNowFields = { state: 'not_now' as const, not_now_until: askAgain };
   const notNowText = (g: Objective) => `${g.title}: not now, asking again ${formatDate(askAgain)}.`;
 
-  // In the project colour its blocks have on the week, with the status the Goals page gives it.
+  // In the project colour its blocks have on the week, with the status Plan gives it.
   const block = (plan: ProjectPlan, g: Objective) => {
     const { project } = plan;
     const stat = status(plan, ctx);
@@ -445,7 +445,7 @@ export function GoalsStep(props: {
     const projects = plans.filter((p) => p.project.objective_id === g.id);
     const own = practices.filter((p) => p.objective_id === g.id);
     const has = projects.length + own.length > 0;
-    // Asked once a Not now runs out, or when nothing under it has changed for a cadence, as the Goals page asks.
+    // Asked once a Not now runs out, or when nothing under it has changed for a cadence, as its view on Plan asks.
     const changed = data.changed[g.id];
     const quiet = changed !== undefined && localDate(changed, ctx.clock.zone()) <= cadenceBefore(ctx.settings, on);
     const asks = !has && (g.state === 'not_now' || quiet);

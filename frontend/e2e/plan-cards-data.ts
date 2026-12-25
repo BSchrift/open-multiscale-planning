@@ -1,9 +1,10 @@
-// PROTOTYPE: Plan as cards. A made-up account the size of a real one: 6 goals, 16 projects in the stretch (3 behind, 2
-// overdue, 1 past its end date, 1 with no tasks, 1 paused, 1 not started), 5 future ones, 2 with no goal, 9 practices.
+// A made-up account the size of a real one, for Plan's cards: 6 goals, 16 projects in the stretch (3 behind, 2 overdue, 1
+// past its end date, 1 with no tasks, 1 paused, 1 not started), 2 of them with no goal, 5 future ones and 9 practices.
+// The names are as long as real ones: on short bars, on bars that start late, and one of about 60 letters in the middle.
 
 import { expect } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, screenStill, seed, settled } from './seed';
+import { openSeeded, screenStill } from './seed';
 import type { Seed } from './seed';
 
 // Wednesday Nov 18, 2026, 10:12am. The stretch is Oct 1 to Dec 31.
@@ -49,25 +50,25 @@ export const RECORDS: Seed[] = [
   goal('g2', 'Speak Spanish', 2),
   goal('g3', 'Run a half marathon', 3),
   goal('g4', 'Cook more at home', 4),
-  goal('g5', 'Tidy up the finances', 5),
+  goal('g5', 'Keep the family finances in order', 5),
   goal('g6', 'Learn to sail', 6),
   goal('g7', 'Play the ukulele', 7, { state: 'archived' }),
 
-  project('p01', 'g1', 'Kitchen renovation', '2026-10-05', '2026-12-18', { weekly_aim: 240 }),
+  project('p01', 'g1', 'Replace the kitchen lights and sockets', '2026-10-05', '2026-12-18', { weekly_aim: 240 }),
   milestone('p01a', 'p01', 'Choose a contractor', '2026-10-23', met),
   milestone('p01b', 'p01', 'Order the cabinets', '2026-11-12'),
   milestone('p01c', 'p01', 'Fit the worktop', '2026-12-07'),
   ...tasks('p01', 'p01a', ['Compare three quotes', 'Sign the contract'], 2),
   ...tasks('p01', 'p01b', ['Measure the alcove', 'Pick the handles', 'Send the order'], 1),
   ...tasks('p01', 'p01c', ['Choose the stone', 'Book the fitter', 'Clear the old units']),
-  project('p02', 'g1', 'Paint the spare room', '2026-11-09', '2026-12-04'),
+  project('p02', 'g1', 'Paint the spare room and fix the skirting', '2026-11-09', '2026-12-04'),
   milestone('p02a', 'p02', 'Walls prepared', '2026-11-21'),
   ...tasks('p02', 'p02a', ['Fill the cracks', 'Tape the skirting'], 1),
   ...tasks('p02', null, ['First coat', 'Second coat']),
   project('p03', 'g1', 'Fix the garden fence', '2026-10-12', '2026-12-30', { state: 'paused' }),
   milestone('p03a', 'p03', 'Posts in', '2026-12-05'),
   ...tasks('p03', 'p03a', ['Buy four posts', 'Dig the holes', 'Set the posts'], 1),
-  project('p14', 'g1', 'Insulate the loft', '2026-10-19', '2026-12-11'),
+  project('p14', 'g1', 'Insulate the loft and box in the pipes', '2026-10-19', '2026-12-11'),
   milestone('p14a', 'p14', 'Boards lifted', '2026-11-25'),
   ...tasks('p14', 'p14a', ['Clear the boxes', 'Measure the joists', 'Order the rolls', 'Lay the rolls', 'Refit the hatch'], 2),
   project('f1', 'g1', 'Re-tile the bathroom', '2027-01-11', '2027-03-26'),
@@ -80,7 +81,7 @@ export const RECORDS: Seed[] = [
   milestone('p04b', 'p04', 'Units 7 to 10', '2026-11-27'),
   ...tasks('p04', 'p04a', ['Unit 5', 'Unit 6', 'Mid-course test'], 3),
   ...tasks('p04', 'p04b', ['Unit 7', 'Unit 8', 'Unit 9', 'Unit 10']),
-  project('p05', 'g2', 'Plan the trip to Valencia', '2026-10-26', '2026-12-11'),
+  project('p05', 'g2', 'Plan the trip to Valencia with the cousins', '2026-10-26', '2026-12-11'),
   milestone('p05a', 'p05', 'Flights booked', '2026-11-25'),
   ...tasks('p05', 'p05a', ['Agree the dates', 'Compare flights', 'Book the flights'], 2),
   ...tasks('p05', null, ['Find a flat', 'List places to eat']),
@@ -92,15 +93,15 @@ export const RECORDS: Seed[] = [
   ...tasks('p06', 'p06a', ['Write weeks 5 to 8', 'Buy running socks', 'Map a flat 10 km route', 'Log week 5'], 2),
   project('p07', 'g3', 'Enter two spring races', '2026-11-09', '2026-12-20'),
 
-  project('p08', 'g4', 'Clear out the pantry', '2026-10-19', '2026-11-13'),
+  project('p08', 'g4', 'Clear out the pantry and the hall cupboard', '2026-10-19', '2026-11-13'),
   ...tasks('p08', null, ['Empty the top shelves', 'Label the jars', 'Donate the spare tins'], 2),
   project('p09', 'g4', 'Twelve dinners by heart', '2026-10-01', '2026-12-31'),
   milestone('p09a', 'p09', 'Six dinners', '2026-11-20'),
   ...tasks('p09', 'p09a', ['Dal and rice', 'Roast chicken', 'Mushroom risotto', 'Fish tacos'], 3),
-  project('p10', 'g4', 'Winter supper for ten', '2026-12-01', '2026-12-19'),
+  project('p10', 'g4', 'Winter supper for all the neighbours', '2026-12-01', '2026-12-19'),
   ...tasks('p10', null, ['Plan the menu', 'Send the invitations']),
 
-  project('p11', 'g5', 'File the tax return', '2026-11-02', '2027-01-29'),
+  project('p11', 'g5', "Send the accountant last year's receipts", '2026-11-02', '2027-01-29'),
   milestone('p11a', 'p11', 'Receipts sorted', '2026-12-11'),
   ...tasks('p11', 'p11a', ['Download the statements', 'Scan the receipts', 'List the deductions'], 1),
   project('p17', 'g5', 'Switch banks', '2026-10-12', '2026-12-04'),
@@ -114,10 +115,10 @@ export const RECORDS: Seed[] = [
   ...tasks('p19', 'p19a', ['Read chapters 1 to 4', 'Buoyage quiz', 'Tidal heights', 'Plot three courses', 'Practice paper'], 3),
   project('f5', 'g6', 'Charter weekend', '2027-03-01', '2027-05-16'),
 
-  project('p12', null, 'Sort the family photos', '2026-10-15', '2026-12-28'),
+  project('p12', null, 'Sort the family photos into one album', '2026-10-15', '2026-12-28'),
   ...tasks('p12', null, ['Scan the shoebox', 'Pick fifty to print', 'Order the album', 'Back up the drive'], 1),
-  project('p20', null, 'Learn to touch type', '2026-11-09', '2026-12-11'),
-  ...tasks('p20', null, ['Home row', 'Top row', 'Numbers'], 1),
+  project('p20', null, 'Learn to touch type without looking, fifteen minutes every morning', '2026-11-01', '2026-11-29'),
+  ...tasks('p20', null, ['Home row', 'Top row', 'Numbers'], 2),
 
   ...backlog('g1', 'Renovate the house', ['Replace the porch light', 'Bleed the radiators', 'Ask about the loft hatch']),
   ...backlog('g2', 'Speak Spanish', ['Find a conversation group', 'Renew the library card']),
@@ -157,28 +158,9 @@ export const RECORDS: Seed[] = [
   { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Gift ideas' } },
 ];
 
-/** Names as long as real ones, for version 3: on short bars, on bars that start late, and one of about 60 letters in the middle. */
-const LONG: Record<string, string> = {
-  g5: 'Keep the family finances in order',
-  p01: 'Replace the kitchen lights and sockets',
-  p02: 'Paint the spare room and fix the skirting',
-  p14: 'Insulate the loft and box in the pipes',
-  p05: 'Plan the trip to Valencia with the cousins',
-  p08: 'Clear out the pantry and the hall cupboard',
-  p10: 'Winter supper for all the neighbours',
-  p11: "Send the accountant last year's receipts",
-  p12: 'Sort the family photos into one album',
-  p20: 'Learn to touch type without looking, fifteen minutes every morning',
-};
-/** The longest is on a short bar with little room either side, and as far along as it should be. */
-const LATER: Record<string, Record<string, unknown>> = { p20: { start: '2026-11-01', end: '2026-11-29' }, 'p20-x-1': done };
-const named = (records: readonly Seed[]) =>
-  records.map((r) => ({ ...r, fields: { ...r.fields, ...(r.id && LONG[r.id] ? { title: LONG[r.id] } : {}), ...(r.id ? LATER[r.id] : {}) } }));
-export const LONG_RECORDS = named(RECORDS);
-
 /** Nine more projects in the stretch, two of them behind, one late and the rest on track: 25 in all. */
 export const MORE_RECORDS: Seed[] = [
-  ...LONG_RECORDS,
+  ...RECORDS,
   ...(
     [
       ['q1', 'g1', 'Rehang the doors upstairs', '2026-10-12', '2026-12-18', 5, 3],
@@ -197,21 +179,18 @@ export const MORE_RECORDS: Seed[] = [
   ]),
 ];
 
-export const OPTIONS = [1, 2, 3] as const;
-export const LABEL = { 1: '1-thin-bars', 2: '2-goal-lanes', 3: '3-named-bars' };
-
 /** The page shown. */
 export const shown = (page: Page) => page.locator('.pane[aria-hidden="false"]');
 
-export async function openPlan(page: Page, records: readonly Seed[], option: number) {
-  await page.clock.install({ time: NOW });
-  await openSeeded(page, []);
-  await page.goto(`/?option=${option}`);
-  await seed(page, [{ type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } }, ...records]);
-  await settled(page);
-  // Desktop's question about the block that was missed would stand over the page.
-  if (records.length && page.viewportSize()!.width > 500) await page.getByRole('button', { name: 'Answer later' }).click();
+/** A card on it, by its goal's id, or 'plan' or 'nogoal'. */
+export const card = (page: Page, key: string) => shown(page).locator(`[data-card="${key}"]`);
+
+export async function openPlan(page: Page, records: readonly Seed[], now = NOW) {
+  await page.clock.install({ time: now });
+  await openSeeded(page, records);
+  // Desktop asks about a missed block over the page.
+  if (records.some((r) => r.type === 'time_block') && page.viewportSize()!.width > 500) await page.getByRole('button', { name: 'Answer later' }).click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  await expect(shown(page).getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
   await screenStill(page);
 }

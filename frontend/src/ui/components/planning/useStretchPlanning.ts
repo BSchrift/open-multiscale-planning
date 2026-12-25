@@ -1,5 +1,5 @@
-// The stretch whose planning is due, and when its planning is set, for the Plan page and the Goals row, which show
-// only that time once the Today row has done its asking.
+// The stretch whose planning is due, and when its planning is set, for the Plan page, which says that time once Today's
+// row has done its asking.
 
 import { formatTime, instantMs, localDate } from '../../../core/dates';
 import { blockAhead, loadTaskPlanning, planningId, stretchPlanningDue } from '../../../core/planning';

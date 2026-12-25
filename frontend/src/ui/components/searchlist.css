@@ -175,7 +175,7 @@
   font-weight: var(--fw-strong);
 }
 
-[data-layout] .pkopt .ico {
+[data-layout] .pkopt.cur > .ico {
   flex: none;
   margin-left: auto;
   color: var(--accent-text);

@@ -122,9 +122,10 @@ export function EstimateSlider(props: {
     props.onMove?.(minutes);
   };
   const stopPxOf = (el: HTMLElement) => Math.max(el.clientWidth - THUMB_PX, 0) / LAST;
-  /** Moves the drag under way on to a place. */
-  const go = (place: number) => {
-    on.current.drag = pull(on.current.drag!, place, performance.now(), stopPxOf(input.current!));
+  /** Moves the drag under way on to a place, at the time the finger was there rather than when a busy page hears of it. */
+  const go = (place: number, at = performance.now()) => {
+    const drag = on.current.drag!;
+    on.current.drag = pull(drag, place, Math.max(at, drag.seen.at(-1)!.at), stopPxOf(input.current!));
     show(on.current.drag.shown);
   };
   /** Reads where the browser has put the thumb: where it's pressed, or a screen reader's step from where it was. */
@@ -135,7 +136,7 @@ export function EstimateSlider(props: {
     on.current.read = to;
     if (drag?.seen.length) return followed ? undefined : go(to);
     const by = to - drawn;
-    const at = performance.now();
+    const at = drag ? pressed : performance.now();
     // A phone's browser can press the slider for a tap a moment after the finger has gone.
     const finger = !!drag || at - pressed < TAP_MS;
     if (!finger && SPOKEN.some((far) => Math.abs(Math.abs(by) - far) < STEP / 2)) return show(nextStop(now, by));
@@ -152,7 +153,7 @@ export function EstimateSlider(props: {
     if (!on.current.drag?.seen.length) return;
     on.current.followed = true;
     const el = input.current!;
-    go((event.clientX - el.getBoundingClientRect().left - THUMB_PX / 2) / stopPxOf(el));
+    go((event.clientX - el.getBoundingClientRect().left - THUMB_PX / 2) / stopPxOf(el), event.timeStamp);
   };
   const latest = useRef({ take, follow });
   latest.current = { take, follow };
@@ -187,7 +188,7 @@ export function EstimateSlider(props: {
     const down = (event: PointerEvent) => {
       letGo();
       finger = event.pointerId;
-      Object.assign(on.current, { pressed: performance.now(), followed: false, drag: { minutes: 0, shown: 0, raw: 0, slow: false, seen: [] } satisfies Drag });
+      Object.assign(on.current, { pressed: event.timeStamp, followed: false, drag: { minutes: 0, shown: 0, raw: 0, slow: false, seen: [] } satisfies Drag });
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', letGo);
       window.addEventListener('pointercancel', letGo);

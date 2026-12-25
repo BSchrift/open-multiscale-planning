@@ -5,7 +5,7 @@
 // block is still the one the notification was about.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { answerBlock, answerBlocks, extendBlock, markDoneNow, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
@@ -107,7 +107,7 @@ const isHeadsUp = (reminderId: string) => ['before_start', 'before_end'].include
 
 const STALE = 'stale';
 /** Mark done from a notification: what the toast says, and what its Undo puts back. */
-type Finished = { finished: string; task: string; done: Recorded };
+type Finished = { finished: string; subject: { type: 'task' | 'time_block'; id: string }; done: Recorded };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
 
@@ -250,15 +250,20 @@ export function useReminders(): void {
       case A.notDone:
         return answerBlock(w, id, { result: 'not' }, tap);
       case A.taskFinished: {
-        // Only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the block's
-        // end, and its later missed blocks go with it.
-        if (!block.task_id) return STALE;
         const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
+        // From Have you started?, while its time runs: the block ends now, as Mark done now on Today's card ends it.
+        if (reminder_id.split(' ')[1] === 'check_in' && instantMs(block.end) > tap.now()) {
+          const now: Finished = { finished: `Marked ${title} done.`, subject: { type: 'time_block', id }, done: await recorded(w.sql, await markDoneNow(w, id, tap)) };
+          return now;
+        }
+        // At its end only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the
+        // block's end, and its later missed blocks go with it.
+        if (!block.task_id) return STALE;
         const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
         const later = answered.freed.length;
         const finished: Finished = {
           finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
-          task: block.task_id,
+          subject: { type: 'task', id: block.task_id },
           done: await recorded(w.sql, answered),
         };
         return finished;
@@ -315,7 +320,7 @@ export function useReminders(): void {
       else nav.openFlow('planning', { week: result.planning });
     } else if (result && 'finished' in result) {
       // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread.
-      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: { type: 'task', id: result.task }, ...result.done } });
+      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: result.subject, ...result.done } });
     }
   };
   const latest = useRef(respond);

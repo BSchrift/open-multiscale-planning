@@ -202,7 +202,7 @@ test("at the largest text, Plan's month labels end above the first project's div
   await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
   await todayRead(page, true);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
+  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects', exact: true });
   const row = projects.getByRole('button', { name: /^The book, / });
   await expect(row).toBeVisible();
   await textSize(page, 53);
@@ -294,6 +294,28 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   await page.screenshot({ path: info.outputPath('planning-fit-sheet-53.png') });
   await inReach(sheet.getByRole('button', { name: 'Close' }));
 });
+
+// The dock covers the day behind it, so its four choices take one line, no taller than a button, until the accessibility
+// sizes, where the step scrolls whole and each has a line of its own.
+for (const width of [390, 375, 320]) {
+  test(`at ${width}pt wide, Schedule's four choices share one line at the usual text sizes and have one each at the largest, their words inside them`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.clock.install({ time: new Date(at(2, '14:10')) });
+    await openSeeded(page, [...toPlan, { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 240 } }]);
+    await startPlanningOnToday(page);
+    await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /^Schedule/ }).click();
+    const choices = page.locator('.flowdock .schchoices').getByRole('button');
+    await expect(choices).toHaveText(['Place here', 'Leave unscheduled', 'Remove from this week', 'Place later']);
+    const lines = () => choices.evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size);
+    for (const body of [17, 19, 21, 28, 53]) {
+      await textSize(page, body);
+      await expect.poll(lines, { message: `lines at ${body}pt` }).toBe(body < 28 ? 1 : 4);
+      expect(await spills(choices), `at ${body}pt`).toEqual([]);
+      for (const choice of await choices.all()) await expectTapTarget(choice);
+      if (body < 28) expect((await choices.first().boundingBox())!.height).toBe(44);
+    }
+  });
+}
 
 test('at the largest text, each step of stretch planning keeps at least half the screen for the step, and the bottom bar in reach', async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });

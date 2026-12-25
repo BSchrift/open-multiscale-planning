@@ -391,6 +391,27 @@ describe('reminders', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
   });
 
+  it("a check-in's Mark done finishes the task and ends the block now, without opening the app, and says so with Undo", async () => {
+    const t = await open({ initial: { area: 'week', params: {} } });
+    t.clock.set(at(15, 10));
+    await respond(t, REMINDER_ACTION.taskFinished, 'check_in');
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(15, 10)));
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(at(15, 10));
+    const toast = (await screen.findByText('Marked Write the report done.')).closest('.toast') as HTMLElement;
+    expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
+    await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+  });
+
+  it("a check-in's Mark done tapped after the block ended finishes the task as of the block's end", async () => {
+    const t = await open();
+    t.clock.set(at(16, 5));
+    await respond(t, REMINDER_ACTION.taskFinished, 'check_in');
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(16)));
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+  });
+
   it('Done left on an old notification opens Today to ask, rather than marking the task done', async () => {
     const t = await open();
     t.clock.set(at(16, 5));
@@ -485,6 +506,14 @@ describe('reminders', () => {
       await respond(t, REMINDER_ACTION.skip);
       await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'not', logged_min: 0 }));
       expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy();
+    });
+
+    it("its check-in's Mark done ends it now, as Mark done now on Today does", async () => {
+      const t = await open({ seed: practice });
+      t.clock.set(at(15, 10));
+      await respond(t, REMINDER_ACTION.taskFinished, 'check_in');
+      await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('done'));
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(at(15, 10));
     });
 
     it('Mark done, which it never offers, logs nothing and opens Today', async () => {

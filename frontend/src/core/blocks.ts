@@ -413,9 +413,10 @@ async function writeSession(w: Writer, practiceId: string, date: LocalDate, time
 
 /**
  * Places each practice's sessions still missing this week, at their day's time if open, otherwise the nearest open time,
- * around what's already there (placePractices). Only ever on request, as part of Place the rest. Returns the reverse.
+ * around what's already there (placePractices). Only ever on request, as part of Place the rest, and never those in
+ * `leave`, the practices left unscheduled. Returns the reverse.
  */
-export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Clock): Promise<PlanChange> {
+export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Clock, leave: readonly string[] = []): Promise<PlanChange> {
   const range = weekRange(week, clock.zone());
   const dropped = await dropSkippedPractices(w, week, clock);
   const plan = await getRecord(w.sql, 'week_plan', weekPlanId(week));
@@ -431,7 +432,8 @@ export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Cloc
     away: await listRecords(w.sql, 'away_period'),
     keptFree: plan?.kept_free_days,
   });
-  const sessions = placePractices(await listRecords(w.sql, 'practice'), ctx, { skipped: plan?.skipped_practices ?? [], skippedSessions: plan?.skipped_sessions ?? [] });
+  const practices = (await listRecords(w.sql, 'practice')).filter((p) => !leave.includes(p.id));
+  const sessions = placePractices(practices, ctx, { skipped: plan?.skipped_practices ?? [], skippedSessions: plan?.skipped_sessions ?? [] });
   // Newest first, since a session dropped here can come back on the same record below.
   const reverse: RecordWrite[] = [];
   for (const s of sessions) reverse.unshift(await writeSession(w, s.practice_id, s.date, slotInstants(s, clock.zone()), clock));

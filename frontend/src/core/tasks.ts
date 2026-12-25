@@ -304,15 +304,35 @@ export async function stillAhead(w: Writer, undo: readonly RecordWrite[], clock:
   return kept;
 }
 
-/** Unticks one finish of a one off, from its row or the finished list. Only the latest finish changes the task. */
-export async function untickOneOff(w: Writer, completionId: string, clock: Clock): Promise<void> {
+/**
+ * Unticks one finish of a one off, from its row or the finished list. Only the latest finish changes the task. Returns
+ * the exact reverse.
+ */
+export async function untickOneOff(w: Writer, completionId: string, clock: Clock): Promise<PlanChange> {
   const { completion, task, all } = await readFinish(w, completionId);
   const result = untick(task, completion, all, clock);
-  await w.set('task', task.id, result.task);
-  await w.set('task_completion', completionId, result.completion);
-  if (Object.keys(result.task).length) {
-    await applyPlanChange(w, { writes: await stillAhead(w, (completion.undo ?? []) as RecordWrite[], clock) });
-  }
+  const latest = Object.keys(result.task).length > 0;
+  return applyPlanChange(w, {
+    writes: [
+      ...(latest ? [{ type: 'task' as const, id: task.id, fields: result.task }] : []),
+      { type: 'task_completion', id: completionId, fields: result.completion },
+      ...(latest ? await stillAhead(w, (completion.undo ?? []) as RecordWrite[], clock) : []),
+    ],
+  });
+}
+
+/**
+ * Opens a done task again, as unticking it in its list does: a one off gives up its last finish. `marked` is what marking
+ * it done changed, where that's known, whose time still ahead comes back too. Returns the exact reverse, for Undo.
+ */
+export async function unmarkDone(w: Writer, taskId: string, clock: Clock, marked?: PlanChange): Promise<PlanChange> {
+  const task = await getRecord(w.sql, 'task', taskId);
+  if (!task?.done_at) return { writes: [] };
+  if (marked) return applyPlanChange(w, { writes: await stillAhead(w, marked.writes, clock) });
+  const finishes = await w.sql.all<TaskCompletion>('SELECT * FROM task_completion WHERE task_id = :task ORDER BY done_at DESC', { task: taskId });
+  const last = finishes.find((c) => !c.deleted_at);
+  if (last) return untickOneOff(w, last.id, clock);
+  return applyPlanChange(w, { writes: [{ type: 'task', id: taskId, fields: { done_at: null } }] });
 }
 
 /**

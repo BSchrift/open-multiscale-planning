@@ -121,6 +121,11 @@ controls' names says its words in full.
   (64pt, growing with the text up to 96px: the clear check).
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
+- **Round the phone's tab bar:** the bar and Search's circle are solid, and the page blurs as it goes under them:
+  three blurs of 1.5, 4 and 9px, each starting lower than the last, then the ground over them at 62% (`.tabblur`,
+  `styles/shell.css`). It starts 56px above the bar, or just under what a page docks over the bar, such as Inbox's
+  Process button. From the bar's top down, nothing behind it takes a tap. With less transparency asked for, or in a
+  browser with no blur, the ground is solid there instead. Nowhere else blurs what's behind it.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
   `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and

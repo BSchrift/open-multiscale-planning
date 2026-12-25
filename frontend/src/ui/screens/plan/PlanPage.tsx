@@ -114,8 +114,11 @@ function Beside(props: { plan: PlanModel; start: string | null; cadence?: boolea
     let moves: (Animation | null)[];
     if (grows) {
       moves = [open ? growFrom(panel.current!, cardOf(open)) : copy && shrinkInto(copy, cardOf(from))];
-      // Under the view growing over it.
-      if (open && copy) copy.style.zIndex = '0';
+      // Under the view growing over it, and dimmed, so the one's edge shows on the other.
+      if (open && copy) {
+        copy.style.zIndex = '0';
+        copy.animate([{ filter: 'none' }, { filter: 'brightness(0.86)' }], { duration: ms('--dur-fast'), fill: 'both' });
+      }
     } else {
       const down = order.indexOf(open ?? PLAN) > order.indexOf(from ?? PLAN) ? 1 : -1;
       const how = { duration: ms('--dur-slow'), easing: getComputedStyle(document.documentElement).getPropertyValue('--ease'), fill: 'both' as const };

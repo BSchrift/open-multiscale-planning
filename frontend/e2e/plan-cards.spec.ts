@@ -120,6 +120,7 @@ for (const option of OPTIONS) {
       await still(page);
     }
     await page.emulateMedia({ colorScheme: 'dark' });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await shot('dark');
     await card('g1').locator('.pcopen').click();
     await shot('dark-goal-open');

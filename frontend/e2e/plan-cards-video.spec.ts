@@ -97,7 +97,7 @@ class Film {
 
   private async shoot() {
     this.shots += 1;
-    await this.page.screenshot({ path: `${this.dir}/${this.shots}.jpg`, type: 'jpeg', quality: 96, animations: 'allow', caret: 'initial' });
+    await this.page.screenshot({ path: `${this.dir}/${this.shots}.jpg`, type: 'jpeg', quality: 100, animations: 'allow', caret: 'initial' });
   }
 
   private repeat(n: number) {
@@ -159,7 +159,7 @@ class Film {
 
   finish() {
     const out = `${FILMS}/${this.name}`;
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', `${this.dir}/seq/%05d.jpg`, '-vf', 'scale=in_range=pc:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-profile:v', 'high', '-color_range', 'tv', '-movflags', '+faststart', `${out}.mp4`]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', `${this.dir}/seq/%05d.jpg`, '-vf', 'scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-profile:v', 'high', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', `${out}.mp4`]);
     console.log(`${this.name}: ${(this.frames / FPS).toFixed(1)}s, ${this.shots} shots`);
   }
 }

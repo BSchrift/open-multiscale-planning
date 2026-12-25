@@ -86,7 +86,8 @@ function PlanCard(props: CardsProps) {
         {now.length > 0 && <span className="pcdrawing">{drawing}</span>}
         <Counts counts={counts} rest={now.length ? [] : [cur && range(plan.shown ?? cur), 'No projects']} className="pcwrong" />
       </CardButton>
-      {cta && (
+      {/* Open beside it, the view has the button. */}
+      {cta && props.current !== PLAN && (
         <div className="pccta">
           <Button variant="primary" type="button" onClick={cta.run}>
             {cta.label}

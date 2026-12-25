@@ -1,0 +1,1 @@
+On iPhone, what sits above the keyboard no longer ends up behind its bar of arrows.

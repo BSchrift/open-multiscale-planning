@@ -157,6 +157,46 @@ export const RECORDS: Seed[] = [
   { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Gift ideas' } },
 ];
 
+/** Names as long as real ones, for version 3: on short bars, on bars that start late, and one of about 60 letters in the middle. */
+const LONG: Record<string, string> = {
+  g5: 'Keep the family finances in order',
+  p01: 'Replace the kitchen lights and sockets',
+  p02: 'Paint the spare room and fix the skirting',
+  p14: 'Insulate the loft and box in the pipes',
+  p05: 'Plan the trip to Valencia with the cousins',
+  p08: 'Clear out the pantry and the hall cupboard',
+  p10: 'Winter supper for all the neighbours',
+  p11: "Send the accountant last year's receipts",
+  p12: 'Sort the family photos into one album',
+  p20: 'Learn to touch type without looking, fifteen minutes every morning',
+};
+/** The longest is on a short bar with little room either side, and as far along as it should be. */
+const LATER: Record<string, Record<string, unknown>> = { p20: { start: '2026-11-01', end: '2026-11-29' }, 'p20-x-1': done };
+const named = (records: readonly Seed[]) =>
+  records.map((r) => ({ ...r, fields: { ...r.fields, ...(r.id && LONG[r.id] ? { title: LONG[r.id] } : {}), ...(r.id ? LATER[r.id] : {}) } }));
+export const LONG_RECORDS = named(RECORDS);
+
+/** Nine more projects in the stretch, two of them behind, one late and the rest on track: 25 in all. */
+export const MORE_RECORDS: Seed[] = [
+  ...LONG_RECORDS,
+  ...(
+    [
+      ['q1', 'g1', 'Rehang the doors upstairs', '2026-10-12', '2026-12-18', 5, 3],
+      ['q2', 'g2', 'Read three short novels in Spanish', '2026-10-05', '2026-12-22', 5, 1],
+      ['q3', 'g3', 'Strength sessions twice a week', '2026-10-19', '2026-12-27', 5, 2],
+      ['q4', 'g4', 'Grow herbs on the kitchen windowsill', '2026-11-02', '2026-12-11', 5, 3],
+      ['q5', 'g5', 'Move the savings to a better account', '2026-10-12', '2026-12-16', 5, 1],
+      ['q6', 'g6', 'Book the practical course for spring', '2026-11-09', '2026-12-18', 4, 1],
+      ['q7', null, 'Make a photo book for the grandparents', '2026-11-11', '2026-12-14', 4, 1],
+      ['q8', 'g1', 'Get quotes for the new boiler', '2026-10-26', '2026-12-04', 5, 3],
+      ['q9', null, 'Renew the passports before Easter', '2026-10-05', '2026-11-13', 4, 2],
+    ] as const
+  ).flatMap(([id, g, title, start, end, count, finished]) => [
+    project(id, g, title, start, end),
+    ...tasks(id, null, Array.from({ length: count }, (_, i) => `${title}, part ${i + 1}`), finished),
+  ]),
+];
+
 export const OPTIONS = [1, 2, 3] as const;
 export const LABEL = { 1: '1-thin-bars', 2: '2-goal-lanes', 3: '3-named-bars' };
 

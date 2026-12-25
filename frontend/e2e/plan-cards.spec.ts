@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { textSize } from './seed';
-import { LABEL, openPlan, OPTIONS, RECORDS, shown } from './plan-cards-data';
+import { LABEL, LONG_RECORDS, MORE_RECORDS, openPlan, OPTIONS, RECORDS, shown } from './plan-cards-data';
 
 // PROTOTYPE: Plan as cards (src/ui/screens/plan/cards). Stills of each option, with what's checked as they're taken:
 // nothing wider than the screen or cut off, 44pt targets, a spoken name for every card, and focus into a view and back
@@ -26,8 +26,9 @@ async function faults(page: Page, phone: boolean) {
     const seen = (el: Element) => (el as HTMLElement).checkVisibility?.() !== false && !el.closest('[inert], .sr');
     for (const el of pane.querySelectorAll<HTMLElement>('.planpage *')) {
       if (!seen(el)) continue;
-      const r = el.getBoundingClientRect();
-      const inChart = el.closest('.pcchart, .pcmonths');
+      // Version 3's plan card is pressed anywhere on it: its button lies over all of it.
+      const r = (el.matches('.quiet3 .pcopen') ? el.closest('.pccard')! : el).getBoundingClientRect();
+      const inChart = el.closest('.pcchart, .pcmonths, .pcqrow');
       if (!inChart && r.width && r.right > pane.getBoundingClientRect().right + 1) out.push(`past the edge: ${el.className} ${el.textContent?.slice(0, 30)}`);
       if (phone && el.matches('button') && (r.height < 43.9 || r.width < 43.9)) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)}: ${el.getAttribute('aria-label') ?? el.textContent}`);
       if (!inChart) {
@@ -79,25 +80,61 @@ const outlines = (page: Page) =>
     return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 100) / 100]));
   });
 
-/** Names on or beside bars that run over another bar, an end of their own, or today's line. And which are cut. */
+/** Version 3's names: which are cut, and any line of one with an end of its bar or today's line through it. */
 const names = (page: Page) =>
   shown(page).evaluate((pane) => {
     const bad: string[] = [];
     const cut: string[] = [];
-    const today = pane.querySelector('.named .pctoday')!.getBoundingClientRect();
-    for (const name of pane.querySelectorAll<HTMLElement>('.pconbar')) {
-      const n = name.getBoundingClientRect();
-      const own = name.parentElement!.querySelector('.pcbar')!;
-      if (name.scrollWidth > name.clientWidth) cut.push(name.textContent!);
-      if (n.left < today.right && n.right > today.left) bad.push(`${name.textContent} crosses today`);
-      for (const bar of name.closest('.pcline')!.querySelectorAll('.pcbar')) {
-        const b = bar.getBoundingClientRect();
-        const apart = n.right <= b.left || n.left >= b.right;
-        const within = n.left >= b.left && n.right <= b.right;
-        if (!apart && !(bar === own && within)) bad.push(`${name.textContent} runs over ${bar === own ? 'its own end' : 'another bar'}`);
+    const rows = [...pane.querySelectorAll<HTMLElement>('.pcqrow')];
+    for (const row of rows) {
+      const name = row.querySelector<HTMLElement>('.pcqname')!;
+      const text = name.textContent!;
+      if (name.scrollWidth > name.clientWidth) cut.push(text);
+      const [bar, now, box] = [row.querySelector('.pcqbar')!.getBoundingClientRect(), row.querySelector('.pcqnow')!, name.getBoundingClientRect()];
+      const x = now.getBoundingClientRect().left;
+      const range = document.createRange();
+      range.selectNodeContents(name);
+      for (const line of range.getClientRects()) {
+        const l = { left: Math.max(line.left, box.left), right: Math.min(line.right, box.right) };
+        const over = line.bottom > bar.top + 1 && line.top < bar.bottom - 1;
+        if (over && [bar.left, bar.right].some((end) => end > l.left + 0.5 && end < l.right - 0.5)) bad.push(`${text}: an end of its bar`);
+        if (x > l.left - 1 && x < l.right + 1 && !now.classList.contains('behind')) bad.push(`${text}: today's line`);
       }
     }
-    return { bad, cut };
+    return { bad, cut, rows: rows.length };
+  });
+
+/** Text anywhere under these that's cut, by an ellipsis or by its box. */
+const cutIn = (page: Page, find: string) =>
+  shown(page).evaluate(
+    (pane, find) => [...pane.querySelectorAll<HTMLElement>(`${find} *`)].filter((e) => e.checkVisibility() && !e.closest('.sr, [inert]') && getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1 && e.textContent!.trim()).map((e) => `${e.className}: ${e.textContent!.slice(0, 40)}`),
+    find,
+  );
+
+/** Version 3's outlines and signs against what they're on, and its names against the darkest and lightest under them. */
+const quiet = (page: Page) =>
+  shown(page).evaluate((pane) => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const light = (colour: string) => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ratio = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+    const least: Record<string, number> = {};
+    const note = (what: string, n: number) => (least[what] = Math.round(Math.min(least[what] ?? 99, n) * 100) / 100);
+    const card = getComputedStyle(pane.querySelector('.pcplan')!).backgroundColor;
+    for (const row of pane.querySelectorAll('.pcqrow')) {
+      const [bar, name, sign] = [row.querySelector('.pcqbar')!, row.querySelector('.pcqname')!, row.querySelector('.pcsign')];
+      const under = [card, getComputedStyle(bar).backgroundColor, getComputedStyle(bar.querySelector('i')!).backgroundImage.match(/color\([^)]*\)|rgba?\([^)]*\)/)![0]];
+      note('outline', ratio(getComputedStyle(bar).borderTopColor, card));
+      for (const u of under) note('name', ratio(getComputedStyle(name).color, u));
+      if (sign?.tagName === 'svg') for (const u of under) note('sign', ratio(getComputedStyle(sign).color, u));
+      if (sign?.tagName === 'I') for (const u of under) note('sign', ratio(getComputedStyle(sign).getPropertyValue('--ink-3'), u));
+    }
+    return least;
   });
 
 for (const option of OPTIONS) {
@@ -117,7 +154,9 @@ for (const option of OPTIONS) {
       else if (option === 1) await page.keyboard.press('Escape');
       await still(page);
     };
-    await openPlan(page, RECORDS, option);
+    const records = option === 3 ? LONG_RECORDS : RECORDS;
+    const titled = (ids: string[]) => ids.map((id) => records.find((r) => r.id === id)!.fields.title as string);
+    await openPlan(page, records, option);
     await shot('rest');
 
     const size = await shown(page).evaluate((pane) => {
@@ -142,12 +181,57 @@ for (const option of OPTIONS) {
       expect(Math.max(...off), 'a lane\'s name is in the middle of its bars').toBeLessThanOrEqual(1);
     }
     if (option === 3) {
-      const { bad, cut } = await names(page);
+      const { bad, cut, rows } = await names(page);
+      expect(rows).toBe(16);
       expect(bad).toEqual([]);
-      console.log(`${at}: names cut: ${cut.join(', ') || 'none'}`);
+      console.log(`${at}: names cut ${cut.length}: ${cut.join('; ') || 'none'}`);
+      console.log(`${at}: light ${JSON.stringify(await quiet(page))}`);
+      const { outline, sign, name } = (await quiet(page)) as Record<string, number>;
+      expect(Math.min(outline!, sign!)).toBeGreaterThanOrEqual(3);
+      expect(name!).toBeGreaterThanOrEqual(4.5);
+      expect(await cutIn(page, '.pcgoals')).toEqual([]);
+      const full = shown(page).getByRole('button', { name: 'Full names' });
+      await expect(full).toHaveCount(cut.length ? 1 : 0);
+      if (cut.length) {
+        // Its whole target is its own, not the card's, but for the card's rounded corner.
+        const own = await full.evaluate((b) => {
+          const r = b.getBoundingClientRect();
+          return [r.width, r.height, ...[[2, 2], [r.width - 2, 2], [2, r.height - 2], [r.width - 5, r.height - 5], [r.width / 2, r.height / 2]].map(([x, y]) => {
+            const at = document.elementFromPoint(r.left + x!, r.top + y!);
+            return b.contains(at) || `${x},${y} of ${r.width}x${r.height} is ${at?.className}, ${Math.round(b.closest('.pccard')!.getBoundingClientRect().bottom - r.bottom)} above the card's foot`;
+          })];
+        });
+        expect(own.slice(2)).toEqual([true, true, true, true, true]);
+        expect(Math.min(own[0] as number, own[1] as number)).toBeGreaterThanOrEqual(44);
+        if (!phone) {
+          const one = shown(page).locator('.pcqname.cut').first();
+          await one.hover();
+          await shot('name-pointed-at');
+          expect(await one.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+          await page.mouse.move(5, 895);
+          await card('plan').locator('.pcopen').focus();
+          await page.keyboard.press('Tab');
+          await expect(one).toBeFocused();
+          expect(await one.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+        }
+        await full.click();
+        await expect(full).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+        await shot('full-names');
+        const all = await names(page);
+        expect(all).toMatchObject({ bad: [], cut: [] });
+        console.log(`${at}: plan card with full names ${Math.round((await card('plan').boundingBox())!.height)}`);
+        // Remembered on the device: back from another tab, and by a page drawn afresh.
+        expect(await page.evaluate(() => localStorage.getItem('multiscale.planFullNames'))).toBe('true');
+        await full.click();
+        await still(page);
+        expect((await names(page)).cut).toEqual(cut);
+      }
     }
-    console.log(`${at}: light outlines ${JSON.stringify(await outlines(page))}`);
-    expect(Math.min(...Object.values(await outlines(page)))).toBeGreaterThanOrEqual(3);
+    if (option !== 3) {
+      console.log(`${at}: light outlines ${JSON.stringify(await outlines(page))}`);
+      expect(Math.min(...Object.values(await outlines(page)))).toBeGreaterThanOrEqual(3);
+    }
     console.log(
       `${at}: plan card ${Math.round(size.cards[0]!.height)}, goal cards ${goals.map((c) => Math.round(c.height)).join(' ')}, whole on the first screen ${goals.filter((c) => c.bottom <= size.bar).length} of ${goals.length}, begun ${goals.filter((c) => c.top < size.bar).length}, page ${size.page}`,
     );
@@ -167,7 +251,8 @@ for (const option of OPTIONS) {
     const rows = shown(page).locator('.pcview .pcrow .strong');
     await expect(rows).toHaveCount(16);
     await shown(page).getByRole('button', { name: '7 need a look' }).click();
-    await expect(rows).toHaveText(['Kitchen renovation', 'Switch banks', 'Clear out the pantry', 'Insulate the loft', 'Finish the B1 course', 'Sort the family photos', 'Enter two spring races']);
+    await expect(rows).toHaveText(titled(['p01', 'p17', 'p08', 'p14', 'p04', 'p12', 'p07']));
+    expect(await cutIn(page, '.pcview')).toEqual([]);
     await shot('plan-open-needs-a-look');
     await shown(page).getByRole('button', { name: '7 need a look', pressed: true }).click();
     await expect(rows).toHaveCount(16);
@@ -183,6 +268,7 @@ for (const option of OPTIONS) {
     await still(page);
     await expect(page.locator('.pctitle:focus')).toHaveText('Renovate the house');
     await expect(shown(page).getByRole('button', { name: 'Add to Renovate the house' }).first()).toBeInViewport();
+    expect(await cutIn(page, '.pcview')).toEqual([]);
     await shot('goal-open');
     if (phone && option === 1) {
       await shown(page).evaluate((p) => p.scrollTo(0, p.scrollHeight));
@@ -201,8 +287,15 @@ for (const option of OPTIONS) {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await shot('dark');
-    console.log(`${at}: dark outlines ${JSON.stringify(await outlines(page))}`);
-    expect(Math.min(...Object.values(await outlines(page)))).toBeGreaterThanOrEqual(3);
+    if (option === 3) {
+      console.log(`${at}: dark ${JSON.stringify(await quiet(page))}`);
+      const { outline, sign, name } = (await quiet(page)) as Record<string, number>;
+      expect(Math.min(outline!, sign!)).toBeGreaterThanOrEqual(3);
+      expect(name!).toBeGreaterThanOrEqual(4.5);
+    } else {
+      console.log(`${at}: dark outlines ${JSON.stringify(await outlines(page))}`);
+      expect(Math.min(...Object.values(await outlines(page)))).toBeGreaterThanOrEqual(3);
+    }
     await card('g1').locator('.pcopen').click();
     await shot('dark-goal-open');
     if (phone || option !== 2) await back();
@@ -344,4 +437,15 @@ test('back from the middle of a long view, and back while it still grows, end on
   await still(page);
   await expect(card).toBeFocused();
   await expect(page.locator('.mainarea > .pane')).toHaveCount(2);
+});
+
+test('option 3 with 25 projects names what needs a look and draws the rest slim', async ({ page }, info) => {
+  await openPlan(page, MORE_RECORDS, 3);
+  await still(page);
+  await page.screenshot({ path: `${SHOTS}/${LABEL[3]}-${info.project.name}-25.png` });
+  const plan = shown(page).locator('.pcplan');
+  await expect(shown(page).locator('.pcqslim, .pcqrow')).toHaveCount(25);
+  expect((await names(page)).bad).toEqual([]);
+  console.log(`${LABEL[3]}-${info.project.name}: plan card with 25 projects ${Math.round((await plan.boundingBox())!.height)}`);
+  expect(await faults(page, info.project.name === 'phone')).toEqual([]);
 });

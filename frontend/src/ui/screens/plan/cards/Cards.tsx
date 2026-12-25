@@ -11,10 +11,11 @@ import { Icon } from '../../../components/ds/Icon';
 import { range } from '../model';
 import type { StretchRow } from '../model';
 import { plural } from '../Timeline';
-import { Lanes, Months, NamedBars, Piece, Pieces, ThinBars } from './Bars';
+import { Lanes, Months, Piece, ThinBars } from './Bars';
 import { futureText, needALook, NO_GOAL, PLAN, planOption, saidGoal, saidPlan, wrong } from './model';
 import type { Count, GoalCard } from './model';
 import { AddGoalOrPractice, Archived } from './parts';
+import { QuietPlan, QuietTile } from './Quiet';
 import type { PlanModel } from './usePlan';
 import { PlanMenu } from './Views';
 
@@ -70,11 +71,13 @@ function PlanCard(props: CardsProps) {
     ) : (
       <>
         <Months st={st} on={on} large={large} />
-        {option === 3 && !large ? <NamedBars st={st} on={on} rows={now} /> : <ThinBars st={st} on={on} groups={plan.cards.map((c) => c.now)} />}
+        <ThinBars st={st} on={on} groups={plan.cards.map((c) => c.now)} />
       </>
     );
+  // Version 3's button lies over the whole card, under the control for cut names, so its drawing is outside it.
+  const quiet = option === 3 && !large && now.length > 0;
   return (
-    <section className={`card pccard pcplan${props.current === PLAN ? ' on' : ''}`} data-card={PLAN}>
+    <section className={`card pccard pcplan${props.current === PLAN ? ' on' : ''}${quiet ? ' quiet3' : ''}`} data-card={PLAN}>
       <CardButton {...props} id={PLAN} label={label}>
         <span className="pctop">
           <span className="pcname strong" data-name>
@@ -83,9 +86,9 @@ function PlanCard(props: CardsProps) {
           <span className="pcwhen small quiet">{when}</span>
         </span>
         <Icon name="chevron-right" size={16} />
-        {now.length > 0 && <span className="pcdrawing">{drawing}</span>}
+        {now.length > 0 && !quiet && <span className="pcdrawing">{drawing}</span>}
         {/* With no room for names on the bars, the ones that need a look are named under them. */}
-        {option === 3 && large && counts.length > 0 ? (
+        {quiet ? null : option === 3 && large && counts.length > 0 ? (
           <span className="pcwronglist small">
             {needALook(now).map((r) => (
               <span key={r.plan.project.id}>
@@ -97,6 +100,7 @@ function PlanCard(props: CardsProps) {
           <Counts counts={counts} rest={now.length ? [] : [cur && range(plan.shown ?? cur), 'No projects']} className="pcwrong" />
         )}
       </CardButton>
+      {quiet && <QuietPlan rows={now} st={st} on={on} phone={plan.phone} onOpen={() => props.onOpen(PLAN)} />}
       {/* Open beside it, the view has the button. */}
       {cta && props.current !== PLAN && (
         <div className="pccta">
@@ -187,17 +191,12 @@ function SlimCard(props: CardsProps & { card: GoalCard }) {
   );
 }
 
-/** Option 3: a small tile, with a piece a project. */
+/** Option 3: a small tile. */
 function Tile(props: CardsProps & { card: GoalCard }) {
   const { plan, card } = props;
-  const counts = wrong(card.now);
   return (
     <CardButton {...props} id={card.key} label={`${card.title}. ${idle(plan, card)}${idle(plan, card) && '. '}${saidGoal(card)}`}>
-      <span className="pcname strong" data-name>
-        {card.title}
-      </span>
-      {card.now.length > 0 && <Pieces rows={card.now} />}
-      <Counts counts={plan.phone ? counts.slice(0, 1) : counts} rest={[!counts.length && !card.future.length && card.now.length > 0 && plural(card.now.length, 'project'), idle(plan, card), future(card)]} />
+      <QuietTile card={card} idle={idle(plan, card)} />
       <Icon name="chevron-right" size={16} />
     </CardButton>
   );

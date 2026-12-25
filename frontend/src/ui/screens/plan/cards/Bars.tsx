@@ -1,5 +1,5 @@
-// PROTOTYPE: Plan as cards. The three drawings of the stretch: a slim bar a project, a lane a goal, and bars that carry
-// their names. Each says nothing to a screen reader: the card it's on has its words.
+// PROTOTYPE: Plan as cards. Drawings of the stretch: a slim bar a project and a lane a goal, for versions 1 and 2, and a
+// project's own timeline. Version 3's are in Quiet.tsx. Each says nothing to a screen reader: the card it's on has its words.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -10,7 +10,7 @@ import { TimelineDiamond } from '../../../components/MilestoneDiamond';
 import { axisMonths, axisPercent } from '../../../components/TimelineBar';
 import type { StretchRow } from '../model';
 import { weekColumn } from '../Timeline';
-import { lookOf, monthsNamed, pack, pieceOf, spanOf, todayAt } from './model';
+import { lookOf, monthsNamed, pack, pieceOf, planOption, spanOf, todayAt } from './model';
 import type { GoalCard } from './model';
 
 interface Scale {
@@ -52,12 +52,12 @@ function Chart(props: Scale & { className: string; children: ReactNode }) {
   );
 }
 
-/** What's done of a bar, solid, what's late, hatched, and a pause's gaps in what's left, so none rests on colour. */
+/** What's done of a bar, solid, what's late, hatched (but not in version 3, which is quieter), and a pause's gaps in what's left, so none rests on colour. */
 const Work = (props: { fill: number; owed: number; paused: boolean }) => (
   <>
     {props.paused && <em style={{ left: `${(props.fill + 100) / 2}%` }} />}
     <i style={{ width: `${props.fill}%` }} />
-    {props.owed > props.fill && <b style={{ left: `${props.fill}%`, width: `${props.owed - props.fill}%` }} />}
+    {props.owed > props.fill && planOption() !== 3 && <b style={{ left: `${props.fill}%`, width: `${props.owed - props.fill}%` }} />}
   </>
 );
 
@@ -72,7 +72,7 @@ function Bar(props: Scale & { row: StretchRow }) {
   );
 }
 
-/** A project as a short piece, with no dates: in a peek and on a tile. */
+/** A project as a short piece, with no dates, in a peek. */
 export const Piece = ({ row, later }: { row: StretchRow; later?: boolean }) => (
   <span className={`pcbar ${later ? 'is-later' : lookOf(row)}`} aria-hidden="true">
     {!later && <Work {...pieceOf(row)} paused={row.st.pill === 'Paused'} />}
@@ -149,7 +149,7 @@ export function Lanes(props: Scale & { cards: readonly GoalCard[] }) {
 }
 
 /** An element's width and text style as drawn, kept as either changes. */
-function useBox() {
+export function useBox() {
   const ref = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState({ width: 0, font: '' });
   useLayoutEffect(() => {
@@ -171,77 +171,10 @@ function useBox() {
 }
 
 let canvas: CanvasRenderingContext2D | null | undefined;
-function textWidth(text: string, font: string): number {
+export function textWidth(text: string, font: string): number {
   canvas ??= document.createElement('canvas').getContext('2d');
   if (!canvas) return text.length * 6;
   canvas.font = font;
   // The app's digits are all one width, a 0's, which a canvas can't be told.
   return canvas.measureText(text.replace(/\d/g, '0')).width;
 }
-
-/** What a name has either side of it on its bar, between it and a bar it's beside, and either side of today's line, in px. */
-const NAME_PAD = 6;
-const BESIDE = 5;
-const CLEAR = 3;
-/** The least of a name worth cutting it to: about seven letters. */
-const LEAST = 44;
-
-/**
- * Where a project's name goes: on its bar to one side of today's line, else clear beside the bar, whole in either. With
- * no room for all of it, it's cut on the bar, or beside one too short for that. It never crosses today's line, its bar's
- * end or, as lines are packed by it, another bar.
- */
-function placeName(left: number, right: number, name: number, width: number, today: number): { at: number; room: number } {
-  const crosses = today > left && today < right;
-  const on = (crosses ? [[left, today - CLEAR + NAME_PAD], [today + CLEAR - NAME_PAD, right]] : [[left, right]]).map(([a, b]) => ({ at: a! + NAME_PAD, room: b! - a! - 2 * NAME_PAD }));
-  const after = { at: right + BESIDE, room: (today > right ? today - CLEAR : width) - right - BESIDE };
-  const from = today < left ? today + CLEAR : 0;
-  const before = { at: Math.max(from, left - BESIDE - name), room: left - BESIDE - from };
-  const whole = [...on, after, before].find((r) => r.room >= name);
-  if (whole) return { at: whole.at, room: name };
-  const most = (rooms: { at: number; room: number }[]) => rooms.toSorted((a, b) => b.room - a.room)[0]!;
-  const cut = most(on);
-  return cut.room >= LEAST ? cut : most([...on, after, before]);
-}
-
-/** Option 3: bars that carry their names, on as few lines as they fit. */
-export function NamedBars(props: Scale & { rows: readonly StretchRow[] }) {
-  const { st, on } = props;
-  const { ref, width, font } = useBox();
-  const today = (todayAt(st, on) / 100) * width;
-  const bars = width
-    ? props.rows.map((row) => {
-        const s = spanOf(row, st, on);
-        const [left, right] = [(s.left / 100) * width, ((s.left + s.width) / 100) * width];
-        const { at, room } = placeName(left, right, Math.ceil(textWidth(row.plan.project.title, font)) + 2, width, today);
-        return { row, at, room, from: Math.min(left, at), to: Math.max(right, at + room) };
-      })
-    : [];
-  return (
-    <span ref={ref} className="pcnamed">
-      <Chart st={st} on={on} className="named">
-        {pack(bars.toSorted((a, b) => a.from - b.from || b.to - a.to), 8).map((line) => (
-          <span key={line[0]!.row.plan.project.id} className="pcline">
-            {line.map(({ row, at, room }) => (
-              <span key={row.plan.project.id}>
-                <Bar row={row} st={st} on={on} />
-                <span className="pconbar" style={{ left: at, width: room }}>
-                  {row.plan.project.title}
-                </span>
-              </span>
-            ))}
-          </span>
-        ))}
-      </Chart>
-    </span>
-  );
-}
-
-/** Option 3's tile: a short piece a project, each filled as far as its work is done. */
-export const Pieces = (props: { rows: readonly StretchRow[] }) => (
-  <span className="pcpieces" aria-hidden="true">
-    {props.rows.map((row) => (
-      <Piece key={row.plan.project.id} row={row} />
-    ))}
-  </span>
-);

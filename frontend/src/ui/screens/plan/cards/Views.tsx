@@ -34,7 +34,7 @@ import { dayDate, oneOffsIn, oneOffWhen, planContext, planGroups, range } from '
 import type { StretchRow } from '../model';
 import { AimBar, plural } from '../Timeline';
 import { Months, ProjectTrack } from './Bars';
-import { needALook } from './model';
+import { needALook, planOption } from './model';
 import type { GoalCard } from './model';
 import { AddButton, AddForm, MenuButton, useGoalChanges } from './parts';
 import type { Adding } from './parts';
@@ -115,12 +115,14 @@ const Key = () => (
       </span>
       Work done
     </span>
-    <span>
-      <span className="pcbar is-late pckey">
-        <b />
+    {planOption() !== 3 && (
+      <span>
+        <span className="pcbar is-late pckey">
+          <b />
+        </span>
+        Work late
       </span>
-      Work late
-    </span>
+    )}
   </div>
 );
 

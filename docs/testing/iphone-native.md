@@ -193,6 +193,7 @@ DoneUITests and AnalyticsUITests are both in ReviewUITests.swift.
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
 | `testFromTodaysLineToDoneABlockNotMarkedYetIsMarkedDoneWithUndoThenADayGoneByOnTodaysStripAndMoreOpenDone` | `e2e/done.spec.ts` "from Today’s line to Done…"; `e2e/done.spec.ts` "Week’s day headings, or on phone the days gone by on Today…"; `e2e/done-day.spec.ts` "a day with nothing finished says so…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testADoneTaskIsUnmarkedInAllFromItsCircleAndItsPopupWithUndoAndDoneOpensOnAllNext` | `e2e/done-all.spec.ts` "unmarked from its circle or its popup…"; `e2e/done-all.spec.ts` "Done opens on the view last used…" | What iOS reads for the circle, ticked or not, as VoiceOver says it, and the pages read through the SQLite plugin. |
 
 ### AnalyticsUITests
 

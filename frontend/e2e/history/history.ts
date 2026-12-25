@@ -215,6 +215,12 @@ export interface HistoryTimes {
   planning_query_ms: number;
   widget_data_ms: number;
   done_query_ms: number;
+  done_all_ms: number;
+  done_page_ms: number;
+  done_change_ms: number;
+  done_search_ms: number;
+  done_filter_ms: number;
+  done_counts_ms: number;
   notes_list_ms: number;
   notes_search_ms: number;
   tag_list_ms: number;

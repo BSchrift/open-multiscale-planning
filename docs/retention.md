@@ -70,7 +70,9 @@ Done, a day's list of what was finished and the time worked, stores nothing. It 
 so a day's list shrinks as they go: its time worked and repeat finishes after 2 years, its finished tasks after 5, and a
 task deleted since, shown as "deleted", 30 days after the delete, with its blocks' entries. Add something you did, on
 Done, has no record of its own: it writes a finished one off and its finish, and with the time it took, a block answered
-Done, and they go as those do.
+Done, and they go as those do. All, on Done, reads the same finished tasks and finishes, newest first, so nothing past
+its period is there or found by its search, and the pages it keeps while it's open are read again after each expiry
+pass. Which of By day and All was last used is kept on the device, like the appearance.
 
 Tags on a task or a note are a field of that record: they're kept while it is, go when it goes, and never change when
 that is. The list of tags, with their counts, stores nothing: it's read from the records, so a tag drops out of it when

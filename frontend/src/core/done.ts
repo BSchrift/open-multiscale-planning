@@ -11,7 +11,7 @@ import type { Clock } from './clock';
 import { addDays, dayRange, instantMs, localDate, toInstant } from './dates';
 import { sharedSql } from './db';
 import type { Db, DbChange, Sql } from './db';
-import { blocksInRange, doneCompletions, doneTasks, finishesBefore, finishTimes, metMilestones, tasksOfProject } from './queries';
+import { blocksInRange, doneCompletions, doneTasks, doneBlocks, finishesBetween, finishTimes, metMilestones, tasksOfMilestones, tasksOfProject } from './queries';
 import type { BlockRow } from './queries';
 import { getRecords, outcomeId } from './records';
 import { searchList } from './search';
@@ -80,6 +80,12 @@ export interface FinishDay {
   finished: DoneFinish[];
 }
 
+/** A finish and the day it's under. */
+export interface SeenFinish {
+  date: LocalDate;
+  finish: DoneFinish;
+}
+
 export interface DoneDay extends FinishDay {
   /** Each in the order it happened. */
   finished: DoneFinish[];
@@ -95,14 +101,14 @@ const kindOf = (b: BlockRow): DoneKind =>
 /** Sorting an Inbox item into a project, practice or goal closes it, and planning finishes, but neither is doing. */
 const counts = (t: Task | undefined): t is Task => !!t && !t.became && t.kind !== 'planning';
 
-/** One day's list, from records loadDone read for a range that covers it. */
-export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): DoneDay {
-  const zone = clock.zone();
+/** The blocks a finish's day is told by: as BlockRow has them, or those of its task alone. */
+type FinishBlock = Pick<BlockRow, 'task_id' | 'result' | 'start' | 'end' | 'tz'>;
+
+/** Every finish the records tell of, each with its day, in the order they happened. */
+function finishesIn(records: Omit<DoneRecords, 'blocks'> & { blocks: readonly FinishBlock[] }, zone: string): SeenFinish[] {
   const tasks = new Map(records.tasks.map((t) => [t.id, t]));
   const projects = new Map(records.projects.map((p) => [p.id, p]));
   const milestones = new Map(records.milestones.map((m) => [m.id, m]));
-  const projectOf = (t: Task | undefined) => (t?.project_id ? (projects.get(t.project_id)?.title ?? null) : null);
-  const onDay = (at: Instant, z: string) => localDate(at, z) === date;
 
   // A block's Done finishes its task at the block's end, or earlier when marked done before then, so within the block,
   // and that finish's day is in the block's zone, as the block's own day is. Any other finish keeps only its instant, so
@@ -113,13 +119,13 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     return from?.tz || zone;
   };
 
-  const finished: DoneFinish[] = [];
+  const finished: SeenFinish[] = [];
+  const add = (finish: DoneFinish) => finished.push({ date: localDate(finish.at, finish.zone), finish });
   const finish = (id: string, task: Task, at: Instant) => {
-    const z = finishZone(task.id, at);
-    if (!onDay(at, z)) return;
+    const project = task.project_id ? (projects.get(task.project_id)?.title ?? null) : null;
     const milestone = task.milestone_id ? (milestones.get(task.milestone_id)?.title ?? null) : null;
     const kind = task.kind === 'project' ? 'project' : 'one_off';
-    finished.push({ id, type: 'task', task_id: task.id, title: task.title, kind, project: projectOf(task), milestone, at, zone: z, deleted: !!task.deleted_at, tags: tagsOf(task.tags), work: [] });
+    add({ id, type: 'task', task_id: task.id, title: task.title, kind, project, milestone, at, zone: finishZone(task.id, at), deleted: !!task.deleted_at, tags: tagsOf(task.tags), work: [] });
   };
   const completions = records.completions.filter((c) => !c.deleted_at);
   for (const c of completions) {
@@ -137,12 +143,20 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     if (!project || !at) continue;
     // Reached by its last task's finish, it's on that finish's day.
     const last = m.met_at ? undefined : kept.find((t) => t.milestone_id === m.id && t.done_at === at);
-    const z = last ? finishZone(last.id, at) : zone;
-    if (!onDay(at, z)) continue;
-    finished.push({ id: m.id, type: 'milestone', task_id: null, title: m.title, kind: 'project', project: project.title, milestone: null, at, zone: z, deleted: !!m.deleted_at, tags: [], work: [] });
+    add({ id: m.id, type: 'milestone', task_id: null, title: m.title, kind: 'project', project: project.title, milestone: null, at, zone: last ? finishZone(last.id, at) : zone, deleted: !!m.deleted_at, tags: [], work: [] });
   }
   // Newest last, and a milestone after the task that reached it.
-  finished.sort((a, b) => instantMs(a.at) - instantMs(b.at) || (a.type === b.type ? 0 : a.type === 'task' ? -1 : 1));
+  return finished.sort((a, b) => instantMs(a.finish.at) - instantMs(b.finish.at) || (a.finish.type === b.finish.type ? 0 : a.finish.type === 'task' ? -1 : 1));
+}
+
+/** One day's list, from records loadDone read for a range that covers it. */
+export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): DoneDay {
+  const zone = clock.zone();
+  const tasks = new Map(records.tasks.map((t) => [t.id, t]));
+  const projects = new Map(records.projects.map((p) => [p.id, p]));
+  const projectOf = (t: Task | undefined) => (t?.project_id ? (projects.get(t.project_id)?.title ?? null) : null);
+  const onDay = (at: Instant, z: string) => localDate(at, z) === date;
+  const finished = finishesIn(records, zone).flatMap((f) => (f.date === date ? [f.finish] : []));
 
   const worked: DoneWork[] = [];
   const unmarked: DoneBlock[] = [];
@@ -222,13 +236,39 @@ export async function loadDone(sql: Sql, clock: Clock, from: LocalDate, to: Loca
   return { blocks, tasks: [...tasks.values()], completions, milestones, projects };
 }
 
-/** About how many finishes a page of everything done holds, and the most days one reads, however far apart they are. */
+/** Finishes read by their records' ids rather than by a range, with what else of them a row says. */
+async function finishesOf(sql: Sql, clock: Clock, refs: readonly { type: string; id: string }[]): Promise<{ finishes: SeenFinish[]; ids: Set<string> }> {
+  const of = (type: string) => refs.filter((r) => r.type === type).map((r) => r.id);
+  const completions = await getRecords(sql, 'task_completion', of('task_completion'));
+  const found = await getRecords(sql, 'task', [...of('task'), ...completions.map((c) => c.task_id)]);
+  const milestones = await getRecords(sql, 'milestone', [...of('milestone'), ...found.flatMap((t) => t.milestone_id ?? [])]);
+  const projects = await getRecords(sql, 'project', [...found.flatMap((t) => t.project_id ?? []), ...milestones.map((m) => m.project_id)]);
+  // A finish under a milestone may have reached it, which takes the milestone's other tasks to tell.
+  const others = await tasksOfMilestones(sql, milestones);
+  const tasks = new Map([...others, ...found].map((t) => [t.id, t]));
+  const blocks = await doneBlocks(sql, found.map((t) => t.id));
+  const ids = [completions, [...tasks.values()], milestones, projects, blocks].flatMap((list) => list.map((r) => r.id));
+  return { finishes: finishesIn({ blocks, tasks: [...tasks.values()], completions, milestones, projects }, clock.zone()), ids: new Set([...ids, ...blocks.map((b) => outcomeId(b.id))]) };
+}
+
+/** Finishes under their days, newest first, each day's in the order they happened. */
+function daysOf(finishes: readonly SeenFinish[]): FinishDay[] {
+  const days = new Map<LocalDate, FinishDay>();
+  for (const { date, finish } of finishes) {
+    const day = days.get(date) ?? { date, finished: [] };
+    day.finished.push(finish);
+    days.set(date, day);
+  }
+  return [...days.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+/** About how many finishes a page of everything done holds. */
 const PAGE = 30;
-const PAGE_DAYS = 31;
+/** Before anything was done. */
+const FIRST_DAY: LocalDate = '1970-01-01';
 
 export interface DonePage {
-  /** The days with something done, newest first. */
-  days: DoneDay[];
+  finishes: SeenFinish[];
   /** The day the next page starts at, or null with nothing older. */
   next: LocalDate | null;
   /** The records it was read from, a change to any of which can change it. */
@@ -236,34 +276,27 @@ export interface DonePage {
 }
 
 /**
- * A page of everything done, from the end of `to` back, in whole days so none is split between two pages. The times of
- * the next finishes come from the indexes, and only the days they cover are read, so a long history costs a page.
- * Given `until`, it goes back exactly that far, as a page read again does.
+ * A page of everything done, from the end of `to` back, taking all of the last day it reaches, by this device's days.
+ * Its finishes come from the indexes, and only their own records are read, so a page costs the same however long the
+ * history or far apart they are. Given `until`, it goes back exactly that far, as a page read again does.
  */
 export async function loadDonePage(sql: Sql, clock: Clock, to: LocalDate, filter: TagFilter | null = null, until?: LocalDate): Promise<DonePage> {
   const zone = clock.zone();
-  const at = await finishesBefore(sql, { before: dayRange(to, zone).to_utc, limit: PAGE + 1, tags: filter });
-  if (!at.length) return { days: [], next: null, ids: new Set() };
-  const dayOf = (i: number) => localDate(at[i]!, zone);
-  const from = [dayOf(Math.min(PAGE, at.length) - 1), addDays(dayOf(0), -PAGE_DAYS), until ?? ''].reduce((a, b) => (a > b ? a : b));
-  // A finish's day can be the one after in its block's zone.
-  const after = addDays(dayOf(0), 1);
-  const last = after < to ? after : to;
-  const next = at.length > PAGE || dayOf(at.length - 1) < from ? addDays(from, -1) : null;
-  const days: DoneDay[] = [];
-  const ids = new Set<string>();
-  if (last >= from) {
-    const records = await loadDone(sql, clock, from, last);
-    for (let day = last; day >= from; day = addDays(day, -1)) {
-      const done = doneShown(doneOn(day, records, clock), filter);
-      if (done.finished.length) days.push(done);
-    }
-    for (const list of [records.tasks, records.completions, records.milestones, records.projects, records.blocks]) for (const r of list) ids.add(r.id);
-    for (const b of records.blocks) ids.add(outcomeId(b.id));
+  const before = dayRange(to, zone).to_utc;
+  const read = (since: LocalDate, limit: number) => finishesBetween(sql, { since: dayRange(since, zone).from_utc, before, limit, tags: filter });
+  let refs = await read(until ?? FIRST_DAY, until ? -1 : PAGE + 1);
+  let from = until ?? FIRST_DAY;
+  let next: LocalDate | null = null;
+  if (!until && refs.length > PAGE) {
+    from = localDate(refs[PAGE - 1]!.at, zone);
+    next = addDays(from, -1);
+    refs = localDate(refs[PAGE]!.at, zone) === from ? await read(from, -1) : refs.slice(0, PAGE);
   }
-  if (until === undefined || !next || next < until) return { days, next, ids };
-  const rest = await loadDonePage(sql, clock, next, filter, until);
-  return { days: [...days, ...rest.days], next: rest.next, ids: new Set([...ids, ...rest.ids]) };
+  const { finishes, ids } = await finishesOf(sql, clock, refs);
+  // Its milestones' other tasks were read too, whose finishes are on pages of their own.
+  const since = dayRange(from, zone).from_utc;
+  const shown = finishes.filter(({ finish: f }) => f.at >= since && f.at < before && (!filter?.tags.length || matchesFilter(f.tags, filter)));
+  return { finishes: shown, next, ids };
 }
 
 /** Past this many records in one change, as a sync brings, everything's read again rather than worked out page by page. */
@@ -293,17 +326,21 @@ export class DonePages {
   }
 
   /** The first `count` pages from the end of `to` back. */
-  async read(sql: Sql, to: LocalDate, filter: TagFilter | null, count: number): Promise<{ days: DoneDay[]; more: boolean }> {
+  async read(sql: Sql, to: LocalDate, filter: TagFilter | null, count: number): Promise<{ days: FinishDay[]; more: boolean }> {
     const showing = JSON.stringify([to, filter, this.clock.zone()]);
     const changes = this.changes;
     const held = showing === this.showing ? this.pages : [];
     const moved = held.length && this.pending.size ? await this.touched(sql) : () => false;
     const pages: typeof this.pages = [];
+    // A page read again goes as far back as it did, the oldest to the start of the history.
     for (let next: LocalDate | null = to, n = 0; next && n < count; n++) {
       const was: (typeof this.pages)[number] | undefined = held[n]?.to === next ? held[n] : undefined;
-      // The oldest page goes on to the start of the history, and any other as far as it did.
-      const until: LocalDate | undefined = was && (was.next ? addDays(was.next, 1) : FIRST_DAY);
-      const page: (typeof this.pages)[number] = was && !moved(was, until!) ? was : { ...(await loadDonePage(sql, this.clock, next, filter, until)), to: next };
+      const from = was?.next ? addDays(was.next, 1) : FIRST_DAY;
+      const page: (typeof this.pages)[number] = !was
+        ? { ...(await loadDonePage(sql, this.clock, next, filter)), to: next }
+        : moved(was, from)
+          ? { ...(await loadDonePage(sql, this.clock, next, filter, from)), to: next, next: was.next }
+          : was;
       pages.push(page);
       next = page.next;
     }
@@ -313,7 +350,7 @@ export class DonePages {
       this.showing = showing;
       this.pending.clear();
     }
-    return { days: pages.flatMap((p) => p.days), more: !!pages.at(-1)?.next };
+    return { days: daysOf(pages.flatMap((p) => p.finishes)), more: !!pages.at(-1)?.next };
   }
 
   /** Whether a page needs reading again for what has changed: a record it was read from, or one that belongs in its days. */
@@ -322,13 +359,9 @@ export class DonePages {
     const rows = await finishTimes(sql, ids);
     const days = rows.flatMap((r) => (r.at ? [localDate(r.at, this.clock.zone())] : []));
     const homes = [...ids, ...rows.flatMap((r) => (r.home ? [r.home] : []))];
-    // A day either side, for a finish whose day is in its block's zone.
-    return (page, from) => homes.some((id) => page.ids.has(id)) || days.some((day) => day >= addDays(from, -1) && day <= addDays(page.to, 1));
+    return (page, from) => homes.some((id) => page.ids.has(id)) || days.some((day) => day >= from && day <= page.to);
   }
 }
-
-/** Before anything was done. */
-const FIRST_DAY: LocalDate = '1970-01-01';
 
 /** The first of `list` that fill about `about` rows, taking all of the last one's day. */
 function wholeDays<T>(list: readonly T[], about: number, dayOf: (x: T) => LocalDate): number {
@@ -347,41 +380,12 @@ export async function findDone(sql: Sql, clock: Clock, search: { typed: string; 
   const list = searchList(sharedSql(sql) as Db);
   await list.ready();
   const hits = (list.find(typed, known).find((g) => g.kind === 'done')?.hits ?? [])
-    .flatMap((h) => (h.state === 'done' && h.day && (!filter || matchesFilter(h.tags, filter)) ? [{ id: h.id, task: h.of ?? h.id, at: h.day }] : []))
+    .flatMap((h) => (h.state === 'done' && h.day && (!filter || matchesFilter(h.tags, filter)) ? [{ id: h.id, of: h.of, at: h.day }] : []))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const shown = hits.slice(0, wholeDays(hits, about, (h) => localDate(h.at, zone)));
-  const tasks = await getRecords(sql, 'task', shown.map((h) => h.task));
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  const projects = new Map((await getRecords(sql, 'project', tasks.flatMap((t) => t.project_id ?? []))).map((p) => [p.id, p.title]));
-  const milestones = new Map((await getRecords(sql, 'milestone', tasks.flatMap((t) => t.milestone_id ?? []))).map((m) => [m.id, m.title]));
-  const days: FinishDay[] = [];
-  for (const h of shown) {
-    const task = byId.get(h.task);
-    if (!counts(task)) continue;
-    const date = localDate(h.at, zone);
-    if (days.at(-1)?.date !== date) days.push({ date, finished: [] });
-    days.at(-1)!.finished.push({
-      id: h.id,
-      type: 'task',
-      task_id: task.id,
-      title: task.title,
-      kind: task.kind === 'project' ? 'project' : 'one_off',
-      project: projects.get(task.project_id ?? '') ?? null,
-      milestone: milestones.get(task.milestone_id ?? '') ?? null,
-      at: h.at,
-      zone,
-      deleted: false,
-      tags: tagsOf(task.tags),
-      work: [],
-    });
-  }
-  return { days, more: hits.length > shown.length };
-}
-
-/** A finish and the day it's under. */
-export interface SeenFinish {
-  date: LocalDate;
-  finish: DoneFinish;
+  const { finishes } = await finishesOf(sql, clock, shown.map((h) => ({ type: h.of ? 'task_completion' : 'task', id: h.id })));
+  const found = new Set(shown.map((h) => h.id));
+  return { days: daysOf(finishes.filter((f) => found.has(f.finish.id))), more: hits.length > shown.length };
 }
 
 /**

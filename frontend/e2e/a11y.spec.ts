@@ -7,7 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, settled } from './seed';
+import { openSeeded, seed, settled } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -146,6 +146,25 @@ for (const scheme of ['light', 'dark'] as const) {
       await more.click();
       await expect(rows.first()).toBeVisible();
     }
+    expect(errors).toEqual([]);
+  });
+
+  test(`Done's All passes axe's WCAG A and AA rules, with a task just unmarked, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { nav, errors } = await start(page, scheme, phone);
+    await seed(page, [
+      { type: 'task', id: 'd1', fields: { kind: 'project', project_id: 'p1', title: 'Clean the oven', done_at: at(4, '10:00'), tags: ['home'] } },
+      { type: 'task', id: 'd2', fields: { kind: 'inbox', title: 'Post the parcel', done_at: at(3, '10:00') } },
+      { type: 'milestone', id: 'dm', fields: { project_id: 'p1', title: 'Oven ready', met_at: at(3, '12:00') } },
+    ]);
+    if (phone) {
+      await nav.getByRole('button', { name: 'More', exact: true }).click();
+      await page.locator('.morerow:visible', { hasText: 'Done' }).first().click();
+    } else await nav.getByRole('button', { name: 'Done', exact: true }).click();
+    await visiblePane(page).getByRole('button', { name: 'All', exact: true }).click();
+    await visiblePane(page).getByRole('checkbox', { name: 'Post the parcel done' }).click();
+    await expect(visiblePane(page).getByText('Not done')).toBeVisible();
+    await check(page, 'Done, All');
     expect(errors).toEqual([]);
   });
 

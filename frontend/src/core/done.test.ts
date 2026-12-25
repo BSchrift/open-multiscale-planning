@@ -3,7 +3,7 @@ import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
 import type { Sql } from './db';
 import { doneOn, DonePages, doneShown, findDone, loadDone, loadDonePage, unmarkedOf } from './done';
-import type { DoneDay, DoneRecords, FinishDay, SeenFinish } from './done';
+import type { DoneDay, DonePage, DoneRecords, FinishDay, SeenFinish } from './done';
 import { expireLocal } from './expiry';
 import { finishTags, SQL } from './queries';
 import type { BlockRow } from './queries';
@@ -362,6 +362,7 @@ describe('a day’s done list with the tag filter', () => {
 
 describe('everything done, a page at a time', () => {
   const titles = (days: readonly FinishDay[]) => days.flatMap((d) => [...d.finished].reverse().map((f) => f.title));
+  const pageTitles = (page: DonePage) => [...page.finishes].reverse().map((f) => f.finish.title);
   /** A day `back` days before Nov 12, at an hour in UTC, a morning in Chicago. */
   const ago = (back: number, hour = 15) => new Date(Date.UTC(2026, 10, 12 - back, hour)).toISOString().replace('.000Z', 'Z');
 
@@ -386,16 +387,16 @@ describe('everything done, a page at a time', () => {
     const pages: string[][] = [];
     for (let next: string | null = '2026-11-12'; next; ) {
       const page = await loadDonePage(db, clock, next);
-      pages.push(titles(page.days));
+      pages.push(pageTitles(page));
       next = page.next;
     }
-    expect(pages.map((p) => p.length)).toEqual([30, 30, 20, 1]);
+    expect(pages.map((p) => p.length)).toEqual([30, 30, 21]);
     expect(pages[0]!.slice(0, 4)).toEqual(['Errand 0', 'Write part 0', 'Errand 1', 'Write part 1']);
-    expect(pages.at(-1)).toEqual(['Outline agreed']);
+    expect(pages.at(-1)!.at(-1)).toBe('Outline agreed');
     expect(new Set(pages.flat()).size).toBe(81);
 
     const tagged = await loadDonePage(db, clock, '2026-11-12', { tags: ['drafts'], match: 'any' });
-    expect(titles(tagged.days)).toEqual(['Write part 0', 'Write part 10', 'Write part 20', 'Write part 30']);
+    expect(pageTitles(tagged)).toEqual(['Write part 0', 'Write part 10', 'Write part 20', 'Write part 30']);
     expect(tagged.next).toBeNull();
   });
 
@@ -420,7 +421,7 @@ describe('everything done, a page at a time', () => {
     const counted: Sql = {
       ...db,
       all: (sql, params) => {
-        if (sql === SQL.finishesBefore) pagesRead++;
+        if (sql === SQL.finishesBetween) pagesRead++;
         return db.all(sql, params);
       },
     };
@@ -436,7 +437,7 @@ describe('everything done, a page at a time', () => {
     const { db, read } = await list();
     expect(await read(2)).toMatchObject({ pagesRead: 2, more: true });
     const all = await read(4);
-    expect(all).toMatchObject({ pagesRead: 2, more: false });
+    expect(all).toMatchObject({ pagesRead: 1, more: false });
     expect(all.titles).toHaveLength(81);
     expect(await read(4)).toEqual({ ...all, pagesRead: 0 });
 
@@ -446,7 +447,7 @@ describe('everything done, a page at a time', () => {
     // Renamed, then done again long before: in the gap of months, and only there.
     await transact(db, clock, (w) => w.set('task', 't5', { title: 'Write part five', done_at: '2026-04-01T15:00:00Z' }));
     const moved = await read(4);
-    expect(moved.pagesRead).toBeLessThan(4);
+    expect(moved.pagesRead).toBe(1);
     expect(moved.titles.slice(-2)).toEqual(['Write part five', 'Outline agreed']);
     // Something open changing touches none.
     await transact(db, clock, (w) => w.create('task', { kind: 'one_off', title: 'Buy stamps' }, 'stamps'));
@@ -456,7 +457,7 @@ describe('everything done, a page at a time', () => {
     expect((await read(4)).titles.at(-1)).toBe('Old errand');
     // A change that doesn't say what it changed, as an expiry pass, reads it all again.
     db.notifyChanged({ source: 'remote' });
-    expect((await read(4)).pagesRead).toBeGreaterThanOrEqual(4);
+    expect((await read(4)).pagesRead).toBeGreaterThanOrEqual(3);
   });
 
   it('reads the same as from nothing after any run of changes', async () => {
@@ -518,31 +519,31 @@ describe('everything done, a page at a time', () => {
       await w.create('task_completion', { task_id: 'plants', done_at: at(12, '09:00') }, 'c2');
       await tickOneOff(w, 'water', clock, at(8, '09:00'));
     });
-    const days = async () => (await loadDonePage(db, clock, '2026-11-12')).days;
-    const all = async () => (await days()).flatMap((d) => d.finished.map((f) => `${d.date} ${f.title}`));
+    const finishes = async () => [...(await loadDonePage(db, clock, '2026-11-12')).finishes].reverse();
+    const all = async () => (await finishes()).map((f) => `${f.date} ${f.finish.title}`);
     const before = ['2026-11-12 Water the plants', '2026-11-10 Call the plumber', '2026-11-08 Pay the water bill', '2026-11-05 Water the plants'];
-    const seen: SeenFinish[] = (await days()).flatMap((d) => d.finished.map((finish) => ({ date: d.date, finish })));
+    const seen: SeenFinish[] = await finishes();
     expect(await all()).toEqual(before);
 
     // The water bill as a search finds it, by its task.
-    const finishes = [
+    const marks = [
       { id: 'plumber', task_id: 'plumber', at: at(10, '09:00') },
       { id: 'water', task_id: 'water', at: at(8, '09:00') },
       { id: 'c1', task_id: 'plants', at: at(5, '09:00') },
     ];
-    for (const f of finishes) await transact(db, clock, (w) => unmarkFinish(w, f, clock));
+    for (const f of marks) await transact(db, clock, (w) => unmarkFinish(w, f, clock));
     await transact(db, clock, (w) => w.set('task', 'plumber', { title: 'Call the plumber back' }));
     expect(await all()).toEqual(['2026-11-12 Water the plants']);
     const unmarked = await unmarkedOf(db, seen.slice(1));
     expect(unmarked.map((u) => `${u.date} ${u.finish.title}`)).toEqual(['2026-11-10 Call the plumber back', '2026-11-08 Pay the water bill', '2026-11-05 Water the plants']);
 
-    for (const f of finishes) await transact(db, clock, (w) => remarkFinish(w, f, clock));
+    for (const f of marks) await transact(db, clock, (w) => remarkFinish(w, f, clock));
     await transact(db, clock, (w) => w.set('task', 'plumber', { title: 'Call the plumber' }));
     expect(await all()).toEqual(before);
     expect(await unmarkedOf(db, seen)).toEqual([]);
     // Deleted, or done at another time, isn't unmarked.
     await transact(db, clock, (w) => w.set('task', 'plumber', { done_at: null, deleted_at: at(12, '10:00') }));
-    await transact(db, clock, (w) => unmarkFinish(w, finishes[1]!, clock));
+    await transact(db, clock, (w) => unmarkFinish(w, marks[1]!, clock));
     await transact(db, clock, (w) => tickOneOff(w, 'water', clock));
     expect(await unmarkedOf(db, seen.slice(1, 3))).toEqual([]);
   });

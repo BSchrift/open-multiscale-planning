@@ -62,6 +62,35 @@ final class DoneUITests: ShellTestCase {
         app.tap(row, until: app.labeled("Back to More"))
         exists(app.labeled(todayTitle))
     }
+
+    func testADoneTaskIsUnmarkedInAllFromItsCircleAndItsPopupWithUndoAndDoneOpensOnAllNext() {
+        let app = launchApp(seed: "Seed done", toastsStay: true)
+        let row = app.labeled(containing: "1 done today, 1h worked")
+        onTab("More", row, in: app)
+        app.tap(row, until: app.labeled("Back to More"))
+        let search = app.searchField("Search done tasks")
+        app.tapLabeled("All", until: search)
+
+        // The circle unmarks it, and its row stays where it was, not done, until Undo.
+        let ticked = app.box("Feed the starter done", ticked: true)
+        let unticked = app.box("Feed the starter done", ticked: false)
+        app.tap(ticked, until: app.webText("Unmarked Feed the starter"))
+        exists(unticked)
+        exists(app.webText("Not done"))
+        app.tapLabeled("Undo", until: ticked)
+
+        // Its popup says when it was done, and unmarks it too, which keeps its row the same way.
+        app.tapWeb("Feed the starter", until: app.webButton("Unmark done"))
+        exists(app.labeled(startingWith: "Done today, 8"))
+        app.tapWeb("Unmark done", until: app.webButton("Mark done"))
+        app.tapWeb("Cancel", until: unticked)
+
+        // Left and opened again, Done is on All, where only what's done is.
+        let nothing = app.labeled(containing: "Nothing done yet today")
+        app.tapLabeled("Back to More", until: nothing)
+        app.tap(nothing, until: search)
+        gone(unticked)
+    }
 }
 
 /// Analytics, through the real app.

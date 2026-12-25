@@ -18,6 +18,7 @@ reports, as `make test-deployed` does on staging.
 | Widget snapshot query (report only) | iPhone Simulator | 100 ms |
 | Pick estimate drag, slowest step (report only) | Web, Mac | 50 ms |
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Everything done: opened, a page further back, after a change, searched, with a rare tag, its tags counted (report only, each) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |

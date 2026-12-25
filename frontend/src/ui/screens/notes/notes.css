@@ -57,10 +57,8 @@
   outline: none;
 }
 
-/* The placeholder isn't drawn in the layer, so it keeps the type's own word spacing. */
 [data-layout] .notesearch input::placeholder {
   color: var(--ink-3);
-  word-spacing: normal;
 }
 
 [data-layout] .nlist {

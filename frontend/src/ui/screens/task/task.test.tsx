@@ -477,6 +477,7 @@ describe("the popup's actions", () => {
     // It saves at once and stays open, as a block's Mark done does, with focus back on its name.
     const popup = screen.getByRole('dialog', { name: 'Draft the summary' });
     await waitFor(async () => expect(buttonsIn(await actions('Draft the summary'))).toEqual(['Unmark done']));
+    expect(await actions('Draft the summary')).toHaveTextContent(/Done today, \d/);
     await waitFor(async () => expect(await actions('Draft the summary')).toHaveFocus());
     expect(close).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

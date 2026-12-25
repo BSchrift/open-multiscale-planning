@@ -8,6 +8,7 @@ import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
+import { DonePages } from '../core/done';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
 import { blocksInRange, doneTasks, goalChanges, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
@@ -254,6 +255,31 @@ describe('the history on a device', () => {
     expect(rows).toBeLessThan(300);
   }, 60_000);
 
+  it('opens All, everything done, and each page further back, reading only the finishes it shows', async () => {
+    const counted = counting();
+    const pages = new DonePages(clock);
+    const today_ = localDate(clock.now(), HISTORY.zone);
+    const first = await pages.read(counted.sql, today_, null, 1);
+    expect(first.days.reduce((n, d) => n + d.finished.length, 0)).toBeGreaterThanOrEqual(30);
+    expect(counted.rows).toBeLessThan(300);
+    // To the start of the five years: each finish once, and each day's as its own list has them.
+    const all = await pages.read(counted.sql, today_, null, 1000);
+    expect(all.more).toBe(false);
+    const ids = all.days.flatMap((d) => d.finished.map((f) => f.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThan(5000);
+    for (const i of [1, 40, 400, 1200]) {
+      const day = all.days[i]!;
+      const { done } = await loadDoneScreen(db, clock, day.date);
+      expect(day.finished.map((f) => f.id)).toEqual(done.finished.map((f) => f.id));
+    }
+    // A change far back reads its own page again, not the rest.
+    counted.rows = 0;
+    pages.changed({ source: 'local', ids: [all.days[700]!.finished[0]!.id] });
+    expect(await pages.read(counted.sql, today_, null, 1000)).toEqual(all);
+    expect(counted.rows).toBeLessThan(1000);
+  }, 60_000);
+
   it("works out Week's figures from the weeks they show, not from five years of blocks", async () => {
     const data = await loadWeek(db, clock, weekStart(localDate(clock.now(), HISTORY.zone)));
     // A local date is a formatter call, the costly part of Week's figures, which Week works out again on every change.
@@ -318,7 +344,7 @@ describe('the history on a device', () => {
 
   it("times Today, Week, Week's figures, Plan your week, the widgets, Done, Notes, the tag list, a tag's rename and the stretch review's untouched tasks as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
     const before = await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock });
-    const { today_query_ms, week_query_ms, week_figures_ms, planning_query_ms, widget_data_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, untouched_query_ms, records, deleted_records } = await timeHistoryQueries(db);
+    const { today_query_ms, week_query_ms, week_figures_ms, planning_query_ms, widget_data_ms, done_query_ms, done_all_ms, done_page_ms, done_change_ms, done_search_ms, done_filter_ms, done_counts_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, untouched_query_ms, records, deleted_records } = await timeHistoryQueries(db);
     // The rename is rolled back, so the device keeps nothing of it and sends nothing.
     expect(await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock })).toEqual(before);
     expect((await tagList(db)).find((t) => t.tag === 'renamed')).toBeUndefined();
@@ -330,6 +356,7 @@ describe('the history on a device', () => {
     expect(planning_query_ms).toBeGreaterThan(0);
     expect(widget_data_ms).toBeGreaterThan(0);
     expect(done_query_ms).toBeGreaterThan(0);
+    for (const ms of [done_all_ms, done_page_ms, done_change_ms, done_search_ms, done_filter_ms, done_counts_ms]) expect(ms).toBeGreaterThan(0);
     expect(notes_list_ms).toBeGreaterThan(0);
     expect(notes_search_ms).toBeGreaterThan(0);
     expect(tag_list_ms).toBeGreaterThan(0);

@@ -18,6 +18,7 @@ reports, as `make test-deployed` does on staging.
 | Widget snapshot query (report only) | iPhone Simulator | 100 ms |
 | Pick estimate drag, slowest step (report only) | Web, Mac | 50 ms |
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Everything done: opened, a page further back, after a change, searched, with a rare tag, its tags counted (report only, each) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |
@@ -434,7 +435,14 @@ they have a baseline; the widget's budget is the iPhone's alone, since only the 
 `loadDoneScreen` for the account's last day, everything Done waits for before it draws: `loadDoneDay`, which reads only
 that day's records, through indexes, and the settings. Until 12 December 2026 it timed `loadDoneDay` alone, while the
 screen also waited for the tag list, which on a phone with this history held Done's first frame back by half a second;
-the screens with a tag filter now draw first and read the tag list after (`useFilterTags`). Each is the median
+the screens with a tag filter now draw first and read the tag list after (`useFilterTags`). **Everything done** is Done's
+All (`timeAllDone`), each part of it as the screen reads it: opened, its first page of about 30 finishes and the
+settings; a page further back, four years into the history; after a change, ten pages shown and one finish in the
+middle of them changed, which reads that finish's page alone; searched, the slowest of the three words Search is timed
+on, once its list is made; with a rare tag, the first page with the least common tag chosen, which looks through the
+finishes' tags in SQL until it has a page; and its tags counted, for the filter's figures, read after the list. Each
+finish comes from an index on when it was done, and only a page's own records are read
+(`src/platform/history-checks.test.ts` counts them). Each is the median
 of five runs as of the account's end, in the app's own page through the app's own driver: the web app's worker, with
 SQLite on OPFS; the Mac app's bridge to SQLite in the main process; and on iPhone the Capacitor SQLite plugin, from
 the test page the app's test copy carries.

@@ -24,6 +24,11 @@ extension XCUIApplication {
         scope.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
+    /// A checkbox, such as a day of a one off or a task's circle, once it reads ticked or not.
+    func box(_ label: String, ticked: Bool) -> XCUIElement {
+        page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, ticked ? "1" : "0")).firstMatch
+    }
+
     /// Taps an element once it's there. With `until`, it waits for what the tap brings, and a lost tap goes again, as
     /// tapWitnessed(_:until:) says.
     func tap(_ element: XCUIElement, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {

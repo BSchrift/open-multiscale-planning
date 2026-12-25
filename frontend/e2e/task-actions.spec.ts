@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { belongsTo, expectNoSideways, expectTapTarget, openSeeded, pane } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
@@ -27,11 +27,11 @@ const records: Seed[] = [
 const popupOf = (page: Page, title: string) => page.locator(`.sheet.taskpop[aria-label="${title}"]`);
 const toast = (page: Page) => page.locator('.toast');
 
-async function open(page: Page) {
+async function open(page: Page, seed = records) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
-  await openSeeded(page, records);
+  await openSeeded(page, seed);
   return errors;
 }
 
@@ -55,15 +55,19 @@ async function shoot(page: Page, target: Locator, path: (theme: string) => strin
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('from a list: Start now, Mark done and Schedule… save at once with Undo, and dates save with the popup', async ({ page }, info) => {
+/** Return the drill, opened from One offs. */
+async function openFromList(page: Page, info: TestInfo, seed = records) {
   const phone = info.project.name === 'phone';
   const shot = (name: string) => (theme: string) => info.outputPath(`task-popup-${name}-${info.project.name}-${theme}.png`);
-  const errors = await open(page);
+  const errors = await open(page, seed);
   await openOneOffs(page, phone);
-  const row = pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true });
-  await row.click();
+  await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).click();
   const popup = popupOf(page, 'Return the drill');
-  const actions = popup.getByRole('region', { name: 'Actions' });
+  return { phone, shot, errors, popup, actions: popup.getByRole('region', { name: 'Actions' }) };
+}
+
+test('from a list: it has every action, and dates save with the popup', async ({ page }, info) => {
+  const { phone, shot, errors, popup, actions } = await openFromList(page, info);
   for (const name of ['Start now', 'Mark done', 'Later', 'Schedule…']) {
     const action = actions.getByRole('button', { name, exact: true });
     await expect(action).toBeVisible();
@@ -81,9 +85,12 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await expect(popup).toHaveCount(0);
   await expect(toast(page).getByText('Saved Return the drill.')).toBeVisible();
   await expect(pane(page, 'One offs').getByText(/^Nov 4 to Nov 6/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
+test('from a list: Mark done and Start now save at once with Undo', async ({ page }, info) => {
+  const { phone, shot, errors, actions } = await openFromList(page, info);
   // Mark done stays in the popup, as a block's does, with Undo or Unmark done putting the task back.
-  await row.click();
   await actions.getByRole('button', { name: 'Mark done', exact: true }).click();
   await expect(toast(page).getByText('Return the drill done')).toBeVisible();
   await expect(actions.getByRole('button')).toHaveText(['Unmark done']);
@@ -104,7 +111,14 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await shoot(page, toast(page), shot('started'));
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(actions.getByRole('button', { name: 'Start now' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
+test('from a list: Schedule… offers times on its days, with Undo, and a time chosen by hand', async ({ page }, info) => {
+  const dated = records.map((r) =>
+    r.id === 'o1' ? { ...r, fields: { ...r.fields, schedule: { type: 'once', from: '2026-11-04', to: '2026-11-06' }, next_due: '2026-11-04' } } : r,
+  );
+  const { phone, shot, errors, popup, actions } = await openFromList(page, info, dated);
   // Schedule… offers Unscheduled's times for it this week, none before its date, then Choose a time….
   await actions.getByRole('button', { name: 'Schedule…' }).click();
   const menu = page.getByRole('menu', { name: 'Schedule' });

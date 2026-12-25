@@ -21,13 +21,13 @@ import { getRecord } from '../../../core/records';
 import { useWeekActions } from '../../screens/week/useWeekActions';
 import { practiceDays, practiceTime } from '../../../core/slots';
 import type { SlotContext } from '../../../core/slots';
-import type { LocalDate, Minutes, Practice } from '../../../core/types';
+import type { Instant, LocalDate, Minutes, Practice } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp, useQuery } from '../../app/store';
+import { useApp, useQuery, useToday } from '../../app/store';
 import { Menu } from '../Menu';
 import { useFocusLanding } from '../useFocusLanding';
 import { BlockDetailBody } from './BlockDetail';
-import { dayName, formatRange } from './describe';
+import { dayName, doneWhen, formatRange } from './describe';
 import { CHOICES, Stepper, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
@@ -72,6 +72,12 @@ export function UnmarkDone(props: { onClick(): void }) {
       Unmark done
     </Button>
   );
+}
+
+/** When it was done, quietly at the end of that line. */
+export function DoneWhen(props: { at: Instant }) {
+  const today = useToday();
+  return <span className="small quiet">{doneWhen(props.at, useApp().clock.zone(), today)}</span>;
 }
 
 export function BlockSection(props: {
@@ -242,6 +248,7 @@ export function BlockSection(props: {
               Remove from calendar
             </Button>
           )}
+          {finished && <DoneWhen at={task!.done_at!} />}
         </div>
       )}
       {practice && props.onRemove && (

@@ -356,6 +356,13 @@ function PhoneNav() {
   if (nav.flow) return null;
   return (
     <>
+      {/* What the page is seen through as it goes under the bar and Search's circle (shell.css). */}
+      <div className="tabblur" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <nav className="tabs" aria-label="Main">
         {nav.tabs.map((tab) => {
           const on = nav.tab === tab;
@@ -399,7 +406,8 @@ function Frame() {
   useKeyboardInset();
   useUpdatedToast();
 
-  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  // From outside the app, as the Capture control opens it, so it never takes the tag filter's tags.
+  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture', { from: 'outside' })), [platform, nav.openOverlay]);
   useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.

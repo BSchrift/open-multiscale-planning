@@ -121,6 +121,11 @@ controls' names says its words in full.
   (64pt, growing with the text up to 96px: the clear check).
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
+- **Round the phone's tab bar:** the bar and Search's circle are solid, and the page blurs as it goes under them:
+  three blurs of 1.5, 4 and 9px, each starting lower than the last, then the ground over them at 62% (`.tabblur`,
+  `styles/shell.css`). It starts 56px above the bar, or just under what a page docks over the bar, such as Inbox's
+  Process button. From the bar's top down, nothing behind it takes a tap. With less transparency asked for, or in a
+  browser with no blur, the ground is solid there instead. Nowhere else blurs what's behind it.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
   `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and
@@ -296,7 +301,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields
-  around it, its choices sharing the width.
+  around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
+  and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
   Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
   fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
@@ -343,8 +349,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
   then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;
   in the empty field Backspace or ← chooses the last pill and a second Backspace removes it. On phone, Add tag opens
-  the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change
-  politely, as "Added tag home, 3 tags".
+  the Tags sheet, `TagSheet`, where a tap toggles a tag; Capture's + Tag opens it too. It refuses an 11th tag, saying
+  "10 tags is the most", and says each change politely, as "Added tag home, 3 tags".
 - **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
   phone. At rest a quiet Tags button, shown once there's a tag; with tags chosen the button holds their pills (two joined
   by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of
@@ -402,6 +408,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - The handle that reorders, a goal's own tasks' `end`, is the `drag` icon in `--ink-3` with no box, 44pt to press on
     phone. Moving it lifts the row, whose copy follows the pointer. A press on it opens Move up and Move down, which a
     right-click on the row has too, and the arrow keys move the row.
+  - All, on Done, is a card of these for each day, under a heading that says the day and how many were done, `Yesterday ·
+    3`, the count in regular weight. Everything there is done, so no name is struck through, and a milestone has its
+    diamond in the circle's place. A task unmarked there, from its circle or its popup, keeps its row, the circle empty
+    and `Not done` for its meta, until the list is left.
   - The list's head is the card's first line: its count and hours on the left, Select at its end. Add task is its last
     line, on phone with the plus under the circles and its words under the names, with Show N done at that line's end.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
@@ -475,7 +485,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Meaning | Verb | State word | Toast | For |
 | --- | --- | --- | --- | --- |
 | Finish it | **Mark done** | Done | Marked {name} done. | a task, Inbox item, milestone or project |
-| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it |
+| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it, or by **Unmark done** in its popup, beside when it was done: Unmarked {name} |
 | Give up on it, keep its history | **Drop** | Dropped | Dropped {name}. | a task, milestone, project, practice or goal |
 | Set it aside until a date | **Not now** | Not now | {name}: not now. | a goal |
 | Park it out of its live list, with a way back | **Later**, **Bring back** | Later | Moved {name} to Later. Brought back {name}. | a one off without a repeat, a task in a goal's backlog |

@@ -268,11 +268,6 @@ private extension XCUIApplication {
         return (scope ?? page).descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %@", label, text)).firstMatch
     }
 
-    /// A checkbox, such as a day or a month of a one off, once it reads ticked or not.
-    func box(_ label: String, ticked: Bool) -> XCUIElement {
-        page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, ticked ? "1" : "0")).firstMatch
-    }
-
     /// A select by its label and the option it shows, which tells it from the text of its label.
     func select(_ label: String, showing option: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, option)).firstMatch

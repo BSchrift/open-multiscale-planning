@@ -4,6 +4,7 @@
 import { diagnosticLog } from '../../core/diagnosticLog';
 import { WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../../core/whatsNew';
 import { APPEARANCE_KEY } from './appearance';
+import { DONE_VIEW_KEY } from './doneView';
 import { HEADS_UP_KEY, HEADS_UP_MIN_KEY } from './headsUp';
 import { LATER_KEY } from './laterSetting';
 import { PROCESS_KEYS_KEY } from './processKeys';
@@ -13,6 +14,7 @@ import { SHOW_COMPLETED_KEY } from './showCompleted';
 const DEVICE_KEYS = [
   APPEARANCE_KEY,
   SHOW_COMPLETED_KEY,
+  DONE_VIEW_KEY,
   PROCESS_KEYS_KEY,
   WHATS_NEW_KEY,
   WHATS_NEW_IDS_KEY,

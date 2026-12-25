@@ -1,7 +1,8 @@
 // Capture: one field, with Time, the estimate, right under it. Enter saves to the Inbox and Esc cancels. Add details is
 // optional and folded away: Send to, where choosing a project, and then one of its milestones, or One offs skips the
-// Inbox, then a description, in which Enter makes a new line and ⌘Enter saves, then attachments, which upload once the
-// task is saved. A goal's backlog can take it straight away too, with no milestone.
+// Inbox, then Tags, then a description, in which Enter makes a new line and ⌘Enter saves, then attachments, which
+// upload once the task is saved. A goal's backlog can take it straight away too, with no milestone. Tags typed in the
+// line, and the Saves as line under it, are tags.tsx's.
 // Opened from a hold on a calendar, it's given that time: it says the day and time, the task is saved with a block
 // there, Time is the block's length, and Save's toast has Undo. On desktop it opens beside the draft, with no scrim, and
 // a press on the draft goes back to the calendar, which moves it or changes its length.
@@ -48,6 +49,7 @@ import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
@@ -74,6 +76,7 @@ import { TimeFields } from '../../components/TimeFields';
 import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
 import { Fold } from '../../components/ds/Fold';
+import { CaptureLine, useCaptureTags } from './tags';
 import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
@@ -133,8 +136,8 @@ export interface FoundTask {
   /** Where it lives, as its heading shows it, for a screen reader, which doesn't reliably read headings: "Inbox". */
   where?: string | undefined;
   /** Beside it: "Fits", "Longer by 15m" or "Moves from Tuesday 9am". */
-  tag?: string | undefined;
-  /** A tag that only informs, drawn quieter than Fits. */
+  hint?: string | undefined;
+  /** A hint that only informs, drawn quieter than Fits. */
   quiet?: boolean | undefined;
   /** Why it can't go here, so it's greyed: "Already on Monday, 7am". */
   off?: string | undefined;
@@ -189,11 +192,14 @@ export default function Screen(props: ScreenProps) {
   // On phone Capture covers the page, which reads and draws the task just saved for longer than it takes to open Capture
   // for the next one. That held up its keys and its save, so the page catches up once Capture closes.
   useEffect(() => (phone ? db.hold() : undefined), [db, phone]);
-  return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} day={props.params.day} />;
+  return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} day={props.params.day} untagged={props.params.from === 'outside'} />;
 }
 
-/** `day` is the day it opens on, as from Add task on a day's list, which is still there to take focus back. */
-export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined; day?: LocalDate | undefined }) {
+/**
+ * `day` is the day it opens on, as from Add task on a day's list, which is still there to take focus back. `untagged` is
+ * for one opened from outside the app, as by the Capture control, which never takes the tag filter's tags.
+ */
+export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined; day?: LocalDate | undefined; untagged?: boolean | undefined }) {
   const { layout, close, slot } = props;
   const today = useToday();
   const toast = useToast();
@@ -334,6 +340,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // Where it saves, with the week once one is chosen, since that's all that shows once the details are hidden.
   const savesTo = `${place}${chosenWeek ? `, ${chosenWeek} week` : ''}`;
   const phone = layout === 'phone';
+  const big = useLargeText();
+  // The tags typed in the line and picked besides, which the new task gets.
+  const tagged = useCaptureTags({ text, type, phone, untagged: !!props.untagged, save: () => form.current?.requestSubmit() });
 
   // The row's day and time: now, read each render, which Capture's day keeps fresh; the week of the day chosen, for what
   // it overlaps and the next free time; and what the fields place.
@@ -369,7 +378,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
   // A day and time in the name, offered while the row is closed, and only placed once taken. Read at each key, so the
   // offer shows as soon as it's typed; a screen reader hears it once typing pauses, through the task list's status line.
-  const found = !slot && !sched && !saved ? findWhen(text, earliest) : null;
+  // Not when it would leave only tags, as with nothing left.
+  const inName = !slot && !sched && !saved ? findWhen(text, earliest) : null;
+  const found = inName && tagged.titleOf(inName.name) ? inName : null;
   const offered = found && found.words !== timeDismissed && offerWords(found, today);
   const offerAction = found?.deadline ? 'Add this deadline' : 'Add this day and time';
 
@@ -528,7 +539,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const title = captureTitle(text);
+    const title = captureTitle(tagged.title);
     if (!title || saved || save.pending) return;
     // A range that ends before it starts waits, the line under it saying why.
     if (rangeError) return void refs.end.current?.focus();
@@ -539,7 +550,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const dayAlone = !at && own?.date ? own.date : null;
     const taken = links.flatMap((l): NewAttachment[] => (l.taken ? [{ kind: 'link', name: l.found.name, url: l.found.url }] : []));
     const answered = await Promise.all(links.map((l) => fingerprint(l.found.key)));
-    const fields = fieldsFor(title, where, milestone, est, notes, today, at);
+    const fields = { ...fieldsFor(title, where, milestone, est, notes, today, at), ...tagged.fields };
     const dated = dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields;
     const done = await save.run(answered.length ? { ...dated, link_offers_answered: answered.slice(-MAX_ANSWERED) } : dated, [...drafts, ...taken], at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
@@ -634,26 +645,30 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const search = useTaskSearch({
     finder,
     typed,
-    active: !details && !saved && !sched,
+    // While the caret is in a tag word, the list is of tags, in place of the tasks found.
+    active: !details && !saved && !sched && !tagged.open,
     show: (total) => !!slot || (!!typed && (listed || total > 0)),
     busy: save.pending,
     newWords,
+    // What Enter saves: the name, without the tags at its end.
+    named: tagged.titleOf,
     onNew: () => form.current?.requestSubmit(),
     onPick: (key) => void pick(key),
-    // After how many match, a day and time or an address found in what's typed, as the lines under the name offer them.
+    // After how many match, or what became a tag, a day and time or an address found in what's typed, as the lines under
+    // the name offer them.
     said: (matched) =>
-      [notice, [matched, offered && `${offered}? ${offerAction}.`, linkOffer && `${linkOffer.site}? Add this link.`].filter(Boolean).join('. ')]
+      [notice, [tagged.said || matched, offered && `${offered}? ${offerAction}.`, linkOffer && `${linkOffer.site}? Add this link.`].filter(Boolean).join('. ')]
         .filter(Boolean)
         .join(' '),
   });
   const listing = !!finder && (!!slot || (!sched && !!typed && (listed || search.total > 0)));
   if (!slot && listing !== listed) setListed(listing);
-  const listShown = search.shown;
+  const listShown = search.shown || tagged.open;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
   const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
-  // while the list is open, which needs the room above the keyboard.
-  const [time, detailsTime] = slot || (phone && listing) ? [null, slider] : [slider, null];
+  // while a list is open, which needs the room above the keyboard.
+  const [time, detailsTime] = slot || (phone && (listing || tagged.open)) ? [null, slider] : [slider, null];
   // Under the name: when the new task's block will be, and what it overlaps or why it moved.
   const held = slot && (
     <>
@@ -855,10 +870,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   );
   const attachments = <DraftAttachments drafts={drafts} onChange={setDrafts} />;
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!search.onKeys(event)) startKey(event);
+    if (!tagged.onKeys(event) && !search.onKeys(event)) startKey(event);
   };
-  const combo = search.combo;
-  const list = search.list;
+  const combo = tagged.combo ?? search.combo;
+  const list = (
+    <>
+      {tagged.list}
+      {search.list}
+      {!saved && tagged.saves}
+    </>
+  );
   const detailsToggle = (className: string) => (
     <button className={className} type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
       {details ? 'Hide details' : 'Add details'}
@@ -870,7 +891,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
-        <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
+        <form ref={form} className={`stack capform${listShown ? ' listing' : ''}${big ? ' big' : ''}`} onSubmit={submit}>
           {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
           <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
             <div className="capgrabber" aria-hidden="true" />
@@ -879,7 +900,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             </label>
           </div>
           {held}
-          <input
+          <CaptureLine
+            tags={tagged.line}
             id={ids.field}
             className="field"
             autoFocus
@@ -906,6 +928,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           <div className="row caplinks">
             {detailsToggle('link')}
             {addDayButton('link')}
+            {tagged.plusTag}
           </div>
           <Fold open={details} className="stack">
               {detailsTime}
@@ -917,6 +940,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               </div>
               <MilestoneField milestones={milestones} value={milestone} onChange={setMilestone} className="stack8" labelClass="small quiet" />
               {weekPills}
+              {tagged.field}
               {description}
               {attachments}
           </Fold>
@@ -948,7 +972,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     >
       <DesktopSheet fade={fade} onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} onSubmit={submit}>
-          <input
+          <CaptureLine
+            tags={tagged.line}
             className="capinput"
             autoFocus
             aria-label={`Capture to ${place}`}
@@ -988,6 +1013,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                 <MilestoneField milestones={milestones} value={milestone} onChange={setMilestone} className="capfield" />
               </div>
               {weekPills}
+              {tagged.field}
               {description}
               {attachments}
           </Fold>

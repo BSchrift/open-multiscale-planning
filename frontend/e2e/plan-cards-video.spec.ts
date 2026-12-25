@@ -157,15 +157,6 @@ class Film {
     await this.hold(ms);
   }
 
-  /** On desktop, the pointer going to something and resting on it. */
-  async point(target: Locator, ms: number, at: { x?: number; y?: number } = {}) {
-    const box = (await target.boundingBox())!;
-    const [x, y] = [box.x + box.width * (at.x ?? 0.5), box.y + box.height * (at.y ?? 0.5)];
-    const from = { ...this.dot };
-    await this.over(520, (t) => void Object.assign(this.dot, { x: from.x + (x - from.x) * ease(t), y: from.y + (y - from.y) * ease(t) }));
-    await this.hold(ms);
-  }
-
   finish() {
     const out = `${FILMS}/${this.name}`;
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', `${this.dir}/seq/%05d.jpg`, '-vf', 'scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-profile:v', 'high', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', `${out}.mp4`]);
@@ -191,10 +182,9 @@ for (const option of OPTIONS) {
     const peek = (title: string) => shown(page).getByRole('button', { name: `Projects in ${title}` });
 
     await film.hold(1400);
-    if (option === 3) {
-      // A cut name, then all of them whole and folded again.
+    if (option === 3 && phone) {
+      // The one name longer than the card, whole and folded again. On desktop there's room for every one.
       const full = shown(page).getByRole('button', { name: 'Full names' });
-      if (!phone) await film.point(shown(page).locator('.pcqname.cut'), 900, { x: 0.6 });
       await film.press(full, 1700);
       await film.press(full, 600);
     }
@@ -271,7 +261,9 @@ for (const option of OPTIONS) {
       await film.press(project('p09'), 400, { x: 0.25 });
       await film.scroll(PAGE, -900, 700);
       await film.press(back(), 700);
-      await film.press(card('g1'), 1700);
+      await film.press(card('g1'), 1200);
+      await film.press(project('p01'), 900, { x: 0.25 });
+      await film.press(project('p01'), 400, { x: 0.25 });
       await film.press(back(), 1000);
     }
     film.finish();

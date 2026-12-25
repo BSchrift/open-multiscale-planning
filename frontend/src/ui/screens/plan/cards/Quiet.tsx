@@ -1,6 +1,6 @@
-// PROTOTYPE: Plan as cards, version 3. Named bars, as quiet as they can be: a project a row, its name whole in its bar or
-// beside it, one soft tint for what's on track, and a small sign only where something's wrong. A name with no room
-// anywhere is cut, and one control unfolds the cut ones in place.
+// PROTOTYPE: Plan as cards, version 3. Named bars, as quiet as they can be: a project a row, its name starting where its
+// bar does and running on past the end where it's longer, one soft tint for what's on track, and a small sign only where
+// something's wrong. Only a name longer than the card is wide is cut, and one control unfolds the cut ones in place.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -45,47 +45,31 @@ const counted = (rows: readonly StretchRow[]) =>
     return n ? [{ look, text: `${n} ${words}` }] : [];
   });
 
-/** What a name has either side of it in its bar, between it and a bar it's beside, and what a sign takes before it. */
+/** What a name has before it in its bar, between it and a bar it's before, and what a sign takes before it. */
 const PAD = 6;
 const BESIDE = 6;
 const SIGN = 16;
-
-type Place = 'in' | 'after' | 'before';
 
 interface Named {
   row: StretchRow;
   look: Look;
   left: number;
   right: number;
-  place: Place;
   /** Where the name starts, and its room. */
   at: number;
   room: number;
   /** All it needs on one line. */
   needs: number;
   cut: boolean;
-  /** Unfolded, it would take more than two lines there, so it goes under its bar, across the row. */
-  under: boolean;
-}
-
-/** How many lines words take in a width, or more than any if one of them doesn't fit. */
-function linesIn(text: string, font: string, width: number): number {
-  let [lines, used] = [1, 0];
-  const space = textWidth(' ', font);
-  for (const word of text.split(' ')) {
-    const w = textWidth(word, font);
-    if (w > width) return Infinity;
-    if (used > 0 && used + space + w > width) {
-      lines += 1;
-      used = w;
-    } else used += (used > 0 ? space : 0) + w;
-  }
-  return lines;
+  /** The ends of its bar the name runs over, which are left open for it. */
+  overStart: boolean;
+  overEnd: boolean;
 }
 
 /**
- * A name goes in its bar, starting where the bar does, where all of it fits. Otherwise it's clear beside the bar: after
- * its end, or before its start where only that has room for it. With room nowhere it's cut where the most of it shows.
+ * A name starts where its bar does and runs on over the card, since nothing else is on its row. One that would pass the
+ * card's edge goes before its bar where all of it fits there, and otherwise slides back just enough to be whole. Only one
+ * longer than the card is wide is cut.
  */
 function placeNames(rows: readonly StretchRow[], st: Stretch, on: LocalDate, width: number, font: string): Named[] {
   if (!width) return [];
@@ -93,19 +77,12 @@ function placeNames(rows: readonly StretchRow[], st: Stretch, on: LocalDate, wid
     const s = spanOf(row, st, on);
     const [left, right] = [(s.left / 100) * width, ((s.left + s.width) / 100) * width];
     const look = lookOf(row) as Look;
-    const sign = look === 'is-empty' || !look ? 0 : SIGN;
-    const { title } = row.plan.project;
-    const needs = Math.ceil(textWidth(title, font)) + 2 + sign;
-    const rooms: { place: Place; at: number; room: number }[] = [
-      { place: 'in', at: left + PAD, room: right - left - 2 * PAD },
-      { place: 'after', at: right + BESIDE, room: width - right - BESIDE },
-      { place: 'before', at: 0, room: left - BESIDE },
-    ];
-    const whole = rooms.find((r) => r.room >= needs);
-    const spot = whole ?? rooms.toSorted((a, b) => b.room - a.room)[0]!;
-    // Beside its start, a whole name ends where its bar begins.
-    const at = whole && spot.place === 'before' ? left - BESIDE - needs : spot.at;
-    return { row, look, left, right, place: spot.place, at, room: whole ? needs : spot.room, needs, cut: !whole, under: !whole && linesIn(title, font, spot.room - sign) > 2 };
+    const needs = Math.ceil(textWidth(row.plan.project.title, font)) + 2 + (look === 'is-empty' || !look ? 0 : SIGN);
+    const runs = left + PAD + needs <= width;
+    const before = left - BESIDE - needs;
+    const at = runs ? left + PAD : before >= 0 ? before : Math.max(0, width - needs);
+    const room = Math.min(needs, width);
+    return { row, look, left, right, at, room, needs, cut: needs > width, overStart: at < left && at + room > left, overEnd: at < right && at + room > right - PAD / 2 };
   });
 }
 
@@ -161,16 +138,15 @@ export function QuietPlan(props: { rows: readonly StretchRow[]; st: Stretch; on:
 
   const name = (n: Named) => {
     const { project } = n.row.plan;
-    const under = n.cut && whole && n.under;
     const signed = n.look && n.look !== 'is-empty';
-    const cls = ['pcqname', signed && 'signed', n.cut && (whole ? 'whole' : 'cut'), under && 'under'].filter(Boolean).join(' ');
+    const cls = ['pcqname', signed && 'signed', n.cut && (whole ? 'whole' : 'cut')].filter(Boolean).join(' ');
     const words = (
       <>
         <Sign look={n.look === 'is-empty' ? '' : n.look} />
         {project.title}
       </>
     );
-    const style = under ? {} : { marginLeft: n.at, width: n.room };
+    const style = { marginLeft: n.at, width: n.room };
     if (!n.cut) return <span className={cls} style={style} aria-hidden="true">{words}</span>;
     if (phone || whole) {
       return (
@@ -179,10 +155,9 @@ export function QuietPlan(props: { rows: readonly StretchRow[]; st: Stretch; on:
         </span>
       );
     }
-    // Shown whole, it's kept inside the card: it goes back by what would run past the end.
-    const back = Math.min(0, width - n.at - n.needs - PAD);
+    // Longer than the card is wide, it's shown whole on as many lines as it takes.
     return (
-      <button type="button" className={cls} style={{ ...style, ['--back' as string]: `${back}px` }} data-cut={project.id} aria-label={`${project.title}, ${n.row.st.pill}`} onClick={props.onOpen}>
+      <button type="button" className={cls} style={style} data-cut={project.id} aria-label={`${project.title}, ${n.row.st.pill}`} onClick={props.onOpen}>
         {words}
       </button>
     );
@@ -194,14 +169,16 @@ export function QuietPlan(props: { rows: readonly StretchRow[]; st: Stretch; on:
         <Months st={st} on={on} />
         <span ref={ref} id={id} className="pcqrows">
           {names.map((n) => {
-            const [a, b] = n.place === 'in' ? [n.left, n.right] : [Math.min(n.left, n.at), Math.max(n.right, n.at + n.room)];
+            const [a, b] = [Math.min(n.left, n.at), Math.max(n.right, n.at + n.room)];
             const s = spanOf(n.row, st, on);
             return (
-              <span key={n.row.plan.project.id} className={`pcqrow ${n.place}${n.cut && whole && n.under ? ' under' : ''}`}>
+              <span key={n.row.plan.project.id} className="pcqrow">
                 {/* Behind the bars and the names, so it shows between the rows and where a row has neither. */}
                 <i className={`pcqnow${now > a - 2 && now < b + 2 ? ' behind' : ''}`} style={{ left: now }} />
-                <span className={`pcqbar ${n.look}${s.before ? ' before' : ''}${s.after ? ' after' : ''}`} style={{ left: n.left, width: n.right - n.left }}>
-                  <i style={{ width: `${s.fill}%` }} />
+                <span className={['pcqbar', n.look, s.before && 'before', s.after && 'after', n.overStart && 'overstart', n.overEnd && !s.after && 'overend'].filter(Boolean).join(' ')} style={{ left: n.left, width: n.right - n.left }}>
+                  <span>
+                    <i style={{ width: `${s.fill}%` }} />
+                  </span>
                 </span>
                 {name(n)}
               </span>
@@ -235,9 +212,7 @@ function Plain(props: { rows: readonly StretchRow[]; st: Stretch; on: LocalDate 
         const s = spanOf(row, props.st, props.on);
         return (
           <span key={row.plan.project.id} className="pcqslim">
-            <span className={`pcqbar ${lookOf(row)}`} style={{ left: `${s.left}%`, width: `${s.width}%` }}>
-              <i style={{ width: `${s.fill}%` }} />
-            </span>
+            <span className={`pcqbar ${lookOf(row)}`} style={{ left: `${s.left}%`, width: `${s.width}%` }} />
           </span>
         );
       })}

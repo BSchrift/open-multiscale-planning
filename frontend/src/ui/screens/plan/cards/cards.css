@@ -527,16 +527,35 @@
   overflow: hidden;
   border: var(--border-hairline) solid color-mix(in srgb, var(--tone) var(--edge-mix), var(--card));
   border-radius: var(--radius-block);
+}
+
+[data-layout] .pcqbar > span {
+  position: absolute;
+  inset: 0;
   background: color-mix(in srgb, var(--tone) var(--soft), var(--card));
 }
 
-/* A name beside its bar can take more lines than it: the bar keeps to one. */
-[data-layout] .pcqrow:is(.after, .before, .under) > .pcqbar {
-  bottom: auto;
-  height: var(--lh-caption);
+/* Where a name runs over an end of its bar there's no line across it: the bar is open there, its tint fading out, and
+   its upper and lower lines still end on the day. */
+[data-layout] .pcqbar.overstart {
+  --in: 14px;
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
-[data-layout] .pcqbar > i {
+[data-layout] .pcqbar.overend {
+  --out: 14px;
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+[data-layout] .pcqbar:is(.overstart, .overend) > span {
+  mask-image: linear-gradient(90deg, transparent, #000 var(--in, 0px), #000 calc(100% - var(--out, 0px)), transparent);
+}
+
+[data-layout] .pcqbar > span > i {
   position: absolute;
   inset: 0 auto 0 0;
   /* It fades out rather than ending on a line, which would run through the name. */
@@ -557,6 +576,9 @@
   --tone: var(--warn);
   --edge-mix: 100%;
   border-style: dashed;
+}
+
+[data-layout] .pcqbar.is-empty > span {
   background: var(--card);
 }
 
@@ -617,10 +639,6 @@
   text-indent: -16px;
 }
 
-[data-layout] .pcqname.whole.under {
-  padding-top: var(--lh-caption);
-}
-
 /* Pointed at or reached on a computer, a cut name stands out whole where it is. */
 [data-layout='desktop'] .pcqname.cut {
   z-index: calc(var(--z-raised) + 1);
@@ -629,14 +647,13 @@
 
 [data-layout='desktop'] .pcqname.cut:is(:hover, :focus-visible) {
   z-index: calc(var(--z-raised) + 2);
-  width: max-content !important;
-  margin: calc(-1 * var(--space-1)) 0;
-  padding: var(--space-1) 6px;
+  margin-block: calc(-1 * var(--space-1));
+  padding-block: var(--space-1);
   border-radius: var(--radius-block);
   outline-offset: 0;
   background: var(--raised);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-2);
-  transform: translateX(calc(var(--back) - 6px));
+  white-space: normal;
 }
 
 [data-layout] .pcsign {
@@ -732,10 +749,6 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--tone) 68%, var(--card));
-}
-
-[data-layout] .pcqslim > .pcqbar > i {
-  display: none;
 }
 
 [data-layout] .pcqwords,

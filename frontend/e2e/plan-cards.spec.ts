@@ -80,7 +80,7 @@ const outlines = (page: Page) =>
     return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Math.round(v * 100) / 100]));
   });
 
-/** Version 3's names: which are cut, and any line of one with an end of its bar or today's line through it. */
+/** Version 3's names: which are cut, and any line of one with a drawn end of its bar or today's line through it. */
 const names = (page: Page) =>
   shown(page).evaluate((pane) => {
     const bad: string[] = [];
@@ -92,12 +92,16 @@ const names = (page: Page) =>
       if (name.scrollWidth > name.clientWidth) cut.push(text);
       const [bar, now, box] = [row.querySelector('.pcqbar')!.getBoundingClientRect(), row.querySelector('.pcqnow')!, name.getBoundingClientRect()];
       const x = now.getBoundingClientRect().left;
+      const look = getComputedStyle(row.querySelector('.pcqbar')!);
       const range = document.createRange();
       range.selectNodeContents(name);
       for (const line of range.getClientRects()) {
         const l = { left: Math.max(line.left, box.left), right: Math.min(line.right, box.right) };
         const over = line.bottom > bar.top + 1 && line.top < bar.bottom - 1;
-        if (over && [bar.left, bar.right].some((end) => end > l.left + 0.5 && end < l.right - 0.5)) bad.push(`${text}: an end of its bar`);
+        // A bar's end is drawn unless it's left open for the name.
+        const drawn = (end: number, border: string) => end > l.left + 0.5 && end < l.right - 0.5 && parseFloat(border) > 0;
+        if (over && (drawn(bar.left, look.borderLeftWidth) || drawn(bar.right, look.borderRightWidth))) bad.push(`${text}: an end of its bar`);
+        if (line.right > pane.querySelector('.pcqrows')!.getBoundingClientRect().right + 0.5 && name.scrollWidth <= name.clientWidth) bad.push(`${text}: past the card`);
         if (x > l.left - 1 && x < l.right + 1 && !now.classList.contains('behind')) bad.push(`${text}: today's line`);
       }
     }
@@ -128,7 +132,7 @@ const quiet = (page: Page) =>
     const card = getComputedStyle(pane.querySelector('.pcplan')!).backgroundColor;
     for (const row of pane.querySelectorAll('.pcqrow')) {
       const [bar, name, sign] = [row.querySelector('.pcqbar')!, row.querySelector('.pcqname')!, row.querySelector('.pcsign')];
-      const under = [card, getComputedStyle(bar).backgroundColor, getComputedStyle(bar.querySelector('i')!).backgroundImage.match(/color\([^)]*\)|rgba?\([^)]*\)/)![0]];
+      const under = [card, getComputedStyle(bar.querySelector('span')!).backgroundColor, getComputedStyle(bar.querySelector('i')!).backgroundImage.match(/color\([^)]*\)|rgba?\([^)]*\)/)![0]];
       note('outline', ratio(getComputedStyle(bar).borderTopColor, card));
       for (const u of under) note('name', ratio(getComputedStyle(name).color, u));
       if (sign?.tagName === 'svg') for (const u of under) note('sign', ratio(getComputedStyle(sign).color, u));
@@ -203,17 +207,6 @@ for (const option of OPTIONS) {
         });
         expect(own.slice(2)).toEqual([true, true, true, true, true]);
         expect(Math.min(own[0] as number, own[1] as number)).toBeGreaterThanOrEqual(44);
-        if (!phone) {
-          const one = shown(page).locator('.pcqname.cut').first();
-          await one.hover();
-          await shot('name-pointed-at');
-          expect(await one.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-          await page.mouse.move(5, 895);
-          await card('plan').locator('.pcopen').focus();
-          await page.keyboard.press('Tab');
-          await expect(one).toBeFocused();
-          expect(await one.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-        }
         await full.click();
         await expect(full).toHaveAttribute('aria-expanded', 'true');
         await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
@@ -448,4 +441,26 @@ test('option 3 with 25 projects names what needs a look and draws the rest slim'
   expect((await names(page)).bad).toEqual([]);
   console.log(`${LABEL[3]}-${info.project.name}: plan card with 25 projects ${Math.round((await plan.boundingBox())!.height)}`);
   expect(await faults(page, info.project.name === 'phone')).toEqual([]);
+});
+
+test('option 3 on a computer: a name longer than the card is whole as it is pointed at, reached, or unfolded', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Pointing and keys');
+  const long = `Learn to touch type without looking, ${'fifteen minutes every morning and '.repeat(6)}ten at night`;
+  await openPlan(page, LONG_RECORDS.map((r) => (r.id === 'p20' ? { ...r, fields: { ...r.fields, title: long } } : r)), 3);
+  await still(page);
+  const one = shown(page).locator('.pcqname.cut');
+  await expect(one).toHaveCount(1);
+  const whole = () => one.evaluate((e) => e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace !== 'nowrap');
+  expect(await whole()).toBe(false);
+  await one.hover();
+  expect(await whole()).toBe(true);
+  await page.mouse.move(5, 895);
+  expect(await whole()).toBe(false);
+  await shown(page).locator('.pcplan .pcopen').focus();
+  await page.keyboard.press('Tab');
+  await expect(one).toBeFocused();
+  expect(await whole()).toBe(true);
+  await shown(page).getByRole('button', { name: 'Full names' }).click();
+  await still(page);
+  expect(await names(page)).toMatchObject({ bad: [], cut: [] });
 });

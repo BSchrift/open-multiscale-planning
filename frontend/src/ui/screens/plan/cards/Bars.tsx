@@ -20,8 +20,13 @@ interface Scale {
 /** The stretch's first and last days, the months between and Today, over a timeline. */
 export function Months(props: Scale & { large?: boolean }) {
   const { st, on, large } = props;
+  const { ref, width, font } = useBox();
+  // Near an end, Today's word would run into that day's, so its line goes without.
+  const clear = (day: LocalDate, away: number) => textWidth(formatDate(day), font) + textWidth('Today', font) / 2 + 6 < away;
+  const at = (todayAt(st, on) / 100) * width;
+  const today = !width || (clear(st.start, at) && clear(st.end, width - at));
   return (
-    <span className="pcmonths" aria-hidden="true">
+    <span ref={ref} className="pcmonths" aria-hidden="true">
       <span>{formatDate(st.start)}</span>
       {/* At the accessibility text sizes only the ends fit. */}
       {!large &&
@@ -30,7 +35,7 @@ export function Months(props: Scale & { large?: boolean }) {
             {formatMonth(month)}
           </span>
         ))}
-      {!large && <b style={{ left: `${todayAt(st, on)}%` }}>Today</b>}
+      {!large && today && <b style={{ left: `${todayAt(st, on)}%` }}>Today</b>}
       <span className="end">{formatDate(st.end)}</span>
     </span>
   );

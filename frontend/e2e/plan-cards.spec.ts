@@ -262,8 +262,8 @@ for (const [n, records] of [[25, MORE_RECORDS], [60, many(60)]] as const) {
     await expect(shown(page).locator('.pcqplain')).toContainText(/^\d+ on track/);
     expect(await faults(page, phone)).toEqual([]);
     await page.screenshot({ path: info.outputPath(`plan-${n}.png`), fullPage: true });
-    // The goals' cards are still a scroll away, not many.
-    expect((await card(page, 'plan').boundingBox())!.height).toBeLessThan(phone ? 844 : 900);
+    // The goals' cards are still about a screen away, with half of 60 projects needing a look.
+    expect((await card(page, 'plan').boundingBox())!.height).toBeLessThan((phone ? 844 : 900) * (n > 25 ? 1.25 : 0.9));
     await plan(page).click();
     await expect(shown(page).locator('.pcrow')).toHaveCount(n);
     await screenStill(page);
@@ -351,6 +351,9 @@ const STATES: Record<string, { records: Seed[]; now?: Date; says: RegExp; open: 
     holds: 'No stretch yet',
   },
   'a goal resting until the next stretch': { records: [planned, goal('g1', 'Learn to sail', { state: 'not_now', not_now_until: '2027-01-01' })], says: /No projects\.$/, open: 'g1', holds: 'Not now. Asking again Jan 1.' },
+  // Today's word and a first or last day's would run into each other.
+  'the first day of a stretch': { records: RECORDS, now: new Date('2026-10-01T20:00:00Z'), says: /^Current plan, Week 1 of 14/, open: 'plan', holds: 'Renovate the house' },
+  'the last day of a stretch': { records: RECORDS, now: new Date('2026-12-31T20:00:00Z'), says: /^Current plan, Week 14 of 14/, open: 'plan', holds: 'Renovate the house' },
   'the next stretch planned': {
     records: [...RECORDS.filter((r) => r.type !== 'settings'), settings({ plan_stretch: { last_planned: '2027-01-01' } })],
     says: /^Current plan, Week 7 of 14/,

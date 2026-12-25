@@ -157,7 +157,7 @@ Each feature area has its own page, so changes to different areas don't touch th
 
 ## Not covered yet, and why
 
-- **The iPhone column** is what's on main. PR #178 adds an iPhone test for each main path (Goals, Inbox and Process, planning, reminders, Today, Week, Done, Analytics, Settings); update the column when it lands.
+- **The iPhone column** is what's on main. PR #178 adds an iPhone test for each main path (Plan and its goals, Inbox and Process, planning, reminders, Today, Week, Done, Analytics, Settings); update the column when it lands.
 - **The Mac app's own, still untested end to end:** starting with its window hidden when opened at login, saying so and
   quitting when it can't start, updating itself, Move to Applications, a second copy opened from a disk image, and a
   link held until the page is ready ([testing/mac-app.md](testing/mac-app.md)). Each needs a way into the main process

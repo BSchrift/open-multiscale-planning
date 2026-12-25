@@ -125,6 +125,16 @@ class BridgeViewController: CAPBridgeViewController {
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             if let away = self?.backgroundAt, Date().timeIntervalSince(away) >= 30 * 60 { self?.applyNewest() }
         }
+        markTransparency()
+        center.addObserver(forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.markTransparency() }
+    }
+
+    /// Marks the page's root with data-solid while the phone's Reduce Transparency is on, now and on each page loaded
+    /// after, where the last script added wins: WebKit has no prefers-reduced-transparency for the page to ask (shell.css).
+    private func markTransparency() {
+        let mark = "document.documentElement.toggleAttribute('data-solid', \(UIAccessibility.isReduceTransparencyEnabled));"
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: mark, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView?.evaluateJavaScript(mark)
     }
 
     override func router() -> Router { PageRouter() }

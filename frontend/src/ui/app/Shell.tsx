@@ -353,6 +353,13 @@ function PhoneNav() {
   if (nav.flow) return null;
   return (
     <>
+      {/* What the page is seen through as it goes under the bar and Search's circle (shell.css). */}
+      <div className="tabblur" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <nav className="tabs" aria-label="Main">
         {nav.tabs.map((tab) => {
           const on = nav.tab === tab;

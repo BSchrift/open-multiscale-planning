@@ -549,6 +549,13 @@ describe("placing the week's practices", () => {
     expect(await sessions(t.db, 'pr')).toEqual([[at('17:00'), at('17:30')]]);
   });
 
+  it('places none for a practice left unscheduled', async () => {
+    const t = await setup(sketch());
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock, ['sk']));
+    expect(await sessions(t.db)).toEqual([]);
+    expect(await sessions(t.db, 'pr')).toHaveLength(7);
+  });
+
   it('places nothing on a day away', async () => {
     const t = await setup(async (w) => {
       await alone()(w);

@@ -318,6 +318,18 @@ describe('the start check-in', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
   });
 
+  it('Mark done finishes the task and ends the block now, with Undo', async () => {
+    const t = await open(late);
+    await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Mark done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW);
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(NOW);
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('done');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+  });
+
   it('Ask again in 10 minutes waits, and Skip takes it off the calendar into Unscheduled, with Undo', async () => {
     const t = await open(late);
     await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Ask again in 10 minutes' }));

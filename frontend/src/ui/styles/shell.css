@@ -172,6 +172,30 @@ p {
   background: var(--ground);
   font-size: var(--fs-body);
   line-height: 1.4;
+  /* How far above the foot of the screen the tab bar stands, clear of the home indicator, and with it all that stands on
+     the bar: a page's last row, a tray, a toast, Search's field. */
+  --home: max(var(--space-2), env(safe-area-inset-bottom));
+  --barfoot: var(--home);
+  /* How much of the page the keyboard covers, or is about to (app/keyboard.ts). */
+  --keys: max(var(--keyboard, 0px), var(--keyboard-coming, 0px));
+}
+
+/* The keyboard with its bar, before the first has come up to be measured: a little under half the screen on each iPhone. */
+:root[data-platform='ios'] {
+  --keyboard-coming: max(45vh, 336px);
+}
+
+/* While Search's field is typed in, the page stays where it is, and the tab bar and the field on it stand above the
+   keyboard. It has data-typing a moment longer than focus (screens/search), so a tap on the bar, which takes focus as it
+   begins, ends where it began. */
+[data-layout='phone']:has(.srdock:is(:focus-within, [data-typing])) {
+  --barfoot: max(var(--home), calc(var(--keys) + var(--space-2)));
+}
+
+/* At the accessibility text sizes the bar and the field together would leave the results hardly a row, so the bar stays
+   at the foot, under the keyboard, and the field stands where the bar would. */
+[data-layout='phone']:has(.srdock.big:is(:focus-within, [data-typing])) {
+  --barfoot: max(var(--home), calc(var(--keys) + var(--space-2) - 60px - var(--space-3)));
 }
 
 [data-layout='phone'] .mainarea {
@@ -191,8 +215,8 @@ p {
   overflow-y: auto;
   /* Room for the tab bar and a docked tray above it, as when the page stopped at the tab bar. */
   --pane-start: calc(var(--space-4) + var(--space-1));
-  padding: var(--pane-start) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + max(var(--space-2), env(safe-area-inset-bottom)) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
-  scroll-padding-bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 76px);
+  padding: var(--pane-start) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + var(--barfoot) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
+  scroll-padding-bottom: calc(60px + var(--barfoot) + 76px);
 }
 
 /* A flow covers everything, tab bar included, and brings its own bottom bar. */
@@ -215,12 +239,12 @@ p {
 }
 
 [data-layout='phone'] .fab {
-  bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
+  bottom: calc(60px + var(--barfoot) + 12px);
 }
 
 /* The docked tray clears the tab bar and the home indicator, centred on the + button beside it. */
 [data-layout='phone'] .tray {
-  bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
+  bottom: calc(60px + var(--barfoot) + 16px);
 }
 
 /* Search's circle stands at the tab bar's end, as iOS puts a search tab, and the bar leaves it room. It's as tall as the
@@ -245,10 +269,14 @@ p {
     var(--circle) var(--space-12) 0 var(--space-4) var(--ground);
 }
 
+[data-layout='phone']:has(.srdock.big) :is(.tabs, .tabsearch) {
+  --barfoot: var(--home);
+}
+
 [data-layout='phone'] .tabsearch {
   position: absolute;
   right: var(--space-4);
-  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  bottom: var(--barfoot);
   z-index: var(--z-nav);
   display: flex;
   align-items: center;
@@ -278,7 +306,7 @@ p {
 }
 
 [data-layout='phone'] .toast {
-  bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 84px);
+  bottom: calc(60px + var(--barfoot) + 84px);
 }
 
 /* Over a sheet or Process there's no tab bar, and the bottom is busy, so the toast drops from the top. */

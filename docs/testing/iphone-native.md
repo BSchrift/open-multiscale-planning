@@ -73,6 +73,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testTextFollowsThePhonesTextSize` | `e2e/large-text.spec.ts` "at ${width}pt wide, each of the tab bar's buttons…" | The system text-size setting reaching the web view and making the tab bar taller, where the browser tests inject the text size as a CSS variable. |
 | `testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen` | `e2e/shell.spec.ts` "a tab's page is out…"; `e2e/shell.spec.ts` "screens whose code is slow…" | It reads screenshots to confirm WKWebView painted each tab's page, including after a trip to the Home Screen, where the browser tests check layout and viewport, not pixels. |
 | `testSearchFromTheTabBarCircleFindsANoteByItsBodyAtTheLargestText` | `e2e/search.spec.ts` "the circle at the end of the tab bar…"; `e2e/search.spec.ts` "at the largest text every chip…" | The system's largest text size (AccessibilityXXXL) reaching the web view, the word typed on the real software keyboard, and its Search key opening the note, where the browser tests set 53pt body text with a CSS override and open the note by a tap on its row. |
+| `testSearchKeepsItsTitleAtTheTopWithTheFieldAndTheTabBarAboveTheKeyboard` | `e2e/search.spec.ts` "at ${width}×${height} with the keyboard up…"; `e2e/search.spec.ts` "the field takes focus above…" | That WebKit leaves the page where it is when the real keyboard comes up: the title clear of the status bar, and the field, the tab bar and the search circle above the keyboard and its bar, again after the keyboard is put away and back from a result. The browser tests only make the visual viewport shorter. |
 
 ### SignedInUITests
 
@@ -183,7 +184,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
-| `testATasksPopupFromItsProjectShowsItsDescriptionFormattedUndoesANewNameAndEstimateAndKeepsItsLinks` | `e2e/details.spec.ts` "a task opens in its popup from its project…"; `e2e/notes.spec.ts` "writes a description with the bar…"; `e2e/attachments.spec.ts` "a task’s links: added, opened outside…"; `e2e/estimate-edit.spec.ts` "types 5h 20m in…" | The list and italic marks go in from the bar with the real keyboard up, the estimate is turned on iOS's own wheel where the browser test types it, and the link's name, tapped above the real keyboard, adds the link with Return. |
+| `testATasksPopupFromItsProjectShowsItsDescriptionFormattedUndoesANewNameAndEstimateAndKeepsItsLinks` | `e2e/details.spec.ts` "a task opens in its popup from its project…"; `e2e/notes.spec.ts` "writes a description with the bar…"; `e2e/attachments.spec.ts` "a task’s links: added, opened outside…"; `e2e/estimate-edit.spec.ts` "types 5h 20m in…" | The list and italic marks go in from the bar with the real keyboard up, the estimate is turned on iOS's own wheel where the browser test types it, and the real keyboard bar's Next moves from the link's address to its name, whose Return adds the link. |
 
 ### DoneUITests
 

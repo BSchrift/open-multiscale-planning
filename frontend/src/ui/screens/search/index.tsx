@@ -7,7 +7,7 @@
 // by the thumb, and nothing lit until a key is used; the keyboard's Search key opens the first row.
 
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
 import { today } from '../../../core/dates';
 import { tagList } from '../../../core/queries';
@@ -15,6 +15,7 @@ import { getRecords, getSettings } from '../../../core/records';
 import { readQuery, searchList } from '../../../core/search';
 import type { Group, Hit, Place, SearchKind } from '../../../core/search';
 import { colourOf } from '../../../core/tags';
+import { useLargeText } from '../../app/largeText';
 import { AreaScreen } from '../../app/Shell';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
@@ -24,8 +25,6 @@ import { LOOK } from '../../components/ds/Block';
 import { mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
 import { useDialogFocus } from '../../components/useDialogFocus';
-import { DoneList } from '../done/DoneList';
-import { doneOption } from '../done/option';
 import { NotePopup } from '../notes/NotePopup';
 import { useHomes } from '../notes/HomePicker';
 import { countWords, resultRows } from './rows';
@@ -70,6 +69,7 @@ export default function SearchScreen(props: ScreenProps) {
   const [kind, setKind] = useState<Group['kind'] | null>(null);
   const [pages, setPages] = useState(1);
   const phone = props.layout === 'phone';
+  const big = useLargeText() ? ' big' : '';
   // The lit row; on phone none until a key is used.
   const [at, setAt] = useState(phone ? -1 : 0);
   const start = phone ? -1 : 0;
@@ -127,13 +127,10 @@ export default function SearchScreen(props: ScreenProps) {
     }
     return { key: g.kind, label: HEADINGS[g.kind], choices };
   });
-  // Proposal B: the Done chip lists everything done, or what matches, with a circle on each that unmarks it.
-  const browsing = kind === 'done' && doneOption() === 'b';
-  if (browsing) groups.length = 0;
   const choices = groups.flatMap((g) => g.choices);
   const lit = at < 0 ? -1 : Math.min(at, choices.length - 1);
   const empty = !query.words.length && !query.tags.length;
-  const none = !browsing && !empty && data !== undefined && !choices.length;
+  const none = !empty && data !== undefined && !choices.length;
   const status = data ? countWords(data.counts) : '';
 
   // What a screen reader hears, once typing pauses: the counts, or that nothing matches.
@@ -143,11 +140,14 @@ export default function SearchScreen(props: ScreenProps) {
     return () => clearTimeout(timer);
   }, [status, empty]);
 
+  // iOS moves a page to put the field that takes focus in the middle of the room over the keyboard, though it's in full
+  // view, unless the page asks it not to. A tap's own focus can't ask, so on phone a tap focuses it the same way.
+  const focusField = () => input.current?.focus({ preventScroll: true });
   // Back from a task's or a note's popup, the field has focus again, with the same row lit; on phone, so it is each time
   // the page shows, with the keyboard up.
   const shown = useContext(PaneShown);
   useEffect(() => {
-    if (!opened && shown !== false) input.current?.focus();
+    if (!opened && shown !== false) focusField();
   }, [opened, shown]);
 
   // On phone the list goes when the app does, so it holds no memory in the background; Search builds it again.
@@ -223,7 +223,12 @@ export default function SearchScreen(props: ScreenProps) {
       <input
         ref={input}
         className="capinput srinput tagfillsfield"
-        autoFocus
+        autoFocus={!phone}
+        onMouseDown={(event) => {
+          if (!phone || event.currentTarget === document.activeElement) return;
+          event.preventDefault();
+          focusField();
+        }}
         role="combobox"
         aria-label="Search"
         aria-expanded={choices.length > 0}
@@ -254,7 +259,7 @@ export default function SearchScreen(props: ScreenProps) {
         id={opened.note}
         close={() => {
           setOpened(null);
-          input.current?.focus();
+          focusField();
         }}
       />
     ) : null;
@@ -266,15 +271,11 @@ export default function SearchScreen(props: ScreenProps) {
         setKind(k);
         setPages(1);
         setAt(start);
-        input.current?.focus();
+        focusField();
       }}
     />
   );
-  const results = browsing ? (
-    <DoneList flat typed={typed} known={known} filter={null} colourOf={(t) => colourOf(t, settings ?? {})} />
-  ) : (
-    choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />
-  );
+  const results = choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />;
   const nothing = none && <p className="srnone">{`No matches for “${typed.trim()}”`}</p>;
   // Mounted empty from the start, as a live region that arrives already filled can go unread.
   const said = (
@@ -285,11 +286,11 @@ export default function SearchScreen(props: ScreenProps) {
 
   if (phone) {
     return (
-      <div className="srpage">
+      <div className={`srpage${big}`}>
         <h1>Search</h1>
         {chips}
-        {(browsing || !empty) && (results || nothing) && <div className="card srcard">{results || nothing}</div>}
-        <div className="srdock" role="search">
+        {!empty && (results || nothing) && <div className="card srcard">{results || nothing}</div>}
+        <div className={`srdock${big}`} role="search" onFocus={dockFocused} onBlur={dockBlurred}>
           <div className="srfield">
             <Icon name="search" />
             {field}
@@ -310,7 +311,7 @@ export default function SearchScreen(props: ScreenProps) {
             {field}
           </div>
           {chips}
-          {(browsing || !empty) && (
+          {!empty && (
             <div className="srresults">
               {results}
               {nothing}
@@ -344,6 +345,16 @@ export default function SearchScreen(props: ScreenProps) {
     </>
   );
 }
+
+/**
+ * Whether the docked field is typed in, which holds it and the tab bar above the keyboard (shell.css), until a frame after
+ * it lets go: a tap takes focus from the field as it begins, and what it's on mustn't have moved by its end.
+ */
+const dockFocused = (event: FocusEvent<HTMLElement>) => void (event.currentTarget.dataset.typing = '');
+const dockBlurred = ({ currentTarget: dock }: FocusEvent<HTMLElement>) =>
+  requestAnimationFrame(() => {
+    if (!dock.contains(document.activeElement)) delete dock.dataset.typing;
+  });
 
 function SearchDialog(props: { onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
@@ -396,7 +407,7 @@ function RowBody(props: { row: ResultRow; typed: string; colourOf: Parameters<ty
         {dot ? (
           <span className={`pkkind k-${dot}`} />
         ) : row.mark === 'done' || row.mark === 'cancelled' ? (
-          <AnswerBadge answer={row.mark === 'done' ? 'done' : 'notdone'} small />
+          <AnswerBadge answer={row.mark === 'done' ? 'done' : 'notdone'} />
         ) : (
           <Icon name={row.mark === 'note' ? 'note' : row.mark === 'inbox' ? 'inbox' : 'goals'} size={16} />
         )}

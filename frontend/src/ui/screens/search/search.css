@@ -93,6 +93,11 @@
   height: 1em;
 }
 
+/* The row's gap spaces it from the title. */
+[data-layout] .srmark .ansbadge {
+  margin-right: 0;
+}
+
 [data-layout] .srmeta {
   display: flex;
   flex-wrap: wrap;
@@ -128,14 +133,34 @@
   text-overflow: ellipsis;
 }
 
-/* On phone, Search is a page: the results in a card, and the field low above the tab bar, by the thumb, or above the
-   keyboard while it's up. */
+/* On phone, Search is a page: the results in a card, and the field low above the tab bar, by the thumb, both above the
+   keyboard while it's up (shell.css). */
 /* Room under the results for the field, which grows with the text. */
 [data-layout='phone'] .srpage {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   padding-bottom: calc(2 * var(--lh-body) + var(--space-8));
+}
+
+/* Its title stays at the top, over the results that scroll under it, but for the accessibility text sizes, where the
+   results need its room. */
+[data-layout='phone'] .srpage:not(.big) > h1 {
+  position: sticky;
+  top: calc(-1 * var(--pane-start));
+  z-index: calc(var(--z-raised) + 2);
+  margin: calc(-1 * var(--pane-start)) calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding: var(--pane-start) var(--space-4) var(--space-2);
+  background: var(--ground);
+}
+
+/* Dragged past their end, the results don't take the page up with them while the keyboard covers its foot. */
+[data-layout='phone'] .pane:has(.srpage) {
+  overscroll-behavior: contain;
+}
+
+[data-layout='phone'] .pane:has(.srpage:not(.big)) {
+  scroll-padding-top: calc(var(--pane-start) + 1.2 * var(--fs-title) + 2 * var(--space-2));
 }
 
 /* A title wraps rather than end in an ellipsis. */
@@ -163,8 +188,19 @@
   position: fixed;
   right: var(--space-4);
   left: var(--space-4);
-  bottom: max(calc(60px + max(var(--space-2), env(safe-area-inset-bottom)) + var(--space-3)), calc(var(--keyboard, 0px) + var(--space-2)));
+  bottom: calc(60px + var(--barfoot) + var(--space-3));
   z-index: calc(var(--z-raised) + 4);
+}
+
+/* The ground, not the results, behind the keyboard, whose bar and corners show what's under them. */
+[data-layout='phone'] .srdock::after {
+  position: absolute;
+  inset: calc(100% + 60px + var(--barfoot) + var(--space-3) - var(--keys)) calc(-1 * var(--space-4)) calc(-1 * (60px + var(--barfoot) + var(--space-3)));
+  background: var(--ground);
+}
+
+[data-layout='phone'] .srdock:is(:focus-within, [data-typing])::after {
+  content: '';
 }
 
 [data-layout='phone'] .srdock .srfield {
@@ -197,6 +233,3 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
-
-/* Everything done, or what matches, under the Done chip. */
-[data-layout] .doneall.flat { gap: 0; padding: 0 var(--space-4) 0 var(--space-3); }

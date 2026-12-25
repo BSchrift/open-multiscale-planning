@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useKeyboardInset } from './keyboard';
 
@@ -24,10 +24,12 @@ describe('the keyboard inset', () => {
   // A browser that knows 100dvh, as every one the app runs in now does.
   beforeEach(() => vi.stubGlobal('CSS', { supports: (_: string, value: string) => value === '100dvh' }));
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
     Reflect.deleteProperty(window, 'visualViewport');
     document.documentElement.style.removeProperty('--keyboard');
     document.documentElement.style.removeProperty('--viewport');
+    document.documentElement.style.removeProperty('--keyboard-coming');
   });
   const inset = () => document.documentElement.style.getPropertyValue('--keyboard');
   const room = () => document.documentElement.style.getPropertyValue('--viewport');
@@ -80,6 +82,69 @@ describe('the keyboard inset', () => {
     renderHook(() => useKeyboardInset());
     act(() => vv.change({ height: 852 - 380, offsetTop: 106 }));
     expect(inset()).toBe('max(0px, calc(100vh - 578px))');
+  });
+
+  describe('before it comes up', () => {
+    // The page's own height, which a keyboard leaves as it is.
+    beforeEach(() => Object.defineProperty(document.documentElement, 'clientHeight', { value: 852, configurable: true }));
+    afterEach(() => {
+      vi.useRealTimers();
+      document.body.replaceChildren();
+      Reflect.deleteProperty(document.documentElement, 'clientHeight');
+    });
+    const coming = () => document.documentElement.style.getPropertyValue('--keyboard-coming');
+    const field = (html = '<div class="srdock"><input></div>') => {
+      document.body.innerHTML = html;
+      return document.querySelector('input')!;
+    };
+
+    it('says what the last keyboard covered, the page panned under it or not, and nothing more while it is up', () => {
+      const vv = fakeViewport(852);
+      const hook = renderHook(() => useKeyboardInset());
+      // Not known yet: the guess in shell.css stands.
+      expect(coming()).toBe('');
+      const input = field();
+      act(() => input.focus());
+      expect(coming()).toBe('');
+      act(() => vv.change({ height: 852 - 380, offsetTop: 106 }));
+      expect(coming()).toBe('0px');
+      act(() => input.blur());
+      expect(coming()).toBe(below(852 - 380));
+      // Closing, it isn't measured part way down.
+      act(() => vv.change({ height: 852 - 150 }));
+      act(() => vv.change({ height: 852 }));
+      expect(coming()).toBe(below(852 - 380));
+      act(() => input.focus());
+      expect(coming()).toBe(below(852 - 380));
+      hook.unmount();
+      expect(coming()).toBe('');
+    });
+
+    it("comes to nothing where none comes up for Search's field, as with keys of its own, until one does", () => {
+      vi.useFakeTimers();
+      const vv = fakeViewport(852);
+      renderHook(() => useKeyboardInset());
+      const input = field();
+      act(() => input.focus());
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(coming()).toBe('0px');
+      act(() => input.blur());
+      expect(coming()).toBe(below(852));
+      act(() => input.focus());
+      act(() => vv.change({ height: 852 - 380 }));
+      act(() => input.blur());
+      expect(coming()).toBe(below(852 - 380));
+    });
+
+    it('takes nothing from a field that opens something else, such as a date', () => {
+      vi.useFakeTimers();
+      fakeViewport(852);
+      renderHook(() => useKeyboardInset());
+      const input = field('<input type="date">');
+      act(() => input.focus());
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(coming()).toBe('');
+    });
   });
 
   it('does nothing where there is no visual viewport', () => {

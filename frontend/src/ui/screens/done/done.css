@@ -64,8 +64,8 @@
 [data-layout] .doneall .card.dllist { padding: 0 var(--space-4) 0 var(--space-3); }
 /* It's all done here, so a name is struck through nowhere, as in By day. */
 [data-layout] .doneall .dlrow.s-done .blktitle { text-decoration: none; color: inherit; }
-/* Where it's from goes under its name, on every row alike, where there's no room for both. */
-[data-layout='phone'] .doneall .dlname, [data-layout] .doneall.flat .dlname { flex-basis: 100%; }
+/* On phone, where it's from goes under its name, on every row alike. */
+[data-layout='phone'] .doneall .dlname { flex-basis: 100%; }
 /* At the largest text a row's lines are taller than its circle's target, so its room above and below is its own. */
 [data-layout] .doneall .dlrow { padding-block: clamp(0px, calc((var(--lh-body) - var(--tap)) / 2), var(--space-2)); }
 [data-layout] .donepage .field[type='search']::placeholder { color: var(--ink-3); }
@@ -77,7 +77,7 @@
 [data-layout] .donecount { font-weight: var(--fw-regular); }
 /* On phone, the lines By day and All share keep one height each. */
 [data-layout='phone'] .donetitle { min-height: var(--tap); flex-wrap: wrap; }
-[data-layout='phone'] .doneline3 { justify-content: center; min-height: 48px; }
+[data-layout='phone'] .donewhich { min-height: 48px; }
 /* A tag wraps in its pill rather than being cut, as in the Tags field. */
 [data-layout] .donepage :is(.donelist, .dllist) .tagpill { white-space: normal; overflow-wrap: anywhere; }
 /* At the larger text sizes All's pills have less at their sides, which leaves most tags on one line. */

@@ -263,6 +263,15 @@ export const SQL = {
       ORDER BY met_at DESC LIMIT :limit))
     ORDER BY at DESC LIMIT :limit`,
 
+  // When records given by id were finished, and what else a page of everything done holds them for: a block's start and
+  // the milestone a task is in or the task a finish or block is of.
+  finishTimes: `
+    SELECT id, COALESCE(json_extract(data, '$.done_at'), json_extract(data, '$.met_at'),
+        CASE type WHEN 'time_block' THEN json_extract(data, '$.start') END) AS at,
+      COALESCE(json_extract(data, '$.milestone_id'), json_extract(data, '$.task_id')) AS home
+    FROM records
+    WHERE id IN (SELECT value FROM json_each(:ids))`,
+
   // How many finishes there are for each set of tags, for the tag filter's counts. A one off's is its task's and its
   // completion's at one time, which UNION makes one.
   finishTags: `
@@ -493,6 +502,7 @@ export const QUERY_INDEX = {
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
   finishesBefore: ['task_done', 'completion_done', 'milestone_met'],
+  finishTimes: [],
   finishTags: ['task_done', 'completion_done'],
   tasksOfProject: ['task_project'],
   openTasks: [],
@@ -857,6 +867,11 @@ export function doneCompletions(sql: Sql, range: UtcRange): Promise<TaskCompleti
 /** The times of the latest finishes before one, newest first; with tags chosen, those of tasks that have them. */
 export async function finishesBefore(sql: Sql, params: { before: Instant; limit: number; tags?: TagFilter | null }): Promise<Instant[]> {
   return (await sql.all<{ at: Instant }>(SQL.finishesBefore, { before: params.before, limit: params.limit, ...tagParams(params.tags) })).map((r) => r.at);
+}
+
+/** When each of these records was finished or starts, and its task or milestone, those that don't exist left out. */
+export function finishTimes(sql: Sql, ids: readonly string[]): Promise<{ id: string; at: Instant | null; home: string | null }[]> {
+  return sql.all(SQL.finishTimes, { ids: JSON.stringify(ids) });
 }
 
 /** How many finishes there are for each set of tags. */

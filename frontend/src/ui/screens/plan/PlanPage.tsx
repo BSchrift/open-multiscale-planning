@@ -1,5 +1,5 @@
-// The Plan page: the stretch, with at most one button by where planning stands, then every project in the stretch's
-// plan on one timeline, then its one offs and practices, and the next stretch's plan once it's planned. Nothing here
+// The Plan page: the stretch, with at most one button by where planning stands, then every project on
+// the stretch's timeline, then its one offs and practices, and the next stretch's plan once it's planned. Nothing here
 // changes a plan: a project opens on its own page on phone and in place on desktop, where milestones and aims change.
 
 import { useMemo, useState } from 'react';
@@ -171,7 +171,7 @@ function AimBar(props: { aim: WeekAim }) {
   );
 }
 
-/** Every project in the stretch's plan on one timeline. A row opens its project: its page on phone, in place on desktop. */
+/** Every project on the stretch's timeline. A row opens its project: its page on phone, in place on desktop. */
 function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext; phone: boolean; wk: WeekOnPlan | null }) {
   const { data, st, ctx, phone, wk } = props;
   const nav = useNav();
@@ -179,12 +179,11 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
   const { clock } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const rows = stretchRows(data, st, ctx);
-  const others = data.plans.filter((p) => p.project.state === 'active' || p.project.state === 'paused').length - rows.length;
   const week = thisWeek(clock);
   // On desktop, aims this week get a column of their own after the timeline.
   const aims = !phone && rows.some((r) => wk?.aims[r.plan.project.id]);
   return (
-    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
+    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects">
       <div className="sthead">
         <h2 className="sttitle">Projects</h2>
         <Axis st={st} week={week} />
@@ -194,7 +193,7 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
           </span>
         )}
       </div>
-      {rows.length === 0 && <p className="small quiet">No milestones in this plan.</p>}
+      {rows.length === 0 && <p className="small quiet">No projects yet.</p>}
       {rows.map((row) => {
         const { project } = row.plan;
         const isOpen = open === project.id;
@@ -242,12 +241,6 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
           </div>
         );
       })}
-      {others > 0 && (
-        <button type="button" className="stmore" onClick={() => nav.go('goals')}>
-          <span className="grow">{`${plural(others, 'more project')} in Goals`}</span>
-          <Icon name="chevron-right" size={16} />
-        </button>
-      )}
       {rows.length > 0 && <Legend />}
     </section>
   );

@@ -8,6 +8,7 @@ import { PlanFlow } from './Flow';
 import { PlanPage } from './PlanPage';
 import '../goals/goals.css';
 import './plan.css';
+import './cards/cards.css';
 
 export default function PlanScreen(props: ScreenProps) {
   const flow = props.presentation === 'flow';
@@ -21,6 +22,6 @@ export default function PlanScreen(props: ScreenProps) {
   return flow ? (
     <PlanFlow data={data} layout={props.layout} close={props.close} />
   ) : (
-    <PlanPage data={data} layout={props.layout} params={props.params} />
+    <PlanPage data={data} params={props.params} />
   );
 }

@@ -1,0 +1,925 @@
+/* PROTOTYPE: Plan as cards (PlanPage.tsx). What the three options share comes first, then what each draws its own way. */
+
+/* The cards, one under the other and close together, so as many goals as can be are on the first screen. */
+[data-layout] .pccards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+[data-layout] .pcgoals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+[data-layout] .pccard {
+  min-width: 0;
+  overflow: clip;
+}
+
+[data-layout] .pcopen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .pcopen:focus-visible,
+[data-layout] .pcpeek:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-card);
+}
+
+[data-layout='desktop'] .pcopen:hover,
+[data-layout='desktop'] .pcpeek:hover {
+  background: var(--wash);
+}
+
+[data-layout='desktop'] .pccard.on {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+}
+
+[data-layout] .pctop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+/* A card's chevron stands at its corner, so what's beside it wraps clear of it. */
+[data-layout] .pcopen {
+  position: relative;
+}
+
+[data-layout] .pcopen > .ico {
+  position: absolute;
+  top: calc(var(--space-2) + (var(--lh-body) - var(--icon-sm)) / 2);
+  right: var(--space-3);
+}
+
+[data-layout] .pcopen > .pctop {
+  padding-right: calc(var(--icon-sm) + var(--space-1));
+}
+
+/* A name wraps between its words, and only one longer than the row breaks inside. */
+[data-layout] .pcname {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+[data-layout] .pcopen .ico,
+[data-layout] .pcrow > .ico,
+[data-layout] .pcitem .ico,
+[data-layout] .pcpeek .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .pccounts {
+  line-height: var(--lh-meta);
+}
+
+/* A count never parts from its word. */
+[data-layout] .pccounts > span {
+  display: inline-block;
+  white-space: pre;
+}
+
+[data-layout] .pccounts :is(.latetext, .pcwarn) {
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pcwarn {
+  color: var(--warn);
+}
+
+[data-layout] .pccards :is(.quiet) {
+  color: var(--ink-3);
+}
+
+[data-layout] .pcdrawing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+[data-layout] .pccta {
+  padding: var(--space-1) var(--space-4) var(--space-3);
+}
+
+[data-layout] .pcfoot .pcnewgoal {
+  padding-top: var(--space-2);
+}
+
+/* The stretch: its first and last days at the ends, the months and Today between. */
+[data-layout] .pcmonths {
+  position: relative;
+  display: block;
+  height: var(--lh-caption);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+[data-layout] .pcmonths > * {
+  position: absolute;
+  white-space: nowrap;
+}
+
+[data-layout] .pcmonths > .end {
+  right: 0;
+}
+
+[data-layout] .pcmonths > b {
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pcchart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout] .pcchart.thin,
+[data-layout] .pcgroup {
+  gap: 2px;
+}
+
+[data-layout] .pcchart.thin {
+  padding-block: 2px;
+}
+
+[data-layout] .pcgroup {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout] .pcgroup + .pcgroup {
+  margin-top: 3px;
+}
+
+[data-layout] .pcline {
+  position: relative;
+  display: block;
+  height: 5px;
+}
+
+[data-layout] .pctoday {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: var(--z-raised);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+/* A project's bar: outlined over its dates and filled as far as its work is done, so a fill short of today's line is
+   work behind. Its colour is its state's, and the words beside it say how many. */
+[data-layout] .pcbar {
+  --tone: var(--project);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--tone) 16%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--tone);
+}
+
+[data-layout] .pcbar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tone);
+}
+
+[data-layout] .pcbar.is-late {
+  --tone: var(--danger);
+}
+
+[data-layout] .pcbar:is(.is-behind, .is-empty) {
+  --tone: var(--warn);
+}
+
+[data-layout] .pcbar:is(.is-paused, .is-later) {
+  --tone: var(--line);
+}
+
+/* No tasks: dashes, since there's nothing to fill it with. */
+[data-layout] .pcbar.is-empty {
+  background: repeating-linear-gradient(90deg, var(--tone) 0 4px, transparent 4px 8px);
+  box-shadow: none;
+}
+
+/* A bar that runs on past the stretch is square there. */
+[data-layout] .pcbar.before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+[data-layout] .pcbar.after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Option 1, desktop: the name and what's wrong beside the bars, every card's bars on one scale down the page. */
+[data-layout='desktop'] .o1 .pcopen {
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-6);
+}
+
+[data-layout='desktop'] .o1 .pctop {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  grid-row: 1;
+}
+
+[data-layout='desktop'] .o1 .pcopen > .ico {
+  right: auto;
+  left: calc(var(--space-4) + 262px - var(--icon-sm));
+}
+
+[data-layout='desktop'] .o1 .pcplan .pcopen {
+  grid-template-rows: auto 1fr;
+  padding-block: var(--space-3);
+}
+
+[data-layout='desktop'] .o1 .pcplan .pcdrawing {
+  grid-area: 1 / 2 / span 2 / auto;
+}
+
+[data-layout='desktop'] .o1 .pcwrong {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+}
+
+[data-layout='desktop'] .o1 .pcwrong > span > .quiet:last-child:not(:first-child) {
+  display: none;
+}
+
+[data-layout='desktop'] .o1 .pcplan .pcopen > .ico {
+  top: calc(var(--space-3) + (var(--lh-body) - var(--icon-sm)) / 2);
+}
+
+[data-layout='desktop'] .o1 .pcline {
+  height: 7px;
+}
+
+/* With a view open beside them the cards end where it starts, their names in sight. */
+[data-layout='desktop'] .o1.pcbeside.opened .pccard {
+  width: 284px;
+}
+
+[data-layout='desktop'] .o1.pcbeside.opened .pcopen > :is(.pcchart, .pcdrawing) {
+  visibility: hidden;
+}
+
+[data-layout='desktop'] .o1.pcbeside.open .plantitle > .btn {
+  visibility: hidden;
+}
+
+/* Option 2: a lane a goal, its name beside it. */
+[data-layout] .pclanes {
+  display: grid;
+  grid-template-columns: minmax(0, 9.7em) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+[data-layout] .pclane {
+  display: contents;
+}
+
+[data-layout] .pclanename {
+  overflow-wrap: break-word;
+  color: var(--ink-2);
+}
+
+/* Today's line runs down the lanes as one. */
+[data-layout] .pclane .pcchart {
+  align-self: stretch;
+  justify-content: center;
+  margin-block: calc(-1 * var(--space-1) / 2);
+  padding-block: calc(var(--space-1) / 2 + 1px);
+}
+
+[data-layout] .pcslim {
+  display: flex;
+  align-items: stretch;
+}
+
+[data-layout] .pcslim .pcopen {
+  flex: 1 1 auto;
+  gap: 0;
+  min-width: 0;
+  padding-right: 0;
+  padding-block: calc(var(--space-1) + 2px);
+}
+
+[data-layout] .pcslim .pcname {
+  flex: none;
+  line-height: var(--lh-label);
+}
+
+[data-layout] .pcpeek {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--tap) + var(--space-1));
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+[data-layout] .pcpeeked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) var(--space-4) var(--space-3);
+  list-style: none;
+}
+
+[data-layout] .pcpeeked li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .pcpeeked .pcbar {
+  position: relative;
+  flex: none;
+  width: var(--space-6);
+  height: 6px;
+}
+
+[data-layout] .pcpeeked .grow {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+[data-layout] .pcpeeked li > :last-child {
+  flex: none;
+}
+
+/* Option 3: bars that carry their names, today's line fainter behind the words. */
+[data-layout] .pcnamed {
+  display: block;
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+[data-layout] .pcchart.named {
+  gap: 2px;
+}
+
+[data-layout] .named .pcline {
+  height: var(--lh-caption);
+}
+
+[data-layout] .named .pctoday {
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+[data-layout] .named .pcbar {
+  border-radius: var(--radius-block);
+  background: color-mix(in srgb, var(--tone) 14%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 60%, var(--card));
+}
+
+[data-layout] .named .pcbar > i {
+  background: color-mix(in srgb, var(--tone) 34%, var(--card));
+}
+
+[data-layout] .named .pcbar.is-empty {
+  background: var(--card);
+  box-shadow: none;
+  border: var(--border-hairline) dashed var(--tone);
+}
+
+[data-layout] .named .pcbar.before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+[data-layout] .named .pcbar.after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+[data-layout] .pconbar {
+  position: absolute;
+  top: 0;
+  z-index: calc(var(--z-raised) + 1);
+  padding: 0 calc(var(--space-1) + 2px);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Two tiles across on phone and four on desktop, a row's as tall as each other. */
+[data-layout] .o3 .pcgoals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-layout='desktop'] .o3 .pcgoals {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+[data-layout] .o3 .pcgoals .pcopen {
+  height: 100%;
+  gap: calc(var(--space-1) + 2px);
+  padding: var(--space-2) var(--space-3);
+}
+
+[data-layout] .o3 .pcgoals .pcname {
+  flex: none;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+[data-layout='desktop'] .o3 .pcgoals .pcname {
+  font-size: var(--fs-body);
+}
+
+[data-layout] .pcpieces {
+  display: flex;
+  gap: 3px;
+}
+
+[data-layout] .pcpieces .pcbar {
+  position: relative;
+  flex: 0 1 var(--space-8);
+  height: 6px;
+}
+
+[data-layout] .o3.pcbig .pcgoals {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Desktop: a view beside the cards, in place as they scroll, scrolling on its own. */
+[data-layout='desktop'] .pcbeside {
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr);
+  column-gap: var(--space-4);
+}
+
+[data-layout='desktop'] .pcbeside > .pccards {
+  grid-area: 1 / 1 / auto / -1;
+}
+
+[data-layout='desktop'] .pcbeside.o2 {
+  grid-template-columns: 372px minmax(0, 1fr);
+  column-gap: var(--space-6);
+}
+
+[data-layout='desktop'] .pcbeside.o2 > .pccards {
+  grid-area: 1 / 1;
+}
+
+[data-layout='desktop'] .pcslot {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  grid-area: 1 / 2;
+  align-self: start;
+  height: calc(100vh - var(--space-6));
+  overflow: clip;
+  pointer-events: none;
+}
+
+[data-layout='desktop'] .pcpanel {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
+  overflow-y: auto;
+  background: var(--ground);
+  pointer-events: auto;
+}
+
+[data-layout='desktop'] .o2 .pcpanel {
+  padding-bottom: var(--space-6);
+}
+
+[data-layout='desktop'] .o1 .pcpanel {
+  bottom: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* A view: its title and lines, then its sections. */
+[data-layout] .pcview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+[data-layout] .pcheadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+}
+
+[data-layout] .pctitle {
+  flex: 1 1 0;
+  min-width: min-content;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-title);
+}
+
+[data-layout] .pctitle:focus {
+  outline: none;
+}
+
+[data-layout] .pcheadline .btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+[data-layout] .pchead .pccta {
+  padding: var(--space-2) 0 0;
+}
+
+[data-layout] .pcasks {
+  align-items: center;
+  padding-top: var(--space-2);
+}
+
+[data-layout] .pccolumns,
+[data-layout] .pccol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* On a page of its own on desktop: the projects, and the rest beside them. */
+[data-layout='desktop'] .pcpage .pccolumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+[data-layout] .pcsection {
+  padding: var(--space-1) var(--space-4);
+}
+
+[data-layout] .pcsechead {
+  display: flex;
+  justify-content: space-between;
+  padding-block: var(--space-2) var(--space-1);
+}
+
+[data-layout='phone'] .pcprojects > .pcsechead {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* At the accessibility text sizes a row is text, its mark before it, so a word has the whole width. */
+[data-layout] .pchead.big .pctitle {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+[data-layout] .pchead.big ~ .pccolumns .pcitem {
+  display: block;
+}
+
+[data-layout] .pchead.big ~ .pccolumns .pcitem :is(.stdot, .projmark) {
+  display: inline-block;
+  margin-right: var(--space-2);
+}
+
+[data-layout] .pchead.big ~ .pccolumns :is(.pcitem, .pcrow) > .ico:last-child,
+[data-layout] .pcbig .pcopen > .ico {
+  display: none;
+}
+
+/* A count a line, with nothing between them. */
+[data-layout] .pcbig .pccounts > span {
+  display: block;
+}
+
+[data-layout] .pcbig .pccounts > span > .quiet:last-child:not(:first-child) {
+  display: none;
+}
+
+[data-layout] .pcbig .pcopen > .pctop {
+  padding-right: 0;
+}
+
+/* Grown out of its card, a view is that card: its sections stand on it, each under a line. */
+[data-layout='phone'] .pane:has(> .pcpage.o1) {
+  background: var(--card);
+}
+
+[data-layout] :is(.pcpage.o1, .pcbeside.o1 .pcpanel) .pcsection {
+  padding-inline: 0;
+  border-width: var(--border-hairline) 0 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-layout] .pcrow,
+[data-layout] .pcitem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .pcitem {
+  display: flex;
+}
+
+[data-layout] :is(.pcrow, .pcitem):focus-visible {
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] :is(.pcrow, .pcitem):hover,
+[data-layout='desktop'] .pcrow.open {
+  background: var(--wash);
+}
+
+[data-layout='desktop'] :is(.pcrow, .pcitem) {
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+[data-layout] .pcsection > .pcitem:first-child,
+[data-layout] .pcrest > .pcproj:first-child > .pcitem {
+  border-top: 0;
+}
+
+[data-layout] .pcrowwords {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-layout] .pcrowline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+[data-layout] .pcrowline > .grow {
+  flex: 1 1 0;
+  min-width: min(9em, 100%);
+  overflow-wrap: break-word;
+}
+
+/* A row's name keeps to one line where it can, what's known about it going under it. */
+[data-layout] .pcitemwords > .grow {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+[data-layout] .pcunder {
+  flex: 1 0 100%;
+}
+
+[data-layout] .pcrow > .ico {
+  grid-area: 1 / 2;
+}
+
+/* A project's own timeline: its bar with its milestones on it, each with an edge that lifts it off the bar. */
+[data-layout] .pcchart.track {
+  grid-area: 2 / 1 / auto / -1;
+  justify-content: center;
+  height: 14px;
+}
+
+[data-layout] .track .pcline {
+  height: 6px;
+}
+
+[data-layout] .track .gdia {
+  top: 50%;
+  margin-top: calc(-1 * var(--space-1) - 1px);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+
+[data-layout] .track .gdia.done {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3px var(--accent);
+}
+
+[data-layout] .pcweek {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+[data-layout] .pckey {
+  position: relative;
+  width: var(--space-6);
+  height: 6px;
+  margin-right: var(--space-2);
+}
+
+[data-layout] .pckey > i {
+  width: 60%;
+}
+
+/* A goal's name over its projects, among the plan's. */
+[data-layout] .pcgoal {
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-1);
+  border-top: var(--border-hairline) solid var(--hairline);
+  color: var(--ink-3);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pcgoal + .pcproj > .pcrow {
+  border-top: 0;
+}
+
+[data-layout] .pcaim {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .pcaim .staim {
+  flex: 0 0 44px;
+}
+
+/* On desktop a row's words are beside its track, under the months. */
+[data-layout='desktop'] .pcrow,
+[data-layout='desktop'] .pcprojects > .pcsechead {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) 16px;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+[data-layout='desktop'] .pcchart.track {
+  grid-area: 1 / 2;
+  height: 18px;
+}
+
+[data-layout='desktop'] .pcrow > .ico {
+  grid-area: 1 / 3;
+}
+
+[data-layout] .pcitemwords {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+[data-layout] .pcitem .stdot,
+[data-layout] .pcitem .projmark {
+  flex: none;
+  margin: 0;
+}
+
+[data-layout] .stdot.own {
+  border: var(--border-emphasis) solid var(--project);
+}
+
+[data-layout] .pcempty {
+  padding-bottom: var(--space-2);
+}
+
+[data-layout] .pcdue {
+  padding-bottom: var(--space-2);
+  color: var(--ink-2);
+}
+
+[data-layout] .pcdue .msdia {
+  vertical-align: middle;
+}
+
+[data-layout] .pcnext {
+  padding-block: var(--space-2);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .pcnextrow {
+  display: flex;
+  align-items: baseline;
+}
+
+[data-layout] .pcadd > .btn {
+  margin-left: calc(-1 * var(--space-1));
+}
+
+/* A goal's notes, as a row like the others: their name, how many, and a chevron in the same column. */
+[data-layout] .pcrest .goalnotes {
+  padding-block: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .pcrest .goalnotes .prowhead {
+  padding: 0;
+}
+
+[data-layout] .pcrest .goalnotes .pmain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .pcrest .goalnotes .qcaret {
+  order: 2;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .pcrest .goalnotes .nmark {
+  display: inline-flex;
+  color: var(--ink-3);
+}
+
+[data-layout] .pcrest .goalnotes .row {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+
+[data-layout] .pcrest .goalnotes .strong {
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .pcrest .goalnotes .detail {
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  background: none;
+}
+
+/* A long name on the way back is cut, as iOS cuts one. */
+[data-layout] .backbtn {
+  flex: none;
+  max-width: 100%;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

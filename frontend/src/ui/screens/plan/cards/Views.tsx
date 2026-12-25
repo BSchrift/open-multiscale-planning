@@ -1,0 +1,551 @@
+// PROTOTYPE: Plan as cards. What a card opens: the current plan's view, with every project in it and what Plan's top
+// holds, and a goal's, with every project under it, its practices, its own tasks and its notes. Each is a page on phone,
+// and on desktop a page or a panel beside the cards, by option (PlanPage.tsx).
+
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { formatDate, formatMinutes, thisWeek } from '../../../../core/dates';
+import { cadenceLabel, minutesLeft, planningOpens, restoreProject } from '../../../../core/plan';
+import type { ProjectPlan } from '../../../../core/plan';
+import { colourOf } from '../../../../core/tags';
+import type { Practice } from '../../../../core/types';
+import { useNav } from '../../../app/nav';
+import { useLargeText } from '../../../app/largeText';
+import { useApp } from '../../../app/store';
+import { useOpenPractice } from '../../../components/blocks/BlockName';
+import { Button } from '../../../components/ds/Button';
+import { Fold } from '../../../components/ds/Fold';
+import { Icon } from '../../../components/ds/Icon';
+import { InfoTip } from '../../../components/ds/InfoTip';
+import { usePlanChange } from '../../../components/editors';
+import { practiceRule } from '../../../components/editors/PracticeSchedule';
+import { MilestoneDiamond, diamondClass } from '../../../components/MilestoneDiamond';
+import { Pill } from '../../../components/Pill';
+import { useOpenTask } from '../../../components/task/TaskName';
+import { useFocusLanding } from '../../../components/useFocusLanding';
+import { BacklogBody } from '../../goals/BacklogView';
+import { DeleteGoal, RenameGoal } from '../../goals/GoalsPage';
+import { ProjectBody } from '../../goals/ProjectView';
+import { GoalNotes } from '../../notes/NoteList';
+import { beginFlow } from '../flowState';
+import { CadenceEditor } from '../Cadence';
+import { dayDate, oneOffsIn, oneOffWhen, planContext, planGroups, range } from '../model';
+import type { StretchRow } from '../model';
+import { AimBar, plural } from '../Timeline';
+import { Months, ProjectTrack } from './Bars';
+import type { GoalCard } from './model';
+import { AddUnder, MenuButton, useGoalChanges } from './parts';
+import type { PlanModel } from './usePlan';
+
+interface ViewProps {
+  plan: PlanModel;
+  /** Beside the cards on desktop, so its title comes under the page's. */
+  panel?: boolean;
+  /** Takes focus as it opens, since a card was pressed. */
+  focus?: boolean;
+  /** Closes a panel that can be closed. */
+  onClose?: (() => void) | undefined;
+}
+
+/** A view's title, what can be done to it, and its lines. It lies on the card the view grows out of. */
+function Head(props: ViewProps & { title: string; menu?: ReactNode; instead?: ReactNode; children?: ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (props.focus) ref.current?.focus({ preventScroll: true });
+  }, []);
+  const Title = props.panel ? 'h2' : 'h1';
+  const large = useLargeText();
+  return (
+    <div className={`pchead${large ? ' big' : ''}`} data-grown>
+      {props.instead ?? (
+        <div className="pcheadline">
+          <Title ref={ref} tabIndex={-1} className="pctitle">
+            {props.title}
+          </Title>
+          {props.menu}
+          {props.onClose && <Button variant="icon" icon="close" label={`Close ${props.title}`} type="button" onClick={props.onClose} />}
+        </div>
+      )}
+      {props.children}
+    </div>
+  );
+}
+
+/** A section of a view: a card with its name. */
+function Section(props: { name: string; head?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={`card pcsection ${props.className ?? ''}`} aria-label={props.name}>
+      <div className="pcsechead">
+        <h3 className="sttitle">{props.name}</h3>
+        {props.head}
+      </div>
+      {props.children}
+    </section>
+  );
+}
+
+/** What the marks on a project's timeline are. */
+const Key = () => (
+  <div className="stlegend small" aria-hidden="true">
+    <span>
+      <MilestoneDiamond state={{ on: true }} />
+      Milestone
+    </span>
+    <span>
+      <MilestoneDiamond state={{ met: true }} />
+      Done
+    </span>
+    <span>
+      <MilestoneDiamond state={{ on: true, late: true }} />
+      Late
+    </span>
+    <span>
+      <MilestoneDiamond state={{ on: true, done: true }} />
+      Project end
+    </span>
+    <span>
+      <span className="pcbar pckey">
+        <i />
+      </span>
+      Work done
+    </span>
+  </div>
+);
+
+/** A project in the stretch: its status, its next milestone and its track. Its page on phone, and in place on desktop. */
+function ProjectItem(props: { plan: PlanModel; row: StretchRow; open: boolean; onToggle(): void }) {
+  const { row, open } = props;
+  const { st, on, wk, phone, ctx, data } = props.plan;
+  const nav = useNav();
+  const { clock } = useApp();
+  const { project } = row.plan;
+  const aim = wk?.aims[project.id];
+  // The words shown, in their order, then what only the timeline shows (WCAG 2.5.3 Label in Name).
+  const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${plural(row.tasks, 'task')}. ${aim ? `${aim.text}. ` : ''}${row.span}`;
+  return (
+    <div className="pcproj" data-project={project.id}>
+      <button
+        type="button"
+        className={`pcrow${open ? ' open' : ''}`}
+        aria-label={name}
+        {...(phone ? {} : { 'aria-expanded': open })}
+        onClick={() => (phone ? nav.go('plan', { project: project.id }) : props.onToggle())}
+      >
+        <span className="pcrowwords">
+          <span className="pcrowline">
+            <span className="strong grow">{project.title}</span> <Pill tone={row.st.tone}>{row.st.pill}</Pill>
+          </span>{' '}
+          <span className="pcrowline small quiet">
+            <span className={`grow${row.next.late ? ' latetext' : ''}`}>{row.next.text}</span> <span className="pcrowtasks">{plural(row.tasks, 'task')}</span>
+          </span>{' '}
+          {aim && (
+            <span className="pcaim small quiet">
+              {!phone && <AimBar aim={aim} />}
+              <span>{aim.text}</span>
+            </span>
+          )}
+        </span>{' '}
+        <ProjectTrack row={row} st={st} on={on} week={thisWeek(clock)} />
+        <Icon name={!phone && open ? 'chevron-down' : 'chevron-right'} size={16} />
+      </button>
+      {!phone && (
+        <Fold open={open} className="stdetail">
+          <ProjectBody plan={row.plan} ctx={ctx} goals={data.objectives} colourOf={(tag) => colourOf(tag, data.settings)} />
+        </Fold>
+      )}
+    </div>
+  );
+}
+
+/** Projects over the stretch's months: a goal's, or every goal's in turn, each under its name. */
+function StretchProjects(props: { plan: PlanModel; name: string; groups: readonly { key: string; title?: string; now: readonly StretchRow[] }[]; empty: string }) {
+  const { plan } = props;
+  const large = useLargeText();
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = props.groups.filter((g) => g.now.length);
+  return (
+    <Section name={props.name} className="pcprojects" head={groups.length > 0 && <Months st={plan.st} on={plan.on} large={large} />}>
+      {groups.length === 0 && <p className="quiet pcempty">{props.empty}</p>}
+      {groups.map((g) => (
+        <div key={g.key}>
+          {g.title && <h4 className="pcgoal small">{g.title}</h4>}
+          {g.now.map((row) => {
+            const { id } = row.plan.project;
+            return <ProjectItem key={id} plan={plan} row={row} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />;
+          })}
+        </div>
+      ))}
+      {groups.length > 0 && <Key />}
+    </Section>
+  );
+}
+
+/** A plain row that opens something: its kind's mark, its name and what's known, on one line where both fit. */
+function Item(props: { mark?: ReactNode; name: string; meta?: string | undefined; under?: string; pill?: ReactNode; said?: string | undefined; dialog?: boolean; open?: boolean; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      className="pcitem"
+      aria-label={props.said ?? [props.name, props.meta].filter(Boolean).join(', ')}
+      aria-haspopup={props.dialog ? 'dialog' : undefined}
+      aria-expanded={props.open}
+      onClick={props.onClick}
+    >
+      {props.mark}
+      <span className="pcitemwords">
+        <span className="grow">
+          {props.name} {props.pill}
+        </span>{' '}
+        {props.meta && <span className="small quiet">{props.meta}</span>} {props.under && <span className="pcunder small quiet">{props.under}</span>}
+      </span>
+      <Icon name={props.open ? 'chevron-down' : 'chevron-right'} size={16} />
+    </button>
+  );
+}
+
+function Practices(props: { plan: PlanModel; practices: readonly Practice[] }) {
+  const openPractice = useOpenPractice();
+  if (!props.practices.length) return null;
+  return (
+    <Section name="Practices" head={<span className="small quiet">This week</span>}>
+      {props.practices.map((p) => {
+        const week = p.state === 'active' ? props.plan.wk?.practices[p.id] : undefined;
+        const rule = practiceRule(p);
+        return (
+          <Item
+            key={p.id}
+            mark={<i className="stdot pr" aria-hidden="true" />}
+            name={p.title}
+            meta={week?.text.replace(' this week', '')}
+            under={rule}
+            pill={p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
+            said={[p.title, p.state === 'paused' && 'Paused', week?.text, rule].filter(Boolean).join(', ')}
+            dialog
+            onClick={() => openPractice({ practice: p.id })}
+          />
+        );
+      })}
+    </Section>
+  );
+}
+
+/** This week: when it is, whether it's planned, what's due and what was missed. It opens Today on phone, Week on desktop. */
+function ThisWeek({ plan }: { plan: PlanModel }) {
+  const nav = useNav();
+  const { wk, phone } = plan;
+  if (!wk) return null;
+  const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
+  const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
+  const planned = wk.planned ? 'Planned' : 'Not planned';
+  return (
+    <section className="card pcsection" aria-label="This week">
+      <button type="button" className="pcitem" aria-label={`This week, ${wk.range}, ${planned}. ${phone ? 'Today' : 'Open Week'}`} onClick={() => (phone ? nav.go('today', {}) : nav.go('week'))}>
+        <span className="pcitemwords">
+          <span className="grow strong">This week</span>
+          <span className="small quiet">{`${wk.range} · ${planned}`}</span>
+        </span>
+        <Icon name="chevron-right" size={16} />
+      </button>
+      <p className="pcdue small">
+        {wk.due ? (
+          <>
+            Due: <MilestoneDiamond state={{ on: true }} />
+            {wk.due}
+          </>
+        ) : (
+          'Nothing due'
+        )}
+      </p>
+      {missed && <Item mark={<Icon name="no-answer" size={16} />} name={missed} onClick={toToday} />}
+    </section>
+  );
+}
+
+/** The next stretch's plan, read only, once it's planned. */
+function NextPlan({ plan }: { plan: PlanModel }) {
+  const { clock } = useApp();
+  const groups = planGroups(plan.data, plan.next, planContext(plan.data, clock, false));
+  return (
+    <Section name={`Next stretch, ${range(plan.next)}`}>
+      {groups.length === 0 && <p className="quiet pcempty">No milestones in this plan.</p>}
+      {groups.map((g) => (
+        <div key={g.key} className="pcnext">
+          <h4 className="strong">{g.title}</h4>
+          {g.items.map((it) => (
+            <div key={it.key} className="pcnextrow small">
+              <span className={`msdia ${g.oneOffs ? 'oo' : diamondClass(it.state)}`} aria-hidden="true" />
+              <span className="grow">{it.name}</span>
+              <span className={it.late ? 'latetext' : 'quiet'}>{it.when}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+/** More for Plan: what can be done about planning itself, on the page and in the current plan's view. */
+export function PlanMenu(props: { plan: PlanModel; onCadence(): void }) {
+  const { plan } = props;
+  if (!plan.entries.length) return null;
+  return (
+    <MenuButton label="More for Plan" entries={plan.entries} onChoose={(id) => (id === 'cadence' ? props.onCadence() : plan.plan())}>
+      {(open, on) => <Button variant="icon" icon="more" label="More for Plan" aria-haspopup="menu" aria-expanded={on} type="button" onClick={open} />}
+    </MenuButton>
+  );
+}
+
+/** The current plan in full. */
+export function PlanView(props: ViewProps & { cadence?: boolean }) {
+  const { plan } = props;
+  const { data, cur, next, planned, cadence, ever, shown, week, counts, lastWeek, cta, phone } = plan;
+  const nav = useNav();
+  const openTask = useOpenTask();
+  const [editing, setEditing] = useState(!!props.cadence);
+  const oneOffs = oneOffsIn(data.oneOffs, plan.st);
+  const left = counts ? counts.total - counts.done : 0;
+  const late = !!counts && counts.late > 0 && !(lastWeek && !planned);
+  return (
+    <div className="pcview" data-view="plan">
+      <Head {...props} title="Current plan" menu={(!props.panel || props.onClose) && <PlanMenu plan={plan} onCadence={() => setEditing(true)} />}>
+        {cur || cadence || planned ? (
+          <>
+            <p className="strong">{`${cur ? '' : 'Next stretch, '}${range(shown ?? next)}`}</p>
+            {week && counts ? (
+              <p className="small quiet">
+                {`Week ${week.week} of ${week.weeks}`}
+                {counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`}
+                {counts.total > 0 && lastWeek && !planned && left > 0 && `, ${left} open`}
+                {late && ' · '}
+                {late && <span className="latetext">{`${counts.late} late`}</span>}
+              </p>
+            ) : (
+              <p className="small quiet">{`Starts ${dayDate(next.start)}`}</p>
+            )}
+            <p className="small quiet">
+              {[cur && (cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`), cadence && cadenceLabel(data.settings.plan_cadence), plan.at]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </>
+        ) : (
+          <div className="row stnone">
+            <p>{ever ? 'No stretch now' : 'No stretch yet'}</p>
+            {!ever && (
+              <InfoTip label="About stretches">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</InfoTip>
+            )}
+          </div>
+        )}
+        {editing ? (
+          <CadenceEditor
+            settings={data.settings}
+            cur={cur}
+            on={plan.on}
+            onClose={() => setEditing(false)}
+            onRestart={() => {
+              beginFlow({ restart: true, changes: [] });
+              nav.openFlow('plan');
+            }}
+          />
+        ) : (
+          cta && (
+            <div className="pccta">
+              <Button variant="primary" type="button" onClick={cta.run}>
+                {cta.label}
+              </Button>
+            </div>
+          )
+        )}
+      </Head>
+      <div className="pccolumns">
+        <div className="pccol">
+          {phone && <ThisWeek plan={plan} />}
+          <StretchProjects plan={plan} name="Projects" groups={plan.cards} empty="No projects yet." />
+        </div>
+        <div className="pccol pcside">
+          {!phone && <ThisWeek plan={plan} />}
+          {oneOffs.length > 0 && (
+            <Section name="One offs">
+              {oneOffs.map((t) => (
+                <Item key={t.id} mark={<i className="stdot oo" aria-hidden="true" />} name={t.title} meta={oneOffWhen(t)} dialog onClick={() => openTask(t.id)} />
+              ))}
+            </Section>
+          )}
+          <Practices plan={plan} practices={data.practices.filter((p) => p.state === 'active')} />
+          {planned && next.start !== cur?.start && <NextPlan plan={plan} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const whenFuture = ({ plan: { project }, st }: StretchRow) => (st.pill === 'Not started' ? `Starts ${formatDate(project.start)}` : `Ends ${formatDate(project.end)}`);
+
+/** A project that isn't in the stretch: its page on phone, and in place on desktop. */
+function FutureItem({ plan, row }: { plan: PlanModel; row: StretchRow }) {
+  const nav = useNav();
+  const [open, setOpen] = useState(false);
+  const { project } = row.plan;
+  const paused = row.st.pill === 'Paused';
+  const meta = [whenFuture(row), row.tasks > 0 && plural(row.tasks, 'task')].filter(Boolean).join(' · ');
+  return (
+    <div className="pcproj" data-project={project.id}>
+      <Item
+        mark={<span className="projmark" aria-hidden="true" />}
+        name={project.title}
+        meta={meta}
+        pill={paused && <Pill tone="grey">Paused</Pill>}
+        said={paused ? `${project.title}, Paused, ${meta}` : undefined}
+        {...(plan.phone ? {} : { open })}
+        onClick={() => (plan.phone ? nav.go('plan', { project: project.id }) : setOpen(!open))}
+      />
+      {!plan.phone && (
+        <Fold open={open} className="stdetail">
+          <ProjectBody plan={row.plan} ctx={plan.ctx} goals={plan.data.objectives} colourOf={(tag) => colourOf(tag, plan.data.settings)} />
+        </Fold>
+      )}
+    </div>
+  );
+}
+
+/** A goal's done projects, each with Restore. */
+function DoneProjects({ plans }: { plans: readonly ProjectPlan[] }) {
+  const apply = usePlanChange();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  if (!plans.length) return null;
+  return (
+    <div className="pcproj">
+      <Item mark={<Icon name="done" size={16} />} name="Done" meta={plural(plans.length, 'project')} open={open} onClick={() => setOpen(!open)} />
+      <Fold open={open} id={id}>
+        {plans.map(({ project, ...rest }) => (
+          <div key={project.id} className="between archrow">
+            <span>{project.title}</span>
+            <Button
+              size="compact"
+              type="button"
+              aria-label={`Restore ${project.title}`}
+              onClick={() => apply(() => restoreProject({ project, ...rest }), { message: `Restored ${project.title}.`, name: 'Restore', subject: { type: 'project', id: project.id } })}
+            >
+              Restore
+            </Button>
+          </div>
+        ))}
+      </Fold>
+    </div>
+  );
+}
+
+/** A goal's own tasks, called No project: their page on phone, and in place on desktop. */
+function OwnTasks({ plan, card }: { plan: PlanModel; card: GoalCard }) {
+  const nav = useNav();
+  const [open, setOpen] = useState(false);
+  const goal = card.goal!;
+  const minutes = card.tasks.reduce((sum, t) => sum + minutesLeft(t), 0);
+  const meta = card.tasks.length ? [plural(card.tasks.length, 'task'), minutes && formatMinutes(minutes)].filter(Boolean).join(', ') : 'No tasks';
+  return (
+    <div className="pcproj">
+      <Item mark={<i className="stdot own" aria-hidden="true" />} name="No project" meta={meta} {...(plan.phone ? {} : { open })} onClick={() => (plan.phone ? nav.go('plan', { backlog: goal.id }) : setOpen(!open))} />
+      {!plan.phone && (
+        <Fold open={open} className="stdetail">
+          <BacklogBody goal={goal} plan={card.backlog} touches={plan.data.touches} colourOf={(tag) => colourOf(tag, plan.data.settings)} />
+        </Fold>
+      )}
+    </div>
+  );
+}
+
+/** A goal in full, or what has no goal. */
+export function GoalView(props: ViewProps & { card: GoalCard; onGone(): void }) {
+  const { plan, card } = props;
+  const { goal } = card;
+  const goals = useGoalChanges(plan.ctx);
+  const land = useFocusLanding();
+  const box = useRef<HTMLDivElement>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const { notNow, asks } = plan.goalState(card.key);
+  const line = notNow ? `Not now. Asking again ${formatDate(goal!.not_now_until!)}.` : '';
+  const done = card.closed.filter((p) => p.project.state === 'finished');
+  return (
+    <div className="pcview" data-view="goal" ref={box}>
+      <Head
+        {...props}
+        title={card.title}
+        instead={
+          renaming && goal ? (
+            <RenameGoal
+              goal={goal}
+              save={(title) => goals.rename(goal, title)}
+              onDone={() => {
+                land(() => box.current?.querySelector<HTMLElement>('.pcheadline .btn'));
+                setRenaming(false);
+              }}
+              onDelete={() => setDeleting(true)}
+            />
+          ) : undefined
+        }
+        menu={
+          goal && (
+            <MenuButton
+              label={`More for ${goal.title}`}
+              entries={[
+                { id: 'rename', label: 'Rename' },
+                { id: 'delete', label: 'Delete goal', tone: 'danger' },
+              ]}
+              onChoose={(id) => (id === 'rename' ? setRenaming(true) : setDeleting(true))}
+            >
+              {(open, on) => <Button variant="icon" icon="more" label={`More for ${goal.title}`} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open} />}
+            </MenuButton>
+          )
+        }
+      >
+        {line && <p className="small quiet">{line}</p>}
+        {asks && goal && (
+          <div className="row pcasks">
+            <span className="grow">Still a goal?</span>
+            <Button size="compact" type="button" onClick={() => void goals.notNow(goal)}>
+              Yes, not now
+            </Button>
+            <Button size="compact" type="button" onClick={() => void goals.drop(goal).then((ok) => ok && props.onGone())}>
+              No, drop it
+            </Button>
+          </div>
+        )}
+      </Head>
+      <div className="pccolumns">
+        <div className="pccol">
+          <StretchProjects plan={plan} name="This stretch" groups={[{ key: card.key, now: card.now }]} empty="No projects." />
+          {card.future.length > 0 && (
+            <Section name="Future">
+              {card.future.map((row) => (
+                <FutureItem key={row.plan.project.id} plan={plan} row={row} />
+              ))}
+            </Section>
+          )}
+        </div>
+        <div className="pccol pcside">
+          <Practices plan={plan} practices={card.practices} />
+          {(goal || done.length > 0) && (
+            <section className="card pcsection pcrest" aria-label={`More in ${card.title}`}>
+              {goal && <OwnTasks plan={plan} card={card} />}
+              {goal && (
+                <GoalNotes
+                  goal={goal}
+                  homes={[
+                    ...[...card.now, ...card.future].map(({ plan: p }) => ({ home: { type: 'project' as const, id: p.project.id }, title: p.project.title })),
+                    ...card.closed.map((p) => ({ home: { type: 'project' as const, id: p.project.id }, title: p.project.title })),
+                    ...card.practices.map((p) => ({ home: { type: 'practice' as const, id: p.id }, title: p.title })),
+                  ]}
+                />
+              )}
+              <DoneProjects plans={done} />
+            </section>
+          )}
+          <AddUnder goal={goal} data={plan.data} />
+        </div>
+      </div>
+      {deleting && goal && <DeleteGoal goal={goal} onClose={() => setDeleting(false)} onDeleted={props.onGone} />}
+    </div>
+  );
+}

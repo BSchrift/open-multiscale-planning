@@ -99,7 +99,11 @@ const stackOf = (state: NavState, tab: TabId): Route[] => state.stacks[tab] ?? [
 export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[], byTab = false): ScreenMotion | null {
   if (was.flow || now.flow) return null;
   const [from, to] = [stackOf(was, was.tab), stackOf(now, now.tab)];
-  if (was.tab === now.tab) return to.length === from.length ? null : to.length > from.length ? 'forward' : 'back';
+  // A page opened from a card, as a goal's on Plan with thin bars, grows out of it and shrinks back into it.
+  if (was.tab === now.tab) {
+    if (to.length === from.length) return null;
+    return to.length > from.length ? (to[to.length - 1]!.params.card ? 'grow' : 'forward') : from[from.length - 1]!.params.card ? 'shrink' : 'back';
+  }
   if (!byTab && to[to.length - 1]!.returnTab === was.tab) return 'forward';
   if (!byTab && from[from.length - 1]!.returnTab === now.tab) return 'back';
   const place = (tab: TabId) => (tab === 'search' ? tabs.length : tabs.indexOf(tab));
@@ -123,7 +127,9 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   const move = useCallback((change: (s: NavState) => NavState, byTab = false) => {
     setState((s) => {
       const now = change(s);
-      screenMoves(screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab));
+      const way = screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab);
+      const paged = way === 'shrink' ? s : now;
+      screenMoves(way, stackOf(paged, paged.tab).at(-1)?.params.card);
       return now;
     });
   }, [layout]);
@@ -179,7 +185,8 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
     const stack = stackOf(state, state.tab);
     const route = stack[stack.length - 1]!;
     const previous = stack[stack.length - 2];
-    const backLabel = !previous ? null : tabLabel(route.returnTab ?? previous.area);
+    // A page with a name of its own, as a goal's on Plan, is what back says.
+    const backLabel = !previous ? null : ((!route.returnTab && previous.params.title) || tabLabel(route.returnTab ?? previous.area));
     return {
       tabs: layout === 'phone' ? PHONE_TABS : DESKTOP_TABS,
       tab: state.tab,

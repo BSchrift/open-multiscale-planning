@@ -1,34 +1,20 @@
-// The Plan page: the stretch, with at most one button by where planning stands, this week, then every goal with its
-// projects, practices and own tasks (OnePage.tsx), and the next stretch's plan once it's planned. A project opens on its
-// own page on phone and in place on desktop, where milestones and aims change.
+// The Plan page: the current plan's card, with its projects on one timeline, then a card a goal (cards/Cards.tsx). A card
+// opens in full (cards/Views.tsx): as a page on phone, which with ?option=1 grows out of its card; and on desktop beside
+// the cards with ?option=1 and 2, and as a page with 3.
 
-import { useMemo, useState } from 'react';
-import { addDays, addMonths, thisWeek } from '../../../core/dates';
-import { cadenceLabel, planningOpens } from '../../../core/plan';
-import type { Stretch } from '../../../core/plan';
-import { updateSettings } from '../../../core/records';
-import type { Fields } from '../../../core/types';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDrawnMark } from '../../app/drawn';
-import { useNav } from '../../app/nav';
-import type { Layout, RouteParams } from '../../app/registry';
-import { useLargeText } from '../../app/largeText';
-import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { Menu } from '../../components/Menu';
-import type { MenuEntry } from '../../components/Menu';
-import { diamondClass, MilestoneDiamond } from '../../components/MilestoneDiamond';
-import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
-import { InfoTip } from '../../components/ds/InfoTip';
-import { usePlanningActions } from '../../components/planning/usePlanning';
-import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
-import { CadenceEditor } from './Cadence';
-import { loadPlanWeek } from './data';
+import { growFrom, shrinkInto } from '../../app/grow';
+import { ms, still } from '../../app/motion';
+import { PaneShown, useNav } from '../../app/nav';
+import type { RouteParams } from '../../app/registry';
+import { useOpenPractice } from '../../components/blocks/BlockName';
+import { Cards } from './cards/Cards';
+import { NO_GOAL, PLAN, planOption } from './cards/model';
+import { usePlan } from './cards/usePlan';
+import type { PlanModel } from './cards/usePlan';
+import { GoalView, PlanView } from './cards/Views';
 import type { PlanData } from './data';
-import { adoptProgress, beginFlow, readFlow, usePlanFlow, withProgress } from './flowState';
-import { dayDate, firstStretch, planContext, planGroups, range, stretchCounts, stretchRows, stretchWeek, weekOnPlan, whereNow } from './model';
-import type { PlanGroup, WeekOnPlan } from './model';
-import { ByGoal, ByWhen, needsALook, NeedsCard, planOption } from './OnePage';
-import { plural } from './Timeline';
 
 export function Diamond(props: { cls: string; phone: boolean }) {
   return props.phone ? (
@@ -40,319 +26,156 @@ export function Diamond(props: { cls: string; phone: boolean }) {
   );
 }
 
-function GroupList(props: { groups: PlanGroup[]; phone: boolean }) {
-  return (
-    <>
-      {props.groups.map((g) => (
-        <div key={g.key} className="planshow">
-          <h3 className={g.oneOffs ? 'mhead' : undefined}>{g.title}</h3>
-          {g.items.map((it) => (
-            <div key={it.key} className="planshowrow small">
-              <Diamond cls={g.oneOffs ? 'oo' : diamondClass(it.state)} phone={props.phone} />
-              <span className="grow">{it.name}</span>
-              <span className={it.late ? 'latetext' : 'quiet'}>{it.when}</span>
-            </div>
-          ))}
-        </div>
-      ))}
-    </>
-  );
+const buttonOf = (key: string, within: ParentNode | null) => within?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"] .pcopen`);
+
+/** What a card opens: the current plan, or a goal. */
+function Opened(props: { plan: PlanModel; id: string; panel?: boolean; focus?: boolean; cadence?: boolean; onClose?: () => void; onGone(): void }) {
+  const { plan, id } = props;
+  if (id === PLAN) return <PlanView {...props} />;
+  const card = plan.cards.find((c) => c.key === id);
+  return card ? <GoalView {...props} card={card} /> : <p className="quiet">This goal is no longer active.</p>;
 }
 
-/** The next stretch's plan, read only, once it's planned. */
-function NextPlan(props: { data: PlanData; st: Stretch; phone: boolean }) {
-  const { clock } = useApp();
-  const groups = planGroups(props.data, props.st, planContext(props.data, clock, false));
-  const label = `Next stretch, ${range(props.st)}`;
-  return (
-    <section className="card stack8" aria-label={label}>
-      <h2>{label}</h2>
-      {groups.length ? <GroupList groups={groups} phone={props.phone} /> : <p className="small quiet">No milestones in this plan.</p>}
-    </section>
-  );
-}
-
-/**
- * This week under the stretch: a row that opens Today on phone, a card with Open Week beside the stretch on desktop.
- * With inCard, the phone's row is the foot of the stretch's own card.
- */
-function ThisWeek(props: { wk: WeekOnPlan; phone: boolean; inCard?: boolean }) {
-  const { wk, phone } = props;
+/** The cards on a page of their own. Back from a card's page, focus goes to the card again. */
+function CardsPage(props: { plan: PlanModel }) {
   const nav = useNav();
-  // In the stretch's card, Not planned goes on the line under, since Today is on this one.
-  const below = props.inCard && !wk.planned;
-  const meta = below ? wk.range : `${wk.range} · ${wk.planned ? 'Planned' : 'Not planned'}`;
-  const state = below ? 'Not planned · ' : '';
-  const missed = wk.missed ? plural(wk.missed, 'missed block') : '';
-  const toToday = () => nav.go('today', wk.missed ? { open: 'to-schedule' } : {});
-  // Each ends in a space, not drawn at the end of its line, so the row's words read apart (WCAG 2.5.3 Label in Name).
-  const due = wk.due ? (
-    <span className="stdue">
-      {`${state}Due: `}
-      <MilestoneDiamond state={{ on: true }} />
-      {`${wk.due} `}
-    </span>
-  ) : (
-    <span className="stdue">{`${state}Nothing due `}</span>
-  );
-  const head = (
-    <span>
-      <span className="strong">This week</span> <span className="quiet">{meta}</span>{' '}
-    </span>
-  );
-  if (phone) {
-    return (
-      <button
-        type="button"
-        className={props.inCard ? 'stweekrow pgweek' : 'card stweekrow'}
-        // The words shown, in their order (WCAG 2.5.3 Label in Name).
-        aria-label={`This week, ${wk.range}, ${wk.planned ? 'Planned' : 'Not planned'}. ${wk.due ? `Due: ${wk.due}` : 'Nothing due'}.${missed ? ` ${missed}.` : ''} Today${wk.missed ? ', with Unscheduled' : ''}`}
-        onClick={toToday}
-      >
-        <span className="stweektext">
-          {head}
-          {due}
-          {missed && (
-            <span className="stmissed">
-              <Icon name="no-answer" size={16} />
-              {missed}
-            </span>
-          )}
-        </span>{' '}
-        <span className="stgo">
-          Today
-          <Icon name="chevron-right" size={16} />
-        </span>
-      </button>
-    );
-  }
-  return (
-    <section className="card stweekcard" aria-label="This week">
-      <div className="stweektop">
-        {head}
-        <Button type="button" onClick={() => nav.go('week')}>
-          Open Week
-        </Button>
-      </div>
-      {due}
-      {missed && (
-        <span className="stmissed">
-          <Icon name="no-answer" size={16} />
-          <button type="button" className="link" onClick={toToday}>
-            {missed}
-          </button>
-        </span>
-      )}
-    </section>
-  );
-}
-
-export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteParams }) {
-  const { data } = props;
-  const { settings } = data;
-  const phone = props.layout === 'phone';
-  const { clock } = useApp();
-  const nav = useNav();
-  const on = useToday();
-  // Planning begun on another device counts as under way here too.
-  const flow = withProgress(usePlanFlow(), settings, on);
-  const where = whereNow(settings, on, flow);
-  const [editing, setEditing] = useState(props.params.cadence === 'edit');
-  const [menuAt, setMenuAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
-  // A project pressed at the top opens in its goal.
-  const [jump, setJump] = useState<{ id: string } | null>(null);
-  const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
-  const planning = useStretchPlanning();
-  const act = usePlanningActions();
-  const ctx = planContext(data, clock, false);
-  const pw = useQuery((sql, c) => loadPlanWeek(sql, c), [thisWeek(clock)]).data;
-  const wk = useMemo(() => (pw ? weekOnPlan(pw, data, planContext(data, clock, false)) : null), [pw, data, clock]);
-  // Drawn once This week's card and the stretch's planning, each read on its own, are in.
-  useDrawnMark('plan', !!pw && planning.loaded);
-
-  // Planning resumes where it was, here or on another device, or begins at its first step. A plan that's due gets a
-  // planning block from now, as every Start does.
-  const open = () => {
-    adoptProgress(settings, on);
-    if (!readFlow().begun) beginFlow();
-    if (planning.due) void act.start(planning.due);
-    else nav.openFlow('plan');
+  const box = useRef<HTMLDivElement>(null);
+  const opened = useRef<string | null>(null);
+  const shown = useContext(PaneShown);
+  useEffect(() => {
+    if (!shown || !opened.current) return;
+    buttonOf(opened.current, box.current)?.focus({ preventScroll: true });
+    opened.current = null;
+  }, [shown]);
+  const open = (key: string, more: RouteParams = {}) => {
+    opened.current = key;
+    const title = key === PLAN ? 'Current plan' : (props.plan.cards.find((c) => c.key === key)?.title ?? '');
+    nav.go('plan', { ...(key === PLAN ? { view: PLAN } : { goal: key }), title, ...(planOption() === 1 ? { card: key } : {}), ...more });
   };
-  // A first stretch asks how often first: the flow starts on that question, from a cadence of quarters from tomorrow.
-  const startCadence = async () => {
-    if ((await save.run({ plan_cadence: { every: 1, unit: 'quarters', anchor: addDays(on, 1) } })) === undefined) return;
-    beginFlow({ restart: false });
-    nav.openFlow('plan');
-  };
-
-  const cadence = !!settings.plan_cadence;
-  const { cur, next, planned, firstPlan } = where;
-  const ever = !!settings.plan_stretch.last_planned;
-  const lastWeek = !!cur && on >= planningOpens(cur);
-  const shown = cur && firstPlan ? firstStretch(settings, cur, on, flow) : cur;
-  // At most one button, by where planning stands; never "first" to someone who has planned before.
-  const cta: { label: string; run(): void } | null = flow.begun
-    ? { label: 'Keep planning the stretch', run: open }
-    : !cur && !cadence && !ever
-      ? { label: 'Plan your first stretch', run: () => void startCadence() }
-      : planned
-        ? null
-        : !cur
-          ? { label: ever ? 'Plan the next stretch' : 'Plan your first stretch', run: open }
-          : firstPlan
-            ? { label: 'Plan your first stretch', run: open }
-            : lastWeek
-              ? { label: 'Plan the next stretch', run: open }
-              : null;
-  const entries: MenuEntry[] = [
-    ...(!cur && !cadence && !ever && !flow.begun ? [{ id: 'plain', label: 'Plan without a cadence' }] : []),
-    ...(cadence || cur || ever ? [{ id: 'cadence', label: 'Change planning cadence' }] : []),
-    ...(cur && !cta && !planned && !lastWeek ? [{ id: 'early', label: 'Plan the next stretch early' }] : []),
-  ];
-
-  const counts = cur && stretchCounts(data, cur, ctx);
-  const week = cur && stretchWeek(cur, on);
-  const late = !!counts && counts.total > 0 && !(lastWeek && !planned) && counts.late > 0;
-  const byWhen = planOption() === 'b';
-  // On phone the stretch and this week share one card, each a line of its name and dates over its small print.
-  const compact = phone && !byWhen;
-  const large = useLargeText();
-  const name = cur ? 'This stretch' : cadence || planned ? 'Next stretch' : ever ? 'No stretch now' : 'No stretch yet';
-  const cadenceAfter = compact && cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : '';
-  const card = (
-    <section className={compact ? 'stcard' : 'card stcard'} aria-label={name}>
-      {cur || cadence || planned ? (
-        <>
-          {compact ? (
-            <h2>
-              {cur ? 'This stretch' : 'Next stretch'} <span className="quiet">{range(shown ?? next)}</span>
-            </h2>
-          ) : (
-            <>
-              <div className="stlabel small">{`${cur ? 'This stretch' : 'Next stretch'}${cadence ? ` · ${cadenceLabel(settings.plan_cadence)}` : ''}`}</div>
-              <h2>{range(shown ?? next)}</h2>
-            </>
-          )}
-          {cur && week && counts ? (
-            <>
-              <p className="small">
-                {[
-                  `Week ${week.week} of ${week.weeks}`,
-                  counts.total > 0 && ` · ${counts.done} of ${plural(counts.total, 'milestone')} done`,
-                  counts.total > 0 && lastWeek && !planned && counts.total > counts.done && `, ${counts.total - counts.done} open`,
-                  late && ' · ',
-                ]
-                  .filter(Boolean)
-                  .join('')}
-                {late && <span className="latetext">{`${counts.late} late`}</span>}
-              </p>
-              <p className="small">{cadence && (planned || !lastWeek) ? `Next planning ${dayDate(planningOpens(planned ? next : cur))}` : `Ends ${dayDate(cur.end)}`}{cadenceAfter}</p>
-            </>
-          ) : (
-            <p className="small">{`Starts ${dayDate(next.start)}`}{cadenceAfter}</p>
-          )}
-          {planning.at && <p className="small">{planning.at}</p>}
-        </>
-      ) : (
-        <div className="row stnone">
-          <h2>{name}</h2>
-          {!ever && (
-            <InfoTip label="About stretches">A stretch is the time between planning ahead. Projects keep their own dates, and changing this never moves one.</InfoTip>
-          )}
-        </div>
-      )}
-      {editing ? (
-        <CadenceEditor
-          settings={settings}
-          cur={cur}
-          on={on}
-          onClose={() => setEditing(false)}
-          onRestart={() => {
-            beginFlow({ restart: true, changes: [] });
-            nav.openFlow('plan');
-          }}
-        />
-      ) : (
-        cta && (
-          <div>
-            <Button variant="primary" type="button" onClick={cta.run}>
-              {cta.label}
-            </Button>
-          </div>
-        )
-      )}
-    </section>
-  );
-
-  // With no stretch, projects show over the months a new one would take.
-  const shownSt = cur ?? { start: on, end: addMonths(on, 3) };
-  const rows = stretchRows(data, shownSt, ctx);
-  const Option = byWhen ? ByWhen : ByGoal;
-  const nextPlan = planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />;
-  const needs = byWhen ? [] : needsALook(rows);
-  const needsCard = needs.length > 0 && <NeedsCard rows={needs} phone={phone} onOpen={(id) => (phone ? nav.go('plan', { project: id }) : setJump({ id }))} />;
-
   return (
-    <div className={`${phone ? 'stack' : 'wide stack'} planpage${large && !byWhen ? ' pgbig' : ''}`}>
-      <div className="plantitle">
-        <h1>Plan</h1>
-        {entries.length > 0 && (
-          <Button
-            variant="icon"
-            icon="more"
-            label="More for Plan"
-            aria-haspopup="menu"
-            aria-expanded={!!menuAt}
-            type="button"
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              setMenuAt({ x: r.right - 280, y: r.bottom + 8, from: e.currentTarget });
-            }}
-          />
-        )}
-      </div>
-      {menuAt && (
-        <Menu
-          label="More for Plan"
-          entries={entries}
-          at={menuAt}
-          onClose={() => {
-            menuAt.from.focus({ preventScroll: true });
-            setMenuAt(null);
-          }}
-          onChoose={(id) => {
-            menuAt.from.focus({ preventScroll: true });
-            setMenuAt(null);
-            if (id === 'cadence') setEditing(true);
-            if (id === 'early' || id === 'plain') open();
-          }}
-        />
-      )}
-      {phone ? (
-        <>
-          {compact ? (
-            <div className="card pgtop">
-              {card}
-              {wk && <ThisWeek wk={wk} phone inCard />}
-            </div>
-          ) : (
-            <>
-              {card}
-              {wk && <ThisWeek wk={wk} phone />}
-            </>
-          )}
-          {needsCard}
-        </>
-      ) : (
-        <div className={`sttop${needsCard ? ' three' : ''}`}>
-          {card}
-          {wk && <ThisWeek wk={wk} phone={false} />}
-          {needsCard}
-        </div>
-      )}
-      <Option data={data} rows={rows} st={shownSt} ctx={ctx} phone={phone} wk={wk} show={props.params.show} jump={jump} next={nextPlan} />
-      {byWhen && nextPlan}
+    <div ref={box} className={props.plan.phone ? 'planpage' : 'planpage wide'}>
+      <Cards plan={props.plan} onOpen={(key) => open(key)} onCadence={() => open(PLAN, { cadence: 'edit' })} />
     </div>
   );
 }
 
+/** A still copy of what a panel showed, where it was, for it to leave by. */
+function copyOf(panel: HTMLElement): HTMLElement {
+  const copy = panel.cloneNode(true) as HTMLElement;
+  for (const el of copy.querySelectorAll('[id], [name]')) {
+    el.removeAttribute('id');
+    el.removeAttribute('name');
+  }
+  for (const name of ['role', 'aria-label', 'tabindex']) copy.removeAttribute(name);
+  copy.setAttribute('aria-hidden', 'true');
+  copy.inert = true;
+  copy.dataset.scrolled = String(panel.scrollTop);
+  panel.parentElement!.append(copy);
+  copy.scrollTop = panel.scrollTop;
+  return copy;
+}
+
+/**
+ * Desktop: the cards with one open beside them. With thin bars nothing is open to begin with: a card's view grows out of
+ * it over the timeline, the cards' names staying beside it, and closes back into it. With a lane a goal the current plan
+ * is open from the start, and another card's view slides in from the side of the list it's on.
+ */
+function Beside(props: { plan: PlanModel; start: string | null; cadence?: boolean }) {
+  const { plan } = props;
+  const grows = planOption() === 1;
+  const [open, setOpen] = useState(props.start ?? (grows ? null : PLAN));
+  const [cadence, setCadence] = useState(!!props.cadence);
+  // The cards give up the room under the view once it has grown over it.
+  const [settled, setSettled] = useState(open !== null);
+  const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const turn = useRef<{ from: string | null; copy: HTMLElement | null } | null>(null);
+  const pressed = useRef(false);
+  const order = [PLAN, ...plan.cards.map((c) => c.key)];
+  const cardOf = (key: string | null) => (key ? box.current!.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"]`) : null);
+
+  const show = (to: string | null, editing = false) => {
+    if (to === open && !editing) return;
+    turn.current?.copy?.remove();
+    turn.current = { from: open, copy: panel.current && !still() ? copyOf(panel.current) : null };
+    pressed.current = true;
+    setCadence(editing);
+    if (!to || !open) setSettled(false);
+    setOpen(to);
+  };
+  useLayoutEffect(() => {
+    const { from, copy } = turn.current ?? { from: null, copy: null };
+    if (!turn.current) return;
+    if (!open) buttonOf(from ?? '', box.current)?.focus({ preventScroll: true });
+    if (still()) {
+      setSettled(open !== null);
+      return;
+    }
+    let moves: (Animation | null)[];
+    if (grows) {
+      moves = [open ? growFrom(panel.current!, cardOf(open)) : copy && shrinkInto(copy, cardOf(from))];
+      // Under the view growing over it.
+      if (open && copy) copy.style.zIndex = '0';
+    } else {
+      const down = order.indexOf(open ?? PLAN) > order.indexOf(from ?? PLAN) ? 1 : -1;
+      const how = { duration: ms('--dur-slow'), easing: getComputedStyle(document.documentElement).getPropertyValue('--ease'), fill: 'both' as const };
+      moves = [
+        panel.current?.animate?.([{ transform: `translateY(${down * 100}%)` }, { transform: 'none' }], { ...how, fill: 'none' }) ?? null,
+        copy?.animate?.([{ transform: 'none' }, { transform: `translateY(${down * -100}%)` }], how) ?? null,
+      ];
+    }
+    const mine = turn.current;
+    void Promise.allSettled(moves.map((m) => m?.finished)).then(() => {
+      copy?.remove();
+      if (turn.current === mine && open) setSettled(true);
+    });
+  }, [open]);
+
+  const close = grows ? () => show(null) : undefined;
+  return (
+    <div
+      ref={box}
+      className={`planpage wide pcbeside o${planOption()}${open ? ' open' : ''}${open && settled ? ' opened' : ''}`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented || !close || !open || !panel.current?.contains(e.target as Node)) return;
+        close();
+      }}
+    >
+      {/* Before the cards on the page but after them in it: it's placed beside them, and stays as they scroll. */}
+      <Cards plan={plan} current={open} beside onOpen={(key) => (grows && key === open ? show(null) : show(key))} onCadence={() => show(PLAN, true)} />
+      <div className="pcslot">
+        {open && (
+          <div key={`${open}${cadence ? ':cadence' : ''}`} ref={panel} className="pcpanel" role="region" aria-label={open === PLAN ? 'Current plan' : (plan.cards.find((c) => c.key === open)?.title ?? 'Goal')}>
+            <Opened plan={plan} id={open} panel focus={pressed.current} cadence={cadence} {...(close ? { onClose: close } : {})} onGone={() => show(grows ? null : PLAN)} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function PlanPage(props: { data: PlanData; params: RouteParams }) {
+  const { params } = props;
+  const plan = usePlan(props.data);
+  const nav = useNav();
+  const openPractice = useOpenPractice();
+  // Drawn once this week and the stretch's planning, each read on its own, are in.
+  useDrawnMark('plan', plan.loaded);
+  // A link to a practice, such as from what an Inbox item became, opens it over its goal.
+  const practice = props.data.practices.find((p) => p.id === params.show && p.state !== 'ended');
+  useEffect(() => {
+    if (practice) openPractice({ practice: practice.id });
+  }, [params.show]);
+  const home = practice && (plan.cards.find((c) => c.practices.includes(practice))?.key ?? NO_GOAL);
+  const id = params.view || params.cadence ? PLAN : (params.goal ?? home ?? params.show ?? null);
+  const cadence = !!params.cadence;
+  if (!plan.phone && planOption() !== 3) return <Beside plan={plan} start={id} cadence={cadence} />;
+  if (!id) return <CardsPage plan={plan} />;
+  // Whole from the first, so nothing in it moves down as it opens.
+  if (!plan.loaded) return null;
+  return (
+    <div className={`planpage pcpage o${planOption()}${plan.phone ? '' : ' wide'}`}>
+      <Opened plan={plan} id={id} focus cadence={cadence} onGone={nav.back} />
+    </div>
+  );
+}

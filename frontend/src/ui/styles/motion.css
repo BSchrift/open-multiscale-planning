@@ -271,3 +271,25 @@
     border-color: var(--hairline);
   }
 }
+
+/* PROTOTYPE: Plan as cards. A page grows out of the card it was opened from and shrinks back into it: app/grow.ts moves
+   it, over the page the card is on, which stays where it is and dims a little. */
+.pane[data-enter='grow'] {
+  animation: none;
+}
+
+.pane[data-leave='grow'] {
+  animation: dim calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
+  transform: none;
+}
+
+.pane[data-enter='shrink'] {
+  z-index: 0;
+  animation: undim calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) both;
+}
+
+.pane[data-leave='shrink'] {
+  z-index: var(--z-raised);
+  background: var(--ground);
+  animation: none;
+}

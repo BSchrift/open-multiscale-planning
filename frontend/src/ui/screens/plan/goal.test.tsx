@@ -416,6 +416,27 @@ it('on desktop, a project opens in place and starts with its tasks, with the tim
   after(within(open).getByRole('group', { name: 'Make a starter was due Oct 25' }));
 });
 
+it('on desktop, a project open in place stays where it was opened as a change puts it in or out of the stretch, until it’s shut', async () => {
+  const t = await plan('desktop', { params: { show: 'g1' } });
+  await t.write((w) => w.create('project', { objective_id: 'g1', title: 'Open a stall', state: 'active', start: '2026-10-01', end: '2027-06-30' }, 'stall'));
+  const row = (list: HTMLElement) => within(list).findByRole('button', { name: /^Open a stall, / });
+  await userEvent.click(await row(await section('Future')));
+  await screen.findByRole('button', { name: 'Project settings' });
+  await t.write((w) => w.create('milestone', { project_id: 'stall', title: 'Find a pitch', due: '2026-12-01' }, 'pitch'));
+  await screen.findByRole('group', { name: 'Milestone: Find a pitch' });
+  expect(await row(await section('Future'))).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(await row(await section('Future')));
+  const now = await row(await section('This stretch'));
+
+  await userEvent.click(now);
+  await t.write((w) => w.set('milestone', 'pitch', { due: '2027-02-01' }));
+  await screen.findByRole('group', { name: 'Milestone: Find a pitch' });
+  await waitFor(() => expect(now).toHaveAccessibleName(/Feb 1/));
+  expect(now).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(now);
+  expect(await row(await section('Future'))).toBeVisible();
+});
+
 it('on desktop, a project moved to another goal goes from this one, and focus to its title', async () => {
   const t = await plan('desktop', { params: { show: 'g1' } });
   await openLoaf();

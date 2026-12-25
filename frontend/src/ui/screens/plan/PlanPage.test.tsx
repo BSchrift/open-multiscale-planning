@@ -409,6 +409,18 @@ it('on desktop, a project opens in place, starting with its tasks', async () => 
   expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
 });
 
+it('on desktop, a project open in place stays in the current plan as a change takes it out, until it’s shut', async () => {
+  const t = await inFull('desktop');
+  const row = () => screen.findByRole('button', { name: /^Bake a sourdough loaf, / });
+  await userEvent.click(await row());
+  await t.write((w) => w.set('milestone', 'm1', { due: '2027-01-05' }));
+  await screen.findByRole('group', { name: /^Milestone: Make a starter/ });
+  await waitFor(async () => expect(await row()).toHaveAccessibleName(/Jan 5/));
+  expect(await row()).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(await row());
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Bake a sourdough loaf, / })).toBeNull());
+});
+
 it('on desktop, a project moved to another goal from its settings goes among that goal’s, still open, with focus on its row', async () => {
   const t = await inFull('desktop');
   await userEvent.click(within(await section('Projects')).getByRole('button', { name: /^Bake a sourdough loaf, / }));

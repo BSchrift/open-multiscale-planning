@@ -93,6 +93,23 @@ function Section(props: { name: string; beside?: ReactNode; head?: ReactNode; cl
   );
 }
 
+/** The project open in place on desktop: where it was in its list as it opened, and whether that was Future. */
+interface OpenRow {
+  id: string;
+  at: number;
+  future?: boolean;
+}
+
+/**
+ * A list with the open project kept where it was opened, though a change has put it in another, as a milestone added to a
+ * future project can bring it into the stretch. It goes there once it's shut.
+ */
+function holding(rows: readonly StretchRow[], open: OpenRow | null, others: readonly StretchRow[]): readonly StretchRow[] {
+  const isOpen = (row: StretchRow) => row.plan.project.id === open?.id;
+  const row = rows.some(isOpen) ? undefined : others.find(isOpen);
+  return row ? rows.toSpliced(open!.at, 0, row) : rows;
+}
+
 /** What the marks on a project's timeline are. */
 const Key = () => (
   <div className="pckeys small" aria-hidden="true">
@@ -183,17 +200,25 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
  * Projects over the stretch's months: a goal's, or every goal's in turn, each under its name. With `look`, a press leaves
  * only the ones that need a look, worst first, each with its goal, and another brings the rest back.
  */
-function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean; groups: readonly { key: string; title?: string; now: readonly StretchRow[] }[]; empty: string }) {
-  const { plan } = props;
+function StretchProjects(props: {
+  plan: PlanModel;
+  name: string;
+  look?: boolean;
+  groups: readonly { key: string; title?: string; now: readonly StretchRow[]; future: readonly StretchRow[] }[];
+  open: OpenRow | null;
+  onOpen(open: OpenRow | null): void;
+  empty: string;
+}) {
+  const { plan, open } = props;
   const large = useLargeText();
   const land = useFocusLanding();
   const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<string | null>(null);
   const [only, setOnly] = useState(false);
   const look = props.look ? needALook(plan.now) : [];
   const looking = only && look.length > 0;
-  const goalOf = (row: StretchRow) => plan.cards.find((c) => c.now.includes(row))?.title;
-  const groups = looking ? [{ key: 'look', now: look }] : props.groups.filter((g) => g.now.length);
+  const goalOf = (row: StretchRow) => plan.cards.find((c) => c.now.includes(row) || c.future.includes(row))?.title;
+  const every = looking ? [{ key: 'look', now: look, future: plan.cards.flatMap((c) => [...c.now, ...c.future]) }] : props.groups;
+  const groups = every.map((g) => ({ ...g, now: holding(g.now, open, g.future) })).filter((g) => g.now.length);
   // Moved to another goal, a project's row is drawn again among that goal's, which focus follows it to.
   const follow = (id: string) => {
     const row = () => box.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] > .pcrow`);
@@ -219,7 +244,7 @@ function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean;
         {groups.map((g) => (
           <div key={g.key}>
             {'title' in g && g.title && <h3 className="pcgoal small">{g.title}</h3>}
-            {g.now.map((row) => {
+            {g.now.map((row, at) => {
               const { id } = row.plan.project;
               return (
                 <ProjectItem
@@ -227,8 +252,8 @@ function StretchProjects(props: { plan: PlanModel; name: string; look?: boolean;
                   plan={plan}
                   row={row}
                   goal={looking ? goalOf(row) : undefined}
-                  open={open === id}
-                  onToggle={() => setOpen(open === id ? null : id)}
+                  open={open?.id === id}
+                  onToggle={() => props.onOpen(open?.id === id ? null : { id, at })}
                   onMoved={() => follow(id)}
                 />
               );
@@ -365,6 +390,7 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
   const openTask = useOpenTask();
   const box = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(props.cadence);
+  const [open, setOpen] = useState<OpenRow | null>(null);
   const oneOffs = oneOffsIn(data.oneOffs, plan.st);
   const left = counts ? counts.total - counts.done : 0;
   const late = !!counts && counts.late > 0 && !(lastWeek && !planned);
@@ -424,7 +450,7 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
       <div className="pccolumns">
         <div className="pccol">
           {phone && <ThisWeek plan={plan} />}
-          <StretchProjects plan={plan} name="Projects" look groups={plan.cards} empty="No projects yet." />
+          <StretchProjects plan={plan} name="Projects" look groups={plan.cards} open={open} onOpen={setOpen} empty="No projects yet." />
         </div>
         <div className="pccol pcside">
           {!phone && <ThisWeek plan={plan} />}
@@ -446,10 +472,9 @@ export function PlanView(props: { plan: PlanModel; cadence: boolean }) {
 const whenFuture = ({ plan: { project }, st }: StretchRow) => (st.pill === 'Not started' ? `Starts ${formatDate(project.start)}` : `Ends ${formatDate(project.end)}`);
 
 /** A project that isn't in the stretch. */
-function FutureItem({ plan, row }: { plan: PlanModel; row: StretchRow }) {
+function FutureItem({ plan, row, open, onToggle }: { plan: PlanModel; row: StretchRow; open: boolean; onToggle(): void }) {
   const nav = useNav();
   const id = useId();
-  const [open, setOpen] = useState(false);
   const { project } = row.plan;
   const paused = row.st.pill === 'Paused';
   const meta = [whenFuture(row), row.tasks > 0 && plural(row.tasks, 'task')].filter(Boolean).join(' · ');
@@ -462,7 +487,7 @@ function FutureItem({ plan, row }: { plan: PlanModel; row: StretchRow }) {
         pill={paused && <Pill tone="grey">Paused</Pill>}
         said={paused ? `${project.title}, Paused, ${meta}` : undefined}
         {...(plan.phone ? {} : { open, controls: id })}
-        onClick={() => (plan.phone ? nav.go('plan', { project: project.id }) : setOpen(!open))}
+        onClick={() => (plan.phone ? nav.go('plan', { project: project.id }) : onToggle())}
       />
       {!plan.phone && <InPlace plan={plan} row={row} open={open} id={id} />}
     </div>
@@ -534,6 +559,9 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
   // What's being added, and where Add was pressed: its form opens there.
   const [adding, setAdding] = useState<{ what: Adding; at: 'top' | 'foot' } | null>(null);
   const formAt = (at: 'top' | 'foot') => <AddForm goal={goal} data={plan.data} adding={adding?.at === at ? adding.what : null} onClose={() => setAdding(null)} />;
+  const [open, setOpen] = useState<OpenRow | null>(null);
+  const others = (rows: readonly StretchRow[]) => rows.filter((row) => row.plan.project.id !== open?.id);
+  const [now, future] = open?.future ? [others(card.now), holding(card.future, open, card.now)] : [holding(card.now, open, card.future), others(card.future)];
   const { notNow, asks } = plan.goalState(card);
   const done = card.closed.filter((p) => p.project.state === 'finished');
   useFocusKept(box);
@@ -588,12 +616,13 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
       </Head>
       <div className="pccolumns">
         <div className="pccol">
-          <StretchProjects plan={plan} name={plan.cur ? 'This stretch' : 'Projects'} groups={[{ key: card.key, now: card.now }]} empty="No projects." />
-          {card.future.length > 0 && (
+          <StretchProjects plan={plan} name={plan.cur ? 'This stretch' : 'Projects'} groups={[{ key: card.key, now, future: [] }]} open={open} onOpen={setOpen} empty="No projects." />
+          {future.length > 0 && (
             <Section name="Future">
-              {card.future.map((row) => (
-                <FutureItem key={row.plan.project.id} plan={plan} row={row} />
-              ))}
+              {future.map((row, at) => {
+                const { id } = row.plan.project;
+                return <FutureItem key={id} plan={plan} row={row} open={open?.id === id} onToggle={() => setOpen(open?.id === id ? null : { id, at, future: true })} />;
+              })}
             </Section>
           )}
         </div>

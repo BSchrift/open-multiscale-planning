@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tagColour } from '../../../core/tags';
 import type { TagFilter as Filter } from '../../../core/tags';
@@ -161,6 +161,25 @@ describe('TagField on desktop', () => {
   const input = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Tags' });
   const pills = () => [...document.querySelectorAll('.tagfield .tagpill')].map((p) => p.textContent);
   const said = () => document.querySelector('.tagfieldsaid')!.textContent;
+
+  it('puts focus in the field when Add tag is pressed just as the tag list arrives', () => {
+    // The press comes after the list has drawn and before that change's effects run, as one can between two frames.
+    function Arriving() {
+      const [known, setKnown] = useState<{ tag: string; n: number }[]>([]);
+      useLayoutEffect(() => {
+        if (known.length) screen.getByRole('button', { name: 'Add tag' }).click();
+      }, [known]);
+      return (
+        <>
+          <button onClick={() => setKnown([{ tag: 'home', n: 1 }])}>Arrive</button>
+          <TagField tags={[]} onChange={() => undefined} known={known} colourOf={colourOf} phone={false} />
+        </>
+      );
+    }
+    render(<Arriving />);
+    fireEvent.click(screen.getByRole('button', { name: 'Arrive' }));
+    expect(screen.getByRole('combobox', { name: 'Tags' })).toHaveFocus();
+  });
 
   it('is one Add tag line with no tags, which opens the field', async () => {
     render(<Field initial={[]} />);

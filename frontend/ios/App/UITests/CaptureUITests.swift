@@ -138,6 +138,8 @@ final class CaptureUITests: ShellTestCase {
         home.tap()
         let remove = app.webButton("Remove tag home")
         app.tapWeb("Done", until: remove)
+        // Focus goes back to + Tag, which opened the sheet, so the name is tapped for the keyboard.
+        app.tapWhenInReach(field)
         app.type("Ring the bank", into: field)
         exists(app.webText("Saves as “Ring the bank”"))
         app.tapWeb("Save")

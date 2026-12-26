@@ -1,9 +1,12 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { perf } from '../../core/perf';
 import { weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
+import { useDrawn } from './drawn';
 import type { Layout } from './registry';
+import { PaneShown } from './store';
 import { renderApp } from './testing';
 
 // The mark each tab makes once it has drawn with its data, each time it shows: the iPhone's UI tests wait for it before
@@ -115,5 +118,44 @@ describe('drawn marks', () => {
     } finally {
       drawn.restore();
     }
+  });
+});
+
+/** How long each opening of a screen took, as nav KPIs, and nothing else measured. */
+const openings = () => performance.getEntriesByType('measure').filter((m) => m.name.startsWith('nav.'));
+
+describe('nav KPIs', () => {
+  it.each([
+    ...(['Today', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'] as const).map((name) => ['desktop', name] as const),
+    ['desktop', /^Inbox/] as const,
+    ['phone', 'More'] as const,
+  ])('%s measures %s once from its tab press to its content drawn', async (layout, name) => {
+    await renderApp({ layout });
+    await userEvent.click(await tab(name === 'Goals' ? 'Today' : 'Goals'));
+    performance.clearMeasures();
+    await userEvent.click(await tab(name));
+    const area = name instanceof RegExp ? 'inbox' : name.replace(' ', '').toLowerCase();
+    await waitFor(() => expect(openings().map((m) => m.name)).toContain(`nav.${area}`));
+    expect(openings().filter((m) => m.name === `nav.${area}`)).toHaveLength(1);
+  });
+
+  it('leaves out a press on the tab already open, however long after the screen shows again', async () => {
+    const Week = () => {
+      useDrawn('nav.week', true);
+      return null;
+    };
+    const page = (shown: boolean) => (
+      <PaneShown.Provider value={shown}>
+        <Week />
+      </PaneShown.Provider>
+    );
+    const { rerender } = render(page(true));
+    performance.clearMeasures();
+    perf.start('nav.week');
+    rerender(page(false));
+    rerender(page(true));
+    expect(perf.pending('nav.week')).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(openings()).toEqual([]);
   });
 });

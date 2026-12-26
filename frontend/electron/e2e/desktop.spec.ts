@@ -520,6 +520,13 @@ test('closing the window keeps the app running in the tray, and it comes back', 
   expect(await page.evaluate(() => 1 + 1)).toBe(2);
 });
 
+// How telemetry knows the Mac app's own version (platform/electron.ts), on apps from before anything else said it.
+test("the page's user agent holds the Mac app's version, before Chrome's", async () => {
+  const { app: running, page } = await launch();
+  const version = await running.evaluate(({ app: a }) => a.getVersion());
+  expect(/\/(\S+) Chrome\//.exec(await page.evaluate(() => navigator.userAgent))?.[1]).toBe(version);
+});
+
 test("the page reads each process's CPU and idle wakeups and the power source, for telemetry, with the window closed too", async () => {
   const { app: running, page } = await launch();
   const sample = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).energy!.sample());

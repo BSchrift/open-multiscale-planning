@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import { captureTitle } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
+import { reached } from '../../../core/reached';
 import { CALENDAR_ID, getRecord, updateSettings } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { ScreenProps } from '../../app/registry';
@@ -55,10 +56,11 @@ export default function Screen(props: ScreenProps) {
     if (kind === 'goal' && text) await w.create('objective', { title: text, state: 'active' });
     if (kind === 'capture' && captured) await w.create('task', { kind: 'inbox', title: captured });
     await updateSettings(w, { setup_done_at: nowInstant(clock) });
+    return true;
   });
   const done = (kind: 'goal' | 'capture' | null) => {
     setStep('welcome');
-    void finish.run(kind);
+    void finish.run(kind).then((saved) => saved && reached('app.setup.finished'));
   };
   if (!data) return null;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };

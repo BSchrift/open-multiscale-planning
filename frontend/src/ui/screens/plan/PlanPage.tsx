@@ -9,7 +9,7 @@ import type { PlanContext, Stretch } from '../../../core/plan';
 import { updateSettings } from '../../../core/records';
 import { colourOf } from '../../../core/tags';
 import type { Fields, LocalDate } from '../../../core/types';
-import { useDrawnMark } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { Layout, RouteParams } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -371,6 +371,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   const pw = useQuery((sql, c) => loadPlanWeek(sql, c), [thisWeek(clock)]).data;
   const wk = useMemo(() => (pw ? weekOnPlan(pw, data, planContext(data, clock, false)) : null), [pw, data, clock]);
   // Drawn once This week's card and the stretch's planning, each read on its own, are in.
+  useDrawn('nav.plan', !!pw && planning.loaded);
   useDrawnMark('plan', !!pw && planning.loaded);
 
   // Planning resumes where it was, here or on another device, or begins at its first step. A plan that's due gets a

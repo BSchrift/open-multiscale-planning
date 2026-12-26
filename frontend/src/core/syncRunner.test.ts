@@ -780,12 +780,13 @@ describe('startAppSync', () => {
     });
   });
 
-  it("sends telemetry with this build and this device named, as every request to the API is", async () => {
+  it("sends telemetry with this build and this device named, as every request to the API is, and the app's own version", async () => {
     vi.stubGlobal('window', new EventTarget());
     let headers: (() => Promise<Record<string, string>>) | undefined;
+    let app: (() => Promise<unknown>) | undefined;
     vi.doMock('./telemetry', () => ({
-      startTelemetry: async (deps: { headers(): Promise<Record<string, string>> }) => {
-        headers = deps.headers;
+      startTelemetry: async (deps: { headers(): Promise<Record<string, string>>; app?(): Promise<unknown> }) => {
+        ({ headers, app } = deps);
         return { stop: () => undefined };
       },
     }));
@@ -801,7 +802,7 @@ describe('startAppSync', () => {
         if (url.startsWith(AUTH)) await answered;
         return new Response(JSON.stringify(tokens));
       });
-      const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
+      const sync = startAppSync({ ...platform, appVersion: async () => ({ version: '1.0', build: '7' }) }, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
       await sync.signIn();
       const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
       platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
@@ -814,6 +815,7 @@ describe('startAppSync', () => {
         'x-multiscale-build': '512',
         'x-multiscale-device': await getMeta(platform.db, META.deviceId),
       });
+      expect(await app!()).toEqual({ version: '1.0', build: '7' });
       sync.stop();
     } finally {
       vi.doUnmock('./telemetry');

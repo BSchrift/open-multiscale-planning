@@ -317,7 +317,7 @@ function DesktopNav() {
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
   return (
     <nav className="side" aria-label="Main">
-      <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
+      <button className="brand" type="button" onClick={(e) => selectTab(nav, 'today', e)}>
         Multiscale
       </button>
       <div className="stack8">

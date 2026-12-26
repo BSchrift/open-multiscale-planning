@@ -30,7 +30,7 @@ import { createFiles } from './files';
 import { perf } from './perf';
 import type { FileBytes, FilesApi } from './files';
 import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
-import type { Diagnostics, Energy, Reports } from './telemetry';
+import type { Diagnostics, Energy, NativeApp, Reports } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
 import { pruneTagColours } from './tags';
@@ -286,6 +286,7 @@ export function startAppSync(
     files: FileBytes & { clear(): Promise<void> };
     kind?: string;
     diagnostics?: Diagnostics;
+    appVersion?(): Promise<NativeApp | undefined>;
     energy?: Energy;
   },
   clock: Clock,
@@ -524,6 +525,7 @@ export function startAppSync(
           },
           ...(platform.diagnostics ? { diagnostics: platform.diagnostics } : {}),
           ...(platform.energy ? { energy: platform.energy } : {}),
+          ...(platform.appVersion ? { app: platform.appVersion } : {}),
           ...(options.updates ? { updates: options.updates } : {}),
           syncs: () => {
             const taken = synced;

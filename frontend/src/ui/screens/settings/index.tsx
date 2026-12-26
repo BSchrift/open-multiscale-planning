@@ -21,6 +21,7 @@ import type { BrowserPermission } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
 import { useDiagnostics } from '../../app/diagnostics';
+import { useDrawn } from '../../app/drawn';
 import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
 import type { Layout, ScreenProps } from '../../app/registry';
@@ -76,6 +77,8 @@ function Account(props: { layout: Layout }) {
   const { sync, clock, history } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
+  // Each card reads its own data, and this one is at the top.
+  useDrawn('nav.settings', !!status);
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;

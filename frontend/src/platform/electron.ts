@@ -69,6 +69,12 @@ export async function createElectronPlatform(): Promise<Platform> {
     onWake: bridge.onWake,
     // Missing in a Mac app from before it, whose page still opens Search on ⌘K.
     ...(bridge.onFind ? { onFind: bridge.onFind } : {}),
+    // Electron puts the app's name and version before Chrome's in the user agent, on every Mac app there is. The version is
+    // 0.1.<build> (electron-build.mjs). In development the app is Electron itself, which adds none.
+    appVersion: async () => {
+      const version = /\/(\S+) Chrome\//.exec(navigator.userAgent)?.[1];
+      return version ? { version, build: version.split('.').at(-1)! } : undefined;
+    },
     ...(bridge.energy ? { energy: bridge.energy } : {}),
     onDeepLink: (listener) => {
       const stop = links.onDeepLink(listener);

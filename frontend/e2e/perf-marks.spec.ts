@@ -35,20 +35,21 @@ test('each action makes one measure: Today interactive, opening capture, typing,
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
 
   const main = page.getByRole('navigation', { name: 'Main' });
-  const open = async (label: 'Week' | 'Done' | 'Analytics' | 'Today') => {
+  const underMore = ['One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
+  const open = async (label: string) => {
     await clear(page);
-    if (phone && (label === 'Done' || label === 'Analytics')) {
+    if (phone && underMore.includes(label)) {
       await main.getByRole('button', { name: 'More' }).click();
+      await expect.poll(() => counts(page)).toEqual({ 'nav.more': 1 });
+      await clear(page);
       await pane(page, 'More').getByRole('button', { name: new RegExp(`^${label}`) }).click();
     } else {
       await main.getByRole('button', { name: new RegExp(`^${label}`) }).click();
     }
     // Its measure ends once it's drawn with its data.
-    await expect.poll(() => counts(page)).toEqual({ [`nav.${label.toLowerCase()}`]: 1 });
+    await expect.poll(() => counts(page)).toEqual({ [`nav.${label.replace(' ', '').toLowerCase()}`]: 1 });
   };
   // The phone has no Week: its Today draws the week.
   if (!phone) await open('Week');
-  await open('Done');
-  await open('Analytics');
-  await open('Today');
+  for (const label of ['Inbox', 'Plan', 'Goals', ...underMore, 'Today']) await open(label);
 });

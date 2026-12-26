@@ -2,7 +2,7 @@ import { expect, test } from './platform';
 import type { BrowserContext, Page, Request } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import type { SentEvent } from './api';
-import { openSeeded, saved } from './seed';
+import { openSeeded, pane, saved } from './seed';
 
 const NOW = new Date('2026-11-04T15:00:00Z');
 
@@ -68,6 +68,54 @@ test('signed in, it reports every 5 minutes the syncs it made and their bytes', 
   expect(total(reported(), 'sync.bytes')).toBeGreaterThan(40);
   // Each says how many minutes it covers.
   expect(reported().every((event) => event.attributes['sync.minutes'] === 5)).toBe(true);
+});
+
+// With no clock of Playwright's: it replaces the page's performance, whose marks and measures these reports come from.
+test('signed in, it reports the first task and the Inbox emptied, by name only, and how long screens took to open', async ({ page, context, baseURL }, info) => {
+  const phone = info.project.name === 'phone';
+  const api = await standInApi(context, baseURL!);
+  await openSeeded(page);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await saved(page, 'setup_done_at');
+  await signIn(page);
+  await page.reload();
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  for (const title of ['Paint the fence', 'Buy stamps']) {
+    await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click();
+    await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: /Capture to Inbox/ }).fill(title);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/Saved to Inbox/).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+  }
+  await nav.getByRole('button', { name: /^Inbox/ }).click();
+  const inbox = pane(page, 'Inbox');
+  await inbox.getByRole('button', { name: 'Select', exact: true }).click();
+  await inbox.getByRole('button', { name: 'Select all' }).click();
+  await page.getByRole('button', { name: 'Make one offs' }).click();
+  await expect(page.getByText('Made 2 one offs.')).toBeVisible();
+
+  // Out of view and back, which sends what waits once telemetry has loaded.
+  const leave = () =>
+    page.evaluate(() => {
+      for (const state of ['hidden', 'visible']) {
+        Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      }
+    });
+  const sent = (name: string) => api.events.filter((event) => event.name === name);
+  await expect
+    .poll(async () => {
+      await leave();
+      return sent('app.inbox.emptied').length;
+    })
+    .toBe(1);
+  expect(sent('app.task.first')).toHaveLength(1);
+  for (const event of [...sent('app.task.first'), ...sent('app.inbox.emptied')]) expect(Object.keys(event.attributes)).toEqual(['app.screen.name']);
+  const speed = sent('app.screen.open').find((event) => event.attributes['app.screen.name'] === 'inbox')!.attributes;
+  expect(Object.keys(speed).sort()).toEqual(['app.screen.name', 'app.screen.open.median_ms', 'app.screen.open.slowest_ms']);
+  expect(speed['app.screen.open.median_ms']).toBeGreaterThan(0);
+  expect(speed['app.screen.open.slowest_ms']).toBe(speed['app.screen.open.median_ms']);
 });
 
 async function goSettings(page: Page, phone: boolean) {

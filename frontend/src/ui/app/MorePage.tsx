@@ -8,7 +8,7 @@ import { moreLine as oneoffsLine } from '../screens/oneoffs/moreLine';
 import { moreLine as planLine } from '../screens/plan/moreLine';
 import { moreLine as settingsLine } from '../screens/settings/moreLine';
 import { inputTime, perf } from '../../core/perf';
-import { useDrawnMark } from './drawn';
+import { useDrawn, useDrawnMark } from './drawn';
 import { useNav } from './nav';
 import { AREAS, MORE_ROWS } from './registry';
 import type { AreaId } from './registry';
@@ -48,6 +48,7 @@ function MoreRow(props: { area: AreaId; line: string | null }) {
 export function MorePage() {
   // Every row's line in one read, so More is drawn once they're all in.
   const { data: lines } = useQuery((sql, clock) => Promise.all(MORE_ROWS.map((area) => LINES[area]?.(sql, clock) ?? null)), []);
+  useDrawn('nav.more', !!lines);
   useDrawnMark('more', !!lines);
   return (
     <>

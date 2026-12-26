@@ -14,6 +14,7 @@ import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPla
 import { inboxCount } from '../../../core/queries';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
+import { reached } from '../../../core/reached';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { LocalDate } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -168,6 +169,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     const next = nextPlanning.current;
     const done = await finish.run(next);
     if (!done) return;
+    reached('app.week.planned');
     const zone = clock.zone();
     const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
     const planned = freed ? `Week planned. ${freed} is free again.` : done.minutes && !next ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';

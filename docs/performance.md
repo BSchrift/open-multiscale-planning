@@ -118,7 +118,7 @@ event's own timestamp, a pointer's click from its pointerdown, so time the page 
 | `capture.global` | Shift-Command-Space, as the Mac app's main process gets it | The panel shown with its field focused, drawn | `electron/main.ts`, `electron/capture-preload.ts` |
 | `capture.key` | A key's keydown in the capture field | Its character drawn | `ui/screens/capture` |
 | `capture.save` | Enter's keydown, or Save's pointerdown | The task committed and "Saved" drawn | `ui/screens/capture` |
-| `nav.today`, `nav.week`, `nav.done`, `nav.analytics` | The tab's or More row's pointerdown | The screen shown with its data, drawn | `ui/app/Shell.tsx`, `ui/app/MorePage.tsx`, `ui/app/drawn.ts` |
+| `nav.<screen>`: `today`, `week`, `plan`, `inbox`, `goals`, `oneoffs`, `notes`, `analytics`, `done`, `settings`, `more` | The tab's or More row's pointerdown | The screen shown with its data, drawn; dropped when it's left first | `ui/app/Shell.tsx`, `ui/app/MorePage.tsx`, `ui/app/drawn.ts` |
 | `today:interactive` (a mark) | | Today first drawn with its data | `ui/screens/today` |
 | `start.resume` | The app back in front while running | The next frame after | `ui/app/Shell.tsx` |
 | `sync.send` | A push's request sent | Its reply | `core/sync.ts` |
@@ -456,6 +456,37 @@ database rather than synced. On 12 November 2026, `HISTORY_REPORT_ONLY=1 SKIP_IO
 Mac measured the slowest step at 397 ms on the web and 820 ms in the Mac app with every step saving, and 16 ms and
 8 ms once the slider saved only when let go. On 13 November 2026, with Pick's project cards and its time popover, the
 same run measured 14 ms and 8 ms.
+
+## Milestones and screens
+
+Whether new people get going, and how long screens take on real devices, reported with the apps' other telemetry
+([setup.md](setup.md), "What the apps report") and off with it. A milestone is its name and nothing about what was done:
+no titles, counts, dates or ids of records. The API keeps only the events and attributes it lists.
+
+| Event | From | When | Attributes |
+| --- | --- | --- | --- |
+| `app.setup.finished` | Web, Mac, iPhone | Setup's last step is saved, with a goal, a capture or neither (`ui/screens/setup`) | None |
+| `app.task.first` | Web, Mac, iPhone | The first task added on a device whose data has none, deleted ones included; planning tasks don't count (`core/records.ts`) | None |
+| `app.week.planned` | Web, Mac, iPhone | Finish plan, each time (`ui/screens/planning`) | None |
+| `app.inbox.emptied` | Web, Mac, iPhone | Process ends on Inbox clear, or select mode leaves the Inbox empty, each time (`ui/screens/process`, `ui/components/inbox/SelectBar.tsx`) | None |
+| `app.stretch.planned` | Web, Mac, iPhone | The stretch's plan is finished, each time (`ui/screens/plan/Flow.tsx`) | None |
+| `app.screen.open` | Web, Mac, iPhone | With the heartbeat every 5 minutes and as the app goes out of view, one for each screen opened since the last | `app.screen.name`, the screen opened; `app.screen.open.median_ms` and `app.screen.open.slowest_ms`, its `nav.<screen>` measures |
+
+Every event also carries `app.screen.name`, the screen on show. Milestones are User Timing marks of the event's name
+(`core/reached.ts`) and the browser hands telemetry those and the measures as they're made, so nothing polls for them.
+Only what someone does on the device makes one: a sync that brings the same change from another device doesn't, and Undo
+takes nothing back. Like every report, one made while signed out is dropped. A screen isn't timed when the app was out
+of view for part of its opening, since nothing draws then.
+
+From the Mac and iPhone apps every event also carries `app.version` and `app.build`, the installed app's own, beside
+`service.version`, the web bundle's. The build is its commit time in seconds. The Mac's version is `0.1.<build>`, read from
+the user agent, and the iPhone's from Capacitor's `App.getInfo()`, so apps already installed report theirs.
+
+People who planned a week, in the API's log group:
+
+```
+filter msg = "client_event" and event = "app.week.planned" | stats count(*) as weeks, count_distinct(user) as people
+```
 
 ## Battery
 

@@ -317,6 +317,7 @@ export function fakeSync({ email = null }: { email?: string | null } = {}) {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    setReports: vi.fn(),
     settled: vi.fn(async () => undefined),
     syncing: () => syncing,
     onSyncing: (listener: () => void) => {

@@ -5,7 +5,7 @@ import type { Seed } from './seed';
 
 // The phone's tab bar floats on the page, which blurs as it goes under it. In Chromium, as Playwright's WebKit draws no
 // backdrop blur and can't be told of less transparency.
-test.use({ browserName: 'chromium' });
+test.use({ browserName: 'chromium', blur: true });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's tab bar"));
 
 const items: Seed[] = Array.from({ length: 30 }, (_, i) => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort before the week is out ${i + 1}` } }));

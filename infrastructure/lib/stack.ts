@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { Annotations, CfnOutput, CustomResource, Duration, Names, RemovalPolicy, Stack } from 'aws-cdk-lib';
+import { Annotations, ArnFormat, CfnOutput, CustomResource, Duration, Names, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 import { forEnv } from '@multiscale/config';
 import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
@@ -17,7 +17,7 @@ import { CfnBudget } from 'aws-cdk-lib/aws-budgets';
 import { Certificate, CertificateValidation, DnsValidatedCertificate } from 'aws-cdk-lib/aws-certificatemanager';
 import { AllowedMethods, CacheHeaderBehavior, CachePolicy, Distribution, KeyGroup, PriceClass, PublicKey, ResponseHeadersPolicy, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
-import { Alarm, ComparisonOperator, Dashboard, GraphWidget, LogQueryVisualizationType, LogQueryWidget, MathExpression, Metric, TextWidget, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
+import { Alarm, CfnInsightRule, ComparisonOperator, Dashboard, GraphWidget, LogQueryVisualizationType, LogQueryWidget, MathExpression, Metric, TextWidget, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { CfnDeploymentGroup, LambdaApplication, LambdaDeploymentConfig, LambdaDeploymentGroup, TimeBasedCanaryTrafficRouting } from 'aws-cdk-lib/aws-codedeploy';
 import { CfnUserPoolClient, FeaturePlan, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
@@ -27,11 +27,11 @@ import type { Rule } from 'aws-cdk-lib/aws-events';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Alias, Architecture, CfnEventSourceMapping, Code, EventSourceMapping, FilterCriteria, FilterRule, Function as LambdaFunction, Runtime, StartingPosition } from 'aws-cdk-lib/aws-lambda';
 import type { EventSourceMappingOptions } from 'aws-cdk-lib/aws-lambda';
-import { FilterPattern, LogGroup, MetricFilter, RetentionDays } from 'aws-cdk-lib/aws-logs';
+import { FilterPattern, LogGroup, LogStream, MetricFilter, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { ARecord, CrossAccountZoneDelegationRecord, PublicHostedZone, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { ApiGatewayv2DomainProperties, CloudFrontTarget, UserPoolDomainTarget } from 'aws-cdk-lib/aws-route53-targets';
 import { BlockPublicAccess, Bucket, BucketEncryption, HttpMethods } from 'aws-cdk-lib/aws-s3';
-import { Schedule, ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
+import { Schedule, ScheduleExpression, ScheduleTargetInput } from 'aws-cdk-lib/aws-scheduler';
 import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
@@ -251,6 +251,12 @@ export class MultiscaleStack extends Stack {
     const apiLogs = functionLogs('ApiLogs');
     const calendarLogs = functionLogs('CalendarLogs');
     const retentionLogs = functionLogs('RetentionLogs');
+    // Each day's totals of what the apps report, which only the retention function writes (backend/internal/totals). For
+    // the 13 months the privacy policy says, which CloudWatch counts as 400 days. Not metrics: it keeps every metric for
+    // 15 months, and nothing shortens that.
+    const totalsLogs = new LogGroup(this, 'DailyTotalsLogs', { retention: RetentionDays.THIRTEEN_MONTHS });
+    const totalsStream = 'totals';
+    new LogStream(this, 'DailyTotalsStream', { logGroup: totalsLogs, logStreamName: totalsStream });
     const canaryLogs = functionLogs('CanaryLogs');
     const accountLogs = functionLogs('AccountLogs');
     const accessLogs = functionLogs('AccessLogs');
@@ -322,7 +328,10 @@ export class MultiscaleStack extends Stack {
     const calendarAlias = live(calendarFunction);
     // The queue's mapping names the worker's alias by ARN rather than by the alias resource, below.
     const calendarLiveArn = `${calendarFunction.functionArn}:${calendarAlias.aliasName}`;
-    const retentionFunction = goFunction('RetentionFunction', 'retention', retentionLogs, Duration.minutes(5), {});
+    const retentionFunction = goFunction('RetentionFunction', 'retention', retentionLogs, Duration.minutes(5), {
+      API_LOG_GROUP: apiLogs.logGroupName,
+      TOTALS_LOG_GROUP: totalsLogs.logGroupName,
+    });
     const retentionAlias = live(retentionFunction);
     // Exports and account deletions (internal/account): an export of a five-year history with its photos, or a large
     // account's deletion, outlasts any request, so the API starts them here. Its 15 minutes are Lambda's most.
@@ -348,6 +357,8 @@ export class MultiscaleStack extends Stack {
       // For a lapsed token's question whether its account was deleted: the pool's keys and the clients it may be from.
       USER_POOL_ID: userPool.userPoolId,
       USER_POOL_CLIENT_IDS: [appClient.userPoolClientId, testClient.userPoolClientId].join(','),
+      // The suites' users sign in through it, and nobody else, so their reports are marked and never counted.
+      TEST_CLIENT_ID: testClient.userPoolClientId,
       // The integration suite's users, which no request deletes.
       ...(protectedEmails.length ? { PROTECTED_EMAILS: protectedEmails.join(',') } : {}),
       // Where a Google consent goes back to, for the app to finish it signed in: the addresses sign-in returns to.
@@ -574,6 +585,20 @@ export class MultiscaleStack extends Stack {
         target: new LambdaInvoke(retentionAlias),
       });
     }
+
+    // Every night, the totals of the day before (backend/internal/totals), in UTC, as CloudWatch counts days: at 9:00, which
+    // is 1 or 2 am on the US west coast. It reads the API's log group and nothing else, and writes to the one stream.
+    // GetQueryResults takes no resource in IAM: a query's id, which only who started it has, is what it reads by.
+    retentionFunction.addToRolePolicy(new PolicyStatement({ actions: ['logs:StartQuery'], resources: [apiLogs.logGroupArn] }));
+    retentionFunction.addToRolePolicy(new PolicyStatement({ actions: ['logs:GetQueryResults'], resources: ['*'] }));
+    retentionFunction.addToRolePolicy(new PolicyStatement({
+      actions: ['logs:PutLogEvents'],
+      resources: [this.formatArn({ service: 'logs', resource: 'log-group', resourceName: `${totalsLogs.logGroupName}:log-stream:${totalsStream}`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
+    }));
+    new Schedule(this, 'DailyTotalsSchedule', {
+      schedule: ScheduleExpression.cron({ hour: '9', minute: '0' }),
+      target: new LambdaInvoke(retentionAlias, { input: ScheduleTargetInput.fromObject({ totals: 'yesterday' }) }),
+    });
 
     // The release canary (cmd/canary): a sync round trip, invoking the API directly as a made-up user of its own. Before
     // a new API version takes traffic, CodeDeploy runs it against that version alone (Deployments, below). Every 5
@@ -819,6 +844,30 @@ export class MultiscaleStack extends Stack {
       treatMissingData: TreatMissingData.NOT_BREACHING,
     }).addAlarmAction(alarmAction);
 
+    // Updates that break on people's devices: ones that went back to an older version, or couldn't download or install one.
+    // The API names each such device in a field of its own (internal/api/telemetry.go), never a test user's, and the rule
+    // counts the different ones, so one device or connection failing over and over stays 1. It pages (config/env/prod.yaml).
+    // Not a release alarm: those roll the backend back, and an update comes from the web bundle or the Mac app.
+    // shortcut: a count of devices, not a share, make it a share once bad connections alone reach 3 an hour.
+    const brokenUpdates = new CfnInsightRule(this, 'BrokenUpdatesRule', {
+      ruleName: `${id}-broken-updates`,
+      ruleState: 'ENABLED',
+      ruleBody: this.toJsonString({
+        Schema: { Name: 'CloudWatchLogRule', Version: 1 },
+        LogGroupNames: [apiLogs.logGroupName],
+        LogFormat: 'JSON',
+        Contribution: { Keys: ['$.brokenUpdateDevice'], Filters: [{ Match: '$.brokenUpdateDevice', IsPresent: true }] },
+        AggregateOn: 'Count',
+      }),
+    });
+    anyFailure('UpdatesBroken', 'At least 3 different devices went back to an older version, or failed to download or install an update, within an hour. Stop it spreading with make release-surface, then revert. See docs/releasing.md.', new MathExpression({
+      label: 'Devices whose update broke',
+      expression: `INSIGHT_RULE_METRIC("${brokenUpdates.ruleName}", "UniqueContributors")`,
+      period: Duration.hours(1),
+    }), 3).node.addDependency(brokenUpdates);
+    // The function's own error would count towards LambdaErrorRate, which pages and rolls releases back.
+    anyFailure('DailyTotalsFailed', "A night's totals of what the apps report failed. Run that day again within 13 days. See docs/performance.md, Daily totals.", custom('DailyTotalsFailures'));
+
     // Deployments: CodeDeploy moves each alias to a new version by config/env's canary, a share of invocations first and
     // the rest after a wait, and moves it back if a release alarm fires on the way. Only code is split like this: the
     // table, IAM, schedules and config change all at once, so they follow the compatibility rules in AGENTS.md.
@@ -860,6 +909,9 @@ export class MultiscaleStack extends Stack {
     // What the apps report through POST /v1/logs, read with Logs Insights from the API's client_event lines.
     const appEvents = (title: string, view: LogQueryVisualizationType, ...queryLines: string[]) =>
       new LogQueryWidget({ title, width, height: 6, view, logGroupNames: [apiLogs.logGroupName], queryLines: ['filter msg = "client_event"', ...queryLines] });
+    // Each day's totals, a line each. A day added up twice has its lines twice, so each takes the largest.
+    const dailyTotals = (title: string, view: LogQueryVisualizationType, total: string, ...queryLines: string[]) =>
+      new LogQueryWidget({ title, width, height: 6, view, logGroupNames: [totalsLogs.logGroupName], queryLines: [`filter total = "${total}"`, ...queryLines] });
     const dashboard = new Dashboard(this, 'Dashboard', {
       dashboardName: id,
       widgets: [
@@ -936,6 +988,21 @@ export class MultiscaleStack extends Stack {
         ],
         // The server's performance KPIs, here for this environment's own traffic (docs/performance.md).
         serverWidgets(accessLogs, [apiLogs, calendarLogs, retentionLogs]),
+        [
+          new TextWidget({
+            width: 2 * width,
+            height: 2,
+            markdown: '## Daily totals\nOne point a day, in UTC, so pick a range of days. Kept for 13 months, with no account or device in them. See docs/performance.md, Daily totals.',
+          }),
+        ],
+        [
+          dailyTotals('Active devices a day, by platform', LogQueryVisualizationType.LINE, 'devices', 'stats max(devices) as active by bin(1d), platform'),
+          dailyTotals('Devices a day, by version', LogQueryVisualizationType.TABLE, 'versions', 'stats max(devices) as ran by day, platform, version', 'sort day desc, platform asc, ran desc'),
+        ],
+        [
+          dailyTotals('How updates went a day', LogQueryVisualizationType.TABLE, 'updates', 'stats max(devices) as on_devices, max(times) as in_all by day, platform, outcome', 'sort day desc, platform asc, on_devices desc'),
+          dailyTotals('Milestones a day', LogQueryVisualizationType.TABLE, 'milestones', 'stats max(devices) as on_devices, max(times) as in_all by day, milestone, platform', 'sort day desc, milestone asc'),
+        ],
         // Battery (docs/performance.md): report-only, split by version so a release's change shows as a step.
         [
           new TextWidget({
@@ -1312,6 +1379,8 @@ export class MultiscaleStack extends Stack {
       CalendarLogGroup: calendarLogs.logGroupName,
       // For make calendar-resync, which invokes the worker's live alias.
       CalendarWorker: calendarLiveArn,
+      // Each day's totals of what the apps report, to read without the reports themselves.
+      DailyTotalsLogGroup: totalsLogs.logGroupName,
       MetricNamespace: namespace,
       GoogleRedirectUri: `${apiUrl}/calendar/callback`,
       AlarmTopicArn: topic.topicArn,

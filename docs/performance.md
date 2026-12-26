@@ -525,6 +525,45 @@ People who planned a week, in the API's log group:
 filter msg = "client_event" and event = "app.week.planned" | stats count(*) as weeks, count_distinct(user) as people
 ```
 
+Lines from the integration suites' users have `client` as `test`, told by the sign-in client only they use. Leave them
+out with `not ispresent(client)`.
+
+## Daily totals
+
+The apps' reports are kept for a month. Every night at 9:00 UTC, 1 or 2 am Pacific, a schedule has the retention
+function (`backend/internal/totals`) add up the day before, in UTC, and write the totals to a log group of their own,
+the stack's `DailyTotalsLogGroup` output. A total holds no account and no device id. Platforms, outcomes and milestones
+the code doesn't list are counted as `other`, so no word an app made up is kept either. The integration suites' users
+aren't counted.
+
+Each total is one JSON line, dated the day it's of:
+
+| `total` | By | Counts |
+| --- | --- | --- |
+| `devices` | `platform`: `desktop`, `mobile` or `web` | `devices` that reported anything that day, signed in with reports on. Any report counts, since a heartbeat comes only every 5 minutes and a phone is often open for less. Every platform has a line, 0 included |
+| `versions` | `platform`, `version` | `devices` by the version each ran last that day: the 3 newest of each platform by build, and the rest as `older` |
+| `updates` | `platform`, `outcome`: how a check ended (`current`, `ready`, `needs-app`, `app-downloading`, `app-ready`, `failed`), or `rolled-back` or `installed` | `devices`, and `times` |
+| `milestones` | `platform`, `milestone`, the event's name | `devices`, and `times` |
+
+They're kept for 13 months, by the log group's retention, which CloudWatch counts as 400 days. They aren't CloudWatch
+metrics, because CloudWatch keeps every metric for 15 months and nothing shortens that.
+
+The dashboard's **Daily totals** section graphs them. Pick a range of days, since each has one point. Or query them with
+Logs Insights:
+
+```
+filter total = "devices" | stats max(devices) as active by day, platform | sort day desc
+```
+
+Always take the `max`: a day added up twice has its lines twice. So it's safe to run a day again, which the
+`DailyTotalsFailed` alarm's email asks for when a night fails. Invoke the retention function's `live` alias with
+`{"totals":"2026-12-25"}`, within 13 days, since CloudWatch takes no line over 14 days old. The function's
+`daily_totals` log line says how it went. A failure isn't the function's own error, so it can't roll a release back.
+
+A month's cost, for each environment, is about $0.12 today: $0.10 for the alarm and about a cent for its metric. The
+queries read a few MB a day, and the totals are a few KB. At 1,000 people the queries would read about 1 to 2 GB a day,
+at $0.005 a GB, which adds about $0.15 to $0.30.
+
 ## Battery
 
 What drains a phone's or a laptop's battery, measured on real devices and reported with the apps' other telemetry

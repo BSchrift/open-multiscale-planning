@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectBelongs, expectTapTarget, go, openSeeded, pane } from './seed';
+import { expectBelongs, expectTapTarget, go, openInGoal, openSeeded, pane } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -23,12 +23,7 @@ const records: Seed[] = [
 
 const popupOf = (page: Page, title: string) => page.locator(`.sheet.taskpop[aria-label="${title}"]`);
 
-async function openProject(page: Page, phone: boolean) {
-  await go(page, 'Goals');
-  await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
-  await page.getByRole('button', { name: /^Report/ }).click();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
-}
+const openProject = (page: Page) => openInGoal(page, 'Write the quarterly report', 'Report');
 
 /** Checks the popup's shape: a sheet along the bottom on phone, a 480px dialog in the middle on desktop. */
 async function expectShape(page: Page, popup: Locator, phone: boolean) {
@@ -50,7 +45,7 @@ test('a task opens in its popup from its project, to read and change everything 
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await openProject(page, phone);
+  await openProject(page);
   const row = page.getByRole('button', { name: 'Draft the summary, has details', exact: true });
   await row.click();
 
@@ -104,7 +99,7 @@ test('Belongs to searches the places a task can go: typing narrows them, and the
     { type: 'project', id: 'p3', fields: { objective_id: 'g2', title: 'Kitchen', state: 'active', start: '2026-10-01', end: '2027-01-31' } },
     { type: 'milestone', id: 'm4', fields: { project_id: 'p3', title: 'Cabinets in', due: '2026-12-12' } },
   ]);
-  await openProject(page, phone);
+  await openProject(page);
   await page.getByRole('button', { name: 'Draft the summary, has details', exact: true }).click();
   const popup = popupOf(page, 'Draft the summary');
   const list = page.getByRole('listbox', { name: 'Belongs to' });
@@ -152,7 +147,7 @@ test('the body scrolls once the popup reaches 70% of the window, with its name a
   const long = Array.from({ length: 60 }, (_, i) => `- Step ${i + 1}`).join('\n');
   await page.clock.install({ time: NOW });
   await openSeeded(page, [...records.filter((r) => r.id !== 't1'), { ...records.find((r) => r.id === 't1')!, fields: { ...records.find((r) => r.id === 't1')!.fields, notes: long } }]);
-  await openProject(page, phone);
+  await openProject(page);
   await page.getByRole('button', { name: 'Draft the summary, has details', exact: true }).click();
   const popup = popupOf(page, 'Draft the summary');
   await page.waitForTimeout(300);
@@ -292,7 +287,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
   else await description.press('ControlOrMeta+Enter');
   await expect(page.getByText('Saved to Report, Drafts')).toBeVisible();
-  await openProject(page, phone);
+  await openProject(page);
   await page.getByRole('button', { name: 'Draft the appendix, has details', exact: true }).click();
   await expect(popupOf(page, 'Draft the appendix').locator('.notes strong')).toHaveText('Q3 numbers');
 });

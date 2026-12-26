@@ -5,7 +5,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openGoal, openSeeded, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -163,8 +163,7 @@ test("a project's Add task finds an Inbox task under Inbox, and its popup lists 
 test("a goal backlog's Add task lists its backlog first, and a task's popup comes back to the form", async ({ page }, info) => {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Write a book/ }).click();
+  await openGoal(page, 'Write a book');
   await page.getByRole('button', { name: /^No project, / }).click();
   await page.getByRole('button', { name: 'Add task to Write a book, No project' }).click();
   const editor = page.getByRole('dialog', { name: 'Add task to Write a book, No project' });

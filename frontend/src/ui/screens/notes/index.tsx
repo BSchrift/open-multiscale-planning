@@ -14,6 +14,7 @@ import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
 import { recorded } from '../../../core/undo';
+import { useDrawn } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
@@ -45,6 +46,7 @@ export default function Screen(props: ScreenProps) {
     return { notes, settings };
   }, []).data;
   const notes = data?.notes;
+  useDrawn('nav.notes', !!data);
   const tags = useFilterTags(!!data)?.known;
   const known = tags ?? [];
   const { filter, setFilter, notice } = useTagFilter(tags);

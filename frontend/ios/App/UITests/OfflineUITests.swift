@@ -105,15 +105,14 @@ final class OfflineUITests: XCTestCase {
     /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
     /// Each tap waits for what it brings and is made again if it brought nothing: on CI the tap on Project end's fold once
     /// reached the button, which took its hover, and the group never opened, its chevron still shut a minute on. Each tab
-    /// is opened with `onTab`: after the restart, the tree kept Goals' region empty for the whole wait while the page had
+    /// is opened with `onTab`: after the restart, the tree kept the goals' region empty for the whole wait while the page had
     /// its goals, the iOS 26 tree bug `onTab` describes.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: toProject), file: file, line: line)
-        onTab("More", app.webButton(startingWith: "One offs"), in: app, file: file, line: line)
-        app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
+        onTab("One offs", app.webElement("\(toOneOffs) done"), in: app, file: file, line: line)
     }
 
     func testOfflineTodayAsksAboutItsBlocksAndTheAnswersOutliveARestart() {
@@ -145,15 +144,14 @@ final class OfflineUITests: XCTestCase {
             // iOS reports Plan's menu button as an Other element, not a Button.
             ("Plan", app.webElement("More for Plan")),
             ("Inbox", app.webText("Inbox clear")),
-            ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
+            ("One offs", app.labeled("Add one off")), ("More", app.webText("More")),
         ]
         for (tab, shown) in tabs {
             onTab(tab, shown, in: app)
         }
         // More's rows, each with something only it shows, and the way back.
         let rows = [
-            ("One offs", app.webText("One offs")), ("Analytics", app.webText("Analytics")),
-            ("Done", app.webButton("Previous day")), ("Settings", app.webText("Settings")),
+            ("Analytics", app.webText("Analytics")), ("Done", app.webButton("Previous day")), ("Settings", app.webText("Settings")),
         ]
         for (row, shown) in rows {
             app.tapWeb(startingWith: row)
@@ -204,8 +202,7 @@ extension SignedInUITests {
         XCTAssertEqual(records[oneOff]?["kind"] as? String, "one_off")
 
         // Deleted here, deleted there, so a deployment's test user keeps nothing live.
-        onTab("More", app.webButton(startingWith: "One offs"), in: app)
-        app.tapWeb(startingWith: "One offs")
+        onTab("One offs", app.webButton(oneOff), in: app)
         delete(oneOff, in: app, from: other)
         openInbox(app, until: app.webButton(kept))
         delete(kept, in: app, from: other)

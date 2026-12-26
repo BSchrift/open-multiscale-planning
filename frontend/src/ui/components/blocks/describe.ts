@@ -1,7 +1,7 @@
 // How a block reads anywhere it's shown: its kind (and so its colour), what it belongs to, and its time.
 
 import { isBacklog } from '../../../core/backlog';
-import { addDays, formatDate, formatTime, formatWeekday } from '../../../core/dates';
+import { addDays, formatDate, formatTime, formatWeekday, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { isRepeating, onceWhen, scheduleLabel } from '../../../core/schedule';
 import type { BlockResult, Instant, LocalDate, Objective, Practice, Project, Task } from '../../../core/types';
@@ -31,6 +31,19 @@ export function dayWord(date: LocalDate, today: LocalDate): string {
   if (date === today) return 'Today';
   if (date === addDays(today, 1)) return 'Tomorrow';
   return dayName(date);
+}
+
+/** 'Today', 'Yesterday' or 'Mon Dec 21', with its year when that's another: a day gone by, said from today. */
+export function pastDay(date: LocalDate, today: LocalDate): string {
+  if (date === today) return 'Today';
+  if (date === addDays(today, -1)) return 'Yesterday';
+  return `${dayName(date)}${date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`}`;
+}
+
+/** 'Done yesterday, 8:10am', 'Done Mon Dec 21, 4:30pm' */
+export function doneWhen(at: Instant, zone: string, today: LocalDate): string {
+  const day = pastDay(localDate(at, zone), today);
+  return `Done ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day}, ${formatTime(at, zone)}`;
 }
 
 /** '6pm to 7:30pm' */

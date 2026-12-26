@@ -173,8 +173,7 @@ declare global {
   }
 }
 
-test('a toast fades in, and quickly out where it was however it goes, while the page under it is free at once', async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
+test('a toast fades in, and quickly out where it was however it goes, while the page under it is free at once', async ({ page }) => {
   await page.addInitScript(() => {
     window.faded = [];
     const at = (el: Element) => {
@@ -198,8 +197,7 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
   const names = ['Return the drill', 'Tidy the shed', 'Buy stamps', 'Fix the gate', 'Wash the car', 'Water the plants', 'Call the bank'];
   await openSeeded(page, names.map((title, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title, schedule: { type: 'once' } } })));
   const main = page.getByRole('navigation', { name: 'Main' });
-  if (phone) await main.getByRole('button', { name: 'More' }).click();
-  await (phone ? pane(page, 'More') : main).getByRole('button', { name: /^One offs/ }).click();
+  await main.getByRole('button', { name: 'One offs' }).click();
   const tick = (title: string) => pane(page, 'One offs').getByRole('checkbox', { name: `${title} done` }).click();
   /** What the last toast to go was, and the one before it if two did; none is left on screen once each has faded. */
   const faded = async (words: string) => {
@@ -259,8 +257,7 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
   await faded('Marked Fix the gate done.');
 
   // Held part way out, a press where Undo was goes to the page under it.
-  // On phone More's tab still has One offs open.
-  await main.getByRole('button', { name: phone ? 'More' : 'One offs' }).click();
+  await main.getByRole('button', { name: 'One offs' }).click();
   await tick('Wash the car');
   const undo = (await toast(page).getByRole('button', { name: 'Undo' }).boundingBox())!;
   await page.addStyleTag({ content: '.toastgone { animation-play-state: paused !important; }' });
@@ -270,7 +267,7 @@ test('a toast fades in, and quickly out where it was however it goes, while the 
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 });
 
-test('with reduced motion a toast is there and gone at once', async ({ page }, info) => {
+test('with reduced motion a toast is there and gone at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {
     new MutationObserver(() => document.querySelector('.toastgone') && document.documentElement.setAttribute('data-faded', '')).observe(document, { childList: true, subtree: true });
@@ -278,8 +275,7 @@ test('with reduced motion a toast is there and gone at once', async ({ page }, i
   await page.clock.install({ time: NOW });
   await openSeeded(page, [{ type: 'task', id: 'o', fields: { kind: 'one_off', title: 'Buy stamps', schedule: { type: 'once' } } }]);
   const main = page.getByRole('navigation', { name: 'Main' });
-  if (info.project.name === 'phone') await main.getByRole('button', { name: 'More' }).click();
-  await (info.project.name === 'phone' ? pane(page, 'More') : main).getByRole('button', { name: /^One offs/ }).click();
+  await main.getByRole('button', { name: 'One offs' }).click();
   await pane(page, 'One offs').getByRole('checkbox', { name: 'Buy stamps done' }).click();
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(toast(page)).toHaveCount(0);

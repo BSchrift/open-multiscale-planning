@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openCurrentPlan, openInGoal, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -105,7 +105,7 @@ for (const width of [390, 375]) {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     const tabs = page.getByRole('navigation', { name: 'Main' }).getByRole('button');
-    await expect(tabs).toHaveText(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    await expect(tabs).toHaveText(['Today', 'Plan', 'Inbox', 'One offs', 'More']);
     for (const body of [28, 53]) {
       await textSize(page, body);
       expect(await spills(tabs), `at ${body}pt`).toEqual([]);
@@ -197,11 +197,11 @@ test("at the largest text, an icon button's icon sits in the middle of its box",
   await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
 });
 
-test("at the largest text, Plan's month labels end above the first project's dividing line", async ({ page }, info) => {
+test("at the largest text, the current plan's dates end above the first project's dividing line", async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
   await todayRead(page, true);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await openCurrentPlan(page);
   const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects', exact: true });
   const row = projects.getByRole('button', { name: /^The book, / });
   await expect(row).toBeVisible();
@@ -209,16 +209,11 @@ test("at the largest text, Plan's month labels end above the first project's div
   await row.scrollIntoViewIfNeeded();
   // The row's top edge is its dividing line.
   const line = (await row.boundingBox())!.y;
-  const labels = await projects.locator('.staxis span').all();
+  const labels = await projects.locator('.pcmonths span').all();
   expect(labels.length).toBeGreaterThan(0);
   for (const label of labels) {
     const box = (await label.boundingBox())!;
     expect(box.y + box.height, `${await label.textContent()} ends above the line`).toBeLessThanOrEqual(line + 0.5);
-  }
-  // This week's name, over the months, ends above them.
-  const thisWeek = (await projects.locator('.staxisweek').boundingBox())!;
-  for (const label of labels) {
-    expect(thisWeek.y + thisWeek.height, `This week ends above ${await label.textContent()}`).toBeLessThanOrEqual((await label.boundingBox())!.y + 0.5);
   }
   await page.screenshot({ path: info.outputPath('plan-axis-53.png') });
 });
@@ -674,9 +669,7 @@ test('at the largest text, the close dialog takes the screen and scrolls as one,
     // A word no hyphenation can break, as a long word is wherever the system has no hyphenation for its language.
     { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get quotes for the 3000x600x38mm worktop', estimate_min: 90 } },
   ]);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Home/ }).first().click();
-  await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
+  await openInGoal(page, 'Home', 'Kitchen renovation');
   await page.getByRole('button', { name: 'Project settings' }).click();
   await textSize(page, 53);
   await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: 'Mark done', exact: true }).click();

@@ -57,7 +57,6 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   // first does.
   await tab(page, phone, 'Settings');
   await pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" }).click();
-  await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2027-03-26');
   await project.getByRole('button', { name: 'Add task', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Add task' });

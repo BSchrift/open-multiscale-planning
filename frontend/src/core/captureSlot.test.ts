@@ -187,6 +187,9 @@ describe('findWhen, a day and time in the name', () => {
     expect(findWhen("Plan today's agenda", NOW)).toBeNull();
     expect(findWhen('Prep for tomorrow’s review', NOW)).toBeNull();
     expect(findWhen('Monday.com invoice', NOW)).toBeNull();
+    // A tag is a name too, and one beside a day stays in the name.
+    expect(findWhen('Plan the party #friday', NOW)).toBeNull();
+    expect(findWhen('Dentist Thursday 3pm #health', NOW)).toMatchObject({ date: '2026-12-03', start: 15 * 60, name: 'Dentist #health' });
     expect(findWhen('Black Friday-sale prep', NOW)).toBeNull();
     expect(findWhen('Black Friday sale', NOW)).toBeNull();
     expect(findWhen('Cyber Monday deals', NOW)).toBeNull();

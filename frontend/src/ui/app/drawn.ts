@@ -7,12 +7,14 @@ import { PaneShown } from './nav';
 
 /**
  * Ends the KPI each time the screen is shown with its data. Panes stay mounted, so that's on showing as well as on loading.
- * With `data`, also each time that changes, for a KPI that ends with a change drawn, such as a planning step's.
+ * With `data`, also each time that changes, for a KPI that ends with a change drawn, such as a planning step's. Hidden, a
+ * press still waiting is dropped, as one on the tab already open leaves: it would time the next showing.
  */
 export function useDrawn(name: string, ready: boolean, data?: unknown): void {
   const shown = useContext(PaneShown) ?? true;
   useEffect(() => {
-    if (shown && ready) perf.stopAfterPaint(name);
+    if (!shown) perf.cancel(name);
+    else if (ready) perf.stopAfterPaint(name);
   }, [name, shown, ready, data]);
 }
 

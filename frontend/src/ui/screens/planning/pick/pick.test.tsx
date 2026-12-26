@@ -200,7 +200,7 @@ describe('Pick tasks: one list', () => {
   it('with no projects, a dashed card says so, and One offs shows', async () => {
     await openPlanning({ step: 1, seed: async (w) => void (await w.create('task', { kind: 'one_off', title: 'Fix the gate', estimate_min: 60, schedule: { type: 'once' } }, 'o2')) });
     expect(await screen.findByText('No projects to plan from yet.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Go to Goals' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to Plan' })).toBeInTheDocument();
     expect(within(cardOf('One offs')).getByRole('button', { name: 'Add 1h to this week: Fix the gate' })).toBeInTheDocument();
   });
 
@@ -2271,7 +2271,7 @@ describe('Pick tasks: adding while you pick', () => {
       },
     });
     await screen.findByRole('region', { name: 'Build the shed' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     expect(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: /^Task in / })).toHaveTextContent('Task in Learn to draw');
   });
 

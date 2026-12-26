@@ -4,7 +4,7 @@
 
 import type { AppLink } from '../core/appLinks';
 import type { Db } from '../core/db';
-import type { Diagnostics, Energy } from '../core/telemetry';
+import type { Diagnostics, Energy, NativeApp } from '../core/telemetry';
 import type { Minutes, Reminder } from '../core/types';
 import type { NativeUpdates } from '../core/updates';
 
@@ -170,6 +170,8 @@ export interface Platform {
   setUndoItem?(item: UndoItem): void;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
+  /** The Mac or iPhone app's own version, for telemetry, which the web bundle it runs doesn't say. */
+  appVersion?(): Promise<NativeApp | undefined>;
   /** The SQLite build the database runs on, for the diagnostic log. */
   readonly database?: string;
   /**

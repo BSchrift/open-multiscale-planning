@@ -213,6 +213,38 @@ func TestTelemetryKeepsSyncCountsAndEnergy(t *testing.T) {
 	}
 }
 
+// Whether new people get going, how long screens take, and the Mac or iPhone app's own version. Each milestone is its name
+// alone: nothing sent beside it is kept. A server from before these drops them, as it does any event it doesn't list.
+func TestTelemetryKeepsMilestonesScreenSpeedsAndTheAppVersion(t *testing.T) {
+	s, logs := newServer(&fakeSyncer{}, nil)
+	milestones := []string{"app.setup.finished", "app.task.first", "app.week.planned", "app.inbox.emptied", "app.stretch.planned"}
+	records := []string{`{"eventName":"app.screen.open","attributes":[` + otlpString("app.screen.name", "week") +
+		`,{"key":"app.screen.open.median_ms","value":{"intValue":"84"}},{"key":"app.screen.open.slowest_ms","value":{"intValue":412}}]}`}
+	for _, name := range milestones {
+		records = append(records, `{"eventName":"`+name+`","attributes":[`+otlpString("app.screen.name", "today")+","+otlpString("task.title", "Fence")+","+otlpString("week_start", "2026-11-02")+`]}`)
+	}
+	records = append(records, `{"eventName":"app.project.finished"}`)
+	body := otlpBatch([]string{otlpString("service.version", "0.1.0-c2091ac"), otlpString("app.version", "0.1.1793979385"), otlpString("app.build", "1793979385")}, records)
+	if rec := do(s, "POST", "/v1/logs", body, testSub); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"partialSuccess":{"rejectedLogRecords":1}}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	events := clientEvents(t, logs)
+	if len(events) != 1+len(milestones) {
+		t.Fatalf("%d events: %s", len(events), logs)
+	}
+	if e := events[0]; e["event"] != "app.screen.open" || e["app.screen.name"] != "week" || e["app.screen.open.median_ms"] != float64(84) || e["app.screen.open.slowest_ms"] != float64(412) {
+		t.Errorf("%+v", e)
+	}
+	for i, name := range milestones {
+		if e := events[i+1]; e["event"] != name || e["app.version"] != "0.1.1793979385" || e["app.build"] != "1793979385" {
+			t.Errorf("%s: %+v", name, e)
+		}
+	}
+	if strings.Contains(logs.String(), "Fence") || strings.Contains(logs.String(), "week_start") {
+		t.Errorf("content kept: %s", logs)
+	}
+}
+
 func TestTelemetryRefusesWhatIsNotAnExport(t *testing.T) {
 	s, _ := newServer(&fakeSyncer{}, nil)
 	if rec := do(s, "POST", "/v1/logs", `not json`, testSub); rec.Code != 400 {
@@ -303,6 +335,7 @@ func TestTelemetryWritesAtMostASmallMultipleOfTheRequest(t *testing.T) {
 
 func TestTelemetryKeepsAFullBatchAsTheAppSendsIt(t *testing.T) {
 	device := []string{otlpString("service.name", "multiscale-app"), otlpString("service.version", "0.1.0-cb510fd"),
+		otlpString("app.version", "0.1.1793979385"), otlpString("app.build", "1793979385"),
 		otlpString("os.name", "ios"), otlpString("app.platform", "mobile"), otlpString("deployment.environment.name", "prod"),
 		otlpString("session.id", "0b6f8f9e-6c1d-4c0e-9a51-6d2b8f3f4a10"), otlpString("device.id", "5a3c2d1e-8f7b-4a69-b0c1-2d3e4f5a6b7c"),
 		otlpString("telemetry.sdk.language", "webjs"), otlpString("telemetry.sdk.name", "opentelemetry"), otlpString("telemetry.sdk.version", "2.0.1")}

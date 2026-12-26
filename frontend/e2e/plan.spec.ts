@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, screenStill, textSize } from './seed';
+import { expectTapTarget, goalCard, openCards, openCurrentPlan, openSeeded, pane, projectRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -23,13 +23,14 @@ const planned: Seed = { type: 'settings', id: 'settings', fields: { plan_stretch
 async function openPlan(page: Page, seeds: readonly Seed[] = [...records, planned]) {
   await page.clock.install({ time: NOW });
   await openSeeded(page, seeds);
-  // A tab on both layouts: on phone, Plan took Week's place in the tab bar.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
-  await screenStill(page);
+  await openCards(page);
 }
 
-/** Mid-stretch the card has no button: planning early is in More for Plan, as is changing the cadence. */
+/** What's under the current plan's title: its dates, its week, and when planning comes next. */
+const head = (page: Page) => pane(page, 'Plan').locator('.pchead');
+const kept: Seed = { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } };
+
+/** Mid-stretch the current plan's card has no button: planning early is in More for Plan, as is changing the cadence. */
 async function fromMenu(page: Page, name: string) {
   await page.getByRole('button', { name: 'More for Plan' }).click();
   await page.getByRole('menuitem', { name }).click();
@@ -41,29 +42,34 @@ const finish = (page: Page, phone: boolean) => (phone ? page.locator('.flowdock'
 const main = (page: Page, phone: boolean, name: string) => (phone ? page.locator('.flowbot').getByRole('button', { name }) : page.getByRole('button', { name }));
 
 test("each project's timeline runs the width of the months over it", async ({ page }) => {
-  await openPlan(page, [...records, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } }, planned]);
+  await openPlan(page, [...records, kept, planned]);
+  await openCurrentPlan(page);
   const projects = page.getByRole('region', { name: 'Projects', exact: true });
-  await expect(projects.getByRole('button', { name: /^Bake a sourdough loaf, / })).toBeVisible();
-  const axis = (await projects.locator('.staxis').boundingBox())!;
-  const track = (await projects.locator('.sttrack').first().boundingBox())!;
+  await expect(projectRow(page, 'Bake a sourdough loaf')).toBeVisible();
+  const axis = (await projects.locator('.pcmonths').boundingBox())!;
+  const track = (await projects.locator('.pcchart').first().boundingBox())!;
   expect(track.width).toBeGreaterThan(200);
   expect(Math.abs(track.x - axis.x)).toBeLessThan(2);
   expect(Math.abs(track.width - axis.width)).toBeLessThan(2);
 });
 
-test("desktop: Plan is wide, and an aim's week is its own column after the timeline", async ({ page }, info) => {
-  test.skip(info.project.name === 'phone', 'Phone puts the week line under the name.');
+test("desktop: the current plan's projects are beside this week and its practices, and an aim's week is drawn under its project's name", async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Phone has them one under the other, and an aim in words alone.');
+  await page.setViewportSize({ width: 1360, height: 900 });
   const aim: Seed = { type: 'project', id: 'p1', fields: { ...records[1]!.fields, weekly_aim: 240 } };
-  await openPlan(page, [...records.filter((r) => r.id !== 'p1'), aim, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } }, planned]);
+  await openPlan(page, [...records.filter((r) => r.id !== 'p1'), aim, kept, planned]);
+  await openCurrentPlan(page);
   const projects = page.getByRole('region', { name: 'Projects', exact: true });
   await expect(projects.getByText('0m of 4h this week')).toBeVisible();
-  expect((await projects.boundingBox())!.width).toBeGreaterThan(1000);
-  const track = (await projects.locator('.sttrack').first().boundingBox())!;
-  const meter = (await projects.locator('.staim').first().boundingBox())!;
-  const head = (await projects.locator('.stweekhead').boundingBox())!;
-  expect(meter.x).toBeGreaterThan(track.x + track.width);
-  expect(Math.abs(meter.x - head.x)).toBeLessThan(2);
-  expect(Math.abs(meter.y + meter.height / 2 - (track.y + track.height / 2))).toBeLessThan(24);
+  const [list, week, practices] = [(await projects.boundingBox())!, (await page.getByRole('region', { name: 'This week' }).boundingBox())!, (await page.getByRole('region', { name: 'Practices' }).boundingBox())!];
+  expect(list.width).toBeGreaterThan(600);
+  expect(week.x).toBeGreaterThan(list.x + list.width);
+  expect(week.y).toBe(list.y);
+  expect(practices.x).toBe(week.x);
+  // The meter is beside its words, both before the timeline.
+  const [meter, track] = [(await projects.locator('.staim').boundingBox())!, (await projects.locator('.pcchart').first().boundingBox())!];
+  expect(meter.width).toBeGreaterThan(30);
+  expect(meter.x + meter.width).toBeLessThan(track.x);
 });
 
 test("This week's missed blocks open Today's Unscheduled, where they wait to be checked in on", async ({ page }, info) => {
@@ -80,13 +86,11 @@ test("This week's missed blocks open Today's Unscheduled, where they wait to be 
   ]);
   // On desktop the missed blocks sheet opens by itself on Today; Later puts it away.
   if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  if (phone) {
-    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Today, with Unscheduled$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Unscheduled' }).getByText('Check in on 2 missed blocks')).toBeVisible();
-    return;
-  }
-  await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
+  await openCurrentPlan(page);
+  const missed = page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' });
+  if (phone) await expectTapTarget(missed);
+  await missed.click();
+  if (phone) return expect(page.getByRole('dialog', { name: 'Unscheduled' }).getByText('Check in on 2 missed blocks')).toBeVisible();
   // Today lands on its Unscheduled card, where the missed blocks wait, rather than asking again by themselves.
   const card = page.getByRole('region', { name: 'Unscheduled' });
   await expect(card).toBeFocused();
@@ -101,8 +105,10 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page);
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('Next planning Thu Dec 24');
-  await expect(page.getByRole('region', { name: 'Projects', exact: true })).toContainText('Bake a sourdough loaf');
+  // Nothing of it is due by the stretch's end.
+  await expect(goalCard(page, 'Learn to bake bread')).toHaveAccessibleName('Learn to bake bread. 1 future project');
+  await openCurrentPlan(page);
+  await expect(head(page)).toContainText('Next planning Thu Dec 24');
 
   await planEarly(page);
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeFocused();
@@ -145,6 +151,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await expect(page.getByRole('region', { name: 'What changed' })).toContainText('Added Share a loaf to this plan');
   await finish(page, phone).click();
   await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
+  await openCurrentPlan(page);
   const nextPlan = page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });
   await expect(nextPlan).toContainText('Share a loaf');
   await expect(nextPlan).toContainText('First loaf');
@@ -158,7 +165,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page, records);
 
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true }).getByRole('heading', { name: 'Nov 2 to Dec 31' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Current plan, Week 5 of 14, Nov 2 to Dec 31\. / })).toBeVisible();
   await page.getByRole('button', { name: 'Plan your first stretch' }).click();
   await expect(page.getByRole('heading', { name: /Are these still your goals\?$/ })).toBeVisible();
   await expect(page.getByText('Your first stretch: Nov 2 to Dec 31')).toBeVisible();
@@ -176,10 +183,10 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   await expect(page.getByRole('heading', { name: /Ready for Nov 2 to Jan 31$/ })).toBeVisible();
   await finish(page, phone).click();
   await expect(page.getByText('Your plan for Nov 2 to Jan 31 is set.')).toBeVisible();
-  const stretch = page.getByRole('region', { name: 'This stretch', exact: true });
-  await expect(stretch.getByRole('heading', { name: 'Nov 2 to Jan 31' })).toBeVisible();
-  await expect(stretch).toContainText('Next planning Sun Jan 24');
-  await expect(page.getByRole('region', { name: 'Projects', exact: true })).toContainText('First loaf');
+  await openCurrentPlan(page);
+  await expect(head(page)).toContainText('Nov 2 to Jan 31');
+  await expect(head(page)).toContainText('Next planning Sun Jan 24');
+  await expect(projectRow(page, 'Bake a sourdough loaf')).toContainText('First loaf');
   expect(errors).toEqual([]);
 });
 
@@ -197,7 +204,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   if (phone) await expectTapTarget(editor.getByRole('combobox', { name: 'In' }));
   await expect(editor).toContainText('Next stretch: Jan 1 to Feb 11');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('region', { name: 'This stretch', exact: true })).toContainText('This stretch · Every 6 weeks');
+  await expect(head(page)).toContainText('Every 6 weeks');
   await expect(page.getByText('Your new cadence starts Jan 1.')).toBeVisible();
 
   await planEarly(page);
@@ -263,7 +270,7 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   await expect(sheet.getByText('Goal: Learn to bake bread. Runs Oct 1 to Jun 30.')).toBeVisible();
   await expect(sheet.getByRole('img', { name: /Milestone First loaf, due Jan 20/ })).toBeVisible();
   const close = sheet.getByRole('button', { name: 'Close', exact: true });
-  const open = sheet.getByRole('button', { name: 'Open project in Goals' });
+  const open = sheet.getByRole('button', { name: 'Open project in Plan' });
   if (phone) await Promise.all([expectTapTarget(close), expectTapTarget(open)]);
   await expect(open).toBeInViewport();
   await page.screenshot({ path: info.outputPath(`project-preview-${info.project.name}.png`) });
@@ -277,8 +284,8 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   await open.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
   await expect(page.getByText('Planning saved.', { exact: true })).toBeVisible();
-  // The Plan tab keeps its page as it was left.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  // Over Plan as it was left.
+  await page.getByRole('button', { name: 'Back to Plan' }).click();
   await page.getByRole('button', { name: 'Keep planning the stretch' }).click();
   await expect(page.locator('.welcome').getByText('Welcome back. You were on Goals.')).toBeVisible();
   await expect(heading).toBeFocused();

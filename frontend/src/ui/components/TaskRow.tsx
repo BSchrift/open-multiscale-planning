@@ -1,4 +1,4 @@
-// The one tick for done, and a task's row in a list: Goals, a goal's own tasks and One offs. The row is a day's list's
+// The one tick for done, and a task's row in a list: a project's, a goal's own and One offs. The row is a day's list's
 // (DayRow): its kind's edge, the check circle, its name, which opens it, and what's known about it in quiet text. Ticking
 // fills the circle and strikes through the name. Under a finger or a pointer it can also be held to move, and a control
 // can end it, such as the handle that reorders.

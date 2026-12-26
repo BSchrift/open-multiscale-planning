@@ -408,7 +408,7 @@ describe('the same popup wherever a task opens', () => {
     expect(filled(popup)).toEqual(['Save']);
     cleanup();
 
-    await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
+    await renderScreen('plan', { seed: everywhere, params: { project: 'p1' } });
     await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary/ }));
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
@@ -477,6 +477,7 @@ describe("the popup's actions", () => {
     // It saves at once and stays open, as a block's Mark done does, with focus back on its name.
     const popup = screen.getByRole('dialog', { name: 'Draft the summary' });
     await waitFor(async () => expect(buttonsIn(await actions('Draft the summary'))).toEqual(['Unmark done']));
+    expect(await actions('Draft the summary')).toHaveTextContent(/Done today, \d/);
     await waitFor(async () => expect(await actions('Draft the summary')).toHaveFocus());
     expect(close).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -949,7 +950,7 @@ describe('the task popup after a failed save', () => {
     const popup = await screen.findByRole('dialog', { name: 'Look into pottery classes' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Became the goal Make pottery' }));
     expect(close).toHaveBeenCalled();
-    expect(t.nav().route).toMatchObject({ area: 'goals', params: { show: 'g1' } });
+    expect(t.nav().route).toMatchObject({ area: 'plan', params: { show: 'g1' } });
   });
 
   it("says nothing of what an open item became: unticked, it's back in the Inbox", async () => {

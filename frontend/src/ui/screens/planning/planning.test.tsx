@@ -8,7 +8,7 @@ import { runSync } from '../../../core/sync';
 import { fakeSyncServer } from '../../../core/sync-testing';
 import { openTestDb } from '../../../platform/node-sqlite';
 import { planningToPlace } from '../../components/planning/usePlanning';
-import { holdTimers } from '../../app/testing';
+import { holdTimers, timesReached } from '../../app/testing';
 import { openPlanning, seedWeek } from './testing';
 
 afterEach(() => {
@@ -599,9 +599,11 @@ describe('the Review step', () => {
     // Next planning row waits for them first.
     const finish = await screen.findByRole('button', { name: 'Finish plan' });
     expect(screen.queryByRole('region', { name: 'Next planning' })).toBeNull();
+    const before = timesReached('app.week.planned');
     await userEvent.click(finish);
     expect(await screen.findByText('Week planned.')).toBeVisible();
     expect(await blocksOf(t.db, 'planning:week:2026-11-09')).toEqual([]);
+    expect(timesReached('app.week.planned') - before).toBe(1);
   });
 
   it('shows the next planning already scheduled, and Finish plan makes no other', async () => {

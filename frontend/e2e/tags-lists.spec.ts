@@ -1,11 +1,11 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane, readRecord, screenStill, textSize } from './seed';
+import { openGoal, openSeeded, pane, projectRow, readRecord, screenStill, textSize } from './seed';
 import type { Seed } from './seed';
 
-// Tags in One offs, Done tasks, Done and Goals: pills on the rows, and the tag filter's slot, which carries from one
+// Tags in One offs, Done tasks, Done and a project: pills on the rows, and the tag filter's slot, which carries from one
 // screen to the next, showing only what has the chosen tag; on Done the totals add up only that, and Add something you
-// did starts with the tag. On phone, a project's page has the slot; the list of goals never does.
+// did starts with the tag. On phone, a project's page has the slot; its goal never does.
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -105,19 +105,19 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   expect(errors).toEqual([]);
 });
 
-test('a project shows its tasks’ tags; on phone its page has the slot, and the list of goals never does', async ({ page }, info) => {
+test('a project shows its tasks’ tags; on phone its page has the slot, and its goal never does', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: /^Rye bread/ }).click();
+  await openGoal(page, 'Learn to bake bread');
+  await expect(pane(page, 'Plan').locator('.tagslot')).toHaveCount(0);
+  await projectRow(page, 'Rye bread').click();
   const flour = page.locator('.taskline').filter({ hasText: 'Buy rye flour' });
   await expect(flour.locator('.tagpill')).toHaveText(['#errands', '#kitchen']);
   if (!phone) {
-    await expect(pane(page, 'Goals').locator('.tagslot')).toHaveCount(0);
+    await expect(pane(page, 'Plan').locator('.tagslot')).toHaveCount(0);
   } else {
     await expect(page.getByRole('heading', { level: 1, name: 'Rye bread' })).toBeVisible();
-    await showOnly(page, phone, 'Goals', '#errands, 1 here');
+    await showOnly(page, phone, 'Plan', '#errands, 1 here');
     await expect(page.locator('.taskline:visible')).toHaveCount(1);
     await expect(flour.locator('.tagpill')).toHaveText(['#kitchen']);
   }

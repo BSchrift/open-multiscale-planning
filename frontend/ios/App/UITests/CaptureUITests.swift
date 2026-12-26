@@ -41,12 +41,11 @@ final class CaptureUITests: ShellTestCase {
         // Each landed where it was sent: the project's task under its Project end, which opens folded behind its
         // milestone. Each tap waits for what it brings and is made again if it brought nothing, as OfflineUITests'
         // landed() explains.
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Buy a proofing basket"))
-        onTab("More", app.webButton(startingWith: "One offs"), in: app)
-        app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
+        onTab("One offs", app.webElement("Return the library books done"), in: app)
     }
 
     func testSaveAsNoteFromProcessThenFindItInNotesUnderMore() {
@@ -113,6 +112,37 @@ final class CaptureUITests: ShellTestCase {
         typing.lifetime = .keepAlways
         add(typing)
         save.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+    }
+
+    /// Tags at capture on iPhone: #home typed at the end of the name, made a tag by a tap on New tag in the list under the
+    /// field, so the Saves as line says the name without it. Then, with a tag to pick, + Tag beside Add details opens the
+    /// Tags sheet, and the tag picked there shows on the Saves as line as a pill with its remove button.
+    func testCaptureTypesATagThenPicksOneFromPlusTag() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Call the plumber #home", into: field)
+        let saves = app.webText("Saves as “Call the plumber”")
+        app.tapWeb(anyStartingWith: "New tag #home", until: saves)
+        let tagged = XCTAttachment(screenshot: app.screenshot())
+        tagged.name = "Capture with a typed tag"
+        tagged.lifetime = .keepAlways
+        add(tagged)
+        app.tapWeb("Save")
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+
+        app.tapWeb("Capture a task", until: field)
+        let home = app.webElement(startingWith: "#home, 1 item")
+        app.tapWeb("Tag", until: home)
+        home.tap()
+        let remove = app.webButton("Remove tag home")
+        app.tapWeb("Done", until: remove)
+        // Focus goes back to + Tag, which opened the sheet, so the name is tapped for the keyboard.
+        app.tapWhenInReach(field)
+        app.type("Ring the bank", into: field)
+        exists(app.webText("Saves as “Ring the bank”"))
+        app.tapWeb("Save")
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
     }
 

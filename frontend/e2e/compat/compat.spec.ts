@@ -5,8 +5,8 @@ import { expect, test } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
-import { goals, openProject, processTo } from '../journeys/journey';
-import { account, changeDay, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
+import { openProject as openOnPlan, processTo } from '../journeys/journey';
+import { account, changeDay, go, goalCard, oneOffRow, openCards, openGoal, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -81,6 +81,39 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
 // more than two, where words changed in more than one release.
 const either = (...words: string[]) => new RegExp(`^(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
 
+// The bundle before may keep goals on a page of their own, Goals, from before Plan held them. There a goal, and what has no
+// goal, opens in place, and a project in its goal; on Plan each goal has a card, which opens the goal.
+const goalsTab = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals', exact: true });
+const hasGoalsTab = (page: Page) => goalsTab(page).isVisible();
+
+/** Opens the page the goals are on, which has Archived too. */
+async function goals(page: Page) {
+  if (await hasGoalsTab(page)) await go(page, 'Goals');
+  else await openCards(page);
+}
+
+/** Opens a goal's projects, in either bundle, and one of them. */
+async function openProject(page: Page, goal: string, project: string): Promise<Locator> {
+  if (!(await hasGoalsTab(page))) return openOnPlan(page, false, goal, project);
+  await goals(page);
+  for (const name of [goal, project]) {
+    const row = pane(page, 'Goals').getByRole('button', { name: new RegExp(`^${name}`) }).first();
+    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+  }
+  const scope = page.locator('.prow').filter({ has: page.getByRole('button', { name: new RegExp(`^${project}`) }) });
+  await expect(scope.getByRole('button', { name: 'Project settings' })).toBeVisible();
+  return scope;
+}
+
+/** Opens a practice with no goal. */
+async function openLoosePractice(page: Page, title: string) {
+  if (await hasGoalsTab(page)) {
+    await go(page, 'Goals');
+    await pane(page, 'Goals').getByRole('button', { name: /^Practices with no goal/ }).click();
+  } else await openGoal(page, 'No goal');
+  await page.locator('.pane:visible').getByRole('button', { name: new RegExp(`^${title}`) }).click();
+}
+
 /** Ticks a one off, which then waits behind Show done. A failed save shows in the errors. */
 async function tick(page: Page, title: string, errors: string[]) {
   await go(page, 'One offs');
@@ -122,7 +155,7 @@ type House = ReturnType<typeof house>['titles'];
  * and Drop task cancels it, as older apps' question did.
  */
 async function finishFence(page: Page, h: House) {
-  const project = await openProject(page, false, h.goal, h.fence);
+  const project = await openProject(page, h.goal, h.fence);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
@@ -136,18 +169,18 @@ async function finishFence(page: Page, h: House) {
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */
 async function restoreFence(page: Page, h: House) {
-  await goals(page, false);
+  await goals(page);
   const archived = page.getByRole('button', { name: /^Archived \(\d+\)$/ });
   if ((await archived.getAttribute('aria-expanded')) !== 'true') await archived.click();
   await page.getByRole('button', { name: `Restore ${h.fence}` }).click();
   await expect(page.getByText(either(`${h.fence} restored.`, `Restored ${h.fence}.`))).toBeVisible();
-  const project = await openProject(page, false, h.goal, h.fence);
+  const project = await openProject(page, h.goal, h.fence);
   await expect(taskOpener(project, h.task)).toBeVisible();
 }
 
 /** Pauses or resumes the shed from its settings. Resuming moves its end by the days it was paused. */
 async function pauseShed(page: Page, h: House, action: 'Pause' | 'Resume', end?: string) {
-  const project = await openProject(page, false, h.goal, h.shed);
+  const project = await openProject(page, h.goal, h.shed);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: action }).click();
@@ -270,7 +303,7 @@ test.describe('one device', () => {
 
   /** Each screen opens. Any query a view can't answer shows up in the errors. */
   async function everyScreen(page: Page) {
-    for (const label of ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Analytics', 'Settings']) await go(page, label, /./);
+    for (const label of ['Today', 'Inbox', 'Week', 'Plan', ...((await hasGoalsTab(page)) ? ['Goals'] : []), 'One offs', 'Analytics', 'Settings']) await go(page, label, /./);
   }
 
   test('an update opens what the bundle before wrote, and that bundle opens what the update wrote after a rollback', async ({ context }) => {
@@ -285,8 +318,8 @@ test.describe('one device', () => {
     page = await relaunch(page, 'new', errors);
     await go(page, 'Inbox');
     for (const title of ['Ask about the gutter', 'Look up a bike repair shop', 'Order more coffee beans']) await expect(pane(page, 'Inbox').getByText(title)).toBeVisible();
-    await go(page, 'Goals');
-    await expect(pane(page, 'Goals').getByText('Write a book').first()).toBeVisible();
+    await openCards(page);
+    await expect(goalCard(page, 'Write a book')).toBeVisible();
     await capture(page, 'Call the plumber');
     await setDate(page, 'Sort old photos', '2026-11-20');
     await tick(page, 'Renew the library card', errors);
@@ -390,8 +423,8 @@ test.describe('one device', () => {
     page = await relaunch(page, 'new', errors);
     await go(page, 'Inbox');
     await expect(pane(page, 'Inbox').getByText('Order more coffee beans')).toBeVisible();
-    await go(page, 'Goals');
-    await expect(pane(page, 'Goals').getByRole('button', { name: /Practices with no goal/ })).toContainText('1 practice');
+    await openCards(page);
+    await expect(goalCard(page, 'No goal')).toHaveAccessibleName(/1 practice$/);
     await everyScreen(page);
     expect(errors).toEqual([]);
   });
@@ -500,7 +533,7 @@ test.describe('one device', () => {
     };
     await openSeeded(page, [...week, dated]);
     // The update shows its date on the project page, warned as after its milestone.
-    await openProject(page, false, 'Write a book', 'Finish the first draft');
+    await openProject(page, 'Write a book', 'Finish the first draft');
     await expect(taskRow(page, 'Order the cover proofs')).toContainText('Nov 27, 1h');
     await expect(taskRow(page, 'Order the cover proofs')).toContainText('Due after Half the chapters (Nov 20)');
     await everyScreen(page);
@@ -508,7 +541,7 @@ test.describe('one device', () => {
     // The bundle before reads no date on a project task, and its popup's Save keeps the one there.
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
-    await openProject(page, false, 'Write a book', 'Finish the first draft');
+    await openProject(page, 'Write a book', 'Finish the first draft');
     await taskOpener(page, 'Order the cover proofs').click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Order the cover proofs' }).click();
@@ -517,7 +550,7 @@ test.describe('one device', () => {
     await expect(page.getByText('Saved Order the cover proofs early.')).toBeVisible();
 
     page = await relaunch(page, 'new', errors);
-    await openProject(page, false, 'Write a book', 'Finish the first draft');
+    await openProject(page, 'Write a book', 'Finish the first draft');
     await expect(taskRow(page, 'Order the cover proofs early')).toContainText('Nov 27, 1h');
     await everyScreen(page);
     expect(errors).toEqual([]);
@@ -558,9 +591,7 @@ test.describe('one device', () => {
     await go(page, 'Week');
     await expect(pane(page, 'Week').getByText('Climbing').first()).toBeVisible();
     await expect(pane(page, 'Week').getByText('Morning run').first()).toBeVisible();
-    await go(page, 'Goals');
-    await pane(page, 'Goals').getByRole('button', { name: /^Practices with no goal/ }).click();
-    await pane(page, 'Goals').getByRole('button', { name: /^Morning run/ }).click();
+    await openLoosePractice(page, 'Morning run');
     // An editor shows its Name field at once; the practice's popup, once the bundle before has it, shows the name as a
     // button that turns into the field.
     const name = page.getByRole('textbox', { name: 'Name', exact: true });
@@ -795,7 +826,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await setDate(page, 'Renew the passport', '2026-11-20');
-    await openProject(page, false, 'Write a book', 'Finish the first draft');
+    await openProject(page, 'Write a book', 'Finish the first draft');
     await taskOpener(page, 'Outline chapter six').click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Outline chapter six' }).click();

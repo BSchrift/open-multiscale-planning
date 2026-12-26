@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
-import { openSeeded, pane, planStretch } from './seed';
+import { openCurrentPlan, openGoal, openSeeded, pane, planStretch, projectRow } from './seed';
 import type { Seed } from './seed';
 import { phoneView, showNow, waitingSheet } from './today';
 
@@ -154,7 +154,7 @@ async function look(page: Page, info: TestInfo, name: string) {
 
 async function tab(page: Page, phone: boolean, name: string) {
   const nav = page.getByRole('navigation', { name: 'Main' });
-  if (phone && !['Today', 'Plan', 'Inbox', 'Goals'].includes(name)) {
+  if (phone && !['Today', 'Plan', 'Inbox', 'One offs'].includes(name)) {
     await nav.getByRole('button', { name: 'More' }).click();
     await page.locator('.pane[aria-hidden="false"]').getByRole('button', { name: new RegExp(`^${name}`) }).click();
   } else {
@@ -185,7 +185,7 @@ test('every screen of a lived-in week renders cleanly', async ({ page }, info) =
   await expect((await showNow(page, phone)).getByRole('button', { name: 'Mark done now' })).toBeVisible();
 
   // The phone has no Week: its Today, above, draws the week.
-  for (const name of [...(phone ? [] : ['Week']), 'Inbox', 'Goals', 'Plan', 'One offs', 'Notes', 'Analytics', 'Settings']) {
+  for (const name of [...(phone ? [] : ['Week']), 'Inbox', 'Plan', 'One offs', 'Notes', 'Analytics', 'Settings']) {
     await tab(page, phone, name);
     await look(page, info, name.toLowerCase().replace(' ', ''));
   }
@@ -195,10 +195,11 @@ test('every screen of a lived-in week renders cleanly', async ({ page }, info) =
     await look(page, info, 'more');
   }
 
-  await tab(page, phone, 'Goals');
-  await page.getByRole('button', { name: /^Write a book/ }).first().click();
+  await openCurrentPlan(page);
+  await look(page, info, 'current-plan');
+  await openGoal(page, 'Write a book');
   await look(page, info, 'goal');
-  await page.getByRole('button', { name: /^Finish the first draft/ }).first().click();
+  await projectRow(page, 'Finish the first draft').click();
   await look(page, info, 'project');
 
   await tab(page, phone, 'Inbox');

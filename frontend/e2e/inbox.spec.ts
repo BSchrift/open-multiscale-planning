@@ -1,7 +1,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, screenStill, settled, startPlanningOnToday, taskRow, textSize } from './seed';
+import { expectTapTarget, goalCard, openCards, openSeeded, screenStill, settled, startPlanningOnToday, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -766,12 +766,11 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   await card(page).getByRole('button', { name: 'Exit' }).click();
   await expect(card(page)).toHaveCount(0);
 
-  // Both goals are on the Goals page, and only Buy stamps is left to sort.
+  // Both goals are on Plan, and only Buy stamps is left to sort.
   await expect(inboxPane(page).locator('.inboxrow, .morerow')).toHaveText([/Buy stamps/]);
-  await nav(page).getByRole('button', { name: /^Goals/ }).click();
-  const goals = page.locator(".pane[aria-label='Goals']:visible");
-  await expect(goals.getByText('Money in order').first()).toBeVisible();
-  await expect(goals.getByText('Keep the house').first()).toBeVisible();
+  await openCards(page);
+  await expect(goalCard(page, 'Money in order')).toHaveAccessibleName('Money in order. 1 project');
+  await expect(goalCard(page, 'Keep the house')).toHaveAccessibleName('Keep the house. Nothing active');
 });
 
 test('phone: the form for a new home rises above the keyboard with its button in view', async ({ page }, info) => {

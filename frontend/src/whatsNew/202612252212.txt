@@ -1,0 +1,1 @@
+Done has All, a list of everything you've done, and a done task's circle there unmarks it.

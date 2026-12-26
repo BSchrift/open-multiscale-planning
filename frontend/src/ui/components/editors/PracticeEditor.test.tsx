@@ -38,11 +38,10 @@ async function run(w: Writer, fields: Partial<Practice> = {}) {
   await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', state: 'active', preferred_times: [420], ...fields }, 'pr1');
 }
 
-/** Opens Morning run's popup from its row, on desktop or phone. */
+/** Opens Morning run's popup from its row under No goal, on desktop or phone. */
 async function open(fields: Partial<Practice> = {}, layout: 'desktop' | 'phone' = 'desktop') {
-  const t = await renderScreen('goals', { layout, seed: (w) => run(w, fields) });
-  await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-  const row = screen.getByRole('button', { name: /^Morning run/ });
+  const t = await renderScreen('plan', { layout, seed: (w) => run(w, fields), params: { show: 'nogoal' } });
+  const row = await screen.findByRole('button', { name: /^Morning run/ });
   await userEvent.click(row);
   const editor = await screen.findByRole('dialog', { name: 'Morning run' });
   const days = () => within(editor).getByRole('group', { name: /^(Days|Preferred days)$/ });
@@ -186,7 +185,8 @@ describe('the practice editor', () => {
     ['at its set time comes off with its day', '13:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Removed 1 session from the calendar.", true],
     ['moved by hand stays, and says so', '15:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Thursday's placed session stays.", undefined],
   ])('a placed session on a day no longer in it %s', async (_, time, said, cancelled) => {
-    const t = await renderScreen('goals', {
+    const t = await renderScreen('plan', {
+      params: { show: 'nogoal' },
       seed: async (w) => {
         await run(w, { days: [0, 3, 4] });
         await w.create('time_block', { practice_id: 'pr1', start: `2026-11-05T${time}:00Z`, end: `2026-11-05T${time.slice(0, 2)}:30:00Z`, tz: 'America/Chicago' }, 'session:pr1:2026-11-05');
@@ -194,8 +194,7 @@ describe('the practice editor', () => {
         await w.create('time_block', { practice_id: 'pr1', start: '2026-11-06T13:00:00Z', end: '2026-11-06T13:30:00Z', tz: 'America/Chicago' }, 'session:pr1:2026-11-06');
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-    await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Morning run/ }));
     const editor = await screen.findByRole('dialog', { name: 'Morning run' });
     await userEvent.click(within(editor).getByRole('checkbox', { name: 'Thursday' }));
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -204,14 +203,14 @@ describe('the practice editor', () => {
   });
 
   it('a new set time moves the sessions at the old one, in the same toast, with Undo', async () => {
-    const t = await renderScreen('goals', {
+    const t = await renderScreen('plan', {
+      params: { show: 'nogoal' },
       seed: async (w) => {
         await run(w, { days: [1, 2] });
         for (const d of ['03', '04']) await w.create('time_block', { practice_id: 'pr1', start: `2026-11-${d}T13:00:00Z`, end: `2026-11-${d}T13:30:00Z`, tz: 'America/Chicago' }, `session:pr1:2026-11-${d}`);
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-    await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Morning run/ }));
     const editor = await screen.findByRole('dialog', { name: 'Morning run' });
     fireEvent.change(within(editor).getByLabelText('Usual time'), { target: { value: '07:30' } });
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -222,15 +221,15 @@ describe('the practice editor', () => {
   });
 
   it('Pause takes its sessions still to come off, Resume puts them back, each with Undo', async () => {
-    const t = await renderScreen('goals', {
+    const t = await renderScreen('plan', {
+      params: { show: 'nogoal' },
       seed: async (w) => {
         await run(w, { days: [1, 2] });
         for (const d of ['03', '04']) await w.create('time_block', { practice_id: 'pr1', start: `2026-11-${d}T13:00:00Z`, end: `2026-11-${d}T13:30:00Z`, tz: 'America/Chicago' }, `session:pr1:2026-11-${d}`);
       },
     });
     const live = async () => (await listRecords(t.db, 'time_block')).filter((b) => !b.cancelled).length;
-    await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-    await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Morning run/ }));
     const popup = await screen.findByRole('dialog', { name: 'Morning run' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
     expect(await screen.findByText('Paused Morning run. Removed 2 sessions from the calendar.')).toBeVisible();
@@ -257,9 +256,9 @@ describe('the practice editor', () => {
 
 describe('Add practice', () => {
   it('starts at every day around 7am, and writes the schedule chosen', async () => {
-    const t = await renderScreen('goals', { seed: async (w) => void (await w.create('objective', { title: 'Run a 10k', state: 'active' }, 'g1')) });
-    await userEvent.click(await screen.findByRole('button', { name: /^Run a 10k/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
+    const t = await renderScreen('plan', { params: { show: 'g1' }, seed: async (w) => void (await w.create('objective', { title: 'Run a 10k', state: 'active' }, 'g1')) });
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add to Run a 10k' }))[0]!);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add practice' }));
     const form = screen.getByRole('form', { name: 'Add practice' });
     expect(within(form).getByText('30m every day, around 7am')).toBeVisible();
     await userEvent.type(within(form).getByLabelText('Name'), 'Stretching');
@@ -273,9 +272,9 @@ describe('Add practice', () => {
   });
 
   it('places one at set times on the days still ahead, with Undo', async () => {
-    const t = await renderScreen('goals', { seed: async (w) => void (await w.create('objective', { title: 'Run a 10k', state: 'active' }, 'g1')) });
-    await userEvent.click(await screen.findByRole('button', { name: /^Run a 10k/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
+    const t = await renderScreen('plan', { params: { show: 'g1' }, seed: async (w) => void (await w.create('objective', { title: 'Run a 10k', state: 'active' }, 'g1')) });
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add to Run a 10k' }))[0]!);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add practice' }));
     const form = screen.getByRole('form', { name: 'Add practice' });
     await userEvent.type(within(form).getByLabelText('Name'), 'Stretching');
     await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));

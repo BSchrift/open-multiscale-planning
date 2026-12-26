@@ -1,5 +1,6 @@
 import { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MILESTONES, reached } from './reached';
 import { startTelemetry } from './telemetry';
 import type { Diagnostics, DiagnosticsSnapshot } from './telemetry';
 import type { UpdateStatus, Updater } from './updates';
@@ -8,12 +9,16 @@ const T0 = Date.parse('2026-11-05T06:00:00Z');
 const MB = 1024 * 1024;
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'], now: T0 }));
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  performance.clearMarks();
+  performance.clearMeasures();
+});
 
 async function setup(
   snapshot?: Partial<DiagnosticsSnapshot>,
   updates?: Pick<Updater, 'status' | 'subscribe' | 'rolledBack' | 'app'>,
-  more: Pick<Parameters<typeof startTelemetry>[0], 'syncs' | 'energy'> = {},
+  more: Pick<Parameters<typeof startTelemetry>[0], 'syncs' | 'energy' | 'fresh' | 'since' | 'app'> = {},
 ) {
   const exporter = new InMemoryLogRecordExporter();
   let warn: (() => void) | undefined;
@@ -133,6 +138,117 @@ describe('startTelemetry', () => {
     await vi.advanceTimersByTimeAsync(300_000);
     expect((await t.events()).filter((e) => e.eventName?.startsWith('app.energy.'))).toHaveLength(2);
     t.telemetry.stop();
+  });
+
+  // The browser hands measures and marks over a moment later, as Node does here.
+  const handedOver = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('reports each milestone as it happens, by its name and nothing else, every time', async () => {
+    const t = await setup();
+    for (const milestone of MILESTONES) reached(milestone);
+    reached('app.week.planned');
+    performance.mark('today:drawn');
+    await handedOver();
+    const [start, ...events] = await t.events();
+    expect(start!.eventName).toBe('app.start');
+    expect(events.map((e) => e.eventName)).toEqual([
+      'app.setup.finished',
+      'app.task.first',
+      'app.week.planned',
+      'app.inbox.emptied',
+      'app.stretch.planned',
+      'app.week.planned',
+    ]);
+    for (const event of events) expect(event.attributes).toEqual({ 'app.screen.name': 'week' });
+    t.telemetry.stop();
+  });
+
+  it('reports a milestone from before telemetry loaded, but none from while reports were off', async () => {
+    reached('app.task.first');
+    const t = await setup();
+    await handedOver();
+    expect((await t.events()).map((e) => e.eventName)).toEqual(['app.start', 'app.task.first']);
+    t.telemetry.stop();
+    const again = await setup(undefined, undefined, { fresh: true });
+    await handedOver();
+    expect((await again.events()).map((e) => e.eventName)).toEqual(['app.start']);
+    again.telemetry.stop();
+  });
+
+  const speeds = async (t: Awaited<ReturnType<typeof setup>>) => (await t.events()).filter((e) => e.eventName === 'app.screen.open').map((e) => e.attributes);
+  const opened = (area: string, ...took: number[]) => took.forEach((ms) => performance.measure(`nav.${area}`, { start: performance.now(), duration: ms }));
+
+  it("sends each screen's median and slowest opening with the next heartbeat, once, and none for a screen not opened", async () => {
+    const t = await setup();
+    opened('week', 90, 30.4, 400);
+    opened('today', 20, 40);
+    performance.measure('capture.open', { start: 0, duration: 50 });
+    await handedOver();
+    expect(await speeds(t)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(300_000);
+    const sent = [
+      { 'app.screen.name': 'week', 'app.screen.open.median_ms': 90, 'app.screen.open.slowest_ms': 400 },
+      { 'app.screen.name': 'today', 'app.screen.open.median_ms': 30, 'app.screen.open.slowest_ms': 40 },
+    ];
+    expect(await speeds(t)).toEqual(sent);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(await speeds(t)).toEqual(sent);
+    t.telemetry.stop();
+  });
+
+  it('sends them as the app goes out of view too, but not a screen it was out of view for part of', async () => {
+    const t = await setup();
+    const pressed = performance.now();
+    opened('week', 35);
+    t.target.document.visibilityState = 'hidden';
+    t.target.dispatchEvent(new Event('visibilitychange'));
+    const sent = [{ 'app.screen.name': 'week', 'app.screen.open.median_ms': 35, 'app.screen.open.slowest_ms': 35 }];
+    expect(await speeds(t)).toEqual(sent);
+    performance.measure('nav.done', { start: pressed, duration: 60_000 });
+    await handedOver();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(await speeds(t)).toEqual(sent);
+    t.telemetry.stop();
+  });
+
+  it("puts the app's own version and build on every report, where there is one", async () => {
+    const t = await setup(undefined, undefined, { app: async () => ({ version: '1.0', build: '1793979385' }) });
+    expect((await t.events())[0]!.resource.attributes).toMatchObject({ 'app.version': '1.0', 'app.build': '1793979385' });
+    t.telemetry.stop();
+    const failed = await setup(undefined, undefined, { app: () => Promise.reject(new Error('no plugin')) });
+    expect((await failed.events())[0]!.resource.attributes).not.toHaveProperty('app.version');
+    failed.telemetry.stop();
+  });
+
+  it('turned on again, drops what was kept while it was off: the last run, updates, syncs, energy and reports', async () => {
+    const kept = { daily: [{ day: '2026-11-03', cpuSeconds: 5 }], exceptions: [{ kind: 'cpu' as const, cpuSeconds: 80 }] };
+    const updates: Pick<Updater, 'status' | 'subscribe' | 'rolledBack' | 'app'> = {
+      status: () => ({ state: 'failed', failure: 'network' }) as UpdateStatus,
+      subscribe: () => () => undefined,
+      rolledBack: async () => 41,
+      app: { updated: async () => ({ from: 1, to: 2 }) } as unknown as NonNullable<Updater['app']>,
+    };
+    const syncs = vi.fn().mockReturnValueOnce({ count: 40, bytes: 9000 }).mockReturnValue({ count: 1, bytes: 50 });
+    const sample = vi
+      .fn()
+      .mockResolvedValueOnce({ power: {}, processes: [{ process: 'main', cpuPercent: 90, idleWakeupsPerSecond: 9 }] })
+      .mockResolvedValue({ power: {}, processes: [{ process: 'main', cpuPercent: 2, idleWakeupsPerSecond: 1 }] });
+    const reports = vi.fn().mockResolvedValueOnce(kept).mockResolvedValue({ daily: [], exceptions: [] });
+    const t = await setup({ previous: { peak: 1, last: 1, warnings: 0, state: 'active', uptime: 9 } }, updates, { fresh: true, syncs, energy: { sample, reports } });
+    expect((await t.events()).map((e) => e.eventName)).toEqual(['app.start']);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const later = (await t.events()).slice(1);
+    expect(later.map((e) => e.eventName).sort()).toEqual(['app.energy.sample', 'app.heartbeat', 'app.sync.count']);
+    expect(later.find((e) => e.eventName === 'app.sync.count')!.attributes).toMatchObject({ 'sync.count': 1 });
+    expect(later.find((e) => e.eventName === 'app.energy.sample')!.attributes).toMatchObject({ 'energy.cpu_percent': 2 });
+  });
+
+  // iOS hands a day over after it ends, so one from while it was off can come after it's turned on.
+  it("never sends MetricKit's day for the day it was turned on again, or one before", async () => {
+    const daily = ['2026-11-02', '2026-11-03', '2026-11-04'].map((day) => ({ day, cpuSeconds: 5 }));
+    const t = await setup(undefined, undefined, { since: '2026-11-03', energy: { sample: async () => ({ power: {} }), reports: async () => ({ daily, exceptions: [] }) } });
+    const days = (await t.events()).filter((e) => e.eventName === 'app.energy.daily').map((e) => e.attributes['energy.day']);
+    expect(days).toEqual(['2026-11-04']);
   });
 
   it('still sends the heartbeat when the battery cannot be read', async () => {

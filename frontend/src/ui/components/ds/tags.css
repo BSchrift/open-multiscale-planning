@@ -205,6 +205,11 @@
   background: transparent;
 }
 
+/* The placeholder isn't drawn in the layer behind the field, so it keeps the type's own word spacing. */
+.tagfills > .tagfillsfield::placeholder {
+  word-spacing: normal;
+}
+
 /* The fill reaches 2px past the letters, which can't move, and takes the pill's small step above and below. */
 .tagfill {
   padding: 0.15em 0;

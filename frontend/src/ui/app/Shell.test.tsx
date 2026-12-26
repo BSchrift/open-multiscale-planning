@@ -42,7 +42,7 @@ describe('shell on desktop', () => {
     const labels = within(main()).getAllByRole('button').map((b) => b.textContent);
     // The brand, Capture and Search come first.
     expect(labels[2]).toMatch(/^Search/);
-    expect(labels.slice(3)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
+    expect(labels.slice(3)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
     expect(tab('Today')).toHaveAttribute('aria-current', 'page');
   });
 
@@ -65,9 +65,9 @@ describe('shell on desktop', () => {
     await showsPane('Today');
     // Screens load lazily, so wait for Today's content before leaving it.
     await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
-    await userEvent.click(tab('Goals'));
-    await showsPane('Goals');
-    expect(tab('Goals')).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(tab('Plan'));
+    await showsPane('Plan');
+    expect(tab('Plan')).toHaveAttribute('aria-current', 'page');
     expect(tab('Today')).not.toHaveAttribute('aria-current');
     expect(paneOf('Today')).toHaveAttribute('aria-hidden', 'true');
     expect(paneOf('Today')).not.toBeVisible();
@@ -83,8 +83,8 @@ describe('shell on desktop', () => {
       await renderApp();
       await showsPane('Today');
       await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
-      await userEvent.click(tab('Goals'));
-      await showsPane('Goals');
+      await userEvent.click(tab('Plan'));
+      await showsPane('Plan');
       expect(paneOf('Today')).toHaveStyle({ display: 'none' });
       expect(paneOf('Today')).not.toHaveAttribute('data-leave');
     } finally {
@@ -107,7 +107,7 @@ describe('shell on desktop', () => {
     try {
       await renderApp();
       await showsPane('Today');
-      for (const name of ['Goals', 'Week', /^Inbox/, 'Plan', 'Notes']) {
+      for (const name of ['One offs', 'Week', /^Inbox/, 'Plan', 'Notes']) {
         await userEvent.click(tab(name));
         await waitFor(() => expect(document.querySelector('.pane:not([aria-hidden="true"]) > :not(.backbtn)')).not.toBeNull());
       }
@@ -131,27 +131,27 @@ describe('shell on desktop', () => {
       await renderApp();
       await showsPane('Today');
       await waitFor(() => expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0));
-      await userEvent.click(tab('Goals'));
-      await showsPane('Goals');
-      await waitFor(() => expect(paneOf('Goals')!.childElementCount).toBeGreaterThan(0));
+      await userEvent.click(tab('Plan'));
+      await showsPane('Plan');
+      await waitFor(() => expect(paneOf('Plan')!.childElementCount).toBeGreaterThan(0));
       await finish();
       await userEvent.click(tab('Today'));
-      // Today is above Goals in the sidebar, so it comes in from the left, and Goals goes off to the right.
+      // Today is above Plan in the sidebar, so it comes in from the left, and Plan goes off to the right.
       expect(paneOf('Today')!.dataset.enter).toBe('previous');
-      expect(paneOf('Goals')!.dataset.leave).toBe('previous');
+      expect(paneOf('Plan')!.dataset.leave).toBe('previous');
       await finish();
-      // Goals comes in again from the right, pushing Today out to the left; back to Today before it has.
-      await userEvent.click(tab('Goals'));
-      expect(paneOf('Goals')!.dataset.enter).toBe('next');
+      // Plan comes in again from the right, pushing Today out to the left; back to Today before it has.
+      await userEvent.click(tab('Plan'));
+      expect(paneOf('Plan')!.dataset.enter).toBe('next');
       expect(paneOf('Today')!.dataset.leave).toBe('next');
       await userEvent.click(tab('Today'));
       expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
       expect(paneOf('Today')).not.toHaveAttribute('data-leave');
       expect(paneOf('Today')!.dataset.enter).toBe('previous');
-      expect(paneOf('Goals')!.dataset.leave).toBe('previous');
+      expect(paneOf('Plan')!.dataset.leave).toBe('previous');
       await finish();
       expect(paneOf('Today')).not.toHaveStyle({ display: 'none' });
-      expect(paneOf('Goals')).toHaveStyle({ display: 'none' });
+      expect(paneOf('Plan')).toHaveStyle({ display: 'none' });
     } finally {
       delete (Element.prototype as { getAnimations?: unknown }).getAnimations;
     }
@@ -161,8 +161,8 @@ describe('shell on desktop', () => {
     // Something to plan, so Today has its card to plan.
     await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     expect(await screen.findByRole('region', { name: 'Today' })).toBe(paneOf('Today'));
-    await userEvent.click(tab('Goals'));
-    expect(await screen.findByRole('region', { name: 'Goals' })).toBe(paneOf('Goals'));
+    await userEvent.click(tab('Plan'));
+    expect(await screen.findByRole('region', { name: 'Plan' })).toBe(paneOf('Plan'));
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
     await userEvent.click(tab('Today'));
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
@@ -291,8 +291,8 @@ describe('block prompts', () => {
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
     const t = await renderApp({ layout: 'phone', seed: running });
     await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 2:05pm/ });
-    await userEvent.click(tab('Goals'));
-    await showsPane('Goals');
+    await userEvent.click(tab('Plan'));
+    await showsPane('Plan');
     await blockEnds(t);
     await userEvent.click(tab('Today'));
     await showsPane('Today');
@@ -344,7 +344,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'One offs', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 
@@ -352,7 +352,7 @@ describe('shell on phone', () => {
     await renderApp({ layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: 'More' }));
     // A row's name starts with its label and goes on with its live line.
-    for (const name of ['Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']) expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    for (const name of ['Notes', 'Analytics', 'Done', 'Settings']) expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Settings/ }));
     await showsPane('Settings');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
@@ -413,9 +413,9 @@ describe('shell on phone', () => {
 describe('navigation', () => {
   it('a cross-link switches tab, and back returns to the source', async () => {
     const t = await renderScreen('today', { layout: 'phone' });
-    act(() => t.nav().go('goals', { project: 'p1' }));
-    expect(t.nav().tab).toBe('goals');
-    expect(t.nav().route).toMatchObject({ area: 'goals', params: { project: 'p1' } });
+    act(() => t.nav().go('plan', { project: 'p1' }));
+    expect(t.nav().tab).toBe('plan');
+    expect(t.nav().route).toMatchObject({ area: 'plan', params: { project: 'p1' } });
     expect(t.nav().backLabel).toBe('Today');
     act(() => t.nav().back());
     expect(t.nav().tab).toBe('today');
@@ -423,17 +423,17 @@ describe('navigation', () => {
 
   it('going to the page already open adds nothing to go back through', async () => {
     const t = await renderScreen('today');
-    act(() => t.nav().go('goals', { project: 'p1' }));
-    act(() => t.nav().go('goals', { project: 'p1' }));
+    act(() => t.nav().go('plan', { project: 'p1' }));
+    act(() => t.nav().go('plan', { project: 'p1' }));
     act(() => t.nav().back());
     expect(t.nav().tab).toBe('today');
-    expect(t.nav().stacks.goals).toHaveLength(1);
+    expect(t.nav().stacks.plan).toHaveLength(1);
   });
 
   it('a phone sub-area lights More, while on desktop it is its own tab', () => {
     expect(tabForArea('settings', 'phone')).toBe('more');
     expect(tabForArea('settings', 'desktop')).toBe('settings');
-    expect(tabForArea('goals', 'phone')).toBe('goals');
+    expect(tabForArea('oneoffs', 'phone')).toBe('oneoffs');
   });
 
   it('has a tab for every page on desktop, and on phone only five', () => {
@@ -529,8 +529,8 @@ describe('the notice for the new Mac app', () => {
     expect(tab('Today')).toHaveFocus();
     expect(statusIn()).toHaveTextContent('Hidden until Multiscale next opens.');
     // It stays hidden as the app goes on.
-    await userEvent.click(tab('Goals'));
-    await showsPane('Goals');
+    await userEvent.click(tab('Plan'));
+    await showsPane('Plan');
     expect(within(main()).queryByText('Install the new Mac app')).toBeNull();
   });
 });

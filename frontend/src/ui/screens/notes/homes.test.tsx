@@ -28,13 +28,10 @@ async function seed(w: Writer) {
 }
 
 describe("a note's home shows it", () => {
-  it('on an open goal card, in one Notes row grouped by home, and nowhere on a closed one', async () => {
-    await renderScreen('goals', { seed });
+  it('in its goal in full, in one Notes row grouped by home', async () => {
+    await renderScreen('plan', { seed, params: { show: 'g1' } });
     // The first render of a screen loads it, which takes longer on a busy machine.
-    const home = await screen.findByRole('button', { name: /^Home/, expanded: false }, { timeout: 5000 });
-    expect(screen.queryByRole('button', { name: /^Notes, / })).toBeNull();
-    await userEvent.click(home);
-    const row = await screen.findByRole('button', { name: 'Notes, 2 notes' });
+    const row = await screen.findByRole('button', { name: 'Notes, 2 notes' }, { timeout: 5000 });
     expect(row).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(row);
     expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Home', 'Kitchen redo']);
@@ -43,13 +40,13 @@ describe("a note's home shows it", () => {
   });
 
   it("in a Notes section on the project's page", async () => {
-    await renderScreen('goals', { seed, layout: 'phone', params: { project: 'p1' } });
+    await renderScreen('plan', { seed, layout: 'phone', params: { project: 'p1' } });
     const section = await screen.findByRole('region', { name: 'Notes' }, { timeout: 5000 });
     expect(within(section).getAllByRole('button').map((b) => b.querySelector('.ntitle')?.textContent)).toEqual(['Tiles: 10x10 white']);
   });
 
   it("in the practice's popup", async () => {
-    await renderScreen('goals', { seed, layout: 'phone', params: { show: 'pr1' } });
+    await renderScreen('plan', { seed, layout: 'phone', params: { show: 'pr1' } });
     const sheet = await screen.findByRole('dialog', { name: 'Morning run' }, { timeout: 5000 });
     expect(within(within(sheet).getByRole('region', { name: 'Notes' })).getByRole('button', { name: /^Shoe size 44/ })).toBeInTheDocument();
   });

@@ -101,10 +101,11 @@ final class PlanningUITests: ShellTestCase {
         let app = launchApp(seed: "Seed planning stretch", toastsStay: true)
         let on = appToday()
         // Every six weeks, this stretch planned and ending in four days, so planning the next, 5 to 46 days out, is due.
-        // Plan opens on the stretch's card, which names this stretch and offers the next.
+        // The current plan's card names this stretch and offers the next.
         onTab("Plan", app.webButton("Plan the next stretch"), in: app)
-        exists(app.labeled("This stretch · Every 6 weeks"))
-        exists(app.labeled("\(md(days(on, -37))) to \(md(days(on, 4)))"))
+        let current = app.webButton(startingWith: "Current plan, ")
+        exists(current)
+        XCTAssertTrue(current.label.contains("\(md(days(on, -37))) to \(md(days(on, 4)))"), current.label)
         inFlow(drawn: "stretch:drawn") { app.tapWeb("Plan the next stretch") }
         app.tap(step("Projects", in: app), until: app.labeled("Add milestone Share a loaf to this plan"))
 
@@ -125,14 +126,15 @@ final class PlanningUITests: ShellTestCase {
         let dated = app.labeled("Undo: Shape the first loaf, \(md(moved)).")
         app.tapLabeled("Set date", until: dated)
 
-        // Finish lists both changes with their Undo, then sets the plan, which the Plan page shows as the next.
+        // Finish lists both changes with their Undo, then sets the plan, which the current plan in full has at its foot.
         app.tap(step("Finish", in: app), until: app.labeled(containing: "Ready for "))
         exists(app.labeled(startingWith: "Undo: Added Share a loaf to this plan, "))
         exists(dated)
         // The toast goes on with the time planning's block freed.
         let next = "\(md(days(on, 5))) to \(md(days(on, 46)))"
         finish(app, until: app.labeled(startingWith: "Your plan for \(next) is set."))
-        exists(app.labeled("Next stretch, \(next)"))
+        app.tap(current, until: app.labeled("Next stretch, \(next)"))
+        exists(app.labeled(containing: "Every 6 weeks"))
         // Only the next plan holds Share a loaf: this stretch's has no milestones.
         exists(app.labeled("Share a loaf"))
 
@@ -142,7 +144,7 @@ final class PlanningUITests: ShellTestCase {
         app.chooseAndCheck("Months", in: "In")
         // Its toast is plain, which by itself goes after three and a half seconds: it's read first, then the cadence it set.
         app.tapWeb("Save", until: app.labeled("Your new cadence starts \(md(days(on, 5)))."))
-        exists(app.labeled("This stretch · Every 6 months"))
+        exists(app.labeled(containing: "Every 6 months"))
     }
 
     func testWithNothingPlannedTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone() {
@@ -171,10 +173,11 @@ final class PlanningUITests: ShellTestCase {
         exists(app.labeled("Learn to bake bread"))
 
         // Finish sets it. Planned once, the Plan page no longer offers a first stretch. The next is due in this one's last
-        // week, which depends on how near the quarter's end today is: then the stretch's card offers it; before then the
-        // card says when its planning opens, and Plan's menu offers it early.
+        // week, which depends on how near the quarter's end today is: then the current plan offers it; before then it says
+        // when its planning opens, and Plan's menu offers it early.
         app.tap(step("Finish", in: app), until: app.labeled(containing: "Ready for "))
         finish(app, until: app.labeled(startingWith: "Your plan for \(first) is set."))
+        app.tapWeb(startingWith: "Current plan, ", until: app.webButton("Back to Plan"))
         let offer = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Plan the next stretch' OR label BEGINSWITH 'Next planning '")).firstMatch
         exists(offer)
         if offer.label.hasPrefix("Next planning ") {

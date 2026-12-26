@@ -1,0 +1,1 @@
+Plan holds your goals: a card for the current plan and one for each goal, and each opens in full.

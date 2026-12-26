@@ -193,8 +193,15 @@ final class SignedInUITests: XCTestCase {
         onTab("Inbox", label: label, element, in: app, file: file, line: line)
     }
 
-    /// A deployment's hosted sign-in page, in the browser sheet over the app. The local stack's signs in with no page.
+    /// A deployment's hosted sign-in page, in the browser sheet over the app. The local stack's signs in with no page, and
+    /// a deployment's goes straight back to Settings, signed in, while the browser remembers an earlier test's sign-in.
     func signInOnHostedPage(_ app: XCUIApplication, _ user: Target.User) {
+        let signedIn = app.webButton("Sign out")
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline && !app.secureTextFields.firstMatch.exists {
+            if signedIn.exists { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
         fillHostedSignIn(app, user)
         app.typeText("\n")
         dismissSavePassword(app, within: 10)

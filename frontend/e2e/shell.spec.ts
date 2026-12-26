@@ -17,15 +17,15 @@ test('starts at setup on an empty database, then shows the shell', async ({ page
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav).toBeVisible();
   if (info.project.name === 'phone') {
-    await expect(nav.getByRole('button')).toHaveText(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    await expect(nav.getByRole('button')).toHaveText(['Today', 'Plan', 'Inbox', 'One offs', 'More']);
     await nav.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(pane(page, 'Settings')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
   } else {
-    await expect(nav.locator('.nav button')).toHaveText(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
-    await nav.getByRole('button', { name: 'Goals' }).click();
-    await expect(pane(page, 'Goals')).toBeVisible();
+    await expect(nav.locator('.nav button')).toHaveText(['Today', 'Inbox', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
+    await nav.getByRole('button', { name: 'Plan' }).click();
+    await expect(pane(page, 'Plan')).toBeVisible();
   }
 
   const capture = info.project.name === 'phone' ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /Capture/ });
@@ -104,13 +104,13 @@ test('screens whose code is slow to arrive, tapped through quickly, each end dra
   await actMidSlide(page);
   const held: Route[] = [];
   let holding = true;
-  await page.route(/\/src\/ui\/(screens\/(plan|inbox|goals)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
+  await page.route(/\/src\/ui\/(screens\/(plan|inbox|oneoffs)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
   await openSeeded(page);
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  for (const name of ['Plan', 'Inbox', 'Goals', 'More', 'Today', 'Plan', 'Inbox']) await tabButton(page, name).click();
+  for (const name of ['Plan', 'Inbox', 'One offs', 'More', 'Today', 'Plan', 'Inbox']) await tabButton(page, name).click();
   holding = false;
   for (const route of held.splice(0)) await route.continue();
-  for (const name of ['Inbox', 'Plan', 'Goals', 'More', 'Today']) {
+  for (const name of ['Inbox', 'Plan', 'One offs', 'More', 'Today']) {
     await tabButton(page, name).click();
     // Today opens scrolled down its day, past its title.
     const drawn = name === 'Today' ? pane(page, name).getByRole('region', { name: "Today's timeline" }) : pane(page, name).getByRole('heading', { name, level: 1 });
@@ -147,7 +147,7 @@ test('phone: each tab scrolled to the end leaves nothing under the + button, at 
   await openSeeded(page, busy);
   for (const body of [17, 53]) {
     await textSize(page, body);
-    for (const tab of ['Today', 'Plan', 'Inbox', 'Goals']) {
+    for (const tab of ['Today', 'Plan', 'Inbox', 'One offs']) {
       await tabButton(page, tab).click();
       await expect(pane(page, tab)).toBeVisible();
       await settled(page);

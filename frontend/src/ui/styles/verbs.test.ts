@@ -29,7 +29,7 @@ describe('the retired verbs', () => {
     expect(retired('ui/screens/plan/Flow.tsx', 'Finish plan')).toBe(false);
     expect(retired('ui/screens/today/Phone.tsx', 'Finish planning next week')).toBe(false);
     expect(retired('ui/screens/planning/pick/PastEnd.tsx', 'Finish project')).toBe(true);
-    expect(retired('ui/screens/goals/GoalsPage.tsx', 'Finish')).toBe(true);
+    expect(retired('ui/screens/goals/ProjectView.tsx', 'Finish')).toBe(true);
   });
 
   it("allow Keep them only as the answer that keeps a task's blocks when Pick takes it out of the week", () => {

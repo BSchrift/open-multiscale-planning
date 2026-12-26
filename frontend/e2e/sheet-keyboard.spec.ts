@@ -6,7 +6,7 @@
 // screenshots. The iPhone's own versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, textSize } from './seed';
+import { addTo, openGoal, openInGoal, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -119,12 +119,7 @@ async function typeLines(page: Page, sheet: Locator, bar: Locator): Promise<void
   }
 }
 
-async function openProject(page: Page) {
-  await nav(page).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-}
+const openProject = (page: Page) => openInGoal(page, 'Learn to bake bread', 'Bake a sourdough loaf');
 
 test("Add task's Add and Cancel stay at the foot of its sheet, where Add adds", async ({ page }, info) => {
   await openProject(page);
@@ -181,8 +176,7 @@ test("Process's forms for a new practice, goal and project keep their buttons ab
 });
 
 test('a tall Add a one off keeps Add above the keyboard', async ({ page }, info) => {
-  await nav(page).getByRole('button', { name: 'More' }).click();
-  await page.getByRole('button', { name: /^One offs/ }).click();
+  await nav(page).getByRole('button', { name: 'One offs' }).click();
   await page.locator(".pane[aria-label='One offs']:visible").getByRole('button', { name: 'Add one off' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a one off' });
   // The twelve months make it taller than the room the keyboard leaves.
@@ -193,9 +187,8 @@ test('a tall Add a one off keeps Add above the keyboard', async ({ page }, info)
 });
 
 test('Add practice and Capture with its details open keep their buttons above the keyboard', async ({ page }, info) => {
-  await nav(page).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: 'Add practice', exact: true }).first().click();
+  await openGoal(page, 'Learn to bake bread');
+  await addTo(page, 'Learn to bake bread', 'Add practice');
   const practice = page.getByRole('dialog', { name: 'Add practice' });
   const top = await keyboardUp(page);
   await page.screenshot({ path: info.outputPath('add-practice.png') });

@@ -20,6 +20,8 @@ import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../plat
 import type { BrowserPermission } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
+import { useDiagnostics } from '../../app/diagnostics';
+import { useDrawn } from '../../app/drawn';
 import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
 import type { Layout, ScreenProps } from '../../app/registry';
@@ -75,6 +77,8 @@ function Account(props: { layout: Layout }) {
   const { sync, clock, history } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
+  // Each card reads its own data, and this one is at the top.
+  useDrawn('nav.settings', !!status);
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;
@@ -567,12 +571,22 @@ function DataRetention(props: { layout: Layout }) {
   );
 }
 
-/** Recent errors and syncs on this device as a file, for looking into a problem (core/diagnosticLog.ts). */
+/**
+ * Whether this device reports how the app runs, and its recent errors and syncs as a file, for looking into a problem
+ * (core/diagnosticLog.ts).
+ */
 function Diagnostics(props: { layout: Layout }) {
-  const { platform, db, clock } = useApp();
+  const { platform, db, clock, sync } = useApp();
+  const [reports, setReports] = useDiagnostics();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const phone = props.layout === 'phone';
+  const row = phone ? 'rowline' : 'setrow';
+  const toggle = () => {
+    const next = reports.on ? { on: false } : { on: true, since: nowInstant(clock).slice(0, 10) };
+    setReports(next);
+    sync?.setReports(next);
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -587,7 +601,16 @@ function Diagnostics(props: { layout: Layout }) {
   };
   return (
     <Section title="Diagnostics">
-      <div className={phone ? 'stack8' : 'setrow'}>
+      <div className={row}>
+        <div>
+          <label className="taskrow">
+            <Checkbox checked={reports.on} onChange={toggle} />
+            <span>Send diagnostics</span>
+          </label>
+          <p className="small quiet">How the app runs on this device.</p>
+        </div>
+      </div>
+      <div className={row}>
         <span className={phone ? 'small' : undefined}>{`This device's errors and syncs from the last ${MAX_LOG_AGE_DAYS} days.`}</span>
         <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
           Export diagnostic log

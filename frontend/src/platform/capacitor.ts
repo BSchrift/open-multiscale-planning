@@ -317,6 +317,10 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
         return () => void handle.then((h) => h.remove());
       },
     },
+    appVersion: async () => {
+      const { version, build } = await App.getInfo();
+      return { version, build };
+    },
     energy: { sample: () => NativeEnergy.sample(), reports: () => NativeEnergy.reports() },
     updates: {
       install: ({ manifest, signature, files }) =>

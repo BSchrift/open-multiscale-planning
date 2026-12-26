@@ -120,6 +120,8 @@ export function useTaskSearch(o: {
   busy?: boolean;
   /** The new task's row, before what's typed: "New Inbox task". */
   newWords: string;
+  /** The name in what's typed, which the new task's row shows, if some of it isn't, as the tags at the end of Capture's. */
+  named?: ((typed: string) => string) | undefined;
   onNew(): void;
   onPick(key: string): void;
   chip?: ((key: string) => FoundChip | undefined) | undefined;
@@ -142,7 +144,7 @@ export function useTaskSearch(o: {
     const chip = o.chip?.(t.key);
     return {
       key: t.key,
-      said: [t.title, t.where, t.meta, t.tag].filter(Boolean).join(', '),
+      said: [t.title, t.where, t.meta, t.hint].filter(Boolean).join(', '),
       off: t.off,
       body: (
         <>
@@ -151,7 +153,7 @@ export function useTaskSearch(o: {
             <span className="pktitle">{mark(t.title, sought)}</span>
             <span className="pkmeta">{t.meta}</span>
           </span>
-          {t.tag && !t.off && <span className={`pktag${t.quiet ? ' mute' : ''}`}>{t.tag}</span>}
+          {t.hint && !t.off && <span className={`pktag${t.quiet ? ' mute' : ''}`}>{t.hint}</span>}
         </>
       ),
       ...(chip && {
@@ -168,7 +170,8 @@ export function useTaskSearch(o: {
       }),
     };
   };
-  const newText = sought ? `${o.newWords}: ${sought}` : o.newWords;
+  const named = o.named ? o.named(sought) : sought;
+  const newText = named ? `${o.newWords}: ${named}` : o.newWords;
   const groups = useMemo((): ChoiceGroup[] => {
     if (!shown) return [];
     let room = MAX_SHOWN;

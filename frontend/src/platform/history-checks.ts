@@ -1,15 +1,16 @@
-// Times what Today, Week, Plan your week, the iPhone's widgets, Done, Notes, the tag list and the stretch review's untouched tasks read on a device's own database, a tag's rename, Week's figures from it, and Search's list, after the history-scale test's first sync. The iPhone
+// Times what Today, Week, Plan your week, the iPhone's widgets, Done and its All, Notes, the tag list and the stretch review's untouched tasks read on a device's own database, a tag's rename, Week's figures from it, and Search's list, after the history-scale test's first sync. The iPhone
 // check page and the browser and Mac specs (frontend/e2e/history) run it in the app's page, so it goes through the same
 // driver the app does. Never shipped in the app.
 
 import { fixedClock } from '../core/clock';
-import { localDate, weekStart } from '../core/dates';
+import { addWeeks, localDate, weekStart } from '../core/dates';
 import type { Db } from '../core/db';
 import { backlogTouches } from '../core/backlog';
+import { DonePages, findDone, loadDonePage } from '../core/done';
 import { HISTORY } from '../core/history-testing';
 import { loadWidgetData } from '../core/widgetSnapshot';
-import { notesList, SQL, tagList } from '../core/queries';
-import { transact } from '../core/records';
+import { finishTags, notesList, SQL, tagList } from '../core/queries';
+import { getSettings, transact } from '../core/records';
 import type { Writer } from '../core/records';
 import { matcher, searchList } from '../core/search';
 import { retag } from '../core/tags';
@@ -72,6 +73,7 @@ export async function timeHistoryQueries(db: Db, now: () => number = () => perfo
     widget_data_ms: await time(() => loadWidgetData(db, clock)),
     // Everything Done waits for before it draws, as the screen reads it.
     done_query_ms: await time(() => loadDoneScreen(db, clock, localDate(clock.now(), HISTORY.zone))),
+    ...(await timeAllDone(db, time)),
     notes_list_ms: await time(() => notesList(db)),
     // A keystroke's work: the list is loaded once, and each one filters it.
     notes_search_ms: await (async () => {
@@ -97,6 +99,36 @@ export async function timeHistoryQueries(db: Db, now: () => number = () => perfo
     deleted_records: (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE json_type(data, '$.deleted_at') = 'text'"))!.n,
     ...(await timeSearch(db, now)),
   };
+}
+
+/**
+ * Done's All, everything done: what it waits for before it draws; the next page, four years back; ten pages shown, after
+ * one finish in the middle of them changes; the slowest of KEYS typed, once Search's list is made; the first page with
+ * the least common tag chosen, whose finishes are the furthest apart; and the filter's counts, read after the list.
+ */
+async function timeAllDone(db: Db, time: ReturnType<typeof timer>) {
+  const clock = fixedClock(HISTORY.now, HISTORY.zone);
+  const today = localDate(clock.now(), HISTORY.zone);
+  const rarest = (await tagList(db)).reduce((a, b) => (b.n < a.n ? b : a), { tag: '', n: Infinity }).tag;
+  const shown = new DonePages(clock);
+  const { days } = await shown.read(db, today, null, 10);
+  const middle = days[Math.floor(days.length / 2)]!.finished[0]!.id;
+  await searchList(db).ready();
+  let done_search_ms = 0;
+  for (const typed of KEYS) done_search_ms = Math.max(done_search_ms, await time(() => findDone(db, clock, { typed, about: 30 })));
+  const times = {
+    done_all_ms: await time(async () => [await getSettings(db), await new DonePages(clock).read(db, today, null, 1)]),
+    done_page_ms: await time(() => loadDonePage(db, clock, addWeeks(today, -208))),
+    done_change_ms: await time(() => {
+      shown.changed({ source: 'local', ids: [middle] });
+      return shown.read(db, today, null, 10);
+    }),
+    done_search_ms,
+    done_filter_ms: await time(() => new DonePages(clock).read(db, today, { tags: [rarest], match: 'any' }, 1)),
+    done_counts_ms: await time(() => finishTags(db)),
+  };
+  searchList(db).drop();
+  return times;
 }
 
 /**

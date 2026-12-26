@@ -10,6 +10,7 @@ import { applyPlanChange, doneInPlan, effectiveDue, msInPlan, msReached, pinStre
 import type { PlanChange, PlanContext, Stretch } from '../../../core/plan';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
 import { addStretchMinutes, finishStretchPlanning, stopPlanning, stretchPlanningId } from '../../../core/planning';
+import { reached } from '../../../core/reached';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
 import { recorded } from '../../../core/undo';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
@@ -517,7 +518,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => stop.run())
       .then(() => {
         close();
-        nav.go('goals', { show: id });
+        nav.go('plan', { show: id });
         toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
@@ -526,7 +527,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => stop.run())
       .then(() => {
         close();
-        nav.go('goals', { project: id });
+        nav.go('plan', { project: id });
         toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
@@ -691,6 +692,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       week,
     );
     if (done === undefined) return;
+    reached('app.stretch.planned');
     // Nothing has reached the Inbox since its step was continued from, so weekly planning can start on Pick tasks.
     const sorted = flow.inbox !== null && data.inbox.every((i) => flow.inbox!.includes(i.id));
     resetFlow();

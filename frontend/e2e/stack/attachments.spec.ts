@@ -139,8 +139,7 @@ test('a link, a photo and a file added on one device reach another, which opens 
   // The same popup on a phone's screen, a sheet from the bottom, with the photo kept on the device from before.
   await b.page.setViewportSize({ width: 390, height: 844 });
   await b.page.reload();
-  await b.page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
-  await b.page.getByRole('button', { name: /^One offs/ }).click();
+  await b.page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
   await b.page.getByRole('button', { name: title, exact: true }).click();
   await expect(popup.locator('.taskpopgrab')).toBeVisible();
   await expect(popup.locator('.attachicon img')).toBeVisible();

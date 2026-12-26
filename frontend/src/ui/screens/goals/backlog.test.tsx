@@ -34,14 +34,14 @@ async function backdate(w: Writer, ids: readonly string[], at: string) {
 const backlogTasks = async (t: { db: Parameters<typeof listRecords>[0] }) =>
   (await listRecords(t.db, 'task')).filter((x) => x.project_id === 'backlog:g1' && !x.deleted_at);
 
-describe('A goal backlog on Goals, desktop', () => {
+describe('A goal backlog in its goal, desktop', () => {
   const open = async (seed = bread) => {
-    const t = await renderScreen('goals', { seed });
-    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
+    const t = await renderScreen('plan', { seed, params: { show: 'g1' } });
+    await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread' });
     return t;
   };
 
-  it("is the goal's last row, opens in place in arrival order, and the goal's own add row keeps only projects and practices", async () => {
+  it("opens in place in arrival order, with its count at the list's own head", async () => {
     await open();
     const row = screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' });
     expect(row).toHaveAttribute('aria-expanded', 'false');
@@ -59,20 +59,11 @@ describe('A goal backlog on Goals, desktop', () => {
     expect(within(list).getByText('Untouched since Apr 2, 20m')).toBeVisible();
     expect(within(list).getByText('Untouched since Apr 2, 1h')).toBeVisible();
     expect(screen.getAllByRole('button', { name: /^Add task/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Add task to Learn to bake bread, No project']);
-    expect(screen.getByRole('button', { name: 'Add project' })).toBeVisible();
   });
 
-  it('counts its tasks on the closed goal, and shows No tasks on a goal with none', async () => {
-    await renderScreen('goals', {
-      seed: async (w) => {
-        await bread(w);
-        // A project that needs you shows in place of the counts line, so this goal has a practice instead.
-        await w.delete('project', 'p1');
-        await w.create('practice', { objective_id: 'g1', title: 'Stretch', target_min: 15, per: 'day', state: 'active', preferred_times: [420] }, 'pr1');
-      },
-    });
-    expect(await screen.findByText('1 practice, 2 tasks with no project')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: /^Run a 10k/ }));
+  it('says No tasks in a goal with none', async () => {
+    await renderScreen('plan', { seed: bread, params: { show: 'g2' } });
+    await screen.findByRole('heading', { level: 1, name: 'Run a 10k' });
     expect(screen.getByRole('button', { name: 'No project, No tasks' })).toBeVisible();
   });
 
@@ -338,37 +329,39 @@ describe('A goal backlog on Goals, desktop', () => {
   });
 
   it("never makes a goal active: one with only a backlog that has gone quiet is still asked about", async () => {
-    await renderScreen('goals', {
+    await renderScreen('plan', {
+      params: { show: 'g3' },
       seed: async (w) => {
         await w.create('objective', { title: 'Grow vegetables', state: 'active' }, 'g3');
         await addToBacklog(w, 'g3', { title: 'Ask about an allotment' }, fixedClock('2026-04-02T12:00:00Z'));
         await backdate(w, (await w.sql.all<{ id: string }>('SELECT id FROM records')).map((r) => r.id), '2026-04-02T12:00:00Z');
       },
     });
-    expect(await screen.findByText('Nothing active. 1 task with no project. Still a goal?')).toBeVisible();
+    expect(await screen.findByText('Still a goal?')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'No project, 1 task' })).toBeVisible();
   });
 });
 
-describe('A goal backlog on Goals, phone', () => {
-  it('is a row on the goal card that pushes its page, headed by the goal', async () => {
-    const t = await renderScreen('goals', { layout: 'phone', seed: bread });
-    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
+describe('A goal backlog, phone', () => {
+  it('is a row in its goal that pushes its page, headed by the goal', async () => {
+    const t = await renderScreen('plan', { layout: 'phone', seed: bread, params: { show: 'g1' } });
+    await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread' });
     await userEvent.click(screen.getByRole('button', { name: 'No project, 2 tasks, 1h 20m' }));
     expect(t.nav().route.params).toEqual({ backlog: 'g1' });
   });
 
   it('as its own page, takes focus on its heading, which names the goal', async () => {
-    await renderScreen('goals', { layout: 'phone', seed: bread, params: { backlog: 'g1' } });
+    await renderScreen('plan', { layout: 'phone', seed: bread, params: { backlog: 'g1' } });
     const heading = await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread No project' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' })).toHaveTextContent('Add task');
   });
 
-  it("adds from the goal card's + Task, in a sheet", async () => {
-    const t = await renderScreen('goals', { layout: 'phone', seed: bread });
-    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' }));
+  it("adds from the goal's Add, in a sheet", async () => {
+    const t = await renderScreen('plan', { layout: 'phone', seed: bread, params: { show: 'g1' } });
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add to Learn to bake bread' }))[0]!);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add task' }));
     const sheet = await screen.findByRole('dialog', { name: 'Add task to Learn to bake bread, No project' });
     await userEvent.type(within(sheet).getByRole('combobox', { name: 'Title' }), 'Order rye flour');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add' }));
@@ -376,8 +369,9 @@ describe('A goal backlog on Goals, phone', () => {
     expect((await backlogTasks(t)).map((x) => x.title)).toContain('Order rye flour');
     expect(screen.getByRole('button', { name: 'No project, 3 tasks, 2h 20m' })).toBeVisible();
   });
+
   it('makes a project from selected tasks on its page, in a sheet, with focus back on Select', async () => {
-    const t = await renderScreen('goals', { layout: 'phone', seed: bread, params: { backlog: 'g1' } });
+    const t = await renderScreen('plan', { layout: 'phone', seed: bread, params: { backlog: 'g1' } });
     await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread No project' });
     await userEvent.click(screen.getByRole('button', { name: 'Select tasks in Learn to bake bread, No project' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Watch a shaping video' }));

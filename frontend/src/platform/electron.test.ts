@@ -65,6 +65,17 @@ describe('the Electron platform', () => {
     expect(fake.ready).toHaveBeenCalledOnce();
   });
 
+  it("reads the Mac app's version, which ends in its build, from what Electron adds to the user agent", async () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get');
+    const mac = (app: string) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ${app}Chrome/144.0.0.0 Electron/40.1.0 Safari/537.36`;
+    agent.mockReturnValue(mac('Multiscale/0.1.1793979385 '));
+    expect(await platform.appVersion!()).toEqual({ version: '0.1.1793979385', build: '1793979385' });
+    // Run without its own name, as in development, Electron leaves it out.
+    agent.mockReturnValue(mac(''));
+    expect(await platform.appVersion!()).toBeUndefined();
+    agent.mockRestore();
+  });
+
   it('saves a capture to the Inbox, queued to sync, tells subscribers, and then acknowledges', async () => {
     const changes: string[] = [];
     platform.db.subscribe((c) => changes.push(c.source));

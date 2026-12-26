@@ -183,6 +183,32 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
 });
 
+test("a tag typed at the end of a capture window line becomes the task's tag when someone has it, and other #words stay", async () => {
+  const { app: running, page } = await launch();
+  // A note tagged #errands, so the tag is one someone has.
+  await begin(page);
+  await page.evaluate(async () => {
+    const db = (window.multiscaleElectron as ElectronBridge).db;
+    await db.run("INSERT INTO records (id, type, data, clocks) VALUES ('n1', 'memo', ?, '{}')", [JSON.stringify({ title: 'Shops on the high street', tags: ['errands'] })]);
+    await db.exec('COMMIT');
+  });
+  const capture = await captureWindow(running);
+  const field = capture.getByRole('textbox', { name: 'Capture' });
+  await field.fill('Buy milk #Errands');
+  await field.press('Enter');
+  const tagged = () =>
+    page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title, tags FROM task WHERE kind = 'inbox' ORDER BY title", []));
+  await expect.poll(tagged).toEqual([{ title: 'Buy milk', tags: '["errands"]' }]);
+
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await field.fill('Post the parcel #town');
+  await field.press('Enter');
+  await expect.poll(tagged).toEqual([
+    { title: 'Buy milk', tags: '["errands"]' },
+    { title: 'Post the parcel #town', tags: null },
+  ]);
+});
+
 test('a save that fails keeps the text and says so', async () => {
   const { app: running, page } = await launch();
   // In a transaction of its own, so the page's startup one can't end around the drop and undo it.
@@ -492,6 +518,13 @@ test('closing the window keeps the app running in the tray, and it comes back', 
   await running.evaluate(({ app: a }) => void a.emit('activate'));
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
   expect(await page.evaluate(() => 1 + 1)).toBe(2);
+});
+
+// How telemetry knows the Mac app's own version (platform/electron.ts), on apps from before anything else said it.
+test("the page's user agent holds the Mac app's version, before Chrome's", async () => {
+  const { app: running, page } = await launch();
+  const version = await running.evaluate(({ app: a }) => a.getVersion());
+  expect(/\/(\S+) Chrome\//.exec(await page.evaluate(() => navigator.userAgent))?.[1]).toBe(version);
 });
 
 test("the page reads each process's CPU and idle wakeups and the power source, for telemetry, with the window closed too", async () => {
@@ -841,7 +874,7 @@ test('a clock installed as soon as launch() returns reaches the hidden capture w
 });
 
 /** Each main area's tab on desktop, by the start of its name. */
-const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
+const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
 
 test('the window keeps to 900 by 600 at its smallest, and every main screen fits it without scrolling sideways', async () => {
   // Past the content security policy, as the screen specs run, for the clock's stand-in.

@@ -51,7 +51,7 @@ final class ShellUITests: ShellTestCase {
         app.tapWeb("Next")
         app.type("Learn to bake bread", into: app.page.textFields["A goal or a thought"])
         app.tapWeb("Add goal")
-        for tab in ["Today", "Plan", "Goals", "More"] { exists(app.webButton(tab)) }
+        for tab in ["Today", "Plan", "One offs", "More"] { exists(app.webButton(tab)) }
         // Week's day is Today's, with the week's strip over it, so there's no Week tab.
         XCTAssertFalse(app.webButton("Week").exists, "the tab bar still has Week")
         exists(app.webButton("Capture a task"))
@@ -59,9 +59,9 @@ final class ShellUITests: ShellTestCase {
         // Setup finished in the plugin's database, so a new process goes straight to the shell, goal and all.
         app.terminate()
         app.launchLoaded()
-        exists(app.webButton("Goals"), timeout: launchPatience)
+        exists(app.webButton("Plan"), timeout: launchPatience)
         XCTAssertFalse(app.webText("Welcome").exists)
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
     }
 
     /// Text follows the phone's text-size setting, as Apple's text styles do: the tab bar's labels, and so its buttons,
@@ -91,13 +91,13 @@ final class ShellUITests: ShellTestCase {
     func testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen() {
         // A block already started, so Today draws its day with no question over the tabs.
         let app = launchApp(seed: "Seed soon")
-        for tab in ["Plan", "Goals", "More", "Today", "Plan", "Goals"] {
+        for tab in ["Plan", "One offs", "More", "Today", "Plan", "One offs"] {
             app.show(tab: tab)
             pageDrawn(app, tab)
         }
         XCUIDevice.shared.press(.home)
         app.activate()
-        pageDrawn(app, "Goals")
+        pageDrawn(app, "One offs")
         for tab in ["Today", "Plan"] {
             app.show(tab: tab)
             pageDrawn(app, tab)

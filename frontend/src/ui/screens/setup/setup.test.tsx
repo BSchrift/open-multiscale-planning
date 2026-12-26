@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { META, setMeta } from '../../../core/db';
 import { CALENDAR_ID, getSettings, listRecords } from '../../../core/records';
-import { fakeSync, renderApp, renderScreen } from '../../app/testing';
+import { fakeSync, renderApp, renderScreen, timesReached } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(cleanup);
@@ -124,6 +124,7 @@ describe('first-run setup', () => {
   });
 
   it('a capture goes to the Inbox', async () => {
+    const before = [timesReached('app.setup.finished'), timesReached('app.task.first')];
     const t = await renderScreen('setup', { firstRun: true });
     await click('Next');
     await click('Next');
@@ -132,6 +133,9 @@ describe('first-run setup', () => {
     await waitFor(async () => expect((await getSettings(t.db)).setup_done_at).toBeTruthy());
     expect(await listRecords(t.db, 'task')).toMatchObject([{ kind: 'inbox', title: 'Paint the fence' }]);
     expect(await listRecords(t.db, 'objective')).toHaveLength(0);
+    // Both milestones, each once.
+    await waitFor(() => expect(timesReached('app.setup.finished') - before[0]!).toBe(1));
+    expect(timesReached('app.task.first') - before[1]!).toBe(1);
   });
 
   it('keeps a pasted capture to a length that syncs, as the capture field does', async () => {

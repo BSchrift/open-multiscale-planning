@@ -57,6 +57,18 @@ p {
   margin: 0;
 }
 
+/* The page before can be a goal's, whose name can be long: cut at the edge, as iOS cuts one. */
+.backbtn {
+  max-width: 100%;
+}
+
+.backbtn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sr {
   position: absolute;
   width: 1px;

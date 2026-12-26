@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { pass, renderApp, renderScreen } from '../../app/testing';
+import { pass, renderApp, renderScreen, timesReached } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(cleanup);
@@ -375,8 +375,10 @@ describe('Inbox select mode', () => {
     const t = await renderScreen('inbox', { seed: many, layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(box('Buy stamps'));
+    const before = timesReached('app.inbox.emptied');
     await userEvent.click(screen.getByRole('button', { name: 'Make one offs' }));
     expect(await screen.findByText('Made 1 one off.')).toBeVisible();
+    expect(timesReached('app.inbox.emptied') - before).toBe(0);
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'one_off']);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Select' })).toHaveFocus());
 
@@ -402,9 +404,11 @@ describe('Inbox select mode', () => {
     expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus();
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'inbox']);
 
+    const before = timesReached('app.inbox.emptied');
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
     expect(await screen.findByText('Deleted 4 items.')).toBeVisible();
+    await waitFor(() => expect(timesReached('app.inbox.emptied') - before).toBe(1));
     expect(await where(t)).toEqual(['deleted', 'deleted', 'deleted', 'deleted']);
     expect(await screen.findByText('Inbox clear')).toBeVisible();
     // Nothing is left to focus, so Undo takes it.
@@ -412,6 +416,8 @@ describe('Inbox select mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'inbox']);
+    // Undo takes nothing back.
+    expect(timesReached('app.inbox.emptied') - before).toBe(1);
   });
 
   it('drops an item from the selection when it leaves the Inbox some other way', async () => {

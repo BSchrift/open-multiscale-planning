@@ -37,6 +37,7 @@ vi.mock('@capacitor/app', () => ({
       native.handlers.set(event, handler);
       return { remove: vi.fn() };
     }),
+    getInfo: vi.fn(async () => ({ id: 'app.example', name: 'Multiscale', version: '1.0', build: '1793979385' })),
   },
 }));
 vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn(async () => undefined), close: vi.fn(async () => undefined) } }));
@@ -630,6 +631,11 @@ describe('the duration wheel', () => {
     expect((await createCapacitorPlatform()).pickDuration).toBeUndefined();
     native.durationWheel = true;
   });
+});
+
+it("reads the iPhone app's own version and build, and nothing else about it", async () => {
+  const platform = await createCapacitorPlatform();
+  expect(await platform.appVersion!()).toEqual({ version: '1.0', build: '1793979385' });
 });
 
 describe('saving a file', () => {

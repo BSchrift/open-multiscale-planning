@@ -208,6 +208,29 @@ function openCapture(nav: ReturnType<typeof useNav>, event: Input) {
 
 /** ⌘ on a Mac, iPhone or iPad, Ctrl elsewhere. */
 const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
+/**
+ * Past the nav to the page (WCAG 2.4.1), out of sight until Tab reaches it. Focus alone doesn't show it: coming back to
+ * the Mac app, macOS puts focus on the window's first control, which this is. Tab's release tells the two apart, since
+ * it comes to what the press moved focus to.
+ */
+function SkipLink() {
+  const [tabbed, setTabbed] = useState(false);
+  return (
+    <a
+      className={`sr skiplink${tabbed ? ' tabbed' : ''}`}
+      href="#main"
+      onKeyUp={(event) => event.key === 'Tab' && !event.metaKey && !event.ctrlKey && !event.altKey && setTabbed(true)}
+      onBlur={() => setTabbed(false)}
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById('main')?.focus();
+      }}
+    >
+      Skip to content
+    </a>
+  );
+}
+
 export const SEARCH_KEY = () => (onMac() ? '⌘K' : 'Ctrl+K');
 
 const NEW_APP_TITLE = 'Install the new Mac app';
@@ -470,19 +493,7 @@ function Frame() {
 
   return (
     <>
-      {layout === 'desktop' && (
-        // Out of sight until the first Tab reaches it, then past the nav to the page (WCAG 2.4.1).
-        <a
-          className="sr skiplink"
-          href="#main"
-          onClick={(event) => {
-            event.preventDefault();
-            document.getElementById('main')?.focus();
-          }}
-        >
-          Skip to content
-        </a>
-      )}
+      {layout === 'desktop' && <SkipLink />}
       {layout === 'desktop' && <DesktopNav />}
       <main id="main" className="mainarea" tabIndex={-1}>
         <Panes />

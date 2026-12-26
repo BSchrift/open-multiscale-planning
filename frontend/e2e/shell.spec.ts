@@ -96,6 +96,11 @@ test('desktop: the first Tab shows Skip to content, which takes focus past the n
   // The next Tab is in the page, not the nav.
   await page.keyboard.press('Tab');
   expect(await pane(page, 'Today').evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  // It stays out of sight when focus lands on it with no Tab, as macOS puts focus on the window's first control when you
+  // come back to the app.
+  await skip.focus();
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
 });
 
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.

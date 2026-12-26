@@ -13,7 +13,7 @@ import type { Platform } from '../../../config/perf';
 import { inTurn } from '../../scripts/perf-stats';
 import { signIn } from '../api';
 import { busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
-import { capture, CPU, drag, heapMb, interleave, interleaveLater, LAUNCHES, NOON_ZONE, openLaunched, plan, popup, processStep, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
+import { attempt, capture, CPU, drag, heapMb, interleave, interleaveLater, LAUNCHES, NOON_ZONE, openLaunched, plan, popup, processStep, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
 
 test.describe.configure({ timeout: 3_600_000 });
 
@@ -51,7 +51,14 @@ for (const scenario of DATA_SCENARIOS) {
     await interleaveLater(builds, drag, phone);
     // Its way in is Week's, which the phone has no tab for.
     if (!phone) await interleaveLater(builds, plan, phone);
-    for (const { page } of builds) await page.context().close();
+    for (const { target, page } of builds) {
+      if (process.env.PERF_TRACES) {
+        await browser.startTracing(page, { path: join(process.env.PERF_TRACES, `${target.name}--${platform}.json`) });
+        for (const action of [capture, screens]) for (let i = 0; i < 3; i++) await attempt(action, page, phone);
+        await browser.stopTracing();
+      }
+      await page.context().close();
+    }
 
     // Starts: a profile per build that holds the data as its first launch left it, copied without its HTTP cache for
     // each cold launch, then reloaded warm. Launches take turns between the builds, as the actions do.

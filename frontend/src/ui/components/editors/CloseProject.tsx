@@ -78,12 +78,11 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
 }
 
 /**
- * Mark done or Drop's question for a project with no open tasks, in place of the button that asked it, so focus goes
+ * Drop's question for a project with no open tasks, in place of the button that asked it, so focus goes
  * into it. Cancel, or Esc, backs out of just the question and gives focus to back(), the asking button once it's back:
  * found directly, since a tap on WebKit leaves focus on the dialog around it rather than on the page.
  */
-export function CloseQuestion(props: {
-  state: 'finished' | 'dropped';
+export function DropQuestion(props: {
   /** The project's name, and the minutes of work left that closing it drops. */
   name: string;
   left: number;
@@ -91,9 +90,7 @@ export function CloseQuestion(props: {
   onNo(): void;
   back(): HTMLElement | null;
 }) {
-  const done = props.state === 'finished';
   const cost = props.left > 0 ? formatMinutes(props.left) : '';
-  const question = done ? `Mark ${props.name} done${cost ? ` and drop its ${cost} left` : ''}?` : `Drop ${props.name}${cost ? ` and its ${cost} left` : ''}?`;
   const no = () => {
     flushSync(props.onNo);
     props.back()?.focus();
@@ -109,10 +106,13 @@ export function CloseQuestion(props: {
         no();
       }}
     >
-      <div className="strong small">{question}</div>
+      <div className="strong small">
+        Drop {props.name}
+        {cost && ` and its ${cost} left`}?
+      </div>
       <div className="row">
-        <Button {...(done ? { variant: 'primary' as const } : { variant: 'destructive' as const, filled: true })} size="compact" className="grow" type="button" onClick={props.onYes}>
-          {done ? 'Yes, mark done' : 'Yes, drop'}
+        <Button variant="destructive" filled size="compact" className="grow" type="button" onClick={props.onYes}>
+          Yes, drop
         </Button>
         <Button size="compact" type="button" autoFocus onClick={no}>
           Cancel
@@ -447,10 +447,11 @@ export function CloseDialog(props: {
 }
 
 /**
- * Mark done and Drop for a project: which one is asking, and what it draws. With no open tasks, question is the short
- * question, drawn in place of the buttons; with open tasks, dialog is the close dialog, drawn wherever suits, such as
- * beside a project's popup, whose place it takes. onClosed runs once the project is done or dropped. `stays` is for a
- * popup still open then, which keeps focus rather than its toast's Undo taking it.
+ * Mark done and Drop for a project: which one is asking, and what it draws. With no open tasks, Mark done does it at
+ * once, as a task's does, and question is Drop's short question, drawn in place of the buttons; with open tasks, dialog
+ * is the close dialog, drawn wherever suits, such as beside a project's popup, whose place it takes. onClosed runs once
+ * the project is done or dropped. `stays` is for a popup still open then, which keeps focus rather than its toast's Undo
+ * taking it.
  */
 export function useCloseProject(plan: ProjectPlan, ctx: PlanContext, opts: { named?: boolean | undefined; stays?: boolean; onClosed?: ((state: 'finished' | 'dropped') => void) | undefined } = {}) {
   const name = plan.project.title;
@@ -465,29 +466,30 @@ export function useCloseProject(plan: ProjectPlan, ctx: PlanContext, opts: { nam
   const tasksOpen = plan.tasks.some((t) => isOpenTask(t) && !t.deleted_at);
   const back = () => (asking === 'finished' ? finishRef : dropRef).current;
 
-  const confirm = async (closing?: Closing) => {
-    if (!asking) return;
-    const done = await close.run(asking, closing);
+  const confirm = async (state: 'finished' | 'dropped', closing?: Closing) => {
+    const done = await close.run(state, closing);
     setAsking(null);
     if (!done) return;
-    const word = asking === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
+    const word = state === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
     toast.show(closing?.said ?? word, {
-      step: { name: asking === 'finished' ? (opts.named ? 'Mark project done' : 'Mark done') : opts.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done },
-      // The dialog has gone, so focus goes to Undo.
-      ...(closing && !(opts.stays && asking === 'finished') ? { focusUndo: true } : {}),
+      step: { name: state === 'finished' ? (opts.named ? 'Mark project done' : 'Mark done') : opts.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done },
+      // The dialog has gone, or the row its button was in, so focus goes to Undo.
+      ...((closing || !opts.onClosed) && !(opts.stays && state === 'finished') ? { focusUndo: true } : {}),
     });
-    opts.onClosed?.(asking);
+    opts.onClosed?.(state);
   };
 
   return {
     finishRef,
     dropRef,
-    asking,
-    ask: setAsking,
+    ask: (state: 'finished' | 'dropped') => {
+      if (state === 'dropped' || tasksOpen) setAsking(state);
+      else if (!close.pending) void confirm(state);
+    },
     question: asking && !tasksOpen && (
-      <CloseQuestion state={asking} name={name} left={status(plan, ctx).leftMin} onYes={() => void confirm()} onNo={() => setAsking(null)} back={back} />
+      <DropQuestion name={name} left={status(plan, ctx).leftMin} onYes={() => void confirm('dropped')} onNo={() => setAsking(null)} back={back} />
     ),
-    dialog: asking && tasksOpen && <CloseDialog plan={plan} state={asking} onYes={(closing) => void confirm(closing)} onNo={() => setAsking(null)} back={back} />,
+    dialog: asking && tasksOpen && <CloseDialog plan={plan} state={asking} onYes={(closing) => void confirm(asking, closing)} onNo={() => setAsking(null)} back={back} />,
   };
 }
 
@@ -504,8 +506,8 @@ interface CloseProps {
 }
 
 /**
- * Mark done, Update end date and Drop. extra sits beside the three buttons. finish={false} leaves out Mark done and its
- * question, where they're beside the project's status already.
+ * Mark done, Update end date and Drop. extra sits beside the three buttons. finish={false} leaves out Mark done, where
+ * it's beside the project's status already.
  * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
  */
 export function CloseProject(props: CloseProps) {
@@ -526,7 +528,7 @@ function CloseButtons(props: CloseProps & { closing: CloseControls }) {
   const { plan, ctx, finish = true, closing } = props;
   const noun = props.named ? ' project' : '';
   const [changing, setChanging] = useState(false);
-  if (closing.question && (finish || closing.asking === 'dropped')) return closing.question;
+  if (closing.question) return closing.question;
   return (
     <div className="stack8">
       <div className="row pastacts">

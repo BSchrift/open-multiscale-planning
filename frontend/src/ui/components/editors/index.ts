@@ -12,7 +12,7 @@
 
 import './editors.css';
 
-export { CloseDialog, CloseProject, CloseQuestion, useCloseProject } from './CloseProject';
+export { CloseDialog, CloseProject, DropQuestion, useCloseProject } from './CloseProject';
 export type { Closing } from './CloseProject';
 export { DateForm } from './DateForm';
 export { HomeForm } from './HomeForm';

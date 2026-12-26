@@ -175,6 +175,9 @@ async function finishFence(page: Page, h: House) {
   await expect(drop.or(said)).toBeVisible();
   if (await drop.isVisible()) await drop.click();
   await expect(said).toBeVisible();
+  // The popup stays, with Unmark done, over the tabs. Older apps' settings close.
+  if (await dialog.isVisible()) await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */

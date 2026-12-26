@@ -180,7 +180,7 @@ test('a project\'s Add task goes to Project end, unless Add to milestone puts th
   await expect(to).toBeFocused();
 });
 
-test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {
+test('adds a goal and a project, marks it done at once, and restores it from Archived', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
@@ -198,10 +198,8 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   if (!phone) await expect(page.getByRole('button', { name: 'Add to Write a book' }).first()).toBeFocused();
 
   await projectRow(page, 'Draft chapters').click();
-  // Beside its status, with nothing opened first.
+  // Beside its status, with nothing opened first, and with no open tasks, nothing asked.
   await page.getByRole('button', { name: 'Mark done', exact: true }).click();
-  await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
-  await page.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
   // On phone its page stays, with Unmark done where Mark done was; on desktop its row leaves the goal's projects.
   if (phone) await expect(page.getByRole('button', { name: 'Unmark done' })).toBeVisible();

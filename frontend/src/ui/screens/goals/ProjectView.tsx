@@ -296,23 +296,19 @@ export function ProjectBody(props: {
   return (
     <div className="stack projectbody">
       <div>
-        {closing.asking === 'finished' && closing.question ? (
-          closing.question
-        ) : (
-          <div className="projstatus">
-            <div className="pillrow">
-              {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
-              <span className={props.page ? 'small' : 'small quiet'}>{st.word}</span>
-            </div>
-            <div className="row nowrap">
-              <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
-                <Icon name="done" size={16} />
-                Mark done
-              </Button>
-              {!props.page && <Button variant="icon" size="compact" icon="pen" label={`Edit ${plan.project.title}`} type="button" aria-haspopup="dialog" onClick={() => openProject(plan.project.id)} />}
-            </div>
+        <div className="projstatus">
+          <div className="pillrow">
+            {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
+            <span className={props.page ? 'small' : 'small quiet'}>{st.word}</span>
           </div>
-        )}
+          <div className="row nowrap">
+            <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
+              <Icon name="done" size={16} />
+              Mark done
+            </Button>
+            {!props.page && <Button variant="icon" size="compact" icon="pen" label={`Edit ${plan.project.title}`} type="button" aria-haspopup="dialog" onClick={() => openProject(plan.project.id)} />}
+          </div>
+        </div>
         {badge && (
           <div className="badgeline">
             <span className="badge">{badge}</span>

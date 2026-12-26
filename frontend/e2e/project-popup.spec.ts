@@ -120,4 +120,14 @@ test('a paused project has Resume, and a done one opens from its goal with Unmar
   await popup.getByRole('button', { name: 'Unmark done' }).click();
   await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
   await expect.poll(async () => (await readRecord(page, 'project', 'p3'))?.state).toBe('active');
+
+  // With no open tasks, Drop asks in place of the actions, and its Cancel only puts them back; Mark done asks nothing.
+  await popup.getByRole('button', { name: 'Drop', exact: true }).click();
+  await popup.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup.getByRole('button', { name: 'Drop', exact: true })).toBeVisible();
+  await popup.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await expect(page.getByText('Marked Paint the hallway done.')).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Unmark done' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(popup.getByRole('button', { name: 'Mark done', exact: true })).toBeVisible();
 });

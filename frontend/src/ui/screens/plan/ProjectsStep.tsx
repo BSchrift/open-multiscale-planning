@@ -35,7 +35,7 @@ import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { CloseDialog, CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
+import { CloseDialog, DateForm, DropQuestion, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
 import type { Closing } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
@@ -219,7 +219,6 @@ function ProjectRow(props: RowProps) {
   const [menu, setMenu] = useState(false);
   const openProject = useOpenProject();
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
-  const finishRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -232,9 +231,10 @@ function ProjectRow(props: RowProps) {
     void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   };
   const menuRef = useRef<HTMLButtonElement>(null);
-  // With open tasks, Mark done and Drop ask in the close dialog, in the menu's place.
+  // With open tasks, Mark done and Drop ask in the close dialog, in the menu's place. With none, only Drop asks.
   const tasksOpen = plan.tasks.some(isOpenTask);
   const askClose = (state: 'finished' | 'dropped') => {
+    if (state === 'finished' && !tasksOpen) return close(state);
     if (tasksOpen) setMenu(false);
     setAsking(state);
   };
@@ -438,7 +438,7 @@ function ProjectRow(props: RowProps) {
     <Popover label={project.title} onClose={leave}>
       {phone && <h2>{project.title}</h2>}
       {asking && !tasksOpen ? (
-        <CloseQuestion state={asking} name={project.title} left={stat.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
+        <DropQuestion name={project.title} left={stat.leftMin} onYes={() => close('dropped')} onNo={() => setAsking(null)} back={() => dropRef.current} />
       ) : (
         <>
           <div className={phone ? 'stack8' : 'row'}>
@@ -448,7 +448,7 @@ function ProjectRow(props: RowProps) {
               </Button>
               <PauseInfo />
             </div>
-            <Button ref={finishRef} size="compact" type="button" onClick={() => askClose('finished')}>
+            <Button size="compact" type="button" onClick={() => askClose('finished')}>
               Mark done
             </Button>
             <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => askClose('dropped')}>
@@ -754,7 +754,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         <div className="small quiet">{call.sub}</div>
       </div>
       {asking && !tasksOpen ? (
-        <CloseQuestion state={asking} name={plan.project.title} left={call.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
+        <DropQuestion name={plan.project.title} left={call.leftMin} onYes={() => close('dropped')} onNo={() => setAsking(null)} back={() => dropRef.current} />
       ) : m ? (
         <div className="row">
           <Button {...btn} type="button" aria-label={`Mark done: ${call.title}`} onClick={() => markDone(m)}>
@@ -776,7 +776,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop project: ${call.title}`} onClick={drop}>
             Drop project
           </Button>
-          <Button ref={finishRef} {...btn} type="button" aria-label={`Mark project done: ${call.title}`} onClick={() => setAsking('finished')}>
+          <Button ref={finishRef} {...btn} type="button" aria-label={`Mark project done: ${call.title}`} onClick={() => (tasksOpen ? setAsking('finished') : close('finished'))}>
             Mark project done
           </Button>
         </div>

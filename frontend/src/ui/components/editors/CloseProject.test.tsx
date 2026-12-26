@@ -318,16 +318,26 @@ describe('Mark done or Drop with no open tasks', () => {
     for (const id of ['t1', 't2', 't3', 't4']) await w.set('task', id, { done_at: '2026-10-30T15:00:00Z' });
   };
 
-  it('asks the short question in place, as before', async () => {
+  it('Mark done does it at once, with Undo, as a task does', async () => {
     const { t, settings: dialog } = await settings(none);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
-    const question = within(dialog).getByRole('alert');
-    expect(question).toHaveTextContent('Mark Kitchen renovation done?');
-    expect(screen.queryByRole('dialog', { name: 'Mark Kitchen renovation done?' })).toBeNull();
-    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
     expect(await screen.findByText('Marked Kitchen renovation done.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Yes, mark done' })).toBeNull();
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('finished');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('active'));
+  });
+
+  it('Drop asks the short question in place', async () => {
+    const { t, settings: dialog } = await settings(none);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Drop' }));
+    const question = within(dialog).getByRole('alert');
+    expect(question).toHaveTextContent('Drop Kitchen renovation?');
+    expect(screen.queryByRole('dialog', { name: 'Drop Kitchen renovation?' })).toBeNull();
+    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.click(within(question).getByRole('button', { name: 'Yes, drop' }));
+    expect(await screen.findByText('Dropped Kitchen renovation.')).toBeVisible();
+    expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('dropped');
   });
 
   it('draws Mark done as a plain button and only Drop as destructive', async () => {

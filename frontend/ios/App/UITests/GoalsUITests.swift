@@ -4,7 +4,7 @@ import XCTest
 final class GoalsUITests: ShellTestCase {
     override class var withTheExtensions: Bool { false }
 
-    func testANewGoalsProjectIsSetUpMarkedDoneAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
+    func testANewGoalsProjectIsSetUpMarkedDoneAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
         // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
         let newGoal = app.page.textFields["New goal"]
@@ -38,21 +38,22 @@ final class GoalsUITests: ShellTestCase {
         app.replaceText(in: name, with: "Draft ten chapters\n")
         app.tapAway(app.webText("Saved Draft ten chapters."))
 
-        // Drop asks first, in place of the popup's actions. The question's Cancel comes before the popup's own.
+        // Drop asks first, in place of the popup's actions. The question's Cancel comes before the popup's own, and only
+        // puts the actions back.
         let renamed = app.labeled("Rename Draft ten chapters")
         app.tap(app.labeled("Edit Draft ten chapters"), until: renamed)
         let drop = app.webButton("Yes, drop")
         app.tapWeb("Drop", until: drop)
-        app.tapWeb(startingWith: "Cancel")
+        app.page.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).element(boundBy: 0).tap()
         gone(drop)
+        exists(app.webButton("Drop"))
         app.tapWeb("Cancel")
         gone(renamed)
 
-        // Mark done, beside its status on its page, asks in its place, and the page stays, with Unmark done there. The
-        // project waits under Archived, at the foot of Plan's cards, where the toast could sit over it.
-        app.tapWeb("Mark done", until: app.webButton("Yes, mark done"))
+        // Mark done, beside its status on its page, does it at once with no open tasks, and the page stays, with Unmark
+        // done there. The project waits under Archived, at the foot of Plan's cards, where the toast could sit over it.
         let marked = app.webText("Marked Draft ten chapters done.")
-        app.tapWeb("Yes, mark done", until: marked)
+        app.tapWeb("Mark done", until: marked)
         app.tapAway(marked)
         exists(app.webButton("Unmark done"))
         app.tapWeb("Back to Write a book", until: app.webButton("Back to Plan"))

@@ -111,7 +111,6 @@ describe.each(['desktop', 'phone'] as const)('A project’s page on %s', (layout
   it('Mark done sits beside its status, and turns to Unmark done where it was', async () => {
     const t = await open(seed({}, false));
     await userEvent.click(await screen.findByRole('button', { name: 'Mark done' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, mark done' }));
     await waitFor(async () => expect(await state(t)).toBe('finished'));
     expect(await screen.findByText('Done', { selector: '.pill' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'Paint the shed' })).toBeVisible();

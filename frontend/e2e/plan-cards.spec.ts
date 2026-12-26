@@ -329,10 +329,11 @@ test('on a computer, a name longer than the card is whole as it’s pointed at, 
   expect(await names(page)).toMatchObject({ bad: [], cut: [] });
 });
 
-test('at the largest text, the cards and what they open are read by scrolling down alone, with what’s wrong by name', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', "the phone's text sizes");
-  await openPlan(page, RECORDS);
-  for (const body of [28, 53]) {
+// A test for each size, since every page is opened and measured at each, which is slow in WebKit on Linux.
+for (const body of [28, 53]) {
+  test(`with text at ${body}pt, the cards and what they open are read by scrolling down alone, with what’s wrong by name`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', "the phone's text sizes");
+    await openPlan(page, RECORDS);
     await textSize(page, body);
     await still(page);
     // No room on the bars, so the seven that need a look are named under them.
@@ -346,8 +347,8 @@ test('at the largest text, the cards and what they open are read by scrolling do
       await page.screenshot({ path: info.outputPath(`${body}-${await title(page).textContent()}.png`) });
       await back(page);
     }
-  }
-});
+  });
+}
 
 test('in narrower windows the cards, the current plan and a goal fit, their columns one under the other', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', "a computer's windows");

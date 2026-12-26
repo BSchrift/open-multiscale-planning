@@ -38,13 +38,13 @@ final class GoalsUITests: ShellTestCase {
         app.replaceText(in: name, with: "Draft ten chapters\n")
         app.tapAway(app.webText("Saved Draft ten chapters."))
 
-        // Drop asks first, in place of the popup's actions. The question's Cancel comes before the popup's own, and only
-        // puts the actions back.
+        // Drop asks first, in place of the popup's actions. The question's Cancel only puts them back. The popup's own has
+        // the same name, and iOS lists it first, so this one is tapped by its place, beside Yes, drop.
         let renamed = app.labeled("Rename Draft ten chapters")
         app.tap(app.labeled("Edit Draft ten chapters"), until: renamed)
         let drop = app.webButton("Yes, drop")
         app.tapWeb("Drop", until: drop)
-        app.page.buttons.matching(NSPredicate(format: "label == %@", "Cancel")).element(boundBy: 0).tap()
+        drop.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 40, dy: 0)).tap()
         gone(drop)
         exists(app.webButton("Drop"))
         app.tapWeb("Cancel")

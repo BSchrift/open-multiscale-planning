@@ -30,6 +30,7 @@ import (
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	msync "github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
+	"github.com/BSchrift/open-multiscale-planning/config"
 )
 
 var (
@@ -243,6 +244,39 @@ func TestOnlyJPEGsAndPNGsDownloadInline(t *testing.T) {
 	}
 	if status := put(t, up, []byte("pdf"), func(r *http.Request) { r.Header.Del("Content-Disposition") }); status != http.StatusForbidden {
 		t.Errorf("without the disposition: %d", status)
+	}
+}
+
+// Every type the apps may send, as config/protocol.yaml lists them, comes back to be saved rather than shown, but for
+// the two that only draw a picture. None is a type a browser runs.
+func TestNoTypeTheAppsSendCanRunInABrowser(t *testing.T) {
+	e := newEnv(t)
+	types := config.Protocol.Attachments.ContentTypes
+	e.service.Limits.ContentTypes, e.service.Limits.UploadsPerHour = types, int64(len(types))
+	for _, contentType := range types {
+		for _, runs := range []string{"html", "svg", "xml", "script"} {
+			if strings.HasSuffix(contentType, runs) {
+				t.Errorf("%s is allowed", contentType)
+			}
+		}
+		// A page's bytes under each type, as a changed app could send.
+		id, body := strings.NewReplacer("/", "-", ".", "-").Replace(contentType), []byte("<script>alert(1)</script>")
+		e.attach("abc", id, body, "kind", "file", "type", contentType, "task_id", id)
+		if status := put(t, e.grant("abc", id), body, nil); status != http.StatusOK {
+			t.Fatalf("%s: %d", contentType, status)
+		}
+		down, err := e.service.GrantDownloads(context.Background(), "abc", []string{id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, header := get(t, down.Files[0].URL)
+		disposition := "attachment"
+		if contentType == "image/jpeg" || contentType == "image/png" {
+			disposition = ""
+		}
+		if header.Get("Content-Type") != contentType || header.Get("Content-Disposition") != disposition || header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s comes back with %v", contentType, header)
+		}
 	}
 }
 

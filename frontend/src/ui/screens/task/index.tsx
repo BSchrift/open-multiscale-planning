@@ -2,7 +2,7 @@
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its
+// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with any has its
 // Attachments under the actions instead, in view as it opens, and they stay there while it's open. A web address in its
 // name or description is offered first in Attachments, to add as a link. Where it opens from changes only which actions
 // apply.
@@ -18,6 +18,7 @@ import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
+import { inputTime, perf } from '../../../core/perf';
 import { taskAttachments } from '../../../core/queries';
 import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -196,7 +197,7 @@ function TaskPopup(props: {
   task: Task;
   places: readonly Place[];
   lastDone: LocalDate | null;
-  /** Whether it has links or photos as it opens. */
+  /** Whether it has attachments as it opens. */
   attached: boolean;
   settings: Settings | null;
   note?: string | undefined;
@@ -280,8 +281,8 @@ function TaskPopup(props: {
   const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  /** Resolves to true once it has saved, closed and said so. */
+  const saveEdits = async () => {
     if (!name) return setError('Give it a title.');
     const wrong = datesError(dates, draft);
     if (wrong) return setError(wrong);
@@ -291,7 +292,7 @@ function TaskPopup(props: {
       if (!done) return;
       close();
       toast.show(`Moved ${name} to ${backlogTitle(moved.goalTitle!)}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
-      return;
+      return true;
     }
     // A failed save keeps the popup open as it was, and has said so.
     const saved = await write.run(fields, tagChange);
@@ -301,6 +302,12 @@ function TaskPopup(props: {
     const { said, ...done } = saved;
     toast.show([message, said].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
     close();
+    return true;
+  };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await saveEdits()) perf.stopAfterPaint('popup.save');
+    else perf.cancel('popup.save');
   };
 
   const deleteTask = () => void remove.run(task, close);
@@ -334,7 +341,7 @@ function TaskPopup(props: {
       }
       error={error}
       remove={{ label: 'Delete task', run: deleteTask }}
-      save={{ ref: saveRef, submit: save }}
+      save={{ ref: saveRef, submit: save, pressed: (event) => perf.start('popup.save', inputTime(event)) }}
     >
       {props.block || <TaskActions task={task} />}
       {attachedFirst && attachments}

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { perf } from '../core/perf';
 import type { Reminder } from '../core/types';
 
 // Stands in for the native side. Each test acts as iOS through `fire`.
@@ -18,6 +19,7 @@ const native = vi.hoisted(() => {
     databases: [] as string[],
     appearances: [] as unknown[],
     sharedFiles: [] as unknown[],
+    openedFiles: [] as unknown[],
     // undefined: an app built before widgets, with no plugin to answer.
     widgetsEnabled: undefined as boolean | undefined,
     widgetCalls: [] as unknown[][],
@@ -99,6 +101,8 @@ vi.mock('@capacitor/core', () => ({
       ? { set: async (options: unknown) => void native.appearances.push(options) }
       : name === 'MultiscaleDiagnostics'
         ? { shareFile: async (options: unknown) => void native.sharedFiles.push(options) }
+      : name === 'MultiscaleFiles'
+        ? { open: async (options: unknown) => void native.openedFiles.push(options) }
       : name === 'MultiscaleWidgets'
         ? {
             status: async () => {
@@ -482,6 +486,21 @@ describe('sign-in and deep links', () => {
     expect(captures).toBe(1);
     expect(links).toEqual([]);
   });
+
+  it("times Capture from the Control Center button's press, and only one just made", async () => {
+    const platform = await createCapacitorPlatform();
+    let captures = 0;
+    platform.hotkey!.onCapture(() => captures++);
+    const now = Math.round(performance.timeOrigin + performance.now());
+    for (const at of ['', `?at=${now - 3_600_000}`, `?at=${now + 3_600_000}`]) {
+      native.fire('appUrlOpen', { url: `multiscale://capture${at}` });
+      expect(perf.pending('capture.control')).toBeUndefined();
+    }
+    native.fire('appUrlOpen', { url: `multiscale://capture?at=${now - 900}` });
+    expect(perf.pending('capture.control')).toBeCloseTo(now - 900 - performance.timeOrigin, 0);
+    expect(captures).toBe(4);
+    perf.reset();
+  });
 });
 
 describe('the widgets’ links', () => {
@@ -625,5 +644,11 @@ describe('saving a file', () => {
     await platform.saveFile!('multiscale-diagnostics-2026-11-16.json', '{"file":"multiscale-diagnostic-log"}');
     expect(native.sharedFiles).toEqual([{ name: 'multiscale-diagnostics-2026-11-16.json', text: '{"file":"multiscale-diagnostic-log"}' }]);
     expect(platform.database).toBe('@capacitor-community/sqlite');
+  });
+
+  it('shows an attachment in Quick Look, by name, with its bytes as the bridge carries them', async () => {
+    const platform = await createCapacitorPlatform();
+    await platform.openFile!('Lease.pdf', new Blob([Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0xff, 0])], { type: 'application/pdf' }));
+    expect(native.openedFiles).toEqual([{ name: 'Lease.pdf', data: 'JVBERv8A' }]);
   });
 });

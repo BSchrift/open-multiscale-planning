@@ -127,7 +127,7 @@ final class InboxUITests: ShellTestCase {
         gone(notes)
         exists(app.webText(styled: "rate"))
 
-        // A link from Add details, in Links and photos, added with the keyboard's Return. Once closed, its chip says so.
+        // A link from Add details, in Attachments, added with the keyboard's Return. Once closed, its chip says so.
         app.tapLabeled("Add details", until: app.labeled("Link"))
         let address = app.page.textFields["Address"]
         app.tapLabeled("Link", until: address)
@@ -135,7 +135,7 @@ final class InboxUITests: ShellTestCase {
         exists(app.labeled("bank.example.com"))
         // The sheet's own Close, after the scrim behind it, which has the same name.
         app.tap(last("Close", in: app))
-        exists(app.labeled("Links and photos, 1 link"))
+        exists(app.labeled("Attachments, 1 link"))
 
         setADate(in: app)
 
@@ -145,7 +145,7 @@ final class InboxUITests: ShellTestCase {
         gone(app.labeled("Fix the gate latch"))
         gone(app.labeled("Edit description"))
         gone(app.labeled(startingWith: "Update date"))
-        gone(app.labeled(startingWith: "Links and photos"))
+        gone(app.labeled(startingWith: "Attachments"))
 
         // Added to this week as well, and the toast's Undo brings the card back as it was, the week still on. The filled
         // button names the place and the week it adds to.

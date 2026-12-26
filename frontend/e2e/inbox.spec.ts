@@ -460,20 +460,20 @@ test('edits the item on the card: its title, a description and a link, and Undo 
   await expect(card(page).locator('.pxdesc strong')).toHaveText('rate');
   if (phone) await expectTapTarget(card(page).getByRole('button', { name: 'Edit description' }));
 
-  // A link, in Links and photos, a popover on desktop and a sheet on phone; then its chip opens it again.
+  // A link, in Attachments, a popover on desktop and a sheet on phone; then its chip opens it again.
   await addDetail(page, 'Link');
-  const links = page.getByRole('dialog', { name: 'Links and photos' });
+  const links = page.getByRole('dialog', { name: 'Attachments' });
   await links.getByRole('textbox', { name: 'Address' }).fill('https://bank.example.com/loans');
   await links.getByRole('textbox', { name: 'Address' }).press('Enter');
   await expect(links.getByRole('link', { name: 'bank.example.com' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('process-edited.png') });
   await links.getByRole('button', { name: 'Close' }).click();
-  await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Attachments, 1 link' })).toBeVisible();
 
   await card(page).getByRole('button', { name: 'Undo and go back' }).click();
   await expect(page.locator('.toast')).toContainText('Call the bank is back as it arrived.');
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: /^Attachments/ })).toHaveCount(0);
   await expect(card(page).locator('.pxdesc')).toHaveCount(0);
 });
 
@@ -848,8 +848,9 @@ for (const [width, height, keyboard] of [
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
     // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
-    // Scrolled to the end on each look, as the details ease open and the sheet only then has room to scroll.
+    // Scrolled to the end once the details have eased open, which until then the sheet has no room for.
     await sheet.getByRole('button', { name: 'Add details' }).click();
+    await expect(sheet.locator('.foldbox[data-moving]')).toHaveCount(0);
     await expect
       .poll(() =>
         sheet.evaluate((e) => {

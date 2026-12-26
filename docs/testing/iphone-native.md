@@ -92,7 +92,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
-| `testLaunchesCaptureScreensAndResumeOnAYearOfHistory` | `e2e/perf-marks.spec.ts` "each action makes one…"; `e2e/perf-seeds.spec.ts` "a year of history…" | The iOS timings of cold launches, captures, screen changes and Home Screen resumes over a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, where the browser tests check only that each mark is made once and the seed is whole. |
+| `testLaunchesCaptureScreensAndResumeOnAYearOfHistory` | `e2e/perf-marks.spec.ts` "each action makes one…"; `e2e/perf-seeds.spec.ts` "a year of history…" | The iOS timings of cold launches, captures, screen changes, a task opened and saved, Process, Home Screen resumes and Capture from the Control Center button's intent over a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, where the browser tests check only that each mark is made once and the seed is whole. |
 | `testBatteryBusyMinuteThenIdleSoak` | none | The app's CPU time, bytes sent, syncs and timers over battery's busy minute and an idle soak on the Home Screen, on a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, report only; the browser's busy minute, perf/web.spec.ts "busy: the busy minute", runs in its own config. |
 
 ### SeedTimeTests
@@ -224,6 +224,7 @@ DoneUITests and AnalyticsUITests are both in ReviewUITests.swift.
 | `testQueryPlansOnThePluginsSQLite` | none | The query plans, and the SQLite version, on the plugin's own SQLite build. |
 | `testSignInLinkReturnsThroughTheURLSchemeAndClosesTheBrowser` | none | The sign-in browser sheet, and a multiscale:// callback through the URL scheme that returns to the app and closes the sheet. |
 | `testAFileToSaveGoesToTheShareSheetByItsName` | `e2e/settings.spec.ts` "Export diagnostic log downloads a file…" | The iOS share sheet, opened through the app's plugin because the web view can't download a file, offering the file by the name the app gave it and Save to Files, then closing. What the file holds only the browser test checks. |
+| `testAnAttachmentOpensInQuickLookByItsName` | `e2e/attach-files.spec.ts` "a file on a task: added offline…" | Quick Look over the app, opened through the app's plugin with the file's own name, and closing it. Adding a file needs sign-in, so only the browser test checks that. |
 | `testTheAppsPageCarriesItsContentSecurityPolicy` | none | The page the app's router serves for / is ios.html, with the content security policy as a meta tag, since nothing on the phone sends it as a header; frontend/scripts/vite-config.test.ts checks only that the build writes that page. |
 | `testOnlyWebAndMailLinksLeaveTheApp` | none | A maps: link and a maps: window from the page open nothing, and a web link after them still reaches Safari, through the app's own check in front of Capacitor's navigation delegate; the browser build has no other apps to hand a link to. |
 | `testCaptureLinkIsNotTreatedAsSignIn` | none | A multiscale://capture link through the URL scheme reaches the page as Capture, not as a sign-in callback. |

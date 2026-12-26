@@ -12,6 +12,11 @@
 // (styles/shell.css), so it's never under it: --keyboard-coming is what the keyboard is about to cover, as the last one
 // did, or shell.css's guess before the first. The page itself stays put because the field asks it to (screens/search).
 
+//
+// Now and then iOS's WebKit leaves the keyboard's own bar, of arrows and Done, out of the visible part for as long as the
+// keyboard is up, and what stands on the keyboard was behind it. iOS does tell the app the keyboard's whole frame, so
+// the iPhone app says how tall the page is above it (BridgeViewController.swift), and the shorter of the two counts.
+
 import { useEffect } from 'react';
 
 /** How long Search's field has focus with no keyboard come up before there's taken to be none, as with one on the desk. */
@@ -30,8 +35,11 @@ export function useKeyboardInset(): void {
     const root = document.documentElement.style;
     // 100vh where 100dvh is unknown, on iOS before 15.4, whose app has no browser bars to set the two apart.
     const page = typeof CSS !== 'undefined' && CSS.supports('height', '100dvh') ? '100dvh' : '100vh';
+    // How tall the page is above the keyboard as the iPhone app has it, once it has said.
+    let shown = Infinity;
+    const height = () => Math.min(vv.height, shown);
     // Whatever the page is panned by.
-    const covers = () => `max(0px, calc(${page} - ${Math.round(vv.height)}px))`;
+    const covers = () => `max(0px, calc(${page} - ${Math.round(height())}px))`;
     let last: string | null = null;
     let waiting = 0;
     const coming = (height: string | null) => (height === null ? root.removeProperty('--keyboard-coming') : root.setProperty('--keyboard-coming', height));
@@ -42,11 +50,11 @@ export function useKeyboardInset(): void {
     };
     // Only while it's typed on: closing, it's part way down.
     const measure = () => {
-      if (document.documentElement.clientHeight - vv.height > KEYBOARD_PX && typing(document.activeElement)) came();
+      if (document.documentElement.clientHeight - height() > KEYBOARD_PX && typing(document.activeElement)) came();
     };
     const set = () => {
-      root.setProperty('--keyboard', `max(0px, calc(${page} - ${Math.round(vv.offsetTop + vv.height)}px))`);
-      root.setProperty('--viewport', `${Math.round(vv.height)}px`);
+      root.setProperty('--keyboard', `max(0px, calc(${page} - ${Math.round(vv.offsetTop + height())}px))`);
+      root.setProperty('--viewport', `${Math.round(height())}px`);
       measure();
       // Search's field asks iOS not to move the page for it (screens/search); one that moves it all the same is put back.
       if (vv.offsetTop > 0 && document.activeElement?.closest('.srdock')) window.scrollTo(0, 0);
@@ -61,13 +69,19 @@ export function useKeyboardInset(): void {
       clearTimeout(waiting);
       coming(last);
     };
+    const onApp = (event: Event) => {
+      shown = (event as CustomEvent<number | null>).detail ?? Infinity;
+      set();
+    };
     set();
+    window.addEventListener('multiscale-keyboard', onApp);
     document.addEventListener('focusin', onFocus);
     document.addEventListener('focusout', onBlur);
     vv.addEventListener('resize', set);
     vv.addEventListener('scroll', set);
     return () => {
       clearTimeout(waiting);
+      window.removeEventListener('multiscale-keyboard', onApp);
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('focusout', onBlur);
       coming(null);

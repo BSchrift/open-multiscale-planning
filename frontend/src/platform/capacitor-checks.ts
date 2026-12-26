@@ -380,6 +380,13 @@ button('Share file', async () => {
   await platform.saveFile!('multiscale-diagnostics-check.json', '{"file":"multiscale-diagnostic-log"}');
   return 'sharefile:shown';
 });
+// An attachment opened from its row. Done once Quick Look shows it, which the UI test then closes.
+button('Open file', async () => {
+  // A one-page PDF without an index of its parts, which Quick Look works out for itself.
+  const pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
+  await platform.openFile!('Lease, signed.pdf', new Blob([pdf], { type: 'application/pdf' }));
+  return 'openfile:shown';
+});
 // What MetricKit would deliver, kept by the energy plugin as it keeps a real delivery, through the debug build's hook.
 button('Deliver energy', async () => {
   // After taking any an earlier run left, so the check sees only these.

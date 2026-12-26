@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { addTo, openCards, openGoal, openInGoal, pane, projectRow, taskRow } from '../seed';
+import { addTo, openCards, openGoal, openInGoal, pane, projectOpener, projectRow, taskRow } from '../seed';
 
 export { openCards, openGoal, pane };
 
@@ -81,7 +81,7 @@ export async function addProject(page: Page, phone: boolean, goal: string, name:
   await expect(form).toHaveCount(0);
   await projectRow(page, name).click();
   const scope = projectScope(page, phone, name);
-  await expect(scope.getByRole('button', { name: `Edit ${name}`, exact: true })).toBeVisible();
+  await expect(projectOpener(scope, name)).toBeVisible();
   return scope;
 }
 

@@ -325,11 +325,14 @@ export async function openCurrentPlan(page: Page): Promise<void> {
 /** A project's row in its goal or in the current plan. It opens the project's page on phone, and opens it in place on desktop. */
 export const projectRow = (page: Page, project: string): Locator => pane(page, 'Plan').locator('[data-project] > button').and(page.getByRole('button', { name: new RegExp(`^${escaped(project)}, `) }));
 
+/** What opens a project's popup where it's open: its name or its pen, or in the release before, Project settings. */
+export const projectOpener = (scope: Page | Locator, project: string): Locator => scope.getByRole('button', { name: new RegExp(`^(Edit ${escaped(project)}|Project settings)$`) });
+
 /** Opens a project from its goal's card. */
 export async function openInGoal(page: Page, goal: string, project: string): Promise<void> {
   await openGoal(page, goal);
   await projectRow(page, project).click();
-  await expect(pane(page, 'Plan').getByRole('button', { name: `Edit ${project}`, exact: true })).toBeVisible();
+  await expect(projectOpener(pane(page, 'Plan'), project)).toBeVisible();
 }
 
 /** Opens the popup of the project that's open, from its name on its own page, or its pen in place on desktop. */

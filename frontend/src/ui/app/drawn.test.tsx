@@ -132,12 +132,12 @@ const openings = () => performance.getEntriesByType('measure').filter((m) => m.n
 
 describe('nav KPIs', () => {
   it.each([
-    ...(['Today', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'] as const).map((name) => ['desktop', name] as const),
+    ...(['Today', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'] as const).map((name) => ['desktop', name] as const),
     ['desktop', /^Inbox/] as const,
     ['phone', 'More'] as const,
   ])('%s measures %s once from its tab press to its content drawn', async (layout, name) => {
     await renderApp({ layout });
-    await userEvent.click(await tab(name === 'Goals' ? 'Today' : 'Goals'));
+    await userEvent.click(await tab(name === 'Plan' ? 'Today' : 'Plan'));
     performance.clearMeasures();
     await userEvent.click(await tab(name));
     const area = name instanceof RegExp ? 'inbox' : name.replace(' ', '').toLowerCase();

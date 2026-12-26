@@ -92,7 +92,8 @@ async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepM
 }
 
 // One test per part of the app rather than one tour of it all: each axe run takes a second or two on CI's runners, and
-// twenty of them in one test ran past the 30-second test timeout on phone.
+// twenty of them in one test ran past the 30-second test timeout on phone. The tabs and More's screens are split in two,
+// each test taking every other one: six in one test ran past it too, once WebKit on Linux had the tab bar's blur to draw.
 for (const scheme of ['light', 'dark'] as const) {
   test(`Today and yesterday's missed blocks pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
@@ -113,22 +114,24 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(errors).toEqual([]);
   });
 
-  test(`every main tab passes axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
-    const phone = info.project.name === 'phone';
-    const { nav, errors } = await start(page, scheme, phone);
-    const tabs = phone ? nav.getByRole('button') : nav.locator('.nav button');
-    const count = await tabs.count();
-    expect(count).toBeGreaterThan(4);
-    for (let i = 0; i < count; i++) {
-      const tab = tabs.nth(i);
-      const name = (await tab.innerText()).split('\n')[0]!.trim();
-      await tab.click();
-      await expect(tab).toHaveAttribute('aria-current', 'page');
-      await expect(visiblePane(page)).toHaveCount(1);
-      await check(page, name);
-    }
-    expect(errors).toEqual([]);
-  });
+  for (const half of [0, 1]) {
+    test(`every main tab passes axe's WCAG A and AA rules, ${scheme}, part ${half + 1} of 2`, async ({ page }, info) => {
+      const phone = info.project.name === 'phone';
+      const { nav, errors } = await start(page, scheme, phone);
+      const tabs = phone ? nav.getByRole('button') : nav.locator('.nav button');
+      const count = await tabs.count();
+      expect(count).toBeGreaterThan(4);
+      for (let i = half; i < count; i += 2) {
+        const tab = tabs.nth(i);
+        const name = (await tab.innerText()).split('\n')[0]!.trim();
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-current', 'page');
+        await expect(visiblePane(page)).toHaveCount(1);
+        await check(page, name);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
 
   test(`what Plan's cards open pass axe's WCAG A and AA rules, the cards at the largest text too, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
@@ -151,24 +154,26 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(errors).toEqual([]);
   });
 
-  test(`each of More's screens on phone passes axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'phone', 'More is the phone tab bar\'s; on desktop its screens are tabs of their own.');
-    const { nav, errors } = await start(page, scheme, true);
-    const more = nav.getByRole('button', { name: 'More', exact: true });
-    await more.click();
-    const rows = page.locator('.morerow:visible');
-    await expect(rows.first()).toBeVisible();
-    const names = (await rows.allInnerTexts()).map((r) => r.split('\n')[0]!.trim());
-    expect(names.length).toBeGreaterThan(2);
-    for (const row of names) {
-      await page.locator('.morerow:visible', { hasText: row }).first().click();
-      await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
-      await check(page, `More, ${row}`);
+  for (const half of [0, 1]) {
+    test(`each of More's screens on phone passes axe's WCAG A and AA rules, ${scheme}, part ${half + 1} of 2`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'phone', 'More is the phone tab bar\'s; on desktop its screens are tabs of their own.');
+      const { nav, errors } = await start(page, scheme, true);
+      const more = nav.getByRole('button', { name: 'More', exact: true });
       await more.click();
+      const rows = page.locator('.morerow:visible');
       await expect(rows.first()).toBeVisible();
-    }
-    expect(errors).toEqual([]);
-  });
+      const names = (await rows.allInnerTexts()).map((r) => r.split('\n')[0]!.trim());
+      expect(names.length).toBeGreaterThan(2);
+      for (const row of names.filter((_, i) => i % 2 === half)) {
+        await page.locator('.morerow:visible', { hasText: row }).first().click();
+        await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
+        await check(page, `More, ${row}`);
+        await more.click();
+        await expect(rows.first()).toBeVisible();
+      }
+      expect(errors).toEqual([]);
+    });
+  }
 
   test(`Done's All passes axe's WCAG A and AA rules, with a task just unmarked, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';

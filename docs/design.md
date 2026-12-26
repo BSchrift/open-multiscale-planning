@@ -454,7 +454,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   opens it in full, so a card says only what's worth knowing before that. The current plan's **`NamedBars`** are a
   project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
-  wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar is
+  wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar with
+  its name is a button too, over the card's, that opens its project; the slim ones are the card's. On phone each is 24px
+  tall, the least a target may be, since 44 would make a card of ten projects taller than the screen. A bar is
   12% of its state's colour, 26% as far as its work is done, inside an outline that's 3:1 with the card. What's going on
   as it should has no sign: late has the warning triangle, behind the clock, no tasks a dashed outline and paused two
   small bars, each beside a count in words, so colour never says it alone. Past 18 projects only what needs a look keeps

@@ -72,6 +72,7 @@ const WORK = (): Seed[] => [
 test('a task opened and saved each make one measure, and a save with nothing to save makes none', async ({ page }) => {
   await openSeeded(page, WORK());
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await expect.poll(async () => (await counts(page))['nav.inbox']).toBe(1);
   const popup = page.getByRole('dialog', { name: 'Buy stamps' });
   const open = async () => {
     await clear(page);
@@ -93,6 +94,7 @@ test('a task opened and saved each make one measure, and a save with nothing to 
 test('a choice in Process that brings the next card makes one measure, and the last none', async ({ page }) => {
   await openSeeded(page, WORK());
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await expect.poll(async () => (await counts(page))['nav.inbox']).toBe(1);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 2 items' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { level: 1 })).toBeVisible();

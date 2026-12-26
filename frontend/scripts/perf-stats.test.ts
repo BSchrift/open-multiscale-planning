@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compare, inTurn, mannWhitney, percentile, summarize, untilDone } from './perf-stats';
+import { compare, inTurn, mannWhitney, percentile, summarize, typical, untilDone } from './perf-stats';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -35,6 +35,20 @@ describe('percentiles', () => {
 
   it('summarizes samples in any order, rounded to a tenth', () => {
     expect(summarize([3.14159, 1, 2])).toEqual({ n: 3, p50: 2, p95: 3.1, p99: 3.1 });
+  });
+});
+
+describe('the typical time', () => {
+  it("is the average without the fastest and slowest tenth, so a slow tail doesn't move it", () => {
+    expect(typical(range(1, 100))).toBe(50.5);
+    expect(typical([...range(1, 90), ...range(1, 10).map((x) => x * 1000)])).toBe(50.5);
+    expect(typical([7])).toBe(7);
+  });
+
+  it('moves by the share of samples a frame later, where the median jumps the whole frame', () => {
+    const drawn = (late: number) => range(1, 100).map((i) => (i <= late ? 24 : 7));
+    expect([percentile(drawn(45), 0.5), percentile(drawn(55), 0.5)]).toEqual([7, 24]);
+    expect(typical(drawn(55)) - typical(drawn(45))).toBeLessThan(3);
   });
 });
 

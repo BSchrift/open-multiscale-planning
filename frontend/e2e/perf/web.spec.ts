@@ -13,7 +13,7 @@ import type { Platform } from '../../../config/perf';
 import { inTurn } from '../../scripts/perf-stats';
 import { signIn } from '../api';
 import { BATTERY_ZONE, batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
-import { capture, CPU, heapMb, interleave, LAUNCHES, openLaunched, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
+import { attempt, capture, CPU, heapMb, interleave, LAUNCHES, openLaunched, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
 
 test.describe.configure({ timeout: 3_600_000 });
 
@@ -45,8 +45,13 @@ for (const scenario of DATA_SCENARIOS) {
 
     await interleave(builds, capture, phone);
     await interleave(builds, screens, phone);
-    for (const { page, results } of builds) {
+    for (const { target, page, results } of builds) {
       results.add('mem.heap', [await heapMb(page)]);
+      if (process.env.PERF_TRACES) {
+        await browser.startTracing(page, { path: join(process.env.PERF_TRACES, `${target.name}--${platform}.json`) });
+        for (const action of [capture, screens]) for (let i = 0; i < 3; i++) await attempt(action, page, phone);
+        await browser.stopTracing();
+      }
       await page.context().close();
     }
 

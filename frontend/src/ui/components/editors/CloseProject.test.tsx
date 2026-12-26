@@ -23,7 +23,7 @@ async function kitchen(w: Writer, goal: string | null = 'home') {
 }
 
 const settings = async (seed: (w: Writer) => Promise<void> = kitchen, layout: Layout = 'desktop') => {
-  const t = await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
+  const t = await renderScreen('plan', { seed, layout, params: { project: 'p1' } });
   await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
   return { t, settings: screen.getByRole('dialog', { name: 'Project settings' }) };
 };

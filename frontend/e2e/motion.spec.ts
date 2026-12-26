@@ -10,7 +10,7 @@
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { openSeeded, pane, startPlanningOnToday, textSize, waitForPages } from './seed';
+import { goalCard, openGoal, openSeeded, pane, projectRow, startPlanningOnToday, textSize, waitForPages } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -26,18 +26,16 @@ const records: Seed[] = [
   { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Shape the dough', estimate_min: 60 } },
   { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Feed the starter', estimate_min: 30, done_at: '2026-10-20T15:00:00Z' } },
   { type: 'task', id: 't3', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm2', title: 'Buy rye flour', estimate_min: 15, done_at: '2026-10-21T15:00:00Z' } },
+  { type: 'project', id: 'p0', fields: { objective_id: 'g1', title: 'Buy a baking stone', state: 'finished', start: '2026-09-01', end: '2026-09-30' } },
   { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book the car service' } },
 ];
 
-/** A goal with more projects than the window is tall. */
-const tall: Seed[] = [
-  { type: 'objective', id: 'g2', fields: { title: 'Fix up the house', state: 'active' } },
-  ...Array.from({ length: 30 }, (_, i): Seed => ({
-    type: 'project',
-    id: `h${i}`,
-    fields: { objective_id: 'g2', title: `Room ${i + 1}`, state: 'active', start: '2026-10-01', end: '2026-12-15' },
-  })),
-];
+/** More done projects than the window is tall, for Archived. */
+const tall: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({
+  type: 'project',
+  id: `h${i}`,
+  fields: { title: `Room ${i + 1}`, state: 'finished', start: '2026-10-01', end: '2026-10-15' },
+}));
 
 /** A page moving, a quarter of the way through its motion: its offset from where it rests, as a share of its width. */
 interface Moving {
@@ -267,50 +265,54 @@ async function holdCode(page: Page, phone: boolean): Promise<() => void> {
   return release;
 }
 
-async function openGoals(page: Page, more: Seed[] = []) {
+async function openPlan(page: Page, more: Seed[] = []) {
   await watchMotion(page);
   await page.clock.install({ time: NOW });
   await openSeeded(page, [...records, ...more]);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await expect(goalCard(page, 'Learn to bake bread')).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
 }
+
+/** Archived, on Plan under its cards: its button, and the fold it opens. */
+const ARCHIVED = '.archived > .foldbox';
+const archived = (page: Page) => pane(page, 'Plan').getByRole('button', { name: /^Archived/ });
 
 const box = (page: Page, selector: string) => page.evaluate((s) => document.querySelector(s)!.getBoundingClientRect().height, selector);
 
 test('a fold eases open and shut, revealing its content at its own height, keeping it until it has shut, with focus left on its button', async ({ page }) => {
-  await openGoals(page);
-  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
-  const fold = pane(page, 'Goals').locator('.goal > .foldbox');
-  const row = '.pane:not([aria-hidden="true"]) .goal > .foldbox .foldin > :first-child';
-  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  await openPlan(page);
+  const button = archived(page);
+  const fold = pane(page, 'Plan').locator(ARCHIVED);
+  const row = `${ARCHIVED} .foldin > :first-child`;
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(fold).toBeHidden();
 
   // By keyboard, since WebKit doesn't focus a button it clicks.
-  await goal.focus();
+  await button.focus();
   await page.keyboard.press('Enter');
-  await expect(goal).toHaveAttribute('aria-expanded', 'true');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect.poll(() => page.evaluate(() => window.motion.folds)).toBe(1);
   expect(await stillRunning(page)).toBe(0);
   await expect(fold).not.toHaveAttribute('data-moving');
-  await expect(fold.getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
-  await expect(goal).toBeFocused();
-  const [rest, full] = [await box(page, row), await box(page, '.goal > .foldbox')];
+  await expect(fold.getByRole('button', { name: 'Restore Buy a baking stone' })).toBeVisible();
+  await expect(button).toBeFocused();
+  const [rest, full] = [await box(page, row), await box(page, ARCHIVED)];
 
   await page.keyboard.press('Enter');
-  await expect(goal).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
   // Said shut at once, its content still there while it goes, out of reach.
   await expect(fold).toHaveAttribute('inert');
   await expect.poll(() => page.evaluate(() => window.motion.folds)).toBe(2);
   expect(await stillRunning(page)).toBe(0);
   await expect(fold).toBeHidden();
   await expect(fold).toHaveAttribute('inert');
-  await expect(fold.getByRole('button', { name: /^Bake a sourdough loaf/ })).toHaveCount(0);
-  await expect(goal).toBeFocused();
+  await expect(fold.getByRole('button', { name: 'Restore Buy a baking stone' })).toHaveCount(0);
+  await expect(button).toBeFocused();
 
   // Part way open, the fold is part of its height and what's in it is at its own: revealed, not squeezed.
-  const held = await holdFold(page, '.goal > .foldbox', 60, () => page.keyboard.press('Enter'));
-  const part = await box(page, '.goal > .foldbox');
+  const held = await holdFold(page, ARCHIVED, 60, () => page.keyboard.press('Enter'));
+  const part = await box(page, ARCHIVED);
   expect(part).toBeGreaterThan(0);
   expect(part).toBeLessThan(full);
   expect(await box(page, row)).toBe(rest);
@@ -340,13 +342,12 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test.describe(`a field that takes focus as its fold opens has it as the tap is handled, ${reducedMotion === 'reduce' ? 'with reduced motion' : 'before it eases open'}:`, () => {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
-      await openGoals(page, [{ type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Tidy the shed', estimate_min: 30 } }]);
+      await openPlan(page, [{ type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Tidy the shed', estimate_min: 30 } }]);
     });
     const grown = reducedMotion === 'reduce' ? expect.any(Number) : 0;
 
-    test('New goal, on phone', async ({ page }, info) => {
-      test.skip(info.project.name !== 'phone', 'On desktop its field always shows');
-      expect(await focusedByTap(page.getByRole('button', { name: 'New goal', exact: true }))).toEqual({ field: 'New goal', grown });
+    test('New goal, on Plan', async ({ page }) => {
+      expect(await focusedByTap(page.getByRole('button', { name: 'Add goal', exact: true }))).toEqual({ field: 'New goal', grown });
       expect(await stillRunning(page)).toBe(0);
       await expect(page.getByRole('textbox', { name: 'New goal' })).toBeFocused();
     });
@@ -369,40 +370,40 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 }
 
 test('a second tap while a fold moves turns it around from where it is', async ({ page }) => {
-  await openGoals(page);
-  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
-  const fold = pane(page, 'Goals').locator('.goal > .foldbox');
-  await holdFold(page, '.goal > .foldbox', 60, () => goal.click());
+  await openPlan(page);
+  const button = archived(page);
+  const fold = pane(page, 'Plan').locator(ARCHIVED);
+  await holdFold(page, ARCHIVED, 60, () => button.click());
   await expect(fold).toHaveAttribute('data-moving');
-  const part = await box(page, '.goal > .foldbox');
+  const part = await box(page, ARCHIVED);
   expect(part).toBeGreaterThan(0);
   // Shutting from where it was, not from open or shut.
-  const turned = await holdFold(page, '.goal > .foldbox', 0, () => goal.click());
-  await expect(goal).toHaveAttribute('aria-expanded', 'false');
-  expect(Math.abs((await box(page, '.goal > .foldbox')) - part)).toBeLessThanOrEqual(1);
+  const turned = await holdFold(page, ARCHIVED, 0, () => button.click());
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  expect(Math.abs((await box(page, ARCHIVED)) - part)).toBeLessThanOrEqual(1);
   await turned.go();
   expect(await stillRunning(page)).toBe(0);
   await expect(fold).toBeHidden();
-  await goal.click();
+  await button.click();
   expect(await stillRunning(page)).toBe(0);
-  await expect(pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
+  await expect(fold.getByRole('button', { name: 'Restore Buy a baking stone' })).toBeVisible();
 });
 
 test('a fold taller than the window opens and shuts at once', async ({ page }) => {
-  await openGoals(page, tall);
+  await openPlan(page, tall);
   // As the tap is handled, before a frame: the short fold has all its motion to come, and the tall one's is already over.
   const movesOnTap = (name: string) =>
     page.evaluate(async (name) => {
-      const goal = [...document.querySelectorAll<HTMLElement>('.pane:not([aria-hidden="true"]) .goal')].find((g) => g.textContent!.includes(name))!;
-      goal.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+      const button = [...document.querySelectorAll<HTMLElement>('.pane:not([aria-hidden="true"]) button[aria-expanded]')].find((b) => b.textContent!.includes(name))!;
+      button.click();
       // React draws the change in a microtask queued as the click was handled.
       await Promise.resolve();
-      return goal.querySelector(':scope > .foldbox')!.getAnimations().some((a) => a.playState !== 'finished');
+      return button.closest('.pcfoot, .archived')!.querySelector(':scope > .foldbox')!.getAnimations().some((a) => a.playState !== 'finished');
     }, name);
-  expect(await movesOnTap('Learn to bake bread')).toBe(true);
-  expect(await movesOnTap('Fix up the house')).toBe(false);
-  await expect(pane(page, 'Goals').getByRole('button', { name: /^Room 30/ })).toBeVisible();
-  expect(await movesOnTap('Fix up the house')).toBe(false);
+  expect(await movesOnTap('Add goal')).toBe(true);
+  expect(await movesOnTap('Archived')).toBe(false);
+  await expect(pane(page, 'Plan').getByRole('button', { name: 'Restore Room 30' })).toBeVisible();
+  expect(await movesOnTap('Archived')).toBe(false);
   expect(await stillRunning(page)).toBe(0);
 });
 
@@ -457,10 +458,9 @@ test("Pick's sections ease: a milestone's Hide and Show, what the toggle hides a
 });
 
 test('done tasks Show done brings fade in, in that list only, and Hide done takes them away at once', async ({ page }, info) => {
-  await openGoals(page);
-  await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
-  await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  await openPlan(page);
+  await openGoal(page, 'Learn to bake bread');
+  await projectRow(page, 'Bake a sourdough loaf').click();
   if (info.project.name === 'phone') await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
   const [first, second] = [page.getByRole('group', { name: 'Milestone: First loaf' }), page.getByRole('group', { name: 'Milestone: Second loaf' })];
@@ -480,19 +480,25 @@ test('done tasks Show done brings fade in, in that list only, and Hide done take
   expect(await page.evaluate(() => window.motion.arrived.length)).toBe(1);
 });
 
-/** Enough to sort that Inbox scrolls. */
-const inbox: Seed[] = Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task', id: `in${i}`, fields: { kind: 'inbox', title: `Sort thing ${i + 1}` } }));
+/** Enough to sort that Inbox scrolls, and a one off done today, which One offs keeps behind Show done. */
+const inbox: Seed[] = [
+  ...Array.from({ length: 30 }, (_, i): Seed => ({ type: 'task', id: `in${i}`, fields: { kind: 'inbox', title: `Sort thing ${i + 1}` } })),
+  { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Fix the gate', schedule: { type: 'once' }, done_at: '2026-11-02T15:00:00Z' } },
+];
 
 test('between tabs the new page slides in from the side its tab is on, pushing the page left out the other, taking taps and focus as it does', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openGoals(page, inbox);
+  await openPlan(page, inbox);
   await waitForPages(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   const screens = () => page.evaluate(() => window.motion.screens);
   const leaving = page.locator('.pane[data-leave]');
 
-  // Inbox is left of Goals in the tab bar, and above it in the sidebar. A first visit slides only if its screen draws
+  // Inbox is left of One offs in the tab bar, and above it in the sidebar. A first visit slides only if its screen draws
   // in time; it's there either way.
+  await nav.getByRole('button', { name: 'One offs' }).click();
+  await expect(pane(page, 'One offs')).toBeVisible();
+  expect(await stillRunning(page)).toBe(0);
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
@@ -503,20 +509,20 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   const tray = page.locator('.pane[aria-label="Inbox"] .tray');
   const rest = phone ? await tray.boundingBox() : null;
 
-  // To Goals, right of it: Goals comes in from the right, pushing Inbox out to the left, edge to edge. Goals has focus as
-  // it starts to come in, and Inbox, still drawn, is out of reach.
-  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
-  const held = await holdPages(page, () => nav.getByRole('button', { name: 'Goals' }).click());
-  await expect(pane(page, 'Goals')).toBeFocused();
+  // To One offs, right of it: One offs comes in from the right, pushing Inbox out to the left, edge to edge. One offs has
+  // focus as it starts to come in, and Inbox, still drawn, is out of reach.
+  const done = pane(page, 'One offs').getByRole('button', { name: /^(Show 1|Hide) done in One offs$/ });
+  const held = await holdPages(page, () => nav.getByRole('button', { name: 'One offs' }).click());
+  await expect(pane(page, 'One offs')).toBeFocused();
   await expect(leaving).toHaveAttribute('aria-label', 'Inbox');
   await expect(leaving).toBeVisible();
   await expect(leaving).toHaveAttribute('aria-hidden', 'true');
   await expect(leaving).toHaveAttribute('inert');
-  const [goals, left] = [await placed(page, '.pane[data-enter]'), await placed(page, '.pane[data-leave]')];
-  expect(goals.x).toBeGreaterThan(0);
-  expect(goals.x).toBeLessThan(100);
+  const [oneOffs, left] = [await placed(page, '.pane[data-enter]'), await placed(page, '.pane[data-leave]')];
+  expect(oneOffs.x).toBeGreaterThan(0);
+  expect(oneOffs.x).toBeLessThan(100);
   expect(left.x).toBeLessThan(0);
-  expect(Math.abs(goals.left - left.right)).toBeLessThan(1);
+  expect(Math.abs(oneOffs.left - left.right)).toBeLessThan(1);
   // Inbox's Process button goes with Inbox, where it was on it.
   if (rest) {
     const now = (await tray.boundingBox())!;
@@ -524,26 +530,26 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
     expect(Math.abs(now.x - rest.x - left.shift)).toBeLessThan(1);
   }
   await expect.poll(async () => (await screens()).at(-1)).toMatchObject({
-    page: 'Goals',
+    page: 'One offs',
     way: 'next',
-    focus: 'Goals',
+    focus: 'One offs',
     coming: { way: 'next', z: 1, dim: false, inert: false },
     leaving: [{ way: 'next', z: 0, dim: false, inert: true }],
     sideways: false,
   });
   const quarter = (await screens()).at(-1)!;
   expect(Math.abs(quarter.coming.x - quarter.leaving[0]!.x - 100)).toBeLessThanOrEqual(1);
-  const at = (await goal.boundingBox())!;
+  const at = (await done.boundingBox())!;
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
-  await expect(goal).toHaveAttribute('aria-expanded', 'true');
+  await expect(done).toHaveAttribute('aria-expanded', 'true');
   await held.go();
   expect(await stillRunning(page)).toBe(0);
   await expect(leaving).toHaveCount(0);
   await expect(pane(page, 'Inbox')).toHaveCount(0);
-  const settled = await placed(page, '.pane[aria-label="Goals"]');
+  const settled = await placed(page, '.pane[aria-label="One offs"]');
   expect([Math.abs(settled.x) < 0.5, settled.from]).toEqual([true, '']);
 
-  // Back to Inbox, left of it: Inbox comes in from the left, pushing Goals out to the right. Inbox draws again from its
+  // Back to Inbox, left of it: Inbox comes in from the left, pushing One offs out to the right. Inbox draws again from its
   // data before it comes in, which in the Mac app can be after it's in the page, so the change is read once it's over.
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
@@ -554,48 +560,39 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   expect(Math.abs(back.leaving[0]!.x - back.coming.x - 100)).toBeLessThanOrEqual(1);
 
   // Back to the tab being left, while the new page comes in: each turns around from where it is.
-  await holdPages(page, () => nav.getByRole('button', { name: 'Goals' }).click(), 40);
-  const [going, coming] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="Goals"]')];
+  await holdPages(page, () => nav.getByRole('button', { name: 'One offs' }).click(), 40);
+  const [going, coming] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="One offs"]')];
   const turned = await holdPages(page, () => nav.getByRole('button', { name: /^Inbox/ }).click(), 0);
-  const [inboxBack, goalsAway] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="Goals"]')];
+  const [inboxBack, oneOffsAway] = [await placed(page, '.pane[aria-label="Inbox"]'), await placed(page, '.pane[aria-label="One offs"]')];
   expect(Math.abs(inboxBack.x - going.x)).toBeLessThan(1);
-  expect(Math.abs(goalsAway.x - coming.x)).toBeLessThan(1);
+  expect(Math.abs(oneOffsAway.x - coming.x)).toBeLessThan(1);
   await turned.go();
   expect(await stillRunning(page)).toBe(0);
   await expect(pane(page, 'Inbox')).toBeVisible();
-  await expect(pane(page, 'Goals')).toHaveCount(0);
+  await expect(pane(page, 'One offs')).toHaveCount(0);
   await expect(leaving).toHaveCount(0);
 
   // A second tap on the tab bar while a page comes in lands where it says, the first page left going with it.
-  const first = await holdPages(page, () => nav.getByRole('button', { name: 'Goals' }).click());
+  const first = await holdPages(page, () => nav.getByRole('button', { name: 'One offs' }).click());
   await nav.getByRole('button', { name: 'Today' }).click();
   await first.go();
   expect(await stillRunning(page)).toBe(0);
   await expect(pane(page, 'Today')).toBeVisible();
   await expect(pane(page, 'Inbox')).toHaveCount(0);
-  await expect(pane(page, 'Goals')).toHaveCount(0);
+  await expect(pane(page, 'One offs')).toHaveCount(0);
   await expect(leaving).toHaveCount(0);
   expect((await screens()).filter((s) => s.sideways)).toEqual([]);
 });
 
-test('into a page the new one pushes in from the right over the page left, which moves a third of the way left and dims under it, and back reverses it', async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  await openGoals(page);
+test('into a page the new one pushes in from the right over the page left, which moves a third of the way left and dims under it, and back reverses it', async ({ page }) => {
+  await openPlan(page);
   const screens = () => page.evaluate(() => window.motion.screens);
   const leaving = page.locator('.pane[data-leave]');
 
-  // On phone from its row on Goals; on desktop, where Goals opens it in place, from Search over Goals.
+  // A goal from its card on Plan.
   const before = (await screens()).length;
-  if (phone) {
-    await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
-    await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
-    await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
-  } else {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Search/ }).click();
-    await page.getByRole('combobox', { name: 'Search' }).fill('sourdough');
-    await page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /^Bake a sourdough loaf/ }).click();
-  }
-  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  await goalCard(page, 'Learn to bake bread').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Learn to bake bread' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
   // Forward, if it moved at all: a page opened for the first time comes in only if it draws within --dur-medium. A
   // quarter of the way, the page coming in is over the page left, which has gone less than a third of the way left,
@@ -608,26 +605,26 @@ test('into a page the new one pushes in from the right over the page left, which
     expect(s.leaving[0]!.x).toBeGreaterThanOrEqual(-30);
   }
 
-  // Back: a still copy of the project's page slides off to the right over Goals, which comes back from a third of the
-  // way left, brightening, live as it does.
+  // Back: a still copy of the goal slides off to the right over the cards, which come back from a third of the way left,
+  // brightening, live as they do, with focus on the goal's.
   await waitForPages(page);
-  const back = await holdPages(page, () => page.getByRole('button', { name: 'Back to Goals' }).click());
+  const back = await holdPages(page, () => page.getByRole('button', { name: 'Back to Plan' }).click());
   await expect(leaving).toHaveCount(1);
-  await expect(leaving).toContainText('Bake a sourdough loaf');
+  await expect(leaving).toContainText('Learn to bake bread');
   await expect(leaving).not.toHaveAttribute('aria-label');
   await expect(leaving).toHaveAttribute('aria-hidden', 'true');
   await expect(leaving).toHaveAttribute('inert');
-  await expect(pane(page, 'Goals')).toBeFocused();
-  const [goals, copy] = [await placed(page, '.pane[data-enter]'), await placed(page, '.pane[data-leave]')];
-  expect(goals.x).toBeLessThan(0);
-  expect(goals.x).toBeGreaterThanOrEqual(-30);
+  await expect(goalCard(page, 'Learn to bake bread')).toBeFocused();
+  const [cards, copy] = [await placed(page, '.pane[data-enter]'), await placed(page, '.pane[data-leave]')];
+  expect(cards.x).toBeLessThan(0);
+  expect(cards.x).toBeGreaterThanOrEqual(-30);
   expect(copy.x).toBeGreaterThan(0);
   await back.go();
-  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
   await expect(leaving).toHaveCount(0);
   const s = (await screens()).at(-1)!;
-  expect(s).toMatchObject({ page: 'Goals', way: 'back', coming: { way: 'back', z: 0, dim: true, inert: false }, leaving: [{ way: 'back', z: 1, dim: false, inert: true }], sideways: false });
+  expect(s).toMatchObject({ page: 'Plan', way: 'back', coming: { way: 'back', z: 0, dim: true, inert: false }, leaving: [{ way: 'back', z: 1, dim: false, inert: true }], sideways: false });
   expect(s.coming.x).toBeLessThan(0);
   expect(s.leaving[0]!.x).toBeGreaterThan(0);
   // No page came in before its screen had drawn.
@@ -636,7 +633,7 @@ test('into a page the new one pushes in from the right over the page left, which
 
 test("phone: Search, whose circle is past More at the tab bar's end, slides in from the right and back out to it, its field going with it", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'Search on desktop is a dialog');
-  await openGoals(page);
+  await openPlan(page);
   await waitForPages(page);
   const screens = () => page.evaluate(() => window.motion.screens);
   const circle = page.getByRole('button', { name: 'Search', exact: true });
@@ -644,7 +641,7 @@ test("phone: Search, whose circle is past More at the tab bar's end, slides in f
   const dock = page.locator('.pane[aria-label="Search"] .srdock');
 
   // From More, the last tab, too.
-  for (const from of ['Goals', 'More'] as const) {
+  for (const from of ['Plan', 'More'] as const) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: from }).click();
     await expect(pane(page, from)).toBeVisible();
     await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
@@ -673,19 +670,20 @@ test("phone: Search, whose circle is past More at the tab bar's end, slides in f
 
 test('nothing scrolls sideways while pages slide, at the largest text too', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's text sizes");
-  await openGoals(page);
+  await openPlan(page);
   await textSize(page, 53);
   await waitForPages(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
-  await nav.getByRole('button', { name: 'Goals' }).click();
-  await expect(pane(page, 'Goals')).toBeVisible();
-  await pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await expect(pane(page, 'Goals').locator('.foldbox[data-moving]')).toHaveCount(0);
-  await pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
-  await page.getByRole('button', { name: 'Back to Goals' }).click();
-  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  for (const tab of ['Plan', /^Inbox/, 'Plan']) {
+    await nav.getByRole('button', { name: tab }).click();
+    await expect(page.locator('.pane[data-enter], .pane[data-leave]')).toHaveCount(0);
+  }
+  await goalCard(page, 'Learn to bake bread').click();
+  await projectRow(page, 'Bake a sourdough loaf').click();
+  await page.getByRole('button', { name: 'Back to Learn to bake bread' }).click();
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Learn to bake bread' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
   const screens = await page.evaluate(() => window.motion.screens);
   expect(screens.map((s) => s.way)).toEqual(expect.arrayContaining(['next', 'back']));
@@ -694,8 +692,8 @@ test('nothing scrolls sideways while pages slide, at the largest text too', asyn
 
 test("a page whose screen's code is still coming doesn't slide in empty: the page left holds still until it has drawn, then goes", async ({ page }, info) => {
   const release = await holdCode(page, info.project.name === 'phone');
-  await openGoals(page);
-  // Goals stays where it is, under, until the page has something on it: read as the tap is handled, since a page with
+  await openPlan(page);
+  // Plan stays where it is, under, until the page has something on it: read as the tap is handled, since a page with
   // nothing by --dur-medium is just there once it has.
   const held = await page.evaluate(async () => {
     [...document.querySelectorAll<HTMLElement>('nav[aria-label="Main"] button')].find((b) => /^(One offs|More)/.test(b.textContent!.trim()))!.click();
@@ -704,7 +702,7 @@ test("a page whose screen's code is still coming doesn't slide in empty: the pag
     const left = document.querySelector<HTMLElement>('.pane[data-leave]');
     return left && { page: left.getAttribute('aria-label'), way: left.dataset.leave, transform: getComputedStyle(left).transform };
   });
-  expect(held).toMatchObject({ page: 'Goals', way: '' });
+  expect(held).toMatchObject({ page: 'Plan', way: '' });
   expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(held!.transform);
   release();
   await expect(page.getByRole('heading', { level: 1, name: /^One offs|^More/ })).toBeVisible();
@@ -715,16 +713,15 @@ test("a page whose screen's code is still coming doesn't slide in empty: the pag
 
 test('with reduced motion nothing moves: folds open and shut and the screen changes at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openGoals(page);
-  const goal = pane(page, 'Goals').getByRole('button', { name: /^Learn to bake bread/ });
-  await goal.click();
-  await expect(pane(page, 'Goals').getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
-  await goal.click();
-  await expect(pane(page, 'Goals').locator('.goal > .foldbox')).toBeHidden();
+  await openPlan(page);
+  await archived(page).click();
+  await expect(pane(page, 'Plan').getByRole('button', { name: 'Restore Buy a baking stone' })).toBeVisible();
+  await archived(page).click();
+  await expect(pane(page, 'Plan').locator(ARCHIVED)).toBeHidden();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Inbox' }).click();
   await expect(pane(page, 'Inbox')).toBeVisible();
   await expect(page.locator('.pane[data-leave]')).toHaveCount(0);
-  // Goals is out of the layout at once, read with the page as it is, not waited for, and nothing is moved aside.
+  // Plan is out of the layout at once, read with the page as it is, not waited for, and nothing is moved aside.
   expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pane')].filter((p) => getComputedStyle(p).display !== 'none').map((p) => p.getAttribute('aria-label')))).toEqual(['Inbox']);
   expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.pane')].map((p) => getComputedStyle(p).transform).filter((t) => t !== 'none'))).toEqual([]);
   expect(await page.evaluate(() => ({ folds: window.motion.folds, screens: window.motion.screens.length }))).toEqual({ folds: 0, screens: 0 });
@@ -738,13 +735,13 @@ test('the page left waits as long as the tokens say for a page still to draw, an
   test.skip(onMac, "screens' code isn't fetched over a network the test can hold");
   const phone = info.project.name === 'phone';
   const release = await holdCode(page, phone);
-  await openGoals(page);
+  await openPlan(page);
   // Only the test moves the page's timers on, so a slow machine can't run the wait out. Animations play as they would.
   await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: phone ? /^More/ : /^One offs/ }).click();
   const left = page.locator('.pane[data-leave=""]');
-  await expect(left).toHaveAttribute('aria-label', 'Goals');
+  await expect(left).toHaveAttribute('aria-label', 'Plan');
   await page.clock.runFor((await token(page, '--dur-medium')) - 1);
   await expect(left).toHaveCount(1);
   await page.clock.runFor(1);
@@ -752,14 +749,14 @@ test('the page left waits as long as the tokens say for a page still to draw, an
   release();
 
   await watchMoved(page, '.pane[data-enter]');
-  await nav.getByRole('button', { name: 'Goals' }).click();
+  await nav.getByRole('button', { name: 'Plan' }).click();
   const [slide] = await moved(page);
   expect(slide!.ms).toEqual([await token(page, '--dur-slow')]);
   expect(slide!.travels).toBeGreaterThan(page.viewportSize()!.width / 2);
 });
 
 test('Mark done in Process swipes its card off for as long as the tokens say', async ({ page }) => {
-  await openGoals(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
+  await openPlan(page, [{ type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } }]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await page.getByRole('button', { name: 'Process 2 items' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });

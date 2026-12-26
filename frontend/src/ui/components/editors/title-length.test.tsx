@@ -36,24 +36,28 @@ const newest = (type: Saved['type'], except: string[]) => async (t: Harness) => 
 };
 const same = (type: Saved['type'], id: string) => async () => ({ type, id });
 
-const goals = (layout: 'desktop' | 'phone' = 'desktop', params = {}) => renderScreen('goals', { layout, seed: bread, params });
+const plan = (layout: 'desktop' | 'phone' = 'desktop', params = {}) => renderScreen('plan', { layout, seed: bread, params });
+/** A menu's button in a goal's title line, then one of its items. */
+const choose = async (menu: string, item: string) => {
+  await userEvent.click((await screen.findAllByRole('button', { name: menu }))[0]!);
+  await userEvent.click(screen.getByRole('menuitem', { name: item }));
+};
 
 const rows: Row[] = [
   {
-    name: 'a goal renamed on Goals',
+    name: 'a goal renamed',
     async open() {
-      const t = await goals();
-      await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-      await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
+      const t = await plan('desktop', { show: 'g1' });
+      await choose('More for Learn to bake bread', 'Rename');
       const field = screen.getByRole('textbox', { name: 'Goal name' });
       return { t, field, submit: () => userEvent.click(screen.getByRole('button', { name: 'Save' })), saved: same('objective', 'g1') };
     },
   },
   {
-    name: 'a new goal on Goals',
+    name: 'a new goal',
     async open() {
-      const t = await goals();
-      await screen.findByRole('heading', { level: 1, name: 'Goals' });
+      const t = await plan();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
       const field = screen.getByRole('textbox', { name: 'New goal' });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: newest('objective', ['g1']) };
     },
@@ -61,9 +65,8 @@ const rows: Row[] = [
   {
     name: 'a project added to a goal',
     async open() {
-      const t = await goals();
-      await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-      await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
+      const t = await plan('desktop', { show: 'g1' });
+      await choose('Add to Learn to bake bread', 'Add project');
       const form = screen.getByRole('form', { name: 'Add project' });
       const field = within(form).getByLabelText('Name');
       return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add project' })), saved: newest('project', ['p1']) };
@@ -72,7 +75,7 @@ const rows: Row[] = [
   {
     name: 'a project renamed in Project settings',
     async open() {
-      const t = await goals('desktop', { project: 'p1' });
+      const t = await plan('desktop', { project: 'p1' });
       await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
       const dialog = screen.getByRole('dialog', { name: 'Project settings' });
       const field = within(dialog).getByLabelText('Name');
@@ -82,7 +85,7 @@ const rows: Row[] = [
   {
     name: 'a milestone added to a project',
     async open() {
-      const t = await goals('desktop', { project: 'p1' });
+      const t = await plan('desktop', { project: 'p1' });
       await userEvent.click(await screen.findByRole('button', { name: 'Add milestone' }));
       const editor = screen.getByRole('dialog', { name: 'Add milestone' });
       fireEvent.change(within(editor).getByLabelText('Due date'), { target: { value: '2026-11-25' } });
@@ -93,7 +96,7 @@ const rows: Row[] = [
   {
     name: 'a task added to a milestone',
     async open() {
-      const t = await goals('desktop', { project: 'p1' });
+      const t = await plan('desktop', { project: 'p1' });
       await userEvent.click(await screen.findByRole('button', { name: 'Add task to Make a starter' }));
       const editor = screen.getByRole('dialog', { name: 'Add task' });
       const field = within(editor).getByLabelText('Title');
@@ -101,11 +104,10 @@ const rows: Row[] = [
     },
   },
   {
-    name: 'a practice added on Goals',
+    name: 'a practice added with no goal',
     async open() {
-      const t = await goals('phone');
-      await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-      await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
+      const t = await plan('phone', { show: 'nogoal' });
+      await choose('Add with no goal', 'Add practice');
       const form = screen.getByRole('form', { name: 'Add practice' });
       const field = within(form).getByLabelText('Name');
       return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add practice' })), saved: newest('practice', ['pr1']) };

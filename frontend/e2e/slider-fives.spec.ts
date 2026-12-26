@@ -6,7 +6,7 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { placeOf } from '../src/ui/components/estimateDrag';
 import { EST_STEPS } from '../src/ui/components/estimateSteps';
-import { go, openSeeded, taskRow } from './seed';
+import { openInGoal, openSeeded, taskRow } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -19,9 +19,7 @@ async function openSlider(page: Page) {
     { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Report', state: 'active', start: '2026-10-01', end: '2026-12-15' } },
     { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', title: 'Draft the summary', estimate_min: 300 } },
   ]);
-  await go(page, 'Goals');
-  await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
-  await page.getByRole('button', { name: /^Report/ }).click();
+  await openInGoal(page, 'Write the quarterly report', 'Report');
   await page.getByRole('button', { name: 'Draft the summary', exact: true }).click();
   const popup = page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
   await popup.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));

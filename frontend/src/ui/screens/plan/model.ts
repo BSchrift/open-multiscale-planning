@@ -363,8 +363,8 @@ export interface WeekOnPlan {
   missed: number;
   /** By project id, for projects with an aim this week. */
   aims: Record<string, WeekAim>;
-  /** "1h 30m of 3h 30m this week", by practice id. */
-  practices: Record<string, string>;
+  /** Each practice's time this week against its target, by practice id: "1h 30m of 3h 30m this week". */
+  practices: Record<string, WeekAim>;
 }
 
 /**
@@ -405,6 +405,6 @@ export function weekOnPlan(pw: PlanWeek, data: PlanData, ctx: PlanContext): Week
     due: due.length ? `${due[0]!.title}, ${dayDate(due[0]!.date)}${due.length > 1 ? `, and ${due.length - 1} more` : ''}` : null,
     missed: missedBlocks(d.blocks, d.records.away, clock).length,
     aims,
-    practices: Object.fromEntries(Object.values(pw.practiceWeek).map((r) => [r.id, `${formatMinutes(r.spent_min)} of ${formatMinutes(r.target_min)} this week`])),
+    practices: Object.fromEntries(Object.values(pw.practiceWeek).map((r) => [r.id, { aim: r.target_min, done: r.spent_min, ahead: 0, text: `${formatMinutes(r.spent_min)} of ${formatMinutes(r.target_min)} this week` }])),
   };
 }

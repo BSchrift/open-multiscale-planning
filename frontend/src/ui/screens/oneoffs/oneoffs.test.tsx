@@ -1,11 +1,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fixedClock } from '../../../core/clock';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
-import { moreLine } from './moreLine';
 
 afterEach(cleanup);
 
@@ -436,9 +434,9 @@ describe('Done tasks', () => {
     const link = await within(finished()).findByRole('button', { name: 'Became the practice Meditate' });
     expect(link.closest('.taskline')).toHaveTextContent('Done Nov 1');
     await userEvent.click(link);
-    expect(t.nav().route).toMatchObject({ area: 'goals', params: { show: 'pr1' } });
+    expect(t.nav().route).toMatchObject({ area: 'plan', params: { show: 'pr1' } });
     await userEvent.click(within(finished()).getByRole('button', { name: 'Became the project Japan trip' }));
-    expect(t.nav().route).toMatchObject({ area: 'goals', params: { project: 'p1' } });
+    expect(t.nav().route).toMatchObject({ area: 'plan', params: { project: 'p1' } });
   });
 });
 
@@ -464,20 +462,5 @@ describe('One offs on phone', () => {
     const show = screen.getByRole('button', { name: 'Show 1 done in One offs' });
     expect(show).toHaveClass('link');
     expect(show).not.toHaveClass('small');
-  });
-});
-
-describe('the line under One offs on More', () => {
-  it('counts what is still to do', async () => {
-    const t = await renderScreen('oneoffs', { seed: seedList });
-    const clock = fixedClock('2026-11-02T20:00:00Z', 'America/Chicago');
-    expect(await moreLine(t.db, clock)).toBe('5 to do');
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
-    await waitFor(async () => expect(await moreLine(t.db, clock)).toBe('4 to do'));
-  });
-
-  it('says nothing when there is nothing', async () => {
-    const t = await renderScreen('oneoffs');
-    expect(await moreLine(t.db, t.clock)).toBeNull();
   });
 });

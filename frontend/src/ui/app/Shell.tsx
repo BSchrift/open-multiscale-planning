@@ -33,7 +33,7 @@ import { Button } from '../components/ds/Button';
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
 
-const TAB_ICON: Partial<Record<TabId, IconName>> = { today: 'today', week: 'week', plan: 'calendar', inbox: 'inbox', goals: 'goals', more: 'more' };
+const TAB_ICON: Partial<Record<TabId, IconName>> = { today: 'today', week: 'week', plan: 'calendar', inbox: 'inbox', oneoffs: 'oneoffs', more: 'more' };
 
 declare global {
   interface Window {
@@ -69,10 +69,12 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   const label = tabLabel(route.area);
 
   // Move focus with the page, so keyboards and screen readers land on what just changed, unless something on the page
-  // took it as it showed, such as the block a widget's link opened Today at.
+  // took it as it showed, such as the block a widget's link opened Today at, or the toast did for its Undo, as it does
+  // when a page goes with what was deleted on it.
   const wasVisible = useRef(visible);
   useEffect(() => {
-    if (visible && !wasVisible.current && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+    const at = document.activeElement;
+    if (visible && !wasVisible.current && !ref.current?.contains(at) && !at?.closest('.toast')) ref.current?.focus({ preventScroll: true });
     wasVisible.current = visible;
   }, [visible]);
 
@@ -136,7 +138,8 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
-          <Icon name="chevron-left" size={16} /> {nav.backLabel}
+          <Icon name="chevron-left" size={16} />
+          <span>{nav.backLabel}</span>
         </button>
       )}
       <PaneShown.Provider value={visible}>

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { addDays, today, weekStart } from '../../src/core/dates';
-import { go, pane, readRecord, seed, syncNow } from '../seed';
+import { go, openGoal, pane, readRecord, seed, syncNow } from '../seed';
 import { closeDevices, device, signIn } from './devices';
 import { target } from './target';
 
@@ -44,9 +44,8 @@ test('two devices placing the same practice offline make one session a day, and 
   await syncNow(a.page);
   await signIn(b.page);
   await syncNow(b.page);
-  await go(b.page, 'Goals');
-  await pane(b.page, 'Goals').getByRole('button', { name: /^Practices with no goal/ }).click();
-  await expect(pane(b.page, 'Goals').getByRole('button', { name: new RegExp(`^${title}`) })).toBeVisible();
+  await openGoal(b.page, 'No goal');
+  await expect(pane(b.page, 'Plan').getByRole('button', { name: new RegExp(`^${title}, `) })).toBeVisible();
 
   // Offline, each places on its own, and says so.
   for (const d of [a, b]) {

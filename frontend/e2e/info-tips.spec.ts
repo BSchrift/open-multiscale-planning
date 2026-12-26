@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, go, openSeeded, settled, textSize } from './seed';
+import { expectOnTop, expectTapTarget, openCurrentPlan, openInGoal, openSeeded, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -60,8 +60,8 @@ const TIPS: Record<string, { on?: 'desktop'; words: RegExp; clear?: string; show
     words: /^A stretch is the time between planning ahead\./,
     show: async (page) => {
       await open(page, [...book, { type: 'settings', id: 'settings', fields: { plan_cadence: null } }]);
-      await go(page, 'Plan');
-      return page.getByRole('region', { name: 'No stretch yet' });
+      await openCurrentPlan(page);
+      return page.locator('.pane:visible .pchead');
     },
   },
   'What the icons mean': {
@@ -80,9 +80,7 @@ const TIPS: Record<string, { on?: 'desktop'; words: RegExp; clear?: string; show
     words: /^While it's paused, planning doesn't offer its tasks/,
     show: async (page) => {
       await open(page, book);
-      await go(page, 'Goals');
-      await page.getByRole('button', { name: /^Finish the book/ }).click();
-      await page.getByRole('button', { name: /^Second draft/ }).click();
+      await openInGoal(page, 'Finish the book', 'Second draft');
       await page.getByRole('button', { name: 'Project settings' }).click();
       return page.getByRole('dialog', { name: 'Project settings' });
     },

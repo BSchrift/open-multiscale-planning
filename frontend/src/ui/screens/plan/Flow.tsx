@@ -518,7 +518,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => stop.run())
       .then(() => {
         close();
-        nav.go('goals', { show: id });
+        nav.go('plan', { show: id });
         toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
@@ -527,7 +527,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => stop.run())
       .then(() => {
         close();
-        nav.go('goals', { project: id });
+        nav.go('plan', { project: id });
         toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.

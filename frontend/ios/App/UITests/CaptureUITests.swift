@@ -41,12 +41,11 @@ final class CaptureUITests: ShellTestCase {
         // Each landed where it was sent: the project's task under its Project end, which opens folded behind its
         // milestone. Each tap waits for what it brings and is made again if it brought nothing, as OfflineUITests'
         // landed() explains.
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Buy a proofing basket"))
-        onTab("More", app.webButton(startingWith: "One offs"), in: app)
-        app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
+        onTab("One offs", app.webElement("Return the library books done"), in: app)
     }
 
     func testSaveAsNoteFromProcessThenFindItInNotesUnderMore() {

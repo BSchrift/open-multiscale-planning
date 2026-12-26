@@ -124,6 +124,7 @@ describe('the stretch flow and its planning task', () => {
 describe('the Plan page', () => {
   it('says when the stretch’s planning is set, and opening planning places a block from now', async () => {
     const t = await renderScreen('plan', {
+      params: { show: 'plan' },
       now: THURSDAY,
       zone: ZONE,
       seed: async (w) => {
@@ -132,7 +133,7 @@ describe('the Plan page', () => {
         await w.create('time_block', { task_id: ID, start: at('2026-12-26', '09:00'), end: at('2026-12-26', '09:45'), tz: ZONE });
       },
     });
-    expect(await screen.findByText('Planning: Sat Dec 26, 9am')).toBeVisible();
+    expect(await screen.findByText(/· Planning: Sat Dec 26, 9am$/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Plan the next stretch|^Start planning/ }));
     expect(t.nav().flow?.area).toBe('plan');
     await waitFor(async () => expect((await blocksOf(t)).some((b) => b.started_at === THURSDAY)).toBe(true));

@@ -118,7 +118,7 @@ event's own timestamp, a pointer's click from its pointerdown, so time the page 
 | `capture.global` | Shift-Command-Space, as the Mac app's main process gets it | The panel shown with its field focused, drawn | `electron/main.ts`, `electron/capture-preload.ts` |
 | `capture.key` | A key's keydown in the capture field | Its character drawn | `ui/screens/capture` |
 | `capture.save` | Enter's keydown, or Save's pointerdown | The task committed and "Saved" drawn | `ui/screens/capture` |
-| `nav.<screen>`: `today`, `week`, `plan`, `inbox`, `goals`, `oneoffs`, `notes`, `analytics`, `done`, `settings`, `more` | The tab's or More row's pointerdown | The screen shown with its data, drawn; dropped when it's left first | `ui/app/Shell.tsx`, `ui/app/MorePage.tsx`, `ui/app/drawn.ts` |
+| `nav.<screen>`: `today`, `week`, `plan`, `inbox`, `oneoffs`, `notes`, `analytics`, `done`, `settings`, `more` | The tab's or More row's pointerdown | The screen shown with its data, drawn; dropped when it's left first | `ui/app/Shell.tsx`, `ui/app/MorePage.tsx`, `ui/app/drawn.ts` |
 | `today:interactive` (a mark) | | Today first drawn with its data | `ui/screens/today` |
 | `start.resume` | The app back in front while running | The next frame after | `ui/app/Shell.tsx` |
 | `sync.send` | A push's request sent | Its reply | `core/sync.ts` |

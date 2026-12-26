@@ -300,7 +300,7 @@ test('started with no network, the Mac app keeps and takes work, and sends it on
   await go(page, 'One offs');
   await expect(oneOffRow(page, fence)).toBeVisible();
   // Every screen opens.
-  for (const tab of ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Analytics', 'Done', 'Settings']) await go(page, tab, /./);
+  for (const tab of ['Today', 'Inbox', 'Week', 'Plan', 'One offs', 'Analytics', 'Done', 'Settings']) await go(page, tab, /./);
   // A capture from the shortcut's window, a new one off, and an edit to one from before.
   await captureByShortcut(offline, report);
   await addOneOff(page, hinges);

@@ -1,7 +1,8 @@
 // Every area of the app, each rendered from src/ui/screens/<area>/index.tsx with a default export taking
 // ScreenProps. Areas navigate to each other with useNav, and what several of them show lives in components/. A few
 // files are another area's own, reused as they are: Today's Unscheduled is Week's lane, Setup asks for hours and
-// Google Calendar as Settings does, and the Schedule step drags blocks on Week's phone day.
+// Google Calendar as Settings does, and the Schedule step drags blocks on Week's phone day. A project's page and a goal's
+// own tasks', in screens/goals, are Plan's.
 
 import type { ComponentType } from 'react';
 import { lazyScreen } from './screenLoad';
@@ -31,7 +32,6 @@ export type AreaId =
   | 'practice'
   | 'planning'
   | 'plan'
-  | 'goals'
   | 'oneoffs'
   | 'notes'
   | 'analytics'
@@ -71,7 +71,6 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
   practice: { label: 'Practice', Screen: lazyScreen(() => import('../screens/practice')) },
   planning: { label: 'Plan your week', Screen: lazyScreen(() => import('../screens/planning')) },
   plan: { label: 'Plan', Screen: lazyScreen(() => import('../screens/plan')) },
-  goals: { label: 'Goals', Screen: lazyScreen(() => import('../screens/goals')) },
   oneoffs: { label: 'One offs', Screen: lazyScreen(() => import('../screens/oneoffs')) },
   notes: { label: 'Notes', Screen: lazyScreen(() => import('../screens/notes')) },
   analytics: { label: 'Analytics', Screen: lazyScreen(() => import('../screens/analytics')) },
@@ -83,15 +82,15 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
 export type TabId = AreaId | 'more';
 
 /** Side navigation on desktop, in order. */
-export const DESKTOP_TABS: readonly TabId[] = ['today', 'inbox', 'week', 'plan', 'goals', 'oneoffs', 'notes', 'analytics', 'done', 'settings'];
+export const DESKTOP_TABS: readonly TabId[] = ['today', 'inbox', 'week', 'plan', 'oneoffs', 'notes', 'analytics', 'done', 'settings'];
 
 /**
  * The fixed tab bar on phone. Anything else is a row under More. Week has no tab of its own: the phone's Today draws the
  * week over its day, and Plan has the week's cards.
  */
-export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'goals', 'more'];
+export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'oneoffs', 'more'];
 
-export const MORE_ROWS: readonly AreaId[] = ['oneoffs', 'notes', 'analytics', 'done', 'settings'];
+export const MORE_ROWS: readonly AreaId[] = ['notes', 'analytics', 'done', 'settings'];
 
 /** On desktop a flow covers the main area and lights the tab it belongs to. */
 export const FLOW_TABS: Partial<Record<AreaId, TabId>> = { planning: 'week', plan: 'plan' };

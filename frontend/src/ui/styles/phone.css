@@ -22,7 +22,7 @@
 :where([data-layout='phone']) .badge{display:inline-block;padding:0 var(--space-2);border:1px solid var(--line);border-radius:var(--radius-block);font-size:var(--fs-caption);color:var(--ink-2)}
 /* The tab bar is a card floating on the ground; the tab you're on is a tinted pill, as a chosen step or day is. */
 :where([data-layout='phone']) .tabs{display:flex;gap:var(--space-1);margin:0 var(--space-4) var(--barfoot);padding:var(--space-1);border:1px solid var(--hairline);border-radius:var(--radius-sheet);background:var(--raised);box-shadow:var(--shadow-1)}
-:where([data-layout='phone']) .tabs button{flex:1 1 0;min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--space-1) 0;border:0;border-radius:var(--radius-card);background:transparent;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2}
+:where([data-layout='phone']) .tabs button{flex:1 1 auto;white-space:nowrap;min-width:44px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--space-1) 0;border:0;border-radius:var(--radius-card);background:transparent;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2}
 :where([data-layout='phone']) .tabs button.on{background:var(--accent-tint);color:var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .tabs button:focus-visible{outline-offset:-2px}
 :where([data-layout='phone']) .ticon{order:-1;position:relative;display:block;width:24px;height:24px}
@@ -88,15 +88,13 @@
 :where([data-layout='phone']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:0;padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat}
 :where([data-layout='phone']) .fab{position:fixed;right:16px;width:60px;height:60px;display:flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-circle);background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-2);z-index:calc(var(--z-nav) + 1)}
 :where([data-layout='phone']) .fab svg{width:var(--icon-lg);height:var(--icon-lg)}
-:where([data-layout='phone']) .backbtn{align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent-text)}
+:where([data-layout='phone']) .backbtn{display:flex;align-items:center;gap:var(--space-1);flex:none;align-self:flex-start;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent-text)}
 :where([data-layout='phone']) .projbtn{display:flex;gap:var(--space-2);align-items:flex-start;width:100%;min-height:44px;padding:var(--space-2) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .chev{margin-left:auto;color:var(--ink-3)}
 :where([data-layout='phone']) .morerow{align-items:center;min-height:56px;border-top:1px solid var(--hairline)}
-:where([data-layout='phone']) .morerow .mhead{display:block}
 :where([data-layout='phone']) .morelist>.morerow{padding:var(--space-2) var(--space-4)}
 :where([data-layout='phone']) .morelist>.morerow:first-child{border-top:0}
 /* One offs' purple bar sits in the gutter, so its name lines up with the other rows. */
-:where([data-layout='phone']) .morelist .mhead{margin-left:calc(-1 * var(--space-3));padding-left:var(--space-2)}
 :where([data-layout='phone']) .taskrow{display:flex;align-items:center;gap:var(--space-3);min-height:44px}
 :where([data-layout='phone']) .taskrow input[type=radio]{width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}
 :where([data-layout='phone']) .dropon{outline:2px solid var(--focus);outline-offset:2px;border-radius:var(--radius-control);background:var(--accent-tint)}
@@ -113,8 +111,6 @@
 :where([data-layout='phone']) .zoomgroup{display:flex;gap:var(--space-1);padding:var(--space-1);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout='phone']) .zoombtn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--radius-control);background:transparent}
 :where([data-layout='phone']) .zoombtn svg{width:var(--icon-lg);height:var(--icon-lg)}
-:where([data-layout='phone']) .goalbtn{display:flex;gap:var(--space-3);align-items:flex-start;width:100%;min-height:60px;padding:var(--space-4) var(--space-4);border:0;background:transparent;text-align:left}
-:where([data-layout='phone']) .nested{gap:0}
 :where([data-layout='phone']) :is(.toast,.toastgone){position:fixed;left:16px;right:16px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-meta);z-index:var(--z-toast)}
 :where([data-layout='phone']) .icbtn{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);font-size:var(--fs-body);line-height:1}
 :where([data-layout='phone']) .icbtn:disabled{opacity:.35;cursor:default}

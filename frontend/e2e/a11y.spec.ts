@@ -7,7 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, seed, settled } from './seed';
+import { openSeeded, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -126,6 +126,27 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(tab).toHaveAttribute('aria-current', 'page');
       await expect(visiblePane(page)).toHaveCount(1);
       await check(page, name);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`what Plan's cards open pass axe's WCAG A and AA rules, the cards at the largest text too, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { nav, errors } = await start(page, scheme, phone);
+    await nav.getByRole('button', { name: 'Plan', exact: true }).click();
+    const pane = page.locator('.pane[aria-hidden="false"]');
+    for (const name of [/^Current plan, /, /^Learn to bake bread\./, /^Stay fit\./]) {
+      await pane.getByRole('button', { name }).click();
+      await expect(pane.locator('.pcview')).toBeVisible();
+      await screenStill(page);
+      await check(page, `Plan, ${await pane.getByRole('heading', { level: 1 }).textContent()}`);
+      await pane.getByRole('button', { name: 'Back to Plan' }).click();
+      await screenStill(page);
+    }
+    if (phone) {
+      await textSize(page, 53);
+      await expect(pane.locator('.pcwrong')).toBeVisible();
+      await check(page, 'Plan at the largest text');
     }
     expect(errors).toEqual([]);
   });

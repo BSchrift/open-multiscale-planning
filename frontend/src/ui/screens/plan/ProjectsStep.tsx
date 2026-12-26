@@ -51,7 +51,6 @@ import { noTasksLine } from './FitBlock';
 import { GoalPicker, useAdd } from './GoalPicker';
 import { msWhen, needsCall, noTasksIn, oneOffsIn, range } from './model';
 import type { Act, Call } from './model';
-import { Diamond } from './PlanPage';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
@@ -66,6 +65,16 @@ const EDGE_DAYS = 3;
 interface Axis {
   lo: number;
   hi: number;
+}
+
+function Diamond(props: { cls: string; phone: boolean }) {
+  return props.phone ? (
+    <span className={`msdia ${props.cls}`.trim()} aria-hidden="true" />
+  ) : (
+    <span className="pkey" aria-hidden="true">
+      <span className={`pdot ${props.cls}`.trim()} />
+    </span>
+  );
 }
 
 const pos = (axis: Axis, d: LocalDate) => Math.max(0, Math.min(100, ((dayNumber(d) - axis.lo) / Math.max(1, axis.hi - axis.lo)) * 100));
@@ -702,7 +711,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     run({ key: `ms-${ms.id}`, text: `Kept ${ms.title} in this plan, ${formatDate(date)}.`, change: moveMilestone(plan, ms.id, date, ctx) });
     return null;
   };
-  // Ticks its open tasks too, and frees any time still ahead for them, as Mark done does on Goals.
+  // Ticks its open tasks too, and frees any time still ahead for them, as Mark done does on the project's page.
   const markDone = (ms: Milestone) => {
     leaving();
     void act(`ms-${ms.id}`, `Marked ${ms.title} done.`, async (w) => {
@@ -711,7 +720,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
       return applyPlanChange(w, withStatusLine(plan, markMilestoneDone(plan, ms.id, work, ctx), ctx));
     });
   };
-  // Same as dropping on Goals: done tasks stay on record and open ones move to the next open milestone.
+  // Same as dropping it on the project's page: done tasks stay on record and open ones move to the next open milestone.
   const drop = () =>
     m
       ? run({ key: `ms-${m.id}`, text: `Dropped ${m.title}.`, change: withStatusLine(plan, dropMilestone(plan, m.id, { cancelOpen: false }, ctx), ctx) })

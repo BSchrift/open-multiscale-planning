@@ -10,29 +10,29 @@ import type { TabId } from './registry';
 describe('which way the screen moves', () => {
   const at = (tab: TabId, stacks: NavState['stacks'], flow: NavState['flow'] = null): NavState => ({ tab, stacks, flow, topSignal: 0 });
   const root = (tab: TabId): Route => ({ area: tab, params: {} });
-  const project: Route = { area: 'goals', params: { project: 'p1' } };
+  const project: Route = { area: 'plan', params: { project: 'p1' } };
 
   it('goes forward into a page and back out of it, in one tab', () => {
-    const [goals, inProject] = [at('goals', { goals: [root('goals')] }), at('goals', { goals: [root('goals'), project] })];
-    expect(screenMotion(goals, inProject, PHONE_TABS)).toBe('forward');
-    expect(screenMotion(inProject, goals, PHONE_TABS)).toBe('back');
+    const [plan, inProject] = [at('plan', { plan: [root('plan')] }), at('plan', { plan: [root('plan'), project] })];
+    expect(screenMotion(plan, inProject, PHONE_TABS)).toBe('forward');
+    expect(screenMotion(inProject, plan, PHONE_TABS)).toBe('back');
   });
 
   it('goes forward into a page opened from another tab, as from Search, and back to the tab it was opened from', () => {
-    const today = at('today', { today: [root('today')], goals: [root('goals')] });
-    const opened = at('goals', { today: [root('today')], goals: [root('goals'), { ...project, returnTab: 'today' }] });
+    const today = at('today', { today: [root('today')], plan: [root('plan')] });
+    const opened = at('plan', { today: [root('today')], plan: [root('plan'), { ...project, returnTab: 'today' }] });
     expect(screenMotion(today, opened, DESKTOP_TABS)).toBe('forward');
     expect(screenMotion(opened, { ...today, stacks: { ...today.stacks } }, DESKTOP_TABS)).toBe('back');
   });
 
   it('moves across the tabs in their order: a tab further right, or further down the sidebar, comes in from the right', () => {
     const on = (tab: TabId) => at(tab, { [tab]: [root(tab)] });
-    // Desktop: Today, Inbox, Week, Plan, Goals, One offs, Notes, Analytics, Done, Settings.
-    expect(screenMotion(on('today'), on('goals'), DESKTOP_TABS, true)).toBe('next');
-    expect(screenMotion(on('goals'), on('inbox'), DESKTOP_TABS, true)).toBe('previous');
+    // Desktop: Today, Inbox, Week, Plan, One offs, Notes, Analytics, Done, Settings.
+    expect(screenMotion(on('today'), on('plan'), DESKTOP_TABS, true)).toBe('next');
+    expect(screenMotion(on('plan'), on('inbox'), DESKTOP_TABS, true)).toBe('previous');
     expect(screenMotion(on('notes'), on('settings'), DESKTOP_TABS, true)).toBe('next');
-    // Phone: Today, Plan, Inbox, Goals, More.
-    expect(screenMotion(on('inbox'), on('goals'), PHONE_TABS, true)).toBe('next');
+    // Phone: Today, Plan, Inbox, One offs, More.
+    expect(screenMotion(on('inbox'), on('oneoffs'), PHONE_TABS, true)).toBe('next');
     expect(screenMotion(on('more'), on('plan'), PHONE_TABS, true)).toBe('previous');
     // Search's circle is past More, at the bar's end.
     expect(screenMotion(on('today'), on('search'), PHONE_TABS, true)).toBe('next');
@@ -41,20 +41,20 @@ describe('which way the screen moves', () => {
   });
 
   it('moves across when a tab is pressed, even onto a page opened there from the tab left', () => {
-    const today = at('today', { today: [root('today')], goals: [root('goals'), { ...project, returnTab: 'today' }] });
-    expect(screenMotion(today, { ...today, tab: 'goals' }, DESKTOP_TABS, true)).toBe('next');
+    const today = at('today', { today: [root('today')], plan: [root('plan'), { ...project, returnTab: 'today' }] });
+    expect(screenMotion(today, { ...today, tab: 'plan' }, DESKTOP_TABS, true)).toBe('next');
   });
 
   it('goes back to the root when the tab shown is pressed on a page inside it', () => {
-    const inProject = at('goals', { goals: [root('goals'), project] });
-    expect(screenMotion(inProject, at('goals', { goals: [root('goals')] }), PHONE_TABS, true)).toBe('back');
+    const inProject = at('plan', { plan: [root('plan'), project] });
+    expect(screenMotion(inProject, at('plan', { plan: [root('plan')] }), PHONE_TABS, true)).toBe('back');
   });
 
   it('moves nothing for a flow, which covers the screen its own way, or when the page shown stays', () => {
     const today = at('today', { today: [root('today')] });
     const flow = at('today', { today: [root('today')] }, { area: 'planning', params: {} });
     expect(screenMotion(today, flow, PHONE_TABS)).toBeNull();
-    expect(screenMotion(flow, at('goals', { goals: [root('goals')] }), PHONE_TABS, true)).toBeNull();
+    expect(screenMotion(flow, at('plan', { plan: [root('plan')] }), PHONE_TABS, true)).toBeNull();
     expect(screenMotion(today, at('today', { today: [root('today')] }, null), PHONE_TABS, true)).toBeNull();
   });
 });
@@ -97,15 +97,15 @@ describe('moving between screens', () => {
   it('brings the new page in between tabs, and into a page and back out of one, marking which way it went', () => {
     render(<NavProvider layout="phone"><Probe /></NavProvider>);
     // The screen changes at once; only the new page moves.
-    act(() => nav.selectTab('goals'));
-    expect(at()).toBe('goals: goals');
+    act(() => nav.selectTab('plan'));
+    expect(at()).toBe('plan: plan');
     expect(way()).toBe('next');
 
-    act(() => nav.go('goals', { project: 'p1' }));
-    expect(at()).toBe('goals: goals project=p1');
+    act(() => nav.go('plan', { project: 'p1' }));
+    expect(at()).toBe('plan: plan project=p1');
     expect(way()).toBe('forward');
     act(() => nav.back());
-    expect(at()).toBe('goals: goals');
+    expect(at()).toBe('plan: plan');
     expect(way()).toBe('back');
 
     // A page in another tab, reached from here, comes forward, and back returns here.
@@ -113,24 +113,41 @@ describe('moving between screens', () => {
     expect(at()).toBe('more: settings');
     expect(way()).toBe('forward');
     act(() => nav.back());
-    expect(at()).toBe('goals: goals');
+    expect(at()).toBe('plan: plan');
     expect(way()).toBe('back');
   });
 
   it('a second tap while the page comes in shows the next one, coming in its own way', () => {
     render(<NavProvider layout="phone"><Probe /></NavProvider>);
-    act(() => nav.go('goals', { project: 'p1' }));
+    act(() => nav.go('plan', { project: 'p1' }));
     act(() => nav.selectTab('inbox'));
     expect(at()).toBe('inbox: inbox');
-    expect(way()).toBe('previous');
-    expect(nav.stacks.goals?.at(-1)?.params).toEqual({ project: 'p1' });
+    expect(way()).toBe('next');
+    expect(nav.stacks.plan?.at(-1)?.params).toEqual({ project: 'p1' });
   });
 
   it('changes the screen with nothing moving under reduced motion', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }));
     render(<NavProvider layout="phone"><Probe /></NavProvider>);
-    act(() => nav.go('goals', { project: 'p1' }));
-    expect(at()).toBe('goals: goals project=p1');
+    act(() => nav.go('plan', { project: 'p1' }));
+    expect(at()).toBe('plan: plan project=p1');
     expect(way()).toBeUndefined();
+  });
+
+  it('back says the name of the page it goes to, once that page has one, and the tab otherwise', () => {
+    render(<NavProvider layout="phone"><Probe /></NavProvider>);
+    act(() => nav.go('plan', { show: 'g1' }));
+    expect(nav.backLabel).toBe('Today');
+    const goal = nav.route.params;
+    act(() => nav.nameRoute(goal, 'Learn to bake bread'));
+    act(() => nav.go('plan', { project: 'p1' }));
+    expect(nav.backLabel).toBe('Learn to bake bread');
+    // Renamed meanwhile, as another device can.
+    act(() => nav.nameRoute(goal, 'Bake good bread'));
+    expect(nav.backLabel).toBe('Bake good bread');
+    // Reached from another tab, back goes there, so it says that tab.
+    act(() => nav.selectTab('inbox'));
+    act(() => nav.go('plan', { project: 'p2' }));
+    expect(nav.backLabel).toBe('Inbox');
   });
 });

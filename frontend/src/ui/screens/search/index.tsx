@@ -195,8 +195,8 @@ export default function SearchScreen(props: ScreenProps) {
     if (hit.kind === 'note') return setOpened({ note: hit.id });
     if (hit.kind !== 'place') return setOpened({ task: hit.of ?? hit.id });
     props.close();
-    if (row.mark === 'project') nav.go('goals', isBacklog({ id: hit.id }) ? { backlog: backlogGoal({ id: hit.id }) } : { project: hit.id });
-    else nav.go('goals', { show: hit.id });
+    if (row.mark === 'project') nav.go('plan', isBacklog({ id: hit.id }) ? { backlog: backlogGoal({ id: hit.id }) } : { project: hit.id });
+    else nav.go('plan', { show: hit.id });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

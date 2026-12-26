@@ -408,7 +408,7 @@ describe('the same popup wherever a task opens', () => {
     expect(filled(popup)).toEqual(['Save']);
     cleanup();
 
-    await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
+    await renderScreen('plan', { seed: everywhere, params: { project: 'p1' } });
     await userEvent.click(await screen.findByRole('button', { name: /^Draft the summary/ }));
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
@@ -950,7 +950,7 @@ describe('the task popup after a failed save', () => {
     const popup = await screen.findByRole('dialog', { name: 'Look into pottery classes' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Became the goal Make pottery' }));
     expect(close).toHaveBeenCalled();
-    expect(t.nav().route).toMatchObject({ area: 'goals', params: { show: 'g1' } });
+    expect(t.nav().route).toMatchObject({ area: 'plan', params: { show: 'g1' } });
   });
 
   it("says nothing of what an open item became: unticked, it's back in the Inbox", async () => {

@@ -395,7 +395,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
   Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
   toast over one goes unheard. Around the sheet and what changes things in it; on desktop the toast says it.
-- **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
+- **A task's row in a list of its own** (`TaskRow`, in `components`): a project's milestones, a goal's own tasks, One
   offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
   edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
   known), then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
@@ -450,6 +450,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   dialog its button is in. Esc, a press outside, which reaches nothing under it, or the button closes it and gives focus
   back; Tab closes it and goes on from the button. A key to signs goes in `className="infokey"`, a line each. It's drawn
   over the page, so the reference page doesn't hold it; `e2e/info-tips.spec.ts` does.
+- **Plan's cards** (`screens/plan/cards`): one for the current plan and one a goal, each a button over the whole card that
+  opens it in full, so a card says only what's worth knowing before that. The current plan's **`NamedBars`** are a
+  project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
+  else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
+  wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar is
+  12% of its state's colour, 26% as far as its work is done, inside an outline that's 3:1 with the card. What's going on
+  as it should has no sign: late has the warning triangle, behind the clock, no tasks a dashed outline and paused two
+  small bars, each beside a count in words, so colour never says it alone. Past 18 projects only what needs a look keeps
+  its name, and the rest are slim bars under how many they are. At the accessibility text sizes every bar is slim and
+  what's wrong is named under them. Not on the reference page, since where names go needs a plan: `e2e/plan-cards.spec.ts`
+  measures them, their contrast and what they open.
 - **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
   as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
   each.

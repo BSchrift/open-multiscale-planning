@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { addTo, expectTapTarget, goalCard, openCards, openGoal, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 // A goal with nothing active, and nothing under it changed for a stretch, asks "Still a goal?": not now (asking again
@@ -19,28 +19,25 @@ const records: Seed[] = [
   { type: 'practice', id: 'pr1', fields: { objective_id: 'g2', title: 'Easy run', target_min: 30, per: 'day', state: 'active' } },
 ];
 
-async function openGoals(page: Page) {
+async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: SEEDED });
   await openSeeded(page, records);
   // A jump too long for fastForward, which stops short of about 25 days.
   await page.clock.setSystemTime(NOW);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  await openCards(page);
   return errors;
 }
 
-const goal = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
-
 test('Yes, not now quiets the question until the next stretch, with Undo, and then it asks again', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openGoals(page);
-  await expect(goal(page, 'Learn Spanish')).toContainText('Nothing active. Still a goal?');
+  const errors = await open(page);
+  await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName('Learn Spanish. Still a goal?');
   // A goal with work under it isn't asked, however long it has been quiet.
-  await expect(goal(page, 'Run a 10k')).not.toContainText('Still a goal');
+  await expect(goalCard(page, 'Run a 10k')).toHaveAccessibleName('Run a 10k. 1 practice');
 
-  await goal(page, 'Learn Spanish').click();
+  await openGoal(page, 'Learn Spanish');
   const notNow = page.getByRole('button', { name: 'Yes, not now' });
   if (phone) {
     await expectTapTarget(notNow);
@@ -49,37 +46,39 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   await page.screenshot({ path: info.outputPath(`still-a-goal-${info.project.name}.png`) });
   await notNow.click();
   await expect(page.getByText('Learn Spanish: not now.')).toBeVisible();
-  await expect(goal(page, 'Learn Spanish')).toContainText('Not now. Asking again Jan 1.');
+  await expect(page.getByText('Not now. Asking again Jan 1.')).toBeVisible();
   await expect(notNow).toHaveCount(0);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(notNow).toBeVisible();
 
   await notNow.click();
-  await expect(goal(page, 'Learn Spanish')).toContainText('Not now. Asking again Jan 1.');
+  await expect(page.getByText('Not now. Asking again Jan 1.')).toBeVisible();
+  await openCards(page);
+  await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName('Learn Spanish. Not now until Jan 1');
   // The next stretch starts on Jan 1, and the app opened then asks again.
   await page.clock.setSystemTime(new Date('2027-01-01T18:00:00Z'));
   await page.reload();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await expect(goal(page, 'Learn Spanish')).toContainText('Nothing active. Still a goal?');
+  await openCards(page);
+  await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName('Learn Spanish. Still a goal?');
   expect(errors).toEqual([]);
 });
 
 test('No, drop it moves the goal to Archived, where Restore brings it back with Undo, and Delete asks first', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openGoals(page);
-  await goal(page, 'Learn Spanish').click();
+  const errors = await open(page);
+  await openGoal(page, 'Learn Spanish');
   await page.getByRole('button', { name: 'No, drop it' }).click();
   await expect(page.getByText('Dropped Learn Spanish.')).toBeVisible();
-  await expect(goal(page, 'Learn Spanish')).toHaveCount(0);
+  // Back on the cards, without it.
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
+  await expect(goalCard(page, 'Learn Spanish')).toHaveCount(0);
   const archived = page.getByRole('button', { name: 'Archived (1)' });
-  // Focus follows the goal to Archived; WebKit doesn't focus a tapped button, so only desktop has focus to follow.
-  if (!phone) await expect(archived).toBeFocused();
+  // Focus follows the goal to Archived.
+  await expect(archived).toBeFocused();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(goal(page, 'Learn Spanish')).toBeVisible();
   await expect(archived).toHaveCount(0);
 
-  // Back as it was, still open.
-  await expect(goal(page, 'Learn Spanish')).toHaveAttribute('aria-expanded', 'true');
+  await openGoal(page, 'Learn Spanish');
   await page.getByRole('button', { name: 'No, drop it' }).click();
   await archived.click();
   const restore = page.getByRole('button', { name: 'Restore Learn Spanish' });
@@ -91,9 +90,9 @@ test('No, drop it moves the goal to Archived, where Restore brings it back with 
   const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
   await expect(page.getByText('Restored Learn Spanish.')).toBeVisible();
   await expect(undo).toBeFocused();
-  await expect(goal(page, 'Learn Spanish')).toBeVisible();
+  await expect(goalCard(page, 'Learn Spanish')).toBeVisible();
   await undo.click();
-  await expect(goal(page, 'Learn Spanish')).toHaveCount(0);
+  await expect(goalCard(page, 'Learn Spanish')).toHaveCount(0);
 
   // Deleting an archived goal asks first.
   await page.getByRole('button', { name: 'Delete Learn Spanish' }).click();
@@ -104,21 +103,19 @@ test('No, drop it moves the goal to Archived, where Restore brings it back with 
   expect(errors).toEqual([]);
 });
 
-test('adding work answers the question: a project under the goal and it stops asking', async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  const errors = await openGoals(page);
-  await goal(page, 'Learn Spanish').click();
+test('adding work answers the question: a project under the goal and it stops asking', async ({ page }) => {
+  const errors = await open(page);
+  await openGoal(page, 'Learn Spanish');
   await expect(page.getByRole('button', { name: 'Yes, not now' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add project' }).first().click();
+  await addTo(page, 'Learn Spanish', 'Add project');
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill('Finish the beginner course');
   await form.getByLabel('Ends').fill('2027-01-29');
   await form.getByRole('button', { name: 'Add project' }).click();
   await expect(page.getByText('Project added, Nov 2 to Jan 29.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yes, not now' })).toHaveCount(0);
-  // Closed, it no longer reads as having nothing active: desktop counts what it has, and phone shows only its title.
-  await goal(page, 'Learn Spanish').click();
-  await expect(goal(page, 'Learn Spanish')).not.toContainText('Nothing active');
-  if (!phone) await expect(goal(page, 'Learn Spanish')).toContainText('1 project');
+  // It ends after the three months shown with no cadence.
+  await openCards(page);
+  await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName(/^Learn Spanish\. 1 (future )?project$/);
   expect(errors).toEqual([]);
 });

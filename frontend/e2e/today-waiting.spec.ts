@@ -140,8 +140,8 @@ test("on a planned week, what changed since it was planned leads the phone's Uns
 });
 
 test("on phone, the unscheduled count is the week's, on Today's strip footer as on Plan's This week, and its sheet leaves what has a day to the day's list", async ({ page }, info) => {
-  // Desktop's Today keeps the day's unscheduled work above the day, and its Plan has no This week card.
-  test.skip(info.project.name !== 'phone', "the strip footer and Plan's week cards are the phone's");
+  // Desktop's Today keeps the day's unscheduled work above the day.
+  test.skip(info.project.name !== 'phone', "the strip footer is the phone's");
   const shot = (name: string, scheme: string) => info.outputPath(`week-count-${name}-${info.project.name}-${scheme}.png`);
   const bill: Seed = { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Pay the bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-03' } } };
   const bank: Seed = { type: 'task', id: 'o2', fields: { kind: 'one_off', title: 'Call the bank', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05' } } };

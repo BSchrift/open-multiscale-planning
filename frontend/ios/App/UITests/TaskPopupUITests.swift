@@ -8,15 +8,15 @@ final class TaskPopupUITests: ShellTestCase {
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
         // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
-        // The goal's own, which comes before the one for practices with no goal.
-        let add = app.page.buttons.matching(NSPredicate(format: "label == 'Add practice'")).firstMatch
-        exists(add)
-        add.tap()
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        // The first of the goal's two Adds, by its title. Each opens a menu, so iOS can give it the pop-up button type:
+        // matched by label alone.
+        let add = app.labeled("Add to Learn to bake bread")
+        app.tapWeb(startingWith: "Learn to bake bread", until: add)
+        app.tap(add, until: app.labeled("Add practice"))
+        app.tapLabeled("Add practice")
         app.type("Morning run", into: app.page.textFields["Name"])
-        // The form's button has the same name as the ones that open it, but the form is a modal sheet on phone, which
-        // takes the page out of what iOS reads while it's open, so this is the form's alone.
+        // The menu's item has gone, so this is the form's own button.
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tapWeb("Add practice", until: app.webElement(startingWith: "Morning run"))
 
@@ -36,14 +36,14 @@ final class TaskPopupUITests: ShellTestCase {
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Morning run: 30m on Mon, Tue and Fri, around 7am.")).firstMatch)
         // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
         // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
-        app.tapWeb("Undo", until: app.webElement(startingWith: "Morning run 0m of 3h 30m"))
+        app.tapWeb("Undo", until: app.labeled(containing: "0m of 3h 30m this week"))
         app.tapWeb(anyStartingWith: "Morning run", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
         app.tapWeb("Cancel")
     }
 
     func testATaskOpensWithTheKeyboardDownThenItsDescriptionTakesBoldFromTheBarWithTheKeyboardUp() {
         let app = launchApp(seed: "Seed unscheduled")
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
@@ -83,8 +83,7 @@ final class TaskPopupUITests: ShellTestCase {
     func testATaskPopupWithADateFitsThePhoneAndNeverSlidesSideways() {
         let app = launchApp(seed: "Seed dated one off")
         // The first tap after a launch is now and then lost on CI's Simulator, which show(tab:) taps again.
-        onTab("More", app.webButton(startingWith: "One offs"), in: app)
-        app.tapWeb(startingWith: "One offs")
+        onTab("One offs", app.webButton("Return the drill"), in: app)
         app.tapWeb("Return the drill", until: app.webButton("Start now"))
         // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs
         // to's button "other" rather than a text field or a button.
@@ -111,7 +110,7 @@ final class TaskPopupUITests: ShellTestCase {
     /// tap on each, with the keyboard still up, does what it says. Both once sat under the keyboard or its bar.
     func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
         let app = launchApp(seed: "Seed unscheduled")
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
 
@@ -143,7 +142,7 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurnsAndASlowDragOfItsSliderGoesInFives() throws {
         let app = launchApp(seed: "Seed unscheduled")
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
@@ -187,7 +186,7 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {
         let app = launchApp(seed: "Seed unscheduled", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")

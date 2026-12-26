@@ -1,21 +1,17 @@
-// A project: its status, then milestones as collapsible groups of tasks, then its pace or timeline, the overdue
-// question and the latest change with Undo, and Project settings in a dialog. The same body opens inline on desktop
-// and as a page on phone.
+// A project: its status with Mark done, then milestones as collapsible groups of tasks, then its pace or timeline, the
+// overdue question and the latest change with Undo. The same body opens inline on desktop and as a page on phone. Its
+// name on the page, or its pen inline, opens its popup (screens/project), where everything else about it is changed.
 
 import { useId, useRef, useState } from 'react';
-import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import { formatDate, formatMinutes, isDay, localDate } from '../../../core/dates';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { formatDate, formatMinutes, localDate } from '../../../core/dates';
 import {
   applyPlanChange,
-  doneDateError,
   dueAfter,
   effectiveDue,
-  moveDone,
   msReached,
   originalDue,
-  pauseProject,
   replannedBadge,
-  resumeProject,
   sortedMilestones,
 } from '../../../core/plan';
 import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
@@ -25,16 +21,15 @@ import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../..
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask, undoProjectChange } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
-import type { Milestone, Objective, Settings, Task } from '../../../core/types';
+import type { Milestone, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
-import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useCloseProject, useLeave, usePlanChange } from '../../components/editors';
-import { EstimateSlider } from '../../components/EstimateSlider';
+import { CloseProject, diamondFor, doneDiamond, isClosed, MilestoneEditor, OverdueFix, TaskEditor, useCloseProject, usePlanChange, useProjectChanges } from '../../components/editors';
+import { UnmarkDone } from '../../components/blocks/BlockSection';
 import { LateWarning, lateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
-import { Sheet } from '../../components/Sheet';
-import { PauseInfo } from '../../components/planning/PauseInfo';
+import { useOpenProject } from '../../components/ProjectName';
 import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { spokenMinutes } from '../../components/planning/usePlanning';
 import { useOpenTask } from '../../components/task/TaskName';
@@ -45,8 +40,7 @@ import { Button, Fold, nothingTagged, TagFilter, useTagFilter } from '../../comp
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
-import { MAX_TITLE } from '../../../core/captureTitle';
-import { useFieldError } from '../../components/ds/Controls';
+import { useFocusLanding } from '../../components/useFocusLanding';
 
 type Editing =
   | { kind: 'addTask'; at: string; milestone: string | null }
@@ -142,18 +136,16 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
 }
 
 /**
- * onMoved runs as the project is moved to another goal (null for none), before the move is saved. Its tasks and notes
- * show their tags; filter, which a project's page gives, shows only those with the chosen tags.
+ * Its tasks and notes show their tags; filter, which a project's page gives, shows only those with the chosen tags.
+ * onClosed runs once it's marked done or dropped from here.
  */
 export function ProjectBody(props: {
   plan: ProjectPlan;
   ctx: PlanContext;
-  goals: readonly Objective[];
   page?: boolean;
   colourOf(tag: string): TagColour;
   filter?: Filter | null;
   onClosed?(): void;
-  onMoved?(goal: string | null): void;
 }) {
   const { plan, ctx } = props;
   const filter = props.filter ?? null;
@@ -163,7 +155,8 @@ export function ProjectBody(props: {
   const [editing, setEditing] = useState<Editing | null>(null);
   const openTask = useOpenTask();
   const [fold, setFold] = useState<Record<string, boolean>>({});
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const openProject = useOpenProject();
+  const closing = useCloseProject(plan, ctx, { onClosed: props.onClosed });
   const showCompleted = useShowCompleted();
   const tickAway = useTickAway();
   const ticked = useRef(new Map<string, PlanChange>());
@@ -303,10 +296,23 @@ export function ProjectBody(props: {
   return (
     <div className="stack projectbody">
       <div>
-        <div className="pillrow">
-          {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
-          <span className={props.page ? 'small' : 'small quiet'}>{st.word}</span>
-        </div>
+        {closing.asking === 'finished' && closing.question ? (
+          closing.question
+        ) : (
+          <div className="projstatus">
+            <div className="pillrow">
+              {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
+              <span className={props.page ? 'small' : 'small quiet'}>{st.word}</span>
+            </div>
+            <div className="row nowrap">
+              <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
+                <Icon name="done" size={16} />
+                Mark done
+              </Button>
+              {!props.page && <Button variant="icon" size="compact" icon="pen" label={`Edit ${plan.project.title}`} type="button" aria-haspopup="dialog" onClick={() => openProject(plan.project.id)} />}
+            </div>
+          </div>
+        )}
         {badge && (
           <div className="badgeline">
             <span className="badge">{badge}</span>
@@ -402,185 +408,81 @@ export function ProjectBody(props: {
 
       {st.ended && (
         <div className="panel stack8">
-          <CloseProject plan={plan} ctx={ctx} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />
+          <CloseProject plan={plan} ctx={ctx} closing={closing} finish={false} />
         </div>
       )}
 
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
+      {closing.dialog}
+    </div>
+  );
+}
 
-      <button className={layout === 'phone' ? 'card projbtn morerow' : 'link small settingsbtn'} type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
-        <span>Project settings</span>
-        {layout === 'phone' && (
-          <Icon name="chevron-right" className="chev" />
+/** A done or dropped project's page: its state, with Unmark done or Restore in Mark done's place, and its notes. */
+function ClosedProject(props: { plan: ProjectPlan; ctx: PlanContext; filter: Filter | null; onReopen(): void }) {
+  const { project } = props.plan;
+  const changes = useProjectChanges();
+  const st = status(props.plan, props.ctx);
+  const reopen = () => {
+    props.onReopen();
+    void changes.reopen(project);
+  };
+  return (
+    <div className="stack projectbody">
+      <div className="projstatus">
+        <div className="pillrow">
+          <Pill tone={st.tone}>{st.pill}</Pill>
+        </div>
+        {project.state === 'finished' ? (
+          <UnmarkDone onClick={reopen} />
+        ) : (
+          <Button size="compact" type="button" onClick={reopen}>
+            Restore
+          </Button>
         )}
-      </button>
-      {settingsOpen && (
-        <ProjectSettings
-          plan={plan}
-          ctx={ctx}
-          goals={props.goals}
-          onClose={() => setSettingsOpen(false)}
-          {...(props.onClosed ? { onClosed: props.onClosed } : {})}
-          {...(props.onMoved ? { onMoved: props.onMoved } : {})}
-        />
-      )}
+      </div>
+      <HomeNotes home={{ type: 'project', id: project.id }} filter={props.filter} />
     </div>
   );
 }
 
 /**
- * A dialog whose fields change nothing until Save, which writes them in one go, with Undo; Cancel drops them, and Esc
- * or the backdrop does when nothing has changed. Pause, Finish and Drop act at once, as they do elsewhere, each with
- * its Undo. With open tasks, Mark done and Drop's dialog takes this one's place while it's open, rather than opening
- * over it.
- */
-function ProjectSettings(props: {
-  plan: ProjectPlan;
-  ctx: PlanContext;
-  goals: readonly Objective[];
-  onClose(): void;
-  onClosed?(): void;
-  onMoved?(goal: string | null): void;
-}) {
-  const { plan, ctx } = props;
-  const { project } = plan;
-  const { layout } = useApp();
-  const apply = usePlanChange();
-  const live = {
-    title: project.title,
-    objective_id: project.objective_id ?? null,
-    start: project.start,
-    end: project.end,
-    weekly_aim: project.weekly_aim ?? null,
-  };
-  // Only the fields edited here are kept, so the rest show and are checked as the project is now, after a sync or
-  // Resume, and Save writes only those.
-  const [edits, setEdits] = useState<Partial<typeof live>>({});
-  const form = { ...live, ...edits };
-  const [error, setError] = useState('');
-  const closing = useCloseProject(plan, ctx, { onClosed: props.onClosed });
-  const tie = useFieldError(error !== UNSAVED && error);
-  const st = status(plan, ctx);
-  const older = (project.slip_log ?? []).slice(0, -1).reverse();
-  const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
-  const edit = (fields: Partial<typeof live>) => {
-    setEdits({ ...edits, ...fields });
-    setError('');
-  };
-  const { saveRef, leave } = useLeave(
-    Object.entries(edits).some(([k, v]) => v !== live[k as keyof typeof live]),
-    props.onClose,
-    setError,
-  );
-
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    const title = form.title.trim();
-    const { start, end } = form;
-    if (!title) return setError('Give it a name.');
-    if (!isDay(start) || !isDay(end) || end < start) return setError('Pick an end date on or after the start.');
-    const { end: moved, ...fields } = Object.fromEntries(Object.entries({ ...form, title }).filter(([k, v]) => v !== live[k as keyof typeof live]));
-    // The end moves as it does anywhere else: logged, with Undo, which takes back a start changed with it too.
-    const endError = moved ? doneDateError({ ...plan, project: { ...project, start } }, end) : null;
-    if (endError) return setError(endError);
-    if (!moved && !Object.keys(fields).length) return props.onClose();
-    if ('objective_id' in fields) props.onMoved?.(form.objective_id);
-    const writes = [{ type: 'project' as const, id: project.id, fields }, ...(moved ? moveDone(plan, end, ctx, 'start' in fields ? start : undefined).writes : [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
-  };
-
-  return (
-    <>
-      <Sheet label="Project settings" tall hidden={!!closing.dialog} onClose={leave}>
-        <form className="stack8 editor" onSubmit={save}>
-          <h2>Project settings</h2>
-          <label className="popfield">
-            Name
-            <input maxLength={MAX_TITLE} className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
-          </label>
-          <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
-          <div className="row nowrap">
-            <label className="popfield grow">
-              Starts
-              <input className="field datefield" type="date" value={form.start} onChange={(event) => edit({ start: event.target.value })} />
-            </label>
-            <label className="popfield grow">
-              Ends
-              <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
-            </label>
-          </div>
-          {project.state === 'active' && (
-            <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
-          )}
-          {error && (
-            <div className="fielderr" {...tie.message} role="alert">
-              {error}
-            </div>
-          )}
-          <div className="row">
-            <Button ref={saveRef} {...btn} variant="primary" type="submit">
-              Save
-            </Button>
-            <Button {...btn} type="button" onClick={props.onClose}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-        {(project.state === 'active' || project.state === 'paused') && (
-          <div className="row">
-            <Button
-              size="compact"
-              type="button"
-              onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
-            >
-              {project.state === 'paused' ? 'Resume' : 'Pause'}
-            </Button>
-            <PauseInfo />
-          </div>
-        )}
-        {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} closing={closing} />}
-        {older.length > 0 && (
-          <div className="stack8">
-            <h3>Earlier changes</h3>
-            {older.map((entry) => (
-              <div key={entry.at + entry.text} className="small">
-                {entry.text}
-              </div>
-            ))}
-          </div>
-        )}
-      </Sheet>
-      {closing.dialog}
-    </>
-  );
-}
-
-/**
- * A project on its own page, as phone opens it and as other areas link to it. The tag filter's slot after the title
- * shows only the tasks and notes with the chosen tags, counting the tasks.
+ * A project on its own page, as phone opens it and as other areas link to it. Its name opens its popup. The tag
+ * filter's slot after the title shows only the tasks and notes with the chosen tags, counting the tasks. Marked done or
+ * dropped, the page stays, to take that back.
  */
 export function ProjectPage(props: {
   plan: ProjectPlan | undefined;
   goal: string | undefined;
-  goals: readonly Objective[];
   ctx: PlanContext;
   settings: Settings;
   known: readonly string[];
-  onClosed(): void;
 }) {
   const { plan, ctx, known } = props;
   const { layout } = useApp();
   const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
-  if (!plan || plan.project.state === 'finished' || plan.project.state === 'dropped') {
-    return <p className="quiet">This project is no longer active.</p>;
-  }
+  const openProject = useOpenProject();
+  const name = useRef<HTMLButtonElement>(null);
+  const land = useFocusLanding();
+  if (!plan) return <p className="quiet">This project is no longer active.</p>;
+  const closed = isClosed(plan.project);
+  const landOnName = () => land(() => name.current);
   const phone = layout === 'phone';
   const tagColour = (tag: string) => colourOf(tag, props.settings);
   const tags = plan.tasks.map((t) => tagsOf(t.tags));
   const shown = tags.filter((t) => matchesFilter(t, filter)).length;
-  const title = <h1 aria-describedby={known.length > 0 || filter ? statusId : undefined}>{plan.project.title}</h1>;
-  const slot = (
+  const title = (
+    <h1 aria-label={plan.project.title} aria-describedby={!closed && (known.length > 0 || filter) ? statusId : undefined}>
+      <button ref={name} className="taskpopname" type="button" aria-haspopup="dialog" aria-label={`Edit ${plan.project.title}`} onClick={() => openProject(plan.project.id)}>
+        <span>{plan.project.title}</span>
+        <span className="pen" aria-hidden="true">
+          <Icon name="pen" />
+        </span>
+      </button>
+    </h1>
+  );
+  const slot = !closed && (
     <TagFilter
       filter={filter}
       onChange={setFilter}
@@ -609,7 +511,11 @@ export function ProjectPage(props: {
       </div>
       {phone && slot}
       {filter && tags.length > 0 && !shown && <p className="quiet">{nothingTagged(plan.project.title, filter)}</p>}
-      <ProjectBody plan={plan} ctx={ctx} goals={props.goals} page colourOf={tagColour} filter={filter} onClosed={props.onClosed} />
+      {closed ? (
+        <ClosedProject plan={plan} ctx={ctx} filter={filter} onReopen={landOnName} />
+      ) : (
+        <ProjectBody plan={plan} ctx={ctx} page colourOf={tagColour} filter={filter} onClosed={landOnName} />
+      )}
     </div>
   );
 }

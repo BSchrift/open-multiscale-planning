@@ -73,11 +73,12 @@ const rows: Row[] = [
     },
   },
   {
-    name: 'a project renamed in Project settings',
+    name: 'a project renamed in its popup',
     async open() {
       const t = await plan('desktop', { project: 'p1' });
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-      const dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' }));
+      const dialog = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Rename Bake a sourdough loaf' }));
       const field = within(dialog).getByLabelText('Name');
       return { t, field, submit: () => userEvent.click(within(dialog).getByRole('button', { name: 'Save' })), saved: same('project', 'p1') };
     },

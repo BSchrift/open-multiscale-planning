@@ -41,6 +41,7 @@ import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { PauseInfo } from '../../components/planning/PauseInfo';
 import { Popover } from '../../components/Popover';
+import { useOpenProject } from '../../components/ProjectName';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
 import { axisMonths } from '../../components/TimelineBar';
@@ -216,6 +217,7 @@ function ProjectRow(props: RowProps) {
   const by = formatDate(st.end);
   const { drag, dragged, grab } = useDrag(axis);
   const [menu, setMenu] = useState(false);
+  const openProject = useOpenProject();
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
   const finishRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
@@ -451,6 +453,16 @@ function ProjectRow(props: RowProps) {
             </Button>
             <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => askClose('dropped')}>
               Drop
+            </Button>
+            <Button
+              size="compact"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                if (leave()) openProject(project.id);
+              }}
+            >
+              Edit project
             </Button>
           </div>
           <form className="stack8" aria-label={`Start date of ${project.title}`} onSubmit={saveStart}>

@@ -7,7 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, screenStill, seed, settled, textSize } from './seed';
+import { openInGoal, openProjectPopup, openSeeded, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -191,6 +191,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await visiblePane(page).getByRole('checkbox', { name: 'Post the parcel done' }).click();
     await expect(visiblePane(page).getByText('Not done')).toBeVisible();
     await check(page, 'Done, All');
+    expect(errors).toEqual([]);
+  });
+
+  test(`a project's page and its popup pass axe's WCAG A and AA rules, the popup at the largest text too, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { errors } = await start(page, scheme, phone);
+    await openInGoal(page, 'Learn to bake bread', 'Sourdough');
+    await check(page, 'A project');
+    const popup = await openProjectPopup(page, 'Sourdough');
+    await check(page, "A project's popup");
+    await textSize(page, phone ? 53 : 24);
+    await check(page, "A project's popup, at the largest text");
+    await textSize(page, 17);
+    await popup.getByRole('button', { name: 'Mark done', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Mark Sourdough done?' })).toBeVisible();
+    await check(page, 'Mark done, asking');
     expect(errors).toEqual([]);
   });
 

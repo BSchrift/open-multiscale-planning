@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { addTo, expectTapTarget, goalCard, openCards, openGoal, openInGoal, openSeeded, projectRow, readRecord, taskRow, textSize } from './seed';
+import { addTo, expectTapTarget, goalCard, openCards, openGoal, openInGoal, openProjectPopup, openSeeded, projectRow, readRecord, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -198,13 +198,14 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   if (!phone) await expect(page.getByRole('button', { name: 'Add to Write a book' }).first()).toBeFocused();
 
   await projectRow(page, 'Draft chapters').click();
-  await page.getByRole('button', { name: 'Project settings' }).click();
-  await page.getByRole('button', { name: 'Mark done' }).click();
+  // Beside its status, with nothing opened first.
+  await page.getByRole('button', { name: 'Mark done', exact: true }).click();
   await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
   await page.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'Write a book' })).toBeVisible();
-  await expect(projectRow(page, 'Draft chapters')).toHaveCount(0);
+  // On phone its page stays, with Unmark done where Mark done was; on desktop its row leaves the goal's projects.
+  if (phone) await expect(page.getByRole('button', { name: 'Unmark done' })).toBeVisible();
+  else await expect(projectRow(page, 'Draft chapters')).toHaveCount(0);
 
   await openCards(page);
   await page.getByRole('button', { name: 'Archived (1)' }).click();
@@ -213,19 +214,18 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
 });
 
-test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, Save applies them, and only Drop is red', async ({ page }, info) => {
+test("a project's popup: Esc keeps changes, Cancel drops them, Save applies them, and only Drop is red", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
   await openProject(page);
-  const settings = page.getByRole('button', { name: 'Project settings' });
-  await settings.click();
-  const dialog = page.getByRole('dialog', { name: 'Project settings' });
+  const pen = page.getByRole('button', { name: 'Edit Bake a sourdough loaf', exact: true });
+  const dialog = await openProjectPopup(page, 'Bake a sourdough loaf');
   await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
   const drop = dialog.getByRole('button', { name: 'Drop', exact: true });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
   await expect(dialog.getByRole('button', { name: 'Mark done', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
   await drop.click();
-  // Its open tasks need a place, so Drop asks in a dialog that takes the settings' place.
+  // Its open tasks need a place, so Drop asks in a dialog that takes the popup's place.
   const ask = page.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });
   await expect(ask).toBeVisible();
   await expect(dialog).toBeHidden();
@@ -240,28 +240,30 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.
   await expect(drop).toBeFocused();
 
-  await dialog.getByLabel('Name').fill('Bake two loaves');
+  await dialog.getByRole('button', { name: 'Rename Bake a sourdough loaf' }).click();
+  await dialog.getByLabel('Name', { exact: true }).fill('Bake two loaves');
   await page.keyboard.press('Escape');
   await expect(dialog.getByRole('alert')).toHaveText("Your changes aren't saved. Save them, or Cancel to drop them.");
   await expect(dialog.getByRole('button', { name: 'Save' })).toBeFocused();
   if (phone) await expectTapTarget(dialog.getByRole('button', { name: 'Cancel' }));
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(settings).toBeFocused();
+  await expect(pen).toBeFocused();
 
-  await settings.click();
-  await expect(dialog.getByLabel('Name')).toHaveValue('Bake a sourdough loaf');
-  await dialog.getByLabel('Name').fill('Bake two loaves');
+  await pen.click();
+  await dialog.getByRole('button', { name: 'Rename Bake a sourdough loaf' }).click();
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Bake a sourdough loaf');
+  await dialog.getByLabel('Name', { exact: true }).fill('Bake two loaves');
   await dialog.getByLabel('Ends').fill('2027-01-15');
   if (phone) await expectTapTarget(dialog.getByRole('button', { name: 'Save' }));
-  await page.screenshot({ path: info.outputPath('project-settings.png') });
+  await page.screenshot({ path: info.outputPath('project-popup.png') });
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Saved Bake two loaves.')).toBeVisible();
   await expect(page.getByText('Nov 2: Ends Jan 15.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake two loaves' })).toBeVisible();
   else await expect(projectRow(page, 'Bake two loaves')).toBeVisible();
-  await expect(settings).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Edit Bake two loaves', exact: true })).toBeFocused();
 });
 
 test('renames a goal in place of its title, and deletes it after a warning, with Undo', async ({ page }, info) => {

@@ -81,7 +81,7 @@ export async function addProject(page: Page, phone: boolean, goal: string, name:
   await expect(form).toHaveCount(0);
   await projectRow(page, name).click();
   const scope = projectScope(page, phone, name);
-  await expect(scope.getByRole('button', { name: 'Project settings' })).toBeVisible();
+  await expect(scope.getByRole('button', { name: `Edit ${name}`, exact: true })).toBeVisible();
   return scope;
 }
 

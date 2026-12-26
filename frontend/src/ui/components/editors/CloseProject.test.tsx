@@ -24,11 +24,11 @@ async function kitchen(w: Writer, goal: string | null = 'home') {
 
 const settings = async (seed: (w: Writer) => Promise<void> = kitchen, layout: Layout = 'desktop') => {
   const t = await renderScreen('plan', { seed, layout, params: { project: 'p1' } });
-  await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-  return { t, settings: screen.getByRole('dialog', { name: 'Project settings' }) };
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Kitchen renovation' }));
+  return { t, settings: screen.getByRole('dialog', { name: 'Kitchen renovation' }) };
 };
 
-/** Opens the close dialog from Project settings. */
+/** Opens the close dialog from its popup. */
 async function ask(button: 'Mark done' | 'Drop' = 'Mark done', seed?: (w: Writer) => Promise<void>, layout?: Layout) {
   const opened = await settings(seed, layout);
   await userEvent.click(within(opened.settings).getByRole('button', { name: button }));
@@ -45,7 +45,7 @@ async function place(dialog: HTMLElement, task: string, option: string) {
 }
 
 describe('Mark done or Drop with open tasks', () => {
-  it('opens a dialog in Project settings\' place, every task on Choose, its time and the total under the question', async () => {
+  it('opens a dialog in the popup\'s place, every task on Choose, its time and the total under the question', async () => {
     const { dialog, settings: behind } = await ask();
     // The settings dialog steps aside rather than holding this one over itself.
     expect(behind).not.toBeVisible();
@@ -173,7 +173,8 @@ describe('Mark done or Drop with open tasks', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
     expect(await screen.findByText('Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Mark Kitchen renovation done?' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    // The popup is back, so focus goes there rather than to the toast.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Actions' })).toHaveFocus());
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('finished');
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy();
     expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ project_id: 'backlog:home' });

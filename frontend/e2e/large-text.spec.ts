@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openCurrentPlan, openInGoal, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openCurrentPlan, openInGoal, openProjectPopup, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -670,9 +670,9 @@ test('at the largest text, the close dialog takes the screen and scrolls as one,
     { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'k', title: 'Get quotes for the 3000x600x38mm worktop', estimate_min: 90 } },
   ]);
   await openInGoal(page, 'Home', 'Kitchen renovation');
-  await page.getByRole('button', { name: 'Project settings' }).click();
+  const popup = await openProjectPopup(page, 'Kitchen renovation');
   await textSize(page, 53);
-  await page.getByRole('dialog', { name: 'Project settings' }).getByRole('button', { name: 'Mark done', exact: true }).click();
+  await popup.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 3 tasks go)\?$/ });
   await expect(dialog).toBeVisible();

@@ -5,12 +5,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { formatDate } from '../../../../core/dates';
-import { cadenceLabel, planningOpens, restoreProject } from '../../../../core/plan';
+import { cadenceLabel, planningOpens } from '../../../../core/plan';
 import type { ProjectPlan } from '../../../../core/plan';
 import { colourOf } from '../../../../core/tags';
 import type { Practice } from '../../../../core/types';
 import { plural } from '../../../../core/words';
-import { useNav } from '../../../app/nav';
+import { useNav, useOverlay } from '../../../app/nav';
 import { useLargeText } from '../../../app/largeText';
 import { useApp } from '../../../app/store';
 import { useOpenPractice } from '../../../components/blocks/BlockName';
@@ -19,10 +19,11 @@ import { Chip } from '../../../components/ds/Controls';
 import { Fold } from '../../../components/ds/Fold';
 import { Icon } from '../../../components/ds/Icon';
 import { InfoTip } from '../../../components/ds/InfoTip';
-import { usePlanChange } from '../../../components/editors';
+import { useProjectChanges } from '../../../components/editors';
 import { practiceRule } from '../../../components/editors/PracticeSchedule';
 import { MilestoneDiamond, diamondClass } from '../../../components/MilestoneDiamond';
 import { Pill } from '../../../components/Pill';
+import { ProjectName } from '../../../components/ProjectName';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { BacklogBody, backlogSummary } from '../../goals/BacklogView';
@@ -66,6 +67,8 @@ function Head(props: { title: string; menu?: ReactNode; instead?: ReactNode; chi
 /** What had focus in a view can go, as a row moved to another goal or a question answered does. Focus then goes to its title. */
 function useFocusKept(box: RefObject<HTMLElement | null>) {
   const last = useRef<Element | null>(null);
+  // Read so it runs again as a popup closes, when what opened it has gone.
+  useOverlay();
   useEffect(() => {
     const view = box.current!;
     const seen = (event: FocusEvent) => void (last.current = event.target as Element);
@@ -139,23 +142,21 @@ const Key = () => (
 );
 
 /** A project open in place under its row, on desktop. */
-function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: string; onMoved?(): void }) {
+function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: string }) {
   const { ctx, data } = props.plan;
   return (
     <Fold open={props.open} id={props.id} className="stdetail">
       <ProjectBody
         plan={props.row.plan}
         ctx={ctx}
-        goals={data.objectives}
         colourOf={(tag) => colourOf(tag, data.settings)}
-        {...(props.onMoved ? { onMoved: props.onMoved } : {})}
       />
     </Fold>
   );
 }
 
 /** A project in the stretch: its status, its next milestone and its track. */
-function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | undefined; open: boolean; onToggle(): void; onMoved(): void }) {
+function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | undefined; open: boolean; onToggle(): void }) {
   const { row, goal, open } = props;
   const { st, on, wk, phone } = props.plan;
   const nav = useNav();
@@ -191,7 +192,7 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
         <ProjectTrack row={row} st={st} on={on} />
         <Icon name={!phone && open ? 'chevron-down' : 'chevron-right'} size={16} />
       </button>
-      {!phone && <InPlace plan={props.plan} row={row} open={open} id={id} onMoved={props.onMoved} />}
+      {!phone && <InPlace plan={props.plan} row={row} open={open} id={id} />}
     </div>
   );
 }
@@ -211,7 +212,7 @@ function StretchProjects(props: {
 }) {
   const { plan, open } = props;
   const large = useLargeText();
-  const land = useFocusLanding();
+  const overlay = useOverlay();
   const box = useRef<HTMLDivElement>(null);
   const [only, setOnly] = useState(false);
   const look = props.look ? needALook(plan.now) : [];
@@ -219,12 +220,18 @@ function StretchProjects(props: {
   const goalOf = (row: StretchRow) => plan.cards.find((c) => c.now.includes(row) || c.future.includes(row))?.title;
   const every = looking ? [{ key: 'look', now: look, future: plan.cards.flatMap((c) => [...c.now, ...c.future]) }] : props.groups;
   const groups = every.map((g) => ({ ...g, now: holding(g.now, open, g.future) })).filter((g) => g.now.length);
-  // Moved to another goal, a project's row is drawn again among that goal's, which focus follows it to.
-  const follow = (id: string) => {
-    const row = () => box.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] > .pcrow`);
-    const was = row();
-    land(() => (row() === was ? null : row()));
-  };
+  // Moved to another goal in its popup, a project open in place is drawn again among that goal's, which focus follows it
+  // to once the popup has closed.
+  const home = open ? groups.find((g) => g.now.some((row) => row.plan.project.id === open.id))?.key : undefined;
+  const was = useRef({ id: open?.id, home });
+  const moved = useRef(false);
+  useEffect(() => {
+    if (open && home && was.current.home && was.current.id === open.id && was.current.home !== home) moved.current = true;
+    was.current = { id: open?.id, home };
+    if (!moved.current || overlay) return;
+    moved.current = false;
+    if (document.activeElement === document.body) box.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(open?.id ?? '')}"] > .pcrow`)?.focus();
+  });
   return (
     <Section
       name={props.name}
@@ -254,7 +261,6 @@ function StretchProjects(props: {
                   goal={looking ? goalOf(row) : undefined}
                   open={open?.id === id}
                   onToggle={() => props.onOpen(open?.id === id ? null : { id, at })}
-                  onMoved={() => follow(id)}
                 />
               );
             })}
@@ -493,9 +499,9 @@ function FutureItem({ plan, row, open, onToggle }: { plan: PlanModel; row: Stret
   );
 }
 
-/** A goal's done projects, each with Restore. */
+/** A goal's done projects, each with Restore. A name opens its popup. */
 function DoneProjects({ plans }: { plans: readonly ProjectPlan[] }) {
-  const apply = usePlanChange();
+  const changes = useProjectChanges();
   const [open, setOpen] = useState(false);
   const id = useId();
   if (!plans.length) return null;
@@ -505,12 +511,12 @@ function DoneProjects({ plans }: { plans: readonly ProjectPlan[] }) {
       <Fold open={open} id={id}>
         {plans.map((plan) => (
           <div key={plan.project.id} className="between archrow">
-            <span>{plan.project.title}</span>
+            <ProjectName project={plan.project} />
             <Button
               size="compact"
               type="button"
               aria-label={`Restore ${plan.project.title}`}
-              onClick={() => void apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
+              onClick={() => void changes.reopen(plan.project, 'Restore')}
             >
               Restore
             </Button>

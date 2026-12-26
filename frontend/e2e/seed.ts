@@ -329,7 +329,15 @@ export const projectRow = (page: Page, project: string): Locator => pane(page, '
 export async function openInGoal(page: Page, goal: string, project: string): Promise<void> {
   await openGoal(page, goal);
   await projectRow(page, project).click();
-  await expect(pane(page, 'Plan').getByRole('button', { name: 'Project settings' })).toBeVisible();
+  await expect(pane(page, 'Plan').getByRole('button', { name: `Edit ${project}`, exact: true })).toBeVisible();
+}
+
+/** Opens the popup of the project that's open, from its name on its own page, or its pen in place on desktop. */
+export async function openProjectPopup(page: Page, project: string): Promise<Locator> {
+  await pane(page, 'Plan').getByRole('button', { name: `Edit ${project}`, exact: true }).click();
+  const popup = page.getByRole('dialog', { name: project, exact: true });
+  await expect(popup).toBeVisible();
+  return popup;
 }
 
 /** Presses Add by the title of the goal that's open, and chooses from it. */

@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, openCurrentPlan, openInGoal, openSeeded, settled, textSize } from './seed';
+import { expectOnTop, expectTapTarget, openCurrentPlan, openInGoal, openProjectPopup, openSeeded, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -81,8 +81,7 @@ const TIPS: Record<string, { on?: 'desktop'; words: RegExp; clear?: string; show
     show: async (page) => {
       await open(page, book);
       await openInGoal(page, 'Finish the book', 'Second draft');
-      await page.getByRole('button', { name: 'Project settings' }).click();
-      return page.getByRole('dialog', { name: 'Project settings' });
+      return openProjectPopup(page, 'Second draft');
     },
   },
 };

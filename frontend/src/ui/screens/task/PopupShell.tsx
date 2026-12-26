@@ -1,4 +1,4 @@
-// The popup's frame, the same for everything that opens in it: a task, a practice and a planning block. A sheet on
+// The popup's frame, the same for everything that opens in it: a task, a practice, a project and a planning block. A sheet on
 // phone and a centred dialog on desktop. Top to bottom: its name, read as the heading, which a tap turns into a field to
 // rename it; then its body, what can be done to it first and then its fields; then its bar, with the record's own way to
 // go on the left, such as Delete task, then Cancel and Save. With nothing to save, as for planning, the bar has Close
@@ -30,6 +30,8 @@ export function PopupShell(props: {
   /** What can be done to it first, then its fields. Actions that leave the popup for the calendar reach `leave`. */
   children: ReactNode;
   error?: string;
+  /** Ties the error to its field, for a body with a field of its own it can be about. */
+  tie?: ReturnType<typeof useFieldError>;
   /** The record's own way to go, at the bar's left, such as Delete task. */
   remove?: { label: string; run(): void };
   save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void };
@@ -40,6 +42,8 @@ export function PopupShell(props: {
   /** In the sheet before the form, such as a note's Belongs to search on phone, with `hideForm` while it shows. */
   before?: ReactNode;
   hideForm?: boolean;
+  /** Out of sight while a dialog it opened takes its place, such as a project's close dialog. */
+  hidden?: boolean;
 }) {
   const { layout } = useApp();
   const phone = layout === 'phone';
@@ -47,7 +51,8 @@ export function PopupShell(props: {
   const big = useLargeText() && phone;
   const [renaming, setRenaming] = useState(false);
   // A blank name is the one error about the name; the others are about the dates.
-  const tie = useFieldError(props.error);
+  const own = useFieldError(props.error);
+  const tie = props.tie ?? own;
   const head = useRef<HTMLHeadingElement>(null);
 
   // After the dialog takes focus, which its own effect does first.
@@ -55,7 +60,7 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} onClose={props.onClose ?? props.leave}>
+    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} onClose={props.onClose ?? props.leave}>
       {props.before}
       <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">

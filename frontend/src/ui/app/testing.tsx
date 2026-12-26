@@ -231,7 +231,7 @@ export async function renderScreen(
   return renderInApp(
     <Screen params={options.params ?? {}} layout={layout} presentation={options.presentation ?? 'page'} close={options.close ?? (() => undefined)} />,
     options,
-    area !== 'task' && area !== 'practice',
+    area !== 'task' && area !== 'practice' && area !== 'project',
   );
 }
 
@@ -247,12 +247,12 @@ export async function renderInApp(ui: ReactElement, options: HarnessOptions = {}
     nav = { ...useNav(), overlay: useOverlay() };
     return null;
   };
-  // A task's popup, and a practice's, open over whatever showed them, so they render here as the shell renders them.
+  // A task's popup, a practice's and a project's open over whatever showed them, so they render here as the shell renders them.
   // Other overlays, such as Process, are screens of their own, tested on their own.
   const TaskPopup = () => {
     const overlay = useOverlay();
     const { closeOverlay } = useNav();
-    if (overlay?.area !== 'task' && overlay?.area !== 'practice') return null;
+    if (overlay?.area !== 'task' && overlay?.area !== 'practice' && overlay?.area !== 'project') return null;
     const { Screen: Popup } = AREAS[overlay.area];
     return <Popup params={overlay.params} layout={layout} presentation="overlay" close={closeOverlay} />;
   };

@@ -449,9 +449,10 @@ export function CloseDialog(props: {
 /**
  * Mark done and Drop for a project: which one is asking, and what it draws. With no open tasks, question is the short
  * question, drawn in place of the buttons; with open tasks, dialog is the close dialog, drawn wherever suits, such as
- * beside Project settings, whose place it takes. onClosed runs once the project is done or dropped, to leave its page.
+ * beside a project's popup, whose place it takes. onClosed runs once the project is done or dropped. `stays` is for a
+ * popup still open then, which keeps focus rather than its toast's Undo taking it.
  */
-export function useCloseProject(plan: ProjectPlan, ctx: PlanContext, opts: { named?: boolean | undefined; onClosed?: (() => void) | undefined } = {}) {
+export function useCloseProject(plan: ProjectPlan, ctx: PlanContext, opts: { named?: boolean | undefined; stays?: boolean; onClosed?: ((state: 'finished' | 'dropped') => void) | undefined } = {}) {
   const name = plan.project.title;
   const { clock } = useApp();
   const toast = useToast();
@@ -473,14 +474,15 @@ export function useCloseProject(plan: ProjectPlan, ctx: PlanContext, opts: { nam
     toast.show(closing?.said ?? word, {
       step: { name: asking === 'finished' ? (opts.named ? 'Mark project done' : 'Mark done') : opts.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done },
       // The dialog has gone, so focus goes to Undo.
-      ...(closing ? { focusUndo: true } : {}),
+      ...(closing && !(opts.stays && asking === 'finished') ? { focusUndo: true } : {}),
     });
-    opts.onClosed?.();
+    opts.onClosed?.(asking);
   };
 
   return {
     finishRef,
     dropRef,
+    asking,
     ask: setAsking,
     question: asking && !tasksOpen && (
       <CloseQuestion state={asking} name={name} left={status(plan, ctx).leftMin} onYes={() => void confirm()} onNo={() => setAsking(null)} back={back} />
@@ -494,17 +496,16 @@ type CloseControls = ReturnType<typeof useCloseProject>;
 interface CloseProps {
   plan: ProjectPlan;
   ctx: PlanContext;
-  onClosed?(): void;
   extra?: ReactNode;
-  changeEnd?: boolean;
+  finish?: boolean;
   named?: boolean;
   /** From useCloseProject, for a caller that draws the close dialog itself. */
   closing?: CloseControls;
 }
 
 /**
- * Mark done, Update end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
- * sits beside the three buttons. changeEnd={false} leaves out Update end date where an Ends field already does it.
+ * Mark done, Update end date and Drop. extra sits beside the three buttons. finish={false} leaves out Mark done and its
+ * question, where they're beside the project's status already.
  * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
  */
 export function CloseProject(props: CloseProps) {
@@ -522,21 +523,21 @@ function OwnClose(props: CloseProps) {
 }
 
 function CloseButtons(props: CloseProps & { closing: CloseControls }) {
-  const { plan, ctx, changeEnd = true, closing } = props;
+  const { plan, ctx, finish = true, closing } = props;
   const noun = props.named ? ' project' : '';
   const [changing, setChanging] = useState(false);
-  if (closing.question) return closing.question;
+  if (closing.question && (finish || closing.asking === 'dropped')) return closing.question;
   return (
     <div className="stack8">
       <div className="row pastacts">
-        <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
-          {props.named ? 'Mark project done' : 'Mark done'}
-        </Button>
-        {changeEnd && (
-          <Button size="compact" type="button" aria-expanded={changing} onClick={() => setChanging(!changing)}>
-            Update end date
+        {finish && (
+          <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
+            {props.named ? 'Mark project done' : 'Mark done'}
           </Button>
         )}
+        <Button size="compact" type="button" aria-expanded={changing} onClick={() => setChanging(!changing)}>
+          Update end date
+        </Button>
         <Button ref={closing.dropRef} variant="destructive" size="compact" type="button" onClick={() => closing.ask('dropped')}>
           Drop{noun}
         </Button>

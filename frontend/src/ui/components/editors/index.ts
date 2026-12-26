@@ -4,7 +4,7 @@
 //   <TaskEditor plan={plan} ctx={ctx} milestoneId={id} onClose={close} />     adds tasks; a task's popup changes one
 //   <MilestoneEditor plan={plan} ctx={ctx} milestoneId={id} onClose={close} /> omit the id to add one
 //   <OverdueFix plan={plan} ctx={ctx} />                                        renders nothing unless overdue
-//   <CloseProject plan={plan} ctx={ctx} onClosed={leave} />                     Mark done, Update end date, Drop; with open
+//   <CloseProject plan={plan} ctx={ctx} />                                      Mark done, Update end date, Drop; with open
 //                                                                               tasks they open CloseDialog
 //   <DateForm label="Date for X" initial={due} min={on} phone={phone} onSet={set} onClose={close} />  one date
 //   <PracticeFields practice={p} goals={objectives} onClose={close} />           edits in place, as planning ahead does
@@ -25,3 +25,4 @@ export { ProjectAdd } from './ProjectAdd';
 export { TaskEditor } from './TaskEditor';
 export { DATE_UNSET, UNSAVED, useLeave } from './useLeave';
 export { usePlanChange } from './usePlanChange';
+export { isClosed, useProjectChanges } from './useProjectChanges';

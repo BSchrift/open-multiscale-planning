@@ -101,8 +101,19 @@ async function openProject(page: Page, goal: string, project: string): Promise<L
     if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
   }
   const scope = page.locator('.prow').filter({ has: page.getByRole('button', { name: new RegExp(`^${project}`) }) });
-  await expect(scope.getByRole('button', { name: 'Project settings' })).toBeVisible();
+  await expect(projectEditor(scope)).toBeVisible();
   return scope;
+}
+
+/** What changes the project that's open: its name or pen, which open its popup, or older apps' Project settings. */
+const projectEditor = (scope: Page | Locator) => scope.getByRole('button', { name: /^(Project settings|Edit (?!task ).+)$/ });
+
+/** Opens it, by either name. */
+async function openProjectEditor(page: Page, project: Locator, title: string): Promise<Locator> {
+  await projectEditor(project).click();
+  const dialog = page.getByRole('dialog', { name: either('Project settings', title) });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 /** Opens a practice with no goal. */
@@ -151,13 +162,12 @@ function house(run: string, dates: { start: string; end: string; due: string }) 
 type House = ReturnType<typeof house>['titles'];
 
 /**
- * Marks the fence done from its settings, which cancels its open task. This app asks in a dialog where the task goes,
+ * Marks the fence done from its popup, or older apps' settings, which cancels its open task. This app asks in a dialog where the task goes,
  * and Drop task cancels it, as older apps' question did.
  */
 async function finishFence(page: Page, h: House) {
   const project = await openProject(page, h.goal, h.fence);
-  await project.getByRole('button', { name: 'Project settings' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Project settings' });
+  const dialog = await openProjectEditor(page, project, h.fence);
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
   await page.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
   const drop = page.getByRole('button', { name: 'Drop task' });
@@ -178,11 +188,10 @@ async function restoreFence(page: Page, h: House) {
   await expect(taskOpener(project, h.task)).toBeVisible();
 }
 
-/** Pauses or resumes the shed from its settings. Resuming moves its end by the days it was paused. */
+/** Pauses or resumes the shed from its popup, or older apps' settings. Resuming moves its end by the days it was paused. */
 async function pauseShed(page: Page, h: House, action: 'Pause' | 'Resume', end?: string) {
   const project = await openProject(page, h.goal, h.shed);
-  await project.getByRole('button', { name: 'Project settings' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Project settings' });
+  const dialog = await openProjectEditor(page, project, h.shed);
   await dialog.getByRole('button', { name: action }).click();
   await expect(dialog.getByRole('button', { name: action === 'Pause' ? 'Resume' : 'Pause' })).toBeVisible();
   if (end) await expect(dialog.getByLabel('Ends')).toHaveValue(end);

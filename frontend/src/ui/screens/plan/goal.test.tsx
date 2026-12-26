@@ -421,7 +421,7 @@ it('on desktop, a project open in place stays where it was opened as a change pu
   await t.write((w) => w.create('project', { objective_id: 'g1', title: 'Open a stall', state: 'active', start: '2026-10-01', end: '2027-06-30' }, 'stall'));
   const row = (list: HTMLElement) => within(list).findByRole('button', { name: /^Open a stall, / });
   await userEvent.click(await row(await section('Future')));
-  await screen.findByRole('button', { name: 'Project settings' });
+  await screen.findByRole('button', { name: 'Edit Open a stall' });
   await t.write((w) => w.create('milestone', { project_id: 'stall', title: 'Find a pitch', due: '2026-12-01' }, 'pitch'));
   await screen.findByRole('group', { name: 'Milestone: Find a pitch' });
   expect(await row(await section('Future'))).toHaveAttribute('aria-expanded', 'true');
@@ -440,7 +440,7 @@ it('on desktop, a project open in place stays where it was opened as a change pu
 it('on desktop, a project moved to another goal goes from this one, and focus to its title', async () => {
   const t = await plan('desktop', { params: { show: 'g1' } });
   await openLoaf();
-  await userEvent.click(screen.getByRole('button', { name: 'Project settings' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Edit Bake a sourdough loaf' }));
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBe('g2'));
@@ -451,7 +451,6 @@ it('on desktop, a project moved to another goal goes from this one, and focus to
 it('on desktop, Mark done asks first, moves the project to the goal’s Done, and Restore brings it back with the tasks it dropped', async () => {
   const t = await plan('desktop', { params: { show: 'g1' } });
   await openLoaf();
-  await userEvent.click(screen.getByRole('button', { name: 'Project settings' }));
   await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
   const ask = screen.getByRole('dialog', { name: 'Mark Bake a sourdough loaf done?' });
   await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));

@@ -600,11 +600,15 @@ describe('first run', () => {
 describe('registry', () => {
   it.each(Object.keys(AREAS) as AreaId[])('renders %s on both layouts, or on desktop only for Week, which is Today on phone', async (area) => {
     for (const layout of area === 'week' ? (['desktop'] as const) : (['desktop', 'phone'] as const)) {
-      // A task's popup needs its task, and a practice's its practice.
+      // A task's popup needs its task, a practice's its practice and a project's its project.
       const task = area === 'task' ? { params: { task: 't1' }, seed: (w: Writer) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 't1') } : {};
       const practice =
         area === 'practice' ? { params: { practice: 'pr' }, seed: (w: Writer) => w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr') } : {};
-      const t = await renderScreen(area, { layout, ...task, ...practice });
+      const project =
+        area === 'project'
+          ? { params: { project: 'p1' }, seed: (w: Writer) => w.create('project', { title: 'Paint the shed', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'p1') }
+          : {};
+      const t = await renderScreen(area, { layout, ...task, ...practice, ...project });
       // More than the toast region the layout always holds.
       await waitFor(() => expect(t.container.querySelector(`[data-layout='${layout}']`)?.childElementCount ?? 0).toBeGreaterThan(1));
       cleanup();

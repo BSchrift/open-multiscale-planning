@@ -17,6 +17,20 @@
   margin-top: 0;
 }
 
+/* Its status, with Mark done at the line's end, or under it where the words need the room. */
+[data-layout] .projstatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+[data-layout] .projstatus > .pillrow {
+  flex: 1 1 min-content;
+  align-items: center;
+}
+
 [data-layout] .badgeline {
   margin-top: var(--space-1);
 }
@@ -198,7 +212,6 @@
   margin-left: 0;
 }
 
-/* Desktop: Project settings ends the row of add buttons. */
 [data-layout='desktop'] .projectbody {
   flex-flow: row wrap;
 }
@@ -212,11 +225,6 @@
   flex: 1 1 auto;
 }
 
-[data-layout='desktop'] .projectbody > .settingsbtn {
-  flex: none;
-  align-self: center;
-}
-
 /* Open in place, a project is on a card already, so its timeline lies flat there. */
 [data-layout='desktop'] .stdetail .card {
   gap: var(--space-2);
@@ -224,13 +232,6 @@
   border: 0;
   background: none;
   box-shadow: none;
-}
-
-/* Phone: Project settings is a card of its own, like a row of More. */
-[data-layout='phone'] .card.morerow {
-  padding: var(--space-2) var(--space-4);
-  border-top-color: var(--hairline);
-  background: var(--card);
 }
 
 [data-layout] .archrow {

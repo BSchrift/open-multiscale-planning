@@ -339,7 +339,7 @@ test('Time shows on the card with no tap, saves the estimate as it moves, even f
   await exit(page, phone);
 
   await expect(rows(page).filter({ hasText: 'Fix the gate' })).toContainText('2h 30m estimate');
-  await (phone ? nav(page).getByRole('button', { name: 'More' }).click().then(() => pane(page, 'More').getByRole('button', { name: /^One offs/ }).click()) : nav(page).getByRole('button', { name: 'One offs' }).click());
+  await nav(page).getByRole('button', { name: 'One offs' }).click();
   await expect(oneOffRow(page, 'Call the bank')).toContainText('30m');
   expect(errors).toEqual([]);
 });
@@ -359,7 +359,7 @@ test('a title being edited when the item is added is saved to that item, and the
   await exit(page, phone);
 
   await expect(rows(page)).toHaveText([/Fix the gate/, /Buy stamps/]);
-  await (phone ? nav(page).getByRole('button', { name: 'More' }).click().then(() => pane(page, 'More').getByRole('button', { name: /^One offs/ }).click()) : nav(page).getByRole('button', { name: 'One offs' }).click());
+  await nav(page).getByRole('button', { name: 'One offs' }).click();
   await expect(oneOffRow(page, 'Call the bank about the loan')).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -702,7 +702,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await expect(capture).toHaveCount(0);
 
   await expect(rows(page)).toHaveCount(3);
-  await (phone ? nav(page).getByRole('button', { name: 'More' }).click().then(() => pane(page, 'More').getByRole('button', { name: /^One offs/ }).click()) : nav(page).getByRole('button', { name: 'One offs' }).click());
+  await nav(page).getByRole('button', { name: 'One offs' }).click();
   await expect(oneOffRow(page, 'Return the books')).toContainText('1h');
   expect(errors).toEqual([]);
 });

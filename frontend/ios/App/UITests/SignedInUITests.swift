@@ -224,13 +224,33 @@ func fillHostedSignIn(_ app: XCUIApplication, _ user: Target.User) {
     let password = app.secureTextFields.firstMatch
     exists(password, timeout: 60)
     let name = app.webViews.containing(.secureTextField, identifier: nil).textFields.firstMatch
-    // Cognito's page holds a hidden copy of each field at the same spot, so a tap can focus the other copy: type
-    // into whatever has focus.
-    name.tap()
-    app.typeText(user.username)
-    // With the software keyboard up, a tap on the password field can leave focus on the email field, so the
-    // keyboard's own Next moves it. A connected Mac keyboard shows no toolbar, and there the tap works.
-    let next = app.toolbars.buttons["Next"]
-    if next.exists && next.isEnabled { next.tap() } else { password.tap() }
-    app.typeText(user.password)
+    // Cognito's page holds a hidden copy of each field at the same spot, so a tap can focus the other copy, or neither
+    // while the page is still starting. So each is typed again until it shows in the field that will be sent.
+    typeUntilShown(in: name, { $0 == user.username }) {
+        name.tap()
+        let old = (name.value as? String ?? "").count
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old) + user.username)
+    }
+    // An empty field's value is its placeholder, and a password shows as dots.
+    typeUntilShown(in: password, { !$0.isEmpty && $0 != password.placeholderValue }) {
+        // With the software keyboard up, a tap on the password field can leave focus on the email field, so the
+        // keyboard's own Next moves it. A connected Mac keyboard shows no toolbar, and there the tap works.
+        let next = app.toolbars.buttons["Next"]
+        if next.exists && next.isEnabled { next.tap() } else { password.tap() }
+        app.typeText(user.password)
+    }
+}
+
+/// Types into a field, up to three times, until its value is what was typed. A failure names the field, not what's in it,
+/// since part of an address isn't hidden in a public log.
+private func typeUntilShown(in field: XCUIElement, _ typed: (String) -> Bool, type: () -> Void) {
+    for _ in 1...3 {
+        type()
+        let deadline = Date().addingTimeInterval(3)
+        repeat {
+            if typed(field.value as? String ?? "") { return }
+            Thread.sleep(forTimeInterval: 0.2)
+        } while Date() < deadline
+    }
+    XCTFail("The sign-in page's \(field.label) field never took the typing.")
 }

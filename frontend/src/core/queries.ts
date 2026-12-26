@@ -290,11 +290,12 @@ export const SQL = {
     WHERE id IN (SELECT value FROM json_each(:ids))`,
 
   // How many finishes there are for each set of tags, for the tag filter's counts. A one off's is its task's and its
-  // completion's at one time, which UNION makes one.
+  // completion's at one time, which UNION makes one. The + keeps the Mac app's SQLite, which merges a UNION in order, from
+  // reading every completion by its task to have that order.
   finishTags: `
     SELECT t.tags, COUNT(*) AS n
     FROM (SELECT id, done_at FROM task WHERE done_at > ''
-      UNION SELECT task_id, done_at FROM task_completion WHERE done_at > '' AND deleted_at IS NULL) f
+      UNION SELECT +task_id, done_at FROM task_completion WHERE done_at > '' AND deleted_at IS NULL) f
     CROSS JOIN task t ON t.id = f.id
     WHERE t.kind IS NOT 'planning' AND t.became IS NULL
     GROUP BY t.tags`,

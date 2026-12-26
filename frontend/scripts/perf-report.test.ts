@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { BLOCKING, kpi } from '../../config/perf';
 import { blocked, changes, confirm, markdown, summaries, table } from './perf-report';
 import type { Raw } from './perf-report';
+import { percentile, typical } from './perf-stats';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const raw = (target: string, samples: Record<string, number[]>): Raw => ({ target, platform: 'web-phone', scenario: 'one-year', samples });
@@ -52,7 +53,6 @@ describe('the report', () => {
     const round = (before: [number, number], after: [number, number]) => changes([raw('main', { 'capture.open': opened(...before) })], [raw('pr', { 'capture.open': opened(...after) })]);
     const found = confirm(round([21.9, 27.8], [31.6, 40.4]), round([23.3, 35.9], [31.7, 40.7]));
     expect(found.map((c) => c.verdict)).toEqual(['slower']);
-    expect(blocked(found, ['capture.open'])).toHaveLength(1);
   });
 
   it("writes what the nightly fails on: slower at the median or p95 than the last night's build, by both timings of tonight's and both rounds", () => {
@@ -81,22 +81,108 @@ describe('the report', () => {
     expect(readFileSync(join(dir, 'slower.txt'), 'utf8').match(/^\S+/gm)).toEqual(['capture.open', 'capture.save']);
   });
 
-  it('blocks only on a confirmed slower KPI the owner has let block, and says which ones block', () => {
-    const base = raw('main', { 'capture.save': range(40, 139), 'nav.week': range(60, 159), 'capture.open': range(20, 119) });
-    const found = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159).map((x) => x * 1.5), 'capture.open': range(20, 119).map((x) => x * 0.7) })]);
-    expect(blocked(found, ['capture.save', 'capture.open']).map((c) => c.kpi)).toEqual(['capture.save']);
-    expect(blocked(found, [])).toEqual([]);
-    expect(markdown(found, '', { blocking: ['capture.save', 'capture.open'] })).toContain('capture.open and capture.save block a merge when slower;');
-    expect(markdown(found, '', { blocking: [] })).toContain('Report only.');
-  });
-
-  it('lets only KPIs the PR check compares block', () => {
-    for (const name of BLOCKING) expect(kpi(name), name).toMatchObject({ kind: 'repeatable' });
-    for (const name of BLOCKING) expect(kpi(name)?.trendOnly, name).toBeUndefined();
-  });
-
   it('says when there was no base to compare with', () => {
     expect(markdown([], 'Web desktop.', { noBase: true })).toMatch(/^\*\*Performance: no comparison\.\*\* The base is from before the performance runner/);
   });
 });
 
+/**
+ * What fails the PR check, over samples its own runs recorded from 10 to 25 December 2026, 100 of each KPI per build:
+ * trimmed to the KPIs that block, and rounded to 0.1 ms.
+ */
+describe('what blocks a merge', () => {
+  type Round = Raw[];
+  const recorded = JSON.parse(readFileSync(join(import.meta.dirname, 'perf-report.fixtures.json'), 'utf8')) as Record<
+    'unchanged' | 'worstTypical' | 'worstP95' | 'slower' | 'firstRoundOnly' | 'medianJumped',
+    { first: Round; again?: Round }
+  >;
+  const compared = (round: Round) => changes(round.filter((r) => r.target === 'base'), round.filter((r) => r.target === 'this'));
+  const lines = (first: Round, again?: Round) => blocked(compared(first), again && compared(again)).map((b) => b.line);
+  /** The round with one KPI's samples in the PR's build made longer. */
+  const slowed = (round: Round, name: string, times: number): Round =>
+    round.map((r) => (r.target === 'this' && r.samples[name] ? { ...r, samples: { ...r.samples, [name]: r.samples[name].map((x) => x * times) } } : r));
+
+  it('is nothing when a PR changed nothing in the app', () => {
+    expect(compared(recorded.unchanged.first)).toHaveLength(11);
+    expect(lines(recorded.unchanged.first)).toEqual([]);
+  });
+
+  it('is nothing by the worst that noise did to each KPI in 148 runs that timed the same app twice, in the first round alone', () => {
+    const worst = compared(recorded.worstTypical.first).map((c) => c.typical.head / c.typical.base - 1);
+    expect(worst).toHaveLength(11);
+    expect(Math.max(...worst)).toBeGreaterThan(0.2);
+    expect(lines(recorded.worstTypical.first)).toEqual([]);
+    // Opening Capture on the phone, 6.7 times the base's p95 with nothing changed.
+    const tails = compared(recorded.worstP95.first);
+    expect(Math.max(...tails.map((c) => c.head.p95 / c.base.p95))).toBeGreaterThan(6);
+    expect(lines(recorded.worstP95.first)).toEqual([]);
+  });
+
+  it('is a KPI made 30% slower, and only that one, on the platform it is slower on', () => {
+    const round = recorded.unchanged.first;
+    for (const name of Object.keys(BLOCKING)) {
+      for (const platform of ['web-desktop', 'web-phone']) {
+        const one = round.filter((r) => r.platform === platform);
+        const by = one.find((r) => r.target === 'base')!.samples[name];
+        // Week has no tab on the phone, and 30% of opening Capture on desktop, about 8 ms then, is within the 5 ms.
+        const caught = by && !(name === 'capture.open' && platform === 'web-desktop');
+        const found = lines(slowed(one, name, 1.3), slowed(one, name, 1.3));
+        expect(found, `${name} ${platform}`).toHaveLength(caught ? 1 : 0);
+        if (caught) expect(found[0]).toMatch(new RegExp(`^${BLOCKING[name]} on ${platform === 'web-phone' ? 'the phone' : 'desktop'}: \\d+% slower, [\\d.]+ ms to [\\d.]+ ms, and in a second round`));
+      }
+    }
+  });
+
+  it('is a slowdown two rounds agree on, said in plain words', () => {
+    expect(lines(recorded.slower.first, recorded.slower.again)).toEqual(['Saving a capture on desktop: 37% slower, 26.6 ms to 36.5 ms, and in a second round 33% slower, 27.5 ms to 36.6 ms']);
+  });
+
+  it("is nothing when the second round doesn't agree", () => {
+    expect(lines(recorded.firstRoundOnly.first)).toEqual(['Saving a capture on the phone: 26% slower, 46.1 ms to 57.9 ms']);
+    expect(lines(recorded.firstRoundOnly.first, recorded.firstRoundOnly.again)).toEqual([]);
+  });
+
+  it("is nothing when only the median jumped a frame, as half of Capture's openings on desktop were drawn in the next one", () => {
+    const [base, head] = recorded.medianJumped.first.map((r) => r.samples['capture.open']!) as [number[], number[]];
+    expect(percentile(head, 0.5) / percentile(base, 0.5)).toBeGreaterThan(1.4);
+    expect(typical(head) / typical(base)).toBeLessThan(1.2);
+    expect(lines(recorded.medianJumped.first)).toEqual([]);
+  });
+
+  it('is never another KPI, however much slower, and only KPIs the PR check compares', () => {
+    const typed = [raw('base', { 'capture.key': range(40, 139) }), raw('this', { 'capture.key': range(40, 139).map((x) => x * 3) })];
+    expect(compared(typed).map((c) => c.verdict)).toEqual(['slower']);
+    expect(lines(typed, typed)).toEqual([]);
+    for (const name of Object.keys(BLOCKING)) expect(kpi(name), name).toMatchObject({ kind: 'repeatable' });
+    for (const name of Object.keys(BLOCKING)) expect(kpi(name)?.trendOnly, name).toBeUndefined();
+  });
+
+  it("heads the PR's comment, with its row among the slower ones though the report's own rule leaves it out", () => {
+    // Today on desktop a frame longer is under the report's 25 ms for screens.
+    const round = slowed(recorded.unchanged.first, 'nav.today', 1.4).filter((r) => r.platform === 'web-desktop');
+    const found = compared(round);
+    expect(found.find((c) => c.kpi === 'nav.today')?.verdict).toBe('unchanged');
+    const text = markdown(found, 'On the same runner.', { blocks: blocked(found, found) });
+    expect(text).toMatch(/^\*\*Performance: 1 slower, 0 faster, 5 unchanged\.\*\*/);
+    expect(text).toMatch(/\*\*Clearly slower, which blocks the merge:\*\*\n\n- Opening Today on desktop: \d+% slower/);
+    expect(text).toMatch(/\| nav\.today \| web-desktop \|.*\| \+\d+% slower, blocks \|/);
+    expect(markdown(found, '')).not.toContain('blocks the merge');
+  });
+
+  it('is written for the check to fail on, a line each, and empty when nothing is', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'perf-blocked-'));
+    const write = (name: string, round: Round) => {
+      mkdirSync(join(dir, name));
+      for (const r of round) writeFileSync(join(dir, name, `${r.target}--${r.platform}.json`), JSON.stringify(r));
+    };
+    write('raw', recorded.slower.first);
+    write('raw-again', recorded.slower.again!);
+    write('same', recorded.unchanged.first);
+    const report = (folder: string, ...more: string[]) => {
+      execFileSync('node', [join(import.meta.dirname, 'perf-report.ts'), join(dir, folder), '--base', 'base', '--head', 'this', '--blocked', join(dir, 'blocked.txt'), ...more], { stdio: 'pipe' });
+      return readFileSync(join(dir, 'blocked.txt'), 'utf8');
+    };
+    expect(report('raw', '--again', join(dir, 'raw-again'))).toMatch(/^Saving a capture on desktop: 37% slower, .*\n$/);
+    expect(report('same')).toBe('');
+  });
+});

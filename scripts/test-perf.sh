@@ -7,6 +7,8 @@
 #     PERF_CONFIRM=1 then takes a second round of fresh samples when the first finds anything slower, and a KPI stays
 #     slower only if both agree. PERF_TWIN=1 also times this checkout a second time, in turn with the two: a KPI is slower
 #     only if both of its timings say so, and what they differ in from each other is a false alarm. The nightly's.
+#     Without the twin, blocked.txt lists what's slower enough to block a merge, and when the first round finds any, the
+#     second also saves a trace of each build, in traces.
 #   PERF_PLATFORMS: web-desktop,web-phone,mac (all three). PERF_SAMPLES, PERF_WARMUP, PERF_LAUNCHES, PERF_CPU and
 #     PERF_SCENARIOS: as frontend/e2e/perf/harness.ts says.
 #   PERF_SYNC=1 also times sync between two signed-in browsers through a local stack behind Toxiproxy, on a good, a slow
@@ -131,11 +133,15 @@ if [ -n "${BASE:-}" ]; then
   # The page's first bytes, whose growth the comparison notes.
   node scripts/bundle-budget.ts "$work/this-web" --base "$work/base-web" | tail -n +2 >"$out/notes.txt" || true
   report+=(--base base --head this ${twin:+--twin "$twin"} --notes "$out/notes.txt" --markdown "$out/comparison.md" --flagged "$out/flagged.txt" --slower "$out/slower.txt")
+  # The PR check's rule for blocking a merge, which can find one the report's floors leave out.
+  [ -n "$twin" ] || report+=(--blocked "$out/blocked.txt")
   if [ "${PERF_CONFIRM:-}" = 1 ]; then
     "${report[@]}" >/dev/null
     # With a twin, a false alarm needs the second round too, as the PR check's do.
-    if [ -s "$out/slower.txt" ] || { [ -n "$twin" ] && [ -s "$out/flagged.txt" ]; }; then
+    if [ -s "$out/slower.txt" ] || [ -s "$out/blocked.txt" ] || { [ -n "$twin" ] && [ -s "$out/flagged.txt" ]; }; then
       echo "Something was slower, so a second round of fresh samples decides."
+      # What may block a merge is traced too, once the round's timings are done.
+      [ ! -s "$out/blocked.txt" ] || export PERF_TRACES="$out/traces"
       PERF_OUT="$out/raw-again" "${run[@]}"
       report+=(--again "$out/raw-again")
     fi

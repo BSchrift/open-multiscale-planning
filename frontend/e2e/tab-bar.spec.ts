@@ -127,23 +127,24 @@ test("the blur takes no press meant for the page, and the last row scrolls clear
   }
 });
 
-test("the blur starts below Inbox's Process button and Search's field, as they slide too, and follows the bar above the keyboard", async ({ page }) => {
+test("the blur stops at the bar's top, under Inbox's Process button and over Search too, and follows the bar above the keyboard", async ({ page }) => {
   await openInbox(page);
-  const top = async () => (await box(page.locator('.tabblur'))).y;
+  const top = async (target: Locator) => (await box(target)).y;
   const foot = async (target: Locator) => ((b) => b.y + b.height)(await box(target));
-  const process = page.locator('.pane .tray.go');
-  expect(await top()).toBeGreaterThanOrEqual(await foot(process));
-  expect(await top()).toBeLessThan((await box(bar(page))).y);
+  const blur = page.locator('.tabblur');
+  for (const body of [17, 53]) {
+    await textSize(page, body);
+    expect(await top(blur), `${body}pt`).toBeCloseTo(await top(bar(page)), 0);
+  }
+  await textSize(page, 17);
 
   await circle(page).click();
-  const field = page.locator('.srdock .srfield');
-  await expect(field).toBeVisible();
-  expect(await top()).toBeGreaterThanOrEqual(await foot(field));
+  await expect(page.locator('.srdock .srfield')).toBeVisible();
   await screenStill(page);
-  const [rest, barAt] = [await top(), (await box(bar(page))).y];
+  expect(await top(blur)).toBeCloseTo(await top(bar(page)), 0);
   await page.locator('.srdock').getByRole('combobox').focus();
   await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
-  await expect.poll(async () => (await box(bar(page))).y).toBeLessThan(844 - 336 - 60);
-  expect(barAt - (await box(bar(page))).y).toBeCloseTo(rest - (await top()), 0);
-  expect(await foot(page.locator('.tabblur'))).toBeGreaterThanOrEqual(844 - 336);
+  await expect.poll(() => top(bar(page))).toBeLessThan(844 - 336 - 60);
+  expect(await top(blur)).toBeCloseTo(await top(bar(page)), 0);
+  expect(await foot(blur)).toBeGreaterThanOrEqual(844 - 336);
 });

@@ -15,6 +15,7 @@ import type { ReactElement } from 'react';
 import { Suspense } from 'react';
 import { expect, vi } from 'vitest';
 import { fixedClock } from '../../core/clock';
+import type { Milestone } from '../../core/reached';
 import { transact, updateSettings } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
@@ -127,6 +128,9 @@ function harness(
   );
   return { ...result, platform, db: platform.db, clock, write, nav: getNav, history };
 }
+
+/** How many times a milestone the app reports (core/reached.ts) has been reached in this file's tests. */
+export const timesReached = (milestone: Milestone) => performance.getEntriesByName(milestone, 'mark').length;
 
 // The page's own clock, read before any test moves it on.
 const realNow = performance.now.bind(performance);
@@ -317,6 +321,7 @@ export function fakeSync({ email = null }: { email?: string | null } = {}) {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    setReports: vi.fn(),
     settled: vi.fn(async () => undefined),
     syncing: () => syncing,
     onSyncing: (listener: () => void) => {

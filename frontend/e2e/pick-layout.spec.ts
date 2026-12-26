@@ -2,11 +2,11 @@
 // week's time doesn't move Does it fit?'s row, and a list row's name keeps its room in a narrow window. Each is measured
 // on the screen as drawn. Nothing here waits a fixed time.
 
-import { goals, openProject } from './journeys/journey';
+import { openGoal, openProject } from './journeys/journey';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { openSeeded, pane, startPlanningOnToday } from './seed';
+import { openCurrentPlan, openSeeded, pane, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -134,20 +134,20 @@ test('in a window 768 to 1000 pixels wide, no list squeezes its rows’ names', 
     await check(area, pane(page, area).getByText(LONG));
   }
   // Plan's rows have a date after the name, which goes under a long one, inside the card.
-  await nav.getByRole('button', { name: /^Plan/ }).click();
+  await openCurrentPlan(page);
   await check('Plan', pane(page, 'Plan').getByText(LONG));
   for (const width of [NARROW, 1000, 1360]) {
     await page.setViewportSize({ width, height: 900 });
-    const date = pane(page, 'Plan').locator('.stitemtext', { hasText: LONG }).locator('.small').first();
+    const date = pane(page, 'Plan').locator('.pcitemwords', { hasText: LONG }).locator('.small').first();
     const [its, card] = await date.evaluate((el) => [el, el.closest('.card')!].map((x) => x.getBoundingClientRect()).map((r) => ({ right: r.right, width: r.width })));
     expect(its!.right, `the date in Plan's row at ${width} stays in its card`).toBeLessThanOrEqual(card!.right);
     expect(its!.width).toBeGreaterThan(40);
   }
   await openProject(page, false, 'Do well at work', 'Review the year');
-  await check("Goals, a project's tasks", pane(page, 'Goals').getByText(LONG));
-  await goals(page, false);
+  await check("Plan, a project's tasks", pane(page, 'Plan').getByText(LONG));
+  await openGoal(page, 'Do well at work');
   await page.getByRole('button', { name: /^No project, 1 task/ }).click();
-  await check("Goals, a goal's own tasks", pane(page, 'Goals').getByText(`${LONG} one day`));
+  await check("Plan, a goal's own tasks", pane(page, 'Plan').getByText(`${LONG} one day`));
   await nav.getByRole('button', { name: /^Today/ }).click();
   for (const step of [/Pick/, /Schedule/]) {
     await openStep(page, step);

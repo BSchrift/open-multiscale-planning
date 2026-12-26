@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { belongsTo, expectTapTarget, openSeeded, taskRow, touchDrag } from './seed';
+import { belongsTo, expectTapTarget, openInGoal, openSeeded, taskRow, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 // A project's milestones: the popover that renames and re-dates one and holds Mark done, Mark not done and Drop; the overdue
@@ -22,15 +22,12 @@ const records = (overdue: boolean): Seed[] => [
   { type: 'task', id: 't4', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm2', title: 'Proof the dough', estimate_min: 60 } },
 ];
 
-async function openProject(page: Page, phone: boolean, overdue = false) {
+async function openProject(page: Page, overdue = false) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install({ time: NOW });
   await openSeeded(page, records(overdue));
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+  await openInGoal(page, 'Learn to bake bread', 'Bake a sourdough loaf');
   return errors;
 }
 
@@ -40,7 +37,7 @@ const changeLine = (page: Page) => page.locator('.changeline');
 
 test("a milestone's popover renames and re-dates it with the project's status previewed, keeps unsaved changes on Esc, and Undo puts both back", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openProject(page, phone);
+  const errors = await openProject(page);
   await milestone(page, 'First loaf').click();
   const editor = page.getByRole('dialog', { name: 'Edit milestone' });
   await expect(editor.getByLabel('Name')).toHaveValue('First loaf');
@@ -82,7 +79,7 @@ test("a milestone's popover renames and re-dates it with the project's status pr
 
 test('Mark done and Mark not done are in the popover of a milestone with no tasks, and the change line undoes them', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openProject(page, phone);
+  const errors = await openProject(page);
   const editor = page.getByRole('dialog', { name: 'Edit milestone' });
 
   // One with tasks is done by ticking them, so it has no Mark done.
@@ -120,7 +117,7 @@ test('Mark done and Mark not done are in the popover of a milestone with no task
 
 test('Drop milestone keeps done tasks, moves open ones to the next milestone or cancels them, each with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openProject(page, phone);
+  const errors = await openProject(page);
   const editor = page.getByRole('dialog', { name: 'Edit milestone' });
 
   await milestone(page, 'First loaf').click();
@@ -163,7 +160,7 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
 
 test("the overdue question's Drop milestone and Mark done each answer it with Undo, and Update date previews a typed date and refuses today", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openProject(page, phone, true);
+  const errors = await openProject(page, true);
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
 
   await fix.getByRole('button', { name: 'Update date' }).click();
@@ -202,7 +199,7 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
 
 test("a task's popup moves it to another milestone with Undo, and on phone a held task drags to one", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await openProject(page, phone);
+  const errors = await openProject(page);
   await page.getByRole('button', { name: 'First loaf tasks' }).click();
   await page.getByRole('button', { name: 'Shape the dough', exact: true }).click();
   const popup = page.locator('.sheet.taskpop[aria-label="Shape the dough"]');

@@ -1,7 +1,7 @@
 // A goal's backlog: the goal's tasks that aren't part of a project, in the order they arrived, on one card: their count
 // and Select, a row each (TaskRow), and Add task. A task can be dragged to a new place by its handle, or by holding the
 // row on phone; a press on the handle, or a right-click on the row, offers Move up and Move down, and the arrow keys on
-// the handle do the same. It opens in place on Goals on desktop, and as its own page on phone. Each task shows its tags;
+// the handle do the same. It opens in place in its goal on desktop, and as its own page on phone. Each task shows its tags;
 // the page, as phone and planning open it, has the tag filter's slot after its title. Select ticks tasks to make a
 // project from, under the same goal, to move to a project, or to delete. Tasks set to Later fold into a closed group
 // under the rest, each with Bring back, and one back on its day says Back for a week; on desktop a row's right-click
@@ -235,7 +235,7 @@ export function BacklogBody(props: {
     if (!made) return false;
     const { id, ...done } = made;
     toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')}.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
-    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] .pmain`)));
+    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] > button`)));
     stopSelecting();
     return true;
   };

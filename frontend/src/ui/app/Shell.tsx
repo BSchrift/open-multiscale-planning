@@ -33,7 +33,7 @@ import { Button } from '../components/ds/Button';
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
 
-const TAB_ICON: Partial<Record<TabId, IconName>> = { today: 'today', week: 'week', plan: 'calendar', inbox: 'inbox', goals: 'goals', more: 'more' };
+const TAB_ICON: Partial<Record<TabId, IconName>> = { today: 'today', week: 'week', plan: 'calendar', inbox: 'inbox', oneoffs: 'oneoffs', more: 'more' };
 
 declare global {
   interface Window {
@@ -69,10 +69,12 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   const label = tabLabel(route.area);
 
   // Move focus with the page, so keyboards and screen readers land on what just changed, unless something on the page
-  // took it as it showed, such as the block a widget's link opened Today at.
+  // took it as it showed, such as the block a widget's link opened Today at, or the toast did for its Undo, as it does
+  // when a page goes with what was deleted on it.
   const wasVisible = useRef(visible);
   useEffect(() => {
-    if (visible && !wasVisible.current && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+    const at = document.activeElement;
+    if (visible && !wasVisible.current && !ref.current?.contains(at) && !at?.closest('.toast')) ref.current?.focus({ preventScroll: true });
     wasVisible.current = visible;
   }, [visible]);
 
@@ -136,7 +138,8 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
-          <Icon name="chevron-left" size={16} /> {nav.backLabel}
+          <Icon name="chevron-left" size={16} />
+          <span>{nav.backLabel}</span>
         </button>
       )}
       <PaneShown.Provider value={visible}>
@@ -317,7 +320,7 @@ function DesktopNav() {
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
   return (
     <nav className="side" aria-label="Main">
-      <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
+      <button className="brand" type="button" onClick={(e) => selectTab(nav, 'today', e)}>
         Multiscale
       </button>
       <div className="stack8">
@@ -347,12 +350,41 @@ function DesktopNav() {
   );
 }
 
+/** What the page is seen through as it goes under the bar and Search's circle (shell.css). */
+function TabBlur() {
+  const ref = useRef<HTMLDivElement>(null);
+  // Marked while a page showing, or one still sliding away, docks something over the bar: a page out of sight has no
+  // display (Pane). Not asked in the styles: a :has() that reads how a page is hidden has the browser work out again, at
+  // every change of screen and on desktop too, the styles of all that any other :has() could change.
+  useLayoutEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const mark = () => {
+      const docks = [...main.querySelectorAll('.tray, .srdock')];
+      ref.current?.toggleAttribute('data-docked', docks.some((dock) => dock.closest<HTMLElement>('.pane')?.style.display !== 'none'));
+    };
+    mark();
+    const changes = new MutationObserver(mark);
+    changes.observe(main, { childList: true, subtree: true, attributeFilter: ['style'] });
+    return () => changes.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="tabblur" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
 function PhoneNav() {
   const nav = useNav();
   const count = useInboxCount();
   if (nav.flow) return null;
   return (
     <>
+      <TabBlur />
       <nav className="tabs" aria-label="Main">
         {nav.tabs.map((tab) => {
           const on = nav.tab === tab;
@@ -396,7 +428,8 @@ function Frame() {
   useKeyboardInset();
   useUpdatedToast();
 
-  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  // From outside the app, as the Capture control opens it, so it never takes the tag filter's tags.
+  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture', { from: 'outside' })), [platform, nav.openOverlay]);
   useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.

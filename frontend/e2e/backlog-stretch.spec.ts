@@ -27,13 +27,12 @@ async function openGoalsStep(page: Page) {
   await openSeeded(page, [...records.slice(0, 4), untouched]);
   await page.clock.setSystemTime(NOW);
   await seed(page, [fresh]);
-  // A tab on both layouts: on phone, Plan took Week's place in the tab bar.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await planStretch(page);
   await expect(page.getByRole('heading', { name: /Goals\. Are these still your goals\?/ })).toBeFocused();
 }
 
-test("the Goals step shows each goal's backlog as a block, whose preview offers Keep and Delete and a way to Goals", async ({ page }, info) => {
+test("the Goals step shows each goal's backlog as a block, whose preview offers Keep and Delete and a way to the goal", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoalsStep(page);
   const card = page.getByRole('region', { name: 'Learn to bake bread' });

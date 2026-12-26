@@ -8,13 +8,17 @@ final class GoalsUITests: ShellTestCase {
         // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
         let newGoal = app.page.textFields["New goal"]
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb("New goal", until: newGoal)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb("Add goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
 
+        // Its card opens it. The first of its two Adds, by its title, opens a menu, so iOS can give it the pop-up button
+        // type: matched by label alone.
         let name = app.page.textFields["Name"]
-        app.tapLabeled(startingWith: "Write a book", until: app.webButton("Add project"))
-        app.tapWeb("Add project", until: name)
+        let add = app.labeled("Add to Write a book")
+        app.tapWeb(startingWith: "Write a book. ", until: add)
+        app.tap(add, until: app.labeled("Add project"))
+        app.tapLabeled("Add project", until: name)
         app.type("Draft chapters\n", into: name)
         // It ends where the stretch it was added in ends.
         exists(app.labeled(startingWith: "Project added, "))
@@ -41,35 +45,39 @@ final class GoalsUITests: ShellTestCase {
         app.tapLast("Cancel")
         gone(drop)
         app.tapWeb("Mark done", until: app.webButton("Yes, mark done"))
-        // Done, it leaves its page for Goals, where it waits under Archived, at the foot of the page, where the toast
-        // could sit over it.
+        // Done, it leaves its page for its goal. It waits under Archived, at the foot of Plan's cards, where the toast could
+        // sit over it.
         let marked = app.webText("Marked Draft ten chapters done.")
         app.tapWeb("Yes, mark done", until: marked)
         app.tapAway(marked)
         let restore = app.webButton("Restore Draft ten chapters")
+        app.tapWeb("Back to Plan", until: app.webButton("Archived (1)"))
         app.tapWeb("Archived (1)", until: restore)
-        app.tap(restore, until: app.webText("Restored Draft ten chapters."))
+        let restored = app.webText("Restored Draft ten chapters.")
+        app.tap(restore, until: restored)
+        app.tapAway(restored)
 
-        // Back on Goals as it was left, the goal still open.
+        // More, beside the goal's title, renames it in place.
         let goalName = app.page.textFields["Goal name"]
-        app.tapWeb("Rename Write a book", until: goalName)
+        app.tapWeb(startingWith: "Write a book. ", until: app.labeled("More for Write a book"))
+        app.tapLabeled("More for Write a book", until: app.labeled("Rename"))
+        app.tapLabeled("Rename", until: goalName)
         app.replaceText(in: goalName, with: "Write two books\n")
         exists(app.webText("Renamed to Write two books."))
 
-        // Deleting asks first, naming what goes with it, and Undo brings it all back.
-        app.tapWeb("Rename Write two books", until: goalName)
-        app.tapWeb("Delete goal", until: app.labeled("1 project: Draft ten chapters, with 0 milestones and 0 tasks"))
+        // Deleting asks first, naming what goes with it, and goes back to the cards, where Undo brings it all back.
+        app.tapLabeled("More for Write two books", until: app.labeled("Delete goal"))
+        app.tapLabeled("Delete goal", until: app.labeled("1 project: Draft ten chapters, with 0 milestones and 0 tasks"))
         app.tapWeb("Yes, delete", until: app.webText("Deleted Write two books."))
-        app.tapWeb("Undo")
-        exists(app.webButton(startingWith: "Write two books"))
-        exists(app.webButton(startingWith: "Draft ten chapters"))
+        app.tapWeb("Undo", until: app.webButton(startingWith: "Write two books. "))
+        app.tapWeb(startingWith: "Write two books. ", until: app.webButton(startingWith: "Draft ten chapters, "))
     }
 
     func testAnOverdueMilestoneIsAnsweredWithUndoThenItsProjectTakesATaskAndAMilestoneAndTheTaskMovesThereWithUndo() {
         let app = launchApp(seed: "Seed goals overdue", toastsStay: true)
-        // Closed, the goal shows the project that needs it.
-        let goal = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Learn to bake bread' AND label CONTAINS 'Overdue'")).firstMatch
-        onTab("Goals", goal, in: app)
+        // The goal's card counts the project that needs it.
+        let goal = app.webButton(startingWith: "Learn to bake bread. 1 late")
+        onTab("Plan", goal, in: app)
         app.tap(goal, until: app.webButton(startingWith: "Bake a sourdough loaf"))
 
         // A week past its date with a task still open, the milestone asks what to do. Marking it done is undone from the
@@ -118,12 +126,12 @@ final class GoalsUITests: ShellTestCase {
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
         // so nothing slides under the taps that follow. The milestone's sheet leaves the page scrolled with the task up
         // under the status bar, where the tree still calls it hittable but a tap is lost, so the page comes down first.
-        let goals = app.labeled("Goals, region")
+        let plan = app.labeled("Plan, region")
         let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
-        for _ in 0..<4 where task.frame.minY < goals.frame.minY {
+        for _ in 0..<4 where task.frame.minY < plan.frame.minY {
             margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        XCTAssertGreaterThanOrEqual(task.frame.minY, goals.frame.minY, "the task is still under the status bar. On screen:\n\(app.debugDescription)")
+        XCTAssertGreaterThanOrEqual(task.frame.minY, plan.frame.minY, "the task is still under the status bar. On screen:\n\(app.debugDescription)")
         app.tap(task, until: app.webButton("Rename Proof the dough"))
         let search = app.control(labeled: "Search places")
         app.tap(app.labeled("Belongs to: Bake a sourdough loaf, Make a starter"), until: search)
@@ -140,12 +148,13 @@ final class GoalsUITests: ShellTestCase {
 
     func testAPracticeWithNoGoalKeepsFridayAtItsOwnTimeWhenReopenedThenLinksToAGoalWithUndo() {
         let app = launchApp(seed: "Seed goals practice", toastsStay: true)
-        let noGoal = app.webButton("Practices with no goal")
+        let noGoal = app.webButton(startingWith: "No goal. ")
         let weekdays = app.webButton("Weekdays")
-        onTab("Goals", noGoal, in: app)
+        onTab("Plan", noGoal, in: app)
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
-        app.tap(noGoal, until: app.labeled(startingWith: "Stretch"))
-        app.tapLabeled(startingWith: "Stretch", until: weekdays)
+        let stretch = app.labeled(startingWith: "Stretch, ")
+        app.tap(noGoal, until: stretch)
+        app.tap(stretch, until: weekdays)
 
         // Monday, Tuesday and Friday, then Friday at 9:30 from the system's time picker.
         weekdays.tap()
@@ -160,27 +169,28 @@ final class GoalsUITests: ShellTestCase {
         // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am.")).firstMatch)
 
-        app.tapLabeled(startingWith: "Stretch", until: weekdays)
+        app.tap(stretch, until: weekdays)
         exists(summary)
         exists(app.labeled("Use the usual time, 7 AM, on Friday"))
 
-        // Linked to a goal, it moves under it, so the place for practices with no goal goes. The toast's Undo keeps that
-        // place; linked again, the place goes.
+        // Linked to a goal, it leaves No goal for it, and the toast's Undo brings it back. Linked again, nothing is without a
+        // goal, so No goal has no card.
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
         exists(app.webText("Saved Stretch."))
-        app.tapWeb("Undo")
-        exists(noGoal)
-        app.tapLabeled(startingWith: "Stretch", until: weekdays)
+        gone(stretch)
+        app.tapWeb("Undo", until: stretch)
+        app.tap(stretch, until: weekdays)
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
+        gone(stretch)
+        app.tapWeb("Back to Plan", until: app.webButton(startingWith: "Run a 10k. 1 practice"))
         gone(noGoal)
     }
 
     func testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInPlaceThenTickedDoneWithUndo() {
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
-        app.tapLabeled(startingWith: "One offs", until: app.webButton("Add one off"))
+        onTab("One offs", app.webButton("Add one off"), in: app)
 
         // Each from the sheet, which takes the title first; the row says how it repeats, then its time.
         let title = app.page.textFields["Title"]
@@ -256,11 +266,6 @@ private extension XCUIApplication {
     func control(labeled label: String, in scope: XCUIElement? = nil) -> XCUIElement {
         let text = NSNumber(value: XCUIElement.ElementType.staticText.rawValue)
         return (scope ?? page).descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %@", label, text)).firstMatch
-    }
-
-    /// A checkbox, such as a day or a month of a one off, once it reads ticked or not.
-    func box(_ label: String, ticked: Bool) -> XCUIElement {
-        page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, ticked ? "1" : "0")).firstMatch
     }
 
     /// A select by its label and the option it shows, which tells it from the text of its label.

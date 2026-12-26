@@ -5,11 +5,15 @@ import { useContext, useEffect } from 'react';
 import { perf } from '../../core/perf';
 import { PaneShown } from './nav';
 
-/** Ends the KPI each time the screen is shown with its data. Panes stay mounted, so that's on showing as well as on loading. */
+/**
+ * Ends the KPI each time the screen is shown with its data. Panes stay mounted, so that's on showing as well as on loading.
+ * Hidden, a press still waiting is dropped, as one on the tab already open leaves: it would time the next showing.
+ */
 export function useDrawn(name: string, ready: boolean): void {
   const shown = useContext(PaneShown) ?? true;
   useEffect(() => {
-    if (shown && ready) perf.stopAfterPaint(name);
+    if (!shown) perf.cancel(name);
+    else if (ready) perf.stopAfterPaint(name);
   }, [name, shown, ready]);
 }
 

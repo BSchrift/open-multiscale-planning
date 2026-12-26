@@ -27,8 +27,7 @@ async function bread(w: Writer) {
 }
 
 const open = async () => {
-  const t = await renderScreen('goals', { seed: bread });
-  await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
+  const t = await renderScreen('plan', { seed: bread, params: { show: 'g1' } });
   await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
   return t;
 };
@@ -87,14 +86,14 @@ describe("Later in a goal's backlog", () => {
 
   it("in the Mac app, a row's menu and its handle's are macOS's own", async () => {
     const drawn: string[][] = [];
-    const t = await renderScreen('goals', {
+    const t = await renderScreen('plan', {
       seed: bread,
+      params: { show: 'g1' },
       showMenu: async (items) => {
         drawn.push(items.map((i) => ('label' in i ? i.label : '')));
         return 'down';
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
     await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
     await userEvent.click(screen.getByRole('button', { name: 'Reorder Ask Sam for his focaccia recipe, 1 of 2' }));
     expect(await screen.findByText('Moved Ask Sam for his focaccia recipe to 2 of 2.')).toBeVisible();

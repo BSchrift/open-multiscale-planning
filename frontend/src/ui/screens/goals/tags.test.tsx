@@ -1,5 +1,5 @@
-// Tags in Goals: a project's and a backlog's tasks and the notes on a home show their tags as pills, and the tag
-// filter's slot sits on a project's page and a backlog's, not on the list of goals.
+// Tags on Plan: a project's and a backlog's tasks and the notes on a home show their tags as pills, and the tag
+// filter's slot sits on a project's page and a backlog's, not on a goal.
 
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -34,9 +34,9 @@ const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>('.
 const tasks = () => [...document.querySelectorAll('.taskline .dlname')].map((n) => n.textContent);
 const notes = () => [...document.querySelectorAll('.homenotes .ntitle')].map((n) => n.textContent);
 
-describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) => {
+describe.each(['desktop', 'phone'] as const)('tags on a project and a goal’s own tasks, on %s', (layout) => {
   it("shows a project's tasks and notes with their tags, and the slot after its page's title", async () => {
-    await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
+    await renderScreen('plan', { seed, layout, params: { project: 'p1' } });
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
     expect(rowOf('Buy rye flour').querySelector('.tagmore')).toHaveTextContent('+1');
@@ -51,7 +51,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
   });
 
   it("with a tag chosen, a project's page shows only its tasks and notes with it, counted, without that tag on them", async () => {
-    await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
+    await renderScreen('plan', { seed, layout, params: { project: 'p1' } });
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     await userEvent.click(slotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
@@ -66,14 +66,14 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
 
   it('says so when nothing in the project has the tag', async () => {
     filtered({ tags: ['home'], match: 'any' });
-    await renderScreen('goals', { seed, layout, params: { project: 'p1' } });
+    await renderScreen('plan', { seed, layout, params: { project: 'p1' } });
     expect(await screen.findByText('Nothing in Rye bread is tagged #home.')).toBeInTheDocument();
     expect(tasks()).toEqual([]);
   });
 
   it("a backlog's page shows its tasks' tags, and the slot, which shows only those with the chosen tag", async () => {
     filtered({ tags: ['kitchen'], match: 'any' });
-    await renderScreen('goals', { seed, layout, params: { backlog: 'g1' } });
+    await renderScreen('plan', { seed, layout, params: { backlog: 'g1' } });
     const heading = await screen.findByRole('heading', { name: /No project/, level: 1 });
     expect(await screen.findByText('Ask Sam for his focaccia recipe')).toBeInTheDocument();
     expect(tasks()).toEqual(['Ask Sam for his focaccia recipe']);
@@ -84,12 +84,11 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
   });
 });
 
-describe('the list of goals', () => {
+describe('a goal in full', () => {
   it('has no slot, and shows a project’s tasks with all their tags whatever the filter', async () => {
     filtered({ tags: ['errands'], match: 'any' });
-    await renderScreen('goals', { seed });
-    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
-    await userEvent.click(screen.getByRole('button', { name: /^Rye bread/ }));
+    await renderScreen('plan', { seed, params: { show: 'g1' } });
+    await userEvent.click(await screen.findByRole('button', { name: /^Rye bread/ }));
     expect(screen.queryByRole('button', { name: /^Tags, showing/ })).toBeNull();
     expect(tasks()).toEqual(['Feed the starter', 'Buy rye flour', 'Read about hydration']);
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);

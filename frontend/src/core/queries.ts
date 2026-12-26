@@ -246,6 +246,60 @@ export const SQL = {
     WHERE type = 'milestone'
       AND json_extract(data, '$.met_at') >= :from_utc AND json_extract(data, '$.met_at') < :to_utc`,
 
+  // What was finished in a range, newest first: tasks, one offs' finishes and milestones marked met, each from its own
+  // index and no further than the limit. CROSS JOIN keeps the finishes first, in their index's order. A one off that's
+  // done is there by its completion, or once that has gone (docs/retention.md) by its task.
+  finishesBetween: `
+    SELECT type, id, at FROM (
+      SELECT * FROM (
+        SELECT 'task' AS type, t.id, t.done_at AS at FROM task t
+        WHERE t.done_at >= :since AND t.done_at < :before AND t.kind IS NOT 'planning' AND t.became IS NULL AND ${FINISHED_TAGS}
+          AND NOT EXISTS (SELECT 1 FROM task_completion c WHERE c.task_id = t.id AND c.done_at = t.done_at AND c.deleted_at IS NULL)
+        ORDER BY t.done_at DESC LIMIT :limit)
+      UNION ALL SELECT * FROM (
+        SELECT 'task_completion', c.id, c.done_at FROM task_completion c CROSS JOIN task t ON t.id = c.task_id
+        WHERE c.done_at >= :since AND c.done_at < :before AND c.deleted_at IS NULL AND t.became IS NULL AND ${FINISHED_TAGS}
+        ORDER BY c.done_at DESC LIMIT :limit)
+      UNION ALL SELECT * FROM (
+        SELECT 'milestone', id, met_at FROM milestone
+        WHERE met_at >= :since AND met_at < :before AND :tags IS NULL
+        ORDER BY met_at DESC LIMIT :limit))
+    ORDER BY at DESC, id DESC LIMIT :limit`,
+
+  // Every task under these milestones, given with their projects, deleted ones too.
+  tasksOfMilestones: `
+    SELECT id, data
+    FROM records
+    WHERE type = 'task' AND json_extract(data, '$.project_id') IN (SELECT value FROM json_each(:projects))
+      AND json_extract(data, '$.milestone_id') IN (SELECT value FROM json_each(:ids))`,
+
+  // The blocks of these tasks answered Done, which say what zone each was finished in.
+  doneBlocks: `
+    SELECT b.id, b.task_id, b.start, b.end, b.tz, o.result
+    FROM time_block b CROSS JOIN block_outcome o ON o.id = 'outcome:' || b.id
+    WHERE b.task_id IN (SELECT value FROM json_each(:ids)) AND o.result = 'done' AND o.deleted_at IS NULL
+      AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL`,
+
+  // When records given by id were finished, and what else a page of everything done holds them for: a block's start and
+  // the milestone a task is in or the task a finish or block is of.
+  finishTimes: `
+    SELECT id, COALESCE(json_extract(data, '$.done_at'), json_extract(data, '$.met_at'),
+        CASE type WHEN 'time_block' THEN json_extract(data, '$.start') END) AS at,
+      COALESCE(json_extract(data, '$.milestone_id'), json_extract(data, '$.task_id')) AS home
+    FROM records
+    WHERE id IN (SELECT value FROM json_each(:ids))`,
+
+  // How many finishes there are for each set of tags, for the tag filter's counts. A one off's is its task's and its
+  // completion's at one time, which UNION makes one. The + keeps the Mac app's SQLite, which merges a UNION in order, from
+  // reading every completion by its task to have that order.
+  finishTags: `
+    SELECT t.tags, COUNT(*) AS n
+    FROM (SELECT id, done_at FROM task WHERE done_at > ''
+      UNION SELECT +task_id, done_at FROM task_completion WHERE done_at > '' AND deleted_at IS NULL) f
+    CROSS JOIN task t ON t.id = f.id
+    WHERE t.kind IS NOT 'planning' AND t.became IS NULL
+    GROUP BY t.tags`,
+
   tasksOfProject: `
     SELECT id, data
     FROM records
@@ -465,6 +519,11 @@ export const QUERY_INDEX = {
   doneTasks: ['task_done'],
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
+  finishesBetween: ['task_done', 'completion_done', 'milestone_met'],
+  tasksOfMilestones: ['task_project'],
+  doneBlocks: ['block_task'],
+  finishTimes: [],
+  finishTags: ['task_done', 'completion_done'],
   tasksOfProject: ['task_project'],
   openTasks: [],
   projectTasks: ['task_project', 'pick_week', 'block_task'],
@@ -823,6 +882,32 @@ export async function doneTasks(sql: Sql, range: UtcRange): Promise<Task[]> {
 /** Finishes of one offs in a range, those not taken back. */
 export function doneCompletions(sql: Sql, range: UtcRange): Promise<TaskCompletion[]> {
   return sql.all<TaskCompletion>(SQL.doneCompletions, { from_utc: range.from_utc, to_utc: range.to_utc });
+}
+
+/** What was finished in a range, newest first, as many as the limit, or all with -1; with tags chosen, tasks that have them. */
+export function finishesBetween(sql: Sql, params: { since: Instant; before: Instant; limit: number; tags?: TagFilter | null }): Promise<{ type: string; id: string; at: Instant }[]> {
+  return sql.all(SQL.finishesBetween, { since: params.since, before: params.before, limit: params.limit, ...tagParams(params.tags) });
+}
+
+export async function tasksOfMilestones(sql: Sql, milestones: readonly Milestone[]): Promise<Task[]> {
+  if (!milestones.length) return [];
+  const list = (of: (m: Milestone) => string) => JSON.stringify([...new Set(milestones.map(of))]);
+  return wholeRecords<Task>(await sql.all(SQL.tasksOfMilestones, { ids: list((m) => m.id), projects: list((m) => m.project_id) }));
+}
+
+/** The blocks of these tasks that were answered Done. */
+export function doneBlocks(sql: Sql, taskIds: readonly string[]): Promise<(Pick<BlockRow, 'id' | 'task_id' | 'start' | 'end' | 'tz' | 'result'>)[]> {
+  return sql.all(SQL.doneBlocks, { ids: JSON.stringify(taskIds) });
+}
+
+/** When each of these records was finished or starts, and its task or milestone, those that don't exist left out. */
+export function finishTimes(sql: Sql, ids: readonly string[]): Promise<{ id: string; at: Instant | null; home: string | null }[]> {
+  return sql.all(SQL.finishTimes, { ids: JSON.stringify(ids) });
+}
+
+/** How many finishes there are for each set of tags. */
+export async function finishTags(sql: Sql): Promise<{ tags: string[]; n: number }[]> {
+  return (await sql.all<{ tags: string | null; n: number }>(SQL.finishTags)).map((r) => ({ tags: readTags(r.tags), n: r.n }));
 }
 
 /** Milestones marked met in a range, as whole records. */

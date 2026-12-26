@@ -164,7 +164,7 @@ extension XCUIApplication {
     /// reading the page. A lost tap goes again, as tapWitnessed(_:until:) says. A tab whose name goes on with a count, such
     /// as "Inbox, 1 to sort", passes it as its label.
     func show(tab: String, label: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
-        tap(webButton(label ?? tab), showing: tab.lowercased(), file: file, line: line)
+        tap(webButton(label ?? tab), showing: area(tab), file: file, line: line)
     }
 
     /// Types into a field with the keyboard. Each field the tests type into takes focus as it opens, which brings the
@@ -328,7 +328,7 @@ func seedTime(now: Date, calendar: Calendar = .current) -> Date {
  * Does `open`, then waits for the tab's mark that it has drawn with its data, <tab>:drawn (src/ui/app/drawn.ts), before
  * anything reads it. On iOS 26.2, under Xcode 16.4 and 26.3 alike, when XCUITest first reads a page before its content
  * has arrived, the tree keeps that part of the page as it was, while the screen shows the rest: CI's screen recordings
- * show Today drawn, its countdown ticking, as the tree reports Today's region empty for a minute, and Goals did the same.
+ * show Today drawn, its countdown ticking, as the tree reports Today's region empty for a minute, and the page of goals did the same.
  * Waiting longer, tapping, swiping, rotating, backgrounding the app and the app posting layout or screen changes didn't
  * bring the content in; hiding the page and showing it again did. The app's screen.<area> word comes before the tab has
  * its data, so the wait is for the mark, by the app's word alone, and the tab is first read once it has drawn. A tab
@@ -336,10 +336,13 @@ func seedTime(now: Date, calendar: Calendar = .current) -> Date {
  * to a notification changes it. The expectation is made before `open`, so a mark made at once is still heard.
  */
 func drawn(_ tab: String, file: StaticString = #filePath, line: UInt = #line, by open: () -> Void) {
-    let mark = XCTDarwinNotificationExpectation(notificationName: measured + tab.lowercased() + ":drawn")
+    let mark = XCTDarwinNotificationExpectation(notificationName: measured + area(tab) + ":drawn")
     open()
     XCTAssertEqual(XCTWaiter.wait(for: [mark], timeout: patience), .completed, "\(tab) never drew with its data", file: file, line: line)
 }
+
+/// A tab's own word for itself in the app's marks and screens: One offs is oneoffs.
+func area(_ tab: String) -> String { tab.lowercased().replacingOccurrences(of: " ", with: "") }
 
 /// Waits until a tab's page has slid all the way in (src/ui/app/motion.ts), its left edge at the screen's, so what a test
 /// measures or taps on it next is where it stays. Under a sheet the page is out of the tree, with nothing on it to measure.

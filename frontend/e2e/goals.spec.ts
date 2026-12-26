@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, taskRow, textSize } from './seed';
+import { addTo, expectTapTarget, goalCard, openCards, openGoal, openInGoal, openSeeded, projectRow, readRecord, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -19,28 +19,27 @@ const records: Seed[] = [
   { type: 'practice', id: 'pr1', fields: { title: 'Stretch', target_min: 15, per: 'day', state: 'active', preferred_times: [420] } },
 ];
 
-async function openGoals(page: Page) {
+async function open(page: Page) {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  await openCards(page);
 }
-
-async function openProject(page: Page, phone: boolean) {
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+const openProject = (page: Page) => openInGoal(page, 'Learn to bake bread', 'Bake a sourdough loaf');
+/** Chooses from a goal's More. */
+async function more(page: Page, goal: string, item: 'Rename' | 'Delete goal') {
+  await page.getByRole('button', { name: `More for ${goal}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
 }
 
 test('answers the overdue question and adds and edits tasks on a project', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await openGoals(page);
-  await expect(page.getByRole('button', { name: /^Learn to bake bread/ })).toContainText('Overdue');
+  await open(page);
+  await expect(goalCard(page, 'Learn to bake bread')).toContainText('1 late');
   // Just seeded, so it isn't asked whether it's still a goal; that waits until nothing under it changes for a cadence.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
-  await openProject(page, phone);
+  await expect(goalCard(page, 'Run a 10k')).toContainText('Nothing active');
+  await openProject(page);
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
   // The page starts with its tasks, under milestone headings; the timeline and the question follow them.
@@ -110,8 +109,8 @@ test('answers the overdue question and adds and edits tasks on a project', async
 
 test('a project\'s Add task goes to Project end, unless Add to milestone puts the task under one, which × takes back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openGoals(page);
-  await openProject(page, phone);
+  await open(page);
+  await openProject(page);
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Add task' });
   const title = editor.getByLabel('Title');
@@ -183,39 +182,41 @@ test('a project\'s Add task goes to Project end, unless Add to milestone puts th
 
 test('adds a goal and a project, finishes it after asking, and restores it from Archived', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openGoals(page);
-  if (phone) await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  await open(page);
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill('Write a book');
   await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
-  await page.getByRole('button', { name: /^Write a book/ }).click();
+  await openGoal(page, 'Write a book');
 
-  await page.getByRole('button', { name: 'Add project' }).click();
+  await addTo(page, 'Write a book', 'Add project');
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill('Draft chapters');
   await form.getByLabel('Ends').fill('2027-02-01');
   await form.getByRole('button', { name: 'Add project' }).click();
   await expect(page.getByText('Project added, Nov 2 to Feb 1.')).toBeVisible();
   // WebKit doesn't focus a tapped button, so only desktop has focus to give back.
-  if (!phone) await expect(page.getByRole('button', { name: 'Add project' })).toBeFocused();
+  if (!phone) await expect(page.getByRole('button', { name: 'Add to Write a book' }).first()).toBeFocused();
 
-  await page.getByRole('button', { name: /^Draft chapters/ }).click();
+  await projectRow(page, 'Draft chapters').click();
   await page.getByRole('button', { name: 'Project settings' }).click();
   await page.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
   await page.getByRole('button', { name: 'Yes, mark done' }).click();
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Write a book' })).toBeVisible();
+  await expect(projectRow(page, 'Draft chapters')).toHaveCount(0);
 
+  await openCards(page);
   await page.getByRole('button', { name: 'Archived (1)' }).click();
   await page.getByRole('button', { name: 'Restore Draft chapters' }).click();
-  await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
+  await expect(goalCard(page, 'Write a book')).toHaveAccessibleName('Write a book. 1 future project');
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
 });
 
 test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, Save applies them, and only Drop is red', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openGoals(page);
-  await openProject(page, phone);
+  await open(page);
+  await openProject(page);
   const settings = page.getByRole('button', { name: 'Project settings' });
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
@@ -259,24 +260,23 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await expect(page.getByText('Saved Bake two loaves.')).toBeVisible();
   await expect(page.getByText('Nov 2: Ends Jan 15.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake two loaves' })).toBeVisible();
-  else await expect(page.getByRole('button', { name: /^Bake two loaves/ })).toBeVisible();
+  else await expect(projectRow(page, 'Bake two loaves')).toBeVisible();
   await expect(settings).toBeFocused();
 });
 
-test('renames a goal from the pen in its title, and deletes it after a warning, with Undo', async ({ page }, info) => {
+test('renames a goal in place of its title, and deletes it after a warning, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openGoals(page);
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  const pen = page.getByRole('button', { name: 'Rename Learn to bake bread' });
-  if (phone) await expectTapTarget(pen);
-  await pen.click();
+  await open(page);
+  await openGoal(page, 'Learn to bake bread');
+  if (phone) await expectTapTarget(page.getByRole('button', { name: 'More for Learn to bake bread' }));
+  await more(page, 'Learn to bake bread', 'Rename');
   const name = page.getByRole('textbox', { name: 'Goal name' });
   await expect(name).toBeFocused();
   await name.fill('Bake good bread');
   await name.press('Enter');
-  await expect(page.getByRole('button', { name: /^Bake good bread/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bake good bread' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Rename Bake good bread' }).click();
+  await more(page, 'Bake good bread', 'Rename');
   const deleteGoal = page.getByRole('button', { name: 'Delete goal' });
   await deleteGoal.click();
   const ask = page.getByRole('dialog', { name: 'Delete Bake good bread?' });
@@ -288,45 +288,49 @@ test('renames a goal from the pen in its title, and deletes it after a warning, 
   await page.screenshot({ path: info.outputPath('delete-goal.png') });
   await ask.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(page.getByText('Deleted Bake good bread.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Bake good bread/ })).toHaveCount(0);
+  // Back on the cards, without it, with focus on Undo.
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
+  await expect(goalCard(page, 'Bake good bread')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: /^Bake good bread/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Bake a sourdough loaf/ })).toBeVisible();
+  await expect(goalCard(page, 'Bake good bread')).toHaveAccessibleName('Bake good bread. 1 late');
 });
 
 test('edits a practice with no goal and links it to one', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openGoals(page);
-  await page.getByRole('button', { name: phone ? 'Practices with no goal' : 'Practices with no goal 1 practice', exact: true }).click();
-  await page.getByRole('button', { name: /^Stretch/ }).click();
+  await open(page);
+  await openGoal(page, 'No goal');
+  await page.getByRole('button', { name: /^Stretch, / }).click();
   const scope = page.getByRole('dialog', { name: 'Stretch' });
   await expect(scope.getByRole('slider', { name: 'Each session' })).toBeVisible();
   await scope.getByLabel('Goal', { exact: true }).selectOption('Run a 10k');
   // Nothing changes until Save.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).toContainText('Nothing active.');
+  expect((await readRecord(page, 'practice', 'pr1'))?.objective_id).toBeUndefined();
   if (phone) {
     await expectTapTarget(scope.getByRole('button', { name: 'Save' }));
     await expectTapTarget(scope.getByRole('button', { name: 'Cancel' }));
   }
   await scope.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Stretch.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).not.toContainText('Still a goal');
-  // The practice moves under its goal, which opens, and focus follows it there.
-  await expect(page.getByRole('button', { name: /^Run a 10k/ })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('button', { name: /^Stretch/ })).toBeFocused();
+  // The practice goes to its goal, and focus to the title of the page it left.
+  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'No goal' })).toBeFocused();
+  await openCards(page);
+  await expect(goalCard(page, 'Run a 10k')).toHaveAccessibleName('Run a 10k. 1 practice');
+  await expect(goalCard(page, 'No goal')).toHaveCount(0);
 });
 
 test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with controls a finger can hit', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await openGoals(page);
-  const open = async () => {
-    await page.getByRole('button', { name: /^Practices with no goal/ }).click();
-    await page.getByRole('button', { name: /^Stretch/ }).click();
+  await open(page);
+  const practice = async () => {
+    await openGoal(page, 'No goal');
+    await page.getByRole('button', { name: /^Stretch, / }).click();
     return page.getByRole('dialog', { name: 'Stretch' });
   };
-  let editor = await open();
+  let editor = await practice();
   // Arrow keys move between the radios of each group, as native radios do.
   await editor.getByRole('radio', { name: 'Set days' }).focus();
   await page.keyboard.press('ArrowRight');

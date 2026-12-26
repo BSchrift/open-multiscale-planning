@@ -1,9 +1,12 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { perf } from '../../core/perf';
 import { weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
+import { useDrawn } from './drawn';
 import type { Layout } from './registry';
+import { PaneShown } from './store';
 import { renderApp } from './testing';
 
 // The mark each tab makes once it has drawn with its data, each time it shows: the iPhone's UI tests wait for it before
@@ -60,15 +63,21 @@ const cases: Case[] = [
   { mark: 'week:drawn', layout: 'desktop', tab: 'Week', pane: 'Week', seed: withBlock, drawn: () => holds('Week', /Write the report/) },
   { mark: 'done:drawn', layout: 'desktop', tab: 'Done', pane: 'Done', drawn: () => !!pane('Done') && !!within(pane('Done')!).queryByRole('heading', { name: 'Monday, Nov 2', level: 1 }) },
   { mark: 'analytics:drawn', layout: 'desktop', tab: 'Analytics', pane: 'Analytics', drawn: () => !!pane('Analytics') && !!within(pane('Analytics')!).queryByRole('heading', { name: 'Reliability' }) },
-  // Its stretch's card, and This week's, from a read of its own.
-  { mark: 'plan:drawn', layout: 'phone', tab: 'Plan', pane: 'Plan', drawn: () => !!pane('Plan') && !!within(pane('Plan')!).queryByRole('button', { name: /^This week, / }) },
   {
-    mark: 'goals:drawn',
+    mark: 'plan:drawn',
     layout: 'phone',
-    tab: 'Goals',
-    pane: 'Goals',
+    tab: 'Plan',
+    pane: 'Plan',
     seed: (w) => w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1'),
-    drawn: () => !!pane('Goals') && !!within(pane('Goals')!).queryByRole('button', { name: /^Learn to bake bread/ }),
+    drawn: () => !!pane('Plan') && !!within(pane('Plan')!).queryByRole('button', { name: /^Learn to bake bread/ }),
+  },
+  {
+    mark: 'oneoffs:drawn',
+    layout: 'phone',
+    tab: 'One offs',
+    pane: 'One offs',
+    seed: (w) => w.create('task', { kind: 'one_off', title: 'Fix the gate', schedule: { type: 'once' } }, 'o1'),
+    drawn: () => !!pane('One offs') && !!within(pane('One offs')!).queryByRole('button', { name: 'Fix the gate' }),
   },
   {
     mark: 'inbox:drawn',
@@ -91,7 +100,7 @@ describe('drawn marks', () => {
       if (c.pane !== 'Today') await userEvent.click(await tab(c.tab));
       await waitFor(() => expect(drawn.seen.length).toBeGreaterThan(0));
       // Shown again, its pane is drawn afresh.
-      await userEvent.click(await tab(c.pane === 'Today' ? 'Goals' : 'Today'));
+      await userEvent.click(await tab(c.pane === 'Today' ? 'Plan' : 'Today'));
       const away = drawn.seen.length;
       await userEvent.click(await tab(c.tab));
       await waitFor(() => expect(drawn.seen.length).toBeGreaterThan(away));
@@ -115,5 +124,44 @@ describe('drawn marks', () => {
     } finally {
       drawn.restore();
     }
+  });
+});
+
+/** How long each opening of a screen took, as nav KPIs, and nothing else measured. */
+const openings = () => performance.getEntriesByType('measure').filter((m) => m.name.startsWith('nav.'));
+
+describe('nav KPIs', () => {
+  it.each([
+    ...(['Today', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'] as const).map((name) => ['desktop', name] as const),
+    ['desktop', /^Inbox/] as const,
+    ['phone', 'More'] as const,
+  ])('%s measures %s once from its tab press to its content drawn', async (layout, name) => {
+    await renderApp({ layout });
+    await userEvent.click(await tab(name === 'Plan' ? 'Today' : 'Plan'));
+    performance.clearMeasures();
+    await userEvent.click(await tab(name));
+    const area = name instanceof RegExp ? 'inbox' : name.replace(' ', '').toLowerCase();
+    await waitFor(() => expect(openings().map((m) => m.name)).toContain(`nav.${area}`));
+    expect(openings().filter((m) => m.name === `nav.${area}`)).toHaveLength(1);
+  });
+
+  it('leaves out a press on the tab already open, however long after the screen shows again', async () => {
+    const Week = () => {
+      useDrawn('nav.week', true);
+      return null;
+    };
+    const page = (shown: boolean) => (
+      <PaneShown.Provider value={shown}>
+        <Week />
+      </PaneShown.Provider>
+    );
+    const { rerender } = render(page(true));
+    performance.clearMeasures();
+    perf.start('nav.week');
+    rerender(page(false));
+    rerender(page(true));
+    expect(perf.pending('nav.week')).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(openings()).toEqual([]);
   });
 });

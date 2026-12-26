@@ -189,8 +189,8 @@ function staysLine(placed: readonly { day: LocalDate; moved: boolean }[], s: Sch
 }
 
 /**
- * A practice's name, goal and schedule as a draft, shared by its editor on Goals and its popup. Nothing is written until
- * save, which writes every change at once, with Undo, and onClose then runs with the fields it wrote. A blank name or no
+ * A practice's name, goal and schedule as a draft, shared by its editor in planning and its popup. Nothing is written until
+ * save, which writes every change at once, with Undo, and onClose then runs. A blank name or no
  * days is never saved: save says so in error or daysError, with focus on Monday for the days.
  */
 export function usePracticeDraft(
@@ -198,7 +198,7 @@ export function usePracticeDraft(
   options: {
     /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
     write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
-    onClose(saved?: Fields<'practice'>): void;
+    onClose(): void;
   },
 ) {
   const { clock } = useApp();
@@ -264,7 +264,7 @@ export function usePracticeDraft(
       return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text, words: first };
     };
     // A failed save keeps the fields as they were, and has said so.
-    if (await write(build)) options.onClose(fields);
+    if (await write(build)) options.onClose();
   };
   return { form, edit, save, leave, saveRef, error, daysError, monday };
 }
@@ -308,7 +308,7 @@ export function PracticeFields(props: {
   /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
   write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
   /** After Save, with the fields it wrote, or Cancel. */
-  onClose(saved?: Fields<'practice'>): void;
+  onClose(): void;
   onEnded?(): void;
   /** Set to the editor's other way out, for the caller's Esc, backdrop or toggle. It resolves to whether it closed. */
   leaveRef?: { current: (() => boolean) | null };

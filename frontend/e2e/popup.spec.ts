@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, go, openSeeded } from './seed';
+import { expectTapTarget, openInGoal, openSeeded } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
 
@@ -30,12 +30,7 @@ async function open(page: Page) {
   return errors;
 }
 
-async function openProject(page: Page, phone: boolean) {
-  await go(page, 'Goals');
-  await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
-  await page.getByRole('button', { name: /^Report/ }).click();
-  if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
-}
+const openProject = (page: Page) => openInGoal(page, 'Write the quarterly report', 'Report');
 
 test('Delete task takes the task and its block off Today, and Undo, which takes focus, puts both back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -55,7 +50,7 @@ test('Delete task takes the task and its block off Today, and Undo, which takes 
   await undo.click();
   await expect(block).toBeVisible();
 
-  await openProject(page, phone);
+  await openProject(page);
   await expect(page.getByRole('button', { name: 'Draft the summary', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -63,7 +58,7 @@ test('Delete task takes the task and its block off Today, and Undo, which takes 
 test('Cancel drops the popup’s changes, and Esc, the close button or a tap outside keep them until Save', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
-  await openProject(page, phone);
+  await openProject(page);
   const row = page.getByRole('button', { name: 'Draft the summary', exact: true });
   const popup = popupOf(page, 'Draft the summary');
 

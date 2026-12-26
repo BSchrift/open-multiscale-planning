@@ -4,7 +4,9 @@
 import { useRef, useState } from 'react';
 import { sendInboxItems } from '../../../core/inbox';
 import type { PlanChange } from '../../../core/plan';
+import { inboxCount } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
+import { reached } from '../../../core/reached';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { deleteTasks } from '../../../core/tasks';
@@ -36,8 +38,16 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
     // Named by the first item, as a refusal names one.
     const subject = { type: 'task' as const, id: ids[0]! };
     // With nothing left in the list, Undo is the one place left for focus.
-    const done = await withUndo((w) => fn(w, ids), message, { name, subject }, { focusUndo: ids.length === props.total });
-    if (done) props.onDone(ids);
+    let left = 0;
+    const act = async (w: Writer) => {
+      const undo = await fn(w, ids);
+      left = await inboxCount(w.sql);
+      return undo;
+    };
+    const done = await withUndo(act, message, { name, subject }, { focusUndo: ids.length === props.total });
+    if (!done) return;
+    if (left === 0) reached('app.inbox.emptied');
+    props.onDone(ids);
   };
   const add = () => project && void apply((w, ids) => sendInboxItems(w, ids, project.id), `Added ${items(n)} to ${project.title}.`, 'Add');
   const oneOffs = () => void apply((w, ids) => sendInboxItems(w, ids, null), `Made ${n} ${n === 1 ? 'one off' : 'one offs'}.`, 'Make one offs');

@@ -926,12 +926,14 @@ but its own backend and, when connected, Google.
 | --- | --- | --- | --- |
 | Contact Info | Email Address | App Functionality | Sign-in |
 | User Content | Photos or Videos; Other User Content (tasks, notes, files, event titles copied from Google) | App Functionality | Sync, attachments, Google Calendar |
-| Identifiers | User ID (the account, hashed in logs); Device ID (a random install id) | App Functionality, Analytics | Telemetry (`backend/internal/api/telemetry.go`) |
-| Usage Data | Product Interaction (the screen open) | Analytics | Telemetry |
-| Diagnostics | Crash Data; Performance Data (memory, energy, battery); Other Diagnostic Data | App Functionality, Analytics | Telemetry |
+| Identifiers | User ID (the account, hashed in logs); Device ID (a random install id, and one for each run) | App Functionality, Analytics | Telemetry (`backend/internal/api/telemetry.go`) |
+| Usage Data | Product Interaction (the screen open, five milestones) | Analytics | Telemetry |
+| Diagnostics | Crash Data; Performance Data (memory, energy, battery, how long screens take to open); Other Diagnostic Data (app version, device model, system version, update results, sync counts) | App Functionality, Analytics | Telemetry |
 
-A change to what telemetry sends, or a new kind of data synced, changes the manifest, this table and the answers in App
-Store Connect together.
+Diagnostics in Settings turns telemetry off for a device. It's on unless turned off, so the answers still list it.
+
+A change to what telemetry sends, or a new kind of data synced, changes the manifest, this table, the answers in App
+Store Connect and the privacy policy (`site/privacy.html`) together.
 
 ### What's new
 

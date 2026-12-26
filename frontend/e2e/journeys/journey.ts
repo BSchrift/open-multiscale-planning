@@ -3,9 +3,9 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { pane, taskRow } from '../seed';
+import { addTo, openCards, openGoal, openInGoal, pane, projectRow, taskRow } from '../seed';
 
-export { pane };
+export { openCards, openGoal, pane };
 
 export const TZ = 'America/Chicago';
 
@@ -47,7 +47,7 @@ export async function firstRun(page: Page, goal: string) {
 export async function tab(page: Page, phone: boolean, name: string) {
   const nav = page.getByRole('navigation', { name: 'Main' });
   expect(phone && name === 'Week', "the phone's week is on Today").toBe(false);
-  if (phone && !['Today', 'Plan', 'Inbox', 'Goals'].includes(name)) {
+  if (phone && !['Today', 'Plan', 'Inbox', 'One offs'].includes(name)) {
     // More keeps the page it was left on, so the row may be one step back.
     await nav.getByRole('button', { name: 'More' }).click();
     const back = page.getByRole('button', { name: 'Back to More' });
@@ -67,43 +67,28 @@ export async function slide(slider: Locator, step: number, text: string) {
 
 /** Where a project's body is: its own page on phone, its expanded row on desktop, where several can be open. */
 export function projectScope(page: Page, phone: boolean, name: string): Locator {
-  return phone ? pane(page, 'Goals') : page.locator('.prow').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
+  return phone ? pane(page, 'Plan') : pane(page, 'Plan').locator('[data-project]').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}, `) }) });
 }
 
 /** Adds a project under a goal, with the required end date, and opens it. */
 export async function addProject(page: Page, phone: boolean, goal: string, name: string, ends: string) {
-  const g = page.getByRole('button', { name: new RegExp(`^${goal}`) }).first();
-  if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click();
-  await page.getByRole('button', { name: 'Add project' }).click();
+  await openGoal(page, goal);
+  await addTo(page, goal, 'Add project');
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Ends').fill(ends);
   await form.getByRole('button', { name: 'Add project' }).click();
   await expect(form).toHaveCount(0);
-  await page.getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+  await projectRow(page, name).click();
   const scope = projectScope(page, phone, name);
   await expect(scope.getByRole('button', { name: 'Project settings' })).toBeVisible();
   return scope;
 }
 
-/** The Goals page itself, whichever project page the phone's Goals tab was left on. */
-export async function goals(page: Page, phone: boolean) {
-  await tab(page, phone, 'Goals');
-  const back = page.getByRole('button', { name: 'Back to Goals' });
-  if (phone && (await back.isVisible())) await back.click();
-  await expect(pane(page, 'Goals').getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
-}
-
-/** Opens a project on the Goals page: in place on desktop, its own page on phone. */
+/** Opens a project from its goal on Plan: in place on desktop, its own page on phone. */
 export async function openProject(page: Page, phone: boolean, goal: string, project: string) {
-  await goals(page, phone);
-  const g = page.getByRole('button', { name: new RegExp(`^${goal}`) }).first();
-  if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click();
-  const p = page.getByRole('button', { name: new RegExp(`^${project}`) }).first();
-  if ((await p.getAttribute('aria-expanded')) !== 'true') await p.click();
-  const scope = projectScope(page, phone, project);
-  await expect(scope.getByRole('button', { name: 'Project settings' })).toBeVisible();
-  return scope;
+  await openInGoal(page, goal, project);
+  return projectScope(page, phone, project);
 }
 
 /** The page a scope is on: a sheet draws from the layout's root, outside the page that opened it. */

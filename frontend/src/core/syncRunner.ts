@@ -30,7 +30,7 @@ import { createFiles } from './files';
 import { perf } from './perf';
 import type { FileBytes, FilesApi } from './files';
 import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
-import type { Diagnostics, Energy } from './telemetry';
+import type { Diagnostics, Energy, NativeApp, Reports } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
 import { pruneTagColours } from './tags';
@@ -286,15 +286,17 @@ export function startAppSync(
     files: FileBytes & { clear(): Promise<void> };
     kind?: string;
     diagnostics?: Diagnostics;
+    appVersion?(): Promise<NativeApp | undefined>;
     energy?: Energy;
   },
   clock: Clock,
   config: AppConfig,
   /**
    * updates is the app's updater, whose checks telemetry reports. forget erases what screens keep on this device, such as
-   * a plan in progress, when the account it belongs to is deleted.
+   * a plan in progress, when the account it belongs to is deleted. reports is whether this device reports how the app runs,
+   * which it does unless turned off.
    */
-  options: { fetch?: FetchFn; updates?: Updater; forget?: () => void } = {},
+  options: { fetch?: FetchFn; updates?: Updater; forget?: () => void; reports?: Reports } = {},
 ) {
   // WebKit refuses a request started while the page unloads, before the next page shows, and logs it as an error the
   // page can't catch ("due to access control checks"). So none starts then: each fails as offline, as one the unload
@@ -492,17 +494,24 @@ export function startAppSync(
   // in a page: tests of this file run without one.
   let telemetry: { stop(): void } | undefined;
   let stopped = false;
-  if (typeof window !== 'undefined') {
+  // The reports under way, unless turned off. Each start is its own, so one turned off sends nothing after the next starts.
+  let reporting: object | undefined;
+  const startReports = (since: string | undefined, fresh: boolean) => {
+    if (typeof window === 'undefined') return;
+    const mine = (reporting = {});
     void Promise.all([getMeta(platform.db, META.deviceId), import('./telemetry')])
       .then(async ([device, { startTelemetry }]) => {
-        if (stopped) return;
+        if (stopped || reporting !== mine) return;
         const started = await startTelemetry({
           url: `${config.apiUrl}/v1/logs`,
           // A batch sent while the rate limit holds requests is dropped: the exporter sends nothing, and never retries,
           // when this throws. Its own 429s it waits out within the send, or drops the batch.
           headers: async () => {
             if (limit.heldUntil() !== null) throw new SyncError('error');
-            return { ...(await named()), authorization: `Bearer ${await auth.accessToken()}` };
+            const headers = { ...(await named()), authorization: `Bearer ${await auth.accessToken()}` };
+            // Turned off in Settings, so what was queued, or waiting to be tried again, is dropped the same way.
+            if (reporting !== mine) throw new SyncError('error');
+            return headers;
           },
           now: () => clock.now(),
           resource: {
@@ -516,23 +525,27 @@ export function startAppSync(
           },
           ...(platform.diagnostics ? { diagnostics: platform.diagnostics } : {}),
           ...(platform.energy ? { energy: platform.energy } : {}),
+          ...(platform.appVersion ? { app: platform.appVersion } : {}),
           ...(options.updates ? { updates: options.updates } : {}),
           syncs: () => {
             const taken = synced;
             synced = { count: 0, bytes: 0 };
             return taken;
           },
+          fresh,
+          since,
           screen: () => document.documentElement.dataset.screen,
           target: window,
         });
-        if (stopped) started.stop();
+        if (stopped || reporting !== mine) started.stop();
         else telemetry = started;
       })
       // Its module fails to load when the page unloads first, which is no fault.
       .catch((err: unknown) => {
         if (leaving === undefined) console.error('Telemetry did not start', err);
       });
-  }
+  };
+  if (options.reports?.on !== false) startReports(options.reports?.since, false);
   const accountRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => apiRequest(api, method, path, body);
   return {
     /** again asks the person to sign in even if the browser still is, as deleting the account needs. */
@@ -564,6 +577,13 @@ export function startAppSync(
         // Syncs straight away, which brings the signed-in account's data.
         runner.start();
       }
+    },
+    /** Turns this device's reports of how the app runs on or off. Off drops those waiting to be sent, and on starts afresh. */
+    setReports(reports: Reports): void {
+      reporting = undefined;
+      telemetry?.stop();
+      telemetry = undefined;
+      if (reports.on) startReports(reports.since, true);
     },
     syncNow: runner.syncNow,
     syncing: runner.syncing,

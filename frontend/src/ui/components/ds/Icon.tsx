@@ -67,6 +67,13 @@ const PATHS = {
       {dot(12, 12, 1.1)}
     </>
   ),
+  // A list of single things to do, one of them done.
+  oneoffs: (
+    <>
+      <path d="M4 7.6l1.9 1.9L9.2 6M13 7.8h7M13 16.2h7" />
+      <circle cx="6.6" cy="16.2" r="2.4" />
+    </>
+  ),
   more: <>{[dot(6, 12), dot(12, 12), dot(18, 12)]}</>,
   bin: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6" />,
   link: (

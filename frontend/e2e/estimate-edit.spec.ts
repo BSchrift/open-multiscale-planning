@@ -4,7 +4,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, openInGoal, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -19,9 +19,7 @@ const records: Seed[] = [
 ];
 
 async function openPopup(page: Page, phone: boolean) {
-  await go(page, 'Goals');
-  await page.getByRole('button', { name: /^Write the quarterly report/ }).click();
-  await page.getByRole('button', { name: /^Report/ }).click();
+  await openInGoal(page, 'Write the quarterly report', 'Report');
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
   await page.getByRole('button', { name: 'Draft the summary', exact: true }).click();
   return page.locator('.sheet.taskpop[aria-label="Draft the summary"]');

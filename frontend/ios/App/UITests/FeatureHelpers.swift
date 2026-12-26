@@ -24,6 +24,11 @@ extension XCUIApplication {
         scope.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
+    /// A checkbox, such as a day of a one off or a task's circle, once it reads ticked or not.
+    func box(_ label: String, ticked: Bool) -> XCUIElement {
+        page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, ticked ? "1" : "0")).firstMatch
+    }
+
     /// Taps an element once it's there. With `until`, it waits for what the tap brings, and a lost tap goes again, as
     /// tapWitnessed(_:until:) says.
     func tap(_ element: XCUIElement, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
@@ -52,15 +57,15 @@ extension XCUIApplication {
         page.buttons.matching(NSPredicate(format: "label MATCHES %@", "\\d[\\d:]*[ap]m: \(title)")).firstMatch
     }
 
-    /// Opens a tab of the phone's bar (Today, Plan, Inbox, Goals, More), or a row under More (One offs, Notes, Analytics,
-    /// Done, Settings).
+    /// Opens a tab of the phone's bar (Today, Plan, Inbox, One offs, More), or a row under More (Notes, Analytics, Done,
+    /// Settings).
     /// Buttons by type here, as the tests before these found them on every iOS they ran on: a page can hold text with a
     /// tab's name, such as Today's heading. Each waits for the page it opens, since the first tap after a launch is now
     /// and then lost on CI's Simulator and a lost one is tapped again. A tab is opened from another tab: show(tab:) waits
     /// for the screen to change.
     func open(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
         switch area {
-        case "Today", "Plan", "Goals": show(tab: area, file: file, line: line)
+        case "Today", "Plan", "One offs": show(tab: area, file: file, line: line)
         case "More": tapWeb(area, until: labeled("More, region"), file: file, line: line)
         // The tab carries its count: "Inbox, 3 to sort".
         case "Inbox":

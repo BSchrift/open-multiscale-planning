@@ -163,7 +163,7 @@ describe('descriptions in the editors', () => {
 
   for (const layout of ['desktop', 'phone'] as const) {
     it(`a project task saves its description, and clears it (${layout})`, async () => {
-      const t = await renderScreen('goals', { layout, seed: bread, params: { project: 'p1' } });
+      const t = await renderScreen('plan', { layout, seed: bread, params: { project: 'p1' } });
       await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter' }));
       let editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
       await userEvent.type(within(editor).getByLabelText('Description'), 'Use **rye**');
@@ -185,7 +185,7 @@ describe('descriptions in the editors', () => {
   }
 
   it('a new project task takes a description, and the next one starts without it', async () => {
-    const t = await renderScreen('goals', { seed: bread, params: { project: 'p1' } });
+    const t = await renderScreen('plan', { seed: bread, params: { project: 'p1' } });
     await userEvent.click(await screen.findByRole('button', { name: 'Add task to First loaf' }));
     const editor = screen.getByRole('dialog', { name: 'Add task' });
     await userEvent.type(within(editor).getByLabelText('Title'), 'Shape the dough');

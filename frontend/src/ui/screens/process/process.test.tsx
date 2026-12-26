@@ -6,7 +6,7 @@ import { doneOn, loadDone } from '../../../core/done';
 import { useState } from 'react';
 import { applyRemote, getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderInApp, renderScreen, typeTime } from '../../app/testing';
+import { renderInApp, renderScreen, timesReached, typeTime } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { undoMessage } from '../../app/undoHistory';
 import { EST_STEPS } from '../../components/EstimateSlider';
@@ -1300,9 +1300,11 @@ describe('When the last item is handled', () => {
     const close = vi.fn();
     await renderScreen('process', { presentation: 'overlay', close, seed: one });
     await screen.findByRole('heading', { name: 'Call the bank' });
+    const before = timesReached('app.inbox.emptied');
     await addTo('One offs');
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect(check()).toHaveTextContent('Inbox clear1 item processed');
+    expect(timesReached('app.inbox.emptied') - before).toBe(1);
     // Read once, politely, and the check itself isn't read as an image.
     expect(check()!.closest('[aria-live="polite"]')).not.toBeNull();
     expect(check()!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -1320,6 +1322,7 @@ describe('When the last item is handled', () => {
     const close = vi.fn();
     await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
+    const before = timesReached('app.inbox.emptied');
     await addTo('One offs');
     await addTo('Paint the fence');
     await screen.findByRole('heading', { name: 'Read the article' });
@@ -1332,6 +1335,7 @@ describe('When the last item is handled', () => {
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect(check()).toHaveTextContent('3 items processed2 still in your Inbox');
     expect(check()).not.toHaveTextContent('Inbox clear');
+    expect(timesReached('app.inbox.emptied') - before).toBe(0);
     fireEvent.keyDown(document.body, { key: 'Escape' });
     await waitFor(() => expect(check()).toBeNull());
   });

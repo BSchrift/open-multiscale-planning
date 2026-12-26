@@ -24,7 +24,6 @@ test('capture, process each item to its place, then one offs across the week', a
   const phone = info.project.name === 'phone';
   const errors = await start(page, chicago('2026-11-04', '09:00')); // Wednesday morning.
   await firstRun(page, 'Learn to bake bread');
-  await tab(page, phone, 'Goals');
   await addProject(page, phone, 'Learn to bake bread', 'Bake a sourdough loaf', '2027-01-29');
   await addMilestones(page, [{ name: 'A starter that rises', due: '2026-11-20' }]);
 
@@ -146,7 +145,7 @@ test('capture, process each item to its place, then one offs across the week', a
   const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
   await expect(finished.getByText('4 done')).toBeVisible();
   await expect(finished.getByRole('checkbox', { name: 'Pay the water bill done' })).toBeChecked();
-  // The item that became a practice is finished too, and links to it, open on the Goals page.
+  // The item that became a practice is finished too, and links to it, open over its goal on Plan.
   await finished.getByRole('button', { name: 'Became the practice Stretch every morning' }).click();
   await expect(page.getByRole('dialog', { name: 'Stretch every morning' }).getByRole('heading', { name: 'Stretch every morning' })).toBeVisible();
   expect(errors).toEqual([]);

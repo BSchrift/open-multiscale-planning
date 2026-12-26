@@ -1,0 +1,1 @@
+Send diagnostics in Settings turns off reports of how the app runs on this device.

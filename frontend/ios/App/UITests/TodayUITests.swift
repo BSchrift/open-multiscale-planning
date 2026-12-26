@@ -384,7 +384,9 @@ final class TodayUITests: ShellTestCase {
         let today = app.webButton("Today, add day: Feed the starter")
         exists(today)
         XCTAssertGreaterThanOrEqual(today.frame.height, 44, "Today is under 44pt")
-        XCTAssertLessThanOrEqual(app.webElement("Add day: Feed the starter").frame.maxX, app.frame.maxX + 0.5, "the row runs off the screen")
+        // Add day ends the row, except on a Sunday, when the week has no other day left to give and Today does.
+        let addDay = app.webElement("Add day: Feed the starter")
+        XCTAssertLessThanOrEqual((addDay.exists ? addDay : today).frame.maxX, app.frame.maxX + 0.5, "the row runs off the screen")
         today.tap()
         exists(app.webElement(startingWith: "Moved Feed the starter to "))
         exists(app.webButton(startingWith: "For today, 5 tasks"))

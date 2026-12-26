@@ -412,6 +412,19 @@ export async function undoHome(w: Writer, itemId: string, made: Made, reverse: P
   return others;
 }
 
+/** Takes back one finish: a one off's by its completion's id, or a task's by its own. Returns the exact reverse, for Undo. */
+export async function unmarkFinish(w: Writer, finish: { id: string; task_id: string }, clock: Clock, marked?: PlanChange): Promise<PlanChange> {
+  return finish.id === finish.task_id ? unmarkDone(w, finish.task_id, clock, marked) : untickOneOff(w, finish.id, clock);
+}
+
+/** Marks a finish just taken back done again, when it was, so it keeps its day. */
+export async function remarkFinish(w: Writer, finish: { id: string; task_id: string; at: Instant }, clock: Clock): Promise<void> {
+  if (finish.id !== finish.task_id) return retickOneOff(w, finish.id, clock);
+  const task = await getRecord(w.sql, 'task', finish.task_id);
+  if (task?.kind === 'one_off') await tickOneOff(w, finish.task_id, clock, finish.at);
+  else await closeTask(w, finish.task_id, 'done', clock, finish.at);
+}
+
 /** Ticks an unticked finish again from the finished list, giving back what it set when it's the latest again. */
 export async function retickOneOff(w: Writer, completionId: string, clock: Clock): Promise<void> {
   const { completion, task, all } = await readFinish(w, completionId);

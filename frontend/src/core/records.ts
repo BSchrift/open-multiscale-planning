@@ -18,6 +18,7 @@ import type { Clock } from './clock';
 import { getMeta, META, setMeta } from './db';
 import type { Db, Sql } from './db';
 import { notesText } from './notes';
+import { reached } from './reached';
 import { activeRetention, expiryDiffers, expiryFor, trimmedLists } from './retention';
 import type { Retention, StoredRecord } from './retention';
 import type {
@@ -184,6 +185,9 @@ class TxWriter implements Writer {
   readonly ids = new Set<string>();
   /** Whether it wrote a task's or note's tags, or whether one is deleted, which is all that changes tagList. */
   wroteTags = false;
+  /** Whether it added the first task here, which telemetry reports once it's saved (reached.ts). */
+  firstTask = false;
+  private hasTask = false;
 
   constructor(
     readonly sql: Sql,
@@ -328,6 +332,11 @@ class TxWriter implements Writer {
     // A new id can't be here yet, so only a given one is looked up.
     const row = id === undefined ? undefined : await readRow(this.sql, recordId);
     if (row && row.type !== type) throw new Error(`Record ${recordId} is a ${row.type}, not a ${type}`);
+    // The app makes planning tasks itself, so they're not someone's first. A deleted task still counts.
+    if (type === 'task' && !this.hasTask && !automatic && !row && (fields as Fields<'task'>).kind !== 'planning') {
+      this.firstTask = !(await this.sql.get("SELECT 1 FROM records WHERE type = 'task' AND json_extract(data, '$.kind') IS NOT 'planning' LIMIT 1"));
+      this.hasTask = true;
+    }
     await this.write(type, recordId, row, fields, automatic);
     return recordId;
   }
@@ -460,15 +469,18 @@ const changesTags = (type: string, fields: readonly string[]) =>
 export async function transact<R>(db: Db, clock: Clock, fn: (w: Writer) => Promise<R>): Promise<R> {
   let ids: string[] = [];
   let tags = false;
+  let firstTask = false;
   const result = await db.transaction(async (tx) => {
     const writer = new TxWriter(tx, clock);
     const value = await fn(writer);
     await writer.finish();
     ids = [...writer.ids];
     tags = writer.wroteTags;
+    firstTask = writer.firstTask;
     return value;
   });
   if (ids.length) db.notifyChanged({ source: 'local', ids, tags });
+  if (firstTask) reached('app.task.first');
   return result;
 }
 

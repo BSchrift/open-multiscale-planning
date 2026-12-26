@@ -89,7 +89,7 @@ final class InboxUITests: ShellTestCase {
         exists(app.webText("Inbox clear"))
 
         // Each landed where it was sent: both goals, the practice under its goal, and the item under its milestone.
-        onTab("Goals", app.webButton(startingWith: "Keep the house"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Keep the house"), in: app)
         // A practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tapWeb(startingWith: "Fix up the house", until: app.webElement(startingWith: "Water the plants"))
         XCTAssertFalse(app.webElement(startingWith: "Fix the gate").exists, "the practice Undo took back is still under its goal")
@@ -222,7 +222,7 @@ final class InboxUITests: ShellTestCase {
         exists(app.labeled("Inbox, 1 to sort"))
 
         // Each landed where it was sent: the project's tasks under its Project end, which opens folded, and the one off.
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Call the bank"))
@@ -273,7 +273,7 @@ final class InboxUITests: ShellTestCase {
         gone(sending)
 
         // It's under the milestone, its description formatted.
-        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Draft the summary"))
         app.tapWeb("Draft the summary, has details", until: app.labeled("Rename Draft the summary"))

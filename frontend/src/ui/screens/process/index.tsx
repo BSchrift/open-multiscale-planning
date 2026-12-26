@@ -32,6 +32,7 @@ import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
+import { reached } from '../../../core/reached';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen, projectDates } from '../../../core/schedule';
@@ -576,7 +577,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
     if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
-    else toast.check('Inbox clear', items, true, INBOX_CHECK);
+    else {
+      reached('app.inbox.emptied');
+      toast.check('Inbox clear', items, true, INBOX_CHECK);
+    }
     close();
   };
   // The Inbox's items outside this run's walks, once tags are chosen: what's left after the last with them.

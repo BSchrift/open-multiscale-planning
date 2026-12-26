@@ -5,14 +5,14 @@
 // aria-describedby. The filter lasts on this device until Show all or the day changes (useTagFilter), and every screen
 // matches its rows with matchesFilter, in the rows it already has.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { cachedTagList, heldTagList } from '../../../core/queries';
 import { suggestTags } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
 import { useOptionalNav } from '../../app/nav';
-import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
+import { PaneShown, useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { Button } from './Button';
@@ -34,6 +34,10 @@ export function nothingTagged(where: string, filter: Filter): string {
 const busy = () =>
   !!document.querySelector('[aria-modal="true"]') ||
   !!document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
+
+let slots = 0;
+/** Whether the screen showing has the filter's slot, so Capture opened over it starts with the tags it shows. */
+export const filterShown = () => slots > 0;
 
 export function TagFilter(props: {
   filter: Filter | null;
@@ -65,6 +69,14 @@ export function TagFilter(props: {
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+
+  // A tab left stays mounted, its slot out of sight, so only a page showing counts.
+  const seen = useContext(PaneShown) ?? true;
+  useEffect(() => {
+    if (!seen) return;
+    slots++;
+    return () => void slots--;
+  }, [seen]);
 
   // Closing the picker returns focus to the button, whatever opened it.
   useEffect(() => {

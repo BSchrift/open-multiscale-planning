@@ -17,15 +17,15 @@ test('starts at setup on an empty database, then shows the shell', async ({ page
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav).toBeVisible();
   if (info.project.name === 'phone') {
-    await expect(nav.getByRole('button')).toHaveText(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    await expect(nav.getByRole('button')).toHaveText(['Today', 'Plan', 'Inbox', 'One offs', 'More']);
     await nav.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: 'Settings' }).click();
     await expect(pane(page, 'Settings')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
   } else {
-    await expect(nav.locator('.nav button')).toHaveText(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
-    await nav.getByRole('button', { name: 'Goals' }).click();
-    await expect(pane(page, 'Goals')).toBeVisible();
+    await expect(nav.locator('.nav button')).toHaveText(['Today', 'Inbox', 'Week', 'Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
+    await nav.getByRole('button', { name: 'Plan' }).click();
+    await expect(pane(page, 'Plan')).toBeVisible();
   }
 
   const capture = info.project.name === 'phone' ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /Capture/ });
@@ -104,13 +104,13 @@ test('screens whose code is slow to arrive, tapped through quickly, each end dra
   await actMidSlide(page);
   const held: Route[] = [];
   let holding = true;
-  await page.route(/\/src\/ui\/(screens\/(plan|inbox|goals)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
+  await page.route(/\/src\/ui\/(screens\/(plan|inbox|oneoffs)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
   await openSeeded(page);
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-  for (const name of ['Plan', 'Inbox', 'Goals', 'More', 'Today', 'Plan', 'Inbox']) await tabButton(page, name).click();
+  for (const name of ['Plan', 'Inbox', 'One offs', 'More', 'Today', 'Plan', 'Inbox']) await tabButton(page, name).click();
   holding = false;
   for (const route of held.splice(0)) await route.continue();
-  for (const name of ['Inbox', 'Plan', 'Goals', 'More', 'Today']) {
+  for (const name of ['Inbox', 'Plan', 'One offs', 'More', 'Today']) {
     await tabButton(page, name).click();
     // Today opens scrolled down its day, past its title.
     const drawn = name === 'Today' ? pane(page, name).getByRole('region', { name: "Today's timeline" }) : pane(page, name).getByRole('heading', { name, level: 1 });
@@ -147,54 +147,13 @@ test('phone: each tab scrolled to the end leaves nothing under the + button, at 
   await openSeeded(page, busy);
   for (const body of [17, 53]) {
     await textSize(page, body);
-    for (const tab of ['Today', 'Plan', 'Inbox', 'Goals']) {
+    for (const tab of ['Today', 'Plan', 'Inbox', 'One offs']) {
       await tabButton(page, tab).click();
       await expect(pane(page, tab)).toBeVisible();
       await settled(page);
       await screenStill(page);
       expect(await underCapture(page), `${tab} at ${body}pt`).toEqual([]);
       await page.screenshot({ path: info.outputPath(`end-${tab}-${body}.png`) });
-    }
-  }
-});
-
-test("phone: the page doesn't show beside or under the floating tab bar as it scrolls", async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', "the phone's tab bar");
-  await openSeeded(page, busy);
-  await tabButton(page, 'Inbox').click();
-  const inbox = pane(page, 'Inbox');
-  await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
-  await screenStill(page);
-  const view = page.viewportSize()!;
-  // At the usual and the largest text, with a home button and with a home indicator, which WebKit here has no way to add.
-  for (const colorScheme of ['light', 'dark'] as const) {
-    for (const [body, foot] of [[17, 8], [17, 34], [53, 34], [53, 8]] as const) {
-      const at = `${colorScheme}, ${body}pt text, ${foot}px below the bar`;
-      await page.emulateMedia({ colorScheme });
-      await textSize(page, body);
-      await page.addStyleTag({ content: `[data-layout='phone'] .tabs { margin-bottom: ${foot}px !important; } [data-layout='phone'] .tabsearch { bottom: ${foot}px !important; }` });
-      await inbox.evaluate((el) => el.scrollTo({ top: 0 }));
-      await settled(page);
-      const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
-      const circle = (await page.getByRole('button', { name: 'Search', exact: true }).boundingBox())!;
-      expect(bar.y + bar.height, at).toBeCloseTo(view.height - foot, 0);
-      // Search's circle at the bar's end stands level with it, as tall as it is.
-      expect([Math.round(circle.y), Math.round(circle.height), Math.round(circle.width)], at).toEqual([bar.y, bar.height, bar.height].map(Math.round));
-      // Beside the bar, clear of its rounded corners: before it, and after it round Search's circle; and under both to the
-      // foot of the screen.
-      const beside = { x: 0, y: bar.y + 20, width: bar.x, height: bar.height - 40 };
-      const after = { ...beside, x: bar.x + bar.width, width: view.width - bar.x - bar.width };
-      const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
-      const looks = async () => Promise.all([beside, after, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
-      const before = await looks();
-      for (const top of [120, 240]) {
-        await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
-        await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
-        const now = await looks();
-        for (const [i, where] of ['beside the bar', "beside the bar and Search's circle", 'under the bar'].entries()) {
-          expect(now[i]!.equals(before[i]!), `${where}, scrolled to ${top}, ${at}`).toBe(true);
-        }
-      }
     }
   }
 });

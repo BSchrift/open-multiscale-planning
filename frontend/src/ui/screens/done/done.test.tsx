@@ -11,7 +11,10 @@ import type { Layout } from '../../app/registry';
 import { renderScreen, typeTime } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 // Thursday, Nov 12, at 5:40pm in Chicago: the mockups' sample day.
 const ZONE = 'America/Chicago';
@@ -290,5 +293,37 @@ describe('Done', () => {
       expect(await screen.findByText('Added Booked the dentist to Done on Thursday, Nov 12.')).toBeVisible();
       await waitFor(() => expect(rows('Done').at(-1)).toBe('5:40pmBooked the dentistOne off'));
     });
+  });
+
+  it('unmarks a task from its circle or its popup, its row staying unticked in its place, with Undo', async () => {
+    const user = userEvent.setup();
+    const { db } = await open();
+    const circle = () => screen.getByRole('checkbox', { name: 'Draft the summary done' });
+    await waitFor(() => expect(circle()).toBeChecked());
+    await user.click(circle());
+    expect(await screen.findByText('Unmarked Draft the summary')).toBeVisible();
+    // Its time stays under it, and the milestone it reached stays too.
+    const unmarked = ['10:30amDraft the summaryNot done9am to 10:30am · 1h 30m', '10:30amDraft chaptersNot done'];
+    await waitFor(() => expect(rows('Done').slice(0, 2)).toEqual(unmarked));
+    expect(rows('Time worked')).toHaveLength(3);
+    expect(circle()).not.toBeChecked();
+    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('2 done');
+    expect((await getRecord(db, 'task', 'summary'))?.done_at).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(circle()).toBeChecked());
+    await waitFor(() => expect(circle()).toHaveFocus());
+    expect((await getRecord(db, 'task', 'summary'))?.done_at).toBe(at('10:30'));
+
+    await user.click(screen.getByRole('button', { name: 'Draft the summary' }));
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await user.click(await within(popup).findByRole('button', { name: 'Unmark done' }));
+    await user.click(within(popup).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(rows('Done').slice(0, 2)).toEqual(unmarked));
+    // Another day and back, only what's done is there.
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    await screen.findByRole('heading', { name: 'Wednesday, Nov 11' });
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await screen.findByRole('heading', { name: 'Thursday, Nov 12' });
+    expect(rows('Done')[0]).toBe('1:30pmPay the water billOne off1pm to 1:30pm · 30m');
   });
 });

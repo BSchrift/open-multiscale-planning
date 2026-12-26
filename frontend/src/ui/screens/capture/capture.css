@@ -110,6 +110,12 @@
   line-clamp: 2;
 }
 
+/* The name, focused again with the sheet scrolled down, comes out from under the heading, as fields do from under the
+   buttons at the foot (shell.css). */
+[data-layout='phone'] .sheet:has(> .capform) {
+  scroll-padding-top: calc(var(--space-6) + 2 * var(--lh-body));
+}
+
 /* As an iPhone's own sheets draw it, near the top: 4px above it and 7px under it put the heading at the sheet's padding. */
 [data-layout='phone'] .capgrabber {
   width: 36px;

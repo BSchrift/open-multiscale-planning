@@ -1,11 +1,11 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectNoSideways, expectTapTarget, openSeeded } from './seed';
+import { expectNoSideways, expectTapTarget, openGoal, openSeeded } from './seed';
 import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
 
 // A practice's session and a planning block open one popup everywhere, in the task popup's frame: from Today's
-// calendar and list, Week's grid and phone day, the Now card, Done, Unscheduled, the prompts and Goals. Its block's section
+// calendar and list, Week's grid and phone day, the Now card, Done, Unscheduled, the prompts and Plan. Its block's section
 // comes first, then the practice's goal, schedule and notes, then Drop practice, Cancel and Save.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -154,19 +154,18 @@ test("Unscheduled and Done: a practice's name opens the same popup, with Pause p
   expect(errors).toEqual([]);
 });
 
-test("Goals: a practice's row opens the same popup, with Pause practice and no block", async ({ page }, info) => {
+test("Plan: a practice's row opens the same popup, with Pause practice and no block", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Play music/ }).click();
+  await openGoal(page, 'Play music');
   const row = page.getByRole('button', { name: /^Piano practice/ });
   await expect(row).toHaveAttribute('aria-haspopup', 'dialog');
   await row.click();
   const popup = page.getByRole('dialog', { name: 'Piano practice' });
   await expectFrame(popup, 'Actions', phone);
   await expect(popup.getByRole('region', { name: 'Actions' }).getByRole('button')).toHaveText(['Pause practice']);
-  await shoot(page, popup, shot('goals'));
+  await shoot(page, popup, shot('plan'));
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
   await expect(row).toBeFocused();

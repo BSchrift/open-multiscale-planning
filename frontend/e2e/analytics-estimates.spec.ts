@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane, taskRow } from './seed';
+import { openInGoal, openSeeded, pane, taskRow } from './seed';
 import type { Seed } from './seed';
 
 // Analytics' estimate pattern: a project whose finished tasks ran well over their estimates offers to raise the
@@ -62,9 +62,7 @@ test("Raise estimates lengthens a project's open tasks by how far its work ran o
   // Raised again, the open tasks start half as long again, to the next quarter hour, and the pattern isn't asked again.
   await p.getByRole('button', { name: 'Raise estimates' }).click();
   await expect(p.getByText('Sourdough tasks now start with longer estimates.')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
-  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: /^Sourdough/ }).click();
+  await openInGoal(page, 'Learn to bake bread', 'Sourdough');
   await expect(taskRow(page, 'Bake for friends')).toContainText('1h 30m');
   await expect(taskRow(page, 'Try a rye loaf')).toContainText('3h');
   expect(errors).toEqual([]);

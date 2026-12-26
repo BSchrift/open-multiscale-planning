@@ -4,11 +4,10 @@ import type { Clock } from '../../core/clock';
 import type { Sql } from '../../core/db';
 import { moreLine as analyticsLine } from '../screens/analytics/moreLine';
 import { moreLine as doneLine } from '../screens/done/moreLine';
-import { moreLine as oneoffsLine } from '../screens/oneoffs/moreLine';
 import { moreLine as planLine } from '../screens/plan/moreLine';
 import { moreLine as settingsLine } from '../screens/settings/moreLine';
 import { inputTime, perf } from '../../core/perf';
-import { useDrawnMark } from './drawn';
+import { useDrawn, useDrawnMark } from './drawn';
 import { useNav } from './nav';
 import { AREAS, MORE_ROWS } from './registry';
 import type { AreaId } from './registry';
@@ -17,7 +16,6 @@ import { Icon } from '../components/ds/Icon';
 
 const LINES: Partial<Record<AreaId, (sql: Sql, clock: Clock) => Promise<string | null>>> = {
   plan: planLine,
-  oneoffs: oneoffsLine,
   analytics: analyticsLine,
   done: doneLine,
   settings: settingsLine,
@@ -32,7 +30,7 @@ function MoreRow(props: { area: AreaId; line: string | null }) {
         nav.go(props.area);
       }}
     >
-      <span className={props.area === 'oneoffs' ? 'mhead' : undefined}>
+      <span>
         <span style={{ display: 'block' }}>{AREAS[props.area].label}</span>
         {line && (
           <span className="small quiet" style={{ display: 'block' }}>
@@ -48,6 +46,7 @@ function MoreRow(props: { area: AreaId; line: string | null }) {
 export function MorePage() {
   // Every row's line in one read, so More is drawn once they're all in.
   const { data: lines } = useQuery((sql, clock) => Promise.all(MORE_ROWS.map((area) => LINES[area]?.(sql, clock) ?? null)), []);
+  useDrawn('nav.more', !!lines);
   useDrawnMark('more', !!lines);
   return (
     <>

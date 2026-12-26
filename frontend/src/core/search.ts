@@ -158,6 +158,8 @@ export interface Hit {
   day: LocalDate | Instant | null;
   home: string | null;
   of: string | null;
+  /** Its task's or note's tags: none for a place. */
+  tags: readonly string[];
   /** Every word typed is in its title, so its row needs no line showing where. */
   inTitle: boolean;
   score: number;
@@ -289,7 +291,7 @@ export class SearchList {
       // A one-time task's finish is on the task as well as in its completion, so the task alone stands for it.
       if (!source || (e.of && source.state === 'done' && source.day === e.day)) continue;
       const s = score(source, source.tags);
-      if (s) groups.get(e.kind)!.push({ id: e.id, kind: e.kind, state: e.state, day: e.day, home: source.home, of: e.of, ...s });
+      if (s) groups.get(e.kind)!.push({ id: e.id, kind: e.kind, state: e.state, day: e.day, home: source.home, of: e.of, tags: source.tags, ...s });
     }
     let placeFirst = false;
     for (const p of places) {
@@ -297,7 +299,7 @@ export class SearchList {
       const s = query.tags.length ? null : score({ t, b: '', g: '', home: null }, []);
       if (!s) continue;
       if (phrase && t.startsWith(phrase)) placeFirst = true;
-      groups.get('place')!.push({ id: p.id, kind: 'place', state: null, day: null, home: null, of: null, ...s });
+      groups.get('place')!.push({ id: p.id, kind: 'place', state: null, day: null, home: null, of: null, tags: NO_TAGS, ...s });
     }
     const order = placeFirst ? ['place' as const, ...GROUPS.filter((k) => k !== 'place')] : GROUPS;
     return order.flatMap((kind) => {

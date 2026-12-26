@@ -172,7 +172,7 @@ describe('Search', () => {
     await waitFor(() => expect(options()[0]).toBe('Garden, Project, New fence'));
     await userEvent.keyboard('{Enter}');
     expect(close).toHaveBeenCalled();
-    expect(u.nav().route).toMatchObject({ area: 'goals', params: { project: 'p1' } });
+    expect(u.nav().route).toMatchObject({ area: 'plan', params: { project: 'p1' } });
     void t;
   });
 

@@ -5,7 +5,7 @@ import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { toInstant } from '../src/core/dates';
 import { NOON_ZONE } from './perf/harness';
-import { grabMouse, openSeeded, pane, startPlanningOnToday, touchDrag } from './seed';
+import { grabMouse, openSeeded, pane, screenStill, startPlanningOnToday, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 // Where it's about noon, so the block two hours on is on today at any hour.
@@ -112,6 +112,7 @@ test('a block dragged makes a measure for each move drawn, and one for its drop'
   const phone = info.project.name === 'phone';
   const block = pane(page, 'Today').getByRole(phone ? 'slider' : 'button', { name: /^Return the books, / });
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await screenStill(page);
   const box = (await block.boundingBox())!;
   const middle = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   await clear(page);

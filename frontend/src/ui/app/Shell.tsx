@@ -347,19 +347,41 @@ function DesktopNav() {
   );
 }
 
+/** What the page is seen through as it goes under the bar and Search's circle (shell.css). */
+function TabBlur() {
+  const ref = useRef<HTMLDivElement>(null);
+  // Marked while a page showing, or one still sliding away, docks something over the bar: a page out of sight has no
+  // display (Pane). Not asked in the styles: a :has() that reads how a page is hidden has the browser work out again, at
+  // every change of screen and on desktop too, the styles of all that any other :has() could change.
+  useLayoutEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const mark = () => {
+      const docks = [...main.querySelectorAll('.tray, .srdock')];
+      ref.current?.toggleAttribute('data-docked', docks.some((dock) => dock.closest<HTMLElement>('.pane')?.style.display !== 'none'));
+    };
+    mark();
+    const changes = new MutationObserver(mark);
+    changes.observe(main, { childList: true, subtree: true, attributeFilter: ['style'] });
+    return () => changes.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="tabblur" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
 function PhoneNav() {
   const nav = useNav();
   const count = useInboxCount();
   if (nav.flow) return null;
   return (
     <>
-      {/* What the page is seen through as it goes under the bar and Search's circle (shell.css). */}
-      <div className="tabblur" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      <TabBlur />
       <nav className="tabs" aria-label="Main">
         {nav.tabs.map((tab) => {
           const on = nav.tab === tab;

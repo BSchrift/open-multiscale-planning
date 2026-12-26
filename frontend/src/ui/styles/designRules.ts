@@ -22,6 +22,11 @@ const LEN = String.raw`(?:0|-?[\d.]+px|var\(--[\w-]+\)|calc\(-1 \* var\(--[\w-]+
 const RING = new RegExp(String.raw`^(?:inset\s+)?${LEN}\s+${LEN}\s+0(?:\s+${LEN})?\s+var\(--[\w-]+\)$`);
 const DURATION = /(?<![\w.-])\d*\.?\d+m?s\b/g;
 
+// How a page is shown, hidden or leaving, read inside a :has(). Once any rule does, the browser works out again, at every
+// change of screen, the styles of all that any other :has() could change: 3,800 elements over eight changes, not 130.
+const HAS = /:has\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g;
+const READS_THE_PAGE = /\[(?:aria-hidden|inert|data-enter|data-leave)\b/;
+
 /** The rule a declaration breaks, if any. */
 function ruleFor(prop: string, value: string): string | null {
   const v = value.replace(/!important/, '').trim();
@@ -116,6 +121,7 @@ export function cssViolations(file: string, css: string): Violation[] {
       for (const one of selectorsOf(selector)) unreduced.push({ selector: one, line });
     }
   }
+  for (const { head, start } of blocks) if (head.match(HAS)?.some((has) => READS_THE_PAGE.test(has))) found.push({ file, line: lineOf(start), rule: 'restyle', text: head.trim().replace(/\s+/g, ' ') });
   // In the shared motion stylesheet, each rule that moves something says how it goes with reduced motion.
   const reduced = new Set(blocks.filter((b) => around(b.start).some((a) => REDUCED.test(a.head))).flatMap((b) => selectorsOf(b.head)));
   const said = new Set<string>();

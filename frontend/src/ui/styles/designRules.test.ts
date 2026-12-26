@@ -39,6 +39,13 @@ describe('the stylesheet rules', () => {
     ]);
   });
 
+  // The blur under the phone's tab bar asked one, and every screen on desktop opened 4 ms slower.
+  it('report a :has() that reads how a page is shown, and pass one that reads a class, or a page read outside it', () => {
+    const css = `.a:has(.pane:is([aria-hidden='false'], [data-leave]) :is(.tray, .srdock)) .b { top: 0; } .c:has(> .pane[inert]) { top: 0; }
+      .d:has(.srdock.big) .b { top: 0; } .pane[aria-hidden='false']:has(.tray) .b { top: 0; } .e:has(.tray) .pane[data-leave] { top: 0; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(["restyle: .a:has(.pane:is([aria-hidden='false'], [data-leave]) :is(.tray, .srdock)) .b", 'restyle: .c:has(> .pane[inert])']);
+  });
+
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;

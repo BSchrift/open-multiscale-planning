@@ -2271,7 +2271,7 @@ describe('Pick tasks: adding while you pick', () => {
       },
     });
     await screen.findByRole('region', { name: 'Build the shed' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     expect(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: /^Task in / })).toHaveTextContent('Task in Learn to draw');
   });
 

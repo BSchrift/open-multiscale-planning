@@ -485,7 +485,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Meaning | Verb | State word | Toast | For |
 | --- | --- | --- | --- | --- |
 | Finish it | **Mark done** | Done | Marked {name} done. | a task, Inbox item, milestone or project |
-| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it, or by **Unmark done** in its popup, beside when it was done: Unmarked {name} |
+| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it, or by **Unmark done** in its popup, beside when it was done: Unmarked {name}; a project by **Unmark done** where Mark done was, or in its goal's Done |
 | Give up on it, keep its history | **Drop** | Dropped | Dropped {name}. | a task, milestone, project, practice or goal |
 | Set it aside until a date | **Not now** | Not now | {name}: not now. | a goal |
 | Park it out of its live list, with a way back | **Later**, **Bring back** | Later | Moved {name} to Later. Brought back {name}. | a one off without a repeat, a task in a goal's backlog |
@@ -526,6 +526,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Apple's own surfaces take Apple's title case,** with short words lower case and no ellipsis: Undo Remove from
   Calendar, Restart to Update, Not Now. That's the Mac's menu bar, dialogs and right-click menus, the iPad's menus and
   iOS's alerts.
+- **A project's Mark done is beside its status,** on its page and where it's open in place, and first in its popup. The
+  popup is the task popup's frame (`PopupShell`), opened by the project's name on its page or the pen in place: Mark
+  done, Pause and Drop, then its goal, dates and weekly aim. Milestones, tasks and notes are on its page alone.
 - **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.

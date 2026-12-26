@@ -26,10 +26,12 @@ const records: Seed[] = [
   { type: 'task', id: 't4', fields: { kind: 'project', project_id: 'p3', title: 'Two coats of white', estimate_min: 300, done_at: '2026-10-12T15:00:00Z' } },
 ];
 
-/** A picture once nothing is moving and no toast is over it. */
+/** A picture once nothing is moving. */
 async function shot(page: Page, name: string, size: string) {
   if (!SHOTS) return;
   await screenStill(page);
+  await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
   await page.screenshot({ path: `${SHOTS}/${name}-${size}.png` });
 }
 
@@ -90,10 +92,11 @@ test('a project’s popup pauses it with Undo, and keeps its bar in reach at the
   await textSize(page, 53);
   await expect(popup).toHaveClass(/\bbig\b/);
   await shot(page, '7-popup-largest-text', size);
-  const wide = await popup.evaluate((el) => [...el.querySelectorAll('button, input, select, h2')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.textContent));
+  const wide = await popup.evaluate((el) => [...el.querySelectorAll('button, input, select, h2, .pill, .pillrow span')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => `${e.tagName} ${e.textContent} ${e.clientWidth}/${e.scrollWidth}`));
   expect(wide, 'past the edge of the screen').toEqual([]);
   await popup.getByRole('button', { name: 'Save' }).scrollIntoViewIfNeeded();
   await expect(popup.getByRole('button', { name: 'Save' })).toBeInViewport();
+  await shot(page, '7-popup-largest-text-scrolled', size);
 });
 
 test('a paused project has Resume, and a done one opens from its goal with Unmark done', async ({ page }, info) => {

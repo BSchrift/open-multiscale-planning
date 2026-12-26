@@ -28,7 +28,6 @@
 
 [data-layout] .projstatus > .pillrow {
   flex: 1 1 min-content;
-  align-items: center;
 }
 
 [data-layout] .badgeline {
@@ -237,6 +236,12 @@
 [data-layout] .archrow {
   min-height: var(--tap);
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+}
+
+/* Its name, which opens it, leaves its button beside it. */
+[data-layout] .archrow .taskname {
+  flex: 1 1 min-content;
+  width: auto;
 }
 
 [data-layout] .archrow + .archrow {

@@ -80,8 +80,8 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     const rest = await section('More in Learn to bake bread');
     expect(within(rest).getByRole('button', { name: 'No project, No tasks' })).toBeVisible();
     await userEvent.click(within(rest).getByRole('button', { name: 'Done, 1 project' }));
-    await userEvent.click(within(rest).getByRole('button', { name: 'Restore Find a mill' }));
-    expect(await screen.findByText('Restored Find a mill.')).toBeVisible();
+    await userEvent.click(within(rest).getByRole('button', { name: 'Unmark done: Find a mill' }));
+    expect(await screen.findByText('Unmarked Find a mill.')).toBeVisible();
     // It goes among the goal's others, and focus to the title.
     expect(await within(await section('This stretch')).findByRole('button', { name: /^Find a mill, / })).toBeVisible();
     await waitFor(async () => expect(await title('Learn to bake bread')).toHaveFocus());
@@ -448,7 +448,7 @@ it('on desktop, a project moved to another goal goes from this one, and focus to
   await waitFor(async () => expect(await title('Learn to bake bread')).toHaveFocus());
 });
 
-it('on desktop, Mark done asks first, moves the project to the goal’s Done, and Restore brings it back with the tasks it dropped', async () => {
+it('on desktop, Mark done asks first, moves the project to the goal’s Done, and Unmark done brings it back with the tasks it dropped', async () => {
   const t = await plan('desktop', { params: { show: 'g1' } });
   await openLoaf();
   await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
@@ -463,7 +463,7 @@ it('on desktop, Mark done asks first, moves the project to the goal’s Done, an
   expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
   expect((await record(t, 'task', 't2'))?.cancelled_at).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Done, 1 project' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Restore Bake a sourdough loaf' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Unmark done: Bake a sourdough loaf' }));
   expect(await screen.findByRole('button', { name: /^Bake a sourdough loaf, / })).toBeVisible();
   expect((await record(t, 'project', 'p1'))?.state).toBe('active');
   expect((await record(t, 'task', 't2'))?.cancelled_at).toBeNull();

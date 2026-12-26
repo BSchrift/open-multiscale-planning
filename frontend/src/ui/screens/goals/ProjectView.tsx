@@ -473,7 +473,7 @@ export function ProjectPage(props: {
   const tags = plan.tasks.map((t) => tagsOf(t.tags));
   const shown = tags.filter((t) => matchesFilter(t, filter)).length;
   const title = (
-    <h1 aria-label={plan.project.title} aria-describedby={!closed && (known.length > 0 || filter) ? statusId : undefined}>
+    <h1 aria-describedby={!closed && (known.length > 0 || filter) ? statusId : undefined}>
       <button ref={name} className="taskpopname" type="button" aria-haspopup="dialog" aria-label={`Edit ${plan.project.title}`} onClick={() => openProject(plan.project.id)}>
         <span>{plan.project.title}</span>
         <span className="pen" aria-hidden="true">

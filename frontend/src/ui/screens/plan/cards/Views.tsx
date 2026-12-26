@@ -499,7 +499,7 @@ function FutureItem({ plan, row, open, onToggle }: { plan: PlanModel; row: Stret
   );
 }
 
-/** A goal's done projects, each with Restore. A name opens its popup. */
+/** A goal's done projects, each with Unmark done. A name opens its popup. */
 function DoneProjects({ plans }: { plans: readonly ProjectPlan[] }) {
   const changes = useProjectChanges();
   const [open, setOpen] = useState(false);
@@ -515,10 +515,10 @@ function DoneProjects({ plans }: { plans: readonly ProjectPlan[] }) {
             <Button
               size="compact"
               type="button"
-              aria-label={`Restore ${plan.project.title}`}
-              onClick={() => void changes.reopen(plan.project, 'Restore')}
+              aria-label={`Unmark done: ${plan.project.title}`}
+              onClick={() => void changes.reopen(plan.project)}
             >
-              Restore
+              Unmark done
             </Button>
           </div>
         ))}

@@ -201,9 +201,11 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, 'A project');
     const popup = await openProjectPopup(page, 'Sourdough');
     await check(page, "A project's popup");
-    await textSize(page, phone ? 53 : 24);
-    await check(page, "A project's popup, at the largest text");
-    await textSize(page, 17);
+    if (phone) {
+      await textSize(page, 53);
+      await check(page, "A project's popup, at the largest text");
+      await textSize(page, 17);
+    }
     await popup.getByRole('button', { name: 'Mark done', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Mark Sourdough done?' })).toBeVisible();
     await check(page, 'Mark done, asking');

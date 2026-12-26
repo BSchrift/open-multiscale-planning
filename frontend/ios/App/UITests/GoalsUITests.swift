@@ -22,34 +22,40 @@ final class GoalsUITests: ShellTestCase {
         app.type("Draft chapters\n", into: name)
         // It ends where the stretch it was added in ends.
         exists(app.labeled(startingWith: "Project added, "))
-        // Project settings, at the foot of the project's page, opens a dialog, so iOS calls it a pop-up button: matched
-        // by its label alone.
-        let settings = app.labeled("Project settings")
-        app.tap(app.webButton(startingWith: "Draft chapters"), until: settings)
+        // Its name, at the top of its page, opens its popup, so iOS calls it a pop-up button: matched by its label alone.
+        let edit = app.labeled("Edit Draft chapters")
+        app.tap(app.webButton(startingWith: "Draft chapters"), until: edit)
 
-        // Project settings change nothing on Cancel: the goal picked here stays unsaved, as the warning before the goal
-        // is deleted shows. A new name saves from the keyboard.
-        app.tap(settings, until: name)
+        // The popup changes nothing on Cancel: the goal picked here stays unsaved, as the warning before the goal is
+        // deleted shows. A new name saves from the keyboard.
+        let rename = app.labeled("Rename Draft chapters")
+        app.tap(edit, until: rename)
         app.pickOption("Learn to bake bread", in: "Goal", showing: "Write a book")
         app.tapWeb("Cancel")
-        gone(name)
-        app.tap(settings, until: name)
+        gone(rename)
+        app.tap(edit, until: rename)
+        app.tap(rename, until: name)
         app.replaceText(in: name, with: "Draft ten chapters\n")
         app.tapAway(app.webText("Saved Draft ten chapters."))
 
-        // Drop and Mark done each ask first, in place of their buttons. The question's Cancel comes after the dialog's
-        // own.
-        app.tap(settings, until: name)
+        // Drop asks first, in place of the popup's actions. The question's Cancel comes before the popup's own.
+        let renamed = app.labeled("Rename Draft ten chapters")
+        app.tap(app.labeled("Edit Draft ten chapters"), until: renamed)
         let drop = app.webButton("Yes, drop")
         app.tapWeb("Drop", until: drop)
-        app.tapLast("Cancel")
+        app.tapWeb(startingWith: "Cancel")
         gone(drop)
+        app.tapWeb("Cancel")
+        gone(renamed)
+
+        // Mark done, beside its status on its page, asks in its place, and the page stays, with Unmark done there. The
+        // project waits under Archived, at the foot of Plan's cards, where the toast could sit over it.
         app.tapWeb("Mark done", until: app.webButton("Yes, mark done"))
-        // Done, it leaves its page for its goal. It waits under Archived, at the foot of Plan's cards, where the toast could
-        // sit over it.
         let marked = app.webText("Marked Draft ten chapters done.")
         app.tapWeb("Yes, mark done", until: marked)
         app.tapAway(marked)
+        exists(app.webButton("Unmark done"))
+        app.tapWeb("Back to Write a book", until: app.webButton("Back to Plan"))
         let restore = app.webButton("Restore Draft ten chapters")
         app.tapWeb("Back to Plan", until: app.webButton("Archived (1)"))
         app.tapWeb("Archived (1)", until: restore)

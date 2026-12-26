@@ -8,7 +8,7 @@
 // It refuses an 11th tag, saying so, since setTags would throw on it. What changed is said politely, as "tag errands",
 // since VoiceOver reads the # aloud.
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { tagList } from '../../../core/queries';
 import { MAX_TAGS, normalTag, suggestTags } from '../../../core/tags';
@@ -76,7 +76,8 @@ export function TagField(props: {
   // Where focus goes once the change has drawn: a pill's remove button, by place, Add tag, or the field.
   const focusNext = useRef<number | 'add' | 'input' | null>(props.open && !phone ? 'input' : null);
 
-  useEffect(() => {
+  // As it draws, not after: an effect still waiting from the change before would run first, and find no field yet.
+  useLayoutEffect(() => {
     const to = focusNext.current;
     if (to === null) return;
     focusNext.current = null;

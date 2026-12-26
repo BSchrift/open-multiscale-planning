@@ -213,7 +213,7 @@ test('a search and the tag filter find what was done, and the end of the list br
   await expect(done(page).getByText('No matches for “nothing like it”')).toBeVisible();
   await search(page).fill('');
 
-  await done(page).getByRole('button', { name: 'Tags, showing all' }).click();
+  await done(page).getByRole('button', { name: 'Filter by tag, showing all' }).click();
   await page.getByRole('option', { name: '#errands, 11 here' }).click();
   await page.keyboard.press('Escape');
   await expect(done(page).locator('.tagslot .tagcount')).toHaveText('11 of 108');

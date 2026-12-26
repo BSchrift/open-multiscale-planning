@@ -66,7 +66,7 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
       await block(w, 't1b', 't1', '16:00', '17:00');
     }, { layout });
     await blockNamed(/^Draft chapter five, 4pm to 5pm/);
-    expect(screen.queryByRole('button', { name: /^Tags, showing/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Filter by tag, showing/ })).toBeNull();
   });
 
   it('with a tag chosen, veils the blocks and events without it, never the one under way, and leaves it off the ones with it', async () => {
@@ -91,7 +91,7 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
 
   it("puts the slot after the title, and on phone at rest before the title's menu, then on a row of its own", async () => {
     await open(day, { layout });
-    const button = await screen.findByRole('button', { name: 'Tags, showing all' });
+    const button = await screen.findByRole('button', { name: 'Filter by tag, showing all' });
     const heading = screen.getByRole('heading', { name: 'Today', level: 1 });
     if (layout === 'desktop') {
       expect(heading.parentElement!.contains(button)).toBe(true);
@@ -110,7 +110,7 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
     // The picker stays open as the first tag is ticked, and the screen behind changes at once.
     expect(screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' })).toBeInTheDocument();
     expect(await blockNamed(/^Budget review with Lee, 4pm to 5pm/)).toHaveClass('veiled');
-    if (layout === 'phone') expect(screen.getByRole('button', { name: 'Tags, showing only #errands' }).closest('.tdslot')).toHaveClass('on');
+    if (layout === 'phone') expect(screen.getByRole('button', { name: 'Filter by tag, showing only #errands' }).closest('.tdslot')).toHaveClass('on');
   });
 });
 

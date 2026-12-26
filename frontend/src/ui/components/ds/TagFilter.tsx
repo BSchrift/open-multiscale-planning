@@ -1,5 +1,5 @@
-// The tag filter: one slot, in the same place on every screen it acts on (docs/design.md). At rest a quiet Tags button,
-// shown once you have a tag. With tags chosen, the button holds their pills, then Show all and the count. It's one menu
+// The tag filter: one slot, in the same place on every screen it acts on (docs/design.md). At rest a quiet Filter button,
+// shown once you have a tag, and on One offs before that too. With tags chosen, the button holds their pills, then Show all and the count. It's one menu
 // button in both states, opening the picker: a popover under it on desktop, the Tags sheet on phone, where ticking a tag
 // changes the screen behind at once. The count is also polite status text, which each screen's title points at with
 // aria-describedby. The filter lasts on this device until Show all or the day changes (useTagFilter), and every screen
@@ -20,6 +20,9 @@ import { Segmented } from './Controls';
 import { TagChooser } from './TagChooser';
 import type { TagGroup } from './TagChooser';
 import { TagPill } from './TagPill';
+
+/** What the filter and Settings › Tags say to someone with no tags. */
+export const NO_TAGS_YET = "No tags yet. Type # and a word in Capture, or add one in a task's Tags.";
 
 const joiner = (filter: Filter) => (filter.match === 'all' ? 'and' : 'or');
 /** The chosen tags as the button names them: "#errands or #work". */
@@ -42,8 +45,10 @@ export const filterShown = () => slots > 0;
 export function TagFilter(props: {
   filter: Filter | null;
   onChange(filter: Filter | null): void;
-  /** Every tag on this device: the tag list's names. With none, and none chosen, the slot draws nothing. */
+  /** Every tag on this device: the tag list's names. With none, and none chosen, the slot draws nothing, unless `always`. */
   known: readonly string[];
+  /** Shown with no tags too, where opening it says how to add one. */
+  always?: boolean;
   /** How many of this screen's items have each tag (hereCounts): a list's rows, or a calendar's blocks in view. */
   here: ReadonlyMap<string, number>;
   /** The items showing and all of them, for "3 of 7"; Process gives its place, "1 of 3". */
@@ -97,7 +102,7 @@ export function TagFilter(props: {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!known.length && !filter) return null;
+  if (!known.length && !filter && !props.always) return null;
 
   const unit = props.unit ? ` ${props.unit}` : '';
   const count = `${props.shown} of ${props.total}${unit}`;
@@ -156,20 +161,22 @@ export function TagFilter(props: {
       <div ref={wrap} className="tagslotwrap">
         <Button
           ref={button}
-          variant="quiet"
+          // Beside One offs' Add on phone it's drawn as that is.
+          variant={props.always && phone && !filter ? 'secondary' : 'quiet'}
           size="compact"
           pills={!!filter}
           className="tagfilterbtn"
           type="button"
+          {...(filter ? {} : { icon: 'filter' as const })}
           iconEnd="chevron-down"
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-keyshortcuts="Alt+T"
-          label={filter ? `Tags, showing ${filter.tags.length === 1 ? 'only ' : ''}${tagsNamed(filter)}` : 'Tags, showing all'}
+          label={filter ? `Filter by tag, showing ${filter.tags.length === 1 ? 'only ' : ''}${tagsNamed(filter)}` : 'Filter by tag, showing all'}
           title="Show only a tag (⌥T)"
           onClick={() => (open ? close() : setOpen(true))}
         >
-          {held ?? 'Tags'}
+          {held ?? 'Filter'}
         </Button>
         {open && (
           <Picker
@@ -242,7 +249,9 @@ function Picker(props: {
     { key: 'elsewhere', label: 'Elsewhere', rows: names.filter((t) => found.has(t) && !props.here.get(t)).sort(byName).map(row) },
   ];
 
-  const body = (
+  const body = !names.length ? (
+    <p className="quiet tagpicknone">{NO_TAGS_YET}</p>
+  ) : (
     <TagChooser groups={groups} q={props.q} onSearch={props.onSearch} onToggle={props.onToggle} colourOf={props.colourOf} phone={phone}>
       {chosen.length > 1 && (
         <div className="tagmatch">
@@ -256,7 +265,7 @@ function Picker(props: {
       </button>
     </TagChooser>
   );
-  const foot = props.onManage && (
+  const foot = props.onManage && names.length > 0 && (
     <div className="tagpickfoot">
       <Button variant="link" type="button" onClick={props.onManage}>
         Manage tags
@@ -266,7 +275,7 @@ function Picker(props: {
 
   if (phone) {
     return (
-      <Sheet label="Tags" tall className="tagpicker" onClose={onClose}>
+      <Sheet label="Tags" tall={names.length > 0} className="tagpicker" onClose={onClose}>
         <div className="tagsheethead">
           <h2>Tags</h2>
           <Button variant="quiet" type="button" onClick={onClose}>

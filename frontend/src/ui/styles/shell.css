@@ -313,14 +313,6 @@ p {
   --above: calc(60px + var(--space-3) - var(--bar));
 }
 
-/* Beside and under the bar the page can't be read, so it can't be pressed. */
-[data-layout='phone'] .tabblur::after {
-  content: '';
-  position: absolute;
-  inset: var(--above) 0 0;
-  pointer-events: auto;
-}
-
 [data-layout='phone'] .tabblur i {
   display: var(--haze);
   position: absolute;

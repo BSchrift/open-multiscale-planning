@@ -197,8 +197,13 @@ const sliding = (page: Page) => page.locator('.pane[data-enter], .pane[data-leav
  * once two frames in a row draw it in one place, which on a busy machine it can be part way across the screen, so the
  * press landed beside it. A read that doesn't wait, such as boundingBox, still needs seed.ts's screenStill first.
  */
-export const test = (onMac ? (mac as unknown as typeof base) : base).extend({
-  page: async ({ page }, use) => {
+export const test = (onMac ? (mac as unknown as typeof base) : base).extend<{ blur: boolean }>({
+  blur: [false, { option: true }],
+  page: async ({ page, blur }, use) => {
+    // As with the iPhone's Reduce Transparency on, which keeps the ground solid under the phone's tab bar. WebKit on Linux
+    // draws the blur there without a graphics card, which took a third longer over every phone test. tab-bar.spec.ts has
+    // the blur.
+    if (!blur) await page.addInitScript(() => addEventListener('DOMContentLoaded', () => document.documentElement.toggleAttribute('data-solid', true)));
     await page.addLocatorHandler(sliding(page), async () => {});
     await use(page);
   },

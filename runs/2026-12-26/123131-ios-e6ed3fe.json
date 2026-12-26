@@ -1,0 +1,260 @@
+{
+ "kind": "ios",
+ "commit": "e6ed3fe4f7a27ea9dce661f9d5cbf8d0dc28984a",
+ "runner": "macos-15",
+ "at": "2026-12-26T12:31:31.539Z",
+ "rows": [
+  {
+   "kpi": "capture.open",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 164,
+   "p95": 275,
+   "p99": 408
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 203,
+   "p95": 331,
+   "p99": 562
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 90,
+   "p50": 123,
+   "p95": 211,
+   "p99": 245
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 90,
+   "p50": 145,
+   "p95": 537,
+   "p99": 578
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 178,
+   "p95": 339,
+   "p99": 386
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 269,
+   "p95": 618,
+   "p99": 723
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 7986,
+   "p95": 7986,
+   "p99": 7986
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 2777,
+   "p95": 2777,
+   "p99": 2777
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 5,
+   "p50": 47,
+   "p95": 82,
+   "p99": 82
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 5,
+   "p50": 46,
+   "p95": 113,
+   "p99": 113
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 60,
+   "p50": 175,
+   "p95": 234,
+   "p99": 316
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 60,
+   "p50": 196,
+   "p95": 357,
+   "p99": 495
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 194,
+   "p95": 570,
+   "p99": 583
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 187,
+   "p95": 438,
+   "p99": 634
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 331,
+   "p95": 500,
+   "p99": 627
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 349,
+   "p95": 576,
+   "p99": 657
+  },
+  {
+   "kpi": "mem.app",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 62,
+   "p95": 62,
+   "p99": 62
+  },
+  {
+   "kpi": "mem.app",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 62,
+   "p95": 62,
+   "p99": 62
+  },
+  {
+   "kpi": "mem.webview",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 344,
+   "p95": 344,
+   "p99": 344
+  },
+  {
+   "kpi": "mem.webview",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 357,
+   "p95": 357,
+   "p99": 357
+  },
+  {
+   "kpi": "mem.events",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0
+  },
+  {
+   "kpi": "mem.events",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0
+  },
+  {
+   "kpi": "battery.idle.cpu",
+   "platform": "iphone",
+   "scenario": "idle",
+   "n": 1,
+   "p50": 7313,
+   "p95": 7313,
+   "p99": 7313
+  },
+  {
+   "kpi": "battery.idle.syncs",
+   "platform": "iphone",
+   "scenario": "idle",
+   "n": 1,
+   "p50": 2,
+   "p95": 2,
+   "p99": 2
+  },
+  {
+   "kpi": "battery.idle.timers",
+   "platform": "iphone",
+   "scenario": "idle",
+   "n": 1,
+   "p50": 221,
+   "p95": 221,
+   "p99": 221
+  },
+  {
+   "kpi": "battery.busy.cpu",
+   "platform": "iphone",
+   "scenario": "busy",
+   "n": 1,
+   "p50": 12745,
+   "p95": 12745,
+   "p99": 12745
+  },
+  {
+   "kpi": "battery.busy.bytes",
+   "platform": "iphone",
+   "scenario": "busy",
+   "n": 1,
+   "p50": 1.9,
+   "p95": 1.9,
+   "p99": 1.9
+  },
+  {
+   "kpi": "battery.busy.syncs",
+   "platform": "iphone",
+   "scenario": "busy",
+   "n": 1,
+   "p50": 7,
+   "p95": 7,
+   "p99": 7
+  }
+ ]
+}

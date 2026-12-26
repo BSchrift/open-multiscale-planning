@@ -170,7 +170,7 @@ describe('Capture with tags, on desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add tag' }));
     await userEvent.keyboard('home{Enter}');
     const saves = document.querySelector('.capsaves') as HTMLElement;
-    expect(within(saves).getByRole('button', { name: 'Remove tag home' })).toBeInTheDocument();
+    await within(saves).findByRole('button', { name: 'Remove tag home' });
     expect(field()).toHaveAccessibleDescription('Saves as Call the plumber, tags: calls, home');
     await userEvent.click(field());
     await userEvent.keyboard('{End}{Enter}');

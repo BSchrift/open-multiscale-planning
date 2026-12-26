@@ -9,6 +9,7 @@ import { SyncError, syncStatus, unsyncedChanges } from './sync';
 import type { SyncSend } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { createSyncRunner, startAppSync } from './syncRunner';
+import type { Reports } from './telemetry';
 import { createDiagnosticLog, watchErrors } from './diagnosticLog';
 import { perf } from './perf';
 import { memoryLifecycle, memoryWidgets } from '../platform/memory';
@@ -818,6 +819,77 @@ describe('startAppSync', () => {
       vi.doUnmock('./telemetry');
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('the Diagnostics switch', () => {
+    type Started = { headers(): Promise<Record<string, string>>; resource: Record<string, unknown>; fresh?: boolean; since?: string; stop: ReturnType<typeof vi.fn> };
+    const started: Started[] = [];
+    beforeEach(() => {
+      started.length = 0;
+      vi.stubGlobal('window', new EventTarget());
+      vi.doMock('./telemetry', () => ({
+        startTelemetry: async (deps: Omit<Started, 'stop'>) => {
+          const run = { ...deps, stop: vi.fn() };
+          started.push(run);
+          return run;
+        },
+      }));
+    });
+    afterEach(() => {
+      vi.doUnmock('./telemetry');
+      vi.unstubAllGlobals();
+    });
+
+    async function signedIn(reports?: Reports) {
+      const platform = await createTestPlatform();
+      const fetchFn = vi.fn(async () => new Response(JSON.stringify({ access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 })));
+      const sync = startAppSync(platform, fixedClock(NOW), { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' }, { fetch: fetchFn, ...(reports ? { reports } : {}) });
+      await sync.signIn();
+      const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
+      platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
+      await vi.advanceTimersByTimeAsync(0);
+      return sync;
+    }
+
+    it('off when the app opens, starts no reports until it is turned on', async () => {
+      const sync = await signedIn({ on: false });
+      await vi.dynamicImportSettled();
+      expect(started).toEqual([]);
+      sync.setReports({ on: true, since: '2026-11-04' });
+      await vi.waitFor(() => expect(started).toHaveLength(1));
+      expect(started[0]).toMatchObject({ fresh: true, since: '2026-11-04' });
+      sync.stop();
+    });
+
+    it('turned off, stops and drops what waits to be sent; turned on, starts a new run', async () => {
+      const sync = await signedIn();
+      await vi.waitFor(() => expect(started).toHaveLength(1));
+      expect(started[0]!.fresh).toBeFalsy();
+      await vi.waitFor(async () => expect(await started[0]!.headers()).toMatchObject({ authorization: 'Bearer access-1' }));
+      sync.setReports({ on: false });
+      expect(started[0]!.stop).toHaveBeenCalledOnce();
+      // What was queued goes to the exporter as it stops, which sends nothing when its headers throw.
+      await expect(started[0]!.headers()).rejects.toThrow();
+      sync.setReports({ on: true, since: '2026-11-04' });
+      await vi.waitFor(() => expect(started).toHaveLength(2));
+      expect(await started[1]!.headers()).toMatchObject({ authorization: 'Bearer access-1' });
+      await expect(started[0]!.headers()).rejects.toThrow();
+      expect(started[1]!.resource['session.id']).not.toBe(started[0]!.resource['session.id']);
+      sync.stop();
+      expect(started[1]!.stop).toHaveBeenCalledOnce();
+    });
+
+    it('turned off while they start, stops them once they have', async () => {
+      const sync = await signedIn();
+      sync.setReports({ on: false });
+      await vi.dynamicImportSettled();
+      await flush();
+      for (const run of started) {
+        expect(run.stop).toHaveBeenCalled();
+        await expect(run.headers()).rejects.toThrow();
+      }
+      sync.stop();
+    });
   });
 
   it('after a 429 that says how long, sends nothing to the API until then, telemetry neither, and syncs by itself after', async () => {

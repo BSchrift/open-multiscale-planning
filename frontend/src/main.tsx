@@ -11,6 +11,7 @@ import { startAppSync } from './core/syncRunner';
 import { createUpdater } from './core/updates';
 import { createPlatform } from './platform';
 import { AREAS } from './ui/app/registry';
+import { diagnosticsKept } from './ui/app/diagnostics';
 import { forgetScreenState } from './ui/app/screenState';
 import { Shell } from './ui/app/Shell';
 import { AppProvider } from './ui/app/store';
@@ -86,7 +87,7 @@ createPlatform(__APP_CONFIG__.env).then(
     });
     root.render(
       <StrictMode>
-        <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, { forget: forgetScreenState, ...(updates ? { updates } : {}) })} updates={updates} build={build} privacyUrl={__APP_CONFIG__.privacyUrl}>
+        <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, { forget: forgetScreenState, reports: diagnosticsKept(), ...(updates ? { updates } : {}) })} updates={updates} build={build} privacyUrl={__APP_CONFIG__.privacyUrl}>
           <Shell />
         </AppProvider>
       </StrictMode>,

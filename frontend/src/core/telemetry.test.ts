@@ -13,7 +13,7 @@ afterEach(() => vi.useRealTimers());
 async function setup(
   snapshot?: Partial<DiagnosticsSnapshot>,
   updates?: Pick<Updater, 'status' | 'subscribe' | 'rolledBack' | 'app'>,
-  more: Pick<Parameters<typeof startTelemetry>[0], 'syncs' | 'energy'> = {},
+  more: Pick<Parameters<typeof startTelemetry>[0], 'syncs' | 'energy' | 'fresh' | 'since'> = {},
 ) {
   const exporter = new InMemoryLogRecordExporter();
   let warn: (() => void) | undefined;
@@ -133,6 +133,37 @@ describe('startTelemetry', () => {
     await vi.advanceTimersByTimeAsync(300_000);
     expect((await t.events()).filter((e) => e.eventName?.startsWith('app.energy.'))).toHaveLength(2);
     t.telemetry.stop();
+  });
+
+  it('turned on again, drops what was kept while it was off: the last run, updates, syncs, energy and reports', async () => {
+    const kept = { daily: [{ day: '2026-11-03', cpuSeconds: 5 }], exceptions: [{ kind: 'cpu' as const, cpuSeconds: 80 }] };
+    const updates: Pick<Updater, 'status' | 'subscribe' | 'rolledBack' | 'app'> = {
+      status: () => ({ state: 'failed', failure: 'network' }) as UpdateStatus,
+      subscribe: () => () => undefined,
+      rolledBack: async () => 41,
+      app: { updated: async () => ({ from: 1, to: 2 }) } as unknown as NonNullable<Updater['app']>,
+    };
+    const syncs = vi.fn().mockReturnValueOnce({ count: 40, bytes: 9000 }).mockReturnValue({ count: 1, bytes: 50 });
+    const sample = vi
+      .fn()
+      .mockResolvedValueOnce({ power: {}, processes: [{ process: 'main', cpuPercent: 90, idleWakeupsPerSecond: 9 }] })
+      .mockResolvedValue({ power: {}, processes: [{ process: 'main', cpuPercent: 2, idleWakeupsPerSecond: 1 }] });
+    const reports = vi.fn().mockResolvedValueOnce(kept).mockResolvedValue({ daily: [], exceptions: [] });
+    const t = await setup({ previous: { peak: 1, last: 1, warnings: 0, state: 'active', uptime: 9 } }, updates, { fresh: true, syncs, energy: { sample, reports } });
+    expect((await t.events()).map((e) => e.eventName)).toEqual(['app.start']);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const later = (await t.events()).slice(1);
+    expect(later.map((e) => e.eventName).sort()).toEqual(['app.energy.sample', 'app.heartbeat', 'app.sync.count']);
+    expect(later.find((e) => e.eventName === 'app.sync.count')!.attributes).toMatchObject({ 'sync.count': 1 });
+    expect(later.find((e) => e.eventName === 'app.energy.sample')!.attributes).toMatchObject({ 'energy.cpu_percent': 2 });
+  });
+
+  // iOS hands a day over after it ends, so one from while it was off can come after it's turned on.
+  it("never sends MetricKit's day for the day it was turned on again, or one before", async () => {
+    const daily = ['2026-11-02', '2026-11-03', '2026-11-04'].map((day) => ({ day, cpuSeconds: 5 }));
+    const t = await setup(undefined, undefined, { since: '2026-11-03', energy: { sample: async () => ({ power: {} }), reports: async () => ({ daily, exceptions: [] }) } });
+    const days = (await t.events()).filter((e) => e.eventName === 'app.energy.daily').map((e) => e.attributes['energy.day']);
+    expect(days).toEqual(['2026-11-04']);
   });
 
   it('still sends the heartbeat when the battery cannot be read', async () => {

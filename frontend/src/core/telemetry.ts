@@ -60,6 +60,13 @@ export interface Energy {
   reports?(): Promise<MetricReports>;
 }
 
+/** Whether this device reports how the app runs, as chosen in Settings > Diagnostics. */
+export interface Reports {
+  on: boolean;
+  /** The UTC day they were last turned on again, if they ever were off. */
+  since?: string;
+}
+
 const FLUSH_MS = 60_000;
 /**
  * How often a heartbeat is sent, with the syncs since the last one and the Mac's energy. At one a minute heartbeats were
@@ -105,12 +112,16 @@ export async function startTelemetry(deps: {
   energy?: Energy;
   /** The sync requests answered since the last call, and the bytes they carried, which drain the battery. */
   syncs?(): { count: number; bytes: number };
+  /** They were just turned on again: what the device kept while they were off is dropped. */
+  fresh?: boolean;
+  /** The UTC day they were last turned on again. MetricKit's days up to it cover time they were off, so aren't sent. */
+  since?: string | undefined;
   /** The screen on show, such as week. */
   screen(): string | undefined;
   /** Where errors and visibility changes arrive: the window. */
   target: Pick<Window, 'addEventListener' | 'removeEventListener'> & { document?: Pick<Document, 'visibilityState' | 'getElementsByTagName'> };
 }) {
-  const { now, diagnostics, screen, target } = deps;
+  const { now, diagnostics, screen, target, fresh, since } = deps;
   const started = now();
   const snap = await diagnostics?.snapshot().catch(() => undefined);
   const provider = new LoggerProvider({
@@ -146,7 +157,7 @@ export async function startTelemetry(deps: {
 
   record('app.start', snap ? { 'app.page_loads': snap.pageLoads, 'process.memory.usage': snap.footprint } : {});
   const last = snap?.previous;
-  if (last) {
+  if (last && !fresh) {
     record('app.last_session', {
       'app.last_session.state': last.state,
       'process.memory.peak': last.peak,
@@ -159,10 +170,10 @@ export async function startTelemetry(deps: {
   // A bundle that never reported ready can't report itself, so the one loaded after it does.
   const { updates } = deps;
   const rolledBack = await updates?.rolledBack().catch(() => null);
-  if (rolledBack) record('app.update.rollback', { 'app.update.build': rolledBack });
+  if (rolledBack && !fresh) record('app.update.rollback', { 'app.update.build': rolledBack });
   // On the first launch of a Mac app that replaced itself, with the app builds before and after.
   const installed = await updates?.app?.updated().catch(() => null);
-  if (installed) record('app.update.installed', { 'app.update.from': installed.from, 'app.update.build': installed.to });
+  if (installed && !fresh) record('app.update.installed', { 'app.update.from': installed.from, 'app.update.build': installed.to });
   let downloading: number | undefined;
   const updateChecked = () => {
     const status = updates!.status();
@@ -177,7 +188,7 @@ export async function startTelemetry(deps: {
     });
   };
   // A check that finished before this started is reported too.
-  if (updates) updateChecked();
+  if (updates && !fresh) updateChecked();
   const stopUpdates = updates?.subscribe(updateChecked);
 
   const onError = (event: Event) => record('exception', errorPlace(event as ErrorEvent));
@@ -213,10 +224,14 @@ export async function startTelemetry(deps: {
   // MetricKit delivers a day about once a day, often at launch, so it's looked for then and with each heartbeat.
   const metricReports = async () => {
     const reports = await deps.energy?.reports?.().catch(() => undefined);
-    for (const day of reports?.daily ?? []) record('app.energy.daily', dailyAttributes(day));
+    for (const day of reports?.daily ?? []) if (!since || day.day > since) record('app.energy.daily', dailyAttributes(day));
     for (const exception of reports?.exceptions ?? []) record('app.energy.exception', exceptionAttributes(exception));
   };
-  await metricReports();
+  if (fresh) {
+    // Each hands over what it has counted since it was last asked.
+    await Promise.all([deps.energy?.sample().catch(() => undefined), deps.energy?.reports?.().catch(() => undefined)]);
+    deps.syncs?.();
+  } else await metricReports();
   const timer = setInterval(() => {
     void heartbeat();
     void metricReports();

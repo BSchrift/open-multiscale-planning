@@ -248,7 +248,7 @@ extension SignedInUITests {
         let app = launchApp()
         app.tapWeb("Skip", until: app.webText("Unavailable hours"))
         app.tapWeb("Next")
-        app.tapWeb("Skip")
+        app.tapWeb("Skip", until: app.webButton("More"))
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")

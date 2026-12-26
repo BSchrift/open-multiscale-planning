@@ -103,7 +103,7 @@ describe('Settings', () => {
     it("reports how the app runs until Diagnostics is unticked, and keeps the choice on this device's storage", async () => {
       const sync = fakeSync();
       await renderScreen('settings', { layout, sync: sync as unknown as AppSync });
-      const reports = await screen.findByRole('checkbox', { name: 'Diagnostics' });
+      const reports = await screen.findByRole('checkbox', { name: 'Send diagnostics' });
       expect(reports).toBeChecked();
       await userEvent.click(reports);
       expect(reports).not.toBeChecked();

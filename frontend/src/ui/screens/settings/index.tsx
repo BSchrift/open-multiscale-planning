@@ -602,9 +602,9 @@ function Diagnostics(props: { layout: Layout }) {
         <div>
           <label className="taskrow">
             <Checkbox checked={reports.on} onChange={toggle} />
-            <span>Diagnostics</span>
+            <span>Send diagnostics</span>
           </label>
-          <p className="small quiet">Sends how the app runs on this device.</p>
+          <p className="small quiet">How the app runs on this device.</p>
         </div>
       </div>
       <div className={row}>

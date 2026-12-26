@@ -93,13 +93,6 @@ describe('Settings', () => {
       expect(document.documentElement).not.toHaveAttribute('data-theme');
     });
 
-    it('links to the source code, opening outside the app', async () => {
-      await renderScreen('settings', { layout });
-      const link = await screen.findByRole('link', { name: 'Source code' });
-      expect(link).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
-      expect(link).toHaveAttribute('target', '_blank');
-    });
-
     it("reports how the app runs until Diagnostics is unticked, and keeps the choice on this device's storage", async () => {
       const sync = fakeSync();
       await renderScreen('settings', { layout, sync: sync as unknown as AppSync });
@@ -126,7 +119,7 @@ describe('Settings', () => {
 
     it('has no privacy policy link in a build with no site to link to', async () => {
       await renderScreen('settings', { layout });
-      await screen.findByRole('link', { name: 'Source code' });
+      await screen.findByRole('checkbox', { name: 'Send diagnostics' });
       expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
     });
   });

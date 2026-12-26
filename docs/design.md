@@ -548,7 +548,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   no tag colour read outside `components/ds/tags.css`;
   no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
-  token read in code outside `app/motion.ts`. A failure names
+  token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,
+  which slows every change of screen. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;

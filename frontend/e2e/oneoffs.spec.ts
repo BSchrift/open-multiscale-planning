@@ -18,18 +18,11 @@ const records: Seed[] = [
   },
 ];
 
-async function openOneOffs(page: Page, phone: boolean) {
+async function openOneOffs(page: Page) {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   const nav = page.getByRole('navigation', { name: 'Main' });
-  if (phone) {
-    await nav.getByRole('button', { name: 'More' }).click();
-    const row = page.getByRole('button', { name: /^One offs/ });
-    await expect(row).toContainText('4 to do');
-    await row.click();
-  } else {
-    await nav.getByRole('button', { name: 'One offs' }).click();
-  }
+  await nav.getByRole('button', { name: 'One offs' }).click();
   await expect(pane(page, 'One offs').getByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
   await screenStill(page);
 }
@@ -38,7 +31,7 @@ const boxes = (page: Page) => pane(page, 'One offs').getByRole('checkbox');
 
 test('lists, ticks until the day changes, and shows what was finished', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openOneOffs(page, phone);
+  await openOneOffs(page);
   await expect(boxes(page)).toHaveCount(4);
   const names = await boxes(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(names).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done']);
@@ -85,7 +78,7 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
 
 test('adds one offs of each kind, and dates one in place', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openOneOffs(page, phone);
+  await openOneOffs(page);
 
   const openForm = async () => {
     if (!phone) return pane(page, 'One offs').getByRole('form', { name: 'Add a one off' });
@@ -122,7 +115,7 @@ test('adds one offs of each kind, and dates one in place', async ({ page }, info
 
 test('repeats weekly on chosen days, and changing it keeps them', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  await openOneOffs(page, phone);
+  await openOneOffs(page);
   if (phone) await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
   let form = phone ? page.getByRole('dialog', { name: 'Add a one off' }) : pane(page, 'One offs').getByRole('form', { name: 'Add a one off' });
   await form.getByLabel('Title').fill('Put the bins out');
@@ -160,7 +153,7 @@ test('repeats weekly on chosen days, and changing it keeps them', async ({ page 
 
 test('phone: a tall sheet rises above the keyboard without its top going off the screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
-  await openOneOffs(page, true);
+  await openOneOffs(page);
   await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add a one off' });
   // The twelve months make the sheet taller than the room a keyboard leaves.

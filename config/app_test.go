@@ -114,14 +114,13 @@ func TestOnlyProdsUserImpactingAlarmsPage(t *testing.T) {
 	}
 }
 
-// Prod runs shadow for a week before on, as docs/releasing.md says.
-func TestCalendarPushIsInShadowOnProd(t *testing.T) {
-	for name, want := range map[string]string{"local": "on", "staging": "on", "prod": "shadow"} {
+func TestCalendarPushIsOnEverywhere(t *testing.T) {
+	for name, want := range map[string]string{"local": "on", "staging": "on", "prod": "on"} {
 		if env, _ := ForEnv(name); env.Calendar.Push != want {
 			t.Errorf("%s: calendar.push %q", name, env.Calendar.Push)
 		}
 	}
-	if problems := loadProblems(t, files(t, `push: "shadow"`, `push: "sometimes"`)); !strings.Contains(problems, `env/prod.yaml: calendar.push is "sometimes", but it is off, shadow or on`) {
+	if problems := loadProblems(t, files(t, "shadow (docs/releasing.md).\n  push: \"on\"", "shadow (docs/releasing.md).\n  push: \"sometimes\"")); !strings.Contains(problems, `env/prod.yaml: calendar.push is "sometimes", but it is off, shadow or on`) {
 		t.Fatal(problems)
 	}
 }

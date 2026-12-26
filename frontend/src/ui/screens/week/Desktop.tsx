@@ -16,17 +16,17 @@ import type { Slot, Work } from '../../../core/slots';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp, useQuery } from '../../app/store';
+import { useApp } from '../../app/store';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { PlanCard } from '../../components/planning/PlanCard';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
 import { cardWeek, planCard, planningWeekOf } from '../../../core/planning';
+import type { PlanCardInput } from '../../../core/planning';
 import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TimeUse } from '../../components/week/TimeUse';
-import { loadPlanCard } from '../today/data';
 import { SinceLine } from '../../components/planning/SincePlanned';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
 import { missedBlocks } from '../../../core/reminders';
@@ -71,14 +71,12 @@ import type { LocalDate } from '../../../core/types';
 const PLANNING = 'planning';
 const MOVE = 'move';
 
-export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: number): void }) {
-  const { data, model, offset } = props;
+export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom: number; onZoom(zoom: number): void }) {
+  const { data, model, offset, cardInput } = props;
   const { clock, platform } = useApp();
   const nav = useNav();
   const act = useWeekActions();
   const planning = usePlanningActions();
-  // What the card to plan reads, as Today has it.
-  const cardInput = useQuery((sql, c) => loadPlanCard(sql, c), []).data;
   /** A block opened in its popup. */
   const [pop, setPop] = useState<PopFor | null>(null);
   /** A block being moved by hand, from Move…'s Choose a time, and where it waits; nothing is saved until Move here. */
@@ -271,7 +269,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const placing = !!plan || !!drafted || !!movingBlock;
   const shiftOpen = shifting && isThis && !placing && !props.planning;
   // The card to plan, over this week or the week it plans.
-  const card = cardInput && !placing && !props.planning && (offset === 0 || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
+  const card = !placing && !props.planning && (offset === 0 || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
   // While Shift days is open, what it would move is drawn dashed where it would go, and what leaves its days isn't drawn.
   const preview = shiftOpen ? shown?.preview : undefined;
   const leaving = new Set(preview ? [...preview.moves, ...preview.stuck].map((x) => x.block.id).concat(preview.sessions.map((s) => s.id)) : []);

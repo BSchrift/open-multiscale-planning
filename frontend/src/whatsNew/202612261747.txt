@@ -1,0 +1,1 @@
+Week's list no longer jumps down as the card to plan the week appears.

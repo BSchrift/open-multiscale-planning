@@ -18,6 +18,7 @@ import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
+import { loadPlanCard } from '../today/data';
 import { loadWeek, weekModel } from './data';
 import type { WeekData, WeekModel } from './data';
 import { DesktopWeek } from './Desktop';
@@ -87,21 +88,25 @@ export function weekTitle(offset: number) {
 }
 
 export default function WeekScreen(props: ScreenProps) {
-  const shared = useWeekScreen(props, 'week');
+  // What the card to plan reads, as Today has it. Read beside the week and waited for with it, since the card is drawn
+  // above the list, and coming later it would move the list from under the mouse.
+  const cardInput = useQuery((sql, c) => loadPlanCard(sql, c), []).data;
+  const shared = useWeekScreen(props, 'week', undefined, !!cardInput);
   // The desktop grid's zoom, here rather than in the grid, so it carries from week to week. Phone pinches its day instead.
   const [zoom, setZoom] = useState(ZOOM[0]!);
-  if (!shared) return null;
+  if (!shared || !cardInput) return null;
   // Keyed by week, so what's open on one week doesn't carry to the next. On phone, Week is Today's (areaOn), so this is
   // never reached there.
-  return props.layout === 'phone' ? null : <DesktopWeek key={shared.data.week} {...shared} zoom={zoom} onZoom={setZoom} />;
+  return props.layout === 'phone' ? null : <DesktopWeek key={shared.data.week} {...shared} cardInput={cardInput} zoom={zoom} onZoom={setZoom} />;
 }
 
 /**
  * A week's state from a screen's params: the week shown, and what's being placed or moved. Week uses it, and so does
  * the phone's Today, which draws a week's strip over its day; `tab` is the one whose second tap comes back to this
- * week, and `start` the day to open on, which can be in next week.
+ * week, `start` the day to open on, which can be in next week, and `ready` whether what else the screen waits for has
+ * been read, for its measure to end once it's drawn.
  */
-export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?: LocalDate): WeekProps | null {
+export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?: LocalDate, ready = true): WeekProps | null {
   const { clock } = useApp();
   const nav = useNav();
   const current = weekStart(useToday());
@@ -134,8 +139,8 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
   }, [nav.topSignal, nav.tab, current, place, tab]);
 
   // Today says when it's drawn itself.
-  useDrawn('nav.week', tab === 'week' && !!data && !!model);
-  useDrawnMark('week', tab === 'week' && !!data && !!model);
+  useDrawn('nav.week', tab === 'week' && !!data && !!model && ready);
+  useDrawnMark('week', tab === 'week' && !!data && !!model && ready);
   if (!data || !model) return null;
   const offset = Math.round(diffDays(current, data.week) / 7);
   const ahead = blockAhead(data.planning, clock);

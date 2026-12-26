@@ -49,6 +49,19 @@ describe('this week before it is planned, on desktop', () => {
     expect(t.nav().flow).toMatchObject({ area: 'planning' });
   });
 
+  it('draws its list and the card to plan together, so the card never moves the list from under the mouse', async () => {
+    const withCard: boolean[] = [];
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('[data-unscheduled]')) withCard.push(!!document.querySelector('.plancard'));
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    await open();
+    await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
+    watch.disconnect();
+    expect(withCard).not.toContain(false);
+    expect(withCard).toContain(true);
+  });
+
   it('asks before its estimate is read, so nothing under the question moves when the estimate arrives', async () => {
     // The estimate is its own read, which on a long history waits behind Week's: on 19 November it came seconds after
     // Unscheduled, and the question it brought moved a card from under the mouse.

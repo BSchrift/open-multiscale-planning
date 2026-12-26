@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http/httptest"
 	"reflect"
 	"regexp"
 	"slices"
@@ -111,6 +112,85 @@ func TestTelemetryKeepsUpdateChecksAndRollbacks(t *testing.T) {
 	}
 	if rollback["event"] != "app.update.rollback" || rollback["app.update.build"] != float64(1793979385) || rollback["service.version"] != "0.1.0-c2091ac" {
 		t.Errorf("%+v", rollback)
+	}
+}
+
+// The nightly totals and the broken-updates alarm leave out the integration suites' users, told by the client they sign in
+// through, and tell which versions are newest by the bundle's build, which every request names.
+func TestTelemetryMarksTheTestClientAndTheBundlesBuild(t *testing.T) {
+	const body = `{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"eventName":"app.start"}]}]}]}`
+	line := func(testClient, client, build string) map[string]any {
+		t.Helper()
+		s, logs := newServer(&fakeSyncer{}, nil)
+		s.TestClientID = testClient
+		req := httptest.NewRequest("POST", "/v1/logs", strings.NewReader(body))
+		req.Header.Set("X-Multiscale-Build", build)
+		s.Handler().ServeHTTP(httptest.NewRecorder(), req.WithContext(WithClient(WithSub(req.Context(), testSub), client)))
+		return clientEvents(t, logs)[0]
+	}
+	if got := line("tests", "tests", "1793979385"); got["client"] != "test" || got["build"] != float64(1793979385) {
+		t.Errorf("the test client's: %+v", got)
+	}
+	for name, got := range map[string]map[string]any{
+		"the app's client": line("tests", "app", "1793979385"),
+		"no client known":  line("", "", "1793979385"),
+	} {
+		if _, marked := got["client"]; marked {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	for _, build := range []string{"", "0", "-5", "soon", "17939793851793979385"} {
+		if got, has := line("tests", "app", build)["build"]; has {
+			t.Errorf("build %q kept as %v", build, got)
+		}
+	}
+}
+
+// What the alarm counts devices by: a rollback, or an update that failed to download or install. Not a check that never
+// read the release, as offline, nor what only the person can put right on that device.
+func TestTelemetryNamesTheDeviceWhoseUpdateBroke(t *testing.T) {
+	report := func(client, device, event, outcome, failure string) map[string]any {
+		t.Helper()
+		s, logs := newServer(&fakeSyncer{}, nil)
+		s.TestClientID = "tests"
+		attr := func(key, value string) string {
+			if value == "" {
+				return ""
+			}
+			return fmt.Sprintf(`{"key":%q,"value":{"stringValue":%q}},`, key, value)
+		}
+		list := func(attrs ...string) string { return "[" + strings.TrimSuffix(strings.Join(attrs, ""), ",") + "]" }
+		body := fmt.Sprintf(`{"resourceLogs":[{"resource":{"attributes":%s},"scopeLogs":[{"logRecords":[{"eventName":%q,"attributes":%s}]}]}]}`,
+			list(attr("device.id", device)), event, list(attr("app.update.outcome", outcome), attr("app.update.failure", failure)))
+		req := httptest.NewRequest("POST", "/v1/logs", strings.NewReader(body))
+		s.Handler().ServeHTTP(httptest.NewRecorder(), req.WithContext(WithClient(WithSub(req.Context(), testSub), client)))
+		return clientEvents(t, logs)[0]
+	}
+	for _, broke := range [][3]string{
+		{"app.update.rollback"},
+		{"app.update.check", "failed", "download"}, {"app.update.check", "failed", "install"}, {"app.update.check", "failed", "signature"},
+		{"app.update.check", "failed", "rolled-back"}, {"app.update.check", "failed", "app-download"}, {"app.update.check", "failed", "app-signature"},
+		{"app.update.check", "failed", "app-mismatch"}, {"app.update.check", "failed", "app-install"},
+	} {
+		if got := report("app", "d-1", broke[0], broke[1], broke[2]); got["brokenUpdateDevice"] != "d-1" {
+			t.Errorf("%v: %+v", broke, got)
+		}
+	}
+	for _, fine := range [][3]string{
+		{"app.start"}, {"app.update.installed"}, {"app.update.check", "current"}, {"app.update.check", "ready"}, {"app.update.check", "needs-app"},
+		{"app.update.check", "app-downloading"}, {"app.update.check", "app-ready"}, {"app.update.check", "failed", "fetch"},
+		{"app.update.check", "failed", "app-space"}, {"app.update.check", "failed", "read-only"}, {"app.update.check", "failed", "needs-admin"},
+		{"app.update.check", "failed", "older-app"},
+	} {
+		if got := report("app", "d-1", fine[0], fine[1], fine[2]); got["brokenUpdateDevice"] != nil {
+			t.Errorf("%v: %+v", fine, got)
+		}
+	}
+	if got := report("tests", "d-1", "app.update.rollback", "", ""); got["brokenUpdateDevice"] != nil {
+		t.Errorf("a test user's: %+v", got)
+	}
+	if got, has := report("app", "", "app.update.rollback", "", "")["brokenUpdateDevice"]; has {
+		t.Errorf("no device: %v", got)
 	}
 }
 

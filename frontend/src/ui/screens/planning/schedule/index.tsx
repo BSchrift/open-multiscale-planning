@@ -29,6 +29,7 @@ import type { Slot, SlotContext, Work } from '../../../../core/slots';
 import type { LocalDate, Minutes } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import type { Layout } from '../../../app/registry';
+import { useDrawn } from '../../../app/drawn';
 import { useNav } from '../../../app/nav';
 import { useApp, useMutation, useQuery } from '../../../app/store';
 import { undoMessage, useUndoHistory } from '../../../app/undoHistory';
@@ -184,6 +185,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const newTaskRef = useRef<() => void>(() => {});
   useNewTask(phone ? () => newTaskRef.current() : undefined);
 
+  useDrawn('plan.step', !!data && !!model && !!sessions, model);
   if (!data || !model || !sessions) return null;
   const s = scheduleModel(data, model, sessions, clock, filter);
   const rows = queued(s.rows, choices);

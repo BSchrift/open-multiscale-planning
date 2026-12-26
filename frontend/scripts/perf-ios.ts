@@ -17,7 +17,10 @@ interface Line {
   warnings: number | null;
 }
 
-export function iphoneRaw(log: string, scenario: string, webviewMb?: number): Raw {
+/** Where the app was when the Control Center button's intent began, as config/perf.ts splits capture.control's targets. */
+const CONTROL = { 'capture.control': 'background', 'capture.control:launch': 'not-running' } as const;
+
+export function iphoneRaws(log: string, scenario: string, webviewMb?: number): Raw[] {
   const json = /^.*PERF iphone (\{.*\})\s*$/m.exec(log)?.[1];
   if (!json) throw new Error('The iPhone test printed no PERF iphone line: see its log.');
   const line = JSON.parse(json) as Line;
@@ -31,7 +34,15 @@ export function iphoneRaw(log: string, scenario: string, webviewMb?: number): Ra
   if (line.peakMb !== null) samples['mem.app'] = [line.peakMb];
   if (line.warnings !== null) samples['mem.events'] = [line.warnings];
   if (webviewMb !== undefined) samples['mem.webview'] = [webviewMb];
-  return { target: 'this', platform: 'iphone', scenario, samples };
+  // Each a scenario of its own, with the condition the run's scenario has, such as +older.
+  const condition = scenario.includes('+') ? scenario.slice(scenario.indexOf('+')) : '';
+  const raws: Raw[] = [];
+  for (const [name, was] of Object.entries(CONTROL)) {
+    const values = samples[name];
+    delete samples[name];
+    if (values) raws.push({ target: 'this', platform: 'iphone', scenario: was + condition, samples: { 'capture.control': values } });
+  }
+  return [{ target: 'this', platform: 'iphone', scenario, samples }, ...raws];
 }
 
 /** What the debug build noted as the app left the screen or came back (BridgeViewController.swift, BatteryMarks). */
@@ -96,7 +107,7 @@ function main(argv: string[]) {
   const [log, out, scenario, extra] = argv;
   if (!log || !out || !scenario) throw new Error("Usage: node scripts/perf-ios.ts <test log> <raw folder> <scenario> [<web view's peak MB>]");
   const text = readFileSync(log, 'utf8');
-  const raws = scenario === 'battery' ? batteryRaws(text, readFileSync(extra ?? '', 'utf8')) : [iphoneRaw(text, scenario, extra ? Number(extra) : undefined)];
+  const raws = scenario === 'battery' ? batteryRaws(text, readFileSync(extra ?? '', 'utf8')) : iphoneRaws(text, scenario, extra ? Number(extra) : undefined);
   mkdirSync(out, { recursive: true });
   for (const raw of raws) writeFileSync(join(out, `this--iphone--${raw.scenario}.json`), JSON.stringify(raw));
   return 0;

@@ -11,23 +11,26 @@ struct DayEntry: TimelineEntry {
 
 /// The timeline every widget shares: entries only where what's drawn changes, at block starts and ends, midnight and
 /// the like (WidgetTimeline), read from the App Group's snapshot with any taps not yet applied laid over it. iOS asks
-/// for the next once this one ends; the app reloads it whenever it writes a snapshot.
+/// for the next once this one ends; the app reloads it when it writes a snapshot that draws differently (WidgetReloads).
 struct DayProvider: TimelineProvider {
+    /// Whether the widget counts minutes, as "Starts in 12 min" does, or offers Undo: each minute is an entry to draw.
+    let minutes: Bool
+
     func placeholder(in context: Context) -> DayEntry {
         DayEntry.sample(at: Date())
     }
 
     func getSnapshot(in context: Context, completion: @escaping (DayEntry) -> Void) {
-        completion(context.isPreview ? DayEntry.sample(at: Date()) : DayProvider.entries(from: Date()).first!)
+        completion(context.isPreview ? DayEntry.sample(at: Date()) : entries(from: Date()).first!)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DayEntry>) -> Void) {
-        completion(Timeline(entries: DayProvider.entries(from: Date()), policy: .atEnd))
+        completion(Timeline(entries: entries(from: Date()), policy: .atEnd))
     }
 
-    static func entries(from now: Date) -> [DayEntry] {
+    private func entries(from now: Date) -> [DayEntry] {
         let (loaded, shares) = WidgetFiles.appGroup()?.load() ?? (.missing, 0)
-        return WidgetTimeline.entryDates(loaded, from: now).map { date in
+        return WidgetTimeline.entryDates(loaded, from: now, minutes: minutes).map { date in
             let state = WidgetState(loaded, shares: shares, at: date)
             let relevance = WidgetTimeline.relevance(state)
             return DayEntry(date: date, state: state, relevance: TimelineEntryRelevance(score: relevance.score, duration: relevance.duration))

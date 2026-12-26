@@ -8,6 +8,7 @@ import { inboxTasks } from '../../../../core/queries';
 import { getSettings } from '../../../../core/records';
 import { colourOf, hereCounts, matchesFilter } from '../../../../core/tags';
 import type { LocalDate } from '../../../../core/types';
+import { useDrawn } from '../../../app/drawn';
 import { useNav } from '../../../app/nav';
 import type { Layout } from '../../../app/registry';
 import { useQuery } from '../../../app/store';
@@ -31,6 +32,7 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
   // With tags chosen, Process can leave the items without them, so only an empty Inbox moves on.
   useHeadingAfterProcess(heading, shown?.length === 0, undefined, data?.rows.length === 0 ? props.onEmptied : undefined);
+  useDrawn('plan.step', !!data && !!shown);
   if (!data || !shown) return null;
   const { rows, settings } = data;
   const known = tags ?? [];

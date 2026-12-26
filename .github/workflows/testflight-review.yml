@@ -4,6 +4,8 @@
 # its commit's time, and writes them to the pipeline's inbox as inbox/testflight/latest.json. A release whose bundle
 # needs that native code then switches the iPhone feed to it (scripts/pipeline.sh, publish). Builds uploaded by hand
 # count too. By hand: gh workflow run testflight-review.yml
+# It also writes Apple's own totals for each build, its installs, sessions and crashes, to inbox/testflight/usage.json,
+# for a person to read. No release reads them, so when they fail the run carries on.
 # Only this job holds the App Store Connect key, never the pipeline. It runs in the release environment, which takes only
 # main and whose required reviewer the owner took off on purpose, so it runs on its own; with a reviewer back, each run
 # would wait for approval. Its one AWS permission is writing to the inbox, through GitHub's OIDC token.
@@ -66,6 +68,10 @@ jobs:
       - name: Find the newest build testers can install
         run: node frontend/scripts/testflight.ts latest "$RUNNER_TEMP/config" "$RUNNER_TEMP/latest.json"
 
+      - name: Read Apple's totals for each build
+        continue-on-error: true
+        run: node frontend/scripts/testflight.ts usage "$RUNNER_TEMP/config" "$RUNNER_TEMP/usage.json"
+
       - name: Delete the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/config"
@@ -82,3 +88,11 @@ jobs:
         env:
           BUCKET: ${{ vars.AWS_INBOX_BUCKET }}
         run: aws s3 cp "$RUNNER_TEMP/latest.json" "s3://$BUCKET/inbox/testflight/latest.json" --content-type application/json --no-progress
+
+      - name: Write Apple's totals to the inbox
+        continue-on-error: true
+        env:
+          BUCKET: ${{ vars.AWS_INBOX_BUCKET }}
+        run: |
+          [ -f "$RUNNER_TEMP/usage.json" ] || exit 0
+          aws s3 cp "$RUNNER_TEMP/usage.json" "s3://$BUCKET/inbox/testflight/usage.json" --content-type application/json --no-progress

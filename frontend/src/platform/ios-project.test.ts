@@ -89,6 +89,14 @@ describe('the iOS project', () => {
     expect(bridge).toContain('setNeedsStatusBarAppearanceUpdate()');
   });
 
+  // WebKit has no prefers-reduced-transparency, so the app tells the page, whose styles read the same mark.
+  it('marks the page while the phone’s Reduce Transparency is on, for the ground to stay solid round the tab bar', () => {
+    const bridge = read('App/BridgeViewController.swift');
+    expect(bridge).toContain("toggleAttribute('data-solid', \\(UIAccessibility.isReduceTransparencyEnabled))");
+    expect(bridge).toContain('UIAccessibility.reduceTransparencyStatusDidChangeNotification');
+    expect(readFileSync(join(app, '../../src/ui/styles/shell.css'), 'utf8')).toContain(':root[data-solid]');
+  });
+
   // App Store Connect refuses a build (ITMS-91053) whose code calls a required-reason API that no privacy manifest in
   // its bundle declares. The SDKs bring their own manifests; these are the calls the app's own Swift makes.
   describe('privacy manifest', () => {

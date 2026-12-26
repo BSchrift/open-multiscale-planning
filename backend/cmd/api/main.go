@@ -50,12 +50,13 @@ func main() {
 	store := &sync.Store{DB: db, Table: os.Getenv("TABLE_NAME"), Expiry: &sync.Expiry{Now: time.Now, Deleted: retention.Deleted}}
 	logger := obs.NewLogger(os.Stdout)
 	server := &api.Server{
-		Sync:     store,
-		Calendar: gcal.FromEnvironment(cfg, store.Expiry),
-		Tokens:   account.TokensFromEnvironment(cfg),
-		Log:      logger,
-		Env:      os.Getenv("ENV_NAME"),
-		Now:      time.Now,
+		Sync:         store,
+		Calendar:     gcal.FromEnvironment(cfg, store.Expiry),
+		Tokens:       account.TokensFromEnvironment(cfg),
+		Log:          logger,
+		Env:          os.Getenv("ENV_NAME"),
+		Now:          time.Now,
+		TestClientID: os.Getenv("TEST_CLIENT_ID"),
 	}
 	accounts := &account.Service{
 		DB: db, Table: store.Table, Records: store, Identity: account.IdentityFromEnvironment(cfg),
@@ -145,6 +146,7 @@ func adapter(next http.Handler) lambdaHandler {
 		ctx = api.WithRequestID(ctx, event.RequestContext.RequestID)
 		if authorizer := event.RequestContext.Authorizer; authorizer != nil && authorizer.JWT != nil {
 			ctx = api.WithSub(ctx, authorizer.JWT.Claims["sub"])
+			ctx = api.WithClient(ctx, authorizer.JWT.Claims["client_id"])
 			if at, ok := api.AuthTimeClaim(authorizer.JWT.Claims["auth_time"]); ok {
 				ctx = api.WithAuthTime(ctx, at)
 			}

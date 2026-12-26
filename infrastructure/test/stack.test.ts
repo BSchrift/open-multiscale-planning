@@ -257,7 +257,7 @@ describe('Lambdas', () => {
     // Exactly what the Go code reads: the metric namespace comes from ENV_NAME there, so it isn't passed twice.
     assert.deepEqual(Object.keys(env).sort(), [
       'ACCOUNT_FUNCTION_NAME', 'API_URL', 'APP_RETURN_URLS', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
-      'USER_POOL_CLIENT_IDS', 'USER_POOL_ID',
+      'TEST_CLIENT_ID', 'USER_POOL_CLIENT_IDS', 'USER_POOL_ID',
     ]);
     // A Google consent goes back only to where sign-in does.
     assert.equal(env.APP_RETURN_URLS, 'multiscale://auth/callback');
@@ -528,9 +528,36 @@ describe('retention', () => {
     });
     const prod = Template.fromStack(build('prod'));
     const prodSchedules = Object.values(prod.toJSON().Resources as Record<string, Resource>).filter((r) => r.Type === 'AWS::Scheduler::Schedule');
-    // The worker's, the canary's and the account function's.
-    assert.deepEqual(prodSchedules.map((r) => r.Properties.ScheduleExpression).sort(), ['rate(30 minutes)', 'rate(5 minutes)', 'rate(5 minutes)']);
+    // The nightly totals', the worker's, the canary's and the account function's.
+    assert.deepEqual(prodSchedules.map((r) => r.Properties.ScheduleExpression).sort(), ['cron(0 9 * * ? *)', 'rate(30 minutes)', 'rate(5 minutes)', 'rate(5 minutes)']);
     assert.ok(mapping(prod));
+  });
+
+  // Each night's totals of what the apps reported the day before, in UTC (backend/internal/totals).
+  it('adds up the day before each night, on staging and prod, from the API log into a log group kept for 13 months', () => {
+    for (const env of ['staging', 'prod'] as const) {
+      const resources = Object.entries(Template.fromStack(build(env)).toJSON().Resources as Record<string, Resource>);
+      const [, schedule] = resources.find(([, r]) => r.Type === 'AWS::Scheduler::Schedule' && r.Properties.ScheduleExpression.startsWith('cron'))!;
+      assert.equal(schedule.Properties.ScheduleExpressionTimezone, 'Etc/UTC', env);
+      assert.match(schedule.Properties.Target.Arn.Ref, /^RetentionLive/);
+      assert.deepEqual(JSON.parse(schedule.Properties.Target.Input), { totals: 'yesterday' });
+      const [group] = resources.find(([id, r]) => id.startsWith('DailyTotalsLogs') && r.Type === 'AWS::Logs::LogGroup')!;
+      const [, stream] = resources.find(([, r]) => r.Type === 'AWS::Logs::LogStream')!;
+      assert.deepEqual(stream.Properties, { LogGroupName: { Ref: group }, LogStreamName: 'totals' });
+      const env_ = resources.find(([id, r]) => id.startsWith('RetentionFunction') && r.Type === 'AWS::Lambda::Function')![1].Properties.Environment.Variables;
+      assert.deepEqual(env_.TOTALS_LOG_GROUP, { Ref: group });
+      assert.match(env_.API_LOG_GROUP.Ref, /^ApiLogs/);
+    }
+  });
+
+  it('may query the API log alone, and write to the totals stream alone', () => {
+    const logs = policyFor('Retention').filter((s) => s.Action.some((a: string) => a.startsWith('logs:')));
+    assert.deepEqual(logs.map((s) => s.Action), [['logs:StartQuery'], ['logs:GetQueryResults'], ['logs:PutLogEvents']]);
+    const [read, results, write] = logs.map((s) => JSON.stringify(s.Resource));
+    assert.match(read, /^\{"Fn::GetAtt":\["ApiLogs\w+","Arn"\]\}$/);
+    // IAM takes no resource for it, and a query's id is known only to who started it.
+    assert.equal(results, '"*"');
+    assert.match(write, /"Ref":"DailyTotalsLogs\w+"\},":log-stream:totals"/);
   });
 
   it('may raise marks and read the table, and only on staging remove from it', () => {
@@ -591,10 +618,10 @@ describe('least privilege', () => {
     });
   }
 
-  it('Retention has no wildcard actions or a wildcard resource, except what the stream API needs', () => {
+  it('Retention has no wildcard actions or a wildcard resource, except what the stream API and reading a query need', () => {
     for (const s of policyFor('Retention')) {
       for (const a of s.Action) assert.ok(!a.endsWith(':*') && a !== '*', a);
-      if (s.Resource === '*') assert.deepEqual(s.Action, ['dynamodb:ListStreams']);
+      if (s.Resource === '*') assert.ok(['dynamodb:ListStreams', 'logs:GetQueryResults'].includes(s.Action.join()), s.Action.join());
       else assert.doesNotMatch(JSON.stringify(s.Resource), /index/);
     }
   });
@@ -891,16 +918,19 @@ describe('the backend canary', () => {
 });
 
 describe('observability', () => {
-  it('sets 30-day retention on all seven log groups, and every function uses its own', () => {
-    const groups = ofType('AWS::Logs::LogGroup');
+  it('sets 30-day retention on all seven log groups but the daily totals, and every function uses its own', () => {
+    const groups = ofType('AWS::Logs::LogGroup').filter(([id]) => !id.startsWith('DailyTotalsLogs'));
     assert.equal(groups.length, 7);
     for (const [, g] of groups) assert.equal(g.Properties.RetentionInDays, 30);
+    // CloudWatch's 13 months, as the privacy policy says (site/privacy.html).
+    const [[, totals]] = ofType('AWS::Logs::LogGroup').filter(([id]) => id.startsWith('DailyTotalsLogs'));
+    assert.equal(totals.Properties.RetentionInDays, 400);
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
 
-  it('has exactly twenty-one alarms, all sent to one topic that emails the configured address', () => {
+  it('has exactly twenty-three alarms, all sent to one topic that emails the configured address', () => {
     const alarms = ofType('AWS::CloudWatch::Alarm');
-    assert.equal(alarms.length, 21);
+    assert.equal(alarms.length, 23);
     const [[topicId]] = ofType('AWS::SNS::Topic');
     for (const [, a] of alarms) assert.deepEqual(a.Properties.AlarmActions, [{ Ref: topicId }]);
     t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alarms@example.com' });
@@ -1120,6 +1150,44 @@ describe('observability', () => {
     assert.equal(filter.Properties.MetricTransformations[0].MetricNamespace, 'Multiscale/staging');
   });
 
+  // Several devices, so one bad connection doesn't: a rule counts the different ones the API names (telemetry.go).
+  it('alarms when 3 different devices report a broken update within an hour', () => {
+    const [[ruleId, rule], ...others] = ofType('AWS::CloudWatch::InsightRule');
+    assert.equal(others.length, 0);
+    assert.equal(rule.Properties.RuleState, 'ENABLED');
+    const [before, group, after] = rule.Properties.RuleBody['Fn::Join'][1];
+    assert.match(group.Ref, /^ApiLogs/);
+    assert.deepEqual(JSON.parse(`${before}the-api-log${after}`), {
+      Schema: { Name: 'CloudWatchLogRule', Version: 1 },
+      LogGroupNames: ['the-api-log'],
+      LogFormat: 'JSON',
+      Contribution: { Keys: ['$.brokenUpdateDevice'], Filters: [{ Match: '$.brokenUpdateDevice', IsPresent: true }] },
+      AggregateOn: 'Count',
+    });
+    const a = alarm('UpdatesBroken');
+    const [metric, ...more] = a.Metrics;
+    assert.equal(more.length, 0);
+    assert.equal(metric.Expression, `INSIGHT_RULE_METRIC("${rule.Properties.RuleName}", "UniqueContributors")`);
+    assert.equal(metric.Period, 3600);
+    assert.equal(a.Threshold, 3);
+    assert.equal(a.EvaluationPeriods, 1);
+    assert.equal(a.ComparisonOperator, 'GreaterThanOrEqualToThreshold');
+    assert.equal(a.TreatMissingData, 'notBreaching');
+    assert.match(a.AlarmDescription, /docs\/releasing\.md/);
+    // The alarm names the rule by its name alone, which CloudFormation can't see.
+    const [, resource] = ofType('AWS::CloudWatch::Alarm').find(([id]) => id.startsWith('UpdatesBroken'))!;
+    assert.ok([resource.DependsOn].flat().includes(ruleId));
+  });
+
+  it('emails when a night\'s totals fail', () => {
+    const a = alarm('DailyTotalsFailed');
+    assert.equal(a.MetricName, 'DailyTotalsFailures');
+    assert.equal(a.Namespace, 'Multiscale/staging');
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+    assert.match(a.AlarmDescription, /docs\/performance\.md/);
+  });
+
   it('has a dashboard of its own with requests, errors, latency, sync volume, worker health and the largest user', () => {
     // Beside it on staging, the performance KPIs' (test/perf-dashboard.test.ts).
     const dashboards = ofType('AWS::CloudWatch::Dashboard').filter(([, d]) => d.Properties.DashboardName === 'Multiscale-staging');
@@ -1137,8 +1205,8 @@ describe('observability', () => {
     for (const title of ['App memory (MB), by platform and version', 'App memory, by platform and version', 'How app runs ended', 'App errors', 'App events by screen', 'Update checks', 'Updates rolled back']) {
       assert.ok(body.includes(title), title);
     }
-    // Those seven, the server's two (per-route latency and Lambda init), and the Battery section's six.
-    assert.equal(body.match(/\\"type\\":\\"log\\"/g)?.length, 15);
+    // Those seven, the server's two (per-route latency and Lambda init), the Battery section's six and the totals' four.
+    assert.equal(body.match(/\\"type\\":\\"log\\"/g)?.length, 19);
     assert.equal(body.match(/client_event/g)?.length, 13);
     // Every panel tells desktop from mobile, the Battery section's by the events only one platform sends, and one build
     // from another.
@@ -1146,6 +1214,14 @@ describe('observability', () => {
     assert.equal(body.match(/service\.version/g)?.length, 15);
     for (const field of ['app.update.check', 'app.update.outcome', 'app.update.failure', 'app.update.rollback', 'app.update.build']) assert.ok(body.includes(field), field);
     assert.ok(body.includes('ApiLogs'));
+  });
+
+  it('has a Daily totals section, read from their own log group, taking the largest of a day added up twice', () => {
+    const body = JSON.stringify(ofType('AWS::CloudWatch::Dashboard')[0]![1].Properties.DashboardBody);
+    assert.match(body, /## Daily totals/);
+    for (const title of ['Active devices a day, by platform', 'Devices a day, by version', 'How updates went a day', 'Milestones a day']) assert.ok(body.includes(title), title);
+    assert.equal(body.match(/"Ref":"DailyTotalsLogs/g)?.length, 4);
+    for (const total of ['devices', 'versions', 'updates', 'milestones']) assert.ok(body.includes(`total = \\\\\\"${total}\\\\\\"`), total);
   });
 
   it('has a Battery section, report-only, split by version: syncs an hour, the Mac in the background, the iPhone each day', () => {
@@ -1213,7 +1289,7 @@ describe('environments', () => {
 
   it('outputs what deploy writes into the app and test configs', () => {
     const outputs = Object.keys(t.toJSON().Outputs).sort();
-    for (const name of ['ApiUrl', 'Region', 'UserPoolId', 'AppClientId', 'TestClientId', 'CognitoDomain', 'ApiLogGroup', 'CalendarLogGroup', 'MetricNamespace', 'GoogleRedirectUri', 'AlarmTopicArn']) {
+    for (const name of ['ApiUrl', 'Region', 'UserPoolId', 'AppClientId', 'TestClientId', 'CognitoDomain', 'ApiLogGroup', 'CalendarLogGroup', 'DailyTotalsLogGroup', 'MetricNamespace', 'GoogleRedirectUri', 'AlarmTopicArn']) {
       assert.ok(outputs.includes(name), name);
     }
   });
@@ -1698,14 +1774,14 @@ describe('paging', () => {
       .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
   };
 
-  it("forwards only prod's four user-impacting alarms, and its PagingSmoke, to the paging bus", () => {
+  it("forwards only prod's five user-impacting alarms, and its PagingSmoke, to the paging bus", () => {
     const { Resources } = synth('prod');
     const [rule, ...others] = forwards(Resources);
     assert.ok(rule, 'no rule forwards to the bus');
     assert.equal(others.length, 0);
     const forwarded = (rule.Properties.EventPattern.resources as any[]).map((r) => r['Fn::GetAtt'][0].replace(/[0-9A-F]{8}$/, ''));
     // The Lambda error rate, not the count: one crash or timeout emails and can roll a canary back, but pages no one.
-    assert.deepEqual(forwarded, ['Api5xxRate', 'ApiLatency', 'LambdaErrorRate', 'CanaryFailures', 'PagingLinkPagingSmoke']);
+    assert.deepEqual(forwarded, ['Api5xxRate', 'ApiLatency', 'LambdaErrorRate', 'CanaryFailures', 'UpdatesBroken', 'PagingLinkPagingSmoke']);
     assert.deepEqual(rule.Properties.EventPattern.detail, { state: { value: ['ALARM', 'OK'] } });
   });
 

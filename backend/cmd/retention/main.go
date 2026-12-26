@@ -3,6 +3,8 @@
 // file with it. See internal/sync/expiry.go for why TTL and Streams rather than a job. On staging, whose periods are
 // minutes, a schedule also runs the cleanup there, which removes what TTL hasn't reached yet, files included.
 // The deploy also runs the expiry backfill once, for records deleted before retention (internal/sync/backfill.go).
+// Every night a schedule has it add up the day's reports from the apps, whose lines are kept for a month, into totals
+// kept for 13 (internal/totals).
 package main
 
 import (
@@ -20,12 +22,14 @@ import (
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-lambda-go/lambdacontext"
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/totals"
 	appconfig "github.com/BSchrift/open-multiscale-planning/config"
 )
 
@@ -67,6 +71,9 @@ func main() {
 		_, err := backfill.Run(ctx, requestID, dryRun)
 		return err
 	}
+	h.totals = (&totals.Job{
+		Logs: cloudwatchlogs.NewFromConfig(cfg), From: os.Getenv("API_LOG_GROUP"), To: os.Getenv("TOTALS_LOG_GROUP"), Now: time.Now,
+	}).Run
 	lambda.Start(h.handle)
 }
 
@@ -81,15 +88,23 @@ type handler struct {
 	cleanup func(ctx context.Context, requestID string) error
 	// Gives records deleted before retention their TTL attribute (internal/sync/backfill.go).
 	backfill func(ctx context.Context, requestID string, dryRun bool) error
+	// Adds up a day's reports from the apps, and says how many totals it wrote (internal/totals).
+	totals func(ctx context.Context, day string) (int, error)
 }
 
-// job is the payload that runs something other than the cleanup: {"backfill":"expiry"}, with "dry_run" to only count.
+// job is the payload that runs something other than the cleanup: {"backfill":"expiry"}, with "dry_run" to only count, or
+// {"totals":"yesterday"}, or a day, as 2026-12-25.
 type job struct {
 	Backfill string `json:"backfill"`
 	DryRun   bool   `json:"dry_run"`
+	Totals   string `json:"totals"`
 }
 
-// handle takes a batch from the table's stream, the deploy's run of the backfill, or else a scheduled run of the cleanup.
+// How long adding up a day may take: under the function's 5 minutes, so that running out of time is counted here too.
+const totalsTimeout = 4 * time.Minute
+
+// handle takes a batch from the table's stream, the deploy's run of the backfill, the nightly totals, or else a scheduled
+// run of the cleanup.
 func (h handler) handle(ctx context.Context, payload json.RawMessage) error {
 	requestID := ""
 	if lc, ok := lambdacontext.FromContext(ctx); ok {
@@ -118,7 +133,14 @@ func (h handler) handle(ctx context.Context, payload json.RawMessage) error {
 		return nil
 	}
 	var run job
-	if json.Unmarshal(payload, &run) == nil && run.Backfill != "" {
+	if json.Unmarshal(payload, &run) != nil {
+		run = job{}
+	}
+	if run.Totals != "" {
+		h.addUp(ctx, requestID, run.Totals)
+		return nil
+	}
+	if run.Backfill != "" {
 		if run.Backfill != "expiry" {
 			return errors.New("retention: no backfill named " + run.Backfill)
 		}
@@ -128,6 +150,19 @@ func (h handler) handle(ctx context.Context, payload json.RawMessage) error {
 		return errors.New("retention: no cleanup in " + h.env)
 	}
 	return h.cleanup(ctx, requestID)
+}
+
+// addUp counts a failure for its own alarm rather than returning it. As the function's error, Lambda would retry it twice
+// within minutes, and three errors that close roll a release back and page someone (LambdaErrorRate).
+func (h handler) addUp(ctx context.Context, requestID, day string) {
+	ctx, cancel := context.WithTimeout(ctx, totalsTimeout)
+	defer cancel()
+	written, err := h.totals(ctx, day)
+	attrs, failures := []any{"request_id", requestID, "day", day, "totals", written, "outcome", "ok"}, 0
+	if err != nil {
+		attrs, failures = []any{"request_id", requestID, "day", day, "outcome", "failed", "error", err.Error()}, 1
+	}
+	h.log.Info("daily_totals", append(attrs, obs.Metrics(h.env, time.Now(), map[string]int{"DailyTotalsFailures": failures})...)...)
 }
 
 // marksFrom is the highest sequence number TTL removed for each user, from a batch of stream records.

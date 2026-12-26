@@ -106,7 +106,7 @@ func TestPerformanceDashboardOnlyOnStaging(t *testing.T) {
 
 func TestOnlyProdsUserImpactingAlarmsPage(t *testing.T) {
 	// The rest email, as they always have. Staging's would only reach the pager's silent test route.
-	want := map[string][]string{"local": {}, "staging": {}, "prod": {"Api5xxRate", "ApiLatency", "LambdaErrorRate", "CanaryFailures"}}
+	want := map[string][]string{"local": {}, "staging": {}, "prod": {"Api5xxRate", "ApiLatency", "LambdaErrorRate", "CanaryFailures", "UpdatesBroken"}}
 	for name, alarms := range want {
 		if env, _ := ForEnv(name); !slices.Equal(env.Paging.Alarms, alarms) {
 			t.Errorf("%s: paging.alarms %q", name, env.Paging.Alarms)

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { appLinkUrl, parseAppLink } from './appLinks';
+import { appLinkUrl, parseAppLink, parseCaptureLink } from './appLinks';
+
+describe('the Capture link', () => {
+  it('opens Capture, with when the Control Center button was pressed where it says', () => {
+    expect(parseCaptureLink('multiscale://capture')).toEqual({});
+    expect(parseCaptureLink('multiscale://capture?at=1797000000000')).toEqual({ began: 1797000000000 });
+    for (const url of ['multiscale://capture?at=', 'multiscale://capture?at=17', 'multiscale://capture?text=x', 'multiscale://captured', 'multiscale://today']) expect(parseCaptureLink(url)).toBeNull();
+  });
+});
 
 describe("the app's own links", () => {
   it('open Today, Today at a block, the Inbox, Week and Plan', () => {

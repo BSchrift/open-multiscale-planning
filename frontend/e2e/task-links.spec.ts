@@ -48,7 +48,7 @@ test('a link added in Process while planning shows in the task’s popup and ope
   await startPlanningOnToday(page);
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   await addDetail(page, 'Link');
-  const links = page.getByRole('dialog', { name: 'Links and photos' });
+  const links = page.getByRole('dialog', { name: 'Attachments' });
   await links.getByRole('textbox', { name: 'Address' }).fill('https://bank.example.com/loans');
   await links.getByRole('textbox', { name: 'Name (optional)' }).fill('Loan rates');
   await links.getByRole('textbox', { name: 'Name (optional)' }).press('Enter');

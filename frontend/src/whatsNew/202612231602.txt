@@ -1,0 +1,1 @@
+Tasks and notes can now hold files, such as PDFs and documents, as well as photos.

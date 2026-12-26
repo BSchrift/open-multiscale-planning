@@ -61,6 +61,19 @@ func TestAdapterPassesTheRequestThrough(t *testing.T) {
 	}
 }
 
+func TestAdapterPassesOnTheClientSignedInThrough(t *testing.T) {
+	got := "unset"
+	handle := adapter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = api.ClientFrom(r.Context()) }))
+	handle(context.Background(), gatewayEvent("POST", "/v1/logs", "", "{}", map[string]string{"sub": "user-1", "client_id": "tests"}))
+	if got != "tests" {
+		t.Fatalf("got %q", got)
+	}
+	handle(context.Background(), gatewayEvent("POST", "/v1/logs", "", "{}", map[string]string{"sub": "user-1"}))
+	if got != "" {
+		t.Fatalf("got %q from a token that names no client", got)
+	}
+}
+
 func TestAdapterPassesOnWhenTheSignInWas(t *testing.T) {
 	var got time.Time
 	handle := adapter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = api.AuthTimeFrom(r.Context()) }))

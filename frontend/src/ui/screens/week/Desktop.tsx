@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { addDays, addWeeks, diffDays, formatMinutes, formatTimeOfDay, localMinutes, today, weekStart } from '../../../core/dates';
+import { inputNow, perf } from '../../../core/perf';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { defaultSlot, DRAWN_DAY, GRID, otherOffers, slotNotes } from '../../../core/slots';
 import type { Slot, Work } from '../../../core/slots';
@@ -652,7 +653,11 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 if (id === 'draft' && drafted && draft) void place(drafted, draft);
                 else if (id === PLANNING) void placePlanning();
                 else if (id === MOVE) void moveHere();
-                else if (row && opensPopup(row)) setPop(popFor(row));
+                else if (row && opensPopup(row)) {
+                  const opens = popFor(row);
+                  if ('task' in opens) perf.start('popup.open', inputNow());
+                  setPop(opens);
+                }
               }}
             />
             {asking}

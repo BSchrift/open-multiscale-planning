@@ -121,7 +121,8 @@ export const envs = {
         "Api5xxRate",
         "ApiLatency",
         "LambdaErrorRate",
-        "CanaryFailures"
+        "CanaryFailures",
+        "UpdatesBroken"
       ]
     }
   },

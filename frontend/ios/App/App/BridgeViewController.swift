@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import CryptoKit
 import UserNotifications
+import WidgetCore
 
 class BridgeViewController: CAPBridgeViewController {
     /// The web bundle loaded: the one inside the app, or a newer one downloaded over the air.
@@ -32,6 +33,7 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(EnergyPlugin())
         bridge?.registerPluginInstance(UpdatesPlugin())
         bridge?.registerPluginInstance(DurationPickerPlugin())
+        bridge?.registerPluginInstance(FilesPlugin())
         #if DEBUG
         bridge?.registerPluginInstance(ChecksPlugin())
         // XCUITest waits for this before it reads the page: reading a web view whose WebKit processes the Simulator is
@@ -88,6 +90,14 @@ class BridgeViewController: CAPBridgeViewController {
             content?.addUserScript(WKUserScript(source: BatteryMarks.counting, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             battery = BatteryMarks(webView)
         }
+        // PerfUITests times Capture from the Control Center button's intent on, since CI's Simulator can't be relied on to
+        // press the button (NativeUITests.swift). iOS runs it in the app once that's in front, and so does this.
+        if ProcessInfo.processInfo.environment["MULTISCALE_CONTROL"] != nil {
+            NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                guard #available(iOS 18.0, *) else { return }
+                Task { @MainActor in _ = try? await OpenCapture().perform() }
+            }
+        }
         if ProcessInfo.processInfo.environment["MULTISCALE_TOASTS_STAY"] != nil {
             content?.addUserScript(WKUserScript(source: "window.multiscaleToastsStay = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -120,11 +130,37 @@ class BridgeViewController: CAPBridgeViewController {
         #endif
         startTrial()
         let center = NotificationCenter.default
+        // How tall the page is above the keyboard and its bar, which WebKit now and then leaves out of what it tells the
+        // page (app/keyboard.ts): once the keyboard is where it's going, and none as it starts to go.
+        center.addObserver(forName: UIResponder.keyboardDidChangeFrameNotification, object: nil, queue: .main) { [weak self] note in
+            guard let web = self?.webView, let window = web.window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let covered = web.bounds.intersection(web.convert(end, from: window.screen.coordinateSpace))
+            // One floating over an iPad's page, or gone off its foot, leaves the page its height.
+            let shown = covered.isEmpty || covered.maxY < web.bounds.maxY ? "null" : String(Int(covered.minY.rounded()))
+            web.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: \(shown) }))")
+            #if DEBUG
+            // For the UI tests, which compare it with where the bar is.
+            postMeasured("keyboard.\(shown)")
+            #endif
+        }
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: null }))")
+        }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.backgroundAt = Date() }
         // Back after half an hour away, nobody is mid-task: the moment to switch to a downloaded update.
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
             if let away = self?.backgroundAt, Date().timeIntervalSince(away) >= 30 * 60 { self?.applyNewest() }
         }
+        markTransparency()
+        center.addObserver(forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.markTransparency() }
+    }
+
+    /// Marks the page's root with data-solid while the phone's Reduce Transparency is on, now and on each page loaded
+    /// after, where the last script added wins: WebKit has no prefers-reduced-transparency for the page to ask (shell.css).
+    private func markTransparency() {
+        let mark = "document.documentElement.toggleAttribute('data-solid', \(UIAccessibility.isReduceTransparencyEnabled));"
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: mark, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView?.evaluateJavaScript(mark)
     }
 
     override func router() -> Router { PageRouter() }
@@ -452,18 +488,21 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
     private var peak = 0
     private var warnings = 0
     private var pageLoads = 0
-    // active, background or terminated: the last one saved says how the run ended.
-    private var state = "active"
+    // The last one saved says how the run ended.
+    private var state = RunState.active
     private var timer: Timer?
 
     override func load() {
         previous = UserDefaults.standard.dictionary(forKey: Self.key)
+        state = RunState(inBackground: UIApplication.shared.applicationState == .background)
         sample()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.sample() }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(memoryWarning), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
         center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
+        // An app opened from closed is in the background too until its scene is, so this says it came to the front.
+        center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(moved(_:)), name: UIApplication.willTerminateNotification, object: nil)
     }
 
@@ -483,7 +522,7 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
         let now = Self.footprint()
         peak = max(peak, now)
         UserDefaults.standard.set([
-            "peak": peak, "last": now, "warnings": warnings, "state": state,
+            "peak": peak, "last": now, "warnings": warnings, "state": state.rawValue,
             "uptime": Int(Date().timeIntervalSince(started)),
         ], forKey: Self.key)
         return now
@@ -497,9 +536,9 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc private func moved(_ note: Notification) {
         switch note.name {
-        case UIApplication.didEnterBackgroundNotification: state = "background"
-        case UIApplication.willTerminateNotification: state = "terminated"
-        default: state = "active"
+        case UIApplication.didEnterBackgroundNotification: state = .background
+        case UIApplication.willTerminateNotification: state = .terminated
+        default: state = .active
         }
         sample()
     }

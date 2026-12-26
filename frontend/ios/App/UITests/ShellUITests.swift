@@ -139,10 +139,16 @@ final class ShellUITests: ShellTestCase {
         let tab = app.webButton("Today")
         // Where a page starts, under the status bar, and where the tab bar rests.
         let (top, foot) = (app.labeled("Today, region").frame.minY, tab.frame.maxY)
+        let heights = 300...700
+        for height in heights { _ = Heard.measured("keyboard.\(height)") }
         circle.tap()
         let field = app.searchField("Search")
         app.type("allotment", into: field)
         titleStays(under: top, clearOf: [field, tab, circle], in: app)
+        // The app tells the page of the keyboard with its bar, which WebKit now and then leaves out (app/keyboard.ts).
+        let bar = app.toolbars["Toolbar"].frame.minY
+        let told = heights.filter { Heard.measured("keyboard.\($0)") > 0 }
+        XCTAssertTrue(told.contains { abs(CGFloat($0) - bar) <= 12 }, "the app told the page it's \(told)pt tall above the keyboard, whose bar starts at \(bar)")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Search with the keyboard up"
         shot.lifetime = .keepAlways

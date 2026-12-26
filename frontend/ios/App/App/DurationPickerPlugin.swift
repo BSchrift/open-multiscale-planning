@@ -3,6 +3,7 @@ import UIKit
 
 /// The colours the wheel's popover draws with, light and dark, with the same names and values as tokens.css. A test in
 /// the app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference.
+/// From iOS 27 the popover's background is the system's own, so "raised" is used only before it.
 enum PickerToken {
     static let light: [String: UInt32] = ["raised": 0xFFFFFFFF, "ink": 0x1E2126FF, "accent": 0x1F5F8BFF]
     static let dark: [String: UInt32] = ["raised": 0x2A2C30FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF]
@@ -54,7 +55,9 @@ class DurationPickerPlugin: CAPPlugin, CAPBridgedPlugin {
                 popover.sourceView = webView
                 popover.sourceRect = rect
                 popover.permittedArrowDirections = [.up, .down]
-                popover.backgroundColor = PickerToken.color("raised")
+                // iOS 27 draws a popover given a background colour with no arrow, edge or shadow, so there the
+                // system's glass shows instead, with all three, in light and dark.
+                if #unavailable(iOS 27) { popover.backgroundColor = PickerToken.color("raised") }
                 popover.delegate = picker
             }
             (presenter.presentedViewController ?? presenter).present(picker, animated: true)
@@ -90,7 +93,7 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = PickerToken.color("raised")
+        if #unavailable(iOS 27) { view.backgroundColor = PickerToken.color("raised") }
         view.tintColor = PickerToken.color("accent")
         picker.dataSource = self
         picker.delegate = self

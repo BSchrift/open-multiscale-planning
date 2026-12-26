@@ -23,17 +23,26 @@ public struct WidgetFiles: Sendable {
 
     public enum WriteError: Error { case tooBig, notASnapshot }
 
+    /// What a write changed of what the widgets draw: something in the plan, only when the last sync was, or nothing.
+    public enum Change: Equatable { case drawn, syncTime, nothing }
+
     /// Saves the app's snapshot, refusing one a widget couldn't read. Only after the first unlock, as the sign-in tokens
     /// are, so Lock Screen widgets and background refresh can read it; never in a backup, since the app can rebuild it.
-    public func writeSnapshot(_ data: Data) throws {
+    @discardableResult public func writeSnapshot(_ data: Data) throws -> Change {
         guard data.count <= Snapshot.maxBytes else { throw WriteError.tooBig }
-        guard case .ok = LoadedSnapshot.decode(data) else { throw WriteError.notASnapshot }
+        guard case let .ok(new) = LoadedSnapshot.decode(data) else { throw WriteError.notASnapshot }
+        let old = readSnapshot().snapshot
         try FileManager.default.createDirectory(at: snapshotURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try WidgetFiles.write(data, to: snapshotURL)
         var folder = snapshotURL.deletingLastPathComponent()
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? folder.setResourceValues(values)
+        guard var same = old else { return .drawn }
+        same.writtenAt = new.writtenAt
+        if same == new { return .nothing }
+        same.syncedAt = new.syncedAt
+        return same == new ? .syncTime : .drawn
     }
 
     public func readSnapshot() -> LoadedSnapshot {
@@ -65,5 +74,27 @@ public struct WidgetFiles: Sendable {
         #else
         try data.write(to: url, options: [.atomic])
         #endif
+    }
+}
+
+/// When the app has iOS draw the widgets again. The app writes a snapshot at every sync, and a reload draws each widget's
+/// whole timeline, so one follows only a write that changes what they draw. A sync's time alone, which a widget shows
+/// once it's an hour old, waits until the app leaves the screen, since the widgets can't be seen before then.
+public struct WidgetReloads {
+    private var owed = false
+
+    public init() {}
+
+    /// Whether to reload after a write, with the app in front or not.
+    public mutating func wrote(_ change: WidgetFiles.Change, inFront: Bool) -> Bool {
+        if change == .nothing { return false }
+        owed = change == .syncTime && inFront
+        return !owed
+    }
+
+    /// Whether to reload as the app leaves the screen.
+    public mutating func leaving() -> Bool {
+        defer { owed = false }
+        return owed
     }
 }

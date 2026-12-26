@@ -95,6 +95,8 @@ type Server struct {
 	Log      *slog.Logger
 	Env      string
 	Now      func() time.Time
+	// TestClientID is the sign-in client only the integration suites' users come through. Empty where there's none.
+	TestClientID string
 }
 
 type contextKey int
@@ -103,6 +105,7 @@ const (
 	subKey contextKey = iota
 	requestIDKey
 	authTimeKey
+	clientKey
 )
 
 // WithSub marks a request as coming from the user the gateway verified.
@@ -114,6 +117,17 @@ func WithSub(ctx context.Context, sub string) context.Context {
 func SubFrom(ctx context.Context) string {
 	sub, _ := ctx.Value(subKey).(string)
 	return sub
+}
+
+// WithClient marks which sign-in client the verified user's token was issued to.
+func WithClient(ctx context.Context, client string) context.Context {
+	return context.WithValue(ctx, clientKey, client)
+}
+
+// ClientFrom returns the client the user signed in through, or "" if the token named none.
+func ClientFrom(ctx context.Context) string {
+	client, _ := ctx.Value(clientKey).(string)
+	return client
 }
 
 // WithAuthTime marks when the verified user last signed in, from the token's auth_time claim, which a refresh keeps.

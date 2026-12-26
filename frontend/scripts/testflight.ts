@@ -14,6 +14,8 @@
 //   node scripts/testflight.ts latest <config folder> <file>  writes the newest build testers can install, with its
 //                                                             iPhone shell hash, to <file>, for the release pipeline's
 //                                                             inbox (.github/workflows/testflight-review.yml)
+//   node scripts/testflight.ts usage <config folder> <file>   writes Apple's installs, sessions and crashes for each
+//                                                             build to <file>, for the same inbox
 // A build's number is its commit's time, so git's history tells which commit a build came from, and so its shell hash.
 // None of this is in ios/, so none of it is in the iPhone app's shell hash (scripts/shell-hash.ts).
 
@@ -313,14 +315,19 @@ export function uploadDecision(state: TestflightState, build: number, shell: str
   return { upload: true, why: `The iPhone app's native code changed since ${from}: ${last.shell} then, ${shell} now.` };
 }
 
+async function appNamed(get: Get, bundleId: string) {
+  const apps = await get('/v1/apps', { 'filter[bundleId]': bundleId, 'fields[apps]': 'bundleId' });
+  const app = apps.data.find((a) => a.attributes.bundleId === bundleId);
+  if (!app) throw new Error(`App Store Connect has no app with the bundle id ${bundleId}.`);
+  return app;
+}
+
 /**
  * The TestFlight builds testers can install now, newest first: those in the Testers group that Beta App Review has
  * passed, so they're in beta testing, and that haven't expired.
  */
 export async function availableBuilds(get: Get, bundleId: string): Promise<number[]> {
-  const apps = await get('/v1/apps', { 'filter[bundleId]': bundleId, 'fields[apps]': 'bundleId' });
-  const app = apps.data.find((a) => a.attributes.bundleId === bundleId);
-  if (!app) throw new Error(`App Store Connect has no app with the bundle id ${bundleId}.`);
+  const app = await appNamed(get, bundleId);
   const groups = (await get(`/v1/apps/${app.id}/betaGroups`, { 'fields[betaGroups]': 'name,isInternalGroup' })) as unknown as { data: BetaGroup[] };
   const group = groups.data.find((g) => g.attributes.name === TESTERS && !g.attributes.isInternalGroup);
   if (!group) return [];
@@ -343,6 +350,39 @@ export async function availableBuilds(get: Get, bundleId: string): Promise<numbe
     .map((b) => Number(b.attributes.version))
     // Builds are numbered by their commit's time. Any other version would make newestRecord's maximum NaN.
     .filter((n) => Number.isSafeInteger(n) && n > 0);
+}
+
+/** Apple's own totals for a build, across its testers and never by tester, from the first to the last day they cover. */
+export interface BuildUsage {
+  build: number;
+  from: string | null;
+  to: string | null;
+  installs: number | null;
+  sessions: number | null;
+  crashes: number | null;
+}
+
+/** Each unexpired build's totals, newest first, null where Apple gives none. One request a build, of the 3,600 an hour Apple allows. */
+export async function buildUsage(get: Get, bundleId: string): Promise<BuildUsage[]> {
+  const app = await appNamed(get, bundleId);
+  const builds = await get('/v1/builds', { 'filter[app]': app.id, 'filter[expired]': 'false', sort: '-uploadedDate', limit: '200', 'fields[builds]': 'version' });
+  const usage: BuildUsage[] = [];
+  for (const { id, attributes } of builds.data) {
+    const answer = (await get(`/v1/builds/${id}/metrics/betaBuildUsages`, {})) as unknown as {
+      data: { dataPoints?: { start: string; end: string; values: { installCount?: number; sessionCount?: number; crashCount?: number } }[] }[];
+    };
+    const points = answer.data.flatMap((d) => d.dataPoints ?? []);
+    const total = (name: 'installCount' | 'sessionCount' | 'crashCount') => (points.length > 0 ? points.reduce((sum, p) => sum + (p.values[name] ?? 0), 0) : null);
+    usage.push({
+      build: Number(attributes.version),
+      from: points.map((p) => p.start).sort()[0] ?? null,
+      to: points.map((p) => p.end).sort().at(-1) ?? null,
+      installs: total('installCount'),
+      sessions: total('sessionCount'),
+      crashes: total('crashCount'),
+    });
+  }
+  return usage;
 }
 
 /**
@@ -423,9 +463,14 @@ async function main([command, configDir, arg]: string[]) {
     if (record.build === null) console.log(`Testers can install no TestFlight build: none is with the ${TESTERS} group, passed by Beta App Review and unexpired.`);
     else if (record.shell === null) console.log(`Testers can install build ${record.build}, but no main commit tells its iPhone native code, so no release switches to it.`);
     else console.log(`Testers can install build ${record.build}, from ${record.commit!.slice(0, 7)}, with the iPhone native code ${record.shell}.`);
+  } else if (command === 'usage' && configDir && out) {
+    const builds = await buildUsage(ascGet(() => tokenFor(configDir)), projectBundleId());
+    writeFileSync(out, `${JSON.stringify({ at: new Date().toISOString(), builds })}\n`);
+    // Not the numbers: the workflow's log is public.
+    console.log(`Wrote Apple's totals for ${builds.length} TestFlight builds.`);
   } else {
     throw new Error(
-      'Use: testflight.ts key <config folder> | check <config folder> <build> | revoke-runner <config folder> | testers <config folder> <build> | needed <config folder> | latest <config folder> <file>',
+      'Use: testflight.ts key <config folder> | check <config folder> <build> | revoke-runner <config folder> | testers <config folder> <build> | needed <config folder> | latest <config folder> <file> | usage <config folder> <file>',
     );
   }
 }

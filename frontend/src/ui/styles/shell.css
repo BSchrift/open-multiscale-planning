@@ -307,22 +307,15 @@ p {
     var(--circle) var(--space-12) 0 var(--space-4) var(--barground);
 }
 
-/* From a little above the bar to the foot of the screen, or to the keyboard: three blurs, each stronger and starting
-   lower than the last, then the ground coming up over them. No more than four layers: each
-   is drawn again in every frame the page scrolls. */
+/* From the bar's top, never above it, to the foot of the screen, or to the keyboard: three blurs, each stronger and
+   starting lower than the last, then the ground coming up over them. No more than four layers: each is drawn again in
+   every frame the page scrolls. */
 [data-layout='phone'] .tabblur {
-  --above: calc(var(--space-12) + var(--space-2));
   position: absolute;
   inset: auto 0 calc(var(--barfoot) - var(--home));
   z-index: var(--z-nav);
-  height: calc(var(--above) + var(--bar) + var(--home));
+  height: calc(var(--bar) + var(--home));
   pointer-events: none;
-}
-
-/* It starts below what a page docks over the bar, Inbox's Process button and Search's field, which stand by the bar's least
-   height: as the page slides, those move under it. */
-[data-layout='phone'] .tabblur[data-docked] {
-  --above: calc(60px + var(--space-3) - var(--bar));
 }
 
 [data-layout='phone'] .tabblur i {

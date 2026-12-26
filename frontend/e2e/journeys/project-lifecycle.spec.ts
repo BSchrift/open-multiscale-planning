@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { goalCard, openCards, openGoal, projectRow, startPlanningOnToday, taskRow } from '../seed';
+import { goalCard, openCards, openGoal, projectRow, startPlanningOnToday, taskRow, openProjectPopup } from '../seed';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, start, tab, TZ } from './journey';
 
 // A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is marked done
@@ -53,12 +53,10 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await openCards(page);
   await expect(goalCard(page, goal)).not.toContainText('late');
 
-  // Mark done asks where its open task goes, in a dialog that takes the settings' place; Drop task cancels it.
+  // Mark done asks where its open task goes, in a dialog that takes the popup's place; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await project.getByRole('button', { name: 'Project settings' }).click();
-  // The sheet draws from the layout's root, outside the project that opened it.
-  const settings = page.getByRole('dialog', { name: 'Project settings' });
-  await settings.getByRole('button', { name: 'Mark done', exact: true }).click();
+  let popup = await openProjectPopup(page, 'Paint the garden fence');
+  await popup.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const ask = page.getByRole('dialog', { name: /^(Mark Paint the garden fence done|Where does this task go)\?$/ });
   await expect(ask.getByRole('button', { name: 'Buy the paint, 1 hour, Choose' })).toBeVisible();
@@ -66,16 +64,17 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await expect(ask.getByRole('heading', { name: 'Where does this task go?' })).toBeVisible();
   await ask.getByRole('button', { name: 'Drop task' }).click();
   await expect(page.getByText('Marked Paint the garden fence done. Dropped 1 task.')).toBeVisible();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
-  await project.getByRole('button', { name: 'Project settings' }).click();
-  await settings.getByRole('button', { name: 'Drop', exact: true }).click();
-  await expect(settings.getByText('Drop Clear out the shed?')).toBeVisible();
-  await settings.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
-  await expect(settings.getByText('Drop Clear out the shed?')).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Drop', exact: true }).click();
-  await settings.getByRole('button', { name: 'Yes, drop' }).click();
+  popup = await openProjectPopup(page, 'Clear out the shed');
+  await popup.getByRole('button', { name: 'Drop', exact: true }).click();
+  await expect(popup.getByText('Drop Clear out the shed?')).toBeVisible();
+  await popup.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup.getByText('Drop Clear out the shed?')).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Drop', exact: true }).click();
+  await popup.getByRole('button', { name: 'Yes, drop' }).click();
   await expect(page.getByText('Dropped Clear out the shed.')).toBeVisible();
 
   // Both wait under Archived; the goal now has nothing active, but it changed just now, so it isn't asked whether

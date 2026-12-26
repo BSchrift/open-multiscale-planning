@@ -1,0 +1,1 @@
+Mark a project done beside its status, and press its name to change everything else about it.

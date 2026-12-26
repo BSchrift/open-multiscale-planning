@@ -24,11 +24,11 @@ async function kitchen(w: Writer, goal: string | null = 'home') {
 
 const settings = async (seed: (w: Writer) => Promise<void> = kitchen, layout: Layout = 'desktop') => {
   const t = await renderScreen('plan', { seed, layout, params: { project: 'p1' } });
-  await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-  return { t, settings: screen.getByRole('dialog', { name: 'Project settings' }) };
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Kitchen renovation' }));
+  return { t, settings: screen.getByRole('dialog', { name: 'Kitchen renovation' }) };
 };
 
-/** Opens the close dialog from Project settings. */
+/** Opens the close dialog from its popup. */
 async function ask(button: 'Mark done' | 'Drop' = 'Mark done', seed?: (w: Writer) => Promise<void>, layout?: Layout) {
   const opened = await settings(seed, layout);
   await userEvent.click(within(opened.settings).getByRole('button', { name: button }));
@@ -45,7 +45,7 @@ async function place(dialog: HTMLElement, task: string, option: string) {
 }
 
 describe('Mark done or Drop with open tasks', () => {
-  it('opens a dialog in Project settings\' place, every task on Choose, its time and the total under the question', async () => {
+  it('opens a dialog in the popup\'s place, every task on Choose, its time and the total under the question', async () => {
     const { dialog, settings: behind } = await ask();
     // The settings dialog steps aside rather than holding this one over itself.
     expect(behind).not.toBeVisible();
@@ -173,7 +173,8 @@ describe('Mark done or Drop with open tasks', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
     expect(await screen.findByText('Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Mark Kitchen renovation done?' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    // The popup is back, so focus goes there rather than to the toast.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Actions' })).toHaveFocus());
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('finished');
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy();
     expect(await getRecord(t.db, 'task', 't2')).toMatchObject({ project_id: 'backlog:home' });
@@ -317,16 +318,26 @@ describe('Mark done or Drop with no open tasks', () => {
     for (const id of ['t1', 't2', 't3', 't4']) await w.set('task', id, { done_at: '2026-10-30T15:00:00Z' });
   };
 
-  it('asks the short question in place, as before', async () => {
+  it('Mark done does it at once, with Undo, as a task does', async () => {
     const { t, settings: dialog } = await settings(none);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
-    const question = within(dialog).getByRole('alert');
-    expect(question).toHaveTextContent('Mark Kitchen renovation done?');
-    expect(screen.queryByRole('dialog', { name: 'Mark Kitchen renovation done?' })).toBeNull();
-    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
     expect(await screen.findByText('Marked Kitchen renovation done.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Yes, mark done' })).toBeNull();
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('finished');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('active'));
+  });
+
+  it('Drop asks the short question in place', async () => {
+    const { t, settings: dialog } = await settings(none);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Drop' }));
+    const question = within(dialog).getByRole('alert');
+    expect(question).toHaveTextContent('Drop Kitchen renovation?');
+    expect(screen.queryByRole('dialog', { name: 'Drop Kitchen renovation?' })).toBeNull();
+    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.click(within(question).getByRole('button', { name: 'Yes, drop' }));
+    expect(await screen.findByText('Dropped Kitchen renovation.')).toBeVisible();
+    expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('dropped');
   });
 
   it('draws Mark done as a plain button and only Drop as destructive', async () => {

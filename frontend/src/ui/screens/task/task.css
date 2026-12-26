@@ -39,6 +39,19 @@
   font-size: var(--fs-heading);
 }
 
+/* A project's status, under its name in its popup and on its page. The words go under the pill once their longest one
+   doesn't fit beside it. */
+[data-layout] .taskpoptop .pillrow,
+[data-layout] .projstatus > .pillrow {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+[data-layout] .taskpoptop .pillrow > :last-child:not(.pill),
+[data-layout] .projstatus > .pillrow > :last-child:not(.pill) {
+  flex: 1 1 min-content;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;
@@ -140,6 +153,8 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--hairline);
+  /* Cancel and Save keep their place where there's no Delete before them, as a project has none. */
+  justify-content: flex-end;
 }
 
 [data-layout] .taskpopdelete {
@@ -216,6 +231,15 @@
 [data-layout='phone'] .sheet.taskpop.big .taskpopbody {
   flex: none;
   overflow: visible;
+}
+
+/* A project's two dates, one under the other there. */
+[data-layout='phone'] .sheet.taskpop.big .projpopdates {
+  flex-wrap: wrap;
+}
+
+[data-layout='phone'] .sheet.taskpop.big .projpopdates > .popfield {
+  flex-basis: 100%;
 }
 
 @keyframes taskpop-up {

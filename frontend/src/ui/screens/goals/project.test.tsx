@@ -46,49 +46,56 @@ async function plain(w: Writer) {
 const project = (layout: 'desktop' | 'phone' = 'desktop', seed = bread) =>
   renderScreen('plan', { layout, seed, params: { project: 'p1' } });
 
+/** The popup's name field, which a tap on its name opens. */
+const nameIn = async (dialog: HTMLElement) => {
+  const rename = within(dialog).queryByRole('button', { name: /^Rename / });
+  if (rename) await userEvent.click(rename);
+  return within(dialog).getByLabelText('Name');
+};
+
 const group = (name: string) => screen.getByRole('group', { name: `Milestone: ${name}` });
 const record = <T extends 'task' | 'milestone' | 'project' | 'objective' | 'practice'>(t: Harness, type: T, id: string) => getRecord(t.db, type, id);
 
 describe('A project’s page', () => {
   describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
-    it('moves a project to another goal from Project settings', async () => {
+    it('moves a project to another goal from its popup', async () => {
       const t = await project(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' }));
       const goal = screen.getByRole('combobox', { name: 'Goal' });
       expect(goal).toHaveValue('g1');
       await userEvent.selectOptions(goal, 'Run a 10k');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBe('g2'));
       expect(await screen.findByText('Run a 10k')).toBeVisible();
-      await userEvent.click(screen.getByRole('button', { name: 'Project settings' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Bake a sourdough loaf' }));
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'No goal');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBeNull());
     });
 
-    it('takes a typed weekly aim in Project settings, where Esc and Enter stop at the field', async () => {
+    it('takes a typed weekly aim in its popup, where Esc and Enter stop at the field', async () => {
       const t = await project(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-      const dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' }));
+      const dialog = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       await typeTime(dialog, 'Weekly aim', '12', async () => {
-        expect(screen.getByRole('dialog', { name: 'Project settings' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Bake a sourdough loaf' })).toBeInTheDocument();
         expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).not.toBe(720);
       });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim).toBe(720));
     });
 
-    it('opens Project settings as a dialog: Save applies with Undo, Cancel discards, Esc keeps changes, and focus comes back', async () => {
+    it('opens its popup: Save applies with Undo, Cancel discards, Esc keeps changes, and focus comes back', async () => {
       const t = await project(layout);
-      const open = await screen.findByRole('button', { name: 'Project settings' });
+      const open = await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' });
       await userEvent.click(open);
-      let dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      let dialog = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       // Its Ends field moves the end date, so there's no Update end date here.
       expect(within(dialog).queryByRole('button', { name: 'Update end date' })).toBeNull();
       expect(within(dialog).getByRole('button', { name: 'Mark done' })).toBeVisible();
       expect(within(dialog).getByRole('button', { name: 'Drop' })).toBeVisible();
 
-      await userEvent.type(within(dialog).getByLabelText('Name'), ' twice');
+      await userEvent.type(await nameIn(dialog), ' twice');
       fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: '2027-01-15' } });
       expect((await record(t, 'project', 'p1'))?.title).toBe('Bake a sourdough loaf');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -97,9 +104,9 @@ describe('A project’s page', () => {
       expect(await record(t, 'project', 'p1')).toMatchObject({ title: 'Bake a sourdough loaf', end: '2026-12-15' });
 
       await userEvent.click(open);
-      dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      dialog = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       expect(within(dialog).getByLabelText('Ends')).toHaveValue('2026-12-15');
-      await userEvent.type(within(dialog).getByLabelText('Name'), ' twice{Escape}');
+      await userEvent.type(await nameIn(dialog), ' twice{Escape}');
       expect(within(dialog).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
       expect(within(dialog).getByRole('button', { name: 'Save' })).toHaveFocus();
       expect((await record(t, 'project', 'p1'))?.title).toBe('Bake a sourdough loaf');
@@ -111,8 +118,8 @@ describe('A project’s page', () => {
       expect((await record(t, 'project', 'p1'))?.title).toBe('Bake a sourdough loaf');
 
       await userEvent.click(open);
-      dialog = screen.getByRole('dialog', { name: 'Project settings' });
-      const name = within(dialog).getByLabelText('Name');
+      dialog = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
+      const name = await nameIn(dialog);
       expect(name).toHaveValue('Bake a sourdough loaf');
       await userEvent.clear(name);
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -141,11 +148,11 @@ describe('A project’s page', () => {
       await waitFor(async () => expect(await record(t, 'project', 'p1')).toMatchObject({ title: 'Bake a sourdough loaf', objective_id: 'g1', end: '2026-12-15' }));
     });
 
-    it('Project settings shows and checks the project as it is now, after a sync while it is open', async () => {
+    it('its popup shows and checks the project as it is now, after a sync while it is open', async () => {
       const t = await project(layout, plain);
-      const open = await screen.findByRole('button', { name: 'Project settings' });
+      const open = await screen.findByRole('button', { name: 'Edit Write the report' });
       await userEvent.click(open);
-      let dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      let dialog = screen.getByRole('dialog', { name: 'Write the report' });
       // Another device moves the end earlier.
       await t.write((w) => w.set('project', 'p1', { end: '2026-11-10' }));
       await waitFor(() => expect(within(dialog).getByLabelText('Ends')).toHaveValue('2026-11-10'));
@@ -153,13 +160,13 @@ describe('A project’s page', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
       expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end date on or after the start.');
       expect(within(dialog).getByLabelText('Ends')).toHaveAccessibleDescription('Pick an end date on or after the start.');
-      expect(within(dialog).getByLabelText('Name')).not.toHaveAttribute('aria-invalid');
+      expect(await nameIn(dialog)).not.toHaveAttribute('aria-invalid');
       expect(await record(t, 'project', 'p1')).toMatchObject({ start: '2026-10-01', end: '2026-11-10' });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
       // And the start later, with an earlier end typed after it.
       await userEvent.click(open);
-      dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      dialog = screen.getByRole('dialog', { name: 'Write the report' });
       await t.write((w) => w.set('project', 'p1', { start: '2026-12-01', end: '2026-12-15' }));
       fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: '2026-11-15' } });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -167,7 +174,7 @@ describe('A project’s page', () => {
       expect(await record(t, 'project', 'p1')).toMatchObject({ start: '2026-12-01', end: '2026-12-15' });
     });
 
-    it('after Resume in Project settings, Ends shows the moved end, and picking the old one again saves it', async () => {
+    it('after Resume in its popup, Ends shows the moved end, and picking the old one again saves it', async () => {
       const t = await project(layout, async (w) => {
         await w.create(
           'project',
@@ -181,8 +188,8 @@ describe('A project’s page', () => {
           'p1',
         );
       });
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-      const dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Write the report' }));
+      const dialog = screen.getByRole('dialog', { name: 'Write the report' });
       // What pausing does is behind the ⓘ beside it, whose Esc leaves the dialog open.
       await userEvent.click(within(dialog).getByRole('button', { name: 'What pausing does' }));
       expect(within(dialog).getByRole('dialog', { name: 'What pausing does' })).toHaveTextContent(/its end date and open milestones move later by the days it was paused\./);
@@ -201,8 +208,8 @@ describe('A project’s page', () => {
 
     it('Undo after a Save that moved the start and the end takes both back', async () => {
       const t = await project(layout, plain);
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-      const dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Write the report' }));
+      const dialog = screen.getByRole('dialog', { name: 'Write the report' });
       fireEvent.change(within(dialog).getByLabelText('Starts'), { target: { value: '2027-01-04' } });
       fireEvent.change(within(dialog).getByLabelText('Ends'), { target: { value: '2027-02-15' } });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -212,14 +219,14 @@ describe('A project’s page', () => {
       await waitFor(async () => expect(await record(t, 'project', 'p1')).toMatchObject({ start: '2026-10-01', end: '2026-12-15' }));
     });
 
-    it('Drop in Project settings is red, Mark done is plain, and both ask first in a dialog that takes its place', async () => {
+    it('Drop in its popup is red, Mark done is plain, and both ask first in a dialog that takes its place', async () => {
       const t = await project(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
-      const dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' }));
+      const dialog = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       expect(within(dialog).getByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
       expect(within(dialog).getByRole('button', { name: 'Drop' })).toHaveClass('btn', 'danger');
 
-      await userEvent.type(within(dialog).getByLabelText('Name'), ' twice');
+      await userEvent.type(await nameIn(dialog), ' twice');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Drop' }));
       let ask = screen.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });
       expect(dialog).not.toBeVisible();
@@ -234,8 +241,8 @@ describe('A project’s page', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Drop' }));
       await userEvent.keyboard('{Escape}');
       expect(screen.queryByRole('dialog', { name: 'Drop Bake a sourdough loaf?' })).toBeNull();
-      expect(screen.getByRole('dialog', { name: 'Project settings' })).toBeVisible();
-      expect(within(dialog).getByLabelText('Name')).toHaveValue('Bake a sourdough loaf twice');
+      expect(screen.getByRole('dialog', { name: 'Bake a sourdough loaf' })).toBeVisible();
+      expect(await nameIn(dialog)).toHaveValue('Bake a sourdough loaf twice');
       expect(within(dialog).getByRole('button', { name: 'Drop' })).toHaveFocus();
 
       // A tap on WebKit focuses the dialog rather than the button tapped; focus still goes back to Drop.
@@ -919,9 +926,9 @@ describe('A project’s page', () => {
     expect(rows[0]?.deleted_at).toBeTruthy();
   });
 
-  it('pauses and resumes from Project settings', async () => {
+  it('pauses and resumes from its popup', async () => {
     const t = await project();
-    await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' }));
     await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(await screen.findByText('Nov 2: Paused.')).toBeVisible();
     expect((await record(t, 'project', 'p1'))?.state).toBe('paused');

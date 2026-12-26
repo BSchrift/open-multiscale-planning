@@ -455,7 +455,7 @@ it('on desktop, a project open in place stays in the current plan as a change ta
 it('on desktop, a project moved to another goal from its settings goes among that goal’s, still open, with focus on its row', async () => {
   const t = await inFull('desktop');
   await userEvent.click(within(await section('Projects')).getByRole('button', { name: /^Bake a sourdough loaf, / }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Bake a sourdough loaf' }));
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'Paint the house');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(async () => expect((await t.db.all("SELECT objective_id FROM project WHERE id = 'p1'"))[0]).toEqual({ objective_id: 'g3' }));

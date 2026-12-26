@@ -916,14 +916,39 @@ describe('Planning ahead', () => {
       expect(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' })).toHaveFocus();
     });
 
-    it('Mark done on a project with no open tasks asks in place, with focus in the question, and Esc goes back to the button', async () => {
-      await flow(layout, 'projects', { seed: async (w) => (await seed(w), w.set('task', 't4', { done_at: '2026-10-30T15:00:00Z' })) });
+    it('with no open tasks, Mark done on an overdue project does it at once, and Drop asks in place, with focus in the question', async () => {
+      const { t } = await flow(layout, 'projects', { seed: async (w) => (await seed(w), w.set('task', 't4', { done_at: '2026-10-30T15:00:00Z' })) });
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
-      await userEvent.click(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' }));
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Drop project: Train for the race' }));
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(within(within(overdue).getByRole('alert')).getByRole('button', { name: 'Cancel' })).toHaveFocus();
       await userEvent.click(within(within(overdue).getByRole('alert')).getByRole('button', { name: 'Cancel' }));
-      expect(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' })).toHaveFocus();
+      expect(within(overdue).getByRole('button', { name: 'Drop project: Train for the race' })).toHaveFocus();
+
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Mark project done: Train for the race' }));
+      expect((await screen.findAllByText('Marked Train for the race done.'))[0]).toBeVisible();
+      expect((await record(t, 'project', 'p2'))?.state).toBe('finished');
+    });
+
+    it('with no open tasks, Mark done in a project’s menu does it at once, and Edit project opens its popup', async () => {
+      const done = async (w: Writer) => {
+        await seed(w);
+        for (const id of ['t1', 't2', 't3']) await w.set('task', id, { done_at: '2026-10-30T15:00:00Z' });
+      };
+      const { t } = await flow(layout, 'projects', { seed: done });
+      const opener = await screen.findByRole('button', { name: 'Bake a sourdough loaf: Pause, Mark done, Drop' });
+      await userEvent.click(opener);
+      await userEvent.click(screen.getByRole('button', { name: 'Edit project' }));
+      const popup = await screen.findByRole('dialog', { name: 'Bake a sourdough loaf' });
+      expect(await within(popup).findByRole('button', { name: 'Rename Bake a sourdough loaf' })).toBeVisible();
+      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      await userEvent.click(opener);
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Bake a sourdough loaf' })).getByRole('button', { name: 'Mark done' }));
+      expect((await screen.findAllByText('Marked Bake a sourdough loaf done.'))[0]).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect((await record(t, 'project', 'p1'))?.state).toBe('finished');
     });
 
     it('a project’s start date waits for Save, with Undo; with a change, Esc keeps it open and Cancel drops it', async () => {

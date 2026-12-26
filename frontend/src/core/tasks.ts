@@ -6,9 +6,9 @@ import { backlogId, fileToBacklog, isBacklog } from './backlog';
 import type { Clock } from './clock';
 import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStart } from './dates';
 import type { Params, Sql } from './db';
-import { applyPlanChange, undoLastChange } from './plan';
+import { applyPlanChange, restoreProject, undoLastChange } from './plan';
 import type { PlanChange, ProjectPlan, RecordWrite, ScheduledWork } from './plan';
-import { futureBlocks, futurePicks } from './queries';
+import { futureBlocks, futurePicks, tasksOfProject } from './queries';
 import { getRecord, listRecords, weekPickId } from './records';
 import { GRID } from './slots';
 import type { Writer } from './records';
@@ -169,6 +169,13 @@ export async function closeProject(
   ];
   reverses.unshift(await applyPlanChange(w, { writes }));
   return { writes: reverses.flatMap((r) => r.writes) };
+}
+
+/** Opens a done or dropped project again, with every task closing it dropped. Returns the exact reverse. */
+export async function reopenProject(w: Writer, projectId: string): Promise<PlanChange> {
+  const project = await getRecord(w.sql, 'project', projectId);
+  if (project?.state !== 'finished' && project?.state !== 'dropped') return { writes: [] };
+  return applyPlanChange(w, restoreProject({ project, milestones: [], tasks: await tasksOfProject(w.sql, projectId) }));
 }
 
 const under = (type: 'project' | 'milestone' | 'task' | 'practice', parent: 'objective_id' | 'project_id') =>

@@ -15,7 +15,7 @@ export function Sheet(props: {
   tall?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
-  /** Out of sight while a dialog it opened takes its place, such as Project settings' close dialog. */
+  /** Out of sight while a dialog it opened takes its place, such as a project popup's close dialog. */
   hidden?: boolean;
   children: ReactNode;
 }) {

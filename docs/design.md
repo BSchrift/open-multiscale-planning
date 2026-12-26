@@ -485,7 +485,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Meaning | Verb | State word | Toast | For |
 | --- | --- | --- | --- | --- |
 | Finish it | **Mark done** | Done | Marked {name} done. | a task, Inbox item, milestone or project |
-| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it, or by **Unmark done** in its popup, beside when it was done: Unmarked {name} |
+| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it, or by **Unmark done** in its popup, beside when it was done: Unmarked {name}; a project by **Unmark done** where Mark done was, or in its goal's Done |
 | Give up on it, keep its history | **Drop** | Dropped | Dropped {name}. | a task, milestone, project, practice or goal |
 | Set it aside until a date | **Not now** | Not now | {name}: not now. | a goal |
 | Park it out of its live list, with a way back | **Later**, **Bring back** | Later | Moved {name} to Later. Brought back {name}. | a one off without a repeat, a task in a goal's backlog |
@@ -507,11 +507,12 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
 - **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
-  Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
-  ask. With no open tasks they ask in place, as in Drop Kitchen renovation? with Yes, drop and Cancel. With open tasks
-  they open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each task's row sets
-  where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2 tasks. Its
-  toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.
+  Undo in its toast. A project is the exception, since closing it closes its open tasks too. With no open tasks, Mark
+  done runs at once, as a task's does, and Drop asks in place, as in Drop Kitchen renovation? with Yes, drop and Cancel.
+  With open tasks both open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each
+  task's row sets where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2
+  tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,
+  deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
   destructive.
@@ -526,6 +527,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Apple's own surfaces take Apple's title case,** with short words lower case and no ellipsis: Undo Remove from
   Calendar, Restart to Update, Not Now. That's the Mac's menu bar, dialogs and right-click menus, the iPad's menus and
   iOS's alerts.
+- **A project's Mark done is beside its status,** on its page and where it's open in place, and first in its popup. The
+  popup is the task popup's frame (`PopupShell`), opened by the project's name on its page or the pen in place: Mark
+  done, Pause and Drop, then its goal, dates and weekly aim. Milestones, tasks and notes are on its page alone.
 - **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.

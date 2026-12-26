@@ -1,5 +1,5 @@
 // Mark done or Drop on a project with open tasks, at desktop and phone sizes: the same dialog, a sheet on phone, from
-// Pick's card, stretch planning's Overdue and the project's past-end panel, with a place for each task and one Undo.
+// Pick's card, stretch planning's Overdue and the project's own page, with a place for each task and one Undo.
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
@@ -85,12 +85,11 @@ test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs",
   for (const id of ['k1', 'k2', 'k3', 'k4']) expect(await readRecord(page, 'task', id)).toMatchObject({ kind: 'one_off', project_id: null });
 });
 
-test("Mark done on the project's past-end panel asks where the tasks still on Choose go, then closes with them there", async ({ page }) => {
+test("Mark done beside a project's status, past its end date, asks where the tasks still on Choose go, then closes with them there", async ({ page }) => {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await openInGoal(page, 'Home', 'Kitchen renovation');
-  const panel = page.locator('.panel', { has: page.getByRole('button', { name: 'Drop', exact: true }) }).first();
-  await panel.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 2 tasks go)\?$/ });
   await place(page, dialog, 'Measure the walls', 'Mark done');

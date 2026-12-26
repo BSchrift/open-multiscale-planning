@@ -4,16 +4,17 @@ import { useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import { MAX_TITLE } from '../../../../core/captureTitle';
 import { nowInstant } from '../../../../core/dates';
-import { nextStretch, restoreProject } from '../../../../core/plan';
+import { nextStretch } from '../../../../core/plan';
 import type { Fields, Objective } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import { useApp, useMutation, useToday } from '../../../app/store';
 import { Button } from '../../../components/ds/Button';
 import { Fold } from '../../../components/ds/Fold';
-import { PracticeAdd, ProjectAdd, usePlanChange } from '../../../components/editors';
+import { PracticeAdd, ProjectAdd, useProjectChanges } from '../../../components/editors';
 import { Menu } from '../../../components/Menu';
 import type { MenuEntry } from '../../../components/Menu';
 import { Pill } from '../../../components/Pill';
+import { ProjectName } from '../../../components/ProjectName';
 import { useToast } from '../../../components/Toast';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { BacklogAdd } from '../../goals/BacklogView';
@@ -159,10 +160,10 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
   );
 }
 
-/** Dropped goals, and done and dropped projects, each with Restore. */
+/** Dropped goals, and done and dropped projects, each with Restore. A project's name opens its popup. */
 export function Archived({ data }: { data: PlanData }) {
   const goals = useGoalChanges(data);
-  const apply = usePlanChange();
+  const changes = useProjectChanges();
   const land = useFocusLanding();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState<Objective | null>(null);
@@ -194,7 +195,7 @@ export function Archived({ data }: { data: PlanData }) {
         {closed.map((plan) => (
           <div key={plan.project.id} className="between archrow">
             <span className="row">
-              <span>{plan.project.title}</span>
+              <ProjectName project={plan.project} />
               <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
             </span>
             <Button
@@ -203,7 +204,7 @@ export function Archived({ data }: { data: PlanData }) {
               aria-label={`Restore ${plan.project.title}`}
               onClick={() => {
                 land(() => button.current);
-                void apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } });
+                void changes.reopen(plan.project, 'Restore');
               }}
             >
               Restore

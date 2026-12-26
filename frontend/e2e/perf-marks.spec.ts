@@ -111,6 +111,8 @@ test('a block dragged makes a measure for each move drawn, and one for its drop'
   await openSeeded(page, WORK());
   const phone = info.project.name === 'phone';
   const block = pane(page, 'Today').getByRole(phone ? 'slider' : 'button', { name: /^Return the books, / });
+  // On a computer the Unscheduled card draws just after the day does, and moves it down.
+  if (!phone) await expect(pane(page, 'Today').getByRole('region', { name: 'Unscheduled' })).toBeVisible();
   await block.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await screenStill(page);
   const box = (await block.boundingBox())!;

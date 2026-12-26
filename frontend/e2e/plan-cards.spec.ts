@@ -1,6 +1,6 @@
 import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
-import { addTo, expectTapTarget, goalCard, openCards, projectRow, screenStill, textSize } from './seed';
+import { addTo, expectTapTarget, goalCard, openCards, projectRow, screenStill, still, textSize } from './seed';
 import { card, MORE_RECORDS, NOW, openPlan, RECORDS, shown } from './plan-cards-data';
 import type { Seed } from './seed';
 
@@ -19,11 +19,6 @@ const title = (page: Page) => shown(page).getByRole('heading', { level: 1 });
 const back = async (page: Page) => {
   await shown(page).getByRole('button', { name: /^Back to/ }).click();
   await screenStill(page);
-};
-/** Every fold and slide ended, and nothing still growing. */
-const still = async (page: Page) => {
-  await screenStill(page);
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
 };
 
 /** What's wrong with how the page shown is laid out: wider than the screen, a word broken inside, months that touch, or on phone a control too small to hit. */
@@ -200,6 +195,47 @@ test('the current plan and a goal open in full with focus on the title, names wh
   await back(page);
   await expect(goalCard(page, 'Renovate the house')).toBeFocused();
 });
+
+/** Buttons on the cards shown whose middle something else would take a press on. */
+const covered = (page: Page) =>
+  shown(page).evaluate((pane) =>
+    [...pane.querySelectorAll<HTMLElement>('.planpage button')]
+      .filter((b) => b.checkVisibility())
+      .filter((b) => {
+        b.scrollIntoView({ block: 'center' });
+        const r = b.getBoundingClientRect();
+        // The current plan's own button is pressed anywhere on its card but on the others.
+        const at = b.matches('.pcnamed .pcopen') ? b.closest('.pccard')!.getBoundingClientRect() : r;
+        const over = document.elementFromPoint(r.left + r.width / 2, b.matches('.pcnamed .pcopen') ? at.top + 8 : r.top + r.height / 2);
+        return !b.contains(over);
+      })
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+  );
+
+for (const [name, records] of [['with nothing in it', []], ['with projects', RECORDS.filter((r) => r.type !== 'settings')]] as const) {
+  test(`the current plan’s card ${name}: Plan your first stretch and every other button on the page take their own press`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const home = shown(page).getByRole('heading', { level: 1, name: 'Plan', exact: true });
+    await openPlan(page, records);
+    await still(page);
+    expect(await covered(page)).toEqual([]);
+    if (records.length && phone) {
+      const full = shown(page).getByRole('button', { name: 'Full names' });
+      await full.click();
+      await expect(full).toHaveAttribute('aria-pressed', 'true');
+      await expect(home).toBeVisible();
+    }
+    await shown(page).getByRole('button', { name: 'More for Plan' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Change planning cadence' }).or(page.getByRole('button', { name: 'Change planning cadence' })).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await shown(page).getByRole('button', { name: 'Add goal', exact: true }).click();
+    await expect(page.getByLabel('New goal')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(home).toBeVisible();
+    await card(page, 'plan').getByRole('button', { name: 'Plan your first stretch' }).click();
+    await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
+  });
+}
 
 test('back from the middle of a long view, and back while it still slides in, end on the cards', async ({ page }) => {
   await openPlan(page, RECORDS);

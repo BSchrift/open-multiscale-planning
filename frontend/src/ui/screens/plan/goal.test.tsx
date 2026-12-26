@@ -76,7 +76,7 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     expect(within(await section('This stretch')).getByRole('button', { name: /^Bake a sourdough loaf, Overdue\. Make a starter, 8 days late\. 2 tasks\. Ends Tue Dec 15$/ })).toBeVisible();
     // What starts first comes first.
     expect(within(await section('Future')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Build an oven, Paused, Ends Jun 30', 'Open a stall, Starts Feb 1 · 1 task']);
-    expect(within(await section('Practices')).getByRole('button', { name: 'Stretch, 0m of 1h 45m this week, 15m every day, around 7am' })).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(within(await section('Practices')).getByRole('button', { name: 'Stretch, 15m every day, around 7am, 0m of 1h 45m this week' })).toHaveAttribute('aria-haspopup', 'dialog');
     const rest = await section('More in Learn to bake bread');
     expect(within(rest).getByRole('button', { name: 'No project, No tasks' })).toBeVisible();
     await userEvent.click(within(rest).getByRole('button', { name: 'Done, 1 project' }));
@@ -339,7 +339,7 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
       },
     });
     expect(await title('No goal')).toBeVisible();
-    await userEvent.click(within(await section('Practices')).getByRole('button', { name: /^Stretch, 0m of 1h 45m this week/ }));
+    await userEvent.click(within(await section('Practices')).getByRole('button', { name: /^Stretch, .*0m of 1h 45m this week$/ }));
     let popup = await screen.findByRole('dialog', { name: 'Stretch' });
     // As from Unscheduled: no block, so its actions are the practice's own, then its fields and Drop practice.
     expect(within(within(popup).getByRole('region', { name: 'Actions' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pause practice']);
@@ -355,7 +355,7 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', preferred_times: [1110] }));
-    const row = await within(await section('Practices')).findByRole('button', { name: /^Stretch daily, .*around 6:30pm$/ });
+    const row = await within(await section('Practices')).findByRole('button', { name: /^Stretch daily, .*around 6:30pm, 0m of / });
     expect(row).toHaveFocus();
 
     await userEvent.click(row);

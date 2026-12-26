@@ -36,7 +36,7 @@ final class TaskPopupUITests: ShellTestCase {
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Morning run: 30m on Mon, Tue and Fri, around 7am.")).firstMatch)
         // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
         // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
-        app.tapWeb("Undo", until: app.webElement(startingWith: "Morning run, 0m of 3h 30m"))
+        app.tapWeb("Undo", until: app.labeled(containing: "0m of 3h 30m this week"))
         app.tapWeb(anyStartingWith: "Morning run", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
         app.tapWeb("Cancel")
     }

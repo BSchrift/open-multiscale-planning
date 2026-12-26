@@ -550,6 +550,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  padding: var(--space-1) var(--space-4) 0;
 }
 
 [data-layout] :is(.pcchart.thin, .pcgroup) {
@@ -845,7 +846,9 @@
   max-width: 100%;
 }
 
+/* Read before what's known, and drawn under it. */
 [data-layout] .pcunder {
+  order: 1;
   flex: 1 0 100%;
 }
 

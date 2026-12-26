@@ -108,6 +108,12 @@ export async function saved(page: Page, text: string): Promise<void> {
   await expect.poll(async () => (await savedFile(page))?.toString('utf8').includes(text) ?? false, { timeout: SAVED_TIMEOUT_MS }).toBe(true);
 }
 
+/** Waits until every fold and slide has ended. What unfolds can bring the page's scrollbar, which narrows what's on it. */
+export async function still(page: Page): Promise<void> {
+  await screenStill(page);
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
+}
+
 /**
  * Waits until the browser build has loaded every screen's code and the app's font, so a page measured next keeps its
  * layout. Once it has drawn, the app loads each screen's code in turn (preloadScreens in app/screenLoad.tsx), and each

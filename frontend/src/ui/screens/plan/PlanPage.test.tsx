@@ -39,6 +39,14 @@ const planning = () => waitFor(() => expect(document.querySelector('.flowpane'))
 const rows = (within_: HTMLElement) => [...within_.querySelectorAll<HTMLElement>('.pcrow')];
 const names = (within_: HTMLElement) => rows(within_).map((r) => r.getAttribute('aria-label'));
 
+/** The words of a text, less its punctuation, as axe compares them. */
+const wordsOf = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+/** Buttons in the page shown whose name doesn't hold the words on them, in order (WCAG 2.5.3 Label in Name). */
+const misnamed = () =>
+  [...document.querySelectorAll<HTMLElement>('.pane[aria-hidden="false"] .planpage button[aria-label]')]
+    .filter((b) => b.textContent!.trim() && !wordsOf(b.getAttribute('aria-label')!).includes(wordsOf(b.textContent!)))
+    .map((b) => `${b.getAttribute('aria-label')} shows ${b.textContent}`);
+
 // A one off in this stretch, so One offs has a row.
 const withOneOff = async (w: Writer) => {
   await seed(w);
@@ -58,6 +66,29 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     ]);
     // The drawing says nothing of its own: the card's name has its words.
     expect(document.querySelector('.pcmonths')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('are named with the words on them, in their order, as what they open is', async () => {
+    await plan(layout, {
+      seed: async (w) => {
+        await withOneOff(w);
+        await w.set('practice', 'pr1', { objective_id: 'g2' });
+        await w.create('practice', { objective_id: 'g2', title: 'Swim', target_min: 30, per: 'week', state: 'paused' });
+      },
+    });
+    await planCard();
+    expect(misnamed()).toEqual([]);
+    for (const [name, opened] of [[/^Current plan, /, 'Current plan'], [/^Run a 10k\./, 'Run a 10k']] as const) {
+      await userEvent.click(await planCard(name));
+      await title(opened);
+      expect(misnamed()).toEqual([]);
+      await userEvent.click(screen.getByRole('button', { name: 'Back to Plan' }));
+    }
+    cleanup();
+    // With no projects, the card says so itself.
+    await plan(layout, { seed: async () => undefined });
+    await planCard();
+    expect(misnamed()).toEqual([]);
   });
 
   it('open in full with focus on the title, and back comes to the card that opened it', async () => {
@@ -472,7 +503,7 @@ describe('This week in the current plan', () => {
         for (const part of ['.stdone', '.stplanned', '.stmtick']) expect(meter!.querySelector(part)).not.toBeNull();
       }
       const stretch = within(await section('Practices')).getByRole('button', { name: /^Stretch, / });
-      expect(stretch).toHaveAccessibleName('Stretch, 15m of 1h 45m this week, 15m every day, around 7am');
+      expect(stretch).toHaveAccessibleName('Stretch, 15m every day, around 7am, 15m of 1h 45m this week');
       expect(stretch).toHaveTextContent('15m of 1h 45m');
     });
 

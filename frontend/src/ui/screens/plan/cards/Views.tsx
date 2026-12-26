@@ -283,7 +283,7 @@ function Item(props: { mark?: ReactNode; name: string; meta?: string | undefined
         <span className="grow">
           {props.name} {props.pill}
         </span>{' '}
-        {props.meta && <span className="small quiet">{props.meta}</span>} {props.under && <span className="pcunder small quiet">{props.under}</span>}
+        {props.under && <span className="pcunder small quiet">{props.under}</span>} {props.meta && <span className="small quiet">{props.meta}</span>}
       </span>
       <Icon name={props.open ? 'chevron-down' : 'chevron-right'} size={16} />
     </button>
@@ -306,7 +306,7 @@ function Practices(props: { plan: PlanModel; practices: readonly Practice[] }) {
             meta={week?.text.replace(' this week', '')}
             under={rule}
             pill={p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
-            said={[p.title, p.state === 'paused' && 'Paused', week?.text, rule].filter(Boolean).join(', ')}
+            said={[p.title, p.state === 'paused' && 'Paused', rule, week?.text].filter(Boolean).join(', ')}
             dialog
             onClick={() => openPractice({ practice: p.id })}
           />
@@ -328,8 +328,7 @@ function ThisWeek({ plan }: { plan: PlanModel }) {
     <section className="card pcsection" aria-label="This week">
       <button type="button" className="pcitem" aria-label={`This week, ${wk.range}, ${planned}. ${phone ? 'Today' : 'Open Week'}`} onClick={() => (phone ? nav.go('today', {}) : nav.go('week'))}>
         <span className="pcitemwords">
-          <span className="grow strong">This week</span>
-          <span className="small quiet">{`${wk.range} · ${planned}`}</span>
+          <span className="grow strong">This week</span> <span className="small quiet">{`${wk.range} · ${planned}`}</span>
         </span>
         <Icon name="chevron-right" size={16} />
       </button>

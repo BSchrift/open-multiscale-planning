@@ -107,7 +107,7 @@ test('with less transparency asked for, the ground is solid beside and under the
   }
 });
 
-test("nothing under the bar's level can be pressed, what's above it can, and the last row scrolls clear of the blur", async ({ page }) => {
+test("the blur takes no press meant for the page, and the last row scrolls clear of it", async ({ page }) => {
   await openInbox(page);
   await standOff(page, 34);
   for (const body of [17, 53]) {
@@ -116,8 +116,9 @@ test("nothing under the bar's level can be pressed, what's above it can, and the
     const [b, c] = [await box(bar(page)), await box(circle(page))];
     // Search's circle stands level with the bar, as tall as it is.
     expect([c.y, c.height, c.width].map(Math.round), `${body}pt`).toEqual([b.y, b.height, b.height].map(Math.round));
+    // A button half under the bar still answers beside or below it.
     const hit = (x: number, y: number) => page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.pane'), [x, y]);
-    for (const [x, y] of [[4, b.y + 4], [386, b.y + 30], [(b.x + b.width + c.x) / 2, b.y + 30], [195, b.y + b.height + 8], [195, 842]] as const) expect(await hit(x, y), `${body}pt, ${x}, ${y}`).toBe(false);
+    for (const [x, y] of [[4, b.y + 4], [386, b.y + 30], [(b.x + b.width + c.x) / 2, b.y + 30], [195, b.y + b.height + 8], [195, 842]] as const) expect(await hit(x, y), `${body}pt, ${x}, ${y}`).toBe(true);
     expect(await hit(20, b.y - 4), `${body}pt, just above the bar`).toBe(true);
 
     await pane(page, 'Inbox').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));

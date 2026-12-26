@@ -321,16 +321,8 @@ p {
 
 /* It starts below what a page docks over the bar, Inbox's Process button and Search's field, which stand by the bar's least
    height: as the page slides, those move under it. */
-[data-layout='phone']:has(.pane:is([aria-hidden='false'], [data-leave]) :is(.tray, .srdock)) .tabblur {
+[data-layout='phone'] .tabblur[data-docked] {
   --above: calc(60px + var(--space-3) - var(--bar));
-}
-
-/* Beside and under the bar the page can't be read, so it can't be pressed. */
-[data-layout='phone'] .tabblur::after {
-  content: '';
-  position: absolute;
-  inset: var(--above) 0 0;
-  pointer-events: auto;
 }
 
 [data-layout='phone'] .tabblur i {

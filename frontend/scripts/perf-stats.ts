@@ -22,6 +22,18 @@ export function summarize(samples: readonly number[]): Summary {
   return { n: samples.length, p50: tenth(percentile(samples, 0.5)), p95: tenth(percentile(samples, 0.95)), p99: tenth(percentile(samples, 0.99)) };
 }
 
+/**
+ * What an action typically takes: the average of the middle 80% of its samples. Chance moves it less than the median,
+ * which jumps a whole frame when about half of the samples were drawn in the next one, as Capture's openings on desktop
+ * have been since 24 December 2026.
+ */
+export function typical(samples: readonly number[]): number {
+  const sorted = [...samples].sort((a, b) => a - b);
+  const cut = Math.floor(sorted.length / 10);
+  const middle = sorted.slice(cut, sorted.length - cut);
+  return tenth(middle.reduce((sum, x) => sum + x, 0) / middle.length);
+}
+
 /** The standard normal's distribution function, by Abramowitz and Stegun 7.1.26: within 1.5e-7. */
 function normal(z: number): number {
   const x = Math.abs(z) / Math.SQRT2;

@@ -1,7 +1,7 @@
 name: Performance
 # The PR check of the performance KPIs (docs/performance.md): each PR's web build timed beside its base's on the same
 # runner, in turns, and one comment on the PR with what changed, updated on each push. The perf check fails when the
-# timing couldn't run, or when a KPI in config/perf.ts's BLOCKING list is confirmed slower and the slowdown isn't
+# timing couldn't run, or when a KPI in config/perf.ts's BLOCKING list is clearly slower, twice, and the slowdown isn't
 # accepted. Linux only: the iPhone's run is nightly, or on a PR with the perf-ios label.
 on:
   pull_request:
@@ -113,11 +113,16 @@ jobs:
         run: |
           echo "The timing didn't run on every platform: see the time jobs." >&2
           exit 1
-      - name: Fail on a slower KPI that blocks
+      - name: Fail when one of the KPIs that block is clearly slower
         if: steps.compare.outputs.accepted != 'true'
         run: |
           [ -s blocked.txt ] || exit 0
-          echo "Slower, on KPIs that block a merge (KPI, platform, change):" >&2
-          cat blocked.txt >&2
-          echo "To accept it on purpose: a \"Performance\" heading in the description saying why, then the perf-accepted label." >&2
+          while IFS= read -r line; do echo "::error title=Clearly slower than main::$line"; done <blocked.txt
+          cat >&2 <<EOF
+          Each is what it typically takes, on main and then with this change.
+          To see where the time goes, download this run's perf-web-desktop or perf-web-phone artifact and load
+          traces/base--*.json and traces/this--*.json in the Performance panel of Chrome's developer tools.
+          If the change is worth it, the owner can accept it: say why under a "Performance" heading in the pull
+          request's description, then add the perf-accepted label, which times it again.
+          EOF
           exit 1

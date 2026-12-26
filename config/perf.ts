@@ -298,10 +298,21 @@ export const API_ROUTES: readonly { routes: readonly string[]; request: string; 
 export const LAMBDA_INIT = { p50: 200, p95: 400, p99: 600 };
 
 /**
- * The KPIs whose confirmed slowdown fails the PR check, unless the PR has the perf-accepted label and a "Performance"
- * section (#203). Each one only once its A/A false alarms stayed under 2% for two weeks, and with the owner's OK for it.
+ * The KPIs that fail the PR check when a PR makes them clearly slower, in the words its message uses, unless the
+ * slowdown is accepted (docs/performance.md). The owner approved these six on 25 December 2026; another one needs its
+ * noise measured first, and the owner's OK.
  */
-export const BLOCKING: readonly string[] = [];
+export const BLOCKING: Readonly<Record<string, string>> = {
+  'nav.today': 'Opening Today',
+  'nav.week': 'Opening Week',
+  'nav.done': 'Opening Done',
+  'nav.analytics': 'Opening Analytics',
+  'capture.open': 'Opening Capture',
+  'capture.save': 'Saving a capture',
+};
+
+/** Clearly slower: a KPI's typical time up by more than this share of the base's, and by more than this many ms. */
+export const CLEARLY_SLOWER = { share: 0.25, ms: 5 };
 
 export const kpi = (name: string): Kpi | undefined => KPIS.find((k) => k.name === name);
 

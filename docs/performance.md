@@ -224,16 +224,17 @@ Analytics on the phone with five years (800 ms to 1.8 s), and capture and the sc
 
 ## In CI
 
-A timing blocks a merge only on the PR check, and only for the KPIs in `BLOCKING` in `config/perf.ts`: each one once
-its A/A false alarms stayed under 2% for two weeks, with a maintainer's OK for it. None is in it yet. The bundle bytes
-above block from the first day.
+A timing blocks a merge only on the PR check, and only for the KPIs in `BLOCKING` in `config/perf.ts`, which the owner
+approved on 25 December 2026: opening Today, Week, Done, Analytics and Capture, and saving a capture ("What blocks a
+merge", below). The bundle bytes above block from the first day.
 
 **Each PR** (`.github/workflows/perf.yml`, the `perf` check): desktop Chromium and the 4× slower phone, each in its own
 Linux job, time the PR's merge with its base beside the commit it merged into on the same runner, 100 samples per KPI
-after 20 thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides. One
+after 20 thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides,
+which takes about 2 minutes more on desktop and 8 on the phone; a PR that isn't slower takes no longer. One
 comment on the PR, updated on each push, says what's slower, faster and unchanged, with the bundle note; the raw
 samples are the run's artifacts. A fork's PR can't comment, so its numbers are in the run's summary. The perf check
-fails when the timing couldn't run, or when a KPI in `BLOCKING` is confirmed slower and the slowdown isn't accepted
+fails when the timing couldn't run, or when a KPI in `BLOCKING` is clearly slower and the slowdown isn't accepted
 (below). Any label change times it again, so a label never cancels a timing and leaves a skipped check. No iPhone or
 Mac app run on a PR: the macOS runners are few and shared.
 
@@ -321,6 +322,42 @@ Neither stops the suites. Together they add about five minutes to the nightly.
 one file per run under `runs/<day>/`, with each KPI's sample count, p50, p95 and p99, the commit and the runner, and
 `baseline.json`, each KPI's median over main's last 10 runs, which trends read. The
 targets stay here, in `config/perf.ts` and this file.
+
+**What blocks a merge:** a KPI in `BLOCKING` whose typical time, the average of the middle 80% of its samples, is more
+than 25% and more than 5 ms over the base's, in the first round and again in the second (`blocked` in
+`frontend/scripts/perf-report.ts`). Everything else on the comment only reports, a smaller slowdown or one at p95 of
+these six too. The perf check then says which KPI, on which size, by how much, and what it was before and after. The
+second round saves a trace of each build, `traces/base--*.json` and `traces/this--*.json` in the run's `perf-web-*`
+artifact, for the Performance panel of Chrome's developer tools. Phones have no Week tab, so Week blocks by desktop.
+
+The rule comes from 148 runs of the PR check from 10 to 24 December 2026 whose PR changed nothing in the app, so timed
+the same app twice, 1,643 comparisons of these six. How much the typical time moved in them, up or down, the most it
+rose, and what fails the check from where the app was on 24 and 25 December:
+
+| KPI | Size | Usually | 19 in 20 within | Rose at most | Takes | Fails from |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nav.today` | Desktop | 0.0% | 2.1% | 12.3%, 2.4 ms | 21 ms | 27 ms, 25% up |
+| `nav.week` | Desktop | 0.5% | 2.5% | 10.2%, 2.0 ms | 22 ms | 27 ms, 25% up |
+| `nav.done` | Desktop | 0.0% | 1.7% | 7.7%, 1.5 ms | 19 ms | 24 ms, 26% up |
+| `nav.analytics` | Desktop | 0.0% | 2.7% | 9.0%, 1.6 ms | 19 ms | 24 ms, 27% up |
+| `capture.open` | Desktop | 5.1% | 13.0% | 22.7%, 1.7 ms | 13 ms | 18 ms, 38% up |
+| `capture.save` | Desktop | 1.5% | 4.7% | 17.3%, 3.7 ms | 42 ms | 53 ms, 25% up |
+| `nav.today` | Phone | 0.9% | 3.3% | 4.1%, 3.8 ms | 107 ms | 133 ms, 25% up |
+| `nav.done` | Phone | 1.0% | 4.8% | 7.5%, 7.2 ms | 83 ms | 104 ms, 25% up |
+| `nav.analytics` | Phone | 1.0% | 2.8% | 3.5%, 7.2 ms | 228 ms | 285 ms, 25% up |
+| `capture.open` | Phone | 1.5% | 5.3% | 11.1%, 2.5 ms | 27 ms | 33 ms, 25% up |
+| `capture.save` | Phone | 1.5% | 4.2% | 15.2%, 7.4 ms | 71 ms | 89 ms, 25% up |
+
+None passed the bar in even one round, whichever of its two builds is taken as the slower: the nearest came 0.69 of the
+way. How fast they thin out towards it puts one round over it by chance once in about 1,400 PRs. A chance move doesn't
+start afresh in the second round, as 6 of 15 over 3% came back in it, so counting on it for a third of them makes it
+about once in 4,000. The nightly's two timings of one build, 710 comparisons over 17 days, passed the bar once, in a
+scenario the PR check doesn't run: saving a capture on the phone with five years. Of 150 runs of PRs that did change the
+app, 8 passed it in both rounds, and the second found much the same as the first: 60% after 52%, 114% after 121%.
+
+The typical time and not the median, because since 24 December 2026 half of Capture's openings on desktop are drawn a
+frame later than the rest, and the median lands on either side by chance: 12.9 ms and then 18.7 for one PR, which its
+second round had the other way round. And not p95, which came to 6.7 times the base's with nothing changed.
 
 **Accepting a slowdown on purpose:** the `perf-accepted` label, which only maintainers can add, and a "Performance"
 heading in the PR description, with the KPI, the cost and why it's worth it under it. The comment then says it's

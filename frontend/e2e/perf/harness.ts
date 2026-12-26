@@ -202,7 +202,7 @@ export function collect(page: Page): Record<string, number[]> {
  * ended went, and one opening over capture closes it. Whatever is open is closed with Escape, and the measures the
  * failed try left in the page thrown away.
  */
-async function attempt(action: Action, page: Page, phone: boolean) {
+export async function attempt(action: Action, page: Page, phone: boolean) {
   for (let tries = 1; ; tries++) {
     try {
       return await action(page, phone);

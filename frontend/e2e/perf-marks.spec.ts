@@ -35,7 +35,7 @@ test('each action makes one measure: Today interactive, opening capture, typing,
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
 
   const main = page.getByRole('navigation', { name: 'Main' });
-  const underMore = ['One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
+  const underMore = ['Notes', 'Analytics', 'Done', 'Settings'];
   const open = async (label: string) => {
     await clear(page);
     if (phone && underMore.includes(label)) {
@@ -51,5 +51,5 @@ test('each action makes one measure: Today interactive, opening capture, typing,
   };
   // The phone has no Week: its Today draws the week.
   if (!phone) await open('Week');
-  for (const label of ['Inbox', 'Plan', 'Goals', ...underMore, 'Today']) await open(label);
+  for (const label of ['Inbox', 'Plan', 'One offs', ...underMore, 'Today']) await open(label);
 });

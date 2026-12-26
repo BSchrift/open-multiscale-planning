@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { shellHashes } from './shell-hash';
 import {
-  ascDelete, ascGet, ascKey, ascSend, ascToken, availableBuilds, builtFrom, bundleIdFrom, commitsBuiltAs, identityHashes, iosShellAt, newestRecord, publishToTesters,
+  ascDelete, ascGet, ascKey, ascSend, ascToken, availableBuilds, buildUsage, builtFrom, bundleIdFrom, commitsBuiltAs, identityHashes, iosShellAt, newestRecord, publishToTesters,
   revokeCertificates, testflightState, uploadDecision, uploadRefusal, xcodeRefusal,
 } from './testflight';
 
@@ -450,6 +450,47 @@ describe('availableBuilds', () => {
   it('lists none before the Testers group exists, and says when the app does not', async () => {
     expect(await availableBuilds(fakeApi({ [APPS]: app, [GROUPS]: { data: [testers.data[0]] } }).get, BUNDLE)).toEqual([]);
     await expect(availableBuilds(fakeApi({ [APPS]: { data: [] } }).get, BUNDLE)).rejects.toThrow(`App Store Connect has no app with the bundle id ${BUNDLE}.`);
+  });
+});
+
+describe('buildUsage', () => {
+  const BUILDS = '/v1/builds?filter[app]=42&filter[expired]=false&sort=-uploadedDate&limit=200&fields[builds]=version';
+  const usage = (id: string) => `/v1/builds/${id}/metrics/betaBuildUsages?`;
+  const counted = (...points: object[]) => ({ data: [{ type: 'betaBuildUsages', dataPoints: points }] });
+  const point = (start: string, end: string, installCount: number, sessionCount: number, crashCount: number) =>
+    ({ start, end, values: { installCount, sessionCount, crashCount, inviteCount: 9, feedbackCount: 9 } });
+
+  it("reads Apple's installs, sessions and crashes for each build that hasn't expired, and the days they cover", async () => {
+    const api = fakeApi({
+      [APPS]: app,
+      [BUILDS]: { data: [{ id: 'b3', attributes: { version: '1794000300' } }, { id: 'b2', attributes: { version: '1794000200' } }, { id: 'b1', attributes: { version: '1794000100' } }] },
+      [usage('b3')]: counted(point('2026-12-01', '2026-12-25', 4, 31, 1)),
+      // Apple may split its numbers over time.
+      [usage('b2')]: counted(point('2026-11-08', '2026-11-30', 2, 5, 0), point('2026-12-01', '2026-12-25', 1, 2, 3)),
+      [usage('b1')]: { data: [] },
+    });
+    expect(await buildUsage(api.get, BUNDLE)).toEqual([
+      { build: 1794000300, from: '2026-12-01', to: '2026-12-25', installs: 4, sessions: 31, crashes: 1 },
+      { build: 1794000200, from: '2026-11-08', to: '2026-12-25', installs: 3, sessions: 7, crashes: 3 },
+      // Nothing said yet, which isn't 0.
+      { build: 1794000100, from: null, to: null, installs: null, sessions: null, crashes: null },
+    ]);
+  });
+});
+
+describe('the TestFlight review workflow', () => {
+  type Step = { name?: string; run?: string; if?: string; 'continue-on-error'?: boolean };
+  const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/testflight-review.yml'), 'utf8')) as { jobs: { review: { steps: Step[] } } };
+  const steps = workflow.jobs.review.steps;
+  const at = (text: string) => steps.findIndex((step) => step.run?.includes(text));
+
+  // The releases read latest.json, and nothing but a person reads usage.json.
+  it("never lets Apple's totals hold up the record the releases read", () => {
+    const [latest, usage, deleted, record, totals] = [at('testflight.ts latest'), at('testflight.ts usage'), at('rm -rf "$RUNNER_TEMP/config"'), at('inbox/testflight/latest.json'), at('inbox/testflight/usage.json')];
+    expect([latest, usage, deleted, record, totals]).toEqual([latest, usage, deleted, record, totals].sort((a, b) => a - b));
+    expect(latest).toBeGreaterThan(-1);
+    for (const step of [steps[usage]!, steps[totals]!]) expect(step['continue-on-error']).toBe(true);
+    for (const step of [steps[latest]!, steps[record]!]) expect(step['continue-on-error']).toBeUndefined();
   });
 });
 

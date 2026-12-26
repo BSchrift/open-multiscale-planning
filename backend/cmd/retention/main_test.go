@@ -75,6 +75,9 @@ type work struct {
 	raiseErr, removeErr, cleanupErr error
 	// The backfill runs, by whether each was a dry run.
 	backfills []bool
+	// The days added up, and what that answers.
+	totalled  []string
+	totalsErr error
 }
 
 func (w *work) handler(logs *bytes.Buffer) handler {
@@ -103,6 +106,10 @@ func (w *work) handler(logs *bytes.Buffer) handler {
 		backfill: func(_ context.Context, _ string, dryRun bool) error {
 			w.backfills = append(w.backfills, dryRun)
 			return nil
+		},
+		totals: func(_ context.Context, day string) (int, error) {
+			w.totalled = append(w.totalled, day)
+			return 7, w.totalsErr
 		},
 	}
 }
@@ -221,5 +228,38 @@ func TestTheDeploysPayloadRunsTheExpiryBackfillAndNothingElse(t *testing.T) {
 	// Any other job is a mistake to report, not a cleanup.
 	if err := h.handle(context.Background(), json.RawMessage(`{"backfill":"other"}`)); err == nil || !strings.Contains(err.Error(), "other") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// The schedule adds up yesterday, and a run by hand any day. A failure is counted for its own alarm to email, and isn't the
+// function's error: three of those in 5 minutes, as Lambda's retries would make, roll a release back and page someone.
+func TestAddsUpADaysTotals(t *testing.T) {
+	var logs bytes.Buffer
+	w := &work{}
+	h := w.handler(&logs)
+	for _, day := range []string{"yesterday", "2026-12-24"} {
+		if err := h.handle(context.Background(), json.RawMessage(`{"totals":"`+day+`"}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(w.totalled, []string{"yesterday", "2026-12-24"}) || w.cleanups != 0 || len(w.backfills) != 0 {
+		t.Fatalf("%+v", w)
+	}
+	w.totalsErr = errors.New("totals: query ended Failed")
+	if err := h.handle(context.Background(), json.RawMessage(`{"totals":"yesterday"}`)); err != nil {
+		t.Fatalf("a failure is the function's error: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	for i, want := range []struct {
+		outcome  string
+		failures float64
+	}{{"ok", 0}, {"ok", 0}, {"failed", 1}} {
+		var line map[string]any
+		if err := json.Unmarshal([]byte(lines[i]), &line); err != nil {
+			t.Fatal(err)
+		}
+		if line["msg"] != "daily_totals" || line["outcome"] != want.outcome || line["DailyTotalsFailures"] != want.failures || line["_aws"] == nil {
+			t.Errorf("%s", lines[i])
+		}
 	}
 }

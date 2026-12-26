@@ -37,7 +37,8 @@ var (
 	telemetryEvents = set("app.start", "app.last_session", "app.heartbeat", "app.hidden", "device.memory_warning", "exception",
 		"app.update.check", "app.update.rollback", "app.update.installed",
 		"app.sync.count", "app.energy.sample", "app.energy.daily", "app.energy.exception",
-		// Milestones, by name only, and how long screens take to open (docs/performance.md, Milestones and screens).
+		// Milestones, by name only, and how long screens take to open (docs/performance.md, Milestones and screens). The
+		// nightly totals count the milestones they list (internal/totals), so a new one goes there too.
 		"app.setup.finished", "app.task.first", "app.week.planned", "app.inbox.emptied", "app.stretch.planned", "app.screen.open")
 	// Resource attributes describe the device and this run of the app; record attributes describe the event.
 	telemetryResource = set("service.version", "app.version", "app.build", "os.name", "os.version", "device.id", "device.model.identifier",
@@ -55,6 +56,11 @@ var (
 		"energy.exception.kind", "energy.exception.cpu_seconds", "energy.exception.disk_bytes", "code.function")
 	// The + is for a stack frame, as a binary and an offset into it: App+0x28a3c.
 	telemetryString = regexp.MustCompile(`^[A-Za-z0-9._,/:+-]{1,80}$`)
+	// The bundle's build, its commit time in seconds, as the apps name it on every request.
+	telemetryBuild = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
+	// Failed update checks that say nothing against the release: release.json out of reach, as offline, and what only the
+	// person can put right on that device (UpdateStatus in frontend/src/core/updates.ts).
+	updateNotBroken = set("fetch", "app-space", "read-only", "needs-admin", "older-app")
 )
 
 func set(names ...string) map[string]bool {
@@ -117,6 +123,25 @@ func allowed(list []otlpKeyValue, names map[string]bool) []any {
 	return out
 }
 
+// brokenUpdateDevice is the device whose update this event says broke, or "": one that went back to an older version, or
+// couldn't download or install an update.
+func brokenUpdateDevice(event string, about, fields []any) string {
+	text := func(attrs []any, key string) string {
+		for i := 0; i+1 < len(attrs); i += 2 {
+			if attrs[i] == key {
+				value, _ := attrs[i+1].(string)
+				return value
+			}
+		}
+		return ""
+	}
+	failed := event == "app.update.check" && text(fields, "app.update.outcome") == "failed" && !updateNotBroken[text(fields, "app.update.failure")]
+	if event != "app.update.rollback" && !failed {
+		return ""
+	}
+	return text(about, "device.id")
+}
+
 // lineBytes is at least the length of a client_event line with these attributes: its time, level and message take
 // under 100 bytes, each attribute its key and value with 6 bytes of quotes and separators, and a number at most 24.
 // Strings need no escaping, as telemetryString allows no character that does.
@@ -144,6 +169,8 @@ func (s *Server) telemetry(w http.ResponseWriter, r *http.Request, sub string) o
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid"})
 		return outcome{status: http.StatusBadRequest, errorType: "invalid"}
 	}
+	// The integration suites' users report as anyone does. Their lines say so, for the totals and the alarm to leave out.
+	test := s.TestClientID != "" && ClientFrom(r.Context()) == s.TestClientID
 	kept, rejected, budget := 0, 0, telemetryLogFactor*len(body)
 	for _, resource := range req.ResourceLogs {
 		about := allowed(resource.Resource.Attributes, telemetryResource)
@@ -162,6 +189,17 @@ func (s *Server) telemetry(w http.ResponseWriter, r *http.Request, sub string) o
 				// Apps from before sync counts came every 5 minutes send one a minute and don't say so.
 				if record.EventName == "app.sync.count" && !slices.Contains(fields, any("sync.minutes")) {
 					fields = append(fields, "sync.minutes", 1)
+				}
+				if test {
+					attrs = append(attrs, "client", "test")
+				}
+				if build := r.Header.Get("X-Multiscale-Build"); telemetryBuild.MatchString(build) {
+					attrs = append(attrs, "build", json.Number(build))
+				}
+				// A key of its own, with no dots, since that's all a Contributor Insights rule reads. The alarm on broken updates
+				// counts the different devices it names (infrastructure/lib/stack.ts).
+				if device := brokenUpdateDevice(record.EventName, about, fields); device != "" && !test {
+					attrs = append(attrs, "brokenUpdateDevice", device)
 				}
 				attrs = append(append(attrs, about...), fields...)
 				size := lineBytes(attrs)

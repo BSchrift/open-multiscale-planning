@@ -102,7 +102,8 @@ export type UpdateStatus =
    * native code refused the release, such as signature or rolled-back. Native code puts that code in brackets in its
    * error. For a new Mac app: app-download (failures says how many in a row), app-space, app-signature or app-mismatch
    * (it didn't check out, and isn't downloaded again), app-install (a staged app didn't install), or why the app can't
-   * replace itself: read-only (place says where it runs), needs-admin or older-app.
+   * replace itself: read-only (place says where it runs), needs-admin or older-app. The API counts a failure as a broken
+   * update, which can page someone, unless it's listed there (updateNotBroken in backend/internal/api/telemetry.go).
    */
   | { state: 'failed'; failure: string; build?: number; version?: string; place?: 'disk-image' | 'translocated'; failures?: number; dmg?: string };
 

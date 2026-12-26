@@ -211,11 +211,38 @@ The release records it: the email before prod shows the run's canary and alarm s
 
 ## Paging
 
-Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate` and
-`CanaryFailures`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists them. `LambdaErrorRate`
+Five of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate`,
+`CanaryFailures` and `UpdatesBroken`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists
+them. [Updates that break](#updates-that-break) covers the last. `LambdaErrorRate`
 fires on at least 3 crashes or timeouts of the API, calendar and retention functions that are also at least 1% of their
 invocations in 5 minutes. It is also the release alarm for those errors, so a single one neither pages nor rolls a
 canary back. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+
+### Updates that break
+
+`UpdatesBroken` fires when at least 3 different devices report a broken update within an hour. It pages from prod and
+emails from staging. A broken update is one of:
+
+- a device that went back to an older version (`app.update.rollback`);
+- a check that failed to download or install an update, or whose update was refused (`app.update.check`, `failed`).
+
+A check that couldn't read the release at all doesn't count, as when a device is offline. Nor does what only the person
+can put right on that device: a full disk, or a Mac app that runs from its disk image, needs an administrator or is an
+older copy. The integration suites' users never count.
+
+The API names each such device in the line's `brokenUpdateDevice` (`backend/internal/api/telemetry.go`), and a
+CloudWatch Contributor Insights rule counts the different ones, so one device failing over and over stays 1.
+
+- **It can't fire while fewer than 3 devices use the app.** Until then the dashboard's **Update checks** and
+  **Updates rolled back** panels are the way to see one.
+- **It counts devices, not a share of them.** With hundreds of people, bad connections alone could reach 3 in an hour,
+  most likely just after a release. Raise the threshold in `infrastructure/lib/stack.ts`, or make it a share, then.
+- **It isn't a release alarm.** Those roll the backend back, and an update comes from the web bundle or the Mac app.
+
+When it fires, stop the version spreading with `make release-surface` ([One surface at a time](#one-surface-at-a-time)),
+then revert on main.
+
+### How a page gets there
 
 The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
 through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:
@@ -890,6 +917,11 @@ build is a prod build, numbered by its commit's time, and its native code is nam
    its commit's native code the same way, and writes `inbox/testflight/latest.json` to the pipeline's inbox: the build,
    its commit and its shell hash, or nulls when testers have no build or no main commit has its number, as for one
    uploaded from a branch. It writes it every hour, so the record is never more than an hour old.
+   Beside it, for a person to read, `inbox/testflight/usage.json` holds Apple's own totals for each build that hasn't
+   expired: `installs`, `sessions` and `crashes`, across all its testers and never by tester, with the days they cover
+   (`from`, `to`), and `at`, when it was read. They're null where Apple gives none. Each hour replaces the file, and no
+   release reads it, so when Apple refuses the totals the run carries on: a warning on it, and an `at` that stops
+   moving, are how that shows. Read it with `aws s3 cp s3://<inbox bucket>/inbox/testflight/usage.json -`.
 3. **The releases switch the iPhone feed.** Staging's and prod's releases read that record. When a build needs other
    iPhone native code than the iPhone feed serves, the feed takes it only if the record names that native code.
    Otherwise it stays as it is, and the release says so. Only the newest build counts: an older one with this native
@@ -1055,6 +1087,8 @@ install the new app on every device.
 | CodePipeline V2, and CodeBuild for releases | About $1–3 |
 | Two KMS keys: the artifacts', which prod's account reads them with, and the release keys' | $2 |
 | Ten or so more CloudWatch alarms | About $1 |
+| The rule and alarm on updates that break, in each environment | About $0.10: an account's first Contributor Insights rule is free, a second would be $0.50, and only the lines of broken updates count towards its $0.02 per million |
+| The nightly totals of what the apps report, in each environment ([performance.md](performance.md#daily-totals)) | About $0.12 |
 | Paging on prod: the link's three alarms and the events it forwards | About $0.30 |
 | The release canary, about 8,600 short Lambda runs | Under $0.10 |
 | The API's edge, in each environment with a domain: WAF's web ACL and three rules, $0.60 per million requests, and CloudFront's requests past its free tier, about $1 per million | About $8 |

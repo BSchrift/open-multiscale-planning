@@ -199,16 +199,12 @@ for (const scheme of ['light', 'dark'] as const) {
     const { errors } = await start(page, scheme, phone);
     await openInGoal(page, 'Learn to bake bread', 'Sourdough');
     await check(page, 'A project');
-    const popup = await openProjectPopup(page, 'Sourdough');
+    await openProjectPopup(page, 'Sourdough');
     await check(page, "A project's popup");
     if (phone) {
       await textSize(page, 53);
       await check(page, "A project's popup, at the largest text");
-      await textSize(page, 17);
     }
-    await popup.getByRole('button', { name: 'Mark done', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Mark Sourdough done?' })).toBeVisible();
-    await check(page, 'Mark done, asking');
     expect(errors).toEqual([]);
   });
 

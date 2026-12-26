@@ -346,7 +346,7 @@ export function ProjectBody(props: {
                       <span className="grow strong">
                         <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
                         <span className={late ? 'latetext' : undefined}>Milestone: {m.title}</span>
-                      </span>
+                      </span>{' '}
                       <span className="small quiet">{meta}</span>
                     </button>
                   </h2>

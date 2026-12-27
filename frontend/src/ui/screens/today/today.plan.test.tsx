@@ -134,7 +134,7 @@ describe('a conflict with the calendar', () => {
       expect(focused).toEqual(['Undo']);
       expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
       expect(document.querySelector('.shiftwarn')).toBeNull();
-      expect([...document.querySelectorAll<HTMLElement>('.tdphone [aria-hidden]')].filter((el) => el.style.height)).toEqual([]);
+      expect([...document.querySelectorAll<HTMLElement>('.tdphone [aria-hidden]:not(.pasttime)')].filter((el) => el.style.height)).toEqual([]);
     });
 
     it('changes its words where it is when another conflict takes its place', async () => {

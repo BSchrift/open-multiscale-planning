@@ -17,7 +17,7 @@ import { dayBaseAhead, dayFree, dragResult, DRAWN_DAY, isOpen, TIGHT_SHARE } fro
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { BlockResult, LocalDate } from '../../../core/types';
 import { dayName, KIND_WORD, OUTCOME_WORD } from '../blocks/describe';
-import { NowLine } from '../NowLine';
+import { NowLine, PastTime } from '../NowLine';
 import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block';
@@ -161,7 +161,7 @@ export interface WeekGridProps {
   onOpen?(id: string): void;
   /** The block whose details are open, when not editing. */
   openId?: string | null;
-  /** Now, in the week's zone: a line marks it across today's column, when today is in the week. */
+  /** Now, in the week's zone: a line marks it across today's column, when today is in the week, and the time before it is darker. */
   now?: { date: LocalDate; minutes: number };
   /** How many things were finished each day up to today: those days' headings say so, and open Done. */
   done?: { finished: Readonly<Record<LocalDate, number>>; open(date: LocalDate): void };
@@ -419,6 +419,7 @@ export function WeekGrid(props: WeekGridProps) {
                   },
                 })}
               >
+                {props.now && date <= props.now.date && <PastTime height={date < props.now.date ? gridH : Math.min(gridH, y(props.now.minutes))} />}
                 {closed.map((z, i) => (
                   <div key={`c${i}`} className="ev ev-closed" style={{ top: z.top, height: z.h }} aria-hidden="true" />
                 ))}

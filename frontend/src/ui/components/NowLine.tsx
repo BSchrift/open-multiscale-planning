@@ -10,3 +10,8 @@ export function NowLine(props: { top: number | string; minutes: number }) {
     </div>
   );
 }
+
+/** The part of a calendar's day that has passed, a shade darker behind its blocks: down to now today, all of a day gone by. */
+export function PastTime(props: { height: number }) {
+  return props.height > 0 ? <div className="pasttime" style={{ height: props.height }} aria-hidden="true" /> : null;
+}

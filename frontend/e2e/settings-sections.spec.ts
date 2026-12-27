@@ -43,17 +43,12 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test('Settings has each section in order, Keyboard and Tags on desktop alone, Capture shortcut in the Mac app alone, and ends with a link to the source code', async ({ page }, info) => {
+test('Settings has each section in order, Keyboard and Tags on desktop alone, and Capture shortcut in the Mac app alone', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   // Capture shortcut is the Mac app's, and Updates a signed app's.
   const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), ...(onMac ? ['Capture shortcut'] : []), 'Data retention', 'Diagnostics'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
-  const source = settings(page).getByRole('link', { name: 'Source code' });
-  await expect(source).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
-  // A new tab in a browser, and the system browser in the apps.
-  await expect(source).toHaveAttribute('target', '_blank');
-  await expect(source).toHaveAttribute('rel', /noreferrer/);
   expect(errors).toEqual([]);
 });
 

@@ -194,7 +194,7 @@ describe('the week grid', () => {
       const column = line.parentElement!;
       const before = (e: Element) => !!(e.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
       const closed = [...column.children].filter((e) => e.matches('.ev-closed'));
-      const drawn = [...column.children].filter((e) => e !== line && !e.matches('.ev-closed'));
+      const drawn = [...column.children].filter((e) => e !== line && !e.matches('.ev-closed, .pasttime'));
       expect(closed.length).toBeGreaterThan(0);
       expect(drawn.length).toBe(3);
       expect(closed.every(before)).toBe(true);
@@ -208,6 +208,22 @@ describe('the week grid', () => {
     ])('is not drawn %s', (_, at) => {
       const { container } = draw({ now: at });
       expect(container.querySelectorAll('.nowline')).toHaveLength(0);
+    });
+
+    it('is where the darker past ends: whole days gone by, today down to now, and nothing still to come', () => {
+      // 17 hours a day, from 6am to 11pm, at 26px an hour.
+      const past = (at: typeof now) => {
+        const { container, unmount } = draw({ now: at });
+        const heights = [...container.querySelectorAll('.colbody')].map((c) => c.querySelector<HTMLElement>('.pasttime')?.style.height ?? null);
+        // Under the closed hours and every block.
+        for (const p of container.querySelectorAll('.pasttime')) expect(p.previousElementSibling).toBeNull();
+        unmount();
+        return heights;
+      };
+      expect(past(now)).toEqual(['442px', '442px', '208px', null, null, null, null]);
+      expect(past({ ...now, minutes: 5 * 60 })).toEqual(['442px', '442px', null, null, null, null, null]);
+      expect(past({ date: '2026-11-11', minutes: 14 * 60 })).toEqual(Array(7).fill('442px'));
+      expect(past({ date: '2026-10-30', minutes: 14 * 60 })).toEqual(Array(7).fill(null));
     });
   });
 

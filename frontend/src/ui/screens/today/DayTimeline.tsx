@@ -42,7 +42,7 @@ import type { Shortened } from '../../components/editors/SplitAsk';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
-import { NowLine } from '../../components/NowLine';
+import { NowLine, PastTime } from '../../components/NowLine';
 import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
 import { edgeScroll, swallowClick, timeDrop } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
@@ -626,6 +626,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         // A tap on empty time hands the selection back to the block Today picks.
         onClick={(e: ReactMouseEvent) => pd && !(e.target as Element).closest('.cev, .tdgap') && pd.select(null)}
       >
+        {data.date <= today(clock) && <PastTime height={isToday ? Math.min(y(to), y(nowMin)) : y(to)} />}
         {hours.map((h) => (
           <span key={h} className="dayhr" style={{ top: y(h * 60) }} aria-hidden="true">
             {formatTimeOfDay(h * 60)}

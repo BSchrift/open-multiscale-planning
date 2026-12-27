@@ -255,10 +255,16 @@
 }
 
 [data-layout] .pcqrows {
+  --rowgap: var(--space-1);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--rowgap);
   line-height: var(--lh-caption);
+}
+
+/* Room for a finger on each: 24px, the least a target may be. 44 would make a card of ten projects taller than a phone. */
+[data-layout='phone'] .pcqrows {
+  --rowgap: var(--space-2);
 }
 
 [data-layout] .pcqrow {
@@ -377,6 +383,22 @@
   background: var(--raised);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-2);
   white-space: normal;
+}
+
+/* A bar and its name, pressed to open its project: over the card's button, and as tall as its row and the space round it. */
+[data-layout] .pcqopen {
+  position: absolute;
+  inset-block: calc(var(--rowgap) / -2);
+  z-index: calc(var(--z-raised) + 1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-block);
+  background: transparent;
+  cursor: pointer;
+}
+
+[data-layout='desktop'] .pcqopen:hover {
+  background: var(--wash);
 }
 
 [data-layout] .pcsign {

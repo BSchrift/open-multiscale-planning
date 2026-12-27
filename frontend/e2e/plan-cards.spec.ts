@@ -1,5 +1,5 @@
 import { expect, onMac, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { addTo, expectTapTarget, goalCard, openCards, projectRow, screenStill, still, textSize } from './seed';
 import { card, MORE_RECORDS, NOW, openPlan, RECORDS, shown } from './plan-cards-data';
 import type { Seed } from './seed';
@@ -31,7 +31,9 @@ const faults = (page: Page, phone: boolean) =>
       if (!el.checkVisibility() || el.closest('[inert], .sr')) continue;
       // The current plan's card is pressed anywhere on it: its button lies over all of it.
       const r = (el.matches('.pcnamed .pcopen') ? el.closest('.pccard')! : el).getBoundingClientRect();
-      if (phone && el.matches('button') && (r.height < 43.9 || r.width < 43.9)) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)}: ${el.getAttribute('aria-label') ?? el.textContent}`);
+      // A bar on it is as tall as its row, which is the least a target may be.
+      const least = el.matches('.pcqopen') ? 23.9 : 43.9;
+      if (phone && el.matches('button') && (r.height < least || r.width < least)) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)}: ${el.getAttribute('aria-label') ?? el.textContent}`);
       if (el.closest('.pcchart, .pcmonths, .pcqrow')) continue;
       if (r.width && r.right > edge) out.push(`past the edge: ${el.className} ${el.textContent?.slice(0, 30)}`);
       for (const node of el.childNodes) {
@@ -239,6 +241,26 @@ for (const [name, records] of [['with nothing in it', []], ['with projects', REC
   });
 }
 
+test('a bar on the current plan’s card opens its project, anywhere on it or its name, and beside it opens the plan', async ({ page }) => {
+  await openPlan(page, RECORDS);
+  await still(page);
+  const rows = shown(page).locator('.pcqrow');
+  const bar = rows.filter({ hasText: 'Switch banks' });
+  const box = async (l: Locator) => (await l.boundingBox())!;
+  const [row, drawn, press] = [await box(bar), await box(bar.locator('.pcqbar')), await box(bar.locator('.pcqopen'))];
+  expect(press.x).toBeLessThanOrEqual(drawn.x + 1);
+  expect(press.x + press.width).toBeGreaterThanOrEqual(drawn.x + drawn.width - 1);
+  // Its far end, past its name, then its name.
+  for (const x of [drawn.x + drawn.width - 4, drawn.x + 40]) {
+    await page.mouse.click(x, row.y + row.height / 2);
+    await expect(title(page)).toHaveText('Switch banks');
+    await back(page);
+    await expect(shown(page).getByRole('button', { name: /^Switch banks, / })).toBeFocused();
+  }
+  await page.mouse.click(drawn.x + drawn.width + 12, row.y + row.height / 2);
+  await expect(title(page)).toHaveText('Current plan');
+});
+
 test('back from the middle of a long view, and back while it still slides in, end on the cards', async ({ page }) => {
   await openPlan(page, RECORDS);
   await plan(page).click();
@@ -322,7 +344,11 @@ test('on a computer, a name longer than the card is whole as it’s pointed at, 
   expect(await whole()).toBe(true);
   await page.mouse.move(5, 5);
   expect(await whole()).toBe(false);
-  await plan(page).focus();
+  // Tab goes from the card to its bars in turn, and to this one from the bar before it.
+  await one.evaluate((el) => {
+    const bars = [...el.closest('.pcqrows')!.querySelectorAll<HTMLElement>('[data-bar]')];
+    (bars[bars.indexOf(el as HTMLElement) - 1] ?? el.closest('.pccard')!.querySelector<HTMLElement>('.pcopen')!).focus();
+  });
   await page.keyboard.press('Tab');
   await expect(one).toBeFocused();
   expect(await whole()).toBe(true);

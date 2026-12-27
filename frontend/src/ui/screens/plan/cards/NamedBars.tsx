@@ -77,10 +77,11 @@ const byStart = (rows: readonly StretchRow[]) =>
 const MOST_NAMED = 18;
 
 /**
- * The card's own button lies over all of this but Full names and, on a computer, the names that are cut, which show whole
- * as they're pointed at or reached.
+ * The card's own button lies over all of this but Full names and the bars: each, with its name, is a button that opens its
+ * project. On a computer a name that's cut is that button itself, and shows whole as it's pointed at or reached. The slim
+ * ones, with no name to press, are the card's.
  */
-export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on: LocalDate; phone: boolean; onOpen(): void }) {
+export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on: LocalDate; phone: boolean; onProject(id: string): void }) {
   const { rows, st, on, phone } = props;
   const { ref, width, font } = useBox();
   const id = useId();
@@ -114,6 +115,10 @@ export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on:
     if (from && !still()) void ease((el) => from.get(el.dataset.cut!) ?? 0, heightOf).then(settle);
   }, [whole]);
 
+  const opens = ({ row }: Named) => {
+    const { id, title } = row.plan.project;
+    return { type: 'button' as const, 'data-bar': id, 'aria-label': `${title}, ${row.st.pill}`, onClick: () => props.onProject(id) };
+  };
   const name = (n: Named) => {
     const { project } = n.row.plan;
     const cls = ['pcqname', n.look && n.look !== 'is-empty' && 'signed', n.cut && (whole ? 'whole' : 'cut')].filter(Boolean).join(' ');
@@ -128,7 +133,7 @@ export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on:
         </>
       ),
     };
-    return n.cut && !whole && !phone ? <button type="button" aria-label={`${project.title}, ${n.row.st.pill}`} onClick={props.onOpen} {...look} /> : <span aria-hidden="true" {...look} />;
+    return n.cut && !whole && !phone ? <button {...opens(n)} {...look} /> : <span aria-hidden="true" {...look} />;
   };
 
   return (
@@ -149,6 +154,7 @@ export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on:
                   </span>
                 </span>
                 {name(n)}
+                {!(n.cut && !whole && !phone) && <button {...opens(n)} className="pcqopen" style={{ left: from, width: to - from }} />}
               </span>
             );
           })}

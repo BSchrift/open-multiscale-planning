@@ -1,0 +1,1 @@
+On Plan's Current plan card, a bar opens its project, and the rest of the card opens the plan.

@@ -25,7 +25,8 @@ function CardsPage(props: { plan: PlanModel }) {
   const opened = useRef<string | null>(null);
   const shown = useContext(PaneShown);
   const land = useFocusLanding();
-  const cardOf = (key: string) => box.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"] .pcopen`);
+  // The card, or the bar of a project opened from the current plan's.
+  const cardOf = (key: string) => box.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"] .pcopen, [data-bar="${CSS.escape(key)}"]`);
   useEffect(() => {
     const key = opened.current;
     if (!shown || !key) return;
@@ -40,9 +41,13 @@ function CardsPage(props: { plan: PlanModel }) {
     opened.current = key;
     nav.go('plan', { show: key, ...more });
   };
+  const openProject = (id: string) => {
+    opened.current = id;
+    nav.go('plan', { project: id });
+  };
   return (
     <div ref={box} className={pageClass(plan)}>
-      <Cards plan={plan} onOpen={open} onCadence={() => open(PLAN, { cadence: 'edit' })} />
+      <Cards plan={plan} onOpen={open} onProject={openProject} onCadence={() => open(PLAN, { cadence: 'edit' })} />
     </div>
   );
 }

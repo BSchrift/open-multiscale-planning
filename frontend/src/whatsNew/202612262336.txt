@@ -1,0 +1,1 @@
+On the Mac, Skip to content no longer pops up when you come back to the app.

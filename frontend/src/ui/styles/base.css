@@ -87,6 +87,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 /* Over the day and its blocks, under one being dragged; drops and drags pass through it. */
 /* The current time. Calendars draw it before their blocks and give it no z-index, so it passes behind them and never
    strikes through the block under way; only its dot comes in front. */
+.pasttime{position:absolute;inset:0 0 auto;background:color-mix(in srgb,var(--ground) 45%,transparent);pointer-events:none}
 .nowline{position:absolute;left:-6px;right:0;height:2px;background:var(--ink);pointer-events:none}
 .nowline i{position:absolute;left:0;top:-3px;z-index:var(--z-raised);width:8px;height:8px;border-radius:var(--radius-circle);background:var(--ink)}
 .p-r{background:var(--danger-tint);color:var(--danger)}

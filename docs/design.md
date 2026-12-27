@@ -121,11 +121,14 @@ controls' names says its words in full.
   (64pt, growing with the text up to 96px: the clear check).
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
+- **Time that has passed** (`PastTime`, beside `NowLine`): on Week and a day's timeline, the ground at 45% over the card,
+  behind the closed hours and every block, down to the line at now, and all of a day gone by. Blocks don't change, since
+  one with no answer yet has to stand out.
 - **Round the phone's tab bar:** the bar and Search's circle are solid, and the page blurs as it goes under them:
-  three blurs of 1.5, 4 and 9px, each starting lower than the last, then the ground over them at 62% (`.tabblur`,
-  `styles/shell.css`). It starts 56px above the bar, or just under what a page docks over the bar, such as Inbox's
-  Process button. From the bar's top down, nothing behind it takes a tap. With less transparency asked for, or in a
-  browser with no blur, the ground is solid there instead. Nowhere else blurs what's behind it.
+  three blurs of 1, 2.5 and 5px, each starting lower than the last, then the ground over them at 50% (`.tabblur`,
+  `styles/shell.css`). It starts at the bar's top, so the page is sharp right up to there. From the bar's top down,
+  nothing behind it takes a tap. With less transparency asked for, or in a browser with no blur, the ground is solid
+  there instead. Nowhere else blurs what's behind it.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets and pages), on one curve, `--ease`, a fast start that settles. Every slide's distance is multiplied by
   `--motion-distance`, 1, and 0 with `prefers-reduced-motion`. With `prefers-reduced-motion`, layers fade only, and
@@ -455,7 +458,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   opens it in full, so a card says only what's worth knowing before that. The current plan's **`NamedBars`** are a
   project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
-  wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar is
+  wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar with
+  its name is a button too, over the card's, that opens its project; the slim ones are the card's. On phone each is 24px
+  tall, the least a target may be, since 44 would make a card of ten projects taller than the screen. A bar is
   12% of its state's colour, 26% as far as its work is done, inside an outline that's 3:1 with the card. What's going on
   as it should has no sign: late has the warning triangle, behind the clock, no tasks a dashed outline and paused two
   small bars, each beside a count in words, so colour never says it alone. Past 18 projects only what needs a look keeps

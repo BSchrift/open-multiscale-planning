@@ -858,18 +858,15 @@ export default function Screen(props: ScreenProps) {
       {updates && <Updates layout={layout} updates={updates} />}
       <DataRetention layout={layout} />
       <Diagnostics layout={layout} />
-      {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). AGPL-3.0: the app shows where its
-          source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
-      <div className="row links">
-        {privacyUrl && (
+      {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). A target="_blank" link opens in the
+          system browser on Electron and iOS too. */}
+      {privacyUrl && (
+        <div className="row links">
           <a className="small source" href={privacyUrl} target="_blank" rel="noreferrer">
             Privacy policy
           </a>
-        )}
-        <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
-          Source code
-        </a>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

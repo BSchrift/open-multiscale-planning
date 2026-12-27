@@ -7,7 +7,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | --- | --- | --- | --- | --- |
 | First-run setup: sign-in skipped, unavailable hours, a first goal or thought | covered (settings: "first run: skips sign-in…"; setup: "first run counts its steps and Back returns to each…", "first run picks up at the step it was on after a reload"; shell) | covered (same) | covered (desktop: "launches to first-run setup…"; every journey's first run) | covered (testFirstRunSetupThenItRemembersAfterARestart) |
 | First run's Calendar step | missing (needs a sign-in) | missing | missing | missing |
-| The sections, in order; Source code link | covered (settings-sections: "Settings has each section in order…") | covered (same) | covered (same) | missing |
+| The sections, in order | covered (settings-sections: "Settings has each section in order…") | covered (same) | covered (same) | missing |
 | Account | partly (signed out, in settings: "edits settings in place"; signed in is "Sign-in and sync" below) | partly (same) | covered (sync: sign-in and restart) | covered (testSignInFromSettingsThenWorkMadeHereReachesTheServer) |
 | Available hours and the weekly one offs aim | covered (settings: "edits settings in place"; settings-sections: "the weekly one offs aim moves up from No aim…", by arrow keys; slider unit: "counts every arrow key while earlier saves read back between them", for the aim and the estimate) | covered (same) | covered (same) | missing |
 | Planning cadence | covered (settings: "edits settings in place"; plan; stretch) | covered (same) | covered (same) | missing |

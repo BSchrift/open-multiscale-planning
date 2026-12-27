@@ -61,7 +61,7 @@ async function round(page: Page): Promise<{ pixels: string; sharpest: number }[]
   );
 }
 
-test('the page shows beside and under the bar as it scrolls, too blurred to read, in light and dark', async ({ page }, info) => {
+test('the page shows round and under the bar as it scrolls, too blurred to read, in light and dark', async ({ page }, info) => {
   await openInbox(page);
   await standOff(page, 34);
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -72,7 +72,8 @@ test('the page shows beside and under the bar as it scrolls, too blurred to read
     for (const top of [120, 247]) {
       await scrollTo(page, top);
       const now = await round(page);
-      for (const [i, where] of ['beside the bar', "round Search's circle", 'under the bar'].entries()) expect(now[i]!.pixels === before[i]!.pixels, `${where}, ${colorScheme}, scrolled to ${top}`).toBe(false);
+      // Beside the bar is the page's margin, with nothing in it to scroll.
+      for (const [i, where] of [[1, "round Search's circle"], [2, 'under the bar']] as const) expect(now[i]!.pixels === before[i]!.pixels, `${where}, ${colorScheme}, scrolled to ${top}`).toBe(false);
       expect(now[2]!.sharpest, `${colorScheme}, scrolled to ${top}`).toBeLessThan(20);
     }
     await page.screenshot({ path: info.outputPath(`inbox-${colorScheme}.png`) });
@@ -127,23 +128,24 @@ test("the blur takes no press meant for the page, and the last row scrolls clear
   }
 });
 
-test("the blur starts below Inbox's Process button and Search's field, as they slide too, and follows the bar above the keyboard", async ({ page }) => {
+test("the blur stops at the bar's top, under Inbox's Process button and over Search too, and follows the bar above the keyboard", async ({ page }) => {
   await openInbox(page);
-  const top = async () => (await box(page.locator('.tabblur'))).y;
+  const top = async (target: Locator) => (await box(target)).y;
   const foot = async (target: Locator) => ((b) => b.y + b.height)(await box(target));
-  const process = page.locator('.pane .tray.go');
-  expect(await top()).toBeGreaterThanOrEqual(await foot(process));
-  expect(await top()).toBeLessThan((await box(bar(page))).y);
+  const blur = page.locator('.tabblur');
+  for (const body of [17, 53]) {
+    await textSize(page, body);
+    expect(await top(blur), `${body}pt`).toBeCloseTo(await top(bar(page)), 0);
+  }
+  await textSize(page, 17);
 
   await circle(page).click();
-  const field = page.locator('.srdock .srfield');
-  await expect(field).toBeVisible();
-  expect(await top()).toBeGreaterThanOrEqual(await foot(field));
+  await expect(page.locator('.srdock .srfield')).toBeVisible();
   await screenStill(page);
-  const [rest, barAt] = [await top(), (await box(bar(page))).y];
+  expect(await top(blur)).toBeCloseTo(await top(bar(page)), 0);
   await page.locator('.srdock').getByRole('combobox').focus();
   await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
-  await expect.poll(async () => (await box(bar(page))).y).toBeLessThan(844 - 336 - 60);
-  expect(barAt - (await box(bar(page))).y).toBeCloseTo(rest - (await top()), 0);
-  expect(await foot(page.locator('.tabblur'))).toBeGreaterThanOrEqual(844 - 336);
+  await expect.poll(() => top(bar(page))).toBeLessThan(844 - 336 - 60);
+  expect(await top(blur)).toBeCloseTo(await top(bar(page)), 0);
+  expect(await foot(blur)).toBeGreaterThanOrEqual(844 - 336);
 });

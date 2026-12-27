@@ -1,0 +1,1 @@
+On phone, the blur behind the tab bar is lighter.

@@ -110,7 +110,7 @@ export function AimBar(props: { aim: WeekAim }) {
   );
 }
 
-/** An element's width and text style as drawn, kept as either changes. */
+/** An element's width and text style as drawn, kept as either changes, and as they were while its page is out of sight. */
 export function useBox() {
   const ref = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState({ width: 0, font: '' });
@@ -118,6 +118,7 @@ export function useBox() {
     const el = ref.current;
     if (!el) return;
     const read = () => {
+      if (!el.clientWidth) return;
       const style = getComputedStyle(el);
       const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       setBox((was) => (was.width === el.clientWidth && was.font === font ? was : { width: el.clientWidth, font }));

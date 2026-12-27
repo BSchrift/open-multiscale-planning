@@ -163,6 +163,37 @@ final class CaptureUITests: ShellTestCase {
         captureAboveTheKeyboard(app, saving: "Clean the banneton")
     }
 
+    /// The strip under the keyboard's see-through bar is the sheet's colour, not the web view's black, seen only in dark.
+    func testInDarkTheSheetsColourGoesOnDownToTheKeyboard() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = launchApp(seed: "Seed plan")
+        app.tapWeb("Capture a task", until: app.captureField)
+        let (keyboard, save) = (app.keyboards.element, app.webButton("Save"))
+        exists(keyboard)
+        exists(save)
+        // By the screen's left edge, clear of the bar's rounded ends: under Save, then just above the keyboard.
+        let same = NSPredicate { _, _ in
+            guard let screen = XCUIScreen.main.screenshot().image.cgImage else { return false }
+            let scale = CGFloat(screen.width) / app.frame.width
+            let colour = { (y: CGFloat) in Self.pixel(of: screen, x: Int(3 * scale), y: Int(y * scale)) }
+            let sheet = colour(save.frame.maxY + 6)
+            return sheet != [0, 0, 0] && sheet == colour(keyboard.frame.minY - 6)
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: same, object: nil)], timeout: patience), .completed, "the strip above the keyboard isn't the sheet's colour")
+    }
+
+    /// A screenshot's colour at a pixel: red, green and blue, from 0 to 255.
+    private static func pixel(of image: CGImage, x: Int, y: Int) -> [UInt8] {
+        guard let one = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)) else { return [] }
+        var bytes = [UInt8](repeating: 0, count: 4)
+        bytes.withUnsafeMutableBytes {
+            CGContext(data: $0.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        return Array(bytes[0..<3])
+    }
+
     /// Capture's own day and time at the largest text size, where the browser's stand-in for the phone can't show the
     /// sheet's foot over the home indicator: a day and time typed in the name, once taken, fills Day and Starts at, each
     /// with its Clear button, and the line says when; Save stays whole on screen at the sheet's foot, and Save places the

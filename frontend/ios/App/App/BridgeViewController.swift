@@ -143,6 +143,14 @@ class BridgeViewController: CAPBridgeViewController {
             postMeasured("keyboard.\(shown)")
             #endif
         }
+        // iOS moves the whole page up to the field being typed in, and what's past its foot, under the keyboard's
+        // see-through bar, is the web view's own background: black in dark, whatever is above it. So it's the sheet's
+        // colour while one is open, and otherwise the page's.
+        center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript("!!document.querySelector('.sheet')") { sheet, _ in
+                self?.webView?.scrollView.backgroundColor = PickerToken.color(sheet as? Bool == true ? "raised" : "ground")
+            }
+        }
         center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
             self?.webView?.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: null }))")
         }

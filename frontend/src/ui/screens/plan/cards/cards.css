@@ -385,11 +385,12 @@
   white-space: normal;
 }
 
-/* A bar and its name, pressed to open its project: over the card's button, and as tall as its row and the space round it. */
+/* A bar and its name, pressed to open its project: over the card's button, and as tall as its row and the space round it.
+   Over Full names' target too, which runs up past its words to the last bar. */
 [data-layout] .pcqopen {
   position: absolute;
   inset-block: calc(var(--rowgap) / -2);
-  z-index: calc(var(--z-raised) + 1);
+  z-index: calc(var(--z-raised) + 2);
   padding: 0;
   border: 0;
   border-radius: var(--radius-block);

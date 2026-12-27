@@ -121,6 +121,9 @@ controls' names says its words in full.
   (64pt, growing with the text up to 96px: the clear check).
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
+- **Time that has passed** (`PastTime`, beside `NowLine`): on Week and a day's timeline, the ground at 45% over the card,
+  behind the closed hours and every block, down to the line at now, and all of a day gone by. Blocks don't change, since
+  one with no answer yet has to stand out.
 - **Round the phone's tab bar:** the bar and Search's circle are solid, and the page blurs as it goes under them:
   three blurs of 1.5, 4 and 9px, each starting lower than the last, then the ground over them at 62% (`.tabblur`,
   `styles/shell.css`). It starts at the bar's top, so the page is sharp right up to there. From the bar's top down,

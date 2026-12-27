@@ -125,7 +125,7 @@ controls' names says its words in full.
   behind the closed hours and every block, down to the line at now, and all of a day gone by. Blocks don't change, since
   one with no answer yet has to stand out.
 - **Round the phone's tab bar:** the bar and Search's circle are solid, and the page blurs as it goes under them:
-  three blurs of 1.5, 4 and 9px, each starting lower than the last, then the ground over them at 62% (`.tabblur`,
+  three blurs of 1, 2.5 and 5px, each starting lower than the last, then the ground over them at 50% (`.tabblur`,
   `styles/shell.css`). It starts at the bar's top, so the page is sharp right up to there. From the bar's top down,
   nothing behind it takes a tap. With less transparency asked for, or in a browser with no blur, the ground is solid
   there instead. Nowhere else blurs what's behind it.

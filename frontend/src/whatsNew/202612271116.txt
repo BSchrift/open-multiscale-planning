@@ -1,0 +1,1 @@
+In Schedule, moving a practice session to another day keeps its time of day.

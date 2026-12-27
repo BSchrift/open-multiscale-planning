@@ -15,7 +15,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import type { FocusEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../../core/blocks';
-import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
+import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekDates, weekRange } from '../../../../core/dates';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
 import { weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
@@ -218,8 +218,16 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // what's under way or done with stays.
   const bumped = !draftSlot ? [] : s.blocks.filter((x) => !x.past && x.date === draftSlot.date && x.start < draftSlot.end && draftSlot.start < x.end);
   const len = b ? b.end - b.start : 0;
-  const found = !b ? [] : usual ? usual.map((x) => ({ ...x, end: x.start + len })) : offers(len, work, ctxOut);
-  const others = !b ? [] : usual ? found.filter((x) => !same(x, b)).slice(0, 4) : otherOffers(b, work, ctxOut);
+  // A session placed keeps its time of day on another, or the nearest free, wherever a task would be suggested.
+  const sameTime = editB?.practice_id
+    ? weekDates(week).flatMap((date) => {
+        const start = ctx.keptFree?.includes(date) ? null : closestFit(date, editB.start, len, work.kind, ctxOut);
+        return start === null ? [] : [{ date, start, end: start + len }];
+      })
+    : null;
+  const atTimes = usual?.map((x) => ({ ...x, end: x.start + len })) ?? sameTime;
+  const found = !b ? [] : (atTimes ?? offers(len, work, ctxOut));
+  const others = !b ? [] : atTimes ? found.filter((x) => !same(x, b)).slice(0, 4) : otherOffers(b, work, ctxOut);
   const curKey = editB ? `b${editB.id}` : cur ? `c${cur.id}` : 'none';
   // Opened on a day by Open the day: that day, for the block shown first.
   if (look?.key === '') setLook({ key: curKey, date: look.date });

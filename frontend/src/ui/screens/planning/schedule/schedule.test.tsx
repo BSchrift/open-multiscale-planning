@@ -1187,6 +1187,27 @@ describe('Schedule on phone', () => {
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
   });
 
+  it('a practice session keeps its time of day on every other day, though that day suggests the evening for a task', async () => {
+    await phone({
+      seed: async (w) => {
+        await picked(w);
+        await stretch(w);
+        await w.create('time_block', { practice_id: 'pr', start: at('2026-11-03', 7), end: at('2026-11-03', 7, 30), tz: ZONE }, 's1');
+        await w.create('time_block', { task_id: 'o1', start: at('2026-11-06', 7), end: at('2026-11-06', 8), tz: ZONE }, 'b1');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Tue Nov 3,/ }));
+    fireEvent.keyDown(await screen.findByRole('slider', { name: /^Morning stretch\./ }), { key: 'Enter' });
+    expect(await screen.findByText('Tue Nov 3, 7am to 7:30am (30m)')).toBeInTheDocument();
+    const days = within(screen.getByRole('group', { name: 'Compare days' }));
+    expect(days.getByRole('button', { name: /^Thu Nov 5,/ })).toHaveAccessibleName(/, 7am suggested,/);
+    // Friday's 7am is taken, so it's the nearest free time.
+    expect(days.getByRole('button', { name: /^Fri Nov 6,/ })).toHaveAccessibleName(/, 8am suggested,/);
+    await userEvent.click(days.getByRole('button', { name: /^Thu Nov 5,/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move to Thu Nov 5' }));
+    expect(await screen.findByText("Moved Tuesday's Morning stretch to Thu 7am, this week only.")).toBeInTheDocument();
+  });
+
   // Paint the fence sits on Tuesday from 8am, so the task's best time there is 9:30am.
   const fenceTue = async (w: Writer) => {
     await picked(w);

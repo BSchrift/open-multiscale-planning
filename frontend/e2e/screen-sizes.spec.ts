@@ -117,5 +117,18 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
+
+    if (phone) {
+      // Over the keyboard, a sheet's colour goes on down behind the keyboard's see-through bar, from edge to edge.
+      await page.getByRole('button', { name: 'Capture a task' }).click();
+      const sheet = page.getByRole('dialog');
+      await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '216px'));
+      await screenStill(page);
+      const foot = await sheet.evaluate((e) => e.getBoundingClientRect().bottom);
+      expect(foot).toBeCloseTo(height - 216, 0);
+      const colour = async (x: number, y: number) => (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64');
+      const own = await colour(3, foot - 6);
+      for (const x of [3, width - 4]) for (const below of [2, 50, 90]) expect(await colour(x, foot + below), `${below} below the sheet, at ${x}`).toBe(own);
+    }
   });
 }

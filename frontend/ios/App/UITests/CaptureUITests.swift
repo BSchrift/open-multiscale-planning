@@ -163,24 +163,30 @@ final class CaptureUITests: ShellTestCase {
         captureAboveTheKeyboard(app, saving: "Clean the banneton")
     }
 
-    /// The strip under the keyboard's see-through bar is the sheet's colour, not the web view's black, seen only in dark.
+    /// From Save down past the keyboard's see-through bar is all the sheet's colour, with none of the dimmed page or the
+    /// web view's black showing. In dark, set in the app since the Simulator's own never reaches the page (SettingsUITests).
     func testInDarkTheSheetsColourGoesOnDownToTheKeyboard() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         let app = launchApp(seed: "Seed plan")
+        app.open("Settings")
+        app.tapLabeled("Dark")
+        app.open("Today")
         app.tapWeb("Capture a task", until: app.captureField)
-        let (keyboard, save) = (app.keyboards.element, app.webButton("Save"))
-        exists(keyboard)
+        let (bar, save) = (app.toolbars.firstMatch, app.webButton("Save"))
+        exists(bar)
         exists(save)
-        // By the screen's left edge, clear of the bar's rounded ends: under Save, then just above the keyboard.
+        var seen: [[UInt8]] = []
+        // Down the screen's left edge, clear of the bar's rounded ends and, stopping at its foot, of the keyboard's.
         let same = NSPredicate { _, _ in
             guard let screen = XCUIScreen.main.screenshot().image.cgImage else { return false }
             let scale = CGFloat(screen.width) / app.frame.width
-            let colour = { (y: CGFloat) in Self.pixel(of: screen, x: Int(3 * scale), y: Int(y * scale)) }
-            let sheet = colour(save.frame.maxY + 6)
-            return sheet != [0, 0, 0] && sheet == colour(keyboard.frame.minY - 6)
+            let (top, foot) = (Int((save.frame.maxY + 6) * scale), Int(bar.frame.maxY * scale))
+            guard top < foot else { return false }
+            seen = (top..<foot).map { Self.pixel(of: screen, x: Int(3 * scale), y: $0) }
+            // Dark, and no row more than a rounding from the first.
+            return seen[0].allSatisfy { $0 < 80 } && seen.allSatisfy { row in zip(row, seen[0]).allSatisfy { abs(Int($0) - Int($1)) <= 2 } }
         }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: same, object: nil)], timeout: patience), .completed, "the strip above the keyboard isn't the sheet's colour")
+        let filled = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: same, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(filled, "from Save to the foot of the keyboard's bar isn't one dark colour: \(Set(seen))")
     }
 
     /// A screenshot's colour at a pixel: red, green and blue, from 0 to 255.

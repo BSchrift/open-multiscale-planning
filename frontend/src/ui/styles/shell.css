@@ -456,6 +456,10 @@ p {
      shortcut: buttons that wrap onto a second row at the largest text still cover the line's foot; measure the bar if
      that's seen. */
   scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
+  /* On down behind the keyboard's see-through bar and round corners, where the dimmed page showed as a dark strip. */
+  box-shadow:
+    0 min(var(--keyboard, 0px), 100px) 0 var(--raised),
+    var(--shadow-3);
 }
 
 /* What was just done in a sheet, with Undo, held at its foot (SheetSays.tsx), over the padding below it. */

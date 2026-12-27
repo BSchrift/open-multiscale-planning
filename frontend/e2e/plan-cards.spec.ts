@@ -218,6 +218,8 @@ for (const [name, records] of [['with nothing in it', []], ['with projects', REC
     const home = shown(page).getByRole('heading', { level: 1, name: 'Plan', exact: true });
     await openPlan(page, records);
     await still(page);
+    // A toast, such as the one for the practices placed as the app opens, passes over the page's foot, and isn't the page's.
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
     expect(await covered(page)).toEqual([]);
     if (records.length && phone) {
       const full = shown(page).getByRole('button', { name: 'Full names' });

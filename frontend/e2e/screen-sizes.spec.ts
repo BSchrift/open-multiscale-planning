@@ -2,7 +2,7 @@
 // biggest, a phone on its side, iPads, the Mac app's smallest window and a big monitor. The other specs run at one phone
 // size and one computer size. A feature that's placed or measured adds a check here.
 
-import { expect, test } from './platform';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openGoal, openProjectPopup, openSeeded, pane, screenStill, settled } from './seed';
 import type { Seed } from './seed';
@@ -41,6 +41,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
     test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: NOW });
     await openSeeded(page, records);

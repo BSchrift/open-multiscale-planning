@@ -307,6 +307,18 @@ p {
     var(--circle) var(--space-12) 0 var(--space-4) var(--barground);
 }
 
+/* A small iPhone with its display zoomed is 320 wide, where five tabs of 44 don't fit beside Search's circle: each is as
+   wide as its word and a share of what's left. */
+@media (max-width: 350px) {
+  [data-layout='phone'] .tabs {
+    gap: 0;
+  }
+
+  [data-layout='phone'] .tabs button {
+    min-width: 0;
+  }
+}
+
 /* From the bar's top, never above it, to the foot of the screen, or to the keyboard: three blurs, each stronger and
    starting lower than the last, then the ground coming up over them. No more than four layers: each is drawn again in
    every frame the page scrolls. */
@@ -325,29 +337,29 @@ p {
 }
 
 [data-layout='phone'] .tabblur i:nth-child(1) {
-  -webkit-backdrop-filter: blur(1.5px);
-  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
   -webkit-mask: linear-gradient(transparent, var(--ink) 30%);
   mask: linear-gradient(transparent, var(--ink) 30%);
 }
 
 [data-layout='phone'] .tabblur i:nth-child(2) {
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(2.5px);
+  backdrop-filter: blur(2.5px);
   -webkit-mask: linear-gradient(transparent 22%, var(--ink) 55%);
   mask: linear-gradient(transparent 22%, var(--ink) 55%);
 }
 
 [data-layout='phone'] .tabblur i:nth-child(3) {
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
   -webkit-mask: linear-gradient(transparent 45%, var(--ink) 80%);
   mask: linear-gradient(transparent 45%, var(--ink) 80%);
 }
 
 [data-layout='phone'] .tabblur i:nth-child(4) {
   background: linear-gradient(transparent, var(--ground) 60%);
-  opacity: 0.62;
+  opacity: 0.5;
 }
 
 [data-layout='phone']:has(.srdock.big) :is(.tabs, .tabsearch, .tabblur) {

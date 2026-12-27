@@ -61,7 +61,7 @@ async function round(page: Page): Promise<{ pixels: string; sharpest: number }[]
   );
 }
 
-test('the page shows beside and under the bar as it scrolls, too blurred to read, in light and dark', async ({ page }, info) => {
+test('the page shows round and under the bar as it scrolls, too blurred to read, in light and dark', async ({ page }, info) => {
   await openInbox(page);
   await standOff(page, 34);
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -72,7 +72,8 @@ test('the page shows beside and under the bar as it scrolls, too blurred to read
     for (const top of [120, 247]) {
       await scrollTo(page, top);
       const now = await round(page);
-      for (const [i, where] of ['beside the bar', "round Search's circle", 'under the bar'].entries()) expect(now[i]!.pixels === before[i]!.pixels, `${where}, ${colorScheme}, scrolled to ${top}`).toBe(false);
+      // Beside the bar is the page's margin, with nothing in it to scroll.
+      for (const [i, where] of [[1, "round Search's circle"], [2, 'under the bar']] as const) expect(now[i]!.pixels === before[i]!.pixels, `${where}, ${colorScheme}, scrolled to ${top}`).toBe(false);
       expect(now[2]!.sharpest, `${colorScheme}, scrolled to ${top}`).toBeLessThan(20);
     }
     await page.screenshot({ path: info.outputPath(`inbox-${colorScheme}.png`) });

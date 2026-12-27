@@ -120,6 +120,9 @@ takes in (the database and queries, reminders, the widgets' snapshot, the share 
 CI will decide:
 `git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
 
+Something new that's placed or measured on a screen gets a check in `frontend/e2e/screen-sizes.spec.ts`, which runs from the
+smallest phone to a big monitor. The other browser specs run at one phone size and one computer size.
+
 **3. Smoke test it as a person.**
 
 - Run the app with `make dev`, the Mac app, or the iPhone Simulator.

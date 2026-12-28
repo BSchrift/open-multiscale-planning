@@ -578,8 +578,18 @@ describe('Week on desktop', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('a practice moved asks whether to keep it, and Yes changes the practice', async () => {
+  it('a session of a practice at any time moves and asks nothing', async () => {
     const t = await open({ seed: planned });
+    await chooseTime(/^Piano practice, Wed Nov 4/);
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('button', { name: /^Piano practice, Wed Nov 4, 7:15am to 7:45am/ })).toBeVisible();
+    expect((await block('b2')(t))?.start).toBe(at('07:15', WED));
+    expect(screen.queryByRole('group', { name: /future weeks/ })).toBeNull();
+  });
+
+  it('a practice moved asks whether to keep it, and Yes changes the practice', async () => {
+    const t = await open({ seed: async (w) => (await planned(w), w.set('practice', 'pr', { preferred_times: [7 * 60] })) });
     await chooseTime(/^Piano practice, Wed Nov 4/);
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
@@ -592,7 +602,7 @@ describe('Week on desktop', () => {
     // Set to a time now, its days still ahead land at it, in the same Undo.
     expect(await screen.findByText('Piano practice is now 7:15am every day. Placed 5 sessions at their set times.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toBeNull());
+    await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.preferred_times).toEqual([7 * 60]));
     expect((await getRecord(t.db, 'time_block', 'session:pr:2026-11-05'))?.cancelled).toBe(true);
   });
 

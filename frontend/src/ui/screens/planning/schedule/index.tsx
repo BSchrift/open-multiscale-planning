@@ -39,7 +39,7 @@ import { useBothAsk } from '../../../components/blocks/BothAsk';
 import { useBlockCommands } from '../../../components/blocks/useBlockCommands';
 import { shortened, SplitAsk } from '../../../components/editors/SplitAsk';
 import type { Shortened } from '../../../components/editors/SplitAsk';
-import { DAY_NAMES } from '../../../components/editors/PracticeSchedule';
+import { DAY_NAMES, keepQuestion } from '../../../components/editors/PracticeSchedule';
 import type { KeepChoice } from '../../../components/editors/PracticeSchedule';
 import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
@@ -390,7 +390,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     reset();
   };
   /**
-   * Saves a placed block's new time, and after a practice moves, asks whether that's for every week. The task being
+   * Saves a placed block's new time, and after a practice with a set time moves, asks whether that's for every week. The task being
    * placed stays current: only a tap or click selects a block.
    */
   const changeBlock = (x: PlacedBlock, slot: Slot) => {
@@ -553,7 +553,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   );
   const askBlock = blockOf(ask?.blockId ?? null);
   const askPractice = askBlock && data.records.practices.find((p) => p.id === askBlock.practice_id);
-  const keepAsk = askBlock && askPractice && ask && (
+  // Phone draws it in a sheet, so it's only here when there's something to ask.
+  const keepAsk = askBlock && askPractice && ask && keepQuestion(askPractice, askBlock, weekday(askBlock.date), ask.wasMin) && (
     <KeepAsk practice={askPractice} slot={askBlock} day={weekday(askBlock.date)} wasMin={ask.wasMin} onKeep={(c) => void keepPractice(c)} onNo={() => setAsk(null)} />
   );
   // A practice's other sessions this week, as Place the rest would put them.

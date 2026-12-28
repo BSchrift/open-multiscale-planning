@@ -984,7 +984,8 @@ two differ. To update both, for a security fix above all:
 1. Update `@sqlite.org/sqlite-wasm`.
 2. Download that version's `sqlite-amalgamation` zip from https://www.sqlite.org/download.html, which lists the latest
    version's SHA3-256 to check it against.
-3. Copy its `sqlite3.c` into `CSQLite/Sources/CSQLite`, and its `sqlite3.h` into `include` there.
+3. Copy its `sqlite3.c` into `CSQLite/Sources/CSQLite`, and its `sqlite3.h` into `include` there. Put the SHA-256 of
+   `sqlite3.c` in `ios-project.test.ts`: the secret scan leaves that file out, so the test checks nothing else is in it.
 4. Run `make test-ios`. The change needs a new TestFlight build, as any native change does.
 
 ### What's new

@@ -2,6 +2,7 @@
 // up when installing on a phone. These read the Xcode project, so that shows up here instead.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -157,6 +158,12 @@ describe('the iOS project', () => {
   });
 
   describe('SQLite', () => {
+    // The secret scan leaves this file out (.gitleaks.toml), since its function names look like keys to it.
+    it('is the source sqlite.org released, byte for byte', () => {
+      const sum = createHash('sha256').update(readFileSync(join(app, 'CSQLite/Sources/CSQLite/sqlite3.c'))).digest('hex');
+      expect(sum).toBe('0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52');
+    });
+
     const root = join(import.meta.dirname, '../../..');
     const modules = join(root, 'frontend/node_modules');
 

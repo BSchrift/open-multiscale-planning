@@ -4,6 +4,7 @@
 // range, and a one off's a set time, which ends where the popup's Time estimate does. They save with the rest of the
 // popup, on Save.
 
+import type { ReactNode } from 'react';
 import { sameSchedule, scheduledDue, setOnceDates } from '../../../core/schedule';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { draftSchedule, scheduleError, whenFields } from '../../components/oneoff/draft';
@@ -66,17 +67,24 @@ export function TaskDates(props: {
   draft: OneOffDraft;
   put(patch: Partial<OneOffDraft>): void;
   said?: boolean;
+  /** Its week, which goes before Add day. */
+  week?: ReactNode;
   /** The popup's Time estimate, which a set time's end shows and sets. */
   estimate: Minutes;
   onEstimate(minutes: Minutes): void;
 }) {
   const { kind, draft, put } = props;
-  const none = NONE[kind];
-  if (none && props.said) return null;
+  const none = !props.said && NONE[kind];
+  if (kind === 'backlog' && !none && !props.week) return null;
   return (
     <div className="stack8 taskpopdates">
-      {none ? <p className="small quiet">{none}</p> : (
-        <RepeatFields draft={kind === 'one_off' ? draft : onceOf(draft)} put={put} onceOnly={kind !== 'one_off'} estimate={props.estimate} onEstimate={props.onEstimate} />
+      {kind === 'backlog' ? (
+        <>
+          {props.week}
+          {none && <p className="small quiet">{none}</p>}
+        </>
+      ) : (
+        <RepeatFields week={props.week} draft={kind === 'one_off' ? draft : onceOf(draft)} put={put} onceOnly={kind !== 'one_off'} estimate={props.estimate} onEstimate={props.onEstimate} />
       )}
     </div>
   );

@@ -98,6 +98,8 @@ export function RepeatFields(props: {
   added?: number;
   estimate?: Minutes;
   onEstimate?(minutes: Minutes): void;
+  /** The task popup's week, before Add day. It goes as a day is added, before one is chosen, so choosing one doesn't move the field. */
+  week?: ReactNode;
 }) {
   const { draft, put } = props;
   const estimate = props.estimate ?? draft.estimate;
@@ -157,6 +159,7 @@ export function RepeatFields(props: {
           </select>
         </div>
       )}
+      {!(draft.type === 'once' && dayShown && !draft.from) && props.week}
       {draft.type === 'once' &&
         (dayShown ? (
           <div className="stack8 whenfield oospan">

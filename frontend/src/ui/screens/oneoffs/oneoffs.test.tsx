@@ -24,6 +24,19 @@ const lineOf = (title: string) => box(title).closest('.taskline')!.querySelector
 const repeating = () => screen.getByRole('region', { name: 'Repeating' });
 
 describe('One offs on desktop', () => {
+  it('says there are none yet, with no empty card, and nothing while there are only repeating ones', async () => {
+    await renderScreen('oneoffs');
+    expect(await screen.findByText('No one offs yet.')).toBeInTheDocument();
+    expect(document.querySelector('.tasklist')).toBeNull();
+    cleanup();
+    await renderScreen('oneoffs', {
+      seed: (w) => w.create('task', { kind: 'one_off', title: 'Feed the fish', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-02' }, next_due: '2026-11-02' }, 'fish'),
+    });
+    expect(await screen.findByText('Feed the fish')).toBeInTheDocument();
+    expect(document.querySelectorAll('.tasklist')).toHaveLength(1);
+    expect(screen.queryByText('No one offs yet.')).toBeNull();
+  });
+
   it('lists one-time ones soonest first with undated last, then the repeating ones apart', async () => {
     await renderScreen('oneoffs', { seed: seedList });
     expect(await screen.findByRole('heading', { name: 'One offs', level: 1 })).toHaveClass('mhead');

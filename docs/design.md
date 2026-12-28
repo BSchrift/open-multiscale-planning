@@ -279,8 +279,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`AnswerBadge`**: `<AnswerBadge answer="done" small />`, the round badge on its own, for anywhere else an answer
   shows.
 - **`DoneCheck`**: the clear check, a ring and a tick at `--mark`, larger than the icon sizes. Green on the Inbox clear
-  card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, which the
-  card lands on and fades onto. Hidden from screen readers; the words beside it say it.
+  card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, at 24pt
+  before its words. Hidden from screen readers; the words beside it say it.
+- **An empty page** says so in one line where its list would start, at the title's left edge, as Inbox clear, No notes yet
+  and No one offs yet do. Nothing is centred in the room left over, and no empty card is drawn.
 - **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
   not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
   once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on

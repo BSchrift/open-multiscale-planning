@@ -1071,7 +1071,7 @@ describe('Planning ahead', () => {
       cleanup();
       localStorage.clear();
       await flow(layout, 'inbox');
-      expect((await screen.findByText('Inbox clear')).closest('.inboxclear')).toHaveClass('inline');
+      expect(await screen.findByText('Inbox clear')).toBeInTheDocument();
       expect(screen.queryByText(/Inbox is empty|Anything you capture lands here/)).toBeNull();
       expect(screen.queryByRole('button', { name: /^Process/ })).toBeNull();
       expect(tab('Inbox')).toHaveAccessibleName(layout === 'phone' ? 'Inbox' : '4. Inbox');

@@ -330,7 +330,7 @@ test('an empty Inbox says so, and goes on to Finish', async ({ page }, info) => 
   await planEarly(page);
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await steps.getByRole('button', { name: /Inbox/ }).click();
-  await expect(page.locator('.inboxclear.inline')).toHaveText('Inbox clear');
+  await expect(page.locator('.inboxclear')).toHaveText('Inbox clear');
   await expect(page.getByRole('button', { name: /^Process/ })).toHaveCount(0);
   await main(page, phone, 'Continue to Finish').click();
   await expect(page.getByRole('heading', { name: /Ready for Jan 1 to Mar 31$/ })).toBeFocused();

@@ -1,4 +1,4 @@
-import { expect, test } from './platform';
+import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, grabMouse, openSeeded, pressOn, release, startPlanningThenUndo, wobblyClick } from './seed';
 import type { Seed } from './seed';
@@ -90,6 +90,16 @@ test('desktop: moving a practice session asks whether to use the new time in fut
   expect(errors).toEqual([]);
 });
 
+test('desktop: moving a session of a practice at any time asks nothing', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  const errors = await openSchedule(page, false, [...records.filter((r) => r.id !== 'pr'), { type: 'practice', id: 'pr', fields: { title: 'Morning stretch', target_min: 30, per: 'day', days: [1, 2], preferred_times: [], state: 'active' } }]);
+  await page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7:15am to 7:45am, Practice\./ })).toBeVisible();
+  await expect(page.getByRole('group', { name: /future weeks/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('desktop: the draft floats over a placed block, which stays put, and Place here asks, then Replace takes it off to place again', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await openSchedule(page, false);
@@ -120,6 +130,92 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(session).toBeVisible();
   await expect(page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// The list beside the week is sticky, so whatever is drawn inside it can end up under the days, showing only between them.
+test('desktop: what the Schedule step asks is drawn over the week and inside the window, at every width', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  // One on Tuesday and one on Sunday, the last day, by the window's edge.
+  const errors = await openSchedule(page, false, [
+    ...records,
+    { type: 'task', id: 'o2', fields: { kind: 'one_off', title: 'Clear out the pantry and the hall cupboard before the weekend', estimate_min: 60, schedule: { type: 'once' } } },
+    { type: 'time_block', id: 'b1', fields: { task_id: 'o2', start: '2026-11-03T21:00:00Z', end: '2026-11-03T22:00:00Z', tz: 'America/Chicago' } },
+    { type: 'time_block', id: 'b2', fields: { task_id: 'o2', start: '2026-11-08T21:00:00Z', end: '2026-11-08T22:00:00Z', tz: 'America/Chicago' } },
+  ]);
+  const draft = page.getByRole('group', { name: /^Collect the sources, .* Being placed\./ });
+  const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
+  const over = async (dialog: Locator, where: string) => {
+    await expectOnTop(dialog);
+    const b = (await dialog.boundingBox())!;
+    const { width, height } = page.viewportSize()!;
+    expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${where} is inside the window`).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  };
+  await draft.focus();
+  await page.keyboard.press('ArrowRight');
+  for (const day of ['Tue Nov 3', 'Sun Nov 8']) {
+    for (let i = 0; i < 6 && !(await draft.getAttribute('aria-label'))!.includes(day); i++) {
+      await draft.focus();
+      await page.keyboard.press('ArrowRight');
+    }
+    for (const [width, height] of [[744, 1133], [820, 1180], [900, 600], [1180, 820], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440]] as const) {
+      if (onMac && width < 900) continue; // The Mac app's window is never narrower.
+      await page.setViewportSize({ width, height });
+      const at = `${day} at ${width} by ${height}`;
+      // From the block, as Enter or a click on it asks, then from the button.
+      await draft.scrollIntoViewIfNeeded();
+      await draft.focus();
+      await page.keyboard.press('Enter');
+      await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();
+      if (width === 1440) await page.screenshot({ path: info.outputPath(`schedule-both-ask-block-${day.slice(0, 3)}.png`) });
+      await over(ask, `The question, ${at},`);
+      await page.getByRole('button', { name: 'Place here' }).click();
+      await over(ask, `The question from Place here, ${at},`);
+      await page.getByRole('button', { name: 'Remove from this week', exact: true }).click();
+      await expectOnTop(page.getByRole('dialog', { name: 'Remove Collect the sources from this week' }));
+      await page.keyboard.press('Escape');
+      // With no room beside the list, the week is under it, and never scrolls over it.
+      const [list, week] = [await page.locator('.planstick').boundingBox(), await page.locator('.planright').boundingBox()];
+      if (week!.x < list!.x + list!.width) {
+        await draft.scrollIntoViewIfNeeded();
+        await page.mouse.move(week!.x + week!.width / 2, height / 2);
+        await page.mouse.wheel(0, 5000);
+        await expect.poll(async () => (await page.locator('.planstick').boundingBox())!.y, { message: `the list scrolls away, ${at}` }).toBeLessThan(0);
+        const [above, below] = [(await page.locator('.planstick').boundingBox())!, (await page.locator('.planright').boundingBox())!];
+        expect(above.y + above.height, `the list is above the week, ${at}`).toBeLessThanOrEqual(below.y);
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('desktop: moving the task while the question about an overlap is open puts the question away, and it is placed where it is now', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
+  const errors = await openSchedule(page, false, [
+    ...records,
+    { type: 'time_block', id: 'b1', fields: { task_id: 'o1', start: '2026-11-03T21:00:00Z', end: '2026-11-03T21:30:00Z', tz: 'America/Chicago' } },
+  ]);
+  const draft = page.getByRole('group', { name: /^Collect the sources, .* Being placed\./ });
+  await draft.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(draft).toHaveAccessibleName(/^Collect the sources, Tue Nov 3, 2pm to 4pm/);
+  await draft.focus();
+  await page.keyboard.press('Enter');
+  const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
+  await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();
+
+  // Down two hours, at 40px an hour, clear of what it overlapped.
+  const box = (await draft.boundingBox())!;
+  await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
+  await expect(ask).toHaveCount(0);
+  await page.mouse.move(box.x + box.width / 2, box.y + 48, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2, box.y + 88, { steps: 4 });
+  await page.mouse.up();
+  await expect(draft).toHaveAccessibleName(/^Collect the sources, Tue Nov 3, 4pm to 6pm/);
+  await page.getByRole('button', { name: 'Place here' }).click();
+  await expect(page.getByText('Placed Collect the sources, Tue 4pm.')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

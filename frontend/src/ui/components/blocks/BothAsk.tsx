@@ -1,12 +1,13 @@
 // "Schedule both at the same time?" when a block lands on another block: a drag on Week or Today, Move here or Place
 // here, or a card dropped from Unscheduled. Keep both, the default and Enter's choice, leaves both, side by side.
-// Replace sends the blocks landed on back to be placed again. Cancel changes nothing, and Esc is Cancel. Other
-// calendars' events never ask, and a block under way or gone by can only be kept. On desktop it hangs under what
-// has focus, the block let go or the button pressed; on phone it's a sheet, as the app's Popover is. Hold to create
-// never asks: it keeps its overlap.
+// Replace sends the blocks landed on back to be placed again. Cancel changes nothing, and Esc or a press outside is
+// Cancel, so its answer is never about a block moved since. Other calendars' events never ask, and a block under way or
+// gone by can only be kept. On desktop it hangs under what has focus, the block let go or the button pressed; on phone
+// it's a sheet, as the app's Popover is. Hold to create never asks: it keeps its overlap.
 
-import { useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { perf } from '../../../core/perf';
 import type { Slot } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
@@ -89,22 +90,39 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
   return <Hanging label={label} onClose={() => props.answer('cancel')}>{body}</Hanging>;
 }
 
-/** Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges. */
+/**
+ * Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges. Drawn
+ * at the layout's root, over the page and any popup: what asks can sit in a part of the screen that others are drawn
+ * over, as the Schedule step's list is by the week beside it, or close as it asks, as Capture does.
+ */
 export function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
-  // Placed as it opens from roughly its size, rather than hidden while it's measured, when it couldn't take focus.
-  const [style] = useState<CSSProperties>(() => {
-    const at = document.activeElement && document.activeElement !== document.body ? document.activeElement.getBoundingClientRect() : null;
-    const [width, height] = [320, 160];
-    const left = Math.max(8, Math.min(innerWidth - width - 8, at ? at.left : (innerWidth - width) / 2));
+  const [at] = useState(() => (document.activeElement === document.body ? undefined : document.activeElement?.getBoundingClientRect()));
+  const [root] = useState(() => document.querySelector('[data-layout]') ?? document.body);
+  // Placed from its own size before it's drawn.
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const [width, height] = [el.offsetWidth, el.offsetHeight];
     const below = at ? at.bottom + 4 : (innerHeight - height) / 2;
-    const top = at && below + height > innerHeight - 8 ? Math.max(8, at.top - height - 4) : below;
-    return { position: 'fixed', top, left };
-  });
-  return (
-    <div ref={ref} className="panel stack8 popover bothask" role="dialog" aria-label={props.label} tabIndex={-1} style={style}>
+    el.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, at ? at.left : (innerWidth - width) / 2))}px`;
+    el.style.top = `${at && below + height > innerHeight - 8 ? Math.max(8, at.top - height - 4) : below}px`;
+  }, [at, ref]);
+  // A press outside is Cancel, but not one on a toast's Undo. Heard on its way down, as a block pressed to drag stops it.
+  const close = useRef(props.onClose);
+  close.current = props.onClose;
+  useEffect(() => {
+    const onPress = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (!ref.current?.contains(target) && !target.closest?.('.toast')) close.current();
+    };
+    document.addEventListener('pointerdown', onPress, true);
+    return () => document.removeEventListener('pointerdown', onPress, true);
+  }, [ref]);
+  return createPortal(
+    <div ref={ref} className="panel stack8 popover bothask" role="dialog" aria-modal="true" aria-label={props.label} tabIndex={-1}>
       <div className="strong">{props.label}</div>
       {props.children}
-    </div>
+    </div>,
+    root,
   );
 }

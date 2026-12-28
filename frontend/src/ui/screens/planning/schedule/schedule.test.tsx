@@ -627,6 +627,25 @@ describe('Schedule on desktop', () => {
     expect(await within(row('Paint the fence')).findByText('Tue 3pm')).toBeInTheDocument();
   });
 
+  it('a press outside the question about an overlap is Cancel, so a task moved while it was open is never placed where it was', async () => {
+    const t = await open({
+      seed: async (w) => {
+        await picked(w);
+        await w.create('time_block', { task_id: 'o1', start: at('2026-11-03', 15), end: at('2026-11-03', 16, 30), tz: ZONE }, 'b1');
+      },
+    });
+    fireEvent.keyDown(await screen.findByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm/ }), { key: 'ArrowRight' });
+    await userEvent.click(within(now()).getByRole('button', { name: 'Place here' }));
+    const ask = await screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
+    // Drawn over the page, not in the list, which the week is drawn over.
+    expect(ask.closest('.planleft')).toBeNull();
+    fireEvent.pointerDown(within(ask).getByText(/^Collect the sources overlaps/));
+    expect(ask).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 2pm to 4pm/ }));
+    expect(ask).not.toBeInTheDocument();
+    expect(await blocks(t, 't1')).toEqual([]);
+  });
+
   it('Place here over a placed block: Keep both, with Enter, places beside it, and Cancel places nothing', async () => {
     const t = await open({
       seed: async (w) => {

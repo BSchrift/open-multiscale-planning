@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, overNowLine, screenStill, textSize, touchDrag } from './seed';
+import { expectOnTop, expectTapTarget, grabMouse, openSeeded, overNowLine, screenStill, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { isPhone, nowCard, openBlock, openStrip, todayRead, waitingSheet } from './today';
 
@@ -787,5 +787,25 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await expect(ask.getByText("The last one replaces Friday's 9:30am.")).toBeVisible();
   await ask.getByRole('button', { name: 'Yes, on Tuesdays' }).click();
   await expect(page.getByText('Morning run is now 8:30am on Tuesdays.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('desktop: a block moved onto another asks first, over the week, and a press outside the question leaves it where it was', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'The grid is the desktop layout');
+  const errors = await openWeek(page, [...records, { type: 'time_block', id: 'b3', fields: { task_id: 't2', start: at(3, '19:00'), end: at(3, '20:00'), tz: 'America/Chicago' } }]);
+  const moving = await moveByHand(page, page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ }), 'Draft the summary');
+  await page.keyboard.press('ArrowDown');
+  await expect(moving).toHaveAccessibleName(/^Draft the summary, Tue Nov 3, 6:15pm to 7:15pm/);
+  await expect(moving).toBeFocused();
+  await page.keyboard.press('Enter');
+  const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
+  await expect(ask).toContainText('Draft the summary overlaps Paint the fence.');
+  await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();
+  await expectOnTop(ask);
+  await page.getByRole('heading', { name: 'This week' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(moving).toBeVisible();
+  await page.getByRole('group', { name: 'Placing Draft the summary' }).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

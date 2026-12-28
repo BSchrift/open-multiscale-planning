@@ -4,7 +4,7 @@
 
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, grabMouse, openSeeded, settled, touchDrag, withClockStill, wobblyClick as wobbleAt } from './seed';
+import { expectOnTop, expectTapTarget, grabMouse, openSeeded, settled, touchDrag, withClockStill, wobblyClick as wobbleAt } from './seed';
 import { openBlock, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -357,6 +357,7 @@ test("Today: Move to, Tomorrow asks first when tomorrow has a block at that time
   const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
   await expect(ask).toContainText('Write the report overlaps Paint the fence.');
   await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();
+  await expectOnTop(ask);
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`today-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
@@ -380,6 +381,7 @@ test("Today: Move… in a block's popup, Tomorrow asks first when tomorrow has a
   const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
   await expect(ask).toContainText('Write the report overlaps Paint the fence.');
   await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();
+  await expectOnTop(ask);
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`popup-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));

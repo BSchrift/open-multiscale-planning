@@ -787,8 +787,12 @@ p {
   bottom: 100%;
 }
 
-/* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
+/* "Schedule both at the same time?", fixed under the block let go or the button pressed, over the page (BothAsk.tsx). */
 .bothask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-dialog);
   width: 320px;
   background: var(--raised);
   box-shadow: var(--shadow-2);

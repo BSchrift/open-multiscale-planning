@@ -292,3 +292,10 @@
 [data-layout='phone'] .taskpopdates {
   font-size: var(--fs-label);
 }
+/* Add to is one more of its labels, and stands clear of Repeats' field, over it. */
+[data-layout] .taskpopdates > .weekpills > .weeklbl {
+  color: var(--ink-3);
+}
+[data-layout] .taskpopdates > .stack8 + .weekpills {
+  margin-top: var(--space-2);
+}

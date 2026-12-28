@@ -117,8 +117,13 @@ test('has the weeks wherever a task opens, but for the Inbox, a day and a done t
   await page.getByRole('combobox', { name: 'Search' }).fill('Plan the raised');
   await page.getByRole('listbox', { name: 'Search results' }).getByRole('option', { name: /Plan the raised beds/ }).click();
   await check('Plan the raised beds', 'Search', 'neither');
-  // On desktop Search is still open behind it.
-  if (!phone) await page.keyboard.press('Escape');
+  // On desktop Search is still open behind it: Esc clears what's typed, then closes it.
+  if (!phone) {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('combobox', { name: 'Search' })).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Search' })).toHaveCount(0);
+  }
 
   // An Inbox item gets its week with its home.
   await area(page, 'Inbox', phone);

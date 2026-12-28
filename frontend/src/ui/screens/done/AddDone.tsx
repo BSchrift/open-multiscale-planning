@@ -103,7 +103,7 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[] }) {
       {open ? (
         <form className="card doneaddform" aria-label="Add something you did" noValidate onSubmit={submit} onKeyDown={escape}>
           <TitleField
-            wrapClassName="stack8"
+            wrapClassName="stack8 inflow"
             tags={tagged}
             autoFocus
             aria-label="What you did"
@@ -117,7 +117,8 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[] }) {
           />
           <div className="doneaddfoot">
             <EstimateSlider label="Time it took" noneLabel="No time" value={minutes} onChange={setMinutes} />
-            <div className="row">
+            {/* A press keeps the field's focus: without it the tags' list closes and moves the button out from under it. */}
+            <div className="row" onPointerDown={(event) => event.preventDefault()}>
               <Button variant="primary" size="compact" type="submit">
                 Add
               </Button>

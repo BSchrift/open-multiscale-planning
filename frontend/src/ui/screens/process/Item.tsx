@@ -444,7 +444,7 @@ function TitleForm(props: {
   return (
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
       <TitleField
-        wrapClassName="stack8"
+        wrapClassName="stack8 inflow"
         className="pxtitlefield"
         tags={tags}
         {...tie.field()}
@@ -463,7 +463,8 @@ function TitleForm(props: {
           {error}
         </div>
       )}
-      <div className="row">
+      {/* A press keeps the field's focus, as the description's does: without it the tags' list closes and moves the button. */}
+      <div className="row" onPointerDown={(event) => event.preventDefault()}>
         <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
           Save
           {props.cap('↩')}

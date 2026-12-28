@@ -249,6 +249,13 @@
   max-height: min(296px, 40vh);
 }
 
+/* In a form of only a title and its buttons, the list pushes them down rather than cover them, as in Capture. */
+[data-layout='desktop'] .findfield.inflow > .pkopts {
+  position: static;
+  margin-top: 0;
+  box-shadow: none;
+}
+
 /* On phone the list takes the place of the fields under Title while it shows, as tall as its rows up to a few, and
    above the keyboard it gives way, down to a row, so Title and the form's buttons stay in view. TaskSearch.tsx marks
    the form and its sheet (data-finding) while the list shows. */

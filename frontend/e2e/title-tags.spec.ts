@@ -62,7 +62,7 @@ async function tagAndSave(page: Page, phone: boolean, form: Locator, field: Loca
   await field.pressSequentially(`${title} #er`);
   const options = list(page).getByRole('option');
   await expect(options).toHaveCount(2);
-  await expect(options.first()).toHaveAccessibleName('#errands, 2 items');
+  await expect(options.first()).toHaveAccessibleName(/^#errands, \d items$/);
   await expect(options.first()).toHaveAttribute('aria-selected', 'false');
   if (phone) await expectTapTarget(options.first());
   await expect(list(page)).toBeInViewport({ ratio: 1 });

@@ -77,7 +77,7 @@ describe('the task popup', () => {
     await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await userEvent.click(within(popup).getByLabelText('Belongs to'));
-    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts', 'Report, Final', 'Report, Project end']);
+    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts This stretch', 'Report, Final This stretch', 'Report, Project end This stretch']);
   });
 
   it('on desktop, Belongs to is a search: typing narrows the places to those with the letters, and Enter takes the lit one', async () => {
@@ -87,10 +87,10 @@ describe('the task popup', () => {
     await userEvent.click(field);
     expect(field).toHaveAttribute('aria-expanded', 'true');
     // It opens on the place the task is in.
-    expect(within(popup).getByRole('option', { name: 'Report, Drafts' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(popup).getByRole('option', { name: 'Report, Drafts, This stretch' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.keyboard('fin');
-    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Report, Final']);
-    expect(within(popup).getByRole('option', { name: 'Report, Final' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Report, Final This stretch']);
+    expect(within(popup).getByRole('option', { name: 'Report, Final, This stretch' })).toHaveAttribute('aria-selected', 'true');
     expect(within(popup).getByText('Fin').tagName).toBe('B');
     expect(within(popup).getByText('1 match')).toHaveAttribute('aria-live', 'polite');
     // Enter takes the place, rather than saving the popup.
@@ -111,7 +111,7 @@ describe('the task popup', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(field).toHaveAttribute('aria-expanded', 'true');
     await userEvent.keyboard('{ArrowDown}');
-    expect(field).toHaveAttribute('aria-activedescendant', within(popup).getByRole('option', { name: 'Report, Final' }).id);
+    expect(field).toHaveAttribute('aria-activedescendant', within(popup).getByRole('option', { name: 'Report, Final, This stretch' }).id);
     await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}');
     expect(field).toHaveDisplayValue('One offs');
     // The place taken stays selected, so typing replaces it.

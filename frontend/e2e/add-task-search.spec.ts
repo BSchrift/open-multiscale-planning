@@ -69,7 +69,7 @@ test("Pick's + Task finds the tasks you have, its project first; the week chip a
   const title = form.getByRole('combobox', { name: 'Title' });
   await expect(title).toBeFocused();
   await page.keyboard.type('chapter');
-  await expect.poll(() => heads(page)).toEqual(['Finish the first draft', 'Inbox', 'Write a book, No project', 'Practices']);
+  await expect.poll(() => heads(page)).toEqual(['Finish the first draft · This stretch', 'Inbox', 'Write a book, No project', 'Practices']);
   const grid = page.getByRole('grid', { name: 'A new task or one you have' });
   await expect(grid.getByRole('row').first()).toHaveText('New task: chapter');
   // The list lies over the fields rather than pushing them down; on phone it takes their place above the keyboard.
@@ -97,7 +97,7 @@ test("Pick's + Task finds the tasks you have, its project first; the week chip a
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await backInTitle(title, 'chapter');
-  await expect(grid.getByRole('gridcell', { name: /^Revise chapter three, Finish the first draft, Project · 2h$/ })).toBeVisible();
+  await expect(grid.getByRole('gridcell', { name: /^Revise chapter three, Finish the first draft, This stretch, Project · 2h$/ })).toBeVisible();
   await expect(grid.getByRole('row').first()).toHaveAttribute('aria-selected', 'true');
   await shoot(page, `pick-task-back-${info.project.name}`);
 });
@@ -149,7 +149,7 @@ test("a project's Add task finds an Inbox task under Inbox, and its popup lists 
   await popup.getByRole('heading', { name: 'Chapter four notes from Sam' }).click();
   const belongs = phone ? popup.getByRole('button', { name: /^Belongs to/ }) : popup.getByRole('combobox', { name: 'Belongs to' });
   await belongs.click();
-  await expect(page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option').first()).toHaveText('Finish the first draft, Half the chapters');
+  await expect(page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option').first()).toHaveText('Finish the first draft, Half the chapters This stretch');
   await shoot(page, `project-task-popup-belongs-${info.project.name}`);
   await page.keyboard.press('Escape');
   if (phone) await expect(page.getByRole('dialog', { name: 'Belongs to' })).toHaveCount(0);
@@ -169,7 +169,7 @@ test("a goal backlog's Add task lists its backlog first, and a task's popup come
   const editor = page.getByRole('dialog', { name: 'Add task to Write a book, No project' });
   const title = editor.getByRole('combobox', { name: 'Title' });
   await title.fill('chapter');
-  await expect.poll(() => heads(page)).toEqual(['Write a book, No project', 'Inbox', 'Finish the first draft', 'Practices']);
+  await expect.poll(() => heads(page)).toEqual(['Write a book, No project', 'Inbox', 'Finish the first draft · This stretch', 'Practices']);
   await expect(page.getByRole('option').first()).toHaveText('New task: chapter');
   await shoot(page, `backlog-task-matches-${info.project.name}`);
   await page.getByRole('option', { name: /^Chapter title ideas/ }).click();

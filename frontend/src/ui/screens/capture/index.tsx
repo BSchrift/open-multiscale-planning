@@ -68,6 +68,7 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
+import { titleWhen, useProjectWhens } from '../../components/useProjectWhens';
 import { addedToWeek } from '../../components/week/ownAdd';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
@@ -222,6 +223,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     perf.stopAfterPaint('capture.key');
   };
   const [details, setDetails] = useState(false);
+  const whens = useProjectWhens(details);
   const [where, setWhere] = useState('');
   const [milestone, setMilestone] = useState<string | null>(null);
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
@@ -625,7 +627,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         <optgroup label="Projects">
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.title}
+              {titleWhen(p, whens)}
             </option>
           ))}
         </optgroup>

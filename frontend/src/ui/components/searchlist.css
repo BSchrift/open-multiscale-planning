@@ -181,6 +181,32 @@
   color: var(--accent-text);
 }
 
+/* A row's name (RowName), in a column of its own beside its mark however long it is. With words at its end, a row takes a
+   little less room above and below, so one whose end goes under its name is no taller than the list's other rows on
+   phone. */
+[data-layout] .pkname {
+  display: flow-root;
+  flex: 1 1 0;
+  min-width: 50%;
+  overflow-wrap: anywhere;
+}
+
+[data-layout] .pkname.ended {
+  margin-block: calc(-1 * var(--space-1));
+}
+
+[data-layout] .pkend {
+  float: right;
+  margin: 0 0 calc(-1 * var(--space-1)) var(--space-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+  color: var(--ink-3);
+}
+
+[data-layout] .pkopt[aria-selected='true'] .pkend {
+  color: var(--ink-2);
+}
+
 /* A project's mark: the row's gap spaces it from the name. */
 [data-layout] .pkopt > .projmark {
   margin-right: 0;

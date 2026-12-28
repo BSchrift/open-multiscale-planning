@@ -11,7 +11,7 @@ import { matcher } from '../../../core/search';
 import { useApp } from '../../app/store';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
-import { count, mark, optionId, SearchList, step } from '../SearchList';
+import { count, mark, optionId, RowName, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
@@ -24,8 +24,12 @@ export interface PlaceOption {
   shown?: string;
   /** What a screen reader hears, if not its label: "Lay the base, in Build the garden shed". */
   said?: string;
-  /** A project's mark before it, or indented under its project. */
+  /** A project's mark before it, or in line with its project's name. */
   kind?: 'project' | 'milestone';
+  /** Its project's key, for a milestone. */
+  under?: string;
+  /** When its project is, such as This stretch, after its name. A milestone under its project leaves it to the project. */
+  when?: string | undefined;
   /** Red, as Delete is. */
   danger?: boolean;
 }
@@ -53,14 +57,17 @@ export function PlacePicker(props: {
   const [at, setAt] = useState<number | null>(null);
   const typed = q.trim();
   const m = matcher(q);
-  // Typed, a milestone is named in full, since its project may not match.
+  // A milestone found without its project is named in full.
   const groups: ChoiceGroup[] = props.groups
-    .map((g) => ({
-      key: g.key,
-      ...(g.label ? { label: g.label } : {}),
-      ...(g.pinned ? { pinned: true } : {}),
-      choices: g.options.filter((o) => m.test([o.label])).map((o) => choice(o, typed)),
-    }))
+    .map((g) => {
+      const found = g.options.filter((o) => m.test([o.label]));
+      return {
+        key: g.key,
+        ...(g.label ? { label: g.label } : {}),
+        ...(g.pinned ? { pinned: true } : {}),
+        choices: found.map((o) => choice(o, typed, found.some((p) => p.key === o.under))),
+      };
+    })
     .filter((g) => g.choices.length);
   // In the order SearchList draws them: the pinned group last.
   const choices = [...groups.filter((g) => !g.pinned), ...groups.filter((g) => g.pinned)].flatMap((g) => g.choices);
@@ -142,20 +149,23 @@ export function PlacePicker(props: {
   );
 }
 
-function choice(o: PlaceOption, typed: string): Choice {
-  const text = typed ? o.label : (o.shown ?? o.label);
+function choice(o: PlaceOption, typed: string, under: boolean): Choice {
+  const when = under ? undefined : o.when;
   return {
     key: o.key,
-    said: typed ? o.label : (o.said ?? o.label),
-    className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
+    said: [under ? (o.said ?? o.label) : o.label, when].filter(Boolean).join(', '),
+    className: [o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
       <>
         {o.kind === 'project' && <span className="projmark" aria-hidden="true" />}
-        <span className="grow">{mark(text, typed)}</span>
+        <RowName end={when}>{mark(under ? (o.shown ?? o.label) : o.label, typed)}</RowName>
       </>
     ),
   };
 }
+
+/** Its width on desktop, as close.css has it: a name keeps the room it had before its project's when. */
+const WIDTH = 400;
 
 /**
  * Fixed under its row's right edge, so the dialog's own scrolling can't clip it, or over the row when there's more room
@@ -166,7 +176,7 @@ function Hanging(props: { label: string; anchor: HTMLElement | null; onClose(): 
   const { anchor, onClose } = props;
   const [style, setStyle] = useState<CSSProperties>(() => {
     const r = anchor?.getBoundingClientRect();
-    return r ? { top: r.bottom + 4, left: Math.max(8, r.right - 300) } : {};
+    return r ? { top: r.bottom + 4, left: Math.max(8, r.right - WIDTH) } : {};
   });
   useLayoutEffect(() => {
     const r = anchor?.getBoundingClientRect();

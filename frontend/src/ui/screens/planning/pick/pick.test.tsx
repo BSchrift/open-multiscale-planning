@@ -2289,7 +2289,7 @@ describe('Pick tasks: adding while you pick', () => {
       const title = screen.getByRole('combobox', { name: 'Title' });
       // A word starting with t: "the" in Write the report, which finds its tasks, and "test" in Bake a test loaf.
       await userEvent.type(title, 't');
-      await waitFor(() => expect(within(grid()).getAllByRole('rowgroup').map((g) => g.getAttribute('aria-label'))[0]).toBe('Write the report'));
+      await waitFor(() => expect(within(grid()).getAllByRole('rowgroup').map((g) => g.getAttribute('aria-label'))[0]).toBe('Write the report · This stretch'));
       expect(title).toHaveAttribute('aria-haspopup', 'grid');
       const chip = within(grid()).getByRole('gridcell', { name: /^Add \S+ to this week: Write chapter one$/ });
       await userEvent.click(chip);

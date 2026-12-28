@@ -79,7 +79,7 @@ export default function SearchScreen(props: ScreenProps) {
 
   const homes = useHomes();
   const places = useMemo(() => (homes ?? []).flatMap((o): Place[] => (o.home ? [{ id: o.home.id, type: o.home.type, title: o.label }] : [])), [homes]);
-  const placeInfo = useMemo(() => new Map((homes ?? []).flatMap((o): [string, PlaceInfo][] => (o.home ? [[o.home.id, { title: o.label, type: o.type }]] : []))), [homes]);
+  const placeInfo = useMemo(() => new Map((homes ?? []).flatMap((o): [string, PlaceInfo][] => (o.home ? [[o.home.id, { title: o.label, type: o.type, when: o.when }]] : []))), [homes]);
   // The tags someone has, read when the first # is typed, as Capture does.
   const tagged = /[#＃]/.test(typed);
   const known = useQuery(async (sql) => (tagged ? (await tagList(sql)).map((t) => t.tag) : NONE), [tagged]).data ?? NONE;

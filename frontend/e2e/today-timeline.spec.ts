@@ -678,7 +678,7 @@ test("desktop: Capture beside a draft is narrow, so Send to and Milestone take a
   await letGo(page, at, false);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await capture.getByRole('combobox', { name: 'Send to' }).selectOption('Annual report');
+  await capture.getByRole('combobox', { name: 'Send to' }).selectOption('p');
   await capture.getByRole('button', { name: 'Add to milestone' }).click();
   await capture.getByRole('combobox', { name: 'Milestone' }).selectOption('First draft');
   await settled(page);

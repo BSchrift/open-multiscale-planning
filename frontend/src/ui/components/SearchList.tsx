@@ -48,6 +48,24 @@ export function mark(text: string, q: string): ReactNode {
   return <>{parts}</>;
 }
 
+/**
+ * A row's name after its mark, wrapping in its own column, with quiet words such as a project's when at the end of its
+ * last line, or under it where they don't fit.
+ */
+export function RowName(props: { children: ReactNode; end?: ReactNode }) {
+  return (
+    <span className={props.end ? 'pkname ended' : 'pkname'}>
+      {props.children}
+      {props.end && (
+        <>
+          {' '}
+          <span className="pkend">{props.end}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 export const count = (n: number) => (n === 0 ? 'No matches' : n === 1 ? '1 match' : `${n} matches`);
 
 export const optionId = (list: string, i: number) => `${list}-${i}`;

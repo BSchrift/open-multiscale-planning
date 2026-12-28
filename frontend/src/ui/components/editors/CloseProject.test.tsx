@@ -78,7 +78,7 @@ describe('Mark done or Drop with open tasks', () => {
       'Home, No project',
       'One offs',
       'Inbox',
-      'Build the garden shed',
+      'Build the garden shed, Next stretch',
       'Lay the base, in Build the garden shed',
       'Mark done',
       'Delete',
@@ -104,7 +104,7 @@ describe('Mark done or Drop with open tasks', () => {
     expect(screen.getByRole('combobox', { name: 'Search places' })).not.toHaveAttribute('aria-activedescendant');
     // Typing narrows it and lights the first match; a milestone then says its project.
     await userEvent.keyboard('base');
-    expect(within(again).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base']);
+    expect(within(again).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base, Next stretch']);
     expect(screen.getByRole('combobox', { name: 'Search places' })).toHaveAttribute('aria-activedescendant', within(again).getByRole('option').id);
     // Each word typed finds a word from its start, as every search does, and is bold there.
     const places = () => within(screen.getByRole('listbox', { name: 'Places' })).queryAllByRole('option');
@@ -113,8 +113,28 @@ describe('Mark done or Drop with open tasks', () => {
     expect(places()).toEqual([]);
     await userEvent.clear(screen.getByRole('combobox', { name: 'Search places' }));
     await userEvent.keyboard('garden la');
-    expect(places().map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base']);
+    expect(places().map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base, Next stretch']);
     expect([...places()[0]!.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['garden', 'La']);
+  });
+
+  it('typing a project’s name lists it with its mark and when it is, its milestones in line under it; one found alone is named in full', async () => {
+    const { dialog } = await ask();
+    await userEvent.click(row(dialog, 'Measure the walls'));
+    await userEvent.keyboard('garden');
+    const [project, milestone, ...more] = within(screen.getByRole('listbox', { name: 'Places' })).getAllByRole('option');
+    expect(more).toEqual([]);
+    expect(project).toHaveAccessibleName('Build the garden shed, Next stretch');
+    expect(project!.querySelector('.projmark')).not.toBeNull();
+    expect(project!.querySelector('.pkname > .pkend')).toHaveTextContent('Next stretch');
+    // The project says when: its milestone doesn't again.
+    expect(milestone).toHaveAccessibleName('Lay the base, in Build the garden shed');
+    expect(milestone).toHaveTextContent(/^Lay the base$/);
+    expect(milestone).toHaveClass('ind');
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Search places' }));
+    await userEvent.keyboard('base');
+    const alone = within(screen.getByRole('listbox', { name: 'Places' })).getByRole('option');
+    expect(alone).toHaveTextContent('Build the garden shed, Lay the base Next stretch');
+    expect(alone).toHaveClass('ind');
   });
 
   it('with no goal, offers no backlog', async () => {

@@ -42,7 +42,7 @@ describe('Save as note in Process', () => {
     const search = within(panel).getByRole('combobox', { name: 'Attach note to' });
     await waitFor(() => expect(search).toHaveFocus());
     const options = within(panel).getAllByRole('option');
-    expect(options.map((o) => o.getAttribute('aria-label'))).toEqual(['On its own, In Notes, no home', 'Home, Goal', 'Kitchen redo, Project · Home', 'Morning run, Practice']);
+    expect(options.map((o) => o.getAttribute('aria-label'))).toEqual(['On its own, In Notes, no home', 'Home, Goal', 'Kitchen redo, Project · Home, This stretch', 'Morning run, Practice']);
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(options[0]!);
     // Picking only chooses where it goes; the filled button saves.
@@ -108,7 +108,7 @@ describe('Save as note in Process', () => {
     await userEvent.clear(search);
     await userEvent.type(search, 'home');
     // The goal, and the project under it, each saying which it is.
-    expect(within(attach('desktop')).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['On its own, In Notes, no home', 'Home, Goal', 'Kitchen redo, Project · Home']);
+    expect(within(attach('desktop')).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['On its own, In Notes, no home', 'Home, Goal', 'Kitchen redo, Project · Home, This stretch']);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     // Back on the card, with the place field showing the note's home: Enter there saves it, as it adds a task.
     const field = screen.getByRole('combobox', { name: 'Where it goes' });

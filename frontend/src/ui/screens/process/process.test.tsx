@@ -288,7 +288,7 @@ describe('Process on desktop', () => {
     await userEvent.click(btn('Choose where it goes'));
     expect(picker()).toHaveFocus();
     expect(picker()).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(screen.getByRole('option', { name: 'Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Learn to bake bread, Next stretch' }));
     expect(btn('Add to Learn to bake bread')).toHaveClass('pri');
     expect(legend()[0]).toBe('↩Add');
     // The week joins the button's words.
@@ -304,7 +304,7 @@ describe('Process on desktop', () => {
     await waitFor(() => expect(picker()).toHaveFocus());
     await userEvent.keyboard('{ArrowDown}');
     expect(picker()).toHaveAttribute('aria-expanded', 'true');
-    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'Learn to bake bread', 'Write the report', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
+    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house, This stretch', 'Plant the garden, Keep the house, Next stretch', 'Learn to bake bread, Next stretch', 'Write the report, Paused', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
     expect(within(screen.getByRole('group', { name: 'Keep the house' })).getAllByRole('option')).toHaveLength(2);
     expect(within(screen.getByRole('group', { name: 'No goal' })).getAllByRole('option')).toHaveLength(2);
     expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['A goal, no project…', 'Save as a note…']);
@@ -324,7 +324,7 @@ describe('Process on desktop', () => {
     expect(lit()).toHaveAccessibleName('One offs');
     expect(picker()).toHaveAttribute('aria-activedescendant', lit().id);
     await userEvent.keyboard('{ArrowDown}');
-    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house');
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch');
   });
 
   it("in a person's first three runs carries nothing: the list opens on the place last used, said, and labels One offs and the foot", async () => {
@@ -335,10 +335,10 @@ describe('Process on desktop', () => {
     await userEvent.click(picker());
     expect(options()).toEqual([
       'One offs',
-      'Paint the fence, Keep the house',
-      'Plant the garden, Keep the house',
-      'Learn to bake bread',
-      'Write the report',
+      'Paint the fence, Keep the house, This stretch',
+      'Plant the garden, Keep the house, Next stretch',
+      'Learn to bake bread, Next stretch',
+      'Write the report, Paused',
       'A goal, no project…',
       'Save as a note…',
       'New project',
@@ -368,7 +368,7 @@ describe('Process on desktop', () => {
     expect(btn('Choose where it goes')).toBeInTheDocument();
     // Enter opens the list on the place last used, marked; Enter chooses it and Enter adds it, each step one you see.
     await userEvent.keyboard('{Enter}');
-    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, same as last');
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch, same as last');
     expect(within(lit()).getByText('Same as last')).toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
     expect(btn('Add to Paint the fence')).toBeInTheDocument();
@@ -429,7 +429,7 @@ describe('Process on desktop', () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
-    await userEvent.click(screen.getByRole('option', { name: 'Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Learn to bake bread, Next stretch' }));
     // Only picked: the item stays on the card, with the place in Add to and the list closed.
     expect(title()).toHaveTextContent('Call the bank');
     expect(picker()).toHaveValue('Learn to bake bread');
@@ -500,13 +500,13 @@ describe('Process on desktop', () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'house');
-    expect(options()).toEqual(['Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'A goal, no project…', 'Save as a note…', 'New project “house”', 'New practice “house”', 'New goal “house”']);
-    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house');
+    expect(options()).toEqual(['Paint the fence, Keep the house, This stretch', 'Plant the garden, Keep the house, Next stretch', 'A goal, no project…', 'Save as a note…', 'New project “house”', 'New practice “house”', 'New goal “house”']);
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch');
     expect(within(card()).getByText('2 matches')).toHaveClass('sr');
     // Typing only narrows, and Enter only picks: nothing is added until the second Enter.
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     await userEvent.keyboard('{ArrowDown}');
-    expect(lit()).toHaveAccessibleName('Plant the garden, Keep the house');
+    expect(lit()).toHaveAccessibleName('Plant the garden, Keep the house, Next stretch');
     await userEvent.keyboard('{Enter}{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: 'p4', milestone_id: null });
@@ -528,11 +528,11 @@ describe('Process on desktop', () => {
     await open({ seed: async (w) => (await seed(w), void (await w.create('project', { title: 'Café opening', objective_id: 'g1', ...running }, 'p5'))) });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'cafe');
-    expect(lit()).toHaveAccessibleName('Café opening, Keep the house');
+    expect(lit()).toHaveAccessibleName('Café opening, Keep the house, Next stretch');
     expect(lit().querySelector('b')).toHaveTextContent('Caf');
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'fen');
-    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house');
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch');
     // Not from the middle of a word.
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'ence');
@@ -565,11 +565,11 @@ describe('Process on desktop', () => {
     await open({ seed: async (w) => (await seed(w), void (await w.create('project', { title: 'Notes redesign', objective_id: 'g1', ...running }, 'p5'))) });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'note');
-    expect(options()[0]).toBe('Notes redesign, Keep the house');
-    expect(lit()).toHaveAccessibleName('Notes redesign, Keep the house');
+    expect(options()[0]).toBe('Notes redesign, Keep the house, Next stretch');
+    expect(lit()).toHaveAccessibleName('Notes redesign, Keep the house, Next stretch');
     expect(options()).toContain('Save as a note…');
     await userEvent.type(picker(), 's redesign');
-    expect(lit()).toHaveAccessibleName('Notes redesign, Keep the house');
+    expect(lit()).toHaveAccessibleName('Notes redesign, Keep the house, Next stretch');
   });
 
   it("carries the place last added to within a run, said, but never into a run's first card; its tag or Esc clears it", async () => {
@@ -2664,12 +2664,12 @@ describe('Dates on the card', () => {
     await userEvent.click(btn('Set date'));
     await within(card()).findByRole('button', { name: 'Update date, Feb 10' });
     await userEvent.type(picker(), 'bread');
-    expect(lit()).toHaveAccessibleName('Learn to bake bread, due after the project ends (Jan 31)');
+    expect(lit()).toHaveAccessibleName('Learn to bake bread, Next stretch, due after the project ends (Jan 31)');
     expect(within(lit()).getByText('Due after the project ends (Jan 31)').closest('.latewarn')!.querySelector('svg')).not.toBeNull();
     // A project with milestones warns by the one the item would go under.
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'paint');
-    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, due after First coat (Nov 20)');
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch, due after First coat (Nov 20)');
     // One offs has no end to miss.
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'o');
@@ -2854,7 +2854,7 @@ describe('Milestones in Process', () => {
   it('on phone sits between the field and Add to, and its list is a sheet where a tap picks a milestone', async () => {
     const t = await open({ layout: 'phone', seed: more });
     await userEvent.click(await screen.findByRole('button', { name: 'Where it goes: Search projects or One offs' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Paint the fence, Keep the house' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Paint the fence, Keep the house, This stretch' }));
     const field = btn('Where it goes: Paint the fence, Keep the house');
     const add = btn('Add to Paint the fence');
     expect(field.compareDocumentPosition(change()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -2887,7 +2887,7 @@ describe('Process for planning a stretch', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
     expect(within(screen.getByRole('group', { name: 'In this stretch' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Plant the garden, Keep the house']);
-    expect(options()).toEqual(['One offs', 'Plant the garden, Keep the house', 'Paint the fence', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
+    expect(options()).toEqual(['One offs', 'Plant the garden, Keep the house', 'Paint the fence, Ends Dec 15', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
     expect(within(card()).queryByRole('button', { name: /this week|the plan/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
     key('w');
@@ -3002,13 +3002,13 @@ describe('Process on phone', () => {
     const sheet = screen.getByRole('dialog', { name: 'Where it goes' });
     expect(picker()).toHaveFocus();
     expect(picker()).toHaveAttribute('placeholder', 'Search projects or One offs');
-    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'Learn to bake bread', 'Write the report', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
+    expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house, This stretch', 'Plant the garden, Keep the house, Next stretch', 'Learn to bake bread, Next stretch', 'Write the report, Paused', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
     // Nothing used yet, so nothing is lit for return to add.
     expect(within(list()).queryByRole('option', { selected: true })).toBeNull();
     await userEvent.type(picker(), 'garden');
     // Typing on phone leaves the projects that match and the new homes, named for it.
-    expect(options()).toEqual(['Plant the garden, Keep the house', 'New project “garden”', 'New practice “garden”', 'New goal “garden”']);
-    await userEvent.click(within(sheet).getByRole('option', { name: 'Plant the garden, Keep the house' }));
+    expect(options()).toEqual(['Plant the garden, Keep the house, Next stretch', 'New project “garden”', 'New practice “garden”', 'New goal “garden”']);
+    await userEvent.click(within(sheet).getByRole('option', { name: 'Plant the garden, Keep the house, Next stretch' }));
     // The sheet closes on the place picked, and the item waits for Add to.
     expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
     expect(title()).toHaveTextContent('Call the bank');

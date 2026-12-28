@@ -629,11 +629,11 @@ describe('A project’s page', () => {
       expect(within(editor).getAllByRole('option').map((o) => o.textContent)).toEqual([
         'Inbox',
         'One offs',
-        'Bake a sourdough loaf, Make a starter',
-        'Bake a sourdough loaf, Project end',
+        'Bake a sourdough loaf, Make a starter This stretch',
+        'Bake a sourdough loaf, Project end This stretch',
       ]);
       // The list is open, on phone in its sheet.
-      await userEvent.click(screen.getByRole('option', { name: 'Bake a sourdough loaf, Make a starter' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Bake a sourdough loaf, Make a starter, This stretch' }));
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf, Make a starter.')).toBeVisible();
       await userEvent.click(await within(group('Make a starter')).findByRole('button', { name: 'Buy flour' }));

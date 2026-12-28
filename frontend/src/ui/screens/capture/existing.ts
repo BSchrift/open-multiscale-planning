@@ -27,9 +27,10 @@ import type { FoundTask } from '.';
 /**
  * A task or practice in Capture's search, under its group's heading, with the name typing finds it by besides its own:
  * its project's, or its backlog's goal's. The Inbox's, One offs' and the practices' names would find most of what's
- * typed, so none is given. A task's description and tags find it too.
+ * typed, so none is given. A task's description and tags find it too. A project's when, such as This stretch, follows its
+ * name in the heading.
  */
-export type Listed = FoundTask & { group: string; place?: string | undefined; text?: string | null | undefined; tags?: readonly string[] | undefined };
+export type Listed = FoundTask & { group: string; when?: string | undefined; place?: string | undefined; text?: string | null | undefined; tags?: readonly string[] | undefined };
 
 /** A task the time can take, with its block's length: placed there as a new block, or its next block moved there. */
 export type Found = Listed & { length: Minutes } & ({ item: Placeable } | { block: PlacedBlock });
@@ -48,12 +49,14 @@ interface Home {
   group: string;
   place: string;
   backlog?: boolean;
+  when?: string | undefined;
 }
 
 interface Homed {
   task: Task;
   group: string;
   place?: string | undefined;
+  when?: string | undefined;
   /** What a screen reader hears for where it lives, which the heading shows. */
   where: string;
   /** Its kind, for under the title, where its heading doesn't say it: a project's task's. */
@@ -73,7 +76,7 @@ function homed(tasks: readonly Task[], homes: ReadonlyMap<string, Home>): Homed[
       if (task.done_at || task.cancelled_at) return [];
       if (task.kind === 'inbox' || task.kind === 'one_off') return [{ task, group: task.kind === 'inbox' ? 'Inbox' : 'One offs', where: KIND_WORD[task.kind], rank: rank(task) }];
       const home = task.kind === 'project' ? homes.get(task.project_id ?? '') : undefined;
-      return home ? [{ task, group: home.group, place: home.place, where: home.group, word: home.backlog ? undefined : KIND_WORD.project, rank: rank(task, home) }] : [];
+      return home ? [{ task, group: home.group, place: home.place, when: home.when, where: home.when ? `${home.group}, ${home.when}` : home.group, word: home.backlog ? undefined : KIND_WORD.project, rank: rank(task, home) }] : [];
     })
     .sort((a, b) => a.rank - b.rank || a.group.localeCompare(b.group) || a.task.title.localeCompare(b.task.title));
 }
@@ -89,7 +92,7 @@ export function freeFrom(slot: Slot, blocks: readonly PlacedBlock[], to: Minutes
 
 const dayTime = (date: LocalDate, start: Minutes, from: LocalDate) => `${date === from ? '' : `${DAY_NAMES[weekday(date)]} `}${formatTimeOfDay(start)}`;
 
-export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minutes): Findable {
+export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minutes, whens: ReadonlyMap<string, string> = new Map()): Findable {
   const free = freeFrom(slot, model.blocks, to);
   const fit = (length: Minutes) => (length > free ? { hint: `Longer by ${formatMinutes(length - free)}`, quiet: true } : { hint: 'Fits' });
 
@@ -125,10 +128,10 @@ export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minut
   const todo = sorted.filter((x) => !x.item.practice || session.get(x.item.practice.id) === x);
 
   const listed = new Set(todo.map((x) => x.key));
-  const homes = new Map(data.records.projects.filter((p) => p.state === 'active' && !isBacklog(p)).map((p): [string, Home] => [p.id, { group: p.title, place: p.title }]));
+  const homes = new Map(data.records.projects.filter((p) => p.state === 'active' && !isBacklog(p)).map((p): [string, Home] => [p.id, { group: p.title, place: p.title, when: whens.get(p.id) }]));
   const other = homed(data.records.tasks, homes)
     .filter(({ task }) => !listed.has(task.id))
-    .map(({ task: t, group, place, where, word }): Found => {
+    .map(({ task: t, group, place, when, where, word }): Found => {
       const kind: BlockKind = t.kind;
       // Its blocks still to come this week, soonest first: the time already placed.
       const ahead = model.blocks.filter((b) => b.task_id === t.id && !b.past).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
@@ -137,12 +140,12 @@ export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minut
       const next = ahead[0];
       if (estimated && left === 0 && next) {
         const length = next.end - next.start;
-        return { key: `move:${next.id}`, title: t.title, kind, meta: line(word, `${formatMinutes(length)}, all placed`), where, hint: `Moves from ${dayTime(next.date, next.start, slot.date)}`, quiet: true, group, place, text: t.notes, tags: tagsOf(t.tags), length, block: next };
+        return { key: `move:${next.id}`, title: t.title, kind, meta: line(word, `${formatMinutes(length)}, all placed`), where, hint: `Moves from ${dayTime(next.date, next.start, slot.date)}`, quiet: true, group, when, place, text: t.notes, tags: tagsOf(t.tags), length, block: next };
       }
       const length = Math.min(estimated && left ? left : NO_ESTIMATE_MIN, FIRST_BLOCK_MIN);
       const meta = estimated ? formatMinutes(left || NO_ESTIMATE_MIN) : `No estimate, so ${formatMinutes(NO_ESTIMATE_MIN)}`;
       const item: Placeable = { id: t.id, title: t.title, kind: t.kind === 'one_off' ? 'one_off' : 'project', work: { kind: 'project' }, task: t };
-      return { key: t.id, title: t.title, kind, meta: line(word, meta), where, ...fit(length), group, place, text: t.notes, tags: tagsOf(t.tags), length, item };
+      return { key: t.id, title: t.title, kind, meta: line(word, meta), where, ...fit(length), group, when, place, text: t.notes, tags: tagsOf(t.tags), length, item };
     });
   return { free, todo, other };
 }
@@ -152,16 +155,16 @@ export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minut
  * the open tasks, the projects, the goals that aren't archived, and the practices. A row says the time left, if any,
  * and a practice its schedule.
  */
-export function openFindable(tasks: readonly Task[], projects: readonly Project[], goals: readonly Pick<Objective, 'id' | 'title'>[], practices: readonly Practice[]): Findable<Listed> {
+export function openFindable(tasks: readonly Task[], projects: readonly Project[], goals: readonly Pick<Objective, 'id' | 'title'>[], practices: readonly Practice[], whens: ReadonlyMap<string, string> = new Map()): Findable<Listed> {
   const homes = new Map<string, Home>();
   for (const p of projects.filter((x) => x.state === 'active')) {
     const goal = isBacklog(p) ? goals.find((g) => g.id === backlogGoal(p)) : undefined;
     if (goal) homes.set(p.id, { group: backlogTitle(goal.title), place: goal.title, backlog: true });
-    else if (!isBacklog(p)) homes.set(p.id, { group: p.title, place: p.title });
+    else if (!isBacklog(p)) homes.set(p.id, { group: p.title, place: p.title, when: whens.get(p.id) });
   }
-  const other: Listed[] = homed(tasks, homes).map(({ task: t, group, place, where, word }) => {
+  const other: Listed[] = homed(tasks, homes).map(({ task: t, group, place, when, where, word }) => {
     const left = t.estimate_min != null || t.remaining_min != null ? minutesLeft(t) : 0;
-    return { key: t.id, title: t.title, kind: t.kind, meta: left > 0 ? line(word, formatMinutes(left)) : '', where, group, place, text: t.notes, tags: tagsOf(t.tags) };
+    return { key: t.id, title: t.title, kind: t.kind, meta: left > 0 ? line(word, formatMinutes(left)) : '', where, group, when, place, text: t.notes, tags: tagsOf(t.tags) };
   });
   const active = practices.filter((p) => p.state === 'active').sort((a, b) => a.title.localeCompare(b.title));
   return {
@@ -203,7 +206,7 @@ function searched(x: Listed): string[] {
 export function search<T extends Listed>(f: Findable<T>, typed: string, first?: string): { label: string; tasks: T[] }[] {
   const m = matcher(typed);
   const has = (x: T) => m.among(searched(x));
-  const groups: { label: string; tasks: T[] }[] = [];
+  const groups: { label: string; group?: string; tasks: T[] }[] = [];
   const todo: T[] = [];
   const practices: T[] = [];
   for (const x of f.todo) if (has(x)) (x.kind === 'practice' ? practices : todo).push(x);
@@ -213,11 +216,12 @@ export function search<T extends Listed>(f: Findable<T>, typed: string, first?: 
       if (has(x)) practices.push(x);
     } else if (has(x)) {
       const last = groups[groups.length - 1];
-      if (last && last.label === x.group) last.tasks.push(x);
-      else groups.push({ label: x.group, tasks: [x] });
+      const label = x.when ? `${x.group} · ${x.when}` : x.group;
+      if (last && last.label === label) last.tasks.push(x);
+      else groups.push({ label, group: x.group, tasks: [x] });
     }
   }
-  const here = groups.findIndex((g) => g.label === first);
+  const here = groups.findIndex((g) => g.group === first);
   if (here > 0) groups.unshift(...groups.splice(here, 1));
   if (practices.length) groups.push({ label: PRACTICES, tasks: practices });
   const [top] = groups;

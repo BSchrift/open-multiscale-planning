@@ -285,8 +285,8 @@ describe('A goal backlog in its goal, desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
     await userEvent.click(move);
     const menu = screen.getByRole('menu', { name: 'Move to' });
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Rye bread', 'Couch to 5k']);
-    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Rye bread' }));
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual(['Rye bread, This stretch', 'Couch to 5k, This stretch']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Rye bread, This stretch' }));
     expect(await screen.findByText('Moved 2 tasks to Rye bread.')).toBeVisible();
     expect(await backlogTasks(t)).toEqual([]);
     const inRye = (await listRecords(t.db, 'task')).filter((x) => x.project_id === 'p1');

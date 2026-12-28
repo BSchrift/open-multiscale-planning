@@ -1,0 +1,1 @@
+Project lists and searches say when each project is, such as This stretch, Starts Apr 5 or Paused.

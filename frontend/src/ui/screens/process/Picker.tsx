@@ -14,8 +14,9 @@ import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'reac
 import type { HomeKind } from '../../components/editors';
 import { LateWarning, lateSaid } from '../../components/LateWarning';
 import { matcher } from '../../../core/search';
-import { count, mark } from '../../components/SearchList';
+import { count, mark, RowName } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
+import { IN_STRETCH } from './data';
 import type { Destination, PickGroup } from './data';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -217,10 +218,13 @@ export function Picker(props: {
   };
   const labelOf = (row: Row) =>
     !first || row.kind === 'project' ? null : row.kind === 'foot' && row.foot === 'backlog' && props.later ? 'A goal, no project' : LABELS[row.kind === 'one' ? 'one' : row.foot];
-  const option = (row: Row) => {
+  /** A project's when goes unsaid under a heading that says it. */
+  const option = (row: Row, headed = false) => {
     const i = index.get(row.key)!;
     const on = i === lit;
-    const said = row.kind === 'project' ? (row.dest.goal ? `${row.dest.title}, ${row.dest.goal}` : row.dest.title) : row.kind === 'one' ? 'One offs' : footWords(row.foot);
+    const when = row.kind === 'project' && !headed ? row.dest.when : null;
+    const goal = row.kind === 'project' && lq ? row.dest.goal : null;
+    const said = row.kind === 'project' ? [row.dest.title, row.dest.goal, when].filter(Boolean).join(', ') : row.kind === 'one' ? 'One offs' : footWords(row.foot);
     const place = row.kind !== 'foot';
     const tagged = on && place && tag;
     const same = place && lastKey === row.key;
@@ -250,8 +254,23 @@ export function Picker(props: {
         <span className="pkmark" aria-hidden="true">
           {mark_}
         </span>
-        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
-        {row.kind === 'project' && lq && row.dest.goal && <span className="pkgoal">{mark(row.dest.goal, typed)}</span>}
+        {row.kind === 'project' ? (
+          <RowName
+            end={
+              (goal || when) && (
+                <>
+                  {goal && mark(goal, typed)}
+                  {goal && when && ' · '}
+                  {when}
+                </>
+              )
+            }
+          >
+            {mark(row.dest.title, typed)}
+          </RowName>
+        ) : (
+          <span>{row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
+        )}
         {label && (
           <span id={`${listId}-${i}-label`} className="pklabel">
             {label}
@@ -276,7 +295,7 @@ export function Picker(props: {
           <div className="pkhead" aria-hidden="true">
             {label}
           </div>
-          {shown.map(option)}
+          {shown.map((row) => option(row))}
         </div>
       )
     );
@@ -293,7 +312,7 @@ export function Picker(props: {
               <div className="pkhead" aria-hidden="true">
                 {g.label}
               </div>
-              {g.dests.map((d) => option({ key: d.plan.project.id, kind: 'project', dest: d }))}
+              {g.dests.map((d) => option({ key: d.plan.project.id, kind: 'project', dest: d }, g.label === IN_STRETCH))}
             </div>
           ))}
       {/* Not an option, so out of the listbox's tree; it describes the list instead. */}

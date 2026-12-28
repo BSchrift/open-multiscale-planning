@@ -61,6 +61,18 @@
   white-space: nowrap;
 }
 
+/* Quiet words at an item's end. On phone the menu grows to hold them beside its names. */
+.mnote {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+
+.cmenu .mnote {
+  padding-left: var(--space-4);
+}
+
 .cmenu .sep {
   height: 1px;
   margin: var(--space-1) var(--space-2);
@@ -76,6 +88,11 @@
   border-radius: var(--radius-card);
   background: var(--raised);
   box-shadow: var(--shadow-3);
+}
+
+.imenu:has(.mnote) {
+  width: max-content;
+  min-width: 260px;
 }
 
 .imenu .mi {

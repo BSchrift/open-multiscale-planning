@@ -117,5 +117,18 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
+
+    // Picking a project: its name beside when it is, both inside the row.
+    await pane(page, 'One offs').getByRole('button', { name: 'Thing to do about the house 2', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Thing to do about the house 2' }).getByLabel('Belongs to').click();
+    const places = page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name: /, This stretch$/ });
+    await expect(places).toHaveCount(NAMES.length);
+    const drawn = await places.evaluateAll((all) =>
+      all.map((e) => {
+        const [row, when] = [e.getBoundingClientRect(), e.querySelector('.pkend')!.getBoundingClientRect()];
+        return { inside: when.left >= row.left && when.right <= row.right && when.bottom <= row.bottom, whole: e.scrollWidth <= e.clientWidth };
+      }),
+    );
+    for (const [i, d] of drawn.entries()) expect(d, `place ${i + 1}`).toEqual({ inside: true, whole: true });
   });
 }

@@ -72,8 +72,8 @@ test('Capture finds the tasks you have as you type, practices last, and picking 
   await expect(list).toHaveCount(0);
   await page.keyboard.type('stretch');
   const labels = (role: 'group' | 'option') => list.getByRole(role).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await expect.poll(() => labels('group')).toEqual(['Inbox', 'Paint the fence', 'Practices']);
-  expect(await labels('option')).toEqual(['New Inbox task: stretch', 'Stretch, Inbox', 'Stretch the canvas, Paint the fence, Project · 1h', 'Stretch, Practice, 20m every day, any time']);
+  await expect.poll(() => labels('group')).toEqual(['Inbox', 'Paint the fence · Next stretch', 'Practices']);
+  expect(await labels('option')).toEqual(['New Inbox task: stretch', 'Stretch, Inbox', 'Stretch the canvas, Paint the fence, Next stretch, Project · 1h', 'Stretch, Practice, 20m every day, any time']);
   await expect(field).toHaveAttribute('aria-expanded', 'true');
   await expect(capture.locator('[aria-live="polite"]')).toHaveText('3 matches');
   for (const scheme of ['light', 'dark'] as const) {
@@ -601,7 +601,7 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   await pane.getByRole('checkbox', { name: 'Call the bank' }).check();
   await pane.getByText('Buy stamps').click();
   await expect(pane.getByRole('status')).toHaveText('2 selected');
-  await pane.getByRole('combobox', { name: 'Project to add to' }).selectOption({ label: 'Paint the fence' });
+  await pane.getByRole('combobox', { name: 'Project to add to' }).selectOption({ label: 'Paint the fence · Next stretch' });
   await pane.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Added 2 items to Paint the fence.')).toBeVisible();
   await expect(rows).toHaveCount(1);
@@ -661,7 +661,7 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await expect(picker).toHaveValue('');
   await expect(card(page).getByRole('button', { name: 'Choose where it goes', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('option', { name: 'Paint the fence, same as last' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('option', { name: 'Paint the fence, Next stretch, same as last' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   // No button shows a key: the line under the choices does, with Option or Alt until Settings makes them work alone.
   await expect(card(page).locator('.pxlegend')).toContainText(/(⌥|Alt\+)SSkip/);

@@ -265,10 +265,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
-  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size), `destructive`
-  (outlined, or `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an
-  underlined action inside a line of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every
-  button is 44pt. `icon` and
+  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size; at a row's end,
+  `className="rowend"` centres its hover on its words), `destructive` (outlined, or `filled` when it's the confirming
+  choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line of text).
+  `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and

@@ -2880,18 +2880,14 @@ describe('Process for planning a stretch', () => {
   }
   const stretch = { stretchStart: '2027-01-01', stretchEnd: '2027-03-31' };
 
-  it('lists the stretch’s projects first, hides the week, and says Back to planning', async () => {
-    keysOn();
+  it('lists the stretch’s projects first, and says Back to planning', async () => {
     const close = vi.fn();
     await open({ seed: seedStretch, params: stretch, close });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
     expect(within(screen.getByRole('group', { name: 'In this stretch' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Plant the garden, Keep the house']);
     expect(options()).toEqual(['One offs', 'Plant the garden, Keep the house', 'Paint the fence', 'A goal, no project…', 'Save as a note…', 'New project', 'New practice', 'New goal']);
-    expect(within(card()).queryByRole('button', { name: /this week|the plan/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
-    key('w');
-    expect(within(card()).queryByRole('button', { name: /^Adding/ })).toBeNull();
     expect(within(card()).getByText('Planning Jan 1 to Mar 31')).toBeInTheDocument();
     await userEvent.click(btn('Back to planning'));
     expect(close).toHaveBeenCalled();
@@ -2901,8 +2897,41 @@ describe('Process for planning a stretch', () => {
     await open({ seed: seedStretch, params: stretch, layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(btn('Back to planning')).toBeInTheDocument();
-    expect(within(card()).queryByRole('switch', { name: 'Add to this week' })).toBeNull();
-    expect(within(card()).queryByRole('group', { name: 'Add to a week' })).toBeNull();
+  });
+
+  it.each([
+    ['this week', '2026-11-02'],
+    ['next week', '2026-11-09'],
+  ])('adds an item to %s, counted from today, as from the Inbox', async (week, monday) => {
+    const t = await open({ seed: seedStretch, params: stretch });
+    await userEvent.click(await screen.findByRole('button', { name: `Add to ${week}` }));
+    await addTo('Plant the garden');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent(`Added Call the bank to Plant the garden and to ${week}.`);
+    expect(await getRecord(t.db, 'week_pick', weekPickId(monday, 'i1'))).toMatchObject({ minutes: 60, deleted_at: null });
+  });
+
+  it('adds an item to next week on phone', async () => {
+    const t = await open({ seed: seedStretch, params: stretch, layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to next week' }));
+    await userEvent.click(btn(/^Where it goes/));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Where it goes' })).getByRole('option', { name: 'One offs' }));
+    await userEvent.click(btn('Add to One offs and next week'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1'))).toMatchObject({ minutes: 30, deleted_at: null });
+  });
+
+  it('chooses the week with W and N, which All keys lists', async () => {
+    keysOn();
+    await open({ seed: seedStretch, params: stretch });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    key('w');
+    expect(btn('Add to this week')).toHaveAttribute('aria-pressed', 'true');
+    key('n');
+    expect(btn('Add to next week')).toHaveAttribute('aria-pressed', 'true');
+    key('h');
+    const sheet = screen.getByRole('dialog', { name: 'All keys' });
+    for (const name of ['This week', 'Next week']) expect(within(sheet).getByText(name)).toBeInTheDocument();
   });
 });
 

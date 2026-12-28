@@ -219,7 +219,18 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   const btn = { size: 'compact' as const };
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
-      <StepHead head={props.head}>Your practices</StepHead>
+      <div className="stack8">
+        <StepHead head={props.head}>Your practices</StepHead>
+        {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
+        <div>
+          <Button ref={addRef} {...btn} icon="plus" type="button" onClick={() => setAdding(true)}>
+            Add practice
+          </Button>
+        </div>
+      </div>
+      {adding && (
+        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (focusEdit.current = id)} onClose={() => setAdding(false)} />
+      )}
       {practices.map((p) =>
         editing === p.id ? (
           <div
@@ -263,15 +274,6 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
         ),
       )}
       {practices.length === 0 && <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>}
-      {adding && (
-        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (focusEdit.current = id)} onClose={() => setAdding(false)} />
-      )}
-      {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
-      <div>
-        <Button ref={addRef} {...btn} type="button" onClick={() => setAdding(true)}>
-          Add practice
-        </Button>
-      </div>
       <Continue phone={phone} label="Practices look right" onClick={props.onNext} />
     </div>
   );
@@ -715,7 +717,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const tagColour = (tag: string) => colourOf(tag, data.settings);
   const process = (item?: string) => {
     setRan((r) => r ?? inbox.map((i) => i.id));
-    // In the stretch's context: its projects first, new ones ending with it, and no Add to this week.
+    // In the stretch's context: its projects first, and new ones ending with it.
     const stretch = { stretchStart: st.start, stretchEnd: st.end };
     nav.openOverlay('process', item ? { ...stretch, item } : stretch);
   };

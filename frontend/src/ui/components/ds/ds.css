@@ -136,6 +136,11 @@
   padding-inline: 0 var(--space-3);
 }
 
+/* At a row's end no text sits above a quiet button, so its hover has the same room on both sides of its words. */
+[data-layout] .btn.plain.rowend {
+  padding-inline: var(--space-3);
+}
+
 [data-layout='desktop'] .btn.sm.btn-icon {
   min-width: var(--tap-compact);
   padding: 0;

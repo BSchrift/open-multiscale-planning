@@ -4,7 +4,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openGoal, openProjectPopup, openSeeded, pane, screenStill, settled } from './seed';
+import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, settled } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -24,6 +24,7 @@ const records: Seed[] = [
     { type: 'task', id: `pt${i}`, fields: { kind: 'project', project_id: `p${i}`, title: `Next step ${i + 1}`, estimate_min: 60 } },
   ]),
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
+  { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Call the plumber' } },
   { type: 'time_block', id: 'b1', fields: { task_id: 'pt0', start: at(3, 9), end: at(3, 11), tz: 'America/Chicago' } },
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
 ];
@@ -117,5 +118,30 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
+
+    // Planning a stretch: Add project and Add practice are at the top of their steps, in sight as the step opens.
+    await go(page, 'Plan');
+    await openCurrentPlan(page);
+    await pane(page, 'Plan').getByRole('button', { name: 'More for Plan' }).click();
+    await page.getByRole('menuitem', { name: 'Plan the next stretch early' }).click();
+    const step = (name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
+    for (const [name, add] of [['Practices', 'Add practice'], ['Projects', 'Add project']] as const) {
+      await step(name);
+      await expect(page.getByRole('heading', { name: new RegExp(`${name}\\.`) })).toBeFocused();
+      await expect(page.getByRole('button', { name: add, exact: true })).toBeInViewport({ ratio: 1 });
+      await noSideways(page, `planning's ${name}`);
+    }
+    // A row's Process, a computer's only: its words in the middle of its box, which hover fills.
+    if (!phone) {
+      await step('Inbox');
+      const process = page.getByRole('button', { name: 'Process Call the plumber' });
+      const [before, after] = await process.evaluate((b) => {
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        const [r, t] = [b.getBoundingClientRect(), words.getBoundingClientRect()];
+        return [t.left - r.left, r.right - t.right];
+      });
+      expect(before).toBeCloseTo(after!, 0);
+    }
   });
 }

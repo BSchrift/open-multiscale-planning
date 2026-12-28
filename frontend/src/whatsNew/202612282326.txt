@@ -1,0 +1,1 @@
+Type #tags in any task title, new or renamed, and they become its tags, as in Capture.

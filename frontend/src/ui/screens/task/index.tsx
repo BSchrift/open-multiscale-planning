@@ -47,7 +47,7 @@ import { TaskActions } from './TaskActions';
 import { PopupShell } from './PopupShell';
 import { useTitleEdit } from '../capture/tags';
 import './task.css';
-import { Button, TagField, useTagList } from '../../components/ds';
+import { Button, TagField } from '../../components/ds';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
@@ -251,7 +251,6 @@ function TaskPopup(props: {
   const [tags, setTagsHere] = useState(openedTags);
   const tagsReadable = task.tags == null || Array.isArray(task.tags);
   const { title, setTitle, type, tags: typed, name } = useTitleEdit(task.title, tagsReadable ? tags : null);
-  const known = useTagList();
   const [error, setError] = useState('');
   // Where the attachments go is settled as it opens, so adding the first or removing the last never moves them.
   const [attachedFirst] = useState(props.attached);
@@ -375,8 +374,8 @@ function TaskPopup(props: {
       />
       {tagsReadable && (
         // The tag list is read on first reaching the field, by pointer or by Tab.
-        <div onFocus={known.load} onPointerDown={known.load}>
-          <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
+        <div onFocus={typed.load} onPointerDown={typed.load}>
+          <TagField tags={tags} onChange={setTagsHere} known={typed.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
         </div>
       )}
       <NotesField value={notes} onChange={setNotes} />

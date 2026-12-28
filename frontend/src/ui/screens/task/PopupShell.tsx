@@ -72,7 +72,7 @@ export function PopupShell(props: {
           <div className="taskpophead">
             {renaming && props.rename ? (
               props.tags ? (
-                <TitleField wrapClassName="taskpopnamefield" tags={props.tags} {...tie.field(!props.name.trim() || props.tags.nameless)} aria-label="Name" autoFocus value={props.name} onChange={props.rename} />
+                <TitleField wrapClassName="taskpopnamefield stack8" tags={props.tags} {...tie.field(!props.name.trim() || props.tags.nameless)} aria-label="Name" autoFocus value={props.name} onChange={props.rename} />
               ) : (
                 <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
               )

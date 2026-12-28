@@ -184,7 +184,6 @@
 
 .tagfillslayer {
   overflow: hidden;
-  color: transparent;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   pointer-events: none;
@@ -201,7 +200,13 @@
   flex: none;
 }
 
-.tagfills > .tagfillsfield {
+/* Over the look the field's own class gives both, such as Process's title's: the layer shows only its fills, and the
+   field them through it. */
+[data-layout] .tagfills > .tagfillslayer {
+  color: transparent;
+}
+
+[data-layout] .tagfills > .tagfillsfield {
   background: transparent;
 }
 

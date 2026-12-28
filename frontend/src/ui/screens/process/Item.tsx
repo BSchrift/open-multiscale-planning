@@ -444,6 +444,7 @@ function TitleForm(props: {
   return (
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
       <TitleField
+        wrapClassName="stack8"
         className="pxtitlefield"
         tags={tags}
         {...tie.field()}

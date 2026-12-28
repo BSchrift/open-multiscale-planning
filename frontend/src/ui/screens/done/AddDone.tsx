@@ -103,6 +103,7 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[] }) {
       {open ? (
         <form className="card doneaddform" aria-label="Add something you did" noValidate onSubmit={submit} onKeyDown={escape}>
           <TitleField
+            wrapClassName="stack8"
             tags={tagged}
             autoFocus
             aria-label="What you did"

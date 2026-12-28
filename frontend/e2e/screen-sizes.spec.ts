@@ -4,7 +4,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openGoal, openProjectPopup, openSeeded, pane, screenStill, settled } from './seed';
+import { openGoal, openProjectPopup, openSeeded, pane, screenStill, settled, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -117,5 +117,42 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
+  });
+}
+
+// Weekly planning's Planned: no name is cut, and what a row opens keeps to the screen, on desktop with its arrow at the row.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Planned's rows at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    const pick = (task: string): Seed => ({ type: 'week_pick', id: `pick:2026-11-02:${task}`, fields: { week_start: '2026-11-02', task_id: task, minutes: 60 } });
+    await openSeeded(page, [...records.filter((r) => r.type !== 'week_plan'), ...NAMES.map((_, i) => pick(`pt${i}`)), { type: 'project', id: 'p1', fields: { weekly_aim: 120 } }]);
+    await startPlanningOnToday(page);
+    if (phone) await page.getByRole('button', { name: /^Planned, / }).click();
+    const rows = page.getByRole('region', { name: 'Planned', exact: true }).getByRole('list', { name: 'Projects' }).getByRole('button');
+    await expect(rows).toHaveCount(NAMES.length);
+    expect(await rows.evaluateAll((all) => all.filter((b) => [b, ...b.querySelectorAll('.wn')].some((e) => e.scrollWidth > e.clientWidth + 1)).map((b) => b.textContent))).toEqual([]);
+    for (const at of [0, NAMES.length - 1]) {
+      const row = rows.nth(at);
+      await row.scrollIntoViewIfNeeded();
+      await row.click();
+      const popup = page.getByRole('dialog').filter({ hasText: '1 task · 1h' });
+      await popup.getByRole('button', { name: /^1h this week/ }).click();
+      await expect(popup.getByRole('slider', { name: 'This week' })).toBeInViewport({ ratio: 1 });
+      const [b, r] = [await box(popup), await box(row)];
+      expect(b.x >= 0 && b.x + b.width <= width && b.y >= 0 && b.y + b.height <= height + 1, 'the popup is off the screen').toBe(true);
+      if (!phone) {
+        const tip = await box(popup.locator('.pointarrow'));
+        const [x, y] = [tip.x + tip.width / 2, tip.y + tip.height / 2];
+        expect(x > r.x - 12 && x < r.x + r.width + 12 && y > r.y - 12 && y < r.y + r.height + 12, 'the arrow is away from its row').toBe(true);
+        expect(b.x + b.width <= r.x + 1 || b.x >= r.x + r.width - 1 || b.y >= r.y + r.height - 1 || b.y + b.height <= r.y + 1, 'the popup is over its row').toBe(true);
+      }
+      await page.keyboard.press('Escape');
+      await expect(popup).toHaveCount(0);
+      await expect(row).toBeFocused();
+    }
   });
 }

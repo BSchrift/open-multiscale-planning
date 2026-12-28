@@ -1,8 +1,11 @@
 // Small in-place editor. On desktop it hangs below its anchor: put it inside an element with position: relative,
-// such as .editrow. On phone there's no room for that, so it's a sheet.
+// such as .editrow. Given a row to point at, it's beside that row instead, with an arrow, so a list's other rows stay in
+// sight and in reach. On phone there's no room for either, so it's a sheet.
 
-import { useEffect, useLayoutEffect } from 'react';
-import type { ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { FlowFrame } from '../app/nav';
 import { useApp } from '../app/store';
 import { Sheet } from './Sheet';
 import { useDialogFocus } from './useDialogFocus';
@@ -10,20 +13,26 @@ import { useDialogFocus } from './useDialogFocus';
 /** The gap it keeps from the window's edge. */
 const EDGE = 16;
 
-function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
-  const { onClose } = props;
+/** Closes it on a press away from it. */
+function usePressAway(ref: RefObject<HTMLElement | null>, onClose: () => void, at?: HTMLElement) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     // A press in a popup above it, such as a task's popup an add form opened, or on a toast's Undo, isn't a press away;
-    // one in the dialog it's in, such as Process's card, is.
+    // one in the dialog it's in, such as Process's card, is. The row it points at closes it itself.
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element;
-      const above = target.closest?.('[role="dialog"][aria-modal="true"]');
-      if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast')) onClose();
+      const above = target.closest?.(at ? '[role="dialog"]' : '[role="dialog"][aria-modal="true"]');
+      if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast') && !at?.contains(target)) close.current();
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [ref, onClose]);
+  }, [ref, at]);
+}
+
+function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  usePressAway(ref, props.onClose);
   // The room left below it in the window, for one that must fit there, such as Pick's in the sticky This week column,
   // which the page can't scroll into view. One that doesn't fit below but fits above its anchor opens above it instead,
   // so its Save is never off the bottom of the window. Measured again as its contents grow, such as once what it edits
@@ -52,7 +61,62 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   );
 }
 
-export function Popover(props: { label: string; onClose(): void; children: ReactNode }) {
+/** The arrow's height, past the popover's edge, and how near a corner of it the arrow's middle comes. */
+const ARROW = 8;
+const CORNER = 20;
+
+function Pointing(props: { label: string; at: HTMLElement; onClose(): void; children: ReactNode }) {
+  const { at } = props;
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  usePressAway(ref, props.onClose, at);
+  const flow = useContext(FlowFrame);
+  // At the top of the flow's screen, or the layout's, as a Sheet is, so no sticky column or scrolling list holds it.
+  const [root] = useState(() => (flow?.current?.firstElementChild ?? document.querySelector('[data-layout]') ?? document.body) as HTMLElement);
+  // Kept by its row frame by frame, as an InfoTip is by its button: a scroll, the window or its own contents can move it.
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high));
+    const drawn: Record<string, string> = {};
+    const set = (name: string, value: string) => {
+      if (drawn[name] !== value) el.style.setProperty(name, (drawn[name] = value));
+    };
+    let frame = 0;
+    const place = () => {
+      const row = at.getBoundingClientRect();
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const [right, bottom] = [window.innerWidth - EDGE, window.innerHeight - EDGE];
+      const beside = row.left - ARROW - w >= EDGE ? 'left' : row.right + ARROW + w <= right ? 'right' : null;
+      const side = beside ?? (row.bottom + ARROW + h <= bottom || row.top - EDGE < bottom - row.bottom ? 'below' : 'above');
+      const middle = row.top + row.height / 2;
+      const left = side === 'left' ? row.left - ARROW - w : side === 'right' ? row.right + ARROW : clamp(row.left, EDGE, right - w);
+      // Beside its row, the arrow is by its title, unless the window's foot is nearer.
+      const top = beside ? clamp(middle - CORNER, EDGE, bottom - h) : side === 'below' ? row.bottom + ARROW : row.top - ARROW - h;
+      set('left', `${Math.round(left)}px`);
+      set('top', `${Math.round(top)}px`);
+      set('--room', `${Math.round(beside ? bottom - EDGE : side === 'below' ? bottom - row.bottom - ARROW : row.top - ARROW - EDGE)}px`);
+      set('--point', `${Math.round(beside ? clamp(middle - top, CORNER, h - CORNER) : CORNER)}px`);
+      if (el.dataset.side !== side) el.dataset.side = side;
+      frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+  }, [ref, at]);
+  return createPortal(
+    <div ref={ref} className="pointpop" role="dialog" aria-label={props.label} tabIndex={-1}>
+      <span className="pointarrow" aria-hidden="true" />
+      <div className="pointin stack8">{props.children}</div>
+    </div>,
+    root,
+  );
+}
+
+export function Popover(props: {
+  label: string;
+  /** The row it's about, which its arrow points at; without one it hangs below what it's in. */
+  at?: HTMLElement | null;
+  onClose(): void;
+  children: ReactNode;
+}) {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (
@@ -61,5 +125,5 @@ export function Popover(props: { label: string; onClose(): void; children: React
       </Sheet>
     );
   }
-  return <Anchored {...props} />;
+  return props.at ? <Pointing {...props} at={props.at} /> : <Anchored {...props} />;
 }

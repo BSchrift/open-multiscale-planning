@@ -1,7 +1,9 @@
 // A free personal team can't sign an app that asks for capabilities it isn't entitled to, and the failure only shows
 // up when installing on a phone. These read the Xcode project, so that shows up here instead.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -151,6 +153,55 @@ describe('the iOS project', () => {
       );
       expect(manifest.match(/<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>/g)).toHaveLength(collected.length);
       expect(manifest.match(/<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>/g)).toHaveLength(collected.length);
+    });
+  });
+
+  describe('SQLite', () => {
+    const root = join(import.meta.dirname, '../../..');
+    const modules = join(root, 'frontend/node_modules');
+
+    // The browser's comes from npm, so a new version of it is how a new SQLite, or a security fix, gets noticed here.
+    it('is the version the browser runs, unchanged', () => {
+      const browser = (JSON.parse(readFileSync(join(modules, '@sqlite.org/sqlite-wasm/package.json'), 'utf8')) as { version: string }).version;
+      const id = (path: string) => /^#define SQLITE_SOURCE_ID +"(.*)"$/m.exec(read(path))?.[1];
+      const version = /^#define SQLITE_VERSION +"(.*)"$/m.exec(read('CSQLite/Sources/CSQLite/include/sqlite3.h'))?.[1];
+      expect(version, 'see "The iPhone\'s SQLite" in docs/releasing.md').toBe(browser.replace(/-build\d+$/, ''));
+      expect(id('CSQLite/Sources/CSQLite/sqlite3.c')).toBe(id('CSQLite/Sources/CSQLite/include/sqlite3.h'));
+      // A file someone edited says so here: SQLite's own builds end it in "alt" and a digit.
+      expect(id('CSQLite/Sources/CSQLite/sqlite3.c')).toMatch(/ [0-9a-f]{64}$/);
+    });
+
+    it('takes SQLCipher’s place in the plugin as npm installs it, and again changes nothing', () => {
+      const plugin = mkdtempSync(join(tmpdir(), 'multiscale-sqlite-'));
+      cpSync(join(modules, '@capacitor-community/sqlite'), plugin, { recursive: true });
+      const patched = () => {
+        execFileSync('node', [join(app, 'CSQLite/patch-plugin.mjs'), plugin]);
+        const swift = readdirSync(join(plugin, 'ios/Plugin'), { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.swift'));
+        return ['Package.swift', ...swift.map((name) => join('ios/Plugin', name))].map((name) => readFileSync(join(plugin, name), 'utf8')).join('\n');
+      };
+      const once = patched();
+      expect(once).toContain('.package(path: "../../../ios/App/CSQLite")');
+      expect(once).toContain('import CSQLite');
+      expect(once).not.toMatch(/import SQLCipher|SQLCipher\.swift"/);
+      expect(patched()).toBe(once);
+      expect(read('App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved')).not.toMatch(/sqlcipher/i);
+    });
+
+    it('is in the plugin before anything resolves the Swift packages', () => {
+      const github = join(root, '.github');
+      const files = readdirSync(github, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.yml'));
+      const resolving = files.map((name) => ({ name, text: readFileSync(join(github, name), 'utf8') })).filter(({ text }) => text.includes('-resolvePackageDependencies'));
+      expect(resolving.length).toBeGreaterThan(0);
+      for (const { name, text } of resolving) {
+        expect(text.split('-resolvePackageDependencies')[0], name).toMatch(/run: .*(CSQLite\/patch-plugin\.mjs|npm run ios:sync)/);
+      }
+      expect(readFileSync(join(root, 'frontend/scripts/ios-sync.mjs'), 'utf8')).toMatch(/CSQLite\/patch-plugin\.mjs[\s\S]*cap sync ios/);
+    });
+
+    // It can't encrypt: it ignores a key, so an encrypted database would be written as plain text.
+    it('is never asked to encrypt', () => {
+      const { plugins } = JSON.parse(readFileSync(join(root, 'frontend/capacitor.config.json'), 'utf8')) as { plugins: { CapacitorSQLite: { iosIsEncryption: boolean } } };
+      expect(plugins.CapacitorSQLite.iosIsEncryption).toBe(false);
     });
   });
 

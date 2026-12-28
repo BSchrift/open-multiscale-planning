@@ -3,4 +3,5 @@
 import { execSync } from 'node:child_process';
 
 execSync('npm run build', { stdio: 'inherit' });
+execSync('node ios/App/CSQLite/patch-plugin.mjs', { stdio: 'inherit' });
 execSync('npx cap sync ios', { stdio: 'inherit' });

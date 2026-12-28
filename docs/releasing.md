@@ -967,6 +967,26 @@ Diagnostics in Settings turns telemetry off for a device. It's on unless turned 
 A change to what telemetry sends, or a new kind of data synced, changes the manifest, this table, the answers in App
 Store Connect and the privacy policy (`site/privacy.html`) together.
 
+### The iPhone's SQLite
+
+The iPhone app has its own SQLite, `frontend/ios/App/CSQLite`: the public-domain amalgamation from sqlite.org, unchanged,
+so every iOS version runs the same queries with the same plans. iOS's own SQLite won't do: iOS 18's is 3.43, and before
+3.46 the `PRAGMA optimize` that `db.ts` runs at each open makes no planner statistics, so queries read whole tables.
+
+`@capacitor-community/sqlite` asks for SQLCipher, an encrypting SQLite, so `patch-plugin.mjs` in that folder edits the
+plugin in `node_modules` to build with this one. `npm run ios:sync` runs it, and so does each workflow that resolves the
+Swift packages first. A plugin update that asks for SQLCipher in another way fails the script and
+`frontend/src/platform/ios-project.test.ts`. It can't encrypt: it ignores a key without an error.
+
+It's the version the browser runs, `@sqlite.org/sqlite-wasm` in `frontend/package.json`, and the same test fails when the
+two differ. To update both, for a security fix above all:
+
+1. Update `@sqlite.org/sqlite-wasm`.
+2. Download that version's `sqlite-amalgamation` zip from https://www.sqlite.org/download.html, which lists the latest
+   version's SHA3-256 to check it against.
+3. Copy its `sqlite3.c` into `CSQLite/Sources/CSQLite`, and its `sqlite3.h` into `include` there.
+4. Run `make test-ios`. The change needs a new TestFlight build, as any native change does.
+
 ### What's new
 
 The first time an update with something new runs on an iPhone, the app shows a sheet titled "Multiscale has been

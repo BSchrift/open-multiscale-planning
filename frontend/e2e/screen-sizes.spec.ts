@@ -81,6 +81,13 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await noSideways(page, 'Week');
     }
 
+    // An empty Inbox reads down one edge, from its title.
+    await go(page, 'Inbox');
+    const inbox = pane(page, 'Inbox');
+    const [title, clear] = [await box(inbox.getByRole('heading', { level: 1 })), await box(inbox.locator('.inboxclear .doneck'))];
+    expect(clear.x).toBeCloseTo(title.x, 0);
+    expect(clear.y - title.y - title.height).toBeLessThanOrEqual(60);
+
     // Plan: each bar with a name is pressed anywhere on it, stays on the card, and clears the next.
     await go(page, 'Plan');
     const card = pane(page, 'Plan').locator('.pcnamed');
@@ -117,12 +124,5 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
-
-    // An empty Inbox reads down one edge, from its title.
-    await go(page, 'Inbox');
-    const inbox = pane(page, 'Inbox');
-    const [title, clear] = [await box(inbox.getByRole('heading', { level: 1 })), await box(inbox.locator('.inboxclear .doneck'))];
-    expect(clear.x).toBeCloseTo(title.x, 0);
-    expect(clear.y - title.y - title.height).toBeLessThanOrEqual(60);
   });
 }

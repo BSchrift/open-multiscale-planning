@@ -129,7 +129,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await step(name);
       await expect(page.getByRole('heading', { name: new RegExp(`${name}\\.`) })).toBeFocused();
       await expect(page.getByRole('button', { name: add, exact: true })).toBeInViewport({ ratio: 1 });
-      await noSideways(page, `planning's ${name}`);
+      expect(await page.locator('.flowpane').evaluate((p) => p.scrollWidth - p.clientWidth), `planning's ${name} scrolls sideways`).toBe(0);
     }
     // A row's Process, a computer's only: its words in the middle of its box, which hover fills.
     if (!phone) {

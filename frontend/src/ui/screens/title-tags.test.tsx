@@ -31,7 +31,7 @@ interface Place {
   open(layout: Layout): Promise<{ t: Harness; form: HTMLElement; label: string }>;
 }
 
-const addIn = async (t: Harness, layout: Layout, inPlace: () => Promise<HTMLElement>, item: string) => {
+const addIn = async (layout: Layout, inPlace: () => Promise<HTMLElement>, item: string) => {
   if (layout === 'desktop') return userEvent.click(await inPlace());
   await userEvent.click(await screen.findByRole('button', { name: 'Add a task, one off, milestone or project' }));
   await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: item }));
@@ -75,7 +75,7 @@ const places: Place[] = [
     async open(layout) {
       const t = await openPlanning({ step: 1, layout, seed });
       const inPlace = async () => within(await screen.findByRole('region', { name: 'Write the report' })).getByRole('button', { name: 'Add task to Write the report' });
-      await addIn(t, layout, inPlace, 'Task in Write the report');
+      await addIn(layout, inPlace, 'Task in Write the report');
       return { t, form: await screen.findByRole('form', { name: 'New task in Write the report' }), label: 'Title' };
     },
   },
@@ -83,7 +83,7 @@ const places: Place[] = [
     name: "Pick's Add one off",
     async open(layout) {
       const t = await openPlanning({ step: 1, layout, seed });
-      await addIn(t, layout, () => screen.findByRole('button', { name: 'Add one off' }), 'One off');
+      await addIn(layout, () => screen.findByRole('button', { name: 'Add one off' }), 'One off');
       return { t, form: await screen.findByRole('form', { name: 'Add a one off' }), label: 'Title' };
     },
   },

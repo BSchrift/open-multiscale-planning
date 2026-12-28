@@ -408,7 +408,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * Changes to the item on the card, each saved as it's made. Its reverse joins the item's, for one Undo. Both go to the
    * item the change was made on, by its id: the card may have moved on by the time the change saves.
    */
-  const edit = useMutation(async (w, id: string, fields: Fields<'task'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] })));
+  const edit = useMutation(async (w, id: string, fields: Fields<'task'>, tags: readonly string[]) => {
+    const { writes } = await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] });
+    return recorded(w.sql, { writes: tags.length ? [...writes, ...(await setTags(w, 'task', id, { add: tags })).writes] : writes });
+  });
   const keepReverse = (itemId: string, reverse: RecordWrite) =>
     setEdits((all) => {
       const now = all[itemId] ?? [];
@@ -417,11 +420,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const fields = Object.fromEntries(Object.entries(reverse.fields).filter(([f]) => !known.has(f)));
       return Object.keys(fields).length ? { ...all, [itemId]: [{ ...reverse, fields }, ...now] } : all;
     });
-  /** control names the slider, whose quick changes the undo history takes as one. */
-  const save = async (fields: Fields<'task'>, control?: string) => {
+  /** tags are ones to add with the fields. control names the slider, whose quick changes the undo history takes as one. */
+  const save = async (fields: Fields<'task'>, tags: readonly string[] = [], control?: string) => {
     if (!item) return false;
     const { id } = item;
-    const done = await edit.run(id, fields);
+    const done = await edit.run(id, fields, tags);
     if (!done) return false;
     for (const reverse of done.reverse.writes) keepReverse(id, reverse);
     const words = `Saved ${fields.title ?? name}.`;
@@ -1103,7 +1106,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       value={est}
       onChange={(m) => {
         setS({ ...s, est: m });
-        if (item) void save({ estimate_min: m || null }, `estimate:${item.id}`);
+        if (item) void save({ estimate_min: m || null }, [], `estimate:${item.id}`);
       }}
     />
   );

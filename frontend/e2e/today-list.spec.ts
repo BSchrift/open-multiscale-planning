@@ -237,6 +237,8 @@ test("at the largest text size, the block under way keeps its whole time range i
   await expect(meta).toContainText('1:30pm to 3pm');
   // Nothing of the range is cut off: it goes under Now when the two don't fit on one line.
   expect(await meta.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  // Nor of the live dot's halo, 3px round it.
+  expect(await meta.evaluate((el) => el.querySelector('.live')!.getBoundingClientRect().left - el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(3);
   const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
   await expect(cue).toBeVisible();
   const box = (await cue.boundingBox())!;

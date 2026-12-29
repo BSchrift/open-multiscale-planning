@@ -5,6 +5,7 @@ import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
+import { openStrip } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.skip(onMac, 'Notifications from a browser tab: the Mac app notifies from its main process, which electron/e2e/desktop.spec.ts checks.');
@@ -114,4 +115,24 @@ test('the start and check-in come from the tab too, and clicking the check-in op
 
   await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown.at(-1)!.onclick?.(new Event('click')));
   await expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible();
+});
+
+test('on phone, a tap on the start raises the block on its Start, and the + leaves it clear', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "The + is the phone's.");
+  await notifications(page, 'granted');
+  await page.clock.install({ time: new Date(NOW.getTime() + 9 * 60_000) });
+  await openSeeded(page, records);
+  await expect(page.getByText('Write chapter one').first()).toBeVisible();
+  // Today left on tomorrow, and another tab open.
+  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tomorrow' })).toBeVisible();
+  await goSettings(page, true);
+  const add = page.getByRole('button', { name: 'Capture a task' });
+  await expect(add).toBeVisible();
+
+  await page.clock.fastForward('01:30');
+  await expect.poll(async () => (await shown(page)).length).toBe(1);
+  await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown[0]!.onclick?.(new Event('click')));
+  await expect(pane(page, 'Today').locator('.cev.raised').getByRole('button', { name: 'Start', exact: true })).toBeInViewport();
+  await expect(add).toBeHidden();
 });

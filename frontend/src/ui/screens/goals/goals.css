@@ -151,6 +151,15 @@
   text-align: right;
 }
 
+/* At the accessibility text sizes it goes under the label, still at the line's end, rather than squeezing it. */
+[data-text='large'] .glabel {
+  flex-wrap: wrap;
+}
+
+[data-text='large'] .glabel .gstate {
+  margin-left: auto;
+}
+
 [data-layout] .mstasks {
   display: flex;
   flex-direction: column;

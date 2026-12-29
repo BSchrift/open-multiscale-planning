@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, pane, textSize } from './seed';
+import { openSeeded, pane, seed, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -60,6 +60,20 @@ async function showOnly(page: Page, phone: boolean, where: Locator, option: stri
   else await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
 }
+
+test("Today's title keeps its place and height as the first tag brings Filter to its line", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records.map((r) => (r.type === 'task' ? { ...r, fields: { ...r.fields, tags: null } } : r)));
+  await todayRead(page);
+  const head = today(page).locator('.tdhead');
+  const filter = head.getByRole('button', { name: /^Filter by tag, showing/ });
+  await expect(filter).toHaveCount(0);
+  const at = async () => [await head.boundingBox(), await head.getByRole('heading', { level: 1 }).boundingBox()].map((b) => [b!.y, b!.height]);
+  const before = await at();
+  await seed(page, [{ type: 'task', id: 't1', fields: { tags: ['writing'] } }]);
+  await expect(filter).toBeVisible();
+  expect(await at()).toEqual(before);
+});
 
 test('a tall block shows its tags as pills, a short one none; with #work chosen the rest are veiled, on Today then Week', async ({ page }, info) => {
   const phone = info.project.name === 'phone';

@@ -85,6 +85,9 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
   const doneMark = doneDiamond(plan, ctx);
   rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
 
+  // The key's Overdue is filled as the timeline's is: in the plan or not.
+  const overdue = rows.find((r) => r.diamond?.late)?.diamond;
+
   const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
     .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state}`)
@@ -141,7 +144,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
           Done
         </span>
         <span>
-          <MilestoneDiamond state={{ late: true }} />
+          <MilestoneDiamond state={{ late: true, on: overdue?.on ?? true }} />
           Overdue
         </span>
       </div>

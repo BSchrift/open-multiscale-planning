@@ -95,18 +95,13 @@ function Alerts(props: { alerts: readonly Alert[] }) {
 
 function Head(props: { date: string; title: string; slot?: ReactNode; statusId?: string | undefined; action?: ReactNode }) {
   const { layout } = useApp();
-  const h1 = <h1 aria-describedby={props.statusId}>{props.title}</h1>;
   const head = (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
-      {props.slot ? (
-        <div className="tdtitle">
-          {h1}
-          {props.slot}
-        </div>
-      ) : (
-        h1
-      )}
+      <div className="tdtitle">
+        <h1 aria-describedby={props.statusId}>{props.title}</h1>
+        {props.slot}
+      </div>
     </div>
   );
   return props.action ? (

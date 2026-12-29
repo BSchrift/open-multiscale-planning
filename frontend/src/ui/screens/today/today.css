@@ -242,9 +242,10 @@
   overflow-anchor: none;
 }
 
-/* The tag filter's slot. Desktop: after the title, on its line. Phone: at rest the quiet Tags button on the title's line
-   before ⋯; once a tag is chosen, a row of its own under the title, the date and ⋯. */
-[data-layout='desktop'] .tdtitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+/* The tag filter's slot. Desktop: after the title, on its line, which is as tall as the slot's button before there's one.
+   Phone: at rest the quiet Tags button on the title's line before ⋯; once a tag is chosen, a row of its own under the
+   title, the date and ⋯. */
+[data-layout='desktop'] .tdtitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; min-height: var(--tap-compact); }
 /* The slot takes the room it's given and asks for none, so the title's side takes all that Plan today leaves. */
 [data-layout='desktop'] .tdhead > :first-child { flex: 1 1 0; min-width: 0; }
 /* At rest it takes the line's spare room, its button at the end of it, so ⋯ follows it there, and keeps to the end of a

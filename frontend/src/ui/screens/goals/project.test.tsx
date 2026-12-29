@@ -351,6 +351,19 @@ describe('A project’s page', () => {
     expect(within(group('Make a starter')).getByText('Milestone: Make a starter')).toHaveClass('latetext');
   });
 
+  it.each([
+    ['filled, for one in the plan', '2026-10-25', 'on late'],
+    ['hollow, for one from before it', '2026-09-28', 'late'],
+  ])("draws Overdue in the timeline's key as the timeline draws the milestone overdue: %s", async (_, due, mark) => {
+    await project('desktop', async (w) => {
+      await w.create('project', { title: 'Bake a sourdough loaf', state: 'active', start: '2026-09-01', end: '2026-12-15' }, 'p1');
+      await w.create('milestone', { project_id: 'p1', title: 'Make a starter', due }, 'm1');
+    });
+    const key = (await screen.findByText('Overdue', { selector: '.ctkey > span' })).querySelector('.msdia');
+    expect(document.querySelector('.gantt .gdia.late')).toHaveClass(`gdia ${mark}`, { exact: true });
+    expect(key).toHaveClass(`msdia ${mark}`, { exact: true });
+  });
+
   // Make a starter is overdue, so the page has the timeline and the overdue question to put after the tasks.
   const startsWithTasks = (within: HTMLElement) => {
     const groups = [...within.querySelectorAll('.msgroup')];

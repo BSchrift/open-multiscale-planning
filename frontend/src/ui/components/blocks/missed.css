@@ -53,6 +53,8 @@
 /* Three answers with their words across a phone's width, each on one line. */
 [data-layout='phone'] .missed .missbar .btn { flex: 1 1 0; padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; }
 [data-layout='phone'] .missed .missbar .btn.pri { flex-grow: 3; }
+/* At the accessibility text sizes, under one another once they don't fit it, an answer wider than it wrapping. */
+[data-text='large'] .missed .missbar .btn { flex-basis: auto; white-space: normal; }
 
 @keyframes missed-up { from { transform: translateY(100%); } }
 @keyframes missed-in { from { opacity: 0; transform: translateY(8px); } }

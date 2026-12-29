@@ -218,12 +218,24 @@
 /* At the accessibility text sizes the whole flow scrolls (shell.css) and a name takes more than 44px, so it stays put, wrapping, rather than spill over the tasks under it. */
 :where([data-layout='phone']) .flowpane.big .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}
 :where([data-layout='phone']) .planning .pkt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+/* At the accessibility text sizes Add suggested goes under the heading, with a line to itself. */
+:where([data-text='large']) .planning .pkhead{flex-wrap:wrap}
+:where([data-text='large']) .planning .pkhead .btn{order:1}
+:where([data-text='large']) .planning .pkt{flex-basis:min-content}
+:where([data-text='large']) .planning .pkmore{width:auto;min-width:var(--tap);height:auto}
+:where([data-text='large']) .planning .pph :is(.rtag,.ppaim){flex:0 1 auto;white-space:normal}
+:where([data-text='large']) .planning :is(.ovw,.tm){max-width:100%;overflow-wrap:anywhere}
+:where([data-text='large']) .planning .tmtags>span{min-width:0}
 :where([data-layout='phone']) .planning .pkt .small{color:var(--ink-2)}
 :where([data-layout='phone']) .planning .plede{padding:var(--space-1) var(--space-2) var(--space-1) var(--space-3)}
 :where([data-layout='phone']) .planning .plede p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:where([data-text='large']) .planning .plede{flex-wrap:wrap}
+:where([data-text='large']) .planning .plede p{white-space:normal}
 :where([data-layout='phone']) .planning .needstrip{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0 var(--space-4);border-top:1px solid var(--hairline);background:var(--card);color:var(--ink-2);white-space:nowrap}
 :where([data-layout='phone']) .planning .needstrip .needw{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .needstrip strong{color:var(--ink)}
+:where([data-text='large']) .planning .needstrip{flex-wrap:wrap;white-space:normal}
+:where([data-text='large']) .planning .needstrip .needw{flex-basis:min-content}
 :where([data-layout='phone']) .planning .needstrip .link{flex:none;min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-1)}
 :where([data-layout='phone']) .planning .msl{padding:var(--space-1) 0 0}
 :where([data-layout='phone']) .planning .msl .gh{flex:1 1 auto;min-width:0;padding:var(--space-1) 0 0 var(--space-4)}
@@ -263,7 +275,7 @@
 :where([data-layout]) .planning .tk.oo .tm .why{color:var(--oneoff-ink)}
 :where([data-layout]) .planning .tk.done .tt{color:var(--ink-3);text-decoration:line-through}
 :where([data-layout]) .planning .tk .tq{padding-right:var(--space-2);font-size:var(--fs-meta);color:var(--ink-3);white-space:nowrap}
-:where([data-layout]) .planning .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:84px;height:32px;padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
+:where([data-layout]) .planning .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:84px;min-height:32px;padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* Picked, a soft fill, so solid blue is left for Continue. */
 :where([data-layout]) .planning .tp.on{background:var(--project-tint);color:var(--project-ink)}
 :where([data-layout]) .planning .tp.oo{border-color:var(--hairline);color:var(--oneoff)}
@@ -330,3 +342,12 @@
 /* At the accessibility text sizes the time beside a name squeezed it until short words broke mid-word, so the time goes on its own line under the name, which takes the whole width. */
 :where([data-layout]) .flowpane.big .planning .tk.editrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout]) .flowpane.big .planning .tk.editrow>:is(.tq,.tpw){grid-column:2;justify-content:flex-start}
+/* And a time wider than what's beside the check wraps inside its pill. */
+[data-text='large'] .tp{max-width:100%;white-space:normal}
+/* What's planned: a name takes its line, with its meter and figure, or its time and ×, on the next. */
+[data-text='large'] .planning .wsr:has(>.wn){grid-template-columns:64px minmax(0,1fr)}
+[data-text='large'] .planning .wsr>.wn{grid-column:1/-1;white-space:normal}
+[data-text='large'] .planning .wsr>.wn~:last-child{grid-column:2;white-space:normal}
+[data-text='large'] .planning .pi{grid-template-columns:minmax(0,1fr) var(--tap)}
+[data-text='large'] .planning .pi .pit{grid-column:1/-1;white-space:normal}
+[data-text='large'] .planning .pi .pim{justify-self:start;white-space:normal;text-align:left}

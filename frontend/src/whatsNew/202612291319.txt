@@ -1,0 +1,1 @@
+On phone at the largest text sizes, words and buttons no longer overlap or run off the screen.

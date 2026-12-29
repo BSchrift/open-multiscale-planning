@@ -541,6 +541,10 @@
   flex: none;
 }
 
+[data-text='large'] .tagall {
+  flex-wrap: wrap;
+}
+
 @container (max-width: 18em) {
   .tagrow {
     flex-wrap: wrap;

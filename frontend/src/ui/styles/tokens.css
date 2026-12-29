@@ -378,12 +378,18 @@
   --radius-card: 14px;
 }
 
-/* Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at the
-   largest of the usual text sizes (23pt Body), as iOS's own bars do: at the accessibility sizes their words would run
-   into each other. Each control's name says its words in full. */
-[data-layout='phone'] :is(.tabs, .tabsearch, .tabblur, .sfdays) {
-  --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
-  --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
+/* Bars of fixed columns, the tab bar, the days of a week strip, and the months, weeks or hours along a chart, a day or a
+   slider, take Caption only as far as its size at the largest of the usual text sizes (23pt Body), as iOS's own bars do,
+   and less on a phone narrower than 385pt: at the accessibility sizes their words would run into each other. Each
+   control's name says its words in full. */
+[data-layout='phone'] :is(.tabs, .tabsearch, .tabblur, .sfdays, .wstrip, .ghead, .paxis, .taxis, .hourticks, .dayhr, .spentring) {
+  --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17), 4.2vw);
+  --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17), 5.6vw);
+}
+
+/* The ring round a block's time spent keeps its size, so the words in it do too. */
+[data-layout='phone'] .spentring {
+  --fs-meta: min(calc(15 * var(--pt)), calc(15px * 23 / 17));
 }
 
 /* The iPhone app takes Body's size from the phone (17pt at the default setting), and the rest from it. */

@@ -101,9 +101,17 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 Phone sizes are set under `[data-layout='phone']`. In the iPhone app they're in points that follow the phone's text-size
 setting: the root takes Body's size from the phone (`font: -apple-system-body`, 17pt at the default setting) and every
 style keeps its ratio to it, so at the default each matches its Apple text style. Layouts must survive text at 200%.
-Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at 23pt
-Body, the largest of the usual sizes, as iOS's own bars do; past it their words would run into each other. Each of their
-controls' names says its words in full.
+Bars of fixed columns, the tab bar, the days of a week strip, and the months, weeks or hours along a chart, a day or a
+slider, take Caption only as far as its size at 23pt Body, the largest of the usual sizes, as iOS's own bars do, and
+less on a phone narrower than 385pt; past it their words would run into each other. Each of their controls' names says
+its words in full.
+
+Past 23pt, at the accessibility sizes, the root says `data-text="large"`, and the shared parts give way there once for
+every screen (the end of `styles/shell.css`): the second of two on a line goes under the first, at the line's end, once
+it doesn't fit beside the first's longest word; a button is never wider than its line, its words wrapping inside it; and
+a word wider than its line breaks, a page's title with a hyphen, once it's a fifth of the screen's width. A field grows
+with its words, in a sheet too.
+`e2e/large-text-screens.spec.ts` looks at every page, sheet and popup at the largest, on a 320pt and a 390pt phone.
 
 ## Space, shape and depth
 

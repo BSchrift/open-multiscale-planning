@@ -481,6 +481,11 @@
   text-overflow: ellipsis;
 }
 
+/* At the accessibility text sizes the place wraps, as a select's choice does, rather than being cut to a letter or two. */
+[data-text='large'] .pkval {
+  white-space: normal;
+}
+
 [data-layout] .pkgoal {
   flex: none;
   color: var(--ink-3);

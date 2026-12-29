@@ -51,6 +51,11 @@
   gap: var(--space-2);
 }
 
+/* At the accessibility text sizes on lines of their own once they don't fit one. */
+[data-text='large'] .inboxbar {
+  flex-wrap: wrap;
+}
+
 [data-layout] .inboxcount {
   flex: 1;
   text-align: center;

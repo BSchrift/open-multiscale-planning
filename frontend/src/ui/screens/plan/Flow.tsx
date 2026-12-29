@@ -362,8 +362,7 @@ function FinishStep(props: {
   const oneOffs = oneOffsIn(data.oneOffs, st);
   if (oneOffs.length) lines.push({ key: 'oneoffs', title: 'One offs', items: oneOffs.map((t) => `${t.title}, ${oneOffWhen(t)}`).join('; ') });
   const overdue = needsCall(data, ctx);
-  const empty = data.objectives
-    .filter((g) => g.state !== 'archived' && !(g.not_now_until && g.not_now_until > on))
+  const empty = shownGoals(data.objectives, st, on)
     .filter((g) => !data.practices.some((p) => p.objective_id === g.id && p.state !== 'ended'))
     .filter((g) => !planned.some((p) => p.project.objective_id === g.id))
     .map((g) => g.title);
@@ -748,7 +747,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     ...(overdue.length ? { projects: { short: `${overdue.length} overdue`, long: `${overdue.length} overdue` } } : {}),
     ...(inbox.length ? { inbox: { short: String(inbox.length), long: itemCount(inbox.length) } } : {}),
   };
-  const goalsLabel = shownGoals(data.objectives, on).length ? 'Goals look right' : 'Continue without goals';
+  const goalsLabel = shownGoals(data.objectives, st, on).length ? 'Goals look right' : 'Continue without goals';
   const unseen = steps.filter((s) => s !== 'start' && s !== 'finish' && !flow.seen.includes(s));
 
   const body = {

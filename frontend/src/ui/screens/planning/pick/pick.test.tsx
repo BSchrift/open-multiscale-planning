@@ -216,6 +216,17 @@ describe('Pick tasks: one list', () => {
     expect(await screen.findByText('Ended Oct 25, 1 of 2 tasks done')).toBeVisible();
   });
 
+  it('a project past its end says after its hours how many open tasks have no estimate', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPastEnd(w);
+        await w.create('task', { kind: 'project', project_id: 'photos', title: 'Order prints' }, 'p2');
+      },
+    });
+    expect(await screen.findByText('Ended Oct 25, 0m done and 3h left, 1 with no estimate')).toBeVisible();
+  });
+
   it('a project past its end is marked as a project, and asks to mark it done, change the end date or drop it', async () => {
     const t = await openPlanning({ step: 1, seed: seedPastEnd });
     expect(await screen.findByRole('button', { name: 'Mark project done' })).toBeInTheDocument();

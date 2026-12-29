@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { context, milestone, reportPlan, task } from './plan-testing';
 import { dropMilestone, moveMilestone, withChange } from './plan';
 import type { ProjectPlan } from './plan';
-import { fixSummary, previewMove, shareDone, status, withStatusLine } from './status';
+import { fixSummary, previewMove, shareDone, shortWord, status, withStatusLine } from './status';
 
 /** Past its first two weeks with no milestones, and enough done to be on pace. */
 function paced(done: number, left: number, project = {}): ProjectPlan {
@@ -137,6 +137,20 @@ describe('a task with no estimate is half an hour of the share done', () => {
     expect(of([task('a', null, 8), ...many(2, { done_at: at })]).tasksDone).toBeUndefined();
   });
 
+  it('says after the hours left how many open tasks have no estimate, and nothing when each has one', () => {
+    const one = [task('a', null, 1, { done_at: at }), ...many(9)];
+    const said = (tasks: ProjectPlan['tasks']) => of(tasks).leftWords;
+    expect(said(one)).toBe('0m left, 9 with no estimate');
+    expect(said([...one.slice(0, 2), task('b', null, 2)])).toBe('2h left, 1 with no estimate');
+    // Not one that is done or cancelled, nor one Partly gave a time left.
+    expect(said([task('a', null, 2), none('b', { done_at: at }), none('c', { cancelled_at: at }), none('d', { remaining_min: 60 })])).toBe('3h left');
+    expect(of(one, { state: 'paused' }).word).toBe('1h done, 0m left, 9 with no estimate');
+    const ended = of(one, { end: '2026-10-20' });
+    expect(ended.word).toBe('Should have ended 10 days ago; 0m left, 9 with no estimate');
+    expect(shortWord(ended)).toBe('Ended 10 days ago, 0m left, 9 with no estimate');
+    expect(of(one, { state: 'finished' }).word).toBe('1h logged');
+  });
+
   it('counts what Partly left of one, and nothing with no tasks', () => {
     expect(shareDone([none('a', { remaining_min: 15 })])).toBe(50);
     expect(shareDone([none('a', { remaining_min: 60 }), none('b', { done_at: at })])).toBe(33);
@@ -159,6 +173,12 @@ describe('an overdue milestone asks one question', () => {
       cancelLabel: 'Drop it, 2h off the project',
     });
     expect(fixSummary(reportPlan(), 'm1', ctx).target?.id).toBe('m2');
+  });
+
+  it('says how many open tasks under it have no estimate', () => {
+    const p = reportPlan();
+    p.tasks.push(task('x', 'm1', 0, { estimate_min: null }));
+    expect(fixSummary(p, 'm1', ctx)).toMatchObject({ sub: '1 of 3 tasks done, 2h left, 1 with no estimate.', cancelLabel: 'Drop them, 2h off the project' });
   });
 
   it('says no hours when nothing under it is estimated', () => {

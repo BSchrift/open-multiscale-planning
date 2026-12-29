@@ -45,6 +45,11 @@ async function place(dialog: HTMLElement, task: string, option: string) {
 }
 
 describe('Mark done or Drop with open tasks', () => {
+  it('says beside the total how many of the tasks have no estimate', async () => {
+    const { dialog } = await ask('Mark done', async (w) => (await kitchen(w), void (await w.create('task', { kind: 'project', project_id: 'p1', title: 'Choose a tap' }, 'tap'))));
+    expect(dialog).toHaveTextContent('5 open tasks, 5h, 1 with no estimate');
+  });
+
   it('opens a dialog in the popup\'s place, every task on Choose, its time and the total under the question', async () => {
     const { dialog, settings: behind } = await ask();
     // The settings dialog steps aside rather than holding this one over itself.

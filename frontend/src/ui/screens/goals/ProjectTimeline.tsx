@@ -22,8 +22,8 @@ interface Row {
   dot?: number;
 }
 
-/** '1h done, 8h left', or '2 of 5 tasks done' when no task has an estimate. */
-const workWords = (st: ProjectStatus) => st.tasksDone ?? `${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`;
+/** '1h done, 8h left, 2 with no estimate', or '2 of 5 tasks done' when no task has an estimate. */
+const workWords = (st: ProjectStatus) => st.tasksDone ?? `${formatMinutes(st.doneMin)} done, ${st.leftWords}`;
 
 /** How a project is going, once it has started: this timeline when it has milestones, else a bar of the work done. */
 export function ProjectProgress(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {

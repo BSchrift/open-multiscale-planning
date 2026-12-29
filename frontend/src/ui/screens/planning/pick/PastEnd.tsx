@@ -10,7 +10,7 @@ import { Pill } from '../../../components/Pill';
 import { Button } from '../../../components/ds/Button';
 
 export function pastEndLine(plan: ProjectPlan, status: ProjectStatus): string {
-  return `Ended ${formatDate(plan.project.end)}, ${status.tasksDone ?? `${formatMinutes(status.doneMin)} done and ${formatMinutes(status.leftMin)} left`}`;
+  return `Ended ${formatDate(plan.project.end)}, ${status.tasksDone ?? `${formatMinutes(status.doneMin)} done and ${status.leftWords}`}`;
 }
 
 export function PastEnd(props: { plan: ProjectPlan; status: ProjectStatus; ctx: PlanContext; onSkip(): void; heading?: boolean }) {

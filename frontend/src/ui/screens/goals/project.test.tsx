@@ -320,6 +320,14 @@ describe('A project’s page', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true);
   });
 
+  it('asking about an overdue milestone, says how many of its open tasks have no estimate', async () => {
+    await project('desktop', async (w) => (await bread(w), void (await w.create('task', { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Name the starter' }, 'name'))));
+    const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
+    expect(within(fix).getByText('1 of 3 tasks done, 2h left, 1 with no estimate.')).toBeVisible();
+    await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
+    expect(within(fix).getByText('2 open tasks (2h, 1 with no estimate):')).toBeVisible();
+  });
+
   it('marks an overdue milestone\'s open tasks done, and unticking brings the question back', async () => {
     const t = await project();
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
@@ -416,6 +424,17 @@ describe('A project’s page', () => {
       await sort(w, 't3');
     });
     expect(await screen.findByRole('img', { name: /Whole project, 1 of 3 tasks done\. Milestone Make a starter, due Nov 20, in the plan, 50% done\./ })).toBeVisible();
+  });
+
+  it('says beside the hours how many open tasks have no estimate, over the bar and on the timeline', async () => {
+    const box = (w: Writer, id: string, extra = {}) => w.create('task', { kind: 'project', project_id: 'p1', title: `Sort box ${id}`, ...extra }, id);
+    const done = { estimate_min: 60, done_at: '2026-10-20T15:00:00Z' };
+    await project('desktop', async (w) => (await plain(w), await box(w, 't1', done), await box(w, 't2'), void (await box(w, 't3'))));
+    expect((await screen.findByText('1h done, 0m left, 2 with no estimate')).childNodes).toHaveLength(1);
+    cleanup();
+
+    await project('desktop', async (w) => (await oneMilestone(w), await box(w, 't1', { milestone_id: 'm1', ...done }), void (await box(w, 't2', { milestone_id: 'm1' }))));
+    expect(await screen.findByRole('img', { name: /Whole project, 1h done, 0m left, 1 with no estimate\. Milestone Make a starter/ })).toBeVisible();
   });
 
   it("shows a task's date beside its estimate, and warns, blocking nothing, when it falls after its milestone or the project's end", async () => {

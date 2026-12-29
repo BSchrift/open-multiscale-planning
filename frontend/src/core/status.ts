@@ -1,7 +1,7 @@
 // Traffic lights. Status is computed, never stored, from milestones plus pace: the first rule that matches wins.
 
 import { addDays, diffDays, formatDate, formatMinutes, isDay, today } from './dates';
-import { dropTarget, effectiveDue, lateMilestone, milestoneWarnings, minutesLeft, moveMilestone, NO_ESTIMATE_MIN, withChange } from './plan';
+import { dropTarget, effectiveDue, lateMilestone, milestoneWarnings, minutesLeft, moveMilestone, NO_ESTIMATE_MIN, withChange, withNoEstimate } from './plan';
 import type { PlanChange, PlanContext, ProjectPlan } from './plan';
 import type { LocalDate, Milestone, SlipEntry, Task } from './types';
 
@@ -17,6 +17,8 @@ export interface ProjectStatus {
   /** Hours done and left, from estimates alone. */
   doneMin: number;
   leftMin: number;
+  /** '3h left, 2 with no estimate', the tasks its hours leave out counted beside them. */
+  leftWords: string;
   /** '2 of 5 tasks done', said in place of the hours when no task has an estimate. */
   tasksDone?: string;
   /** Percent of the work done, and how much is expected by now. */
@@ -45,12 +47,13 @@ export function shareDone(tasks: readonly Task[]): number {
 }
 
 /** The hours done and left in some tasks, from their estimates alone, or the tasks done when none has one. */
-function workOf(tasks: readonly Task[]): Pick<ProjectStatus, 'doneMin' | 'leftMin' | 'tasksDone'> {
+function workOf(tasks: readonly Task[]): Pick<ProjectStatus, 'doneMin' | 'leftMin' | 'leftWords' | 'tasksDone'> {
   const counted = tasks.filter((t) => !t.cancelled_at);
   const doneMin = counted.reduce((sum, t) => sum + (t.done_at ? (t.estimate_min ?? 0) : Math.max(0, (t.estimate_min ?? 0) - minutesLeft(t))), 0);
   const leftMin = counted.filter((t) => !t.done_at).reduce((sum, t) => sum + minutesLeft(t), 0);
   const ticked = counted.filter((t) => t.done_at).length;
-  return { doneMin, leftMin, ...(counted.length && !doneMin && !leftMin ? { tasksDone: `${ticked} of ${taskWord(counted.length)} done` } : {}) };
+  const leftWords = `${formatMinutes(leftMin)} left${withNoEstimate(tasks)}`;
+  return { doneMin, leftMin, leftWords, ...(counted.length && !doneMin && !leftMin ? { tasksDone: `${ticked} of ${taskWord(counted.length)} done` } : {}) };
 }
 
 export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
@@ -62,13 +65,12 @@ export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
   const expected = expectedPct(project.start, project.end, on, ctx);
   const base = { ...work, pct, expected };
   const done = formatMinutes(work.doneMin);
-  const left = formatMinutes(work.leftMin);
   const pace = `${pct}% done, ${expected}% expected by now`;
 
   if (project.state === 'finished' || project.state === 'dropped') {
     return { ...base, tone: 'grey', pill: project.state === 'finished' ? 'Done' : 'Dropped', word: work.tasksDone ?? `${done} logged`, rank: 0 };
   }
-  if (project.state === 'paused') return { ...base, tone: 'grey', pill: 'Paused', word: work.tasksDone ?? `${done} done, ${left} left`, rank: 0 };
+  if (project.state === 'paused') return { ...base, tone: 'grey', pill: 'Paused', word: work.tasksDone ?? `${done} done, ${work.leftWords}`, rank: 0 };
   if (elapsed < 0) return { ...base, tone: 'grey', pill: 'Not started', word: `Starts ${formatDate(project.start)}`, rank: 0 };
   const late = lateMilestone(plan, ctx);
   if (late) {
@@ -76,7 +78,7 @@ export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
     return { ...base, tone: 'red', pill: 'Overdue', word: `${late.title} was due ${days(ago)} ago`, rank: 3, late };
   }
   if (project.end < on) {
-    const word = `Should have ended ${days(diffDays(project.end, on))} ago; ${work.tasksDone ?? `${left} left`}`;
+    const word = `Should have ended ${days(diffDays(project.end, on))} ago; ${work.tasksDone ?? work.leftWords}`;
     return { ...base, tone: 'red', pill: 'Past end date', word, rank: 3, ended: true };
   }
   if (tasks.length === 0 && elapsed >= 7) {
@@ -114,12 +116,12 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
   if (!m) throw new Error(`No milestone ${id} in project ${plan.project.id}`);
   const own = plan.tasks.filter((t) => t.milestone_id === id && !t.cancelled_at);
   const open = own.filter((t) => !t.done_at);
-  const { leftMin, tasksDone } = workOf(own);
+  const { leftMin, leftWords, tasksDone } = workOf(own);
   const target = dropTarget(plan, m, ctx);
   const targetDue = target && `${target.due ? 'due' : 'by'} ${formatDate(effectiveDue(plan, target, ctx))}`;
   return {
     title: `${m.title} was due ${formatDate(effectiveDue(plan, m, ctx))}`,
-    sub: tasksDone ? `${tasksDone}.` : own.length ? `${own.length - open.length} of ${taskWord(own.length)} done, ${formatMinutes(leftMin)} left.` : 'No tasks under this milestone.',
+    sub: tasksDone ? `${tasksDone}.` : own.length ? `${own.length - open.length} of ${taskWord(own.length)} done, ${leftWords}.` : 'No tasks under this milestone.',
     doneCount: own.length - open.length,
     target,
     markLabel: open.length ? `Mark ${taskWord(open.length)} done` : 'Mark done',

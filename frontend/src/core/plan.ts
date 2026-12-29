@@ -341,6 +341,12 @@ const isOpen = (t: Task) => !t.done_at && !t.cancelled_at;
 /** What's left of a task: the time remaining, or else its estimate. */
 export const minutesLeft = (t: Task) => t.remaining_min ?? t.estimate_min ?? 0;
 
+/** ', 2 with no estimate': said after the hours left in some tasks, which leave those open ones out. Nothing when each has one. */
+export function withNoEstimate(tasks: readonly Task[]): string {
+  const n = tasks.filter((t) => isOpen(t) && unestimated(t)).length;
+  return n ? `, ${n} with no estimate` : '';
+}
+
 /** Open time under planned milestones. Tasks with no milestone sit under Done. */
 export function planMinutes(plan: ProjectPlan, st: Stretch): number {
   const ids = plannedIds(plan, st);

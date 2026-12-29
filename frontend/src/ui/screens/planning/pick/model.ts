@@ -25,6 +25,7 @@ import {
   projectCandidates,
   taskDue,
   weekMinutesByTask,
+  withNoEstimate,
 } from '../../../../core/plan';
 import type { Candidate, ProjectPlan } from '../../../../core/plan';
 import { leftWords } from '../../../../core/dayWords';
@@ -155,7 +156,6 @@ export interface NeedYou {
 
 const join = (parts: string[]) => parts.filter(Boolean).join('. ');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const unestimated = (t: Task) => t.estimate_min == null && t.remaining_min == null;
 /** The pills that mean a project needs you, so it shows in place even outside this stretch. */
 const NEEDS_YOU = ['No tasks', 'Behind', 'Overdue', 'Past end date'];
 
@@ -163,8 +163,7 @@ const NEEDS_YOU = ['No tasks', 'Behind', 'Overdue', 'Past end date'];
 function counted(rows: readonly PickTask[]) {
   const open = rows.filter((r) => !r.done);
   const minutes = open.reduce((sum, r) => sum + minutesLeft(r.c.task), 0);
-  const none = open.filter((r) => unestimated(r.c.task)).length;
-  return { open: open.length, counts: [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : '', none ? `${none} with no estimate` : ''].filter(Boolean).join(', ') };
+  return { open: open.length, counts: [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : ''].filter(Boolean).join(', ') + withNoEstimate(open.map((r) => r.c.task)) };
 }
 
 /** The words for everything that needs you, by Continue: at 0 they say so, so the line is never just missing. next: what Continue says. */

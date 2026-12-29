@@ -11,6 +11,7 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
@@ -289,6 +290,59 @@ func TestLogoutReturnsToTheApp(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("wrong client: %d", res.StatusCode)
+	}
+}
+
+// As the pool's classic sign-in pages do: they remember a browser for an hour, whatever prompt asks for, until /logout.
+func TestABrowserStaysSignedInUntilLogout(t *testing.T) {
+	c, srv, clock := newCognito(t)
+	c.issuer = srv.URL
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser := &http.Client{Jar: jar, CheckRedirect: func(req *http.Request, _ []*http.Request) error {
+		if strings.HasPrefix(req.URL.String(), testRedirect) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+	// signIn opens the page as the user a person would type, and says who and when the tokens name.
+	signIn := func(page, user string, over url.Values) (string, float64) {
+		t.Helper()
+		q := url.Values{
+			"response_type": {"code"}, "client_id": {testClient}, "redirect_uri": {testRedirect}, "scope": {"openid"}, "state": {"state-1"},
+			"code_challenge": {challenge(testVerifier)}, "code_challenge_method": {"S256"}, "username": {user},
+		}
+		for k, v := range over {
+			q[k] = v
+		}
+		res, err := browser.Get(srv.URL + page + "?" + q.Encode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		loc, err := url.Parse(res.Header.Get("Location"))
+		if err != nil || loc.Query().Get("state") != "state-1" {
+			t.Fatalf("%s: %d %q", page, res.StatusCode, res.Header.Get("Location"))
+		}
+		_, tokens := token(t, srv, codeForm(loc.Query().Get("code"), testVerifier))
+		claims := claimsOf(t, tokens["access_token"].(string))
+		return claims["username"].(string), claims["auth_time"].(float64)
+	}
+
+	start := clock.Now()
+	signIn("/oauth2/authorize", "ada", nil)
+	clock.Set(start.Add(11 * time.Minute))
+	if user, at := signIn("/oauth2/authorize", "grace", url.Values{"prompt": {"login"}}); user != "ada" || at != float64(start.Unix()) {
+		t.Fatalf("within the hour: %s at %v, not ada at the first sign-in", user, at)
+	}
+	if user, at := signIn("/logout", "grace", nil); user != "grace" || at != float64(clock.Now().Unix()) {
+		t.Fatalf("through /logout: %s at %v, not a new sign-in as grace", user, at)
+	}
+	clock.Set(start.Add(72 * time.Minute))
+	if user, _ := signIn("/oauth2/authorize", "ada", nil); user != "ada" {
+		t.Fatalf("an hour later: still %s", user)
 	}
 }
 

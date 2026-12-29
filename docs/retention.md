@@ -285,7 +285,8 @@ app offers an export first, says what goes and that it can't be undone, has them
 DELETE. The API takes it only with that confirmation, the sub of the account the app holds, which must be the token's,
 so a sign-in again as another account deletes nothing, and an access token whose `auth_time` is within
 `account.maxSignInAgeMinutes` of [config/protocol.yaml](../config/protocol.yaml), 10 minutes. A refresh keeps
-`auth_time`, so only a sign-in counts. It never deletes a deployment's integration test users, named to it in
+`auth_time`, so only a sign-in counts. The sign-in pages remember a browser for an hour, so Sign in again ends their
+session first, and the person gives their password. It never deletes a deployment's integration test users, named to it in
 `PROTECTED_EMAILS`, whatever their suite's requests say. Asked again while a deletion is under way, it starts nothing
 more.
 

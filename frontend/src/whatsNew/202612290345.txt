@@ -1,0 +1,1 @@
+Deleting your account asks for your password again.

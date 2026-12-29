@@ -298,9 +298,15 @@ describe('a deleted account', () => {
     expect(await t.auth.signedInAt()).toBe(1793631600_000);
     await t.auth.accessToken({ refresh: true });
     expect(await t.auth.signedInAt()).toBe(1793631600_000);
-    expect(new URL(t.opened.at(-1)!).searchParams.get('prompt')).toBeNull();
+    const first = new URL(t.opened.at(-1)!);
+    expect(first.pathname).toBe('/oauth2/authorize');
+    // The sign-in pages remember a browser for an hour, so their session ends first. The rest is a sign-in like any other.
     await t.auth.signIn({ again: true });
-    expect(new URL(t.opened.at(-1)!).searchParams.get('prompt')).toBe('login');
+    const again = new URL(t.opened.at(-1)!);
+    expect(again.origin + again.pathname).toBe('https://auth.example.test/logout');
+    expect([...again.searchParams.keys()]).toEqual([...first.searchParams.keys()]);
+    expect(again.searchParams.get('state')).not.toBe(first.searchParams.get('state'));
+    expect(await t.auth.handleRedirect(`${REDIRECT}?code=c&state=${again.searchParams.get('state')}`)).toBe(true);
   });
 });
 

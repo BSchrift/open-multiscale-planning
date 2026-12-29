@@ -1682,10 +1682,10 @@ describe('a deleted account', () => {
     t.sync.stop();
   });
 
-  it('signing in again for it asks the sign-in page to ask, even if the browser is still signed in', async () => {
+  it('signing in again for it ends the sign-in page\'s session first, so it asks even if the browser is still signed in', async () => {
     const t = await device();
     await t.sync.signIn({ again: true });
-    expect(new URL(t.platform.opened.at(-1)!).searchParams.get('prompt')).toBe('login');
+    expect(new URL(t.platform.opened.at(-1)!).pathname).toMatch(/\/logout$/);
     t.sync.stop();
   });
 });

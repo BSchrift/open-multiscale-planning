@@ -36,9 +36,9 @@ import { TagPills } from '../ds/TagPill';
 const SWIPE_PX = 88;
 
 const MENU: readonly MenuEntry[] = [
-  { id: 'process', label: 'Process' },
-  { id: 'open', label: 'Open' },
-  { id: 'delete', label: 'Delete', tone: 'danger' },
+  { id: 'process', label: 'Process', icon: 'inbox' },
+  { id: 'open', label: 'Open', icon: 'notes' },
+  { id: 'delete', label: 'Delete', icon: 'bin', tone: 'danger' },
 ];
 
 /** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */

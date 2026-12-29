@@ -20,35 +20,24 @@ interface Box {
   width: number;
   height: number;
   radius: number;
-  /** None cuts through to the ground, which keeps one box apart from the next where their colours are as light as each other. */
-  fill?: Rgb;
+  fill: Rgb;
   /** In the tinted version, which has no colour. */
-  grey?: Rgb;
+  grey: Rgb;
 }
 
 const rgb = (hex: number): Rgb => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 const SIDE = 1024;
 const INK = rgb(0x1e2126);
 
-/** A square on the mark's one corner, its inner corners following the outer one's. */
-const square = (inset: number, side: number, radius: number, fill?: Rgb, grey?: Rgb): Box => ({
-  x: 192 + inset,
-  y: 832 - inset - side,
-  width: side,
-  height: side,
-  radius,
-  ...(fill && grey ? { fill, grey } : {}),
-});
+const bar = (y: number, width: number, fill: Rgb, grey: Rgb): Box => ({ x: 179, y, width, height: 102, radius: 0, fill, grey });
 /**
- * A day in a week in a goal, on the large square of Apple's icon grid. The one place the three kinds' colours stand
- * together (tokens.css, dark, as they sit on ink).
+ * Three bars, each longer than the last: a day, a week, a goal. The one place the three kinds' colours stand together
+ * (tokens.css, dark, as they sit on ink): project blue, practice teal and one off purple.
  */
 const MARK: readonly Box[] = [
-  square(0, 640, 152, rgb(0xb1a3ec), rgb(0x8a8a8a)),
-  square(44, 456, 120),
-  square(80, 384, 92, rgb(0x72b3e3), rgb(0xbdbdbd)),
-  square(124, 236, 64),
-  square(160, 164, 40, rgb(0x5cc4be), rgb(0xffffff)),
+  bar(205, 299, rgb(0x72b3e3), rgb(0xffffff)),
+  bar(461, 466, rgb(0x5cc4be), rgb(0xd0d0d0)),
+  bar(717, 666, rgb(0xb1a3ec), rgb(0xa0a0a0)),
 ];
 
 /** macOS's tile inside the 1024 it leaves an icon, and the tile's corners. */
@@ -59,7 +48,7 @@ const TINTED_GROUND = [rgb(0x313131), rgb(0x141414)] as const;
 export type Version = 'light' | 'dark' | 'tinted' | 'tile';
 
 /** How much of a pixel at (x, y) a box covers, 0 to 1, by its distance from the box's edge. */
-function covers(b: Box, x: number, y: number, unit: number): number {
+function covers(b: Omit<Box, 'fill' | 'grey'>, x: number, y: number, unit: number): number {
   const dx = Math.abs(x - b.x - b.width / 2) - b.width / 2 + b.radius;
   const dy = Math.abs(y - b.y - b.height / 2) - b.height / 2 + b.radius;
   const out = Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - b.radius;
@@ -84,11 +73,6 @@ export function draw(version: Version, size: number): Buffer {
         const c = covers(b, x, y, unit);
         if (c === 0) continue;
         const fill = version === 'tinted' ? b.grey : b.fill;
-        if (!fill) {
-          color = color.map((v, k) => v + (ground[k]! - v) * c) as unknown as Rgb;
-          if (version === 'dark') alpha *= 1 - c;
-          continue;
-        }
         const over = c + alpha * (1 - c);
         color = color.map((v, k) => (fill[k]! * c + v * alpha * (1 - c)) / over) as unknown as Rgb;
         alpha = over;

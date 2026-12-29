@@ -560,7 +560,7 @@ The widgets (`frontend/ios/App/MultiscaleWidgets`) draw with the app's tokens, w
 Every link the widgets open is a row of the one table in `core/appLinks.ts`, with where a tap on each kind of notification
 goes, and its test fails one the app doesn't read.
 
-The icon is a day inside a week inside a goal, drawn once in `scripts/app-icon.ts` for the iPhone's light, dark and tinted
+The icon is three bars, a day, a week and a goal, in project blue, practice teal and one off purple, drawn once in `scripts/app-icon.ts` for the iPhone's light, dark and tinted
 versions and the Mac's. It's the one place the three kinds' colours stand together.
 
 ## Do and don't

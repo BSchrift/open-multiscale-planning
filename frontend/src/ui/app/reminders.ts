@@ -138,7 +138,7 @@ export function usePromptRequest(): PromptRequest | null {
 }
 
 export function useReminders(): void {
-  const { platform, clock, sync, layout } = useApp();
+  const { platform, clock, sync, layout, history } = useApp();
   const nav = useNav();
   const toast = useToast();
   const snoozed = useSnoozes();
@@ -342,9 +342,10 @@ export function useReminders(): void {
       // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread. 
       const { told, name, subject, done, place } = result;
       const step = { name, words: told, subject, ...done };
-      toast.show(told, { stay: true, step });
-      // Work skipped before its end opens on the times it could take instead (Skip brings the app to the front for it).
-      if (!place) return;
+      if (!place) return toast.show(told, { stay: true, step });
+      // Work skipped before its end opens on the times it could take instead (Skip brings the app to the front for it),
+      // with no toast, which would cover them on a phone. The undo history still has the skip.
+      history?.push({ ...step, words: told });
       nav.go('today');
       nav.openOverlay('task', { task: place, schedule: '1' });
     }

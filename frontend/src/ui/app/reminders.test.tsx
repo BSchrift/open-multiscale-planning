@@ -426,12 +426,13 @@ describe('reminders', () => {
     await respond(t, REMINDER_ACTION.skip, 'check_in');
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
-    const toast = (await screen.findByText('Skipped Write the report.')).closest('.toast') as HTMLElement;
-    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeVisible();
     const popup = await screen.findByRole('dialog', { name: 'Write the report' }, { timeout: 5000 });
     expect(within(popup).getByRole('button', { name: 'Schedule…' })).toHaveAttribute('aria-expanded', 'true');
     const times = await screen.findByRole('menu', { name: 'Schedule' }, { timeout: 5000 });
     expect(within(times).getAllByRole('menuitem')[0]!.textContent).toMatch(/^(Today|Tomorrow), /);
+    // Nothing covers the times, and the skip can still be undone.
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(t.history.next().undo).toBe('Skip');
   });
 
   describe('a tap on the notification itself opens Today with the block in view and its question open', () => {

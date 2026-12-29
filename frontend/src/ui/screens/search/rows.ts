@@ -32,6 +32,8 @@ export interface PlaceInfo {
   title: string;
   /** "Goal", "Project · Home". */
   type: string;
+  /** When a project is, such as This stretch. */
+  when?: string | undefined;
 }
 
 export interface RowRecords {
@@ -80,8 +82,9 @@ export function resultRows(hits: readonly Hit[], records: RowRecords, query: Que
     if (hit.kind === 'place') {
       const place = records.places.get(hit.id);
       if (!place) return [];
+      const when = place.when ? [place.when] : [];
       const mark: RowMark = place.type === 'Goal' ? 'objective' : place.type.startsWith('Practice') ? 'practice' : 'project';
-      return [{ key, hit, mark, title: place.title, meta: [place.type], tags: [], context: null, said: `${place.title}, ${place.type.replace(' · ', ', ')}` }];
+      return [{ key, hit, mark, title: place.title, meta: [place.type, ...when], tags: [], context: null, said: [place.title, place.type.replace(' · ', ', '), ...when].join(', ') }];
     }
     if (hit.kind === 'note') {
       const note = records.notes.get(hit.id);

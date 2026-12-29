@@ -12,6 +12,7 @@ import type { Writer } from '../../../core/records';
 import { deleteTasks } from '../../../core/tasks';
 import { useApp, useQuery } from '../../app/store';
 import { useFocusLanding } from '../useFocusLanding';
+import { titleWhen, useProjectWhens } from '../useProjectWhens';
 import { useUndoable } from '../useUndoable';
 
 const items = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
@@ -24,6 +25,7 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   const { pending, withUndo } = useUndoable();
   // The projects Process can add to: every one still going, paused included.
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' || p.state === 'paused') ?? [];
+  const whens = useProjectWhens();
   const [to, setTo] = useState('');
   const [asking, setAsking] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -79,7 +81,7 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
             <option value="">Choose a project</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.state === 'paused' ? `${p.title} (Paused)` : p.title}
+                {titleWhen(p, whens)}
               </option>
             ))}
           </select>

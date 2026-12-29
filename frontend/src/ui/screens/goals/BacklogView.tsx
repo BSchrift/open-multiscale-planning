@@ -36,6 +36,7 @@ import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { Said, SelectRow, TaskRow } from '../../components/TaskRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
+import { useProjectWhens } from '../../components/useProjectWhens';
 import { useToast } from '../../components/Toast';
 import { TaskGhost, useHoldToMove } from './ProjectView';
 import { Button, Fold, Icon, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
@@ -151,10 +152,11 @@ export function BacklogBody(props: {
   // Where Move to… can send them: projects still going, the goal's own first.
   // shortcut: Menu doesn't scroll, so more projects than fit on the screen run off it; search them, as Belongs to does, if that happens.
   const projects = (useQuery((sql) => listRecords(sql, 'project'), []).data ?? []).filter((p) => p.state === 'active' && !isBacklog(p));
+  const whens = useProjectWhens();
   const own = projects.filter((p) => p.objective_id === goal.id);
   const others = projects.filter((p) => p.objective_id !== goal.id);
   const moves: MenuEntry[] = [...own, ...(own.length && others.length ? ['separator' as const] : []), ...others].map((p) =>
-    p === 'separator' ? p : { id: p.id, label: p.title },
+    p === 'separator' ? p : { id: p.id, label: p.title, note: whens.get(p.id) },
   );
   const choices = useLaterChoices();
   const later = useLaterActions();

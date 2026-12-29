@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { count, mark, optionId, SearchList, step } from './SearchList';
+import { count, mark, optionId, RowName, SearchList, step } from './SearchList';
 import type { Choice } from './SearchList';
 import { Sheet } from './Sheet';
 import { Button } from './ds/Button';
@@ -15,6 +15,8 @@ import { Icon } from './ds/Icon';
 export interface SelectOption {
   value: string;
   label: string;
+  /** Quiet words after it in the list, such as This stretch. */
+  end?: string | undefined;
   /** Why it can't be chosen. */
   off?: string | undefined;
   /** Set apart from the rest by a line under it. */
@@ -45,7 +47,7 @@ export function SearchSelect(props: {
 
   const typed = (q ?? '').trim();
   const found = typed ? options.filter((o) => o.label.toLowerCase().includes(typed.toLowerCase())) : options;
-  const choices: Choice[] = found.map((o) => ({ key: o.value, said: o.label, off: o.off, ...(o.split ? { className: 'pksplit' } : {}), body: <span>{mark(o.label, typed)}</span> }));
+  const choices: Choice[] = found.map((o) => ({ key: o.value, said: o.end ? `${o.label}, ${o.end}` : o.label, off: o.off, ...(o.split ? { className: 'pksplit' } : {}), body: <RowName end={o.end}>{mark(o.label, typed)}</RowName> }));
   // Typed, the first that can be chosen; else the choice shown.
   const start = typed ? step(choices, -1, 1) : Math.max(0, found.findIndex((o) => o.value === props.value));
   const lit = at ?? start;

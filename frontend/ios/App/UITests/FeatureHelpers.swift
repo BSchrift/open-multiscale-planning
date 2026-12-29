@@ -92,12 +92,14 @@ extension XCUIApplication {
         guard let select = named.allElementsBoundByIndex.last else { return }
         select.tap()
         let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        let item = descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
+        // A project's says when it is after its name, "Bake a sourdough loaf · This stretch", which goes by the day it runs.
+        let whenToo = "\(option) · "
+        let item = descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR label BEGINSWITH %@) AND elementType IN %@", option, whenToo, types)).firstMatch
         MultiscaleUITests.exists(item, file: file, line: line)
         item.tap()
         // The select shows what's saved, so it goes back to the old value until the save lands, which on CI's Simulator
         // can take longer than the tap does.
-        let chosen = page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, option)).firstMatch
+        let chosen = page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND (value == %@ OR value BEGINSWITH %@)", label, option, whenToo)).firstMatch
         if chosen.waitForExistence(timeout: patience) { return }
         XCTFail("\(label) shows \(select.value ?? "nothing"), not \(option). On screen:\n\(debugDescription)", file: file, line: line)
     }
@@ -109,9 +111,10 @@ func gone(_ element: XCUIElement, timeout: TimeInterval = patience, file: Static
     XCTFail("\(element) is still there. On screen:\n\(XCUIApplication().debugDescription)", file: file, line: line)
 }
 
-/// Waits for an element's value, such as a slider's or a field's, to read `value`.
+/// Waits for an element's value, such as a slider's or a field's, to read `value`, or for a project chosen in a select,
+/// `value` and when it is.
 func reads(_ element: XCUIElement, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
-    let read = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+    let read = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@ OR value BEGINSWITH %@", value, "\(value) · "), object: element)
     if XCTWaiter.wait(for: [read], timeout: patience) == .completed { return }
     XCTFail("\(element) reads \(element.value ?? "nothing"), not \(value)", file: file, line: line)
 }

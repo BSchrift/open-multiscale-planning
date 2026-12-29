@@ -586,7 +586,7 @@ for (const size of ['usual', 'largest'] as const) {
     await name(page).fill('Measure the wall');
     await dayAndTime(page, '2026-12-02', '09:00');
     await s.getByRole('button', { name: 'Add details' }).click();
-    await s.getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+    await s.getByRole('combobox', { name: 'Send to' }).selectOption('p2');
     // With a day and time given, it still starts with no milestone.
     const add = s.getByRole('button', { name: 'Add to milestone' });
     const choice = s.getByRole('combobox', { name: 'Milestone' });
@@ -619,7 +619,7 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await name(page).fill('Measure the wall');
   await dayAndTime(page, '2026-12-01', '15:00');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
-  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('p2');
   await sheet(page).getByRole('button', { name: 'Add to milestone' }).click();
   await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();

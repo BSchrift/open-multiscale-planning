@@ -424,6 +424,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
     and `Not done` for its meta, until the list is left.
   - The list's head is the card's first line: its count and hours on the left, Select at its end. Add task is its last
     line, on phone with the plus under the circles and its words under the names, with Show N done at that line's end.
+- **When a project is** (`projectWhen`, in `core`): wherever a project is picked from a list or found by a search, a few
+  quiet words after its name tell it from others with names alike. This stretch, by the rule Plan and its goal's page list
+  it by, else Next stretch, else Starts Apr 5, or Ends Aug 1 once it has started; or Paused, whatever its dates. Someone
+  who plans in no stretches gets the dates. While a stretch is planned, This stretch means that one, and under Process's
+  In this stretch heading the words are left out.
+  - In a search's list (`SearchList`) a row's name is a **`RowName`**, a column of its own beside its mark however many
+    lines it takes, with the words in Meta and `--ink-3` at the end of its last line, or under it where they don't fit.
+    They follow a goal's name after a middle dot, and a milestone listed under its project leaves them to the project.
+  - In Search they end the project's meta line; in Capture's list and the add forms', the project's heading; in a menu,
+    its item (`note`). A list the system draws has them after a middle dot: Garden shed · This stretch.
+  - A screen reader hears them after the name.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in

@@ -41,10 +41,10 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     const { title } = await open();
     expect(title).toHaveAttribute('aria-expanded', 'false');
     await userEvent.type(title, 'shape');
-    await waitFor(() => expect(groups()).toEqual(['Bake a sourdough loaf', 'Inbox', 'One offs', 'Learn to bake bread, No project', 'Practices']));
+    await waitFor(() => expect(groups()).toEqual(['Bake a sourdough loaf · This stretch', 'Inbox', 'One offs', 'Learn to bake bread, No project', 'Practices']));
     expect(names()).toEqual([
       'New task: shape',
-      'Shape the dough, Bake a sourdough loaf, Project · 1h',
+      'Shape the dough, Bake a sourdough loaf, This stretch, Project · 1h',
       'Shape notes from Sam, Inbox',
       'Shape the hedge, One off',
       'Shape a batard, Learn to bake bread, No project, 30m',
@@ -93,14 +93,14 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     await userEvent.type(title, 'dough');
     await screen.findByRole('listbox');
     await userEvent.keyboard('{ArrowDown}');
-    expect(lit()).toHaveAccessibleName('Shape the dough, Bake a sourdough loaf, Project · 1h');
+    expect(lit()).toHaveAccessibleName('Shape the dough, Bake a sourdough loaf, This stretch, Project · 1h');
     await userEvent.keyboard('{Enter}');
     const popup = await screen.findByRole('dialog', { name: 'Shape the dough' });
     fireEvent.change(within(popup).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(popup).not.toBeInTheDocument());
     await waitFor(() => expect(title).toHaveFocus());
-    expect(await within(list()).findByRole('option', { name: 'Shape the dough, Bake a sourdough loaf, Project · 2h' })).toBeInTheDocument();
+    expect(await within(list()).findByRole('option', { name: 'Shape the dough, Bake a sourdough loaf, This stretch, Project · 2h' })).toBeInTheDocument();
     expect(editor).toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
     await waitFor(async () => expect((await listRecords(t.db, 'task')).filter((x) => x.title === 'dough')).toMatchObject([{ project_id: 'p1', milestone_id: 'm1' }]));
@@ -147,7 +147,7 @@ describe("a goal backlog's Add task", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' }));
     const editor = await screen.findByRole('dialog', { name: 'Add task to Learn to bake bread, No project' });
     await userEvent.type(within(editor).getByRole('combobox', { name: 'Title' }), 'shape');
-    await waitFor(() => expect(groups()).toEqual(['Learn to bake bread, No project', 'Inbox', 'One offs', 'Bake a sourdough loaf', 'Practices']));
+    await waitFor(() => expect(groups()).toEqual(['Learn to bake bread, No project', 'Inbox', 'One offs', 'Bake a sourdough loaf · This stretch', 'Practices']));
     await userEvent.click(within(list()).getByRole('option', { name: 'Shape the hedge, One off' }));
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'o1', here: 'b:g1' } }));
     expect(await screen.findByRole('dialog', { name: 'Shape the hedge' })).toBeVisible();

@@ -3,6 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
+import { openProject } from './journeys/journey';
 import { openInGoal, openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
@@ -106,4 +107,45 @@ test("Mark done beside a project's status, past its end date, asks where the tas
   await expect(page.getByText('Marked Kitchen renovation done. Moved 3 tasks, marked 1 done.')).toBeVisible();
   expect(await readRecord(page, 'task', 'k3')).toMatchObject({ kind: 'inbox', project_id: null });
   expect(await readRecord(page, 'task', 'k4')).toMatchObject({ project_id: 'backlog:home', moved_from: 'fitters' });
+});
+
+// The owner's report (Dec 28): a long name's dot sat on a line of its own, with the name under it, and a milestone found
+// by its project's name had neither dot nor indent.
+test('the list of places keeps a long name beside its mark, says when each project is, and lines its milestones up under it', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records.map((r) => (r.id === 'shed' ? { ...r, fields: { ...r.fields, title: 'Build the garden shed and the raised beds along the south wall' } } : r)),
+    { type: 'project', id: 'paths', fields: { objective_id: 'home', title: 'Garden paths', state: 'active', start: '2026-10-01', end: '2026-12-20' } },
+  ]);
+  const scope = await openProject(page, phone, 'Home', 'Kitchen renovation');
+  await scope.getByRole('button', { name: /^Mark (project )?done/ }).first().click();
+  await page.getByRole('dialog', { name: 'Mark Kitchen renovation done?' }).getByRole('button', { name: /^Measure the walls,/ }).click();
+  const list = page.getByRole('listbox', { name: 'Places' });
+  await expect(list.getByRole('option', { name: 'Garden paths, This stretch' })).toBeVisible();
+  // Where each row's mark, name and label are drawn, the name by its first line.
+  const rows = () =>
+    list.getByRole('option').filter({ hasText: /garden|base/i }).evaluateAll((all) =>
+      all.map((row) => {
+        const box = row.getBoundingClientRect();
+        const name = row.querySelector('.pkname')!;
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const line = [...range.getClientRects()].find((r) => r.width > 0)!;
+        const mark = row.querySelector('.projmark')?.getBoundingClientRect();
+        const end = row.querySelector('.pkend')?.getBoundingClientRect();
+        return {
+          left: Math.round(line.left - box.left),
+          beside: !mark || (mark.right <= line.left && Math.abs((mark.top + mark.bottom) / 2 - (line.top + line.bottom) / 2) <= 2),
+          within: !end || (end.right <= box.right && end.bottom <= box.bottom && end.left >= line.left),
+        };
+      }),
+    );
+  for (const typed of ['', 'garden']) {
+    await page.getByRole('combobox', { name: 'Search places' }).fill(typed);
+    const drawn = await rows();
+    expect(drawn).toHaveLength(3);
+    for (const r of drawn) expect(r).toEqual({ left: drawn[0]!.left, beside: true, within: true });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/places${typed && '-typed'}-${info.project.name}.png` });
+  }
 });

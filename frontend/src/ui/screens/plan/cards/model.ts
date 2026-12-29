@@ -3,7 +3,7 @@
 
 import { backlogId } from '../../../../core/backlog';
 import { addDays, dayNumber } from '../../../../core/dates';
-import { msInPlan } from '../../../../core/plan';
+import { inStretch } from '../../../../core/plan';
 import type { ProjectPlan, Stretch } from '../../../../core/plan';
 import type { LocalDate, Objective, Practice } from '../../../../core/types';
 import { plural } from '../../../../core/words';
@@ -15,15 +15,8 @@ import type { StretchRow } from '../model';
 export const PLAN = 'plan';
 export const NO_GOAL = 'nogoal';
 
-/**
- * Whether a project still going is in a stretch's plan: it ends by the stretch's end, or has a milestone in it. That's
- * core/plan's doneInPlan and msInPlan, less two of their limits: a paused project dated in the stretch stays in view, and
- * so does one still open from before it. Everything else ends after the stretch with nothing due in it: a future project.
- */
-export function inCurrentPlan({ plan, st }: StretchRow, stretch: Stretch): boolean {
-  const { project } = plan;
-  return project.end <= stretch.end || !!st.late || plan.milestones.some((m) => msInPlan({ ...plan, project: { ...project, state: 'active' } }, m, stretch));
-}
+/** Whether a project still going is in a stretch's plan (inStretch), or else a future project. */
+export const inCurrentPlan = ({ plan, st }: StretchRow, stretch: Stretch): boolean => inStretch(plan, stretch, !!st.late);
 
 const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
 

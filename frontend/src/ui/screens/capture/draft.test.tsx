@@ -101,8 +101,8 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     expect(names()).toEqual(['New Inbox task: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox, No estimate, so 30m, Fits']);
     await userEvent.clear(field());
     await userEvent.type(field(), 'report');
-    await waitFor(() => expect(groups()).toEqual(['Unscheduled · 1h 15m free here', 'Report']));
-    expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, Project · 1h, all placed, Moves from 7pm']);
+    await waitFor(() => expect(groups()).toEqual(['Unscheduled · 1h 15m free here', 'Report · This stretch']));
+    expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, This stretch, Project · 1h, all placed, Moves from 7pm']);
     // Not by the Inbox's name: "box" would otherwise list every Inbox item.
     await userEvent.clear(field());
     await userEvent.type(field(), 'box');

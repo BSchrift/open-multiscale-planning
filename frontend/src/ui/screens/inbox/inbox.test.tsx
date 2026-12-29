@@ -352,7 +352,7 @@ describe('Inbox select mode', () => {
     // Nothing on the page says send: the select bar adds.
     const picker = screen.getByRole('combobox', { name: 'Project to add to' });
     // Active and paused projects, as Process offers.
-    expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a project', 'Japan trip', 'Paint the house (Paused)']);
+    await waitFor(() => expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a project', 'Japan trip', 'Paint the house · Paused']));
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await userEvent.selectOptions(picker, 'Japan trip');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));

@@ -17,6 +17,8 @@ import './menu.css';
 export interface MenuChoice {
   id: string;
   label: string;
+  /** Quiet words at its end, such as when a project is, heard after its label. */
+  note?: string | undefined;
   icon?: IconName;
   tone?: 'ok' | 'danger';
   /** The key that does the same from the screen, as aria-keyshortcuts names it: "Alt+D", or "D" alone. */
@@ -41,7 +43,7 @@ export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
       ? { type: 'separator' }
       : e.submenu
         ? { id: e.id, label: appleTitle(e.label), submenu: nativeMenu(e.submenu) }
-        : { id: e.id, label: appleTitle(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
+        : { id: e.id, label: e.note ? `${appleTitle(e.label)} · ${e.note}` : appleTitle(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
   );
 }
 
@@ -157,6 +159,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           tabIndex={-1}
           data-id={e.id}
           className={`mi${e.tone ? ` m${e.tone}` : ''}${e.id === BACK ? ' mback' : ''}`}
+          aria-label={e.note ? `${e.label}, ${e.note}` : undefined}
           {...(e.submenu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open?.id === e.id } : {})}
           {...(e.shortcut ? { 'aria-keyshortcuts': e.shortcut } : {})}
           onClick={() => choose(e)}
@@ -172,6 +175,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
         >
           {!phone && e.icon && <Icon name={e.icon} size={16} />}
           <span>{e.label}</span>
+          {e.note && <span className="mnote">{e.note}</span>}
           {e.submenu ? (
             <Icon name="chevron-right" size={16} className="mkey" />
           ) : !phone && e.shortcut ? (

@@ -6,6 +6,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { NOTIFICATION_LINKS } from '../../core/appLinks';
+import type { AppLink } from '../../core/appLinks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
@@ -14,7 +16,7 @@ import { blockRow, blocksInRange } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId } from '../../core/records';
 import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
-import type { Instant, Reminder, TimeBlock } from '../../core/types';
+import type { Instant, Reminder, ReminderKind, TimeBlock } from '../../core/types';
 import { recorded } from '../../core/undo';
 import type { Recorded } from '../../core/undo';
 import type { ReminderResponse } from '../../platform/types';
@@ -103,7 +105,11 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
   return kind !== 'block_end' && !!block.started_at;
 }
 
-const isHeadsUp = (reminderId: string) => ['before_start', 'before_end'].includes(reminderId.split(' ')[1] ?? '');
+/** What a tap on the notification with this id opens, by the kind withBlock wrote in it; Today for one from before that. */
+function linkOf({ reminder_id, block_id }: ReminderResponse): AppLink {
+  const kind = reminder_id.split(' ')[1] ?? '';
+  return Object.hasOwn(NOTIFICATION_LINKS, kind) ? NOTIFICATION_LINKS[kind as ReminderKind](block_id) : { screen: 'today' };
+}
 
 const STALE = 'stale';
 /** Mark done from a notification: what the toast says, and what its Undo puts back. */
@@ -297,9 +303,10 @@ export function useReminders(): void {
     }
     // Done from a notification delivered before it was taken off opens the app to ask, rather than finishing the task.
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
+      const link = linkOf(response);
       nav.go('today');
       if (response.action_id === REMINDER_ACTION.partly) requestPrompt(response.block_id);
-      if (isHeadsUp(response.reminder_id)) requestShowBlock(response.block_id);
+      if (link.screen === 'today' && link.block) requestShowBlock(link.block);
       return;
     }
     const at = clock.now();

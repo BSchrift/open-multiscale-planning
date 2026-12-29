@@ -73,7 +73,7 @@ public struct LockView: View {
         let card = state.rectangular(redacted: redacted)
         return Group {
             if textSize.isAccessibilitySize {
-                LargeText(cap: TextCap.lockCard, tries: 1) { _ in accessibleCard(card) }
+                accessible
             } else {
                 ViewThatFits(in: .vertical) {
                     self.card(card, eyebrow: true, foot: true)
@@ -87,28 +87,15 @@ public struct LockView: View {
         .accessibilityLabel(state.rectangularLabel(redacted: redacted))
     }
 
-    private func accessibleCard(_ card: WidgetState.LockCard) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Name(text: card.title).font(cardTitle).foregroundStyle(palette.ink)
-            switch state.mode {
-            case .now: if let synced = state.syncedLine { SyncedLine(words: synced) } else { MinutesLeft(state: state) }
-            case .paused: accessibleLine("Paused", .pause)
-            case .start: accessibleLine("Not started", .clock)
-            case .free: accessibleLine(state.startsLine!, .clock)
-            case .finished: if let eyebrow = card.eyebrow, state.tomorrow != nil { accessibleLine(eyebrow, nil) }
-            case .empty, .signedOut, .noData, .tooNew: EmptyView()
-            }
+    /// The one card every widget draws at these sizes, with the short words the Lock Screen has room for.
+    private var accessible: some View {
+        let card = state.card(short: true, redacted: redacted)
+        var (state, name) = (card.state, card.name)
+        if self.state.mode == .finished, let t = self.state.tomorrow {
+            state = .words(nil, "Tomorrow, \(Format.time(t.start, in: self.state.zone))")
+            name = (redacted ? BlockName(t).redacted(current: false) : BlockName(t)).shown
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func accessibleLine(_ words: String, _ mark: IconName?) -> some View {
-        HStack(spacing: 6) {
-            if let mark { Icon(name: mark, size: 12, with: .caption) }
-            Text(words).lineLimit(1)
-        }
-        .font(Type.eyebrow)
-        .foregroundStyle(palette.ink2)
+        return AccessibleCard(cap: TextCap.lockCard, compact: true, state: state, name: name, kind: card.kind, said: "") { EmptyView() }
     }
 
     private var cardTitle: Font { Type.font(15, .subheadline, weight: .semibold) }

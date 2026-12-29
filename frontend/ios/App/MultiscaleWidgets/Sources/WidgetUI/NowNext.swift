@@ -130,70 +130,17 @@ public struct NowNextView: View {
 
     // MARK: The accessibility sizes
 
-    /// One column at every size: the name whole, its state in words, and on the medium widget its one button at the foot,
-    /// or beside the state when the name takes two lines.
-    @ViewBuilder
     private var accessible: some View {
-        if size == .small {
-            LargeText(cap: TextCap.homeScreen, tries: 2) { i in
-                VStack(alignment: .leading, spacing: 4) {
-                    accessibleName
-                    Spacer(minLength: 0)
-                    accessibleState(more: i == 0)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
-        } else {
-            LargeText(cap: TextCap.homeScreen, tries: 3) { i in
-                VStack(alignment: .leading, spacing: 6) {
-                    accessibleName.accessibilityElement(children: .ignore).accessibilityLabel(label)
-                    Spacer(minLength: 0)
-                    let layout = i < 2 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
-                    layout {
-                        accessibleState(more: i == 0).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
-                        accessibleButton
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        let card = state.card(short: size == .small, redacted: redacted)
+        var rows = state.cardRows(redacted: redacted)
+        if size == .medium, let up = upcoming {
+            let name = name(up.1, current: false).shown
+            if state.mode != .finished { rows.append(WidgetText("\(up.0): \(name.text)", sensitive: name.sensitive)) }
         }
-    }
-
-    @ViewBuilder
-    private var accessibleName: some View {
-        switch state.mode {
-        case .now, .start, .paused: title(state.current!, lines: 2)
-        case .free: title(state.nextToday!, current: false, lines: 2)
-        case .empty: Message(head: "Nothing planned today")
-        case .finished: Message(head: "Nothing else planned today")
-        case .signedOut: Message(head: "Sign in to see your day")
-        case .noData, .tooNew: Message(head: "Open Multiscale")
+        return AccessibleCard(cap: TextCap.homeScreen, state: card.state, name: card.name, kind: card.kind, said: label,
+                              rows: rows.enumerated().map { CardRow(id: $0.offset, text: $0.element) }) {
+            if size == .medium { accessibleButton }
         }
-    }
-
-    /// The state in a word, with its icon, and what else there is to say while it fits.
-    @ViewBuilder
-    private func accessibleState(more: Bool) -> some View {
-        switch state.mode {
-        case .now: if let synced = state.syncedLine { stateLine(synced) { EmptyView() } } else { MinutesLeft(state: state) }
-        case .start: stateLine("Not started") { mark(.clock) }
-        case .paused: stateLine(more ? "Paused, \(state.leftLine)" : "Paused") { mark(.pause) }
-        case .free: stateLine(state.startsLine!) { mark(.clock) }
-        case .empty: if more, !state.weekPlanned { stateLine("This week isn't planned yet") { EmptyView() } }
-        case .finished: if more { DoneRow(state: state) }
-        case .signedOut, .noData, .tooNew: EmptyView()
-        }
-    }
-
-    private func stateLine<Mark: View>(_ text: String, @ViewBuilder _ mark: () -> Mark) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            mark().alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-            Name(text: WidgetText(text))
-        }
-        .font(Type.eyebrow)
-        .foregroundStyle(palette.ink2)
     }
 
     @ViewBuilder

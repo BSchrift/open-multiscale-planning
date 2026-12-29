@@ -206,6 +206,7 @@ export default function WidgetSync(): null {
 
   const open = useCallback(
     (link: AppLink) => {
+      if (link.screen === 'capture') return nav.openOverlay('capture');
       nav.closeOverlay();
       // Sign in, from a signed-out widget: Settings opens at Account, its first card, and the sign-in page comes up over it.
       if (link.screen === 'settings') {

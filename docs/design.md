@@ -538,6 +538,31 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.
 
+## Widgets and the app icon
+
+The widgets (`frontend/ios/App/MultiscaleWidgets`) draw with the app's tokens, words and blocks.
+
+- **One phrase for a fact,** on every widget and to VoiceOver (`Words.swift`): "26 min left", "Paused 12 min", "Synced
+  7:58am", "Free until 11am", "Starts in 12 min", "Ends at 10:42am", "Inbox clear", "4 to sort". No line explains another.
+- **One look for a state.** The pause bars mean Paused and a clock means waiting. The sun stands only before a day with
+  nothing left on it, and the app's mark before one with nothing to show. A state's icon and word come after the name.
+- **A name stands behind its kind's edge**, as on the calendars: solid for a project or planning, double for a practice,
+  dotted for a one off and dashed only for an Inbox item. The bar under the countdown takes the kind's colour.
+- **One filled button where one fits:** Start, Resume, Capture, Sign in, or the planning button, Start planning until
+  planning the week has begun and Keep going after.
+- **At the accessibility sizes every widget is one card** (`AccessibleCard`): the state's icon and word, the name whole
+  under them behind its kind's edge, then what else there is to say, which goes first when it doesn't fit, and one action
+  at the foot. Icons grow with their line, and text stops at the family's cap in `Type.swift` (`TextCap`): AX2 on the Home
+  Screen, AX1 on the Lock Screen's card.
+- **A tinted Home Screen keeps only each colour's opacity,** so a filled button there is a faint fill with a line, and
+  the done check stands in a ring.
+
+Every link the widgets open is a row of the one table in `core/appLinks.ts`, with where a tap on each kind of notification
+goes, and its test fails one the app doesn't read.
+
+The icon is a day inside a week inside a goal, drawn once in `scripts/app-icon.ts` for the iPhone's light, dark and tinted
+versions and the Mac's. It's the one place the three kinds' colours stand together.
+
 ## Do and don't
 
 - **Do** take every colour, size, space, radius, shadow, layer and duration from a token. **Don't** type a raw value
@@ -582,4 +607,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - `e2e/reference.spec.ts`: the reference page's screenshots, in both themes at both sizes.
 - `styles/widgetTokens.test.ts`: the iPhone widgets' copy of the roles they draw with
   (`frontend/ios/App/MultiscaleWidgets/Sources/WidgetUI/Tokens.swift`) and of the font, which a widget can't read from
-  CSS, against `tokens.css` and the web app's own font files. Change a role here and the widgets' copy in the same PR.
+  CSS, against `tokens.css` and the web app's own font files, and each kind's edge against `block.css`. Change a role here
+  and the widgets' copy in the same PR.
+- `core/appLinks.test.ts`: every link in the widgets' and the app's Swift, and each kind of notification's, against the
+  one table the app reads.
+- `scripts/app-icon.test.ts`: the committed icons are what the one drawing makes.

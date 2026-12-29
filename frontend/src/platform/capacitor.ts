@@ -20,7 +20,6 @@ import type { Minutes, Reminder, ReminderAction } from '../core/types';
 import { indexedDbFiles } from './attachment-files';
 import type { Appearance, Notifications, Platform, ReminderResponse, SecureTokens, Widgets } from './types';
 
-const CAPTURE_LINK = 'multiscale://capture';
 
 /** Implemented in the app target. Reads the App Group folder the share extension writes to. */
 const ShareQueue = registerPlugin<{
@@ -250,7 +249,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     // The sign-in page sits in a browser sheet over the app, and has done its job once it links back.
     void Browser.close().catch(() => undefined);
     const link = parseAppLink(url);
-    if (url === CAPTURE_LINK) captures.emit();
+    if (link?.screen === 'capture') captures.emit();
     else if (link) appLinks.emit(link);
     else links.emit(url);
   });

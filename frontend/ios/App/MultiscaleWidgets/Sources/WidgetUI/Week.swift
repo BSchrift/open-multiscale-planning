@@ -28,15 +28,13 @@ public struct WeekView: View {
 
     public var body: some View {
         Group {
+            if textSize.isAccessibilitySize { accessible } else {
             switch state.mode {
             case .signedOut: placeholder("Sign in to see your week", button: ("Sign in", WidgetLink.signIn))
             case .newWeek, .noData, .tooNew: placeholder("Open Multiscale")
             case .planned, .unplanned:
-                if textSize.isAccessibilitySize {
-                    LargeText(cap: TextCap.homeScreen, tries: layouts.count) { labelled(layouts[$0]) }
-                } else {
-                    ViewThatFits(in: .vertical) { ForEach(layouts, id: \.self) { labelled($0) } }
-                }
+                ViewThatFits(in: .vertical) { ForEach(layouts, id: \.self) { labelled($0) } }
+            }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -50,7 +48,37 @@ public struct WeekView: View {
     }
 
     private func placeholder(_ words: String, button: (title: String, url: URL)? = nil) -> some View {
-        LargeText(cap: TextCap.homeScreen, tries: 1) { _ in Placeholder(head: words, button: button) }
+        Placeholder(head: words, button: button)
+    }
+
+    /// The first aim, with its project's pill as the state, then the other aims, and on the large widget the practices.
+    private var accessible: some View {
+        let label = state.label(large: size == .large, redacted: redacted)
+        func shown(_ text: WidgetText, _ placeholder: String) -> WidgetText { redacted && text.sensitive ? WidgetText(placeholder) : text }
+        func line(_ a: WeekState.AimRow) -> CardRow {
+            CardRow(id: 0, text: WidgetText("\(shown(a.name, "Project").text): \(a.status.map { "\($0.pill), " } ?? "")\(a.line)", sensitive: a.name.sensitive))
+        }
+        var card: (state: CardState, name: WidgetText, kind: Snapshot.Kind?) = (.words(.week, "This week"), WidgetText("No weekly aims"), nil)
+        var rows: [CardRow] = []
+        switch state.mode {
+        case .planned:
+            if let first = state.aims.first {
+                card = (.words(.week, first.status?.pill ?? "This week"), shown(first.name, "Project"), first.kind == .oneoff ? .oneoff : .project)
+                rows = [CardRow(id: 0, text: WidgetText(first.line))] + state.aims.dropFirst().map(line)
+            }
+            if size == .large { rows += state.practices.map { CardRow(id: 0, text: WidgetText("\(shown($0.name, "Practice").text): \($0.line)", sensitive: $0.name.sensitive)) } }
+        case .unplanned: card.name = WidgetText("Not planned yet")
+        case .signedOut: card = (.none, WidgetText("Sign in to see your week"), nil)
+        case .newWeek, .noData, .tooNew: card = (.none, WidgetText("Open Multiscale"), nil)
+        }
+        let numbered = rows.prefix(size == .large ? 5 : 2).enumerated().map { CardRow(id: $0.offset, text: $0.element.text) }
+        return AccessibleCard(cap: TextCap.homeScreen, state: card.state, name: card.name, kind: card.kind, said: label, rows: numbered) {
+            if state.mode == .unplanned {
+                LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
+            } else if state.mode == .signedOut {
+                LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true)
+            }
+        }
     }
 
     // MARK: Layouts
@@ -67,11 +95,7 @@ public struct WeekView: View {
         var lines = false
     }
 
-    private var layouts: [Layout] {
-        let all = WeekView.layouts(state, size)
-        // One column at the accessibility sizes: the medium widget's day bars take the room its aims' names need.
-        return size == .medium && textSize.isAccessibilitySize && state.mode == .planned ? all.filter { !$0.bars } : all
-    }
+    private var layouts: [Layout] { WeekView.layouts(state, size) }
 
     /// Each layout to try, fullest first.
     static func layouts(_ state: WeekState, _ size: Size) -> [Layout] {
@@ -256,7 +280,7 @@ struct AimLine: View {
                     pill
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    name(lines: textSize.isAccessibilitySize ? 2 : 1)
+                    name(lines: 1)
                     pill
                 }
             }

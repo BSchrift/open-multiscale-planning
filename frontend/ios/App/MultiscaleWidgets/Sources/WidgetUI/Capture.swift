@@ -17,24 +17,27 @@ public struct CaptureView: View {
     public var body: some View {
         Group {
             if textSize.isAccessibilitySize {
-                // Both lines whole, without the plus once it doesn't fit, and the Inbox's without its icon and chevron.
-                LargeText(cap: TextCap.homeScreen, tries: 2) { content(icons: false, plus: $0 == 0) }
+                AccessibleCard(cap: TextCap.homeScreen, state: state.mode == .signedOut ? .words(.app, "Multiscale") : state.inbox == nil ? .none : .words(.inbox, "Inbox"),
+                               name: WidgetText(state.inbox == 0 ? "Clear" : state.inboxLine), said: state.inboxSaid,
+                               link: state.mode == .signedOut ? WidgetLink.signIn : WidgetLink.inbox) {
+                    LinkButton(title: "Capture", url: WidgetLink.capture, filled: true)
+                }
             } else {
-                content(icons: true, plus: true)
+                content
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(state.captureLabel)
     }
 
-    private func content(icons: Bool, plus: Bool) -> some View {
+    private var content: some View {
         // A tinted Home Screen keeps only each colour's opacity, so the fill there is faint, with a line.
         let solid = palette.look != .tinted
         return VStack(spacing: 6) {
             AppLinkView(url: WidgetLink.capture) {
                 VStack(spacing: 4) {
-                    if plus { Icon(name: .plus, size: 24, with: .callout) }
-                    Name(text: WidgetText("Capture"), lines: 1).font(Type.label).padding(.horizontal, 6)
+                    Icon(name: .plus, size: 24, with: .callout)
+                    Text("Capture").font(Type.label).lineLimit(1)
                 }
                 .foregroundStyle(solid ? palette.onAccent : palette.ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,10 +48,10 @@ public struct CaptureView: View {
             .accessibilityLabel("Capture")
             AppLinkView(url: state.mode == .signedOut ? WidgetLink.signIn : WidgetLink.inbox) {
                 HStack(spacing: 6) {
-                    if icons { Icon(name: .inbox, size: 20, with: .subheadline).foregroundStyle(palette.ink2) }
-                    Name(text: WidgetText(state.inboxLine), lines: 1, unbroken: true).font(Type.meta).foregroundStyle(palette.ink)
+                    Icon(name: .inbox, size: 20, with: .subheadline).foregroundStyle(palette.ink2)
+                    Text(state.inboxLine).font(Type.meta).foregroundStyle(palette.ink).lineLimit(1)
                     Spacer(minLength: 0)
-                    if icons { Icon(name: .chevron, size: 16, with: .subheadline).foregroundStyle(palette.ink3) }
+                    Icon(name: .chevron, size: 16, with: .subheadline).foregroundStyle(palette.ink3)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

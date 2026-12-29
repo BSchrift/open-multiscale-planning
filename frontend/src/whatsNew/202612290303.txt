@@ -1,0 +1,1 @@
+Widgets show the block in progress in its kind’s colour, and This week each day’s planned time.

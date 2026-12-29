@@ -19,16 +19,18 @@ public struct TodayView: View {
         self.size = size
     }
 
-    private var large: Bool { typeSize.isAccessibilitySize }
-
     public var body: some View {
         Group {
-            switch state.mode {
-            case .signedOut: placeholder("Sign in to see your day", button: ("Sign in", WidgetLink.signIn))
-            case .noData, .tooNew: placeholder("Open Multiscale")
-            case .empty: empty
-            case .finished where size == .medium: finishedMedium
-            default: if size == .medium { medium } else { rowsAndFooter }
+            if typeSize.isAccessibilitySize {
+                accessible
+            } else {
+                switch state.mode {
+                case .signedOut: Placeholder(head: "Sign in to see your day", button: ("Sign in", WidgetLink.signIn))
+                case .noData, .tooNew: Placeholder(head: "Open Multiscale")
+                case .empty: empty
+                case .finished where size == .medium: finishedMedium
+                default: if size == .medium { medium } else { rowsAndFooter }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -38,34 +40,46 @@ public struct TodayView: View {
     /// Where a tap anywhere but a large widget's rows goes.
     public var link: URL { state.home }
 
-    /// `tries` layouts, the fullest first: at the accessibility sizes under the family's cap, else as many as fit.
-    @ViewBuilder
+    /// The first of `tries` layouts that fits, the fullest first.
     private func fitted<Content: View>(_ tries: Int, @ViewBuilder _ content: @escaping (Int) -> Content) -> some View {
-        if large {
-            LargeText(cap: TextCap.homeScreen, tries: tries, content: content)
-        } else {
-            ViewThatFits(in: .vertical) { ForEach(0..<tries, id: \.self) { content($0) } }
-        }
+        ViewThatFits(in: .vertical) { ForEach(0..<tries, id: \.self) { content($0) } }
     }
 
-    private func placeholder(_ words: String, button: (title: String, url: URL)? = nil) -> some View {
-        fitted(1) { _ in Placeholder(head: words, button: button) }
+    // MARK: The accessibility sizes
+
+    /// The block under way or the next, then the rows after it, and on the large widget, where each is a link, the Inbox.
+    private var accessible: some View {
+        let card = state.card(redacted: false)
+        let main = state.current ?? state.nextToday
+        let day = state.mode == .finished ? [] : state.day(limit: 6).rows.filter { $0.blockId != main?.id && $0.start >= (main?.start ?? state.date) }
+        var rows = state.cardRows(redacted: false).map { ($0, state.mode == .empty ? WidgetLink.plan : WidgetLink.today) }
+        rows += day.prefix(size == .large ? 4 : 2).map { (WidgetText("\($0.time) \($0.shown.text)", sensitive: $0.shown.sensitive), $0.link) }
+        if size == .large, state.inbox != nil { rows.append((WidgetText(state.inboxSaid), WidgetLink.inbox)) }
+        return AccessibleCard(cap: TextCap.homeScreen, state: card.state, name: card.name, kind: card.kind,
+                              said: size == .large ? "\(state.todayHeadSaid)\(main.flatMap { b in state.day(limit: 6).rows.first { $0.blockId == b.id } }.map { " \($0.said)." } ?? " \(card.name.text).")" : state.todayLabel(limit: 3),
+                              link: size == .large && state.mode != .signedOut ? main.map { WidgetLink.today(block: $0.id) } ?? WidgetLink.today : nil,
+                              rows: rows.enumerated().map { CardRow(id: $0.offset, text: $0.element.0, link: size == .large ? $0.element.1 : nil) }) {
+            if state.mode == .signedOut {
+                LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true)
+            } else if state.mode == .empty, !state.weekPlanned {
+                LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
+            }
+        }
     }
 
     // MARK: Medium
 
-    /// At larger text, fewer rows rather than smaller ones, and at the largest the head gives way to a second row.
+    /// At larger text, fewer rows rather than smaller ones.
     private var medium: some View {
-        let tries: [(rows: Int, head: Bool)] = large ? [(2, false), (1, true), (1, false)] : [(3, true), (2, true), (1, true)]
-        return fitted(tries.count) { i in
+        fitted(3) { i in
             VStack(alignment: .leading, spacing: 4) {
-                if tries[i].head { head }
+                head
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(state.day(limit: tries[i].rows).rows) { DayRowView(row: $0, compact: true) }
+                    ForEach(state.day(limit: 3 - i).rows) { DayRowView(row: $0, compact: true) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .oneElement(state.todayLabel(limit: tries[i].rows))
+            .oneElement(state.todayLabel(limit: 3 - i))
         }
     }
 
@@ -85,39 +99,29 @@ public struct TodayView: View {
     /// The day finished, and what it came to.
     @ViewBuilder
     private func finishedLines(done: Bool) -> some View {
-        Message(icon: large ? nil : .today, head: "Nothing else planned today", beside: true)
+        Message(icon: .today, head: "Nothing else planned today", beside: true)
         if done { DoneRow(state: state) }
     }
 
     // MARK: Large
 
     private var rowsAndFooter: some View {
-        // At the largest text, the earlier line goes before the head and the Inbox do.
-        let tries: [(rows: Int, fold: Bool, head: Bool)] = large
-            ? [(4, true, true), (4, false, true), (3, true, true), (3, false, true), (2, false, true), (1, false, true), (1, false, false)]
-            : [6, 5, 4, 3, 2, 1].map { ($0, true, true) }
-        return fitted(tries.count) { i in largeBody(tries[i].rows, fold: tries[i].fold, head: tries[i].head) }
+        fitted(6) { largeBody(6 - $0) }
             .accessibilityElement(children: .contain)
     }
 
-    private func largeBody(_ n: Int, fold: Bool, head: Bool) -> some View {
+    private func largeBody(_ n: Int) -> some View {
         let day = state.day(limit: n)
         return VStack(alignment: .leading, spacing: 0) {
-            if head { self.head.padding(.bottom, 4).accessibilityElement(children: .ignore).accessibilityLabel(state.todayHeadSaid) }
+            head.padding(.bottom, 4).accessibilityElement(children: .ignore).accessibilityLabel(state.todayHeadSaid)
             if state.mode == .finished {
                 VStack(alignment: .leading, spacing: 4) { finishedLines(done: true) }
                     .padding(.bottom, 6)
                     .oneElement("Nothing else planned today.\(state.finishedSaid)")
-            } else if fold, let earlier = day.earlier {
+            } else if let earlier = day.earlier {
                 AppLinkView(url: WidgetLink.today, said: "Earlier: \(earlier.earlierSaid)") {
-                    // At the accessibility sizes the word goes above, as a row's time does.
-                    let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
-                    layout {
-                        if large {
-                            Text("Earlier").font(Type.caption).foregroundStyle(palette.ink3).lineLimit(1)
-                        } else {
-                            TimeColumn(text: "Earlier")
-                        }
+                    HStack(spacing: 8) {
+                        TimeColumn(text: "Earlier")
                         CountsRow(counts: earlier)
                     }
                     .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
@@ -142,11 +146,11 @@ public struct TodayView: View {
                 let button = state.weekPlanned ? nil : (title: state.planTitle, url: WidgetLink.plan)
                 if i < 2 { head.accessibilityHidden(true) }
                 if size == .medium {
-                    Message(icon: large ? nil : .today, head: "Nothing planned today", sub: sub, beside: true).oneElement(state.todayLabel(limit: 0))
+                    Message(icon: .today, head: "Nothing planned today", sub: sub, beside: true).oneElement(state.todayLabel(limit: 0))
                     Spacer(minLength: 0)
                     if let button { LinkButton(title: button.title, url: button.url, filled: true) }
                 } else {
-                    Placeholder(icon: large ? nil : .today, head: "Nothing planned today", sub: sub, button: button)
+                    Placeholder(icon: .today, head: "Nothing planned today", sub: sub, button: button)
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel(state.todayLabel(limit: 0))
                 }
@@ -160,19 +164,15 @@ public struct TodayView: View {
 
     private var head: some View {
         let head = state.todayHead
-        // At the accessibility sizes the date goes, and the last sync, which can't, takes a line of its own.
-        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        return layout {
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(head.left).font(Type.eyebrow).foregroundStyle(palette.ink).lineLimit(1)
-            if !large { Spacer(minLength: 0) }
-            if !large || state.staleSince != nil {
-                HStack(spacing: 4) {
-                    if state.staleSince != nil { Icon(name: .clock, size: 12, with: .caption) }
-                    Text(head.right).lineLimit(1)
-                }
-                .font(Type.caption)
-                .foregroundStyle(palette.ink3)
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                if state.staleSince != nil { Icon(name: .clock, size: 12, with: .caption) }
+                Text(head.right).lineLimit(1)
             }
+            .font(Type.caption)
+            .foregroundStyle(palette.ink3)
         }
     }
 
@@ -181,7 +181,7 @@ public struct TodayView: View {
     private var tomorrowRow: some View {
         if let t = state.tomorrow, let said = state.tomorrowSaid {
             let name = BlockName(t).shown
-            let row = LinkRow(icon: large ? nil : .clock) {
+            let row = LinkRow(icon: .clock) {
                 (Text("Tomorrow, \(time(t.start)): ") + Text(name.text)).privacySensitive(name.sensitive)
             }
             if size == .large { AppLinkView(url: WidgetLink.today, said: said) { row } } else { row }
@@ -190,7 +190,7 @@ public struct TodayView: View {
 
     @ViewBuilder
     private var inboxRow: some View {
-        let row = LinkRow(icon: large ? nil : .inbox) { Text(state.inboxLine) }
+        let row = LinkRow(icon: .inbox) { Text(state.inboxLine) }
         if size == .large {
             AppLinkView(url: WidgetLink.inbox, said: state.inboxSaid) { row }
         } else {
@@ -230,25 +230,11 @@ struct DayRowView: View {
     let row: DayRow
     let compact: Bool
     @Environment(\.palette) private var palette
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                // At the accessibility sizes the time and state go above, so the name has the row's width, whole.
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        Text(row.time).font(Type.caption).monospacedDigit().foregroundStyle(palette.ink3).lineLimit(1)
-                        state.foregroundStyle(palette.ink2)
-                    }
-                    block(state: false)
-                }
-            } else {
-                HStack(spacing: 8) {
-                    TimeColumn(text: row.time)
-                    block(state: true)
-                }
-            }
+        HStack(spacing: 8) {
+            TimeColumn(text: row.time)
+            block
         }
         .padding(.vertical, compact ? 1 : 2)
     }
@@ -257,7 +243,7 @@ struct DayRowView: View {
         row.kind.map { palette.kind($0) } ?? (palette.line, palette.wash, palette.ink2)
     }
 
-    private func block(state shown: Bool) -> some View {
+    private var block: some View {
         let c = colors
         let ink: Color = switch row.status {
         case .now, .paused: palette.ink
@@ -267,10 +253,10 @@ struct DayRowView: View {
         default: c.ink
         }
         return HStack(spacing: 6) {
-            Name(text: row.shown, lines: shown ? 1 : 2)
+            Name(text: row.shown, lines: 1)
                 .strikethrough(row.status == .done)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if shown { state.layoutPriority(1) }
+            state.layoutPriority(1)
         }
         .font(row.status == .now || row.status == .paused ? Type.font(15, .subheadline, weight: .semibold) : Type.meta)
         .foregroundStyle(ink)
@@ -347,15 +333,14 @@ struct DayRowView: View {
 @available(iOS 17.0, macOS 14.0, *)
 /// A full-width link line at a widget's foot, 44 points tall: an icon, the words, and a chevron.
 private struct LinkRow<Words: View>: View {
-    /// None at the accessibility sizes, where the words need the room.
-    let icon: IconName?
+    let icon: IconName
     @ViewBuilder let words: Words
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 8) {
-            if let icon { Icon(name: icon, size: 20, with: .subheadline).foregroundStyle(palette.ink2) }
-            words.font(Type.meta).foregroundStyle(palette.ink).lineLimit(icon == nil ? 2 : 1).fixedSize(horizontal: false, vertical: true)
+            Icon(name: icon, size: 20, with: .subheadline).foregroundStyle(palette.ink2)
+            words.font(Type.meta).foregroundStyle(palette.ink).lineLimit(1)
             Spacer(minLength: 0)
             Icon(name: .chevron, size: 16, with: .subheadline).foregroundStyle(palette.ink3)
         }

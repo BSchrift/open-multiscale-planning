@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
+import { addDay, addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -82,7 +82,7 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   await page.screenshot({ path: info.outputPath('oneoffs.png'), fullPage: true });
 });
 
-test('adds one offs of each kind, and gives one a day in place', async ({ page }, info) => {
+test('adds one offs of each kind, and gives one a day in its popup', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openOneOffs(page, phone);
 
@@ -106,13 +106,8 @@ test('adds one offs of each kind, and gives one a day in place', async ({ page }
   await expect(pane(page, 'One offs').getByText(/on the last weekday, next Thu Dec 31/)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  const add = pane(page, 'One offs').getByRole('button', { name: 'Add day for Tidy the shed' });
-  if (phone) await expectTapTarget(add);
-  await add.click();
-  const day = pane(page, 'One offs').getByRole('form', { name: 'Dates for Tidy the shed' });
-  await day.getByLabel('Day', { exact: true }).fill('2026-11-04');
-  await day.getByRole('button', { name: 'Add day' }).click();
-  await expect(pane(page, 'One offs').getByRole('button', { name: 'Wed, update day for Tidy the shed' })).toHaveText('Wed');
+  await addDay(page, 'Tidy the shed', '2026-11-04');
+  await expect(oneOffRow(page, 'Tidy the shed').locator('.dlmeta')).toHaveText('Wed');
   const names = await boxes(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(names.slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);
 });

@@ -404,8 +404,6 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   beside that button, never inside it, and in full words where it's short for something (`metaSaid`). A check or `KindMark`
   leads; at most one action trails, there at rest. No chevron, and no control inside the button: `expectItemRows()` checks.
   A search field's rows are options instead, each named with everything it shows: `expectOptionsSaid()` checks.
-  A one off's day is a control in its meta line, quiet, beside the title's button and over its press area: "Due Wed", named
-  "Due Wed, update date for Pay the gas bill". A day gone by has the Overdue pill after the line.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column. `chevron-right` only where it goes
   to another page or opens a list.
 - **`Loading`**, **`Empty`** and **`Failed`**: a page on its way draws its head at once, a spinner after half a second, and says
@@ -452,11 +450,11 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
   offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
   edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
-  known), then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
+  known), then Overdue on a one off whose day has passed, then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
   then `has details` with the notes mark and `done` once ticked; the meta beside it is read on its own, its times in full
   words where it's `Said`. A long
   name wraps in its own column and the circle, the meta and the end stay on its first line; meta that would take more than
-  two fifths of the row goes under the name. `children` go under those, such as the editor a one off's day opens, and `end` ends the
+  two fifths of the row goes under the name. `children` go under those, such as Until a day…'s field, and `end` ends the
   row. **`SelectRow`** is the same row while selecting, with a `Checkbox` in the circle's place and the whole row its
   label, tinted when picked.
   - The handle that reorders, a goal's own tasks' `end`, is the `drag` icon in `--ink-3` with no box, 44pt to press on
@@ -511,8 +509,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks: {n} to other days, {n} to To schedule. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
-| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, a project, a one off with a deadline |
-| Give it a day, or change it | **Add day**, **Update day**, **Clear day** | | Moved {name} to {date}. Removed the day from {name}. | a one off, on its row and in its form |
+| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, a project, a one off in planning and Process |
+| Give it a day, or change it | **Add day**, **Clear day** | | Moved {name} to {date}. Removed the day from {name}. | a one off, in its popup and its form |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
 | Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |

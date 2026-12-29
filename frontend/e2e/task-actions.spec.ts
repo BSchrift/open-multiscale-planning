@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { belongsTo, expectNoSideways, expectTapTarget, openSeeded, pane } from './seed';
+import { belongsTo, expectNoSideways, expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
 
@@ -80,7 +80,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await expect(toast(page).getByText('Changed Return the drill.')).toBeVisible();
-  await expect(pane(page, 'One offs').getByRole('button', { name: 'Wed to Fri, update day for Return the drill' })).toBeVisible();
+  await expect(oneOffRow(page, 'Return the drill').getByText(/^Wed to Fri/)).toBeVisible();
 
   // Mark done stays in the popup, as a block's does, with Undo putting the task back.
   await row.click();

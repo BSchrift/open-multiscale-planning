@@ -38,13 +38,13 @@ describe('One offs on desktop', () => {
     expect(checkboxes()).toEqual(['Mend the gate done', 'Return the drill done', 'Tidy the shed done', 'Feed the fish done', 'Sharpen the knives done']);
     expect(checkboxes(repeating())).toEqual(['Feed the fish done', 'Sharpen the knives done']);
     expect(lineOf('Mend the gate')).toBe('Tomorrow to Fri, 1h');
-    expect(lineOf('Tidy the shed')).toBe('Add day');
+    expect(box('Tidy the shed').closest('.taskline')!.querySelector('.dlmeta')).toBeNull();
     expect(lineOf('Feed the fish')).toBe('Weekly, next Mon Nov 9');
     expect(lineOf('Sharpen the knives')).toBe('6 weeks after last done, next after first done');
     expect(screen.queryByText('Write the report')).toBeNull();
   });
 
-  it('says each day in its row, a deadline, hours and Overdue, its day the one control beside the name', async () => {
+  it('says each day in its row, a deadline, hours and Overdue', async () => {
     await renderScreen('oneoffs', {
       seed: async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Book the vet', schedule: { type: 'once', from: '2026-10-28' }, next_due: '2026-10-28', estimate_min: 15 }, 'vet');
@@ -56,9 +56,10 @@ describe('One offs on desktop', () => {
     expect(lineOf('Book the vet')).toBe('Wed Oct 28, 15mOverdue');
     expect(lineOf('Pay the gas bill')).toBe('Due Wed, 10m');
     expect(lineOf('Collect the parcel')).toBe('Fri, 2pm to 4pm');
-    for (const name of ['Wed Oct 28, update day for Book the vet', 'Due Wed, update date for Pay the gas bill', 'Fri, 2pm to 4pm, update day for Collect the parcel']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
-    // The estimate is read in words, and the title's button holds no other control.
-    expect(within(box('Book the vet').closest<HTMLElement>('.taskline')!).getByText('15 minutes')).toHaveClass('sr');
+    // The line only says it: the day is changed in the task's popup.
+    for (const line of document.querySelectorAll('.dlmeta')) expect(line.querySelector('button')).toBeNull();
+    // It's read in full words, and the title's button holds no other control.
+    expect(within(box('Book the vet').closest<HTMLElement>('.taskline')!).getByText('Wednesday, October 28, 15 minutes')).toHaveClass('sr');
     expectItemRows();
   });
 
@@ -144,7 +145,7 @@ describe('One offs on desktop', () => {
     expect(screen.getByRole('button', { name: 'Add one off' })).toBeInTheDocument();
   });
 
-  it('adds one offs from the form, and dates one in place', async () => {
+  it('adds one offs from the form, and dates one in its popup', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     const form = await addForm();
     await userEvent.type(within(form).getByLabelText('Title'), 'Clean the oven');
@@ -153,9 +154,11 @@ describe('One offs on desktop', () => {
     await waitFor(() => expect(checkboxes(repeating())).toContain('Clean the oven done'));
     expect(lineOf('Clean the oven')).toBe('Monthly on the 2nd, today, 30m');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add day for Tidy the shed' }));
-    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-04' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tidy the shed' }));
+    const popup = await screen.findByRole('dialog', { name: 'Tidy the shed' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(lineOf('Tidy the shed')).toBe('Wed'));
     expect(checkboxes().slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);
     expect((await getRecord(t.db, 'task', 'undated'))?.next_due).toBe('2026-11-04');
@@ -246,12 +249,13 @@ describe('a one off at a time of day', () => {
     expect((await getRecord(t.db, 'task', 'pass'))?.time).toBe(540);
   });
 
-  it('takes its block to a new date set in place, with Undo', async () => {
+  it('takes its block to a new day set in its popup, with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: timed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Wed, update day for Renew passport' }));
-    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-05' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Update day' }));
-    expect(await screen.findByText('Moved Renew passport to Nov 5 and placed it at its set time, Thu, 9am.')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
+    const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-05' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/placed it at its set time, Thu, 9am\./)).toBeVisible();
     expect((await block(t, '2026-11-04'))?.cancelled).toBe(true);
     expect((await block(t, '2026-11-05'))?.start).toBe('2026-11-05T15:00:00Z');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -452,7 +456,7 @@ describe('One offs on phone', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add one off' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await screen.findByText('Post the letter')).toBeVisible();
-    expect(lineOf('Post the letter')).toBe('Add day, 30m');
+    expect(lineOf('Post the letter')).toBe('30m');
     expect(add).toHaveFocus();
 
     await userEvent.click(box('Post the letter'));

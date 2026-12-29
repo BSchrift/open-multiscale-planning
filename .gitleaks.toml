@@ -2,8 +2,8 @@
 [extend]
 useDefault = true
 
-# SQLite's own source, as sqlite.org publishes it, has function names that look like keys. It arrives with #917, where
-# ios-project.test.ts holds it to its checksum, so nothing else can be in it.
+# SQLite's own source, as sqlite.org publishes it, has function names that look like keys. ios-project.test.ts holds it to
+# its checksum, so nothing else can be in it.
 [allowlist]
 paths = [
   '''(^|/)(node_modules|cdk\.out|dist|dist-electron|release|DerivedData)/''',

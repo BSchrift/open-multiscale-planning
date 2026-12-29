@@ -173,8 +173,8 @@ Each feature area has its own page, so changes to different areas don't touch th
 - **The planning block's Free this time**, on Today's Now card, has no test at any layer.
 - **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Choose a time) is tested in
   `today.quickMenu.test.tsx` only. The e2e specs open the menu and list the items.
-- **Week's "Schedule both at the same time?"** has component tests (`week.test.tsx`) but no e2e drop of a block onto
-  another, at either size. Today's is reached by arrow keys only.
+- **Week's "Schedule both at the same time?"** has component tests (`week.test.tsx`), and an e2e move by the arrow keys at
+  desktop size, but no e2e drop of a block onto another, at either size. Today's is reached by arrow keys only.
 - **Offline and network interruption** have their own suites (browser, stack, Mac app, iPhone).
 
 ## When the iPhone tests run

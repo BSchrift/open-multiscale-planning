@@ -184,7 +184,6 @@
 
 .tagfillslayer {
   overflow: hidden;
-  color: transparent;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   pointer-events: none;
@@ -201,7 +200,13 @@
   flex: none;
 }
 
-.tagfills > .tagfillsfield {
+/* Over the look the field's own class gives both, such as Process's title's: the layer shows only its fills, and the
+   field them through it. */
+[data-layout] .tagfills > .tagfillslayer {
+  color: transparent;
+}
+
+[data-layout] .tagfills > .tagfillsfield {
   background: transparent;
 }
 
@@ -330,6 +335,11 @@
   white-space: nowrap;
 }
 
+/* As wide as its words and the room round them, some of which its margins take back (ds.css). */
+.tagfilterbtn:not(.pills) {
+  max-width: calc(100% + var(--space-1));
+}
+
 .tagfilterbtn.pills {
   overflow: hidden;
 }
@@ -344,6 +354,11 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Show all follows the button, which is outlined then, so its hover keeps clear of its edge. */
+.tagslotwrap + .btn.plain {
+  margin-inline-start: 0;
 }
 
 /* Icons in the slot grow with its text. */

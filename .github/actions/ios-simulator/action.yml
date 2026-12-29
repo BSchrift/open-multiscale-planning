@@ -18,7 +18,7 @@ runs:
     - run: npm ci --ignore-scripts
       shell: bash
       working-directory: frontend
-    # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then. So the
+    # Capacitor's frameworks come from GitHub's release downloads, which fail now and then. So the
     # Swift packages are cached by Package.resolved and, when the cache doesn't have them, resolved before the build
     # with retries, into the DerivedData the build uses. With them cached, the build resolves its package graph from
     # them as it starts, so a step of its own would only load the project twice. The cache is saved as soon as it's
@@ -32,7 +32,7 @@ runs:
         key: spm-${{ runner.os }}-${{ hashFiles('frontend/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
     - name: Resolve Swift packages
       if: steps.spm.outputs.cache-hit != 'true'
-      run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
+      run: node ios/App/CSQLite/patch-plugin.mjs && ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
       shell: bash
       working-directory: frontend
     - if: steps.spm.outputs.cache-hit != 'true'

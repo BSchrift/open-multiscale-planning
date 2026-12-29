@@ -10,6 +10,7 @@ import { appIdentity } from './electron/identity';
 import { contentSecurityPolicy } from './electron/security';
 import { loadAppConfig, loadPrivacyUrl } from './src/core/appConfig';
 import type { Retention } from './src/core/retention';
+import { licensesPlugins } from './scripts/licenses';
 import { macBuild, shellHashes } from './scripts/shell-hash';
 import { releaseKeyIn } from './scripts/sign-release.mjs';
 
@@ -46,6 +47,8 @@ const config = { ...appConfig, version, build, release, shell, settings: forEnv(
 // updates.
 const releaseKey = releaseKeyIn(configDir, config.env);
 
+const openSource = licensesPlugins(import.meta.dirname);
+
 export default defineConfig({
   plugins: [
     react(),
@@ -70,6 +73,7 @@ export default defineConfig({
         this.emitFile({ type: 'asset', fileName: 'ios.html', source: html.replace('<head>', `<head>\n    ${meta}`) });
       },
     },
+    openSource.page,
   ],
   // ENV picks the backend this build talks to, local (the default), staging or prod, and its retention block, unless
   // RETENTION names another. LOCAL_API_URL picks a local stack.
@@ -81,7 +85,7 @@ export default defineConfig({
   base: '/',
   build: { outDir: 'dist', sourcemap: true },
   // The OPFS database worker (platform/opfs.worker.ts) is a module, as SQLite's WebAssembly build is.
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [openSource.worker] },
   // As SQLite's WebAssembly build asks. Only the worker imports it, so prebundling would find it late and reload the page.
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   // The dev server the browser tests start doesn't watch the files: an edit saved while a run goes on would reach the

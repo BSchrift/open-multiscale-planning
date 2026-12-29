@@ -7,10 +7,13 @@
 // In a form, the list drops over the fields from under Title while Title has focus and what's typed matches, with the
 // form's own place first; Esc closes it before the form. Picking a task opens its popup over the form, which stays, with
 // the page behind inert; when the popup closes, focus is back in Title, the text kept and the new task lit again.
+// Every other title of a task is the same field without the search (TitleField), as each takes tags (tags.tsx), whose list
+// takes the tasks' place while the caret is in a tag word.
 
 import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, MutableRefObject } from 'react';
+import type { ComponentProps, KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { openTasks } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import { useNav, useOverlay } from '../../app/nav';
@@ -20,6 +23,8 @@ import { Icon } from '../../components/ds/Icon';
 import { cellId, count, isGrid, mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
 import { openFindable, search } from './existing';
+import { CaptureLine } from './tags';
+import type { TitleTags } from './tags';
 import type { FoundTask, TaskFinder } from '.';
 
 /**
@@ -264,7 +269,7 @@ export function useTaskSearch(o: {
       ),
     [shown, listId, groups, at, cell, total],
   );
-  const list = finder && (
+  const list = (
     <>
       {rows}
       {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
@@ -281,72 +286,88 @@ export function useTaskSearch(o: {
   return { shown, total, combo, list, onKeys, light, rowOf };
 }
 
-export interface FindTitleProps {
-  /** The field's wrapper's class, and its label's: each form lays out its fields its own way. */
-  className: string;
-  labelClassName?: string;
-  value: string;
-  onChange(value: string): void;
-  autoFocus?: boolean;
-  maxLength?: number;
+/** The search a form's Title is, of the tasks you have. */
+export interface TitleSearch {
   /** The place the form adds to: its heading in the list, and its value in Belongs to. */
   group: string;
   place: string;
   /** The new task's row: "New task", or "New one off". */
   newWords: string;
   chip?: ((key: string) => FoundChip | undefined) | undefined;
-  inputRef?: MutableRefObject<HTMLInputElement | null>;
-  /** Ties the form's error to Title, from useFieldError's field(). */
-  tie?: { 'aria-invalid'?: true; 'aria-describedby'?: string };
 }
 
-/** An add form's Title, a search of the tasks you have, with its list under it. Choosing the new task adds it. */
-export function FindTitle(props: FindTitleProps) {
+/**
+ * A task's title, wherever one is typed outside Capture: its field, with what it saves and the list of tags under it, and
+ * with find a search of the tasks you have, whose new task adds it. The rest is the input's own, such as its name or the
+ * form's error tied to it.
+ */
+export function TitleField({
+  tags,
+  find: search,
+  wrapClassName = '',
+  label,
+  labelClassName,
+  value,
+  onChange,
+  ...input
+}: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'ref'> & {
+  tags: TitleTags;
+  find?: TitleSearch | undefined;
+  /** The field's wrapper's class, and its label's: each form lays out its fields its own way. */
+  wrapClassName?: string;
+  label?: string;
+  labelClassName?: string;
+  value: string;
+  onChange(value: string): void;
+}) {
   const id = useId();
-  const find = useFormSearch({
-    text: props.value,
-    group: props.group,
-    place: props.place,
-    newWords: props.newWords,
-    chip: props.chip,
-    onNew: () => find.field.ref.current?.form?.requestSubmit(),
-  });
-  const { ref, ...field } = find.field;
+  const find = useFormSearch({ text: value, tags, search, onNew: () => tags.line.input.current?.form?.requestSubmit() });
   return (
-    <div className={`${props.className} findfield`}>
-      <label className={props.labelClassName} htmlFor={id}>
-        Title
-      </label>
-      <input
-        ref={(el) => {
-          ref.current = el;
-          if (props.inputRef) props.inputRef.current = el;
-        }}
+    <div className={`${wrapClassName} findfield`}>
+      {label && (
+        <label className={labelClassName} htmlFor={id}>
+          {label}
+        </label>
+      )}
+      <CaptureLine
+        tags={tags.line}
         id={id}
         className="field"
-        autoFocus={props.autoFocus}
-        maxLength={props.maxLength}
-        value={props.value}
-        {...props.tie}
-        {...field}
+        maxLength={MAX_TITLE}
+        value={value}
+        {...input}
+        {...find.field}
+        onFocus={(event) => {
+          input.onFocus?.(event);
+          find.focus(true);
+        }}
+        onBlur={() => find.focus(false)}
+        onKeyDown={(event) => {
+          input.onKeyDown?.(event);
+          find.onKeys(event);
+        }}
         onChange={(event) => {
-          props.onChange(event.target.value);
+          onChange(event.target.value);
           find.typing();
         }}
       />
+      {tags.saves}
+      {tags.list}
       {find.list}
     </div>
   );
 }
 
 /**
- * Title's search in a form that adds a task to one place. group is that place's heading in the list, listed first, and
- * place its value in the task popup's Belongs to, listed first there. onNew adds the new task, as the form's Add does.
+ * Title's lists in a form: the tags', and with search the tasks', its place's heading listed first, and that place first
+ * in Belongs to in the popup of one it opens. onNew adds the new task, as the form's Add does.
  */
-function useFormSearch(o: { text: string; group: string; place: string; newWords: string; onNew(): void; chip?: ((key: string) => FoundChip | undefined) | undefined }) {
-  const finder = useOwnFinder({ first: o.group, here: o.place });
+function useFormSearch(o: { text: string; tags: TitleTags; search: TitleSearch | undefined; onNew(): void }) {
+  const { tags, search } = o;
+  const own = useOwnFinder(search && { first: search.group, here: search.place });
+  const finder = search && own;
   const overlay = useOverlay();
-  const ref = useRef<HTMLInputElement | null>(null);
+  const ref = tags.line.input;
   const [focused, setFocused] = useState(false);
   // Esc closes the list until the next key.
   const [closed, setClosed] = useState(false);
@@ -357,17 +378,20 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
   const s = useTaskSearch({
     finder,
     typed,
-    active: !!typed && !closed && (focused || up),
+    active: !!typed && !closed && (focused || up) && !tags.open,
     // With nothing to list it closes, so the form is as it was.
     show: (total) => total > 0,
-    newWords: o.newWords,
+    newWords: search?.newWords ?? '',
+    named: tags.titleOf,
     onNew: o.onNew,
     onPick: (key) => {
       setAway(key);
-      void finder.pick(key);
+      void finder?.pick(key);
     },
-    chip: o.chip,
+    chip: search?.chip,
+    said: (matched) => tags.said || matched,
   });
+  const listing = s.shown || tags.open;
 
   // While the popup is up, what's behind it is inert, as VoiceOver doesn't reliably keep to aria-modal: the page and
   // the form's own sheet. Undone as the popup goes, before its focus handling gives focus back to Title.
@@ -383,17 +407,17 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
       for (const element of behind) element.removeAttribute('inert');
     };
   }, [up]);
-  // While the list shows, the form and its sheet are marked, so on phone it takes the place of the form's other fields
+  // While a list shows, the form and its sheet are marked, so on phone it takes the place of the form's other fields
   // (searchlist.css). A :has() there would be checked on every form and sheet the app opens.
   useLayoutEffect(() => {
     const form = ref.current?.form;
-    if (!s.shown || !form) return;
+    if (!listing || !form) return;
     const marked = [form, ...(form.parentElement?.matches('.sheet') ? [form.parentElement] : [])];
     for (const element of marked) element.setAttribute('data-finding', '');
     return () => {
       for (const element of marked) element.removeAttribute('data-finding');
     };
-  }, [s.shown]);
+  }, [listing]);
   // The popup closed: back in Title with the caret at the end, so typing goes on, the new task lit, so Enter adds, and
   // the task's row in view. Unless focus went elsewhere, such as to a toast's Undo.
   useEffect(() => {
@@ -410,11 +434,11 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
   // Opened low on the page, as Pick's form at a card's foot often is, the list is scrolled into view whole, and again as
   // it grows: it can open on a practice alone, before the open tasks, read a frame later, arrive.
   useEffect(() => {
-    const id = s.shown && ref.current?.getAttribute('aria-controls');
+    const id = listing && ref.current?.getAttribute('aria-controls');
     if (id) document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
-  }, [s.shown, s.total]);
+  }, [listing, s.total]);
 
-  // Esc closes the list before the form. A listener of its own, as the form's sheet or popover catches Esc before React
+  // Esc closes the tasks' list before the form. A listener of its own, as the form's sheet or popover catches Esc before React
   // would; with no list, Esc goes on to the form.
   useEffect(() => {
     const field = ref.current;
@@ -429,15 +453,14 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
   }, [s.shown]);
 
   return {
-    shown: s.shown,
     list: s.list,
-    field: {
-      ref,
-      ...s.combo,
-      onFocus: () => setFocused(true),
-      onBlur: () => setFocused(false),
-      onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void s.onKeys(event),
+    field: tags.combo ?? s.combo,
+    focus: (on: boolean) => {
+      setFocused(on);
+      // The tags' list goes as the tasks' does, so neither stays over the fields once you're in them.
+      if (!on) tags.line.onCaret(null);
     },
+    onKeys: (event: KeyboardEvent<HTMLInputElement>) => void (tags.onKeys(event) || s.onKeys(event)),
     /** For the field's onChange: a key reopens what Esc closed, and lights the new task again. */
     typing: () => {
       setClosed(false);

@@ -1,0 +1,1 @@
+On a computer, Process on an Inbox row has its highlight centred on the word.

@@ -104,8 +104,14 @@
   border-color: transparent;
   background: transparent;
   color: var(--accent-text);
-  /* Flush with the text above it. */
-  padding-inline: 0 var(--space-3);
+  /* Its words are flush with the text above them, while its hover and focus ring reach as far before them as after. */
+  margin-inline: calc(-1 * var(--space-2)) var(--space-1);
+  padding-inline: var(--space-2);
+}
+
+/* After another button in a row there's no text to be flush with, and its hover keeps clear of that button's edge. */
+.row > :not(.plain) + .btn.plain {
+  margin-inline-start: 0;
 }
 
 /* Quiet, holding tag pills, as the tag filter's is when a tag is chosen: outlined at 3:1 in ink-2, to show they're
@@ -115,6 +121,7 @@
   background: var(--card);
   color: var(--ink-2);
   font-weight: var(--fw-regular);
+  margin-inline: 0;
   padding-inline: var(--space-2);
 }
 
@@ -130,10 +137,10 @@
   padding: var(--space-1) var(--space-3);
 }
 
-/* Quiet stays flush with the text above it when compact too, as it is on phone. No stronger than compact's own padding,
-   which it follows, so a screen that gives a button its own keeps it. */
+/* Quiet keeps its own padding when compact too, as it does on phone. No stronger than compact's, which it follows, so a
+   screen that gives a button its own keeps it. */
 :where([data-layout='desktop']) .btn.sm.plain:where(:not(.pills)) {
-  padding-inline: 0 var(--space-3);
+  padding-inline: var(--space-2);
 }
 
 [data-layout='desktop'] .btn.sm.btn-icon {

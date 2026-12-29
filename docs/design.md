@@ -265,10 +265,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
-  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size), `destructive`
-  (outlined, or `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an
-  underlined action inside a line of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every
-  button is 44pt. `icon` and
+  `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size, its
+  hover and focus ring reaching as far before its words as after), `destructive` (outlined, or `filled` when it's the confirming
+  choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line of text).
+  `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
@@ -348,6 +348,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
   tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
   composed. The caller says which words get a fill.
+- **`TitleField`** (`screens/capture/TaskSearch.tsx`): a task's title, wherever one is typed or changed outside Capture.
+  It takes tags as Capture's line does, with the same fills, Saves as line and list, over the fields on desktop and in
+  the form on phone; with `find` it's a search of the tasks you have as well. `useTitleTags` reads the tags for a new
+  task's title, `useTitleEdit` for one being changed, whose own #words stay text until it's typed in.
 - **`TagField`**: an item's tags in the popups, Process and Capture's Add details, as removable `TagPill`s at Label
   size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
   then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;

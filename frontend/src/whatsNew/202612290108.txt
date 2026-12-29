@@ -1,0 +1,1 @@
+Settings lists the open source packages in the apps and the server, with their licenses.

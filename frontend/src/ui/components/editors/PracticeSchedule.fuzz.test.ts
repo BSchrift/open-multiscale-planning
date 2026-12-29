@@ -71,9 +71,27 @@ describe('a practice schedule', () => {
     const slot = fc.tuple(fc.integer({ min: 0, max: 1380 }), fc.integer({ min: 15, max: 60 })).map(([start, length]) => ({ date: '2026-12-14', start, end: start + length }));
     fuzz(anyPractice(), slot, fc.integer({ min: 0, max: 6 }), fc.integer({ min: 0, max: 120 }), (p, s, day, wasMin) => {
       const q = keepQuestion(p, s, day as Weekday, wasMin);
+      if (!q) return;
       const said = [q.what, q.question, q.replaces, ...q.choices.flatMap((c) => [c.label, c.done])].join(' ');
       expect(said).not.toMatch(/NaN|undefined/);
     });
+  });
+
+  it('a new time is asked about only where the session has a set time, and a new length always', () => {
+    const p = (fields: Partial<Practice>) => ({ id: 'p1', title: 'Water the plants', state: 'active', per: 'day', days: [0, 1, 2, 3, 4, 5, 6], target_min: 10, preferred_times: [], ...fields }) as Practice;
+    const moved = (of: Practice, day: Weekday, length = 10) => keepQuestion(of, { date: '2026-12-14', start: 1245, end: 1245 + length }, day, 10);
+    const yes = (of: Practice, day: Weekday) => moved(of, day)?.choices.map((c) => c.label);
+    // Any time, every day or a number of times a week: there's no set time to change.
+    expect(moved(p({}), 0)).toBeNull();
+    expect(moved(p({ per: 'week', sessions: 3, target_min: 30 }), 0)).toBeNull();
+    expect(moved(p({}), 0, 20)?.question).toBe('Use 20m in future weeks too?');
+    // A set time.
+    expect(yes(p({ preferred_times: [420] }), 0)).toEqual(['Yes, on Mondays', 'Yes, every day']);
+    expect(yes(p({ per: 'week', sessions: 3, target_min: 30, preferred_times: [420] }), 0)).toEqual(['Yes, for every session']);
+    // A set time on Mondays only: asked there, for Mondays, and on no other day.
+    const mondays = p({ day_times: [1200, null, null, null, null, null, null] });
+    expect(yes(mondays, 0)).toEqual(['Yes, on Mondays']);
+    expect(moved(mondays, 1)).toBeNull();
   });
 
   it('fixed practices', () => {

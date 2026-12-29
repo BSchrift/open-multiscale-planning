@@ -1,0 +1,1 @@
+Moving a practice that has no set time no longer asks about future weeks.

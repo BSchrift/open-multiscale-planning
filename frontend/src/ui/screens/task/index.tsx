@@ -9,6 +9,7 @@
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
+// Tags typed in the name join its own on Save, as Capture takes them.
 // Its frame, PopupShell, is the one a practice's and a planning block's popups have too.
 
 import { useEffect, useId, useState } from 'react';
@@ -44,8 +45,9 @@ import { datesError, datesFields, TaskDates } from './TaskDates';
 import type { DatesFor } from './TaskDates';
 import { TaskActions } from './TaskActions';
 import { PopupShell } from './PopupShell';
+import { useTitleEdit } from '../capture/tags';
 import './task.css';
-import { Button, TagField, useTagList } from '../../components/ds';
+import { Button, TagField } from '../../components/ds';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
@@ -231,7 +233,6 @@ function TaskPopup(props: {
     return recorded(w.sql, { writes: [...moved.writes, ...edited.writes, ...tagged] });
   });
   const noteId = useId();
-  const [title, setTitle] = useState(task.title);
   const [estimate, setEstimate] = useState(task.estimate_min ?? 0);
   const [place, setPlace] = useState(placeOf(task));
   const [notes, setNotes] = useState(task.notes ?? '');
@@ -249,13 +250,12 @@ function TaskPopup(props: {
   const [openedTags] = useState(() => tagsOf(task.tags));
   const [tags, setTagsHere] = useState(openedTags);
   const tagsReadable = task.tags == null || Array.isArray(task.tags);
-  const known = useTagList();
+  const { title, setTitle, type, tags: typed, name } = useTitleEdit(task.title, tagsReadable ? tags : null);
   const [error, setError] = useState('');
   // Where the attachments go is settled as it opens, so adding the first or removing the last never moves them.
   const [attachedFirst] = useState(props.attached);
   const phone = layout === 'phone';
 
-  const name = title.trim();
   const notesValue = notes.trim() ? notes : null;
   const moved = place !== placeOf(task) ? places.find((p) => p.value === place) : undefined;
   const edits: Fields<'task'> = {
@@ -275,8 +275,8 @@ function TaskPopup(props: {
   // As the dates have it, so a repeat chosen here can't go to a backlog either.
   const repeats = draft.type !== 'once';
   const dated = moved?.goalId ? dateOf(task) : '';
-  const added = tags.filter((tag) => !openedTags.includes(tag));
-  const removed = openedTags.filter((tag) => !tags.includes(tag));
+  const added = typed.tags.filter((tag) => !openedTags.includes(tag));
+  const removed = openedTags.filter((tag) => !typed.tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
   const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
@@ -328,9 +328,10 @@ function TaskPopup(props: {
       label={task.title}
       name={title}
       rename={(name) => {
-        setTitle(name);
+        type(name);
         setError('');
       }}
+      tags={typed}
       leave={leave}
       close={close}
       top={
@@ -373,8 +374,8 @@ function TaskPopup(props: {
       />
       {tagsReadable && (
         // The tag list is read on first reaching the field, by pointer or by Tab.
-        <div onFocus={known.load} onPointerDown={known.load}>
-          <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
+        <div onFocus={typed.load} onPointerDown={typed.load}>
+          <TagField tags={tags} onChange={setTagsHere} known={typed.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
         </div>
       )}
       <NotesField value={notes} onChange={setNotes} />

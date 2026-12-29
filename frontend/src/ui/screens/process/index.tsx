@@ -20,8 +20,7 @@
 // Tags change as they go, inside its Undo.
 //
 // params.planning is the week being planned, so Add to this week adds to that plan; params.item opens on one item.
-// params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
-// and the week isn't offered, since weekly planning follows.
+// params.stretchStart and stretchEnd are the stretch being planned: its projects come first, and new projects end with it.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
@@ -408,7 +407,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * Changes to the item on the card, each saved as it's made. Its reverse joins the item's, for one Undo. Both go to the
    * item the change was made on, by its id: the card may have moved on by the time the change saves.
    */
-  const edit = useMutation(async (w, id: string, fields: Fields<'task'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] })));
+  const edit = useMutation(async (w, id: string, fields: Fields<'task'>, tags: readonly string[]) => {
+    const { writes } = await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] });
+    return recorded(w.sql, { writes: tags.length ? [...writes, ...(await setTags(w, 'task', id, { add: tags })).writes] : writes });
+  });
   const keepReverse = (itemId: string, reverse: RecordWrite) =>
     setEdits((all) => {
       const now = all[itemId] ?? [];
@@ -417,11 +419,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const fields = Object.fromEntries(Object.entries(reverse.fields).filter(([f]) => !known.has(f)));
       return Object.keys(fields).length ? { ...all, [itemId]: [{ ...reverse, fields }, ...now] } : all;
     });
-  /** control names the slider, whose quick changes the undo history takes as one. */
-  const save = async (fields: Fields<'task'>, control?: string) => {
+  /** tags are ones to add with the fields. control names the slider, whose quick changes the undo history takes as one. */
+  const save = async (fields: Fields<'task'>, tags: readonly string[] = [], control?: string) => {
     if (!item) return false;
     const { id } = item;
-    const done = await edit.run(id, fields);
+    const done = await edit.run(id, fields, tags);
     if (!done) return false;
     for (const reverse of done.reverse.writes) keepReverse(id, reverse);
     const words = `Saved ${fields.title ?? name}.`;
@@ -919,7 +921,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(canLater ? { l: () => setLatering(true) } : {}),
-      ...(stretch ? {} : { w: () => toggleWeek('this'), n: () => toggleWeek('next') }),
+      w: () => toggleWeek('this'),
+      n: () => toggleWeek('next'),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
     const fn = keys[k];
@@ -963,9 +966,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       {cap(k)}
     </kbd>
   );
-  // Planning a stretch, weekly planning comes next, so the week isn't offered. Otherwise the pills choose the week: this
-  // week or next, or planning a week, that week or the one after.
-  const weekToggle = stretch ? null : (
+  // The pills choose the week: this week or next, or planning a week, that week or the one after.
+  const weekToggle = (
     <>
       <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
@@ -1103,7 +1105,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       value={est}
       onChange={(m) => {
         setS({ ...s, est: m });
-        if (item) void save({ estimate_min: m || null }, `estimate:${item.id}`);
+        if (item) void save({ estimate_min: m || null }, [], `estimate:${item.id}`);
       }}
     />
   );
@@ -1217,7 +1219,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onKeepGoing={waiting ? () => retarget(null) : undefined}
       />
     ) : null;
-  const weekKeys: [string, string][] = stretch ? [] : [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
+  const weekKeys: [string, string][] = [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} later={laterOn} onClose={() => setAllKeys(false)} />;
 
   if (phone) {

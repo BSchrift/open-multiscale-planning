@@ -136,7 +136,9 @@
 :where([data-layout='desktop']) .steps{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1);color:var(--ink-3);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .steps .on{color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .planlay{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}
-:where([data-layout='desktop']) .planleft{flex:1 1 280px;min-width:0;max-width:320px;position:sticky;top:8px}
+:where([data-layout='desktop']) .planleft{flex:1 1 280px;align-self:stretch;min-width:0;max-width:320px}
+/* As tall as the week beside it, so what's in it stays in sight. In a narrow window the week goes under it, and it scrolls away. */
+:where([data-layout='desktop']) .planstick{position:sticky;top:8px;z-index:var(--z-raised)}
 :where([data-layout='desktop']) .planright{flex:999 1 560px;min-width:0}
 :where([data-layout='desktop']) .candbtn{display:flex;width:100%;justify-content:space-between;align-items:center;gap:var(--space-2);min-height:48px;padding:var(--space-2) var(--space-1);border:0;background:transparent;text-align:left}
 :where([data-layout='desktop']) .candbtn:hover{background:var(--wash)}

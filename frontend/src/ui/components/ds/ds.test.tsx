@@ -93,9 +93,11 @@ describe('Button', () => {
     expect(css).toMatch(/\.btn \{[^}]*border-radius: var\(--radius-control\)/);
     expect(css).toMatch(/\[data-layout='desktop'\] \.btn\.sm \{[^}]*min-height: var\(--tap-compact\)/);
     expect(css).not.toMatch(/\[data-layout='phone'\] \.btn\.sm/);
-    // Compact quiet is flush as quiet is, by a rule no stronger than compact's own padding, so a screen that gives one
-    // its own keeps it.
-    expect(css).toMatch(/\n:where\(\[data-layout='desktop'\]\) \.btn\.sm\.plain:where\(:not\(\.pills\)\) \{\s*padding-inline: 0 var\(--space-3\)/);
+    // Quiet has the same room on both sides of its words, compact or not, and a margin that takes back the room before
+    // them, so they stay flush with the text above. Compact's rule is no stronger than compact's own padding, so a screen
+    // that gives one its own keeps it.
+    expect(css).toMatch(/\n\.btn\.plain \{[^}]*margin-inline: calc\(-1 \* var\(--space-2\)\) var\(--space-1\);\s*padding-inline: var\(--space-2\);/);
+    expect(css).toMatch(/\n:where\(\[data-layout='desktop'\]\) \.btn\.sm\.plain:where\(:not\(\.pills\)\) \{\s*padding-inline: var\(--space-2\);/);
     // The primary's label is as strong as every other emphasis.
     expect(css).toMatch(/\.btn\.pri \{[^}]*font-weight: var\(--fw-strong\)/);
   });

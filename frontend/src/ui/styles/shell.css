@@ -317,6 +317,12 @@ p {
   [data-layout='phone'] .tabs button {
     min-width: 0;
   }
+
+  /* The Inbox's count grows over its icon rather than out of its tab, which here is barely wider than its word. */
+  [data-layout='phone'] .tabs .tbadge {
+    right: calc(-1 * var(--space-2));
+    left: auto;
+  }
 }
 
 /* From the bar's top, never above it, to the foot of the screen, or to the keyboard: three blurs, each stronger and
@@ -456,6 +462,11 @@ p {
      shortcut: buttons that wrap onto a second row at the largest text still cover the line's foot; measure the bar if
      that's seen. */
   scroll-padding-bottom: calc(max(var(--space-8), env(safe-area-inset-bottom)) + max(var(--tap), calc(var(--lh-label) + 2 * var(--space-2) + 2 * var(--border-hairline))) + var(--space-4));
+  /* On down behind the keyboard's see-through bar and round corners, where the dimmed page showed as a dark strip. */
+  --below: min(var(--keyboard, 0px), 100px);
+  box-shadow:
+    0 var(--below) 0 var(--raised),
+    var(--shadow-3);
 }
 
 /* What was just done in a sheet, with Undo, held at its foot (SheetSays.tsx), over the padding below it. */
@@ -787,8 +798,12 @@ p {
   bottom: 100%;
 }
 
-/* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
+/* "Schedule both at the same time?", fixed under the block let go or the button pressed, over the page (BothAsk.tsx). */
 .bothask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-dialog);
   width: 320px;
   background: var(--raised);
   box-shadow: var(--shadow-2);

@@ -77,14 +77,14 @@ describe('the widgets’ colours', () => {
 });
 
 describe('the iPhone app’s duration wheel', () => {
-  it('draws its popover with tokens.css’s values, in both themes', () => {
+  it('draws its popover, and what’s past the page’s foot over the keyboard, with tokens.css’s values, in both themes', () => {
     const plugin = readFileSync(join(import.meta.dirname, '../../../ios/App/App/DurationPickerPlugin.swift'), 'utf8');
     for (const [name, values] of [
       ['light', theme(':root {')],
       ['dark', theme(":root:not([data-theme='light']) {")],
     ] as const) {
       const copy = swiftTheme(name, plugin);
-      expect([...copy.keys()], name).toEqual(['raised', 'ink', 'accent']);
+      expect([...copy.keys()], name).toEqual(['raised', 'ground', 'ink', 'accent']);
       for (const [role, value] of copy) expect(value, `${name} --${role}`).toBe(rgba(values.get(role)!));
     }
   });

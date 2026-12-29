@@ -14,8 +14,8 @@
 
 //
 // Now and then iOS's WebKit leaves the keyboard's own bar, of arrows and Done, out of the visible part for as long as the
-// keyboard is up, and what stands on the keyboard was behind it. iOS does tell the app the keyboard's whole frame, so
-// the iPhone app says how tall the page is above it (BridgeViewController.swift), and the shorter of the two counts.
+// keyboard is up, and what stands on the keyboard was behind it. The iPhone app can see where the bar is drawn, so it
+// says how tall the page is above it (BridgeViewController.swift), and the shorter of the two counts.
 
 import { useEffect } from 'react';
 

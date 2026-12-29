@@ -152,6 +152,50 @@ test('edits settings in place', async ({ page }, info) => {
   expect(errors).toEqual([]);
 });
 
+// The dev server lists the packages the app names; the Mac app's run of this reads the list its build made.
+test("Open source licenses lists each app's and the server's packages, and a package opens its license", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openSettings(page, phone);
+  const open = pane(page, 'Settings').getByRole('button', { name: 'Open source licenses' });
+  if (phone) await expectTapTarget(open);
+  // A button on a line with links to the site, which only a build with a site has, so one stands in here: its words are
+  // level with a link's, and start where it does.
+  const { below, inset } = await open.evaluate((button) => {
+    const at = (e: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return range.getBoundingClientRect();
+    };
+    const link = Object.assign(document.createElement('a'), { className: 'small source', href: '#', textContent: 'Terms' });
+    button.after(link);
+    const result = { below: at(button).top - at(link).top, inset: at(button).left - button.getBoundingClientRect().left };
+    link.remove();
+    return result;
+  });
+  expect(Math.abs(below), 'above or below the links beside it').toBeLessThanOrEqual(1);
+  expect(inset, 'in from where it starts').toBeLessThanOrEqual(1);
+  await open.click();
+  const p = pane(page, 'Settings');
+  await expect(p.getByRole('heading', { name: 'Open source licenses', level: 1 })).toBeFocused();
+  await expect(p.getByRole('heading', { level: 2 })).toHaveText(['Web, Mac and iPhone', 'Mac', 'iPhone', 'Server']);
+  const apps = p.getByRole('region', { name: 'Web, Mac and iPhone' });
+  for (const name of [/^SQLite Public domain/, /^react MIT/, /^@fontsource-variable\/instrument-sans SIL Open Font License/, /^@sqlite\.org\/sqlite-wasm/, /^@capacitor\/core/, /^@opentelemetry\/sdk-logs/]) {
+    await expect(apps.getByRole('button', { name })).toBeVisible();
+  }
+  // Packages the ones above bring with them, which only a build knows.
+  if (onMac) for (const name of [/^scheduler/, /^tslib/]) await expect(apps.getByRole('button', { name })).toBeVisible();
+  const react = apps.getByRole('button', { name: /^react MIT/ });
+  if (phone) await expectTapTarget(react);
+  await react.click();
+  await expect(apps.getByText(/Permission is hereby granted, free of charge/)).toBeVisible();
+  // The longest names wrap rather than run off the side.
+  expect(await p.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('licenses.png') });
+  expect(errors).toEqual([]);
+});
+
 test("Data retention says what's kept and for how long, from this build's periods, and changes nothing", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];

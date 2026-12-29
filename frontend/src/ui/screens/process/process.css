@@ -308,6 +308,10 @@
 }
 
 /* Only a pencil, so nothing to line up with the text above: in the middle of its button. */
+[data-layout] .pxdesc > .btn.plain {
+  margin-inline: 0;
+}
+
 [data-layout='desktop'] .pxdesc > .btn.plain {
   padding-inline: var(--space-3);
 }

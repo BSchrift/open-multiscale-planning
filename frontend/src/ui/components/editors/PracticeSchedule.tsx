@@ -1,7 +1,7 @@
 // When a practice happens: How often (set days, or a number of times a week on any days or some first), each
 // session's length, and its time, the same every day or one of its own on some days. The editor holds it as a draft and
 // writes it as the practice's fields; practiceRule reads those fields back in plain words, and keepQuestion asks
-// whether a session's new time or length is for future weeks too.
+// whether a session's new time, where it has a set one, or length is for future weeks too.
 
 import { useId, useRef, useState } from 'react';
 import type { Ref } from 'react';
@@ -138,7 +138,8 @@ export interface KeepChoice {
 
 /**
  * After a practice session moved to a new time on its day, or got a new length: what moved, the question, its Yes
- * choices with the narrowest first, and what the widest replaces. No, just this week, always comes first.
+ * choices with the narrowest first, and what the widest replaces. No, just this week, always comes first. Null for a new
+ * time where the practice has no set time that day: it goes at any time, so there's none to change.
  */
 export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOfDay; end: TimeOfDay }, day: Weekday, wasMin: Minutes) {
   const length = slot.end - slot.start;
@@ -152,15 +153,18 @@ export function keepQuestion(p: Practice, slot: { date: LocalDate; start: TimeOf
       replaces: '',
     };
   }
+  if (practiceTime(p, day) === null) return null;
   const what = `${p.title} moved to ${DAY_NAMES[day]!.slice(0, 3)} ${at}.`;
   const question = `Use ${at} in future weeks too?`;
   const days = sorted(practiceDays(p));
-  if (p.per === 'week') return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `${p.title} is now ${at} for every session.` }] as KeepChoice[], replaces: '' };
+  // Only this day has a set time, so a Yes never gives the others one.
+  const onlyDay = usualTime(p) === null;
+  if (p.per === 'week' && !onlyDay) return { what, question, choices: [{ label: 'Yes, for every session', keep: { time: 'every' }, done: `${p.title} is now ${at} for every session.` }] as KeepChoice[], replaces: '' };
   const plural = (d: Weekday) => `${DAY_NAMES[d]}s`;
   const where = isAll(days) ? 'every day' : isWeekdays(days) ? 'every weekday' : isWeekends(days) ? 'on weekends' : `on ${list(days.map(plural))}`;
   const every: KeepChoice = { label: `Yes, ${where}`, keep: { time: 'every' }, done: `${p.title} is now ${at} ${where}.` };
   const onDay: KeepChoice = { label: `Yes, on ${plural(day)}`, keep: { time: 'day' }, done: `${p.title} is now ${at} on ${plural(day)}.` };
-  const choices = !days.includes(day) ? [every] : days.length > 1 ? [onDay, every] : [onDay];
+  const choices = onlyDay ? [onDay] : !days.includes(day) ? [every] : days.length > 1 ? [onDay, every] : [onDay];
   const own = storedDayTimes(p);
   const others = days.filter((d) => d !== day && own?.[d] != null && own[d] !== slot.start);
   const replaces = choices.length > 1 && others.length ? `The last one replaces ${list(others.map((d) => `${DAY_NAMES[d]}'s ${formatTimeOfDay(own![d]!)}`))}.` : '';

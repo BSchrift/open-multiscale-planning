@@ -215,7 +215,7 @@
 [data-layout='phone'] .rcacts { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
 [data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
-[data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
+[data-layout='phone'] .rclink { align-self: flex-start; }
 [data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
 /* Today's sheets draw their rows as Today's cards do, though they open outside it. */
 [data-layout='phone'] .tdsheet .card > :is(.qrow, .rowline) { padding-inline: var(--space-4); }
@@ -298,7 +298,7 @@
 [data-layout='phone'] .tdcal .btn:first-child {
   flex: 1 1 auto;
   justify-content: flex-start;
-  padding-inline: var(--space-2);
+  margin-inline: 0;
   font-weight: var(--fw-regular);
   text-align: left;
 }
@@ -370,15 +370,17 @@
 }
 /* No day yet ends the line on phone, its chevron under the heading's. */
 [data-layout='phone'] .dladd .dlnoday .btn {
-  padding-inline: 0;
+  margin-inline-end: calc(-1 * var(--space-2));
 }
 .dlbig .dlnoday .btn {
   text-align: left;
 }
+/* It ends where the list does, so what the button takes back is the room after its words. */
 [data-layout] .dladd .dldone {
-  padding-inline: var(--space-3) 0;
+  margin-inline: var(--space-1) calc(-1 * var(--space-2));
 }
 .dlbig .dladd :is(.dldone, .dlnoday .btn) {
+  margin-inline-start: 0;
   padding-inline-start: calc(var(--edge) + var(--tap) + 2 * var(--space-1) - var(--border-hairline));
 }
 /* On phone its plus is under the check circles and its words under the names, with room for the focus ring below. */
@@ -387,6 +389,7 @@
 }
 [data-layout='phone'] .dladd > .btn:first-child {
   gap: var(--space-4);
+  margin-inline-start: 0;
   padding-inline-start: calc(var(--edge) + var(--space-1) + (var(--tap) - var(--icon-md)) / 2 - var(--border-hairline));
 }
 /* At the accessibility sizes the list scrolls with the page: focus coming back here as Capture saves brings it clear of the

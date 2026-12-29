@@ -1,5 +1,5 @@
-// "Use 8:30am in future weeks too?" after a practice session moved to a new time on its day, or got a new length, on
-// Week and in planning's Schedule step. A group labelled by its question and described by what moved. It's announced
+// "Use 8:30am in future weeks too?" after a practice session with a set time moved to a new one on its day, or a session
+// got a new length, on Week and in planning's Schedule step. A group labelled by its question and described by what moved. It's announced
 // when it appears rather than taking focus, so arrow keys can go on moving the session; from inside it, Escape is No.
 
 import { useEffect, useId, useState } from 'react';
@@ -23,7 +23,8 @@ export function KeepAsk(props: {
   const q = keepQuestion(props.practice, props.slot, props.day, props.wasMin);
   // Set after it appears, so a screen reader hears it.
   const [said, setSaid] = useState('');
-  useEffect(() => setSaid(`${q.what} ${q.question}`), [q.what, q.question]);
+  useEffect(() => setSaid(q ? `${q.what} ${q.question}` : ''), [q?.what, q?.question]);
+  if (!q) return null;
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
   return (
     <div

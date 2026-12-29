@@ -1,27 +1,27 @@
 // Add something you did: a quiet row under a day's finished list that opens one line, for something done that the app
 // didn't capture, with the time it took if you like. Enter adds it to that day and Esc puts the line away. Done goes no
-// further than today, so a day to come can't take one. With the tag filter on, it starts with the chosen tags, as
-// Capture does, each removable, so what's added shows in the filtered list.
+// further than today, so a day to come can't take one. It takes tags as Capture does: typed in the line, and with the tag
+// filter on it starts with the chosen ones, each removable, so what's added shows in the filtered list.
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { answerBlock } from '../../../core/blocks';
-import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
+import { captureTitle } from '../../../core/captureTitle';
 import type { Clock } from '../../../core/clock';
 import { dayRange, formatDayLong, instantMs, localToInstant, nowInstant, toInstant, today } from '../../../core/dates';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
 import { setTags } from '../../../core/tags';
-import type { TagColour } from '../../../core/tags';
 import { tickOneOff } from '../../../core/tasks';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation } from '../../app/store';
 import { Button } from '../../components/ds/Button';
-import { TagPill } from '../../components/ds/TagPill';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { emptyDraft, oneOffFields } from '../../components/oneoff/draft';
 import { useToast } from '../../components/Toast';
+import { useTitleTags } from '../capture/tags';
+import { TitleField } from '../capture/TaskSearch';
 
 /**
  * Something done that the app didn't capture, added to a day: a one off finished then, now for today and at the day's
@@ -47,7 +47,7 @@ export async function addDone(w: Writer, day: LocalDate, title: string, minutes:
 }
 
 /** tags: the tag filter's, which it starts with. */
-export function AddDone(props: { day: LocalDate; tags: readonly string[]; colourOf(tag: string): TagColour }) {
+export function AddDone(props: { day: LocalDate; tags: readonly string[] }) {
   const { day } = props;
   const { clock } = useApp();
   const toast = useToast();
@@ -55,9 +55,17 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[]; colour
   const [text, setText] = useState('');
   const [minutes, setMinutes] = useState<Minutes>(0);
   const [chosen, setChosen] = useState<readonly string[]>(props.tags);
-  const add = useMutation(async (w, title: string, minutes: Minutes) => recorded(w.sql, await addDone(w, day, title, minutes, clock, chosen)));
+  const tagged = useTitleTags({
+    text,
+    type: setText,
+    other: chosen,
+    remove: (tag) => {
+      setChosen(chosen.filter((t) => t !== tag));
+      tagged.line.input.current?.focus();
+    },
+  });
+  const add = useMutation(async (w, title: string, minutes: Minutes) => recorded(w.sql, await addDone(w, day, title, minutes, clock, tagged.tags)));
   const root = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
   // Put away, the line gives focus back to the row that opens it, ready for the next one.
   const refocus = useRef(false);
   useEffect(() => {
@@ -74,7 +82,7 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[]; colour
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const title = captureTitle(text);
+    const title = captureTitle(tagged.title);
     if (!title || add.pending) return;
     const done = await add.run(title, minutes);
     if (done === undefined) return;
@@ -94,38 +102,23 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[]; colour
     <div ref={root} className="doneadd">
       {open ? (
         <form className="card doneaddform" aria-label="Add something you did" noValidate onSubmit={submit} onKeyDown={escape}>
-          <input
-            ref={field}
-            className="field"
+          <TitleField
+            wrapClassName="stack8 inflow"
+            tags={tagged}
             autoFocus
             aria-label="What you did"
             placeholder="What did you do?"
-            maxLength={MAX_TITLE}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={setText}
             // As in the Tags field, Backspace in the empty field takes off the last tag.
             onKeyDown={(event) => {
               if (event.key === 'Backspace' && !text && chosen.length) setChosen(chosen.slice(0, -1));
             }}
           />
-          {chosen.length > 0 && (
-            <div className="doneaddtags">
-              {chosen.map((tag) => (
-                <TagPill
-                  key={tag}
-                  tag={tag}
-                  colour={props.colourOf(tag)}
-                  onRemove={() => {
-                    setChosen(chosen.filter((t) => t !== tag));
-                    field.current?.focus();
-                  }}
-                />
-              ))}
-            </div>
-          )}
           <div className="doneaddfoot">
             <EstimateSlider label="Time it took" noneLabel="No time" value={minutes} onChange={setMinutes} />
-            <div className="row">
+            {/* A press keeps the field's focus: without it the tags' list closes and moves the button out from under it. */}
+            <div className="row" onPointerDown={(event) => event.preventDefault()}>
               <Button variant="primary" size="compact" type="submit">
                 Add
               </Button>

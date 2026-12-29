@@ -576,6 +576,22 @@ describe('Schedule on desktop', () => {
     expect(screen.queryByRole('group', { name: 'Use 7:15am in future weeks too?' })).toBeNull();
   });
 
+  it('moving a session of a practice at any time asks nothing, and a new length still asks', async () => {
+    await open({
+      seed: async (w) => {
+        await picked(w);
+        await stretch(w);
+        await w.set('practice', 'pr', { preferred_times: [] });
+        await w.create('time_block', { practice_id: 'pr', start: at('2026-11-03', 7), end: at('2026-11-03', 7, 30), tz: ZONE }, 's1');
+      },
+    });
+    fireEvent.keyDown(await screen.findByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ }), { key: 'ArrowDown' });
+    const moved = await screen.findByRole('group', { name: /^Morning stretch, Tue Nov 3, 7:15am to 7:45am, Practice\./ });
+    expect(screen.queryByRole('group', { name: /future weeks/ })).toBeNull();
+    fireEvent.keyDown(moved, { key: 'ArrowDown', shiftKey: true });
+    expect(await screen.findByRole('group', { name: 'Use 45m in future weeks too?' })).toHaveAccessibleDescription('Morning stretch is now 45m on Tuesday.');
+  });
+
   it('Place here over a placed block takes it off to place again, says so first, and Undo puts it all back', async () => {
     const t = await open({
       seed: async (w) => {
@@ -609,6 +625,25 @@ describe('Schedule on desktop', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy());
     expect(await blocks(t, 't1')).toEqual([]);
     expect(await within(row('Paint the fence')).findByText('Tue 3pm')).toBeInTheDocument();
+  });
+
+  it('a press outside the question about an overlap is Cancel, so a task moved while it was open is never placed where it was', async () => {
+    const t = await open({
+      seed: async (w) => {
+        await picked(w);
+        await w.create('time_block', { task_id: 'o1', start: at('2026-11-03', 15), end: at('2026-11-03', 16, 30), tz: ZONE }, 'b1');
+      },
+    });
+    fireEvent.keyDown(await screen.findByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm/ }), { key: 'ArrowRight' });
+    await userEvent.click(within(now()).getByRole('button', { name: 'Place here' }));
+    const ask = await screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
+    // Drawn over the page, not in the list, which the week is drawn over.
+    expect(ask.closest('.planleft')).toBeNull();
+    fireEvent.pointerDown(within(ask).getByText(/^Collect the sources overlaps/));
+    expect(ask).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('group', { name: /^Collect the sources, Tue Nov 3, 2pm to 4pm/ }));
+    expect(ask).not.toBeInTheDocument();
+    expect(await blocks(t, 't1')).toEqual([]);
   });
 
   it('Place here over a placed block: Keep both, with Enter, places beside it, and Cancel places nothing', async () => {
@@ -1184,6 +1219,25 @@ describe('Schedule on phone', () => {
     const ask = await screen.findByRole('dialog', { name: 'Use this in future weeks too?' });
     expect(within(ask).getByRole('group', { name: 'Use 8am in future weeks too?' })).toHaveAccessibleDescription('Morning stretch moved to Tue 8am.');
     await userEvent.click(within(ask).getByRole('button', { name: 'No, just this week' }));
+    expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
+  });
+
+  it('dragging a session of a practice at any time asks nothing', async () => {
+    const t = await phone({
+      seed: async (w) => {
+        await picked(w);
+        await stretch(w);
+        await w.set('practice', 'pr', { preferred_times: [] });
+        await w.create('time_block', { practice_id: 'pr', start: at('2026-11-03', 7), end: at('2026-11-03', 7, 30), tz: ZONE }, 's1');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Tue Nov 3,/ }));
+    const session = await screen.findByRole('slider', { name: /^Morning stretch\./ });
+    holdDown(session, { clientY: 300 });
+    fireEvent.pointerMove(window, { clientY: 348 });
+    fireEvent.pointerUp(window, { clientY: 348 });
+    await waitFor(async () => expect((await getRecord(t.db, 'time_block', 's1'))?.start).toBe(at('2026-11-03', 8)));
+    await waitFor(() => expect(screen.getByRole('slider', { name: /^Morning stretch\./ })).toHaveAttribute('aria-valuetext', expect.stringContaining('8am')));
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
   });
 

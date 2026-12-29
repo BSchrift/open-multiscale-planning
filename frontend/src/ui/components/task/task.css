@@ -88,13 +88,15 @@
 
 [data-layout='phone'] .taskfoot > .addrow > .btn {
   gap: var(--space-4);
+  margin-inline-start: 0;
   padding-inline-start: calc(var(--edge) + var(--space-1) + (var(--tap) - var(--icon-md)) / 2 - var(--border-hairline));
 }
 
 /* With no rows over it, Add task starts where the words do. */
 [data-layout='phone'] .tasklist:has(> .emptylist) .taskfoot > .addrow > .btn {
   gap: var(--space-2);
-  padding-inline-start: 0;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline-start: var(--space-2);
 }
 
 [data-layout='desktop'] .taskfoot > * {

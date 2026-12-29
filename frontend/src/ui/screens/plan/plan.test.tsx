@@ -369,6 +369,33 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await getRecord(t.db, 'objective', 'g3'))?.state).toBe('active'));
     });
 
+    it('asks about a goal put off until this stretch, though planning opens before it starts, and one put off here waits', async () => {
+      const { t } = await flow(layout, 'goals', {
+        now: '2026-12-26T18:00:00Z',
+        seed: async (w) => {
+          await seed(w);
+          for (const id of ['g1', 'g2']) await w.set('objective', id, { state: 'archived' });
+          await w.set('objective', 'g3', { state: 'not_now', not_now_until: '2027-01-01' });
+        },
+      });
+      expect(await screen.findByRole('region', { name: 'Paint the house' })).toBeVisible();
+      expect(screen.getByRole('group', { name: 'Still a goal: Paint the house?' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /^Not now \(/ })).toBeNull();
+      expect(next(layout, 'Goals look right')).toBeVisible();
+      await userEvent.click(tab('Finish'));
+      expect(await screen.findByText('Nothing planned for Paint the house.')).toBeVisible();
+
+      await userEvent.click(tab('Goals'));
+      await userEvent.click(await screen.findByRole('button', { name: 'Yes, not now' }));
+      await waitFor(async () => expect(await getRecord(t.db, 'objective', 'g3')).toMatchObject({ state: 'not_now', not_now_until: '2027-04-01' }));
+      expect(screen.queryByRole('region', { name: 'Paint the house' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Not now (1)' })).toBeVisible();
+      expect(next(layout, 'Continue without goals')).toBeVisible();
+      await userEvent.click(tab('Finish'));
+      expect(await screen.findByRole('heading', { name: /Ready for Jan 1 to Mar 31$/ })).toBeVisible();
+      expect(screen.queryByText(/^Nothing planned for/)).toBeNull();
+    });
+
     it('asks what are your goals with none yet, with the field open, and Continue goes on without', async () => {
       const { t } = await flow(layout, 'goals', {
         seed: async (w) => {
@@ -546,6 +573,26 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('ended'));
       expect(await screen.findByText('No practices yet.')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Add practice' })).toHaveFocus();
+    });
+
+    it.each([
+      ['practices', 'Add practice', 'Edit Stretch'],
+      // Over Overdue too, which comes first in the list.
+      ['projects', 'Add project', 'Mark done: Make a starter'],
+    ] as const)('%s start with %s, its form opening over the first of them', async (step, name, first) => {
+      await flow(layout, step);
+      const add = await screen.findByRole('button', { name });
+      const row = screen.getByRole('button', { name: first });
+      const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(screen.getByRole('heading', { name: /^Step/ }), add)).toBe(true);
+      expect(before(add, row)).toBe(true);
+      await userEvent.click(add);
+      const form = screen.getByRole('form', { name });
+      expect(within(form).getByRole('textbox', { name: 'Name' })).toHaveFocus();
+      // On phone it's a sheet.
+      if (layout === 'desktop') expect([before(add, form), before(form, row)]).toEqual([true, true]);
+      await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(add).toHaveFocus());
     });
 
     it('Add practice closes the form and shows the new practice as a summary, with focus on its Edit', async () => {

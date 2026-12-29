@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
+import { expectOnTop, expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -424,7 +424,9 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   // back to the block for the rest.
   await moved.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('dialog', { name: 'Schedule both at the same time?' }).getByRole('button', { name: 'Keep both' })).toBeFocused();
+  const ask = page.getByRole('dialog', { name: 'Schedule both at the same time?' });
+  await expect(ask.getByRole('button', { name: 'Keep both' })).toBeFocused();
+  await expectOnTop(ask);
   await page.keyboard.press('Enter');
   await expect(page.getByRole(role, { name: /^Write the report, 4:45pm to 5:45pm/ })).toBeFocused();
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');

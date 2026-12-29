@@ -1,0 +1,1 @@
+On iPhone, Search's field no longer sits partly behind the keyboard's bar.

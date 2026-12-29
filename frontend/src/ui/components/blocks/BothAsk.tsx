@@ -91,22 +91,26 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
 }
 
 /**
- * Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges. Drawn
- * at the layout's root, over the page and any popup: what asks can sit in a part of the screen that others are drawn
- * over, as the Schedule step's list is by the week beside it, or close as it asks, as Capture does.
+ * Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges, nor
+ * past the side of the popup that asked. Drawn at the layout's root, over the page and any popup: what asks can sit in a
+ * part of the screen that others are drawn over, as the Schedule step's list is by the week beside it, or close as it
+ * asks, as Capture does.
  */
 export function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
-  const [at] = useState(() => (document.activeElement === document.body ? undefined : document.activeElement?.getBoundingClientRect()));
+  const [{ at, edge }] = useState(() => {
+    const el = document.activeElement === document.body ? null : document.activeElement;
+    return { at: el?.getBoundingClientRect(), edge: el?.closest('.sheet')?.getBoundingClientRect().right ?? innerWidth };
+  });
   const [root] = useState(() => document.querySelector('[data-layout]') ?? document.body);
   // Placed from its own size before it's drawn.
   useLayoutEffect(() => {
     const el = ref.current!;
     const [width, height] = [el.offsetWidth, el.offsetHeight];
     const below = at ? at.bottom + 4 : (innerHeight - height) / 2;
-    el.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, at ? at.left : (innerWidth - width) / 2))}px`;
+    el.style.left = `${Math.max(8, Math.min(edge - width - 8, at ? at.left : (innerWidth - width) / 2))}px`;
     el.style.top = `${at && below + height > innerHeight - 8 ? Math.max(8, at.top - height - 4) : below}px`;
-  }, [at, ref]);
+  }, [at, edge, ref]);
   // A press outside is Cancel, but not one on a toast's Undo. Heard on its way down, as a block pressed to drag stops it.
   const close = useRef(props.onClose);
   close.current = props.onClose;

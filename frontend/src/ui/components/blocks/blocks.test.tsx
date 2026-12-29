@@ -1,10 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { getRecord, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
-import { landsOn } from './BothAsk';
+import { Hanging, landsOn } from './BothAsk';
 
 afterEach(cleanup);
 
@@ -80,5 +80,30 @@ describe('what a block lands on', () => {
     expect(landsOn(blocks, 'self', { date: '2026-11-03', start: 690, end: 750 }, { date: '2026-11-03', start: 630, end: 690 }).map((x) => x.id)).toEqual(['b']);
     // A card has no old time.
     expect(landsOn(blocks, null, { date: '2026-11-03', start: 650, end: 710 }).map((x) => x.id)).toEqual(['self', 'a', 'b']);
+  });
+});
+
+describe('where a question hangs', () => {
+  afterEach(() => void vi.restoreAllMocks());
+  /** The question, 340 by 160 in a window 1024 by 768, asked from a button here, on the page or in a popup that ends at 792. */
+  const hung = (left: number, top: number, inPopup = false) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(340);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.className === 'sheet' ? { left: 232, right: 792, top: 100, bottom: 700 } : { left, right: left + 80, top, bottom: top + 36 }) as DOMRect;
+    });
+    render(<div className={inPopup ? 'sheet' : ''}><button type="button">Ask</button></div>);
+    screen.getByRole('button', { name: 'Ask' }).focus();
+    render(<Hanging label="Which?" onClose={vi.fn()}>Yes or no</Hanging>);
+    const { style } = screen.getByRole('dialog', { name: 'Which?' });
+    return [style.left, style.top];
+  };
+  it('is under what asked, or over it with no room below, and inside the window', () => {
+    expect(hung(100, 300)).toEqual(['100px', '340px']);
+    cleanup();
+    expect(hung(900, 700)).toEqual(['676px', '536px']);
+  });
+  it("is inside a popup's side when the popup asked", () => {
+    expect(hung(700, 300, true)).toEqual(['444px', '340px']);
   });
 });

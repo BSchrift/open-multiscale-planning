@@ -690,7 +690,7 @@ export function scheduleOrder(plans: readonly ProjectPlan[], oneOffs: readonly T
     .map(({ c }) => c);
 }
 
-/** What a pick with no minutes, or a one off with no estimate, counts as. */
+/** What a pick with no minutes, or a task with no estimate, counts as: a block's length, and in the share done. */
 export const NO_ESTIMATE_MIN = 30;
 /** The longest block a task starts with. The rest stays to place. */
 export const FIRST_BLOCK_MIN = 120;

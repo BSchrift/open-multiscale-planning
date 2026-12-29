@@ -325,7 +325,7 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       const next = st.late
         ? { text: `${st.late.title}, ${days(diffDays(effectiveDue(plan, st.late, ctx), on))} late`, late: true }
         : st.ended
-          ? { text: `End date ${formatDate(project.end)} · ${formatMinutes(st.leftMin)} left`, late: true }
+          ? { text: `End date ${formatDate(project.end)} · ${st.tasksDone ?? `${formatMinutes(st.leftMin)} left`}`, late: true }
           : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
       const marks: StretchRow['marks'] = live
         .filter((m) => inside(effectiveDue(plan, m, ctx)))

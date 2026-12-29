@@ -163,6 +163,11 @@
 
 /* A practice's schedule (PracticeSchedule): its controls are the design system's (Segmented, Stepper, Switch,
    DayChips); here are only the time fields, the per-day rows and the summary. */
+/* A track is as wide as its options. */
+:root:not([data-text='large']) .schedfields .seg:not(.stacked) {
+  align-self: flex-start;
+}
+
 [data-layout] .schedfields .tfield {
   width: 10em;
   max-width: 100%;

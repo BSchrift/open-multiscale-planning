@@ -962,3 +962,16 @@
     display: none;
   }
 }
+
+/* The Practices step's rows run to the card's edges, each mark on its name's line. */
+[data-layout] .card.pracrows {
+  padding: 0;
+}
+
+[data-layout] .pracrows .itemrow {
+  align-items: start;
+}
+
+[data-layout] .pracrows .itemlead {
+  min-height: var(--lh-body);
+}

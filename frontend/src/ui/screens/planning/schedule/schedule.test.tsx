@@ -234,7 +234,7 @@ describe('Schedule on desktop', () => {
     // Practices are up first, so the first one is being placed without a click.
     const cur = now();
     expect(within(cur).getByRole('heading', { name: 'Morning stretch' })).toBeInTheDocument();
-    expect(within(cur).getByText('Practice, 30m on Tue and Wed, at 7am')).toBeInTheDocument();
+    expect(within(cur).getByText('Practice, 30m on Tue and Wed at 7am')).toBeInTheDocument();
     expect(within(cur).getByText('Tue Nov 3, 7am to 7:30am (30m)')).toBeInTheDocument();
     expect(within(cur).getByText('Also this week: Wed, 7am.')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Suggested Wed Nov 4, 7am: use this time']);
@@ -896,7 +896,7 @@ describe('Schedule on phone', () => {
     await waitFor(() => expect(session()).toBeInTheDocument());
     fireEvent.pointerDown(session(), { clientY: 300, button: 0 });
     fireEvent.pointerUp(window, { clientY: 300 });
-    expect(await screen.findByText('Practice, 30m on Tue and Wed, at 7am')).toBeInTheDocument();
+    expect(await screen.findByText('Practice, 30m on Tue and Wed at 7am')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
     // A practice's session is taken off its day, to wait in To schedule.
     expect(screen.getByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();

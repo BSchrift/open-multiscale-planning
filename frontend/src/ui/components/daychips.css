@@ -18,6 +18,11 @@
   gap: 0 var(--space-4);
 }
 
+/* Their words start where the label's and the chips' edges do. */
+[data-layout='desktop'] .daychipfill {
+  margin-inline-start: calc(-1 * (var(--space-3) + var(--border-hairline)));
+}
+
 [data-layout] .daychipbox {
   container-type: inline-size;
 }

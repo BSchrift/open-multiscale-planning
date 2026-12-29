@@ -201,6 +201,11 @@
   text-overflow: ellipsis;
 }
 
+/* An overdue one's pill goes under a name with no room beside it. */
+[data-layout='desktop'] .glabel:has(.pill) {
+  white-space: normal;
+}
+
 [data-layout='desktop'] .gtrack .gdia {
   top: 7px;
 }
@@ -263,8 +268,13 @@
 }
 
 /* A quiet button's words start where the text over them does. */
-[data-layout='desktop'] .projectbody :is(.statusline > .btn:first-child, .settingsbtn) {
-  margin-inline-start: calc(-1 * var(--space-2));
+[data-layout='desktop'] .projectbody :is(.statusline > .btn.plain:first-child, .settingsbtn) {
+  margin-inline-start: calc(-1 * (var(--space-3) + var(--border-hairline)));
+}
+
+/* And Undo's end where the lines over it do. */
+[data-layout] .changeline > .btn.plain {
+  margin-inline-end: calc(-1 * (var(--space-3) + var(--border-hairline)));
 }
 
 /* At the largest text an adder's words wrap beside its plus. */

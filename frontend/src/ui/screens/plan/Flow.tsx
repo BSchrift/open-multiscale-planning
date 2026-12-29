@@ -52,7 +52,7 @@ import {
   writeFlow,
 } from './flowState';
 import type { StepKey } from './flowState';
-import { NewGoalForm, useAdd } from './GoalPicker';
+import { AddGoalTo, NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
 import { FitBlock, standing } from './FitBlock';
@@ -247,6 +247,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
         <PracticePopupFor
           id={open}
           write={write(open)}
+          addGoal={(p) => <AddGoalTo item={{ type: 'practice', id: p.id, title: p.title, goal: p.objective_id ?? null }} goals={data.objectives} act={act} />}
           close={() => {
             // Dropped, its row goes, so focus goes to Add practice.
             land(() => rowOf(open) ?? addRef.current);

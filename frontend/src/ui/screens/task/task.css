@@ -240,6 +240,11 @@
   font-size: inherit;
 }
 
+/* What state it's in, under the name and clear of its focus ring. */
+[data-layout] .popstate {
+  margin-top: var(--space-2);
+}
+
 /* The sections (sections.tsx): rows the popup's width, a line over each, that say what they hold and open in place. */
 [data-layout] .popsecs {
   display: flex;
@@ -248,7 +253,13 @@
 }
 
 [data-layout] .popsec {
+  position: relative;
   border-top: 1px solid var(--hairline);
+}
+
+/* With nothing over them, as in a dropped task's popup, the body's own line is over the first. */
+[data-layout] .popsecs:first-child > .popsec:first-child {
+  border-top: 0;
 }
 
 [data-layout] .popsecrow {
@@ -330,7 +341,19 @@
   clip-path: inset(50%);
 }
 
-/* With its label the row's, Edit goes to the end of its line. */
+/* With its label the row's, Edit goes on the row's own line, before the chevron. */
+[data-layout] .popsecbody .notesfield > .between {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: calc(var(--icon-sm) + var(--space-1));
+  min-height: var(--tap);
+}
+
+/* At the accessibility sizes the row's words need that line, so Edit takes the end of its own. */
+[data-layout='phone'] .big .popsecbody .notesfield > .between {
+  position: static;
+}
+
 [data-layout] .popsecbody .notesedit {
   margin-inline-start: auto;
 }

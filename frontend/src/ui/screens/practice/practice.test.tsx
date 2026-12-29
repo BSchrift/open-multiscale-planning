@@ -176,6 +176,8 @@ describe("a practice's popup", () => {
     expect(await screen.findByText('Paused Piano practice.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('paused'));
     expect(await within(popup).findByRole('button', { name: 'Resume practice' })).toBeVisible();
+    // What state it's in comes first, under its name.
+    expect(popup.querySelector('.taskpoptop .popstate')).toHaveTextContent('Paused');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('active'));
   });

@@ -107,3 +107,31 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await expect(page.getByText('Saved Draft the executive summary.')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Description's Edit is on its row's own line, and When keeps Time estimate to one line", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...records, { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Check the totals', notes: 'Ask finance first.' } }]);
+  await openProject(page, phone);
+  await page.getByRole('button', { name: /Check the totals/ }).first().click();
+  const popup = popupOf(page, 'Check the totals');
+  // Measured where it rests, once it has moved in.
+  await popup.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const row = (await popup.getByRole('button', { name: /^Description, / }).boundingBox())!;
+  const edit = popup.getByRole('button', { name: 'Edit description' });
+  const box = (await edit.boundingBox())!;
+  expect(Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)), "from the row's middle").toBeLessThanOrEqual(1);
+  if (phone) await expectTapTarget(edit);
+  // Pressed, it edits, rather than folding the row under it.
+  await edit.click();
+  await expect(popup.getByRole('textbox', { name: 'Description' })).toBeFocused();
+
+  await popup.getByRole('button', { name: 'When, No day, no estimate' }).click();
+  await expect(popup.getByText('No estimate', { exact: true })).toBeVisible();
+  const lines = await popup.getByText('Time estimate', { exact: true }).evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  expect(lines, 'lines the label takes').toBe(1);
+});

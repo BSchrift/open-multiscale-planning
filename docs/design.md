@@ -303,8 +303,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
   composed. The caller says which words get a fill.
 - **`PopupSection`** (`screens/task/sections.tsx`): a popup's part as a row, its label then what it holds, that opens in
-  place. The task and practice popups share one order: what state it's in; Unscheduled, or its block; When; Where; Tags;
-  Description; Attachments. Description and Attachments start open when they hold something.
+  place. The task and practice popups share one order: its state under the name, Dropped with its day or Paused;
+  Unscheduled, or its block; When; Where; Tags; Description; Attachments. Description and Attachments start open when
+  they hold something.
 - **`useDismiss`**: puts a part open inside a layer, such as a list under a field, on the dismiss stack. Esc and a press
   outside close the newest one first, and then the layer.
 - **`TagField`**: an item's tags in the popups, Process and Capture's Add details, as removable `TagPill`s at Label

@@ -1,0 +1,1 @@
+A dropped task or a paused practice says so under its name.

@@ -136,6 +136,13 @@ describe('the task popup', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('a dropped task says so, and when, under its name', async () => {
+    await open('t1', { seed: async (w) => (await report(w), void (await w.set('task', 't1', { cancelled_at: '2026-11-01T18:00:00Z' }))) });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(popup.querySelector('.taskpoptop .popstate')).toHaveTextContent('DroppedSun Nov 1');
+    expect(within(popup).queryByRole('region', { name: 'Actions' })).toBeNull();
+  });
+
   it('saves the name, estimate and description together, with Undo', async () => {
     const { t, close } = await open('t1');
     const popup = unfolded(await screen.findByRole('dialog', { name: 'Draft the summary' }));
@@ -398,6 +405,8 @@ describe('the same popup wherever a task opens', () => {
     popup = unfolded(await screen.findByRole('dialog', { name: 'Draft the summary' }));
     // The block's own section takes the actions' place, with the block's Start now, Mark done and Move….
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
+    // Its time is said over it, so with no day of its own the row says only its estimate.
+    expect(within(popup).getByRole('button', { name: /^When, / })).toHaveAccessibleName('When, 2h');
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
     expect(filled(popup)).toEqual(['Save']);
   });

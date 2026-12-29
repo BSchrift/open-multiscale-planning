@@ -1,7 +1,7 @@
-// The sections every popup is made of, in one order: what state it's in, under the name; what waits for a time, or its
-// block, with what can be done; then When, Where, Tags, Description and Attachments. Each of those is a row that says
-// what it holds, whole and wrapping, and opens in place under itself, so the popup fits in view and any part is one
-// press away. Description and Attachments start open when they hold something to read.
+// The sections every popup is made of, in one order: its state under the name, Dropped with its day or Paused; what
+// waits for a time, or its block, with what can be done; then When, Where, Tags, Description and Attachments. Each of
+// those is a row that says what it holds, whole and wrapping, and opens in place under itself, so the popup fits in view
+// and any part is one press away. Description and Attachments start open when they hold something to read.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';

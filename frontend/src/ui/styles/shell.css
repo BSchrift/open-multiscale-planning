@@ -589,9 +589,11 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   margin-left: auto;
 }
 
+/* From nothing, so the label's words come first: at 375pt wide "Time estimate" and "No estimate" leave it 111px. Its
+   least grows with the text, so at the largest sizes it takes a line of its own rather than a sliver beside the label. */
 [data-layout='phone'] .estslider > input {
-  flex: 1 1 auto;
-  min-width: 120px;
+  flex: 1 1 0;
+  min-width: calc(96 * var(--pt));
   min-height: var(--tap);
 }
 

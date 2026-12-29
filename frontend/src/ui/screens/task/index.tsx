@@ -1,10 +1,10 @@
 // A task's popup: everything about one task, to read and change, opened by tapping the task wherever it shows, the same
-// popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
-// a finished Inbox item and the offer of a web address in its name or description as a link; then what can be done to it,
-// which is that block's own section when a calendar opens it from a block, and anywhere else its Unscheduled section
-// while it waits for a time this week, then Start now, Mark done and Schedule…; then When, its estimate and dates, Where,
-// Tags, Description and Attachments, each a row that says what it holds and opens in place (sections.tsx); then Save,
-// Cancel and Delete task. Where it opens from changes only which actions apply.
+// popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with Dropped and its day
+// on a dropped task, what Process made of a finished Inbox item and the offer of a web address in its name or description
+// as a link; then what can be done to it, which is that block's own section when a calendar opens it from a block, and
+// anywhere else its Unscheduled section while it waits for a time this week, then Start now, Mark done and Schedule…;
+// then When, its estimate and dates, Where, Tags, Description and Attachments, each a row that says what it holds and
+// opens in place (sections.tsx); then Save, Cancel and Delete task. Where it opens from changes only which actions apply.
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
@@ -38,6 +38,7 @@ import { EstimateSlider } from '../../components/EstimateSlider';
 import { NotesField } from '../../components/notes/NotesField';
 import { draftOf, draftSchedule } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
+import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { Became } from '../../components/task/Became';
 import { useToast } from '../../components/Toast';
@@ -368,7 +369,8 @@ function TaskPopup(props: {
   const where = groups.flatMap((g) => g.places).find((p) => p.id === place)!;
   const whereKind = where.kind ?? (place.startsWith('m:') ? 'project' : undefined);
   const day = dates === 'backlog' ? '' : dates !== 'one_off' || draft.type === 'once' ? (draft.from ? dayName(draft.from) + (draft.ranged && draft.to && draft.to !== draft.from ? ` to ${dayName(draft.to)}` : '') : '') : scheduleLabel(draftSchedule(draft));
-  const when = `${day || 'No day'}, ${estimate ? formatMinutes(estimate) : 'no estimate'}`;
+  // Opened from its block, whose time is over it, a task with no day of its own says only its estimate.
+  const when = props.block && !day ? (estimate ? formatMinutes(estimate) : 'No estimate') : `${day || 'No day'}, ${estimate ? formatMinutes(estimate) : 'no estimate'}`;
   // The list closes on a choice, and by what would close the popup, and focus goes back to its row.
   const land = useFocusLanding();
   const list = useRef<HTMLDivElement>(null);
@@ -394,6 +396,12 @@ function TaskPopup(props: {
       top={
         <>
           {props.note && <p className="small quiet">{props.note}</p>}
+          {task.cancelled_at && !task.done_at && (
+            <div className="row small popstate">
+              <Pill>Dropped</Pill>
+              {dayName(localDate(task.cancelled_at, clock.zone()))}
+            </div>
+          )}
           {task.done_at && task.became && <Became became={task.became} onGo={close} />}
           <div ref={top}>
             <TaskLinkOffer

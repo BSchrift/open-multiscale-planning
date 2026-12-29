@@ -2,9 +2,9 @@
 // opens one from a practice's session or a planning block, with the block's own section at its top, as a task's block
 // opens the task's popup (BlockPopup). Where a session is named away from a calendar, such as the Now card, Done and the
 // prompts, it opens over the page with the same section (BlockName), and a practice's card in To schedule and its row on
-// Goals open it with no block. Top to bottom: its name, which a tap renames; the block's section, or Pause or Resume practice with no
-// block; its goal, its schedule (how often, each session's length and its time) and its notes; then Drop practice,
-// Cancel and Save. The fields save together on Save, with Undo, as the editor on Goals saves them; the actions save as
+// Goals open it with no block. Top to bottom: its name, which a tap renames, with Paused on a paused one; the block's
+// section, or Pause or Resume practice with no block; its goal, its schedule (how often, each session's length and its
+// time) and its notes; then Drop practice, Cancel and Save. The fields save together on Save, with Undo, as the editor on Goals saves them; the actions save as
 // they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
 // the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
 
@@ -24,6 +24,7 @@ import { BlockSection } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { GoalSelect, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
 import { practiceRule, scheduleFields, ScheduleFields } from '../../components/editors/PracticeSchedule';
+import { Pill } from '../../components/Pill';
 import { HomeNotes } from '../notes/NoteList';
 import { TaskPopupFor } from '../task';
 import { PopupShell } from '../task/PopupShell';
@@ -98,6 +99,13 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
       rename={(title) => draft.edit({ title })}
       leave={draft.leave}
       close={close}
+      top={
+        paused && (
+          <div className="row small popstate">
+            <Pill>Paused</Pill>
+          </div>
+        )
+      }
       error={draft.error}
       remove={{ label: 'Drop practice', run: () => void end() }}
       save={{

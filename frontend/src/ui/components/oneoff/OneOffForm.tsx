@@ -176,7 +176,7 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
                 </>
               ) : (
                 <div>
-                  <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
+                  <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
                     Add end date
                   </Button>
                 </div>
@@ -188,6 +188,7 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
           <div>
             <Button
               ref={focusOn('addDay')}
+              variant="quiet"
               size="compact"
               type="button"
               icon="plus"
@@ -274,6 +275,7 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
               <div>
                 <Button
                   ref={focusOn('addTime')}
+                  variant="quiet"
                   size="compact"
                   type="button"
                   icon="plus"

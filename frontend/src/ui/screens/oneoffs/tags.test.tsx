@@ -1,4 +1,4 @@
-// Tags in One offs: each row's tags as pills at the end of its line, the tag filter's slot after the title, which shows
+// Tags in One offs: each row's tags as pills at the end of its line, the tag filter's slot after the title, or on phone beside Add, which shows
 // only the one offs with the chosen tags, and Done tasks following it.
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
@@ -34,7 +34,17 @@ const rowOf = (title: string) => screen.getByRole('checkbox', { name: `${title} 
 const titles = (el: Element = document.querySelector('.oneoffs')!) => [...el.querySelectorAll('.taskline .dlname')].map((n) => n.textContent);
 
 describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout) => {
-  it("shows each one off's tags at the end of its line, and the slot after the title", async () => {
+  it('has Filter before you have a tag, and opened it says how to add one', async () => {
+    await renderScreen('oneoffs', { layout, seed: async (w) => void (await w.create('task', { kind: 'one_off', title: 'Mend the gate', schedule: { type: 'once' } }, 'gate')) });
+    await screen.findByText('Mend the gate');
+    await userEvent.click(await findSlotButton());
+    const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
+    expect(picker).toHaveTextContent("No tags yet. Type # and a word in Capture, or add one in a task's Tags.");
+    expect(within(picker).queryByRole('button', { name: /^Show all/ })).toBeNull();
+    expect(within(picker).queryByRole('button', { name: 'Manage tags' })).toBeNull();
+  });
+
+  it("shows each one off's tags at the end of its line, and the slot after the title, or on phone beside Add", async () => {
     await renderScreen('oneoffs', { seed, layout });
     const heading = await screen.findByRole('heading', { name: 'One offs', level: 1 });
     await screen.findByText('Mend the gate');
@@ -43,7 +53,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     expect(rowOf('Mend the gate')).toHaveTextContent(/Nov 3, 1h/);
     expect(pills(rowOf('Sharpen the knives'))).toEqual([]);
     const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : heading.nextElementSibling === slot).toBe(true);
+    expect(slot.previousElementSibling).toBe(layout === 'desktop' ? heading : screen.getByRole('button', { name: 'Add one off' }));
   });
 
   it('with a tag chosen shows only its one offs, counted, without that tag on them', async () => {

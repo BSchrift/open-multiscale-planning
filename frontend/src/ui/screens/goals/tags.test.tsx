@@ -89,7 +89,7 @@ describe('a goal in full', () => {
     filtered({ tags: ['errands'], match: 'any' });
     await renderScreen('plan', { seed, params: { show: 'g1' } });
     await userEvent.click(await screen.findByRole('button', { name: /^Rye bread/ }));
-    expect(screen.queryByRole('button', { name: /^Tags, showing/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Filter by tag, showing/ })).toBeNull();
     expect(tasks()).toEqual(['Feed the starter', 'Buy rye flour', 'Read about hydration']);
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
   });

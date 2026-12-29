@@ -40,7 +40,7 @@ async function open(page: Page, phone: boolean) {
 
 /** Shows only one tag from the slot's picker: a popover on desktop, the Tags sheet on phone. */
 async function showOnly(page: Page, phone: boolean, option: string) {
-  await notes(page).getByRole('button', { name: /^Tags, showing/ }).click();
+  await notes(page).getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
   if (phone) await picker.getByRole('button', { name: 'Done' }).click();

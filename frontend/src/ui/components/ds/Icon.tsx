@@ -142,6 +142,8 @@ const PATHS = {
       <path d="M15 15l4.5 4.5M8 10.5h5" />
     </>
   ),
+  // Three lines, each shorter than the one above, for a list narrowed down.
+  filter: <path d="M4.5 7h15M7.5 12h9M10.5 17h3" />,
   // A luggage tag, its corner cut and its hole open, for a tag as a detail to add.
   tag: (
     <>

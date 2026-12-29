@@ -33,21 +33,6 @@ export async function pressCaptureKey(page: Page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Capture' }).press('Enter');
 }
 
-/**
- * The capture shortcut, pressed with the app in front. On the Mac, macOS hands it to the main process, which a test can't
- * press, so this sends what the press sends there, once the page listens for it.
- */
-export async function pressCaptureKey(page: Page) {
-  const app = apps.get(page);
-  if (!app) return page.keyboard.press('Shift+Meta+Space');
-  await expect.poll(() => app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('capture')?.enabled)).toBe(true);
-  await app.evaluate(({ app: a, BrowserWindow }) => {
-    // In front, as macOS would say: a test can't count on taking the keyboard from whatever else is open.
-    BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!.isFocused = () => true;
-    a.emit('capture-key');
-  });
-}
-
 /** The addresses the Mac app handed to the system's browser, in order. */
 export async function openedInBrowser(page: Page): Promise<string[]> {
   return (await apps.get(page)?.evaluate(() => (globalThis as { browserUrls?: string[] }).browserUrls ?? [])) ?? [];

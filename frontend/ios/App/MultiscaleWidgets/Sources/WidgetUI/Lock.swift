@@ -22,6 +22,7 @@ public struct LockView: View {
     @Environment(\.palette) private var palette
     @Environment(\.redactionReasons) private var redaction
     @Environment(\.drawnStill) private var still
+    @Environment(\.dynamicTypeSize) private var textSize
 
     public init(state: WidgetState, family: Family) {
         self.state = state
@@ -40,9 +41,9 @@ public struct LockView: View {
         }
     }
 
-    /// Where a tap goes, after unlock: Today, or the Inbox for its circle. Signed out, Today asks to sign in.
+    /// Where a tap goes, after unlock: Today, the Inbox for its circle, or sign-in once signed out.
     public static func link(_ family: Family, _ state: WidgetState) -> URL {
-        family == .inbox && state.mode != .signedOut ? WidgetLink.inbox : WidgetLink.today
+        family == .inbox && state.mode != .signedOut ? WidgetLink.inbox : state.home
     }
 
     // MARK: Inline
@@ -51,19 +52,14 @@ public struct LockView: View {
     /// size, and draws only its first text and image; the picture does the same.
     private var inline: some View {
         let line = state.inline(redacted: redacted)
-        let icon: IconName = switch line.mark {
-        case .live: .live
-        case .clock: .clock
-        case .today: .today
-        }
         return Label {
             Words(text: line.text).lineLimit(1)
         } icon: {
-            Icon.image(icon, size: 15)
+            Icon.image(LockView.icon(line.mark), size: 15)
         }
         .font(.system(.subheadline, weight: .semibold))
         .foregroundStyle(palette.ink2)
-        .dynamicTypeSize(...DynamicTypeSize.large)
+        .dynamicTypeSize(...TextCap.lockLine)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.inlineLabel(redacted: redacted))
@@ -71,33 +67,61 @@ public struct LockView: View {
 
     // MARK: Rectangular
 
-    /// At larger text, less rather than smaller: the eyebrow goes first, then the foot, and the name keeps its line. Only
-    /// when the name alone won't fit does its text stop growing.
+    /// At larger text, less rather than smaller: the eyebrow goes first, then the foot, and the name keeps its line. At the
+    /// accessibility sizes the name and the state in words, both whole.
     private var rectangular: some View {
         let card = state.rectangular(redacted: redacted)
-        return ViewThatFits(in: .vertical) {
-            self.card(card, eyebrow: true, foot: true)
-            self.card(card, eyebrow: false, foot: true)
-            self.card(card, eyebrow: true, foot: false)
-            self.card(card, eyebrow: false, foot: false)
-            self.card(card, eyebrow: false, foot: false).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        return Group {
+            if textSize.isAccessibilitySize {
+                accessible
+            } else {
+                ViewThatFits(in: .vertical) {
+                    self.card(card, eyebrow: true, foot: true)
+                    self.card(card, eyebrow: false, foot: true)
+                    self.card(card, eyebrow: false, foot: false)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state.rectangularLabel(redacted: redacted))
     }
 
+    /// The one card every widget draws at these sizes, with the short words the Lock Screen has room for.
+    private var accessible: some View {
+        let card = state.card(short: true, redacted: redacted)
+        var (state, name) = (card.state, card.name)
+        if self.state.mode == .finished, let t = self.state.tomorrow {
+            state = .words(nil, "Tomorrow, \(Format.time(t.start, in: self.state.zone))")
+            name = (redacted ? BlockName(t).redacted(current: false) : BlockName(t)).shown
+        }
+        return AccessibleCard(cap: TextCap.lockCard, compact: true, state: state, name: name, kind: card.kind, said: "") { EmptyView() }
+    }
+
+    private var cardTitle: Font { Type.font(15, .subheadline, weight: .semibold) }
+
     private func card(_ card: WidgetState.LockCard, eyebrow: Bool, foot: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            if eyebrow { Text(card.eyebrow).font(Type.eyebrow).foregroundStyle(palette.ink2).lineLimit(1) }
-            Words(text: card.title).font(Type.font(15, .subheadline, weight: .semibold)).foregroundStyle(palette.ink).lineLimit(1)
+            if eyebrow, let words = card.eyebrow {
+                HStack(spacing: 4) {
+                    if let mark = card.mark { Icon(name: LockView.icon(mark), size: 11, with: .caption) }
+                    Text(words).lineLimit(1)
+                }
+                .font(Type.eyebrow)
+                .foregroundStyle(palette.ink2)
+            }
+            Name(text: card.title, lines: card.eyebrow == nil ? 2 : 1).font(cardTitle).foregroundStyle(palette.ink)
             if foot {
                 switch card.foot {
                 case .countdown:
                     HStack(spacing: 8) {
-                        TimerText(state: state, font: Type.font(15, .subheadline, weight: .semibold).monospacedDigit())
-                        if let since = state.staleSince {
-                            Text("Synced \(Format.time(since, in: state.zone))").font(Type.caption).foregroundStyle(palette.ink2).lineLimit(1)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            TimerText(state: state, font: Type.font(15, .subheadline, weight: .semibold).monospacedDigit())
+                            Text("left").font(Type.caption).foregroundStyle(palette.ink2).lineLimit(1)
+                        }
+                        .fixedSize()
+                        if let synced = state.syncedLine {
+                            Text(synced).font(Type.caption).foregroundStyle(palette.ink2).lineLimit(1)
                         } else {
                             SpentBar(state: state)
                         }
@@ -115,6 +139,16 @@ public struct LockView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static func icon(_ mark: WidgetState.Mark) -> IconName {
+        switch mark {
+        case .live: .live
+        case .pause: .pause
+        case .clock: .clock
+        case .today: .today
+        case .app: .app
+        }
     }
 
     // MARK: Circles
@@ -159,19 +193,19 @@ public struct LockView: View {
             }
         case .paused:
             ViewThatFits {
-                Stacked(Icon(name: .pause, size: 14), "Paused")
-                Icon(name: .pause, size: 18)
+                Stacked(Icon(name: .pause, size: 14, with: nil), "Paused")
+                Icon(name: .pause, size: 18, with: nil)
             }
-        case .notStarted:
+        case let .notStarted(time):
             ViewThatFits {
-                Stacked(Icon(name: .clock, size: 18), "Start")
-                Icon(name: .clock, size: 22)
+                VStack(spacing: 1) { Icon(name: .clock, size: 16, with: nil); Text(time).font(number).lineLimit(1) }
+                VStack(spacing: 1) { Icon(name: .clock, size: 16, with: nil); Text(time).font(small).lineLimit(1) }
+                VStack(spacing: 1) { Icon(name: .clock, size: 16, with: nil); Text(time).font(small).lineLimit(1) }.dynamicTypeSize(...DynamicTypeSize.large)
             }
         case let .minutes(n):
             ViewThatFits {
-                Stacked(Text("\(n)m").font(number), "to next")
-                Text("\(n)m").font(number)
-                Text("\(n)m").font(number).dynamicTypeSize(...DynamicTypeSize.large)
+                Stacked(Text("\(n)").font(number), "min")
+                Stacked(Text("\(n)").font(small), "min").dynamicTypeSize(...DynamicTypeSize.large)
             }
         case let .at(time):
             ViewThatFits {
@@ -180,7 +214,9 @@ public struct LockView: View {
                 Text(time).font(small).dynamicTypeSize(...DynamicTypeSize.large)
             }
         case .today:
-            Icon(name: .today, size: 22)
+            Icon(name: .today, size: 22, with: nil)
+        case .app:
+            Icon(name: .app, size: 22, with: nil)
         }
     }
 
@@ -192,14 +228,14 @@ public struct LockView: View {
                     let number = Type.font(15, .subheadline, weight: .semibold)
                     ViewThatFits {
                         VStack(spacing: 0) {
-                            Icon(name: .inbox, size: 20)
+                            Icon(name: .inbox, size: 20, with: nil)
                             Text(count).font(number).lineLimit(1)
                         }
                         Text(count).font(number).lineLimit(1)
                         Text(count).font(number).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.large)
                     }
                 } else {
-                    Icon(name: .inbox, size: 22)
+                    Icon(name: .inbox, size: 22, with: nil)
                 }
             }
             .frame(width: 56, height: 56)
@@ -220,7 +256,7 @@ public struct LockView: View {
                 if still { Circle().fill(palette.wash) } else { AccessoryWidgetBackground() }
                 content.foregroundStyle(palette.ink)
             }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .dynamicTypeSize(...TextCap.lockCircle)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

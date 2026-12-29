@@ -7,17 +7,23 @@
   "days": [
     {
       "date": "2026-11-18",
-      "weekPlanned": false
+      "weekPlanned": false,
+      "planningBegun": false
     },
     {
       "date": "2026-11-19",
-      "weekPlanned": false
+      "weekPlanned": false,
+      "planningBegun": false
     }
   ],
   "blocks": [],
   "events": [],
   "inbox": {
     "count": 0
+  },
+  "done": {
+    "finished": 0,
+    "workedMinutes": 0
   },
   "week": {
     "start": "2026-11-16",

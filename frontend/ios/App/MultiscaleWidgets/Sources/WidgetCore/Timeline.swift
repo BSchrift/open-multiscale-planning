@@ -10,8 +10,9 @@ public enum WidgetTimeline {
 
     /// Each moment from `now` on where the widget changes: now; each block's start and end; midnight; when the last sync
     /// turns stale; when the widget stops offering Undo; each minute of the hour before a block, while "Starts in" counts
-    /// down; and each minute of a pause, while "Paused for" counts up.
-    public static func entryDates(_ loaded: LoadedSnapshot, from now: Date) -> [Date] {
+    /// down; each minute of a pause, while "Paused" counts up; and with `minutesLeft`, each minute of a block under way, for
+    /// "26 min left" at the accessibility text sizes, where the live countdown's figures would stand alone.
+    public static func entryDates(_ loaded: LoadedSnapshot, from now: Date, minutesLeft: Bool = false) -> [Date] {
         guard let s = loaded.snapshot, s.signedIn else { return [now] }
         let end = now.addingTimeInterval(horizon)
         let zone = s.timeZone
@@ -43,6 +44,15 @@ public enum WidgetTimeline {
             while d <= min(end, now.addingTimeInterval(3600), paused.end) {
                 add(d)
                 d = d.addingTimeInterval(60)
+            }
+        }
+        if minutesLeft {
+            for b in s.blocks where b.unanswered && b.startedAt != nil && b.pausedAt == nil && b.end > now {
+                var d = b.end.addingTimeInterval(-60)
+                while d > max(now, b.start) {
+                    add(d)
+                    d = d.addingTimeInterval(-60)
+                }
             }
         }
         return Array(dates.sorted().prefix(maxEntries))

@@ -17,40 +17,46 @@ public struct CaptureView: View {
     public var body: some View {
         Group {
             if textSize.isAccessibilitySize {
-                // The count, whole, rather than its icon and chevron, at the most AX1.
-                content(icons: false).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                AccessibleCard(cap: TextCap.homeScreen, state: state.mode == .signedOut ? .words(.app, "Multiscale") : state.inbox == nil ? .none : .words(.inbox, "Inbox"),
+                               name: WidgetText(state.inbox == 0 ? "Clear" : state.inboxLine), said: state.inboxSaid,
+                               link: state.mode == .signedOut ? WidgetLink.signIn : WidgetLink.inbox) {
+                    LinkButton(title: "Capture", url: WidgetLink.capture, filled: true)
+                }
             } else {
-                content(icons: true)
+                content
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(state.captureLabel)
     }
 
-    private func content(icons: Bool) -> some View {
-        VStack(spacing: 6) {
+    private var content: some View {
+        // A tinted Home Screen keeps only each colour's opacity, so the fill there is faint, with a line.
+        let solid = palette.look != .tinted
+        return VStack(spacing: 6) {
             AppLinkView(url: WidgetLink.capture) {
                 VStack(spacing: 4) {
-                    Icon(name: .plus, size: 24)
+                    Icon(name: .plus, size: 24, with: .callout)
                     Text("Capture").font(Type.label).lineLimit(1)
                 }
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(solid ? palette.onAccent : palette.ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: 14).strokeBorder(palette.line, lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 14).fill(solid ? palette.accent : palette.pressed))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(solid ? .clear : palette.line, lineWidth: 1))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
             }
             .accessibilityLabel("Capture")
-            AppLinkView(url: state.mode == .signedOut ? WidgetLink.today : WidgetLink.inbox) {
+            AppLinkView(url: state.mode == .signedOut ? WidgetLink.signIn : WidgetLink.inbox) {
                 HStack(spacing: 6) {
-                    if icons { Icon(name: .inbox, size: 20).foregroundStyle(palette.ink2) }
-                    Text(state.inboxLine).font(Type.meta).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(icons ? 0.8 : 0.6)
+                    if state.mode != .signedOut { Icon(name: .inbox, size: 20, with: .subheadline).foregroundStyle(palette.ink2) }
+                    Text(state.inboxLine).font(Type.meta).foregroundStyle(palette.ink).lineLimit(1)
                     Spacer(minLength: 0)
-                    if icons, state.mode != .signedOut { Icon(name: .chevron, size: 16).foregroundStyle(palette.ink3) }
+                    Icon(name: .chevron, size: 16, with: .subheadline).foregroundStyle(palette.ink3)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(state.inboxLine)
+            .accessibilityLabel(state.inboxSaid)
         }
     }
 }

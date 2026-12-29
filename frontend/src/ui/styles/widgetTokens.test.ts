@@ -50,6 +50,21 @@ describe('the widgets’ copy of the design tokens', () => {
   });
 });
 
+describe('the widgets’ kind edges', () => {
+  const block = readFileSync(join(import.meta.dirname, '../components/ds/block.css'), 'utf8');
+
+  it('have block.css’s border style for each kind, so only an Inbox item’s is dashed', () => {
+    const parts = readFileSync(join(widgets, 'Parts.swift'), 'utf8');
+    const styles = new Map([...parts.matchAll(/case \.(\w+): \.(solid|double|dotted|dashed)\n/g)].map((m) => [m[1]!, m[2]!]));
+    expect([...styles.keys()].sort()).toEqual(['inbox', 'oneoff', 'planning', 'practice', 'project']);
+    for (const [kind, style] of styles) {
+      expect(block, `block.css has no .k-${kind}`).toContain(`.k-${kind} {`);
+      const own = new RegExp(`\\.blk\\.k-${kind} \\{\\s*border-left-style: (\\w+);`).exec(block)?.[1];
+      expect(style, kind).toBe(own ?? 'solid');
+    }
+  });
+});
+
 describe('the widgets’ colours', () => {
   type Rgba = [number, number, number, number];
   const parse = (hex: string): Rgba => [0, 2, 4, 6].map((i, n) => parseInt(hex.slice(2 + i, 4 + i), 16) / (n === 3 ? 255 : 1)) as Rgba;
@@ -62,6 +77,16 @@ describe('the widgets’ colours', () => {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi! + 0.05) / (lo! + 0.05);
   };
+
+  it('draw each kind’s worked bar and aim at 3:1 on its wash track, in both themes', () => {
+    for (const name of ['light', 'dark'] as const) {
+      const copy = swiftTheme(name);
+      const track = over(parse(copy.get('wash')!), parse(copy.get('card')!));
+      for (const kind of ['project', 'practice', 'oneoff', 'ink-3']) {
+        expect(contrast(parse(copy.get(kind)!), track), `${name} --${kind}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
 
   it('draw This week’s bars for the other days at 3:1 on the card, in both themes, since their heights are the chart (WCAG 1.4.11)', () => {
     const week = readFileSync(join(widgets, 'Week.swift'), 'utf8');

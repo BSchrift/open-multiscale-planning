@@ -20,12 +20,15 @@ public enum Format {
         return h > 0 ? "\(h)h" : "\(m)m"
     }
 
-    /// How long a pause has run, in words: "1 minute", "12 minutes", "1h 10m", or where room is short, "12 min".
-    public static func pause(_ minutes: Int, short: Bool = false) -> String {
-        if minutes >= 60 { return Format.minutes(minutes) }
-        if short { return "\(minutes) min" }
-        return minutes == 1 ? "1 minute" : "\(minutes) minutes"
+    /// "4 hours 30 minutes", for VoiceOver, which reads 30m as 30 metres.
+    public static func spokenMinutes(_ minutes: Int) -> String {
+        func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        let (h, m) = (minutes / 60, minutes % 60)
+        return [h > 0 ? unit(h, "hour") : nil, m > 0 || h == 0 ? unit(m, "minute") : nil].compactMap { $0 }.joined(separator: " ")
     }
+
+    /// A length that runs on, as pauseWords in frontend/src/core/blocks.ts: "12 min", or "1h 10m" from an hour on.
+    public static func running(_ minutes: Int) -> String { minutes < 60 ? "\(minutes) min" : Format.minutes(minutes) }
 
     /// The local day, "2026-11-18".
     public static func day(_ date: Date, in zone: TimeZone) -> String {

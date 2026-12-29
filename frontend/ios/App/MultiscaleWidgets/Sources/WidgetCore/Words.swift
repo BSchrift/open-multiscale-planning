@@ -34,7 +34,7 @@ public struct BlockName: Equatable, Sendable {
     /// As iOS shows it on a locked phone with Lock Screen widget access off: a placeholder in place of the name.
     public func redacted(current: Bool) -> BlockName {
         guard shown.sensitive else { return self }
-        return BlockName(shown: WidgetText(current ? "Block in progress" : "Next block"), said: current ? "block in progress" : "next block")
+        return BlockName(shown: WidgetText(current ? "Current block" : "Next block"), said: current ? "current block" : "next block")
     }
 
     private init(shown: WidgetText, said: String) {
@@ -101,9 +101,37 @@ extension WidgetState {
 
     func time(_ date: Date) -> String { Format.time(date, in: zone) }
 
-    /// The words of the counts row on a finished day: "2 done, 1 partly, 1 not done, 1 to answer".
-    public var countsSaid: String {
-        "\(counts.done) done, \(counts.partly) partly, \(counts.notDone) not done, \(counts.toAnswer) to answer"
+    // MARK: One phrase for each fact, on every widget
+
+    /// "26 min left".
+    public var leftLine: String { "\(Format.running(minutesLeft)) left" }
+    /// "Paused 12 min".
+    public var pausedLine: String { "Paused \(Format.running(pausedMinutes))" }
+    /// "Ends at 10:42am": while paused, the end it would have if resumed now.
+    public var endsLine: String? { current.map { "Ends at \(time(endsIfResumed ?? $0.end))" } }
+    /// "Synced 7:58am", once the last sync is over an hour old.
+    public var syncedLine: String? { staleSince.map { "Synced \(time($0))" } }
+    /// "Free until 11am".
+    public var freeLine: String? { nextToday.map { "Free until \(time($0.start))" } }
+    /// "Starts in 12 min", or "Starts at 2pm" more than an hour off.
+    public var startsLine: String? { nextToday.map { n in minutesToNext.map { "Starts in \($0) min" } ?? "Starts at \(time(n.start))" } }
+    /// The planning button's words, as the card to plan's.
+    public var planTitle: String { WidgetState.planTitle(begun: planningBegun) }
+    static func planTitle(begun: Bool) -> String { begun ? "Keep going" : "Start planning" }
+
+    /// The app's Done line for a finished day: "4 done · 4h 30m worked", each part only when there is some, as doneWords in
+    /// frontend/src/core/done.ts. Empty with neither.
+    public var doneLine: [String] { doneParts(Format.minutes) }
+
+    /// What a finished day came to, for VoiceOver: "4 done, 4 hours 30 minutes worked, 1 to answer.", with a space before it.
+    public var finishedSaid: String {
+        let parts = doneParts(Format.spokenMinutes) + (counts.toAnswer > 0 ? ["\(counts.toAnswer) to answer"] : [])
+        return parts.isEmpty ? "" : " \(parts.joined(separator: ", "))."
+    }
+
+    private func doneParts(_ length: (Int) -> String) -> [String] {
+        guard let done else { return [] }
+        return (done.finished > 0 ? ["\(done.finished) done"] : []) + (done.workedMinutes > 0 ? ["\(length(done.workedMinutes)) worked"] : [])
     }
 
     /// One VoiceOver element per widget, read in order of importance, with end times rather than minutes left, since a
@@ -119,7 +147,7 @@ extension WidgetState {
             if mode != .free, let t = tomorrow { return " Tomorrow at \(time(t.start)): \(name(t, current: false))." }
             return ""
         }()
-        let synced = staleSince.map { " Synced at \(time($0))." } ?? ""
+        let synced = syncedLine.map { " \($0)." } ?? ""
         switch mode {
         case .now:
             let c = current!
@@ -129,7 +157,7 @@ extension WidgetState {
             return "Now and next. \(name(c, current: true)), \(time(c.start)) to \(time(c.end)), not started.\(nextSaid)\(synced)"
         case .paused:
             let c = current!
-            return "Now and next. Paused for \(pausedMinutes >= 60 ? WeekState.spoken(pausedMinutes) : Format.pause(pausedMinutes)): \(name(c, current: true)). Ends at \(time(endsIfResumed ?? c.end)) unless you resume.\(nextSaid)\(synced)"
+            return "Now and next. Paused \(Format.spokenMinutes(pausedMinutes)): \(name(c, current: true)). \(endsLine!).\(nextSaid)\(synced)"
         case .free:
             let n = nextToday!
             let afterSaid = medium ? after.map { " After that at \(time($0.start)): \(name($0, current: false))." } ?? "" : ""
@@ -138,27 +166,27 @@ extension WidgetState {
             return "Now and next. Nothing planned today.\(weekPlanned ? "" : " This week isn't planned yet.")\(nextSaid)"
         case .finished:
             let t = tomorrow.map { " Tomorrow at \(time($0.start)): \(name($0, current: false))." } ?? ""
-            return "Now and next. Nothing else planned today. \(countsSaid).\(t)"
+            return "Now and next. Nothing else planned today.\(finishedSaid)\(t)"
         case .signedOut:
             return "Now and next. Sign in to see your day."
         case .noData:
-            return "Now and next. Open Multiscale once to show your day here."
+            return "Now and next. Open Multiscale."
         case .tooNew:
-            return "Now and next. Open Multiscale to update this widget."
+            return "Now and next. Open Multiscale."
         }
     }
 
     public var captureLabel: String {
-        switch mode {
-        case .signedOut: "Capture. Sign in to Multiscale first."
-        default: inbox.map { $0 == 0 ? "Capture. Inbox is empty." : "Capture. \($0) in Inbox." } ?? "Capture. Inbox."
-        }
+        "Capture. \(inboxSaid)."
     }
 
     /// Capture's second line.
     public var inboxLine: String {
-        if mode == .signedOut { return "Sign in first" }
+        if mode == .signedOut { return "Sign in" }
         guard let inbox else { return "Inbox" }
-        return inbox == 0 ? "Inbox is empty" : "\(inbox) in Inbox"
+        return inbox == 0 ? "Inbox clear" : "\(inbox) to sort"
     }
+
+    /// The same with the Inbox named, for VoiceOver, which can't see its icon.
+    public var inboxSaid: String { (inbox ?? 0) > 0 ? "Inbox, \(inboxLine)" : inboxLine }
 }

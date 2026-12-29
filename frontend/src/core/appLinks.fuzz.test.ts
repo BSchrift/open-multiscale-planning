@@ -4,7 +4,7 @@ import { appLinkUrl, parseAppLink } from './appLinks';
 import type { AppLink } from './appLinks';
 
 const ID = /^[A-Za-z0-9_:.-]{1,200}$/;
-const SCREENS = ['today', 'inbox', 'week', 'plan'];
+const SCREENS = ['today', 'inbox', 'week', 'plan', 'capture', 'settings'];
 
 // What another app, a widget or a person might open: any link, any text after the app's scheme, and Today links whose
 // block is cut off or escaped badly.
@@ -26,6 +26,8 @@ describe('parseAppLink', () => {
         expect(parsed.screen).toBe('today');
         expect(Object.keys(parsed).sort()).toEqual(['block', 'screen']);
         expect(parsed.block).toMatch(ID);
+      } else if (parsed.screen === 'settings') {
+        expect(parsed).toEqual({ screen: 'settings', section: 'account' });
       } else {
         expect(Object.keys(parsed)).toEqual(['screen']);
       }
@@ -34,7 +36,7 @@ describe('parseAppLink', () => {
 
   it('reads back every link the app writes', () => {
     const appLink: fc.Arbitrary<AppLink> = fc.oneof(
-      fc.constantFrom('inbox', 'week', 'plan').map((screen) => ({ screen }) as AppLink),
+      fc.constantFrom('inbox', 'week', 'plan', 'capture').map((screen) => ({ screen }) as AppLink),
       fc.constant({ screen: 'today' } as AppLink),
       fc.stringMatching(ID).map((block) => ({ screen: 'today', block }) as AppLink),
     );
@@ -44,7 +46,6 @@ describe('parseAppLink', () => {
   it('leaves every other link to whoever else listens', () => {
     const other = fc.oneof(
       urlish.filter((u) => !u.startsWith('multiscale://')),
-      anyText().map((q) => 'multiscale://capture?' + q),
       anyText().map((code) => 'multiscale://auth/callback?code=' + code),
       fc.constantFrom('MULTISCALE://today', 'Multiscale://week', 'multiscale:today', ' multiscale://today'),
     );

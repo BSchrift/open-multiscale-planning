@@ -19,7 +19,7 @@ public enum Fixtures {
     }
 
     /// The states the spec draws, by fixture name.
-    public static let scenarios = ["now", "start", "paused", "next", "empty", "finished", "signedout", "stale", "encrypted", "inbox", "titles"]
+    public static let scenarios = ["now", "start", "paused", "next", "empty", "finished", "signedout", "stale", "encrypted", "inbox", "titles", "planning", "begun"]
 
     public static func loaded(_ name: String) -> LoadedSnapshot { LoadedSnapshot.decode(data("snapshots/\(name).json")) }
     public static func snapshot(_ name: String) -> Snapshot { loaded(name).snapshot! }
@@ -30,7 +30,7 @@ public enum Fixtures {
             "now": "2026-11-18T18:04:00Z", "start": "2026-11-18T17:06:00Z", "paused": "2026-11-18T18:04:00Z",
             "next": "2026-11-18T18:48:00Z", "empty": "2026-11-18T17:30:00Z", "finished": "2026-11-19T02:20:00Z",
             "signedout": "2026-11-18T18:04:00Z", "stale": "2026-11-18T18:04:00Z", "encrypted": "2026-11-18T18:04:00Z",
-            "inbox": "2026-11-18T18:04:00Z", "titles": "2026-11-18T18:04:00Z",
+            "inbox": "2026-11-18T18:04:00Z", "titles": "2026-11-18T18:04:00Z", "planning": "2026-11-18T18:04:00Z", "begun": "2026-11-18T17:30:00Z",
         ]
         return instant(at[name]!)
     }
@@ -89,9 +89,12 @@ public enum Fixtures {
         public struct Length: Decodable {
             public let minutes: Int
             public let text: String
+            public let said: String
         }
         public let weeks: [Week]
         public let minutes: [Length]
+        /// Days as formatDayLong writes them.
+        public let dates: [Time]
     }
 
     public static var states: [String: [State]] { decode([String: [State]].self, "states.json") }

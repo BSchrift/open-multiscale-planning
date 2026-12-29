@@ -5,16 +5,24 @@ import WidgetKit
 /// The app's icons (Icon.tsx), drawn from the same 24-point paths: stroked at 1.75 with round caps and joins, filled only
 /// where a state needs it. Hidden from VoiceOver: the widget's label says it all.
 enum IconName {
-    case clock, today, inbox, plus, chevron, undo, live, done, notDone, partly, noAnswer, pause, play, week
+    case clock, today, inbox, plus, chevron, undo, live, done, notDone, partly, noAnswer, pause, play, week, app
 }
 
 @available(iOS 17.0, macOS 14.0, *)
 struct Icon: View {
     let name: IconName
-    var size: CGFloat = 16
-    @Environment(\.palette) private var palette
+    let fixed: CGFloat?
+    @ScaledMetric private var scaled: CGFloat
+
+    /// `size` at the default text size, growing with the text style of the line it sits in; `nil` keeps it as it is.
+    init(name: IconName, size: CGFloat = 16, with style: Font.TextStyle?) {
+        self.name = name
+        fixed = style == nil ? size : nil
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: style ?? .body)
+    }
 
     var body: some View {
+        let size = fixed ?? scaled
         IconShape(name: name)
             .stroke(style: StrokeStyle(lineWidth: 1.75 * size / 24, lineCap: .round, lineJoin: .round))
             .overlay(IconFill(name: name).fill())
@@ -93,6 +101,10 @@ struct IconShape: Shape {
             line((4, 10), (20, 10))
             line((9.3, 10), (9.3, 20))
             line((14.7, 10), (14.7, 20))
+        case .app:
+            for (inset, side, radius) in [(0, 17, 4.2), (2, 9.8, 2.6)] as [(CGFloat, CGFloat, CGFloat)] {
+                path.addRoundedRect(in: CGRect(x: rect.minX + (3.5 + inset) * s, y: rect.minY + (20.5 - inset - side) * s, width: side * s, height: side * s), cornerSize: CGSize(width: radius * s, height: radius * s))
+            }
         case .live, .play:
             break
         }
@@ -101,7 +113,7 @@ struct IconShape: Shape {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-/// The filled part of an icon: the live dot, half of Partly, and the play sign.
+/// The filled part of an icon: the live dot, half of Partly, the play sign and the app's own mark.
 struct IconFill: Shape {
     let name: IconName
 
@@ -116,6 +128,9 @@ struct IconFill: Shape {
             path.move(to: p(12, 4.5))
             path.addArc(center: p(12, 12), radius: 7.5 * s, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: true)
             path.closeSubpath()
+        case .app:
+            // The app icon's innermost square, the day; the week and the goal around it are stroked.
+            path.addRoundedRect(in: CGRect(x: rect.minX + 7.6 * s, y: rect.minY + 12.2 * s, width: 4.2 * s, height: 4.2 * s), cornerSize: CGSize(width: s, height: s))
         case .play:
             path.move(to: p(6, 3))
             path.addLine(to: p(21, 12))

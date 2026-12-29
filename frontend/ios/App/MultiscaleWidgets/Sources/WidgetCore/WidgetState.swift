@@ -53,11 +53,15 @@ public struct WidgetState: Equatable, Sendable {
     /// Today's events from other calendars.
     public let events: [Snapshot.Event]
     public let counts: Counts
+    /// What today adds up to, as the app's Done line says it. Nil from an app that didn't write it.
+    public let done: Snapshot.Done?
     /// The Inbox, with shares still waiting. Nil before the first snapshot and once signed out.
     public let inbox: Int?
     /// Set only when the last sync is over an hour old.
     public let staleSince: Date?
     public let weekPlanned: Bool
+    /// Planning the week has begun, so its button says Keep going.
+    public let planningBegun: Bool
     /// A start from the widget on the current block that it still offers to undo.
     public let justStarted: Snapshot.Recent?
 
@@ -113,9 +117,12 @@ public struct WidgetState: Equatable, Sendable {
         self.today = today
         self.events = s.events.filter { Format.day($0.start, in: zone) == day }
         self.counts = counts
+        self.done = s.days.first?.date == day ? s.done : nil
         self.inbox = s.inbox.map { $0.count + shares }
         self.staleSince = s.syncedAt.flatMap { date.timeIntervalSince($0) > WidgetState.staleAfter ? $0 : nil }
-        self.weekPlanned = s.days.first { $0.date == day }?.weekPlanned ?? false
+        let planning = s.days.first { $0.date == day }
+        self.weekPlanned = planning?.weekPlanned ?? false
+        self.planningBegun = planning?.planningBegun ?? false
         self.justStarted = current.flatMap { c in
             s.fromWidget.last { $0.blockId == c.id && date < $0.at.addingTimeInterval(WidgetState.undoFor) }
         }
@@ -132,9 +139,11 @@ public struct WidgetState: Equatable, Sendable {
         today = []
         events = []
         counts = Counts()
+        done = nil
         inbox = nil
         staleSince = nil
         weekPlanned = false
+        planningBegun = false
         justStarted = nil
     }
 
@@ -146,6 +155,9 @@ public struct WidgetState: Equatable, Sendable {
         let from = mode == .paused ? min(date, c.pausedAt ?? date) : date
         return max(0, c.end.timeIntervalSince(from))
     }
+
+    /// What's left in whole minutes, rounded up, as the minutes to the next block are.
+    public var minutesLeft: Int { Int((timeLeft / 60).rounded(.up)) }
 
     /// The live countdown's range, from now to the end, for Text(timerInterval:pauseTime:), with the moment it stopped
     /// at for a pause. A paused range runs from the pause, so the frozen number is what was left then.

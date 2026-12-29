@@ -274,6 +274,16 @@ describe('Settings', () => {
       expect(sync.signIn).toHaveBeenCalledOnce();
     });
 
+    it('says Signing in from the browser’s answer until it’s done', async () => {
+      const t = await renderScreen('settings', { sync: fakeSync() });
+      await setMeta(t.db, META.signingIn, '1');
+      await syncState(t, null, 'sign_in_expired');
+      expect(await within(section('Account')).findByText('Signing in')).toBeVisible();
+      await t.db.run('DELETE FROM meta WHERE key = :key', { key: META.signingIn });
+      await syncState(t, null, null);
+      expect(await within(section('Account')).findByText('Not synced yet')).toBeVisible();
+    });
+
     it('signed in, shows the last sync, Sync now and Sign out', async () => {
       const sync = fakeSync();
       const t = await renderScreen('settings', { sync });

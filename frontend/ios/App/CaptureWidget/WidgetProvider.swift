@@ -1,4 +1,5 @@
 import AppIntents
+import UIKit
 import WidgetCore
 import WidgetKit
 
@@ -7,6 +8,8 @@ struct DayEntry: TimelineEntry {
     let date: Date
     let state: WidgetState
     let relevance: TimelineEntryRelevance?
+    /// The timeline has an entry for each minute of a block under way, for "26 min left".
+    var countsMinutes = false
 }
 
 /// The timeline every widget shares: entries only where what's drawn changes, at block starts and ends, midnight and
@@ -27,10 +30,12 @@ struct DayProvider: TimelineProvider {
 
     static func entries(from now: Date) -> [DayEntry] {
         let (loaded, shares) = WidgetFiles.appGroup()?.load() ?? (.missing, 0)
-        return WidgetTimeline.entryDates(loaded, from: now).map { date in
+        // The phone's own text size: only the accessibility sizes say the minutes left in words.
+        let countsMinutes = UITraitCollection.current.preferredContentSizeCategory.isAccessibilityCategory
+        return WidgetTimeline.entryDates(loaded, from: now, minutesLeft: countsMinutes).map { date in
             let state = WidgetState(loaded, shares: shares, at: date)
             let relevance = WidgetTimeline.relevance(state)
-            return DayEntry(date: date, state: state, relevance: TimelineEntryRelevance(score: relevance.score, duration: relevance.duration))
+            return DayEntry(date: date, state: state, relevance: TimelineEntryRelevance(score: relevance.score, duration: relevance.duration), countsMinutes: countsMinutes)
         }
     }
 }

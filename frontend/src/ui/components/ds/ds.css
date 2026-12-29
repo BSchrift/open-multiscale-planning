@@ -87,7 +87,7 @@
   font-weight: var(--fw-strong);
 }
 
-/* Destructive, such as finishing or dropping a project: red, and solid red when it's the confirming choice. */
+/* Destructive, for Drop and Delete alone: red, and solid red when it's the confirming choice. */
 .btn.danger {
   border-color: var(--danger);
   color: var(--danger);
@@ -379,4 +379,45 @@
 
 .doneck.quiet circle {
   stroke: var(--ink-3);
+}
+
+/* DeleteQuestion: Delete {what}?, what goes with it, then Cancel and Yes, delete. Boxed where it takes the place of the
+   buttons that asked. */
+.delq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.delq.boxed {
+  padding: var(--space-4);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+/* A long name stops at three lines, so it never pushes the answers out of a bar that stays put. */
+.delq h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+  overflow-wrap: anywhere;
+}
+
+.delqacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+[data-layout='phone'] .delqacts > .btn {
+  flex: 1 1 auto;
 }

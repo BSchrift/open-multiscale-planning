@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
+import { expectTapTarget, oneOffRow, openSeeded, pane, sayDelete } from './seed';
 import type { Seed } from './seed';
 
 // One offs beyond those oneoffs.spec.ts adds: a date range, monthly, a set time after it was last done and a flexible
@@ -129,6 +129,7 @@ test('the add form says what it is missing, and its popup deletes a one off with
   const del = editor.getByRole('button', { name: 'Delete task' });
   if (phone) await expectTapTarget(del);
   await del.click();
+  await sayDelete(page, 'Feed the fish');
   await expect(page.getByText('Deleted Feed the fish')).toBeVisible();
   await expect(oneOffRow(page, 'Feed the fish')).toHaveCount(0);
   const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });

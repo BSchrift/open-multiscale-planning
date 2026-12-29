@@ -11,6 +11,8 @@ import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { deleteTasks } from '../../../core/tasks';
 import { useApp, useQuery } from '../../app/store';
+import { Button } from '../ds/Button';
+import { DeleteQuestion } from '../ds/DeleteQuestion';
 import { useFocusLanding } from '../useFocusLanding';
 import { useUndoable } from '../useUndoable';
 
@@ -52,23 +54,17 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   const add = () => project && void apply((w, ids) => sendInboxItems(w, ids, project.id), `Added ${items(n)} to ${project.title}.`, 'Add');
   const oneOffs = () => void apply((w, ids) => sendInboxItems(w, ids, null), `Made ${n} ${n === 1 ? 'one off' : 'one offs'}.`, 'Make one offs');
   const remove = () => void apply((w, ids) => deleteTasks(w, ids, clock), `Deleted ${items(n)}.`, 'Delete');
-  // The question takes the button's place, so focus moves to its safe answer, and back again.
-  const ask = (on: boolean) => {
-    setAsking(on);
-    land(() => bar.current?.querySelector<HTMLElement>(on ? '[data-keep]' : '[data-delete]'));
-  };
-
   if (asking) {
     return (
-      <div ref={bar} className="inboxacts" role="alert">
-        <span className="strong small">{`Delete ${items(n)}?`}</span>
-        <button className={`${size} pri`} type="button" disabled={n === 0 || pending} onClick={remove}>
-          Yes, delete
-        </button>
-        <button className={size} type="button" data-keep onClick={() => ask(false)}>
-          Cancel
-        </button>
-      </div>
+      <DeleteQuestion
+        what={items(n)}
+        busy={n === 0 || pending}
+        onYes={remove}
+        onCancel={() => {
+          setAsking(false);
+          land(() => bar.current?.querySelector<HTMLElement>('[data-delete]'));
+        }}
+      />
     );
   }
   return (
@@ -91,9 +87,9 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
       <button className={size} type="button" disabled={n === 0 || pending} onClick={oneOffs}>
         Make one offs
       </button>
-      <button className={size} type="button" data-delete disabled={n === 0} onClick={() => ask(true)}>
+      <Button variant="destructive" size="compact" type="button" data-delete disabled={n === 0} onClick={() => setAsking(true)}>
         Delete…
-      </button>
+      </Button>
     </div>
   );
 }

@@ -78,6 +78,7 @@ import { swipeBack, swipeOff, uncover } from './swipe';
 import type { Went } from './Went';
 import './process.css';
 import { Button } from '../../components/ds/Button';
+import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
 import { addedToWeek } from '../../components/week/ownAdd';
@@ -249,7 +250,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
   const detailsRef = useRef<HTMLButtonElement | null>(null);
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
   // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
   const backRef = useRef<HTMLElement | null>(null);
   // A toast's Undo can come after Process has closed, or after the step it reports has been stepped back over.
@@ -356,7 +356,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
   // A field on the card closes with focus back on the title, where the keys work again. Saved with Enter, focus goes to
   // the place field instead, as on a new card, so the next Enter adds the item rather than editing the field again:
-  // not while the delete question is open, whose Enter deletes, or a chooser is in the place field's stead.
+  // not while the delete question is open, or a chooser is in the place field's stead.
   const closeEditing = (saved = false) => {
     // Unless focus has moved on from the field meanwhile, as it can while a change saves.
     const active = document.activeElement;
@@ -379,7 +379,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   useEffect(() => {
     const to = refocus.current;
     if (!to || form || (refocusFor.current !== undefined && refocusFor.current !== item?.id)) return;
-    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
+    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, back: backRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
@@ -903,8 +903,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       setMore(false);
       fn();
     };
-    // Typed in a field, D and Enter are the field's, so saving a name never deletes the item.
-    if (delAsk && !command && ((k === 'd' && ((keysOn && !isField(target)) || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON' && !isField(target)))) return run(remove);
     // In Add to, Cmd or Ctrl and Z steps back only while nothing is typed, else it's the field's own undo.
     if (delAsk || (isField(target) && !(inPicker && (event.altKey || (command && !target.dataset.typed))))) return;
     if (command) return k === 'z' && !event.shiftKey && !event.altKey ? run(undo) : undefined;
@@ -918,7 +916,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       e: () => setEditing('title'),
       s: skip,
       f: markDone,
-      // Asked with focus on the card, as from More, so Enter says yes there rather than adding from the place field.
       d: () => askDelete(target),
       h: () => setAllKeys(true),
       p: () => openHome('practice'),
@@ -1098,7 +1095,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     pickRef.current?.click();
   };
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
+    // Outlined while the delete question has the one filled button.
+    <Button ref={addRef} variant={delAsk ? 'secondary' : 'primary'} className="pxgo" type="button" {...(phone || delAsk ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}
@@ -1151,25 +1149,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setMore(false);
     setDelAsk(true);
     backRef.current = from;
-    // On desktop, on the card itself, where Enter says yes and Esc no; a phone has neither, so its Cancel. No puts focus
-    // back on More, or where Option D was pressed.
-    refocus.current = phone ? 'cancel' : 'card';
+    // The question puts focus on its Cancel, which puts it back on More, or where Option D was pressed.
+    refocus.current = null;
   };
   const cancelDelete = () => {
     setDelAsk(false);
     refocus.current = backRef.current?.isConnected ? 'back' : 'more';
   };
-  // Outlined, as every choice but the one filled button is.
   const deleteAsk = (
-    <span className={phone ? 'pxacts' : 'row pxchoices'} role="alert">
-      <span className="strong grow">Delete this item?</span>
-      <Button variant="destructive" size="compact" type="button" onClick={remove}>
-        Yes, delete
-      </Button>
-      <Button ref={cancelRef} size="compact" type="button" onClick={cancelDelete}>
-        Cancel
-      </Button>
-    </span>
+    <DeleteQuestion what={name} onYes={remove} onCancel={cancelDelete}>
+      {block && `Its block${blockAt} comes off the calendar.`}
+    </DeleteQuestion>
   );
   const moreButton = (
     <Button
@@ -1305,10 +1295,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   }
 
   const legend: (readonly [string, string])[] = delAsk
-    ? [
-        ['↩', 'Yes, delete'],
-        ['esc', 'Cancel'],
-      ]
+    ? [['esc', 'Cancel']]
     : [
         ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
         [cap('S'), 'Skip'],

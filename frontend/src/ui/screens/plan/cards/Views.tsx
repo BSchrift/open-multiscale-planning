@@ -595,7 +595,7 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
                 label={`More for ${title}`}
                 entries={[
                   { id: 'rename', label: 'Rename' },
-                  { id: 'delete', label: 'Delete goal', tone: 'danger' },
+                  { id: 'delete', label: 'Delete goal…', tone: 'danger' },
                 ]}
                 onChoose={(id) => (id === 'rename' ? setRenaming(true) : setDeleting(true))}
               >

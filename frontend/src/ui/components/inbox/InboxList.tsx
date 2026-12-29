@@ -29,6 +29,7 @@ import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
 import { Checkbox } from '../ds/Checkbox';
+import { DeleteQuestion } from '../ds/DeleteQuestion';
 import { Icon } from '../ds/Icon';
 import { TagPills } from '../ds/TagPill';
 
@@ -38,7 +39,7 @@ const SWIPE_PX = 88;
 const MENU: readonly MenuEntry[] = [
   { id: 'process', label: 'Process' },
   { id: 'open', label: 'Open' },
-  { id: 'delete', label: 'Delete', tone: 'danger' },
+  { id: 'delete', label: 'Delete…', tone: 'danger' },
 ];
 
 /** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
@@ -61,6 +62,7 @@ export function InboxList(props: {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   // The row whose menu is open, where it opens, and the row's name to give focus back to.
   const [menu, setMenu] = useState<{ row: InboxRow; at: { x: number; y: number }; from: HTMLElement | null } | null>(null);
+  const [deleting, setDeleting] = useState<InboxRow | null>(null);
   // The row being swiped, which shows Process behind it.
   const [swiping, setSwiping] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -133,16 +135,23 @@ export function InboxList(props: {
     menu?.from?.focus();
     setMenu(null);
   };
-  const choose = async (id: string) => {
+  const choose = (id: string) => {
     const row = menu?.row;
     setMenu(null);
     if (!row) return;
     if (id === 'process') return onOpen(row.id);
     if (id === 'open') return openTask(row.id);
-    const done = await remove.run(row.id);
-    if (!done) return;
+    // Cancel goes back to the row.
+    menu.from?.focus();
+    setDeleting(row);
+  };
+  const deleteRow = async (row: InboxRow) => {
+    const undo = await remove.run(row.id);
+    if (!undo) return;
+    setDeleting(null);
+    done([row.id]);
     // With nothing left in the list, Undo is the one place left for focus.
-    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...done }, focusUndo: rows.length === 1 });
+    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...undo }, focusUndo: rows.length === 1 });
   };
 
   // Only items still in the Inbox count, so one given a home elsewhere meanwhile drops out.
@@ -261,7 +270,12 @@ export function InboxList(props: {
           );
         })}
       </div>
-      {menu && <Menu label={menu.row.title} entries={MENU} at={menu.at} onChoose={(id) => void choose(id)} onClose={closeMenu} />}
+      {menu && <Menu label={menu.row.title} entries={MENU} at={menu.at} onChoose={choose} onClose={closeMenu} />}
+      {deleting && (
+        <DeleteQuestion sheet what={deleting.title} busy={remove.pending} onYes={() => void deleteRow(deleting)} onCancel={() => setDeleting(null)}>
+          {deleting.block_start && <p>Its block comes off the calendar.</p>}
+        </DeleteQuestion>
+      )}
     </>
   );
 }

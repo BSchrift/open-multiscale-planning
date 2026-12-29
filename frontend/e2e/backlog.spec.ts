@@ -2,7 +2,7 @@
 
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openGoal, openSeeded, readRecord, taskRow, textSize, touchDrag } from './seed';
+import { deleteQuestion, expectTapTarget, openGoal, openSeeded, readRecord, taskRow, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -224,7 +224,7 @@ test('Move to and Delete in Select: each takes the ticked tasks in one change, w
   await toggle.click();
   await page.getByRole('button', { name: 'Select all' }).click();
   await remove.click();
-  const asked = page.getByRole('alert').filter({ hasText: 'Delete 2 tasks?' });
+  const asked = deleteQuestion(page, '2 tasks');
   await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
   if (phone) for (const target of [asked.getByRole('button', { name: 'Yes, delete' }), asked.getByRole('button', { name: 'Cancel' })]) await expectTapTarget(target);
   await shots(page, 'delete', phone);

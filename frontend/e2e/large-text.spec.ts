@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openCurrentPlan, openInGoal, openProjectPopup, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { deleteQuestion, expectTapTarget, openCurrentPlan, openInGoal, openProjectPopup, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -441,7 +441,7 @@ async function expectBarApart(popup: Locator, what: string) {
   for (const button of await buttons.all()) await inReach(button);
 }
 
-test("at the largest text, the task popup's and the note popup's Delete, Cancel and Save keep apart, each whole", async ({ page }, info) => {
+test("at the largest text, the task popup's and the note popup's Delete, Cancel and Save keep apart, each whole, as Delete's question does", async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, [...toPlan, { type: 'memo', id: 'n1', fields: { title: 'Gift ideas for Mum', saved_on: '2026-10-28' } }]);
   await startPlanningOnToday(page);
@@ -452,6 +452,13 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   expect(await scrollingShareIn(task), "the task popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(task, 'the task popup');
   await page.screenshot({ path: info.outputPath('task-popup-bar-53.png') });
+  await task.getByRole('button', { name: 'Delete task…' }).click();
+  const answers = deleteQuestion(page, 'Write chapter two').getByRole('button');
+  await expect(answers).toHaveText(['Cancel', 'Yes, delete']);
+  expect(await spills(answers), "the delete question's answers").toEqual([]);
+  for (const answer of await answers.all()) await inReach(answer);
+  await page.screenshot({ path: info.outputPath('task-popup-delete-53.png') });
+  await answers.first().click();
   await task.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Save and exit' }).click();
 

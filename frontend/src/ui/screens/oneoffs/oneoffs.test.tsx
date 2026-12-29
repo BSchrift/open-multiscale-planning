@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, sayDelete } from '../../app/testing';
 
 afterEach(cleanup);
 
@@ -282,7 +282,8 @@ describe("changing how a one off repeats, in its popup", () => {
   it('deletes one from its popup, freeing its time, with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     const popup = await popupOf('Return the drill');
-    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task…' }));
+    await sayDelete('Return the drill');
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Return the drill done' })).toBeNull());
     expect((await getRecord(t.db, 'task', 'day'))?.deleted_at).toBeTruthy();
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBe(true);

@@ -5,7 +5,7 @@ import { addToBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, sayDelete } from '../../app/testing';
 
 afterEach(cleanup);
 
@@ -310,16 +310,14 @@ describe('A goal backlog in its goal, desktop', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     // Asked first, with focus on the answer that keeps them.
-    const asked = screen.getByRole('alert');
-    expect(asked).toHaveTextContent('Delete 1 task?');
-    expect(within(asked).getByText('Delete 1 task?').childNodes).toHaveLength(1);
+    const asked = screen.getByRole('alertdialog', { name: 'Delete 1 task?' });
     await waitFor(() => expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus());
     expect(await backlogTasks(t)).toHaveLength(2);
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await sayDelete('1 task');
     expect(await screen.findByText('Deleted 1 task.')).toBeVisible();
     expect((await backlogTasks(t)).map((x) => x.title)).toEqual(['Watch a shaping video']);
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Watch a shaping video done' })).toHaveFocus());

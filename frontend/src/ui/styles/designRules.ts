@@ -168,9 +168,12 @@ function strings(node: unknown, out: string[] = []): string[] {
 // The parts that draw a tick: the check circle, for done; Checkbox, for a choice; and the day chips, whose box is the chip.
 const TICKS = /(^|\/)components\/(TaskRow|DayChips|ds\/Checkbox)\.tsx$/;
 
+// Planning's delete is a hook's, asked for by the row that calls it (StretchRow.tsx).
+const ASKED_FOR = /(^|\/)components\/planning\/usePlanning\.ts$/;
+
 /**
  * Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, the system's own checkboxes,
- * and durations read from the styles anywhere but app/motion.ts.
+ * durations read from the styles anywhere but app/motion.ts, a delete that doesn't ask, and red on anything but Drop and Delete.
  */
 export function tsxViolations(file: string, source: string): Violation[] {
   const found: (Violation & { start: number })[] = [];
@@ -209,6 +212,15 @@ export function tsxViolations(file: string, source: string): Violation[] {
         found.push({ file, line: at(node.start), rule: 'duration', text: `getPropertyValue(${source.slice(name.start, (name as { end?: number }).end)})`, start: node.start });
       }
     }
+    // Red is only for Drop and Delete (design.md, Words). Words read from elsewhere, such as props, have none here to check.
+    const button = node.type === 'JSXElement' && (node.openingElement as Node);
+    const attrs = button && (button.name as { name?: string }).name === 'Button' ? (button.attributes as Node[]) : [];
+    const props = node.type === 'ObjectExpression' ? (node.properties as Node[]) : [];
+    const of = (list: Node[], name: string) => strings(list.find((x) => ((x.name ?? x.key) as { name?: string } | undefined)?.name === name)?.value);
+    if (of(attrs, 'variant').includes('destructive') || of(props, 'tone').includes('danger')) {
+      const words = button ? (node.children as Node[]).flatMap((c) => (c.type === 'JSXText' ? String(c.value) : strings(c))).join('').trim() : of(props, 'label').join('');
+      if (words && !/\b(drop|delete)/i.test(words)) found.push({ file, line: at(node.start), rule: 'red', text: words, start: node.start });
+    }
     // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).
     if (node.type === 'JSXOpeningElement') {
       const attrs = node.attributes as Node[];
@@ -222,5 +234,11 @@ export function tsxViolations(file: string, source: string): Violation[] {
     for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);
   };
   visit(parseAst(source, { lang: file.endsWith('.ts') ? 'ts' : 'tsx' } as never));
+  // Every delete asks first, with the one question (design.md, Words): in the file that deletes, or by a popup's bar given what goes.
+  if (!ASKED_FOR.test(file) && !/<DeleteQuestion\b|\bremove=\{\{[^}]*\bwhat:/.test(source)) {
+    for (const m of source.matchAll(/\b(?:deleteTasks|deleteNote|deleteGoal|deletePlanning|deleteBoth)\(|\bcloseTask\([^;]*?'deleted'/g)) {
+      found.push({ file, line: at(m.index), rule: 'ask', text: m[0], start: m.index });
+    }
+  }
   return found.sort((a, b) => a.start - b.start).map(({ start: _, ...v }) => v);
 }

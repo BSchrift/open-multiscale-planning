@@ -365,7 +365,7 @@
   flex-basis: 100%;
 }
 
-[data-layout] .backlogbody .inboxacts {
+[data-layout] .backlogbody .editrow > :is(.inboxacts, .delq) {
   margin-bottom: var(--space-2);
 }
 

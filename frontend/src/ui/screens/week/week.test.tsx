@@ -517,7 +517,7 @@ describe('Week on desktop', () => {
     expect(await screen.findByText('Removed Draft the summary')).toBeVisible();
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBe(true));
     await waitFor(() => expect(within(popup).queryByRole('region', { name: 'Time block' })).toBeNull());
-    expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBeNull());
   });

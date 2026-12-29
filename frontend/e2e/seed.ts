@@ -227,6 +227,16 @@ export async function expectBelongs(popup: Locator, place: string, phone: boolea
   else await expect(popup.getByRole('combobox', { name: 'Belongs to' })).toHaveValue(place);
 }
 
+/** The question every delete asks first: in place of what asked, or a sheet of its own. */
+export const deleteQuestion = (page: Page, what: string): Locator => page.locator('.delq').filter({ has: page.getByRole('heading', { name: `Delete ${what}?`, exact: true }) });
+
+/** Yes to it, its focus on Cancel, so Enter alone deletes nothing. */
+export async function sayDelete(page: Page, what: string): Promise<void> {
+  const ask = deleteQuestion(page, what);
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await ask.getByRole('button', { name: 'Yes, delete' }).click();
+}
+
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);
 export const account = (page: Page) => pane(page, 'Settings').getByRole('region', { name: 'Account' });
 

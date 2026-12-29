@@ -444,7 +444,7 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
             <Menu
               label="More"
               at={moreAt}
-              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo', tone: 'danger' }]}
+              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' }]}
               onChoose={() => {
                 // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
                 moreBtn.current?.focus();

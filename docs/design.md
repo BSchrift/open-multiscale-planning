@@ -284,8 +284,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
   `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size, its
-  hover and focus ring reaching as far before its words as after), `destructive` (outlined, or `filled` when it's the confirming
-  choice), `icon` (only an icon, named in full by `label`, with no outline) and `link` (an underlined action inside a
+  hover and focus ring reaching as far before its words as after), `destructive` (red, for Drop and Delete alone: outlined, or
+  `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`, with no outline) and `link` (an underlined action inside a
   line of text).
   `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
@@ -342,6 +342,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
   time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
+- **`DeleteQuestion`**: what every delete asks first, `<DeleteQuestion what="Buy milk" onYes={remove} onCancel={close}>Its
+  block comes off the calendar.</DeleteQuestion>`: Delete Buy milk? as its heading, what goes with it where anything does,
+  then Cancel, which has focus, so Enter cancels as Esc does, and Yes, delete, filled red. It takes the place of the
+  buttons that asked, in a box, as in a popup's bar, Process and Select; or with `sheet` it's a sheet of its own, for a
+  delete from a menu or a row's own button. A popup gets it from `PopupShell`, with `remove={{ label: 'Delete task…',
+  what: title, run }}`. While it's open the view's primary button is outlined, so there's still one filled. A name past
+  three lines is cut, so the answers stay in reach. The button or choice that opens it ends in an ellipsis, Delete….
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details, laid
   out as Day and Time are. It starts as Add to milestone, since a task with none goes to Project end; pressed, it's the
@@ -539,16 +546,17 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Leave a view | **Close** | | | popups, sheets and editors |
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
-- **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
-  Undo in its toast. A project is the exception, since closing it closes its open tasks too. With no open tasks, Mark
-  done runs at once, as a task's does, and Drop asks in place, as in Drop Kitchen renovation? with Yes, drop and Cancel.
+- **Delete asks first, everywhere; Drop doesn't.** Delete asks Delete {name}? with Cancel, which has focus, and Yes, delete
+  (`DeleteQuestion`), and has Undo in its toast after. Drop runs at once, with Undo in its toast. A project is the
+  exception, since closing it closes its open tasks too. With no open tasks, Mark done runs at once, as a task's does, and
+  Drop asks in place, as in Drop Kitchen renovation? with Yes, drop and Cancel.
   With open tasks both open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each
   task's row sets where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2
   tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,
   deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
-  destructive.
+  destructive, in red. Reset, Disconnect and Remove aren't: their question's Yes is the primary button.
 - **Unscheduled is what this week has with no time:** picked for it, missed since it was planned, or until it's planned,
   left from the last. Work passed over when the week was planned isn't in it: Pick tasks' Needs a new time, One offs or
   its project has it.
@@ -600,7 +608,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`; the accent's tint only on a value picked, and no fill under the
   pointer in a list of places (States);
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no plain
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no delete in a file
+  that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop and Delete; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,
   which slows every change of screen. A failure names

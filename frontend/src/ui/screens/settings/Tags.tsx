@@ -13,6 +13,7 @@ import type { Layout } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useMutation, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
+import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import { Icon } from '../../components/ds/Icon';
 import { TagPill } from '../../components/ds/TagPill';
 import { NO_TAGS_YET, useTagFilter } from '../../components/ds/TagFilter';
@@ -95,6 +96,7 @@ function TagList(props: { phone: boolean }) {
   }, []);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [colourFor, setColourFor] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Counted | null>(null);
   // The pen to focus once its row is drawn: after a rename, a cancel or an Undo.
   const [focusPen, setFocusPen] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -174,11 +176,24 @@ function TagList(props: { phone: boolean }) {
           onSave={() => editing && save(editing)}
           onCancel={() => cancel(t.tag)}
           onMerge={(into) => void run(t.tag, into, true)}
-          onDelete={() => void run(t.tag, null, false)}
+          onDelete={() => setDeleting(t)}
           onColour={(open) => setColourFor(open ? t.tag : null)}
           onPick={(colour) => void pick.run(t.tag, colour)}
         />
       ))}
+      {deleting && (
+        <DeleteQuestion
+          sheet
+          what={`#${deleting.tag}`}
+          onYes={() => {
+            setDeleting(null);
+            void run(deleting.tag, null, false);
+          }}
+          onCancel={() => setDeleting(null)}
+        >
+          <p>{`It comes off ${counted(deleting.tasks, deleting.notes, ' and ')}.`}</p>
+        </DeleteQuestion>
+      )}
     </div>
   );
 }

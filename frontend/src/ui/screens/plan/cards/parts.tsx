@@ -185,8 +185,8 @@ export function Archived({ data }: { data: PlanData }) {
               <Button size="compact" type="button" aria-label={`Restore ${g.title}`} onClick={() => void goals.restore(g)}>
                 Restore
               </Button>
-              <Button size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
-                Delete
+              <Button variant="destructive" size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
+                Delete…
               </Button>
             </span>
           </div>

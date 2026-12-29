@@ -1,9 +1,14 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fixedClock } from '../../../core/clock';
+import { createTestPlatform } from '../../../platform/testing';
+import { AppProvider } from '../../app/store';
+import { Sheet } from '../Sheet';
 import { Button } from './Button';
+import { DeleteQuestion } from './DeleteQuestion';
 import { DoneCheck } from './DoneCheck';
 import { Icon, ICON_NAMES } from './Icon';
 
@@ -36,6 +41,47 @@ describe('Icon', () => {
     const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
     expect(css).toMatch(/\.ico \{[^}]*stroke-width: var\(--icon-stroke\)/);
     expect(css).toMatch(/\.ico \{[^}]*stroke: currentColor/);
+  });
+});
+
+describe('DeleteQuestion', () => {
+  /** Inside a dialog of its own, whose Esc closes it, as the task popup's does. */
+  const ask = async (props: { sheet?: boolean; busy?: boolean; layout?: 'desktop' | 'phone' } = {}) => {
+    const [onYes, onCancel, onClose] = [vi.fn(), vi.fn(), vi.fn()];
+    const { layout = 'desktop', ...rest } = props;
+    render(
+      <AppProvider platform={await createTestPlatform()} clock={fixedClock(0)} layout={layout}>
+        <Sheet label="Buy milk" onClose={onClose}>
+          <DeleteQuestion what="Buy milk" onYes={onYes} onCancel={onCancel} {...rest}>
+            Its blocks come off the calendar.
+          </DeleteQuestion>
+        </Sheet>
+      </AppProvider>,
+    );
+    return { onYes, onCancel, onClose, question: screen.getByRole(props.sheet ? 'dialog' : 'alertdialog', { name: 'Delete Buy milk?' }) };
+  };
+
+  it.each([false, true])('has focus on Cancel, so Enter and Esc cancel, and only the question (in a sheet: %s)', async (sheet) => {
+    const { onYes, onCancel, onClose, question } = await ask({ sheet });
+    expect(question).toHaveAccessibleDescription('Its blocks come off the calendar.');
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(question).getByRole('heading', { name: 'Delete Buy milk?' }).childNodes).toHaveLength(1);
+    expect(within(question).getAllByRole('button').map((b) => [b.textContent, b.className])).toEqual([['Cancel', 'btn'], ['Yes, delete', 'btn pri danger']]);
+    expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onYes).not.toHaveBeenCalled();
+    await userEvent.click(within(question).getByRole('button', { name: 'Yes, delete' }));
+    expect(onYes).toHaveBeenCalledOnce();
+  });
+
+  it('holds Yes while it saves', async () => {
+    const { question } = await ask({ busy: true });
+    expect(within(question).getByRole('button', { name: 'Yes, delete' })).toBeDisabled();
+    expect(within(question).getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 });
 

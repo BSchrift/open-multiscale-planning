@@ -6,7 +6,7 @@ import { deleteNote, noteId, saveAsNote } from '../../../core/memos';
 import { inboxTasks, memoAttachments, taskAttachments } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderApp, renderScreen } from '../../app/testing';
+import { renderApp, renderScreen, sayDelete } from '../../app/testing';
 
 afterEach(cleanup);
 
@@ -157,7 +157,7 @@ describe('a note open', () => {
     expect(dialog.getByLabelText(/Show it on Today on/)).toHaveValue('');
     expect(dialog.getByRole('region', { name: 'Attachments' })).toBeInTheDocument();
     expect(dialog.getByText(/Use a password manager for passwords and codes\./)).toBeInTheDocument();
-    expect(dialog.getAllByRole('button').map((b) => b.textContent).slice(-3)).toEqual(['Delete note', 'Cancel', 'Save']);
+    expect(dialog.getAllByRole('button').map((b) => b.textContent).slice(-3)).toEqual(['Delete note…', 'Cancel', 'Save']);
     // No pin, no tick, no time.
     expect(dialog.queryByRole('checkbox')).toBeNull();
     expect(dialog.queryByRole('slider')).toBeNull();
@@ -257,10 +257,14 @@ describe('a note open', () => {
     await waitFor(() => expect(within(popup()).getByRole('button', { name: /^Belongs to/ })).toHaveFocus());
   });
 
-  it('Delete note acts at once, with focus on the toast’s Undo', async () => {
+  it('Delete note asks first, then puts focus on the toast’s Undo', async () => {
     const t = await open();
     await userEvent.click(await screen.findByRole('button', { name: /^Bike tyres/ }));
-    await userEvent.click(within(popup()).getByRole('button', { name: 'Delete note' }));
+    await userEvent.click(within(popup()).getByRole('button', { name: 'Delete note…' }));
+    await userEvent.keyboard('{Enter}');
+    expect((await getRecord(t.db, 'memo', noteId('tyres')))?.deleted_at).toBeFalsy();
+    await userEvent.click(within(popup()).getByRole('button', { name: 'Delete note…' }));
+    await sayDelete('Bike tyres');
     const undo = await screen.findByRole('button', { name: /^Undo/ });
     expect(screen.getByText('Deleted Bike tyres.')).toBeInTheDocument();
     await waitFor(() => expect(undo).toHaveFocus());

@@ -177,10 +177,14 @@ test("Today opened from the current plan: from the edge the swipe goes back, and
     const strip = el.closest('.pane')!.querySelector('.sfbg')!.getBoundingClientRect().bottom;
     return Math.min(Math.max(el.getBoundingClientRect().top, strip) + 60, innerHeight - 160);
   });
+  // The heading changes halfway, and a swipe before the day's spring has settled would only stop it.
+  const rest = () => expect(page.locator('.pane[aria-hidden="false"] .tdpager')).not.toHaveAttribute('data-swiping');
   await slowTo(page, 80, { x: 360, y });
   await expect(heading).toHaveText('Tomorrow');
+  await rest();
   await slowTo(page, 340, { x: 40, y });
   await expect(heading).toHaveText('Today');
+  await rest();
   await slowTo(page, 300, { x: 6, y });
   await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();
 });

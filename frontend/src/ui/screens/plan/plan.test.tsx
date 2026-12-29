@@ -624,6 +624,11 @@ describe('Planning ahead', () => {
       expect(undoButton('Added practice Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
     });
 
+    it('says how many open tasks of a project past its end have no estimate', async () => {
+      await flow(layout, 'projects', { seed: async (w) => (await seed(w), void (await w.create('task', { kind: 'project', project_id: 'p2', title: 'Pick a race' }, 'none'))) });
+      expect(await screen.findByText('Was due to end Oct 20. 3h of tasks still open, 1 with no estimate.')).toBeVisible();
+    });
+
     it('shows every project on one timeline, with what is overdue first', async () => {
       await flow(layout, 'projects');
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();

@@ -204,6 +204,29 @@ describe('Pick tasks: one list', () => {
     expect(within(cardOf('One offs')).getByRole('button', { name: 'Add 1h to this week: Fix the gate' })).toBeInTheDocument();
   });
 
+  it('a project past its end with nothing estimated says the tasks done in place of hours', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPastEnd(w);
+        await w.set('task', 'p1', { estimate_min: null });
+        await w.create('task', { kind: 'project', project_id: 'photos', title: 'Order prints', done_at: '2026-10-20T15:00:00Z' }, 'p2');
+      },
+    });
+    expect(await screen.findByText('Ended Oct 25, 1 of 2 tasks done')).toBeVisible();
+  });
+
+  it('a project past its end says after its hours how many open tasks have no estimate', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPastEnd(w);
+        await w.create('task', { kind: 'project', project_id: 'photos', title: 'Order prints' }, 'p2');
+      },
+    });
+    expect(await screen.findByText('Ended Oct 25, 0m done and 3h left, 1 with no estimate')).toBeVisible();
+  });
+
   it('a project past its end is marked as a project, and asks to mark it done, change the end date or drop it', async () => {
     const t = await openPlanning({ step: 1, seed: seedPastEnd });
     expect(await screen.findByRole('button', { name: 'Mark project done' })).toBeInTheDocument();

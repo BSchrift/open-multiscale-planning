@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded, pane, textSize } from './seed';
+import { openSeeded, pane, seed, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -59,6 +59,26 @@ async function showOnly(page: Page, phone: boolean, where: Locator, option: stri
   if (phone) await picker.getByRole('button', { name: 'Done' }).click();
   else await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
+}
+
+// On phone the others' Filter has a line of its own.
+for (const name of ['Today', 'Week', 'Inbox', 'Notes']) {
+  test(`${name}'s title keeps its place and height as the first tag brings Filter to its line`, async ({ page }, info) => {
+    test.skip(name !== 'Today' && info.project.name === 'phone', 'Filter is on the title’s line on desktop');
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [...records.map((r) => (r.type === 'task' ? { ...r, fields: { ...r.fields, tags: null } } : r)), { type: 'memo', id: 'n1', fields: { title: 'Gift ideas', saved_on: '2026-11-01' } }]);
+    await todayRead(page);
+    if (name !== 'Today') await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
+    const head = pane(page, name).locator('.tdhead, .wkhead, .inboxtitle, .notestitle');
+    const filter = head.getByRole('button', { name: /^Filter by tag, showing/ });
+    await expect(head).toBeVisible();
+    await expect(filter).toHaveCount(0);
+    const at = async () => [await head.boundingBox(), await head.getByRole('heading', { level: 1 }).boundingBox()].map((b) => [b!.y, b!.height]);
+    const before = await at();
+    await seed(page, [{ type: 'task', id: 't1', fields: { tags: ['writing'] } }, { type: 'memo', id: 'n1', fields: { tags: ['writing'] } }]);
+    await expect(filter).toBeVisible();
+    expect(await at()).toEqual(before);
+  });
 }
 
 test('a tall block shows its tags as pills, a short one none; with #work chosen the rest are veiled, on Today then Week', async ({ page }, info) => {

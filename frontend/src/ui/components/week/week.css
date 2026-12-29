@@ -214,10 +214,8 @@
   line-height: var(--lh-caption);
 }
 
-/* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
-[data-layout='phone'] .sfdays .wfree {
-  white-space: normal;
-  text-align: center;
+[data-text='large'] .wday.sched .wsug {
+  overflow-wrap: anywhere;
 }
 
 [data-layout='phone'] .sfdays .wshape {

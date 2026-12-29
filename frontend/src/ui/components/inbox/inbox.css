@@ -51,6 +51,11 @@
   gap: var(--space-2);
 }
 
+/* At the accessibility text sizes on lines of their own once they don't fit one. */
+[data-text='large'] .inboxbar {
+  flex-wrap: wrap;
+}
+
 [data-layout] .inboxcount {
   flex: 1;
   text-align: center;
@@ -129,6 +134,11 @@
 
 [data-layout='phone'] .inboxacts > .btn {
   flex: 1 1 0;
+}
+
+/* At the accessibility text sizes they go under one another once their words don't fit a line. */
+[data-text='large'] .inboxacts > .btn {
+  flex-basis: auto;
 }
 
 /* Delete's question takes its own line, over its two answers. */

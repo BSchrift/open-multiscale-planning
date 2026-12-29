@@ -306,6 +306,11 @@
   min-width: 0;
 }
 
+/* The line is as tall as the slot's button before there's one, so the page keeps its place as Filter arrives. */
+[data-layout='desktop'] :is(.tagtitle, .inboxtitle, .notestitle, .wktitle) {
+  min-height: var(--tap-compact);
+}
+
 /* The tag filter's slot: the button, Show all, then the count. It takes the rest of the line it's on, such as the
    title's on desktop. The button lays out from nothing and grows to its width, so at the usual text sizes the line
    holds, its pills giving way first with an ellipsis. */
@@ -539,6 +544,10 @@
 .tagrow .tagcount,
 .tagall .tagcount {
   flex: none;
+}
+
+[data-text='large'] .tagall {
+  flex-wrap: wrap;
 }
 
 @container (max-width: 18em) {

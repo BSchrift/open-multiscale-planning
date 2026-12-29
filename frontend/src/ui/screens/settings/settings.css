@@ -327,6 +327,7 @@
   }
   .tagsetacts {
     flex-basis: 100%;
+    flex-wrap: wrap;
   }
   [data-layout] .tagcolourbtn {
     width: auto;

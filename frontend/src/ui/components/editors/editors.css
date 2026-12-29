@@ -122,6 +122,11 @@
   cursor: pointer;
 }
 
+/* At the accessibility text sizes one over the other. */
+[data-text='large'] .segrow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 [data-layout] .segrow > .seg input {
   flex: none;
   width: 18px;
@@ -163,6 +168,12 @@
 [data-layout] .stepval {
   min-width: 8.5em;
   text-align: center;
+}
+
+/* There its words wrap between the two buttons. */
+[data-text='large'] .stepval {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 [data-layout] .stepval b {

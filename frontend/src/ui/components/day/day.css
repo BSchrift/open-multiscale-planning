@@ -142,6 +142,11 @@
 }
 
 /* At the accessibility text sizes the meta goes under the name. */
+[data-text='large'] .dlmeta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .dlbig .dlmeta {
   flex-basis: 100%;
   margin-left: 0;
@@ -194,8 +199,15 @@
 }
 
 .dlbig .dlend {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   justify-content: flex-start;
   margin-left: calc(var(--tap) + var(--space-1));
+}
+
+/* Its day's name stays whole there, the calendar going under it instead. */
+.dlbig .dlend .btn {
+  overflow-wrap: normal;
 }
 
 /* No day yet, at the end of a day's list (useNoDay): on desktop its button is a line across the list, under a hairline; on

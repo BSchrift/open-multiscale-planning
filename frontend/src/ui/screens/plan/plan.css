@@ -112,6 +112,29 @@
   overflow: visible;
 }
 
+/* There a milestone's date goes under its name, at the line's end, once its longest word leaves no room beside it. */
+[data-text='large'] .planflow .plitem {
+  flex-wrap: wrap;
+}
+
+[data-text='large'] .planflow .plname {
+  flex-basis: min-content;
+}
+
+[data-text='large'] .planflow .plname > span {
+  min-width: 0;
+}
+
+[data-text='large'] .planflow .pldate {
+  flex: 0 1 auto;
+  margin-left: auto;
+  text-align: right;
+}
+
+[data-text='large'] .planflow .projblock {
+  overflow-wrap: anywhere;
+}
+
 [data-layout='phone'] .planflow .wide100 {
   width: 100%;
 }

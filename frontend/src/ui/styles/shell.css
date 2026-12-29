@@ -469,6 +469,12 @@ p {
     var(--shadow-3);
 }
 
+/* A sheet with more than fits scrolls, or its list does. A button or a field in it keeps the height of its words: having
+   a least height, it shrank to that instead, and larger words were cut off. */
+[data-layout='phone'] :is(.sheet > :is(button, input, select), .pksheet > :not(.pkopts), .nbelongsview > .pkfield) {
+  flex-shrink: 0;
+}
+
 /* What was just done in a sheet, with Undo, held at its foot (SheetSays.tsx), over the padding below it. */
 .sheetsaid:not(:empty) {
   --foot: max(var(--space-8), env(safe-area-inset-bottom));
@@ -901,7 +907,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
    least grows with the text, so at the largest sizes it takes a line of its own rather than a sliver beside the label. */
 [data-layout='phone'] .estslider > input {
   flex: 1 1 0;
-  min-width: calc(96 * var(--pt));
+  min-width: min(100%, calc(96 * var(--pt)));
   min-height: var(--tap);
 }
 
@@ -912,6 +918,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 
 [data-layout='phone'] .estval {
   flex: none;
+  max-width: 100%;
   min-width: 76px;
   font-weight: var(--fw-strong);
   text-align: right;
@@ -1049,4 +1056,112 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* At the accessibility text sizes (data-text, Shell.tsx) a narrow phone has no room for two things on some lines, nor for
+   the longest words. So the second of two on a line goes under the first, at the line's end, once the first's longest
+   word and the second don't fit it; a button is never wider than its line, its words wrapping inside it; and a word wider
+   than its line breaks rather than running off it. */
+[data-text='large'] {
+  overflow-wrap: break-word;
+}
+
+/* A page's title grows until "Analytics", or "Wednes-" of a day's name, takes the screen's width: WebKit puts a hyphen
+   where the word has one, past the screen's edge or not. Longer words break with one too. */
+[data-text='large'] h1 {
+  font-size: clamp(var(--fs-heading), 20vw, var(--fs-title));
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+[data-text='large'] .between:not(:has(> :nth-child(3))) {
+  flex-wrap: wrap;
+}
+
+[data-text='large'] .between > :first-child:nth-last-child(2) {
+  flex: 1 1 min-content;
+  min-width: 0;
+}
+
+[data-text='large'] .between > :nth-child(2):last-child {
+  margin-inline-start: auto;
+}
+
+/* Between two arrows, a day's name breaks as a title does. */
+[data-text='large'] .between > :nth-child(2):nth-last-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+[data-text='large'] :is(.btn:not(.btn-icon, .tagfilterbtn), .link, .weekpill, .estbtn) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A field's words can't wrap: what it asks for ends in "…", and a date or a time, which has no short form, is as large as
+   a field in a card holds whole, on a 320pt phone too. */
+[data-text='large'] input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+
+[data-text='large'] :is(input[type='date'], input[type='time']).field {
+  font-size: clamp(var(--fs-caption), 11.5vw, var(--fs-body));
+}
+
+/* A browser makes a group of fields as wide as its widest, which then can't take its line's width instead. */
+[data-text='large'] fieldset {
+  min-width: 0;
+}
+
+/* Words beside a checkbox, or, at every text size, after a name in a list: longer than the row, they wrap in it. */
+[data-text='large'] .taskrow > span,
+[data-layout] .pkopt > .pkgoal {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A menu is as wide as the screen leaves it. */
+[data-text='large'] .imenu {
+  width: calc(100vw - 2 * var(--space-4));
+  overflow-wrap: anywhere;
+}
+
+/* A filling button starts from its words' width, so the one beside it goes under it rather than squeezing it. */
+[data-text='large'] :is(.row, .capbtns) > .btn {
+  flex-basis: auto;
+}
+
+/* Cancel and Save keep to one line on a 375pt phone, so Capture's list over them shows a whole task. */
+[data-text='large'] .capbtns > .btn {
+  padding-inline: var(--space-2);
+}
+
+[data-text='large'] :is(.seg:not(.segrow > .seg), .pillrow, .offer, .capbtns, .flowbot) {
+  flex-wrap: wrap;
+}
+
+/* Two dates, or a field and its button, go under one another too; × stays beside what it clears. */
+[data-text='large'] .row.nowrap:not(:has(> .iconbtn)) {
+  flex-wrap: wrap;
+}
+
+[data-text='large'] .offer > :last-child {
+  margin-inline-start: auto;
+}
+
+/* A flow's Continue keeps its words whole, + going under it when there's no room for both. */
+[data-text='large'] .flowbot > .btn {
+  flex-basis: min-content;
+  overflow-wrap: break-word;
+}
+
+[data-text='large'] .flowbot > .flowcap {
+  margin-inline-start: auto;
+}
+
+[data-text='large'] .seg > button {
+  flex: 1 1 auto;
 }

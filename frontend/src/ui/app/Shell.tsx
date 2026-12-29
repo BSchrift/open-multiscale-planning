@@ -26,6 +26,7 @@ import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
+import type { ReactNode } from 'react';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
@@ -524,6 +525,15 @@ function CalendarConnected() {
   return null;
 }
 
+/** What everything is drawn in, which says when the text is at an accessibility size for the styles that change then (shell.css). */
+function Layout(props: { layout: string; children: ReactNode }) {
+  return (
+    <div data-layout={props.layout} data-text={useLargeText() ? 'large' : undefined}>
+      {props.children}
+    </div>
+  );
+}
+
 /** Setup until first run has finished, then the app. The settings record carries this between devices. */
 export function Shell(props: { initial?: Route }) {
   const { layout, platform } = useApp();
@@ -553,7 +563,7 @@ export function Shell(props: { initial?: Route }) {
   }
   // Toasts sit inside the layout, which is what styles them.
   return (
-    <div data-layout={layout}>
+    <Layout layout={layout}>
       <ToastProvider>
         {settings.data.setup_done_at ? (
           <NavProvider layout={layout} {...(props.initial ? { initial: props.initial } : {})}>
@@ -569,6 +579,6 @@ export function Shell(props: { initial?: Route }) {
         <SwitchAccount />
         <CalendarConnected />
       </ToastProvider>
-    </div>
+    </Layout>
   );
 }

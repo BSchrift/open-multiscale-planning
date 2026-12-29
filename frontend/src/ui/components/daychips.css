@@ -72,3 +72,8 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* At the accessibility text sizes, as many to a row as their names leave room for. */
+[data-text='large'] .daychips {
+  grid-template-columns: repeat(auto-fill, minmax(2.1em, 1fr));
+}

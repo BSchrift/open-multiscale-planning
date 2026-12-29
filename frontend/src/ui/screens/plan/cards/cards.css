@@ -656,6 +656,7 @@
 
 [data-layout] .pcsechead {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   padding-block: var(--space-2) var(--space-1);
 }

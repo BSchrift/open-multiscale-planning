@@ -6,7 +6,6 @@
 
 import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Clock } from '../../../../core/clock';
 import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekday, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
 import { removeBlock, skipPractice } from '../../../../core/blocks';
 import { betweenOf, dayFields } from '../../../../core/dayList';
@@ -18,6 +17,7 @@ import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { withStatusLine } from '../../../../core/status';
+import { pickChange } from '../../../../core/weekPick';
 import { colourOf } from '../../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../../core/tags';
 import { dropWork } from '../../../../core/queue';
@@ -66,18 +66,6 @@ interface AimSetting {
   usual: Minutes;
   canSkip: boolean;
   skipped: boolean;
-}
-
-/** A pick put in, changed or taken out, with what puts it back. Schedule's Remove from this week takes one out too. */
-export async function pickChange(w: Writer, week: LocalDate, taskId: string, minutes: Minutes | null, clock: Clock): Promise<PlanChange> {
-  const id = weekPickId(week, taskId);
-  const had = await getRecord(w.sql, 'week_pick', id);
-  if (!had || had.deleted_at) {
-    if (minutes === null) return { writes: [] };
-    await setWeekPick(w, week, taskId, minutes);
-    return { writes: [{ type: 'week_pick', id, fields: { deleted_at: nowInstant(clock) } }] };
-  }
-  return applyPlanChange(w, { writes: [{ type: 'week_pick', id, fields: minutes === null ? { deleted_at: nowInstant(clock) } : { minutes } }] });
 }
 
 /** Everything a layout needs: the rows, the figures, and the actions. */

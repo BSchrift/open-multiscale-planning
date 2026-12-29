@@ -297,3 +297,16 @@
 [data-layout='phone'] .taskpopdates {
   font-size: var(--fs-label);
 }
+/* Its week: Add to is one more of its labels, and stands clear of Repeats' field, over it. Add day is on the pills' line,
+   under them at the larger text sizes. */
+[data-layout] .taskpopdates .weekpills > .weeklbl {
+  color: var(--ink-3);
+}
+[data-layout] .taskpopdates > .stack8 + :is(.weekpills, .whenadd:has(> .weekpills)) {
+  margin-top: var(--space-4);
+}
+[data-layout] .taskpopdates > .whenadd:has(> .weekpills) {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space-2);
+}

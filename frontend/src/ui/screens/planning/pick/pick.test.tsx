@@ -748,7 +748,7 @@ describe('Pick tasks: select mode', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Bake a test loaf, in this week' }));
     await userEvent.click(within(bar()).getByRole('button', { name: 'Remove from this week' }));
     const ask = await screen.findByRole('dialog', { name: 'Remove 2 tasks from this week' });
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take their 2 blocks off too', 'Keep them']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep them', 'Take their 2 blocks off too']);
     await userEvent.click(within(ask).getByRole('button', { name: 'Take their 2 blocks off too' }));
     expect(await screen.findByText('Removed 2 tasks from this week, and removed their 2 blocks from the calendar.')).toBeInTheDocument();
     expect([await minutesOf(t, 't1'), await minutesOf(t, 'b1')]).toEqual([null, null]);
@@ -1022,7 +1022,7 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
     expect(ask).toHaveClass('sheet');
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep it']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Take its block off too']);
     expect(within(ask).getByRole('button', { name: 'Take its block off too' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
     expect(await screen.findByText('Removed Paint the fence from this week.')).toBeInTheDocument();
@@ -1906,7 +1906,7 @@ describe('Pick tasks: the row', () => {
     };
 
     const ask = await remove();
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its 2 blocks off too', 'Keep them']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep them', 'Take its 2 blocks off too']);
     expect(within(ask).getByRole('button', { name: 'Take its 2 blocks off too' })).toHaveClass('pri');
     expect(within(ask).getByRole('button', { name: 'Take its 2 blocks off too' })).toHaveFocus();
     // Esc changes nothing.

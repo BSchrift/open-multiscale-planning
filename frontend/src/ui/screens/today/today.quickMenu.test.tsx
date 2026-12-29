@@ -178,8 +178,11 @@ describe("a block's quick menu", () => {
       for (const name of ['Move to', 'Tomorrow, 4pm']) await userEvent.click(await screen.findByRole('menuitem', { name }));
       return screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
     };
-    // Cancel leaves both where they were.
-    await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Cancel' }));
+    // Cancel, first as in every question, leaves both where they were.
+    const ask = await tomorrow();
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Replace', 'Keep both']);
+    expect(within(ask).getByRole('button', { name: 'Keep both' })).toHaveFocus();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00') });
 

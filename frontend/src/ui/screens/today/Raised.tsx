@@ -76,6 +76,10 @@ export interface RaisedProps {
   /** In its lane, too short for a button on its line, which is then a chip. */
   short?: boolean;
   onSelect?(): void;
+  /** A tap on it within its lane, where one by a short block's edge may have meant another. */
+  onTap?(e: ReactMouseEvent): void;
+  /** Where it was picked from, when that isn't its block (useLift.tsx): it grows from there. */
+  from?: DOMRect | undefined;
 }
 
 export function Raised(props: RaisedProps) {
@@ -91,7 +95,7 @@ export function Raised(props: RaisedProps) {
     if (!lane || still() || props.inLane) return;
     const m = motion();
     const grows = [
-      el.animate([{ transformOrigin: '0 0', transform: between(el.getBoundingClientRect(), lane.getBoundingClientRect()) }, { transformOrigin: '0 0', transform: 'none' }], m),
+      el.animate([{ transformOrigin: '0 0', transform: between(el.getBoundingClientRect(), props.from ?? lane.getBoundingClientRect()) }, { transformOrigin: '0 0', transform: 'none' }], m),
       el.querySelector('.rcin')?.animate([{ opacity: 0 }, { opacity: 1 }], m),
     ];
     // Taken off, since StrictMode runs this twice: the second would measure the card where the first has it, on its block.
@@ -107,7 +111,7 @@ export function Raised(props: RaisedProps) {
   // the first, which selects it.
   const open = (e: ReactMouseEvent) => {
     if ((e.target as Element).closest('button')) return;
-    if (props.inLane) props.onSelect?.();
+    if (props.inLane) props.onTap?.(e);
     else props.onDetails();
   };
   return (

@@ -7,6 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import { finger } from './finger';
 import { deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
+import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -42,6 +43,26 @@ const go = async (page: Page, name: string) => {
 };
 const noSideways = async (page: Page, where: string) =>
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => (p as HTMLElement).checkVisibility()).map((p) => p.scrollWidth - p.clientWidth)), `${where} scrolls sideways`).toEqual([0]);
+
+/** Pressed where short blocks are in a row, the five cards they rise as are whole on the screen, with Cancel. */
+async function cardsFit(page: Page, phone: boolean) {
+  const block = page.locator(':is([data-block="row1"], [data-id="row1"])').filter({ visible: true });
+  await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const r = await box(block);
+  const press = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  await (phone ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
+  const cards = page.getByRole('dialog', { name: /^Which block\?/ });
+  await expect(cards.locator('.liftcard')).toHaveCount(5);
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.liftcard')].flatMap((c) => c.getAnimations()).map((a) => a.finished.catch(() => undefined))));
+  for (const b of await cards.getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  // The nearest is under the press, unless the cards have come up to the foot of the screen.
+  const foot = await box(cards.getByRole('button', { name: 'Cancel' }));
+  if (foot.y + foot.height < page.viewportSize()!.height - 16) {
+    expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y)?.closest('.liftcard') as HTMLElement | null)?.dataset.pick, press)).toBe('row1');
+  }
+  await page.keyboard.press('Escape');
+  await expect(cards).toHaveCount(0);
+}
 
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}`, async ({ page }, info) => {
@@ -388,5 +409,24 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await expect(popup).toHaveCount(0);
       await expect(row).toBeFocused();
     }
+  });
+}
+
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`at ${width} by ${height}, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: BREAD_DAY });
+    await openSeeded(page, SHORT_BLOCKS);
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
+    // Friday's eight in a row, on the phone's Today or a computer's Week.
+    if (phone) await pressDay(page, /^Fri Dec 11/);
+    else await go(page, 'Week');
+    await screenStill(page);
+    await settled(page);
+    await cardsFit(page, phone);
+    await noSideways(page, 'the day');
   });
 }

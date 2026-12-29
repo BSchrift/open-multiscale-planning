@@ -28,6 +28,9 @@ const records: Seed[] = [
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
 ];
 
+// The Inbox's count is on its tab: two digits on the narrowest phone, where it has least room.
+const inbox = (n: number): Seed[] => Array.from({ length: n }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } }));
+
 const box = async (l: Locator) => (await l.boundingBox())!;
 const go = async (page: Page, name: string) => {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
@@ -44,7 +47,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: NOW });
-    await openSeeded(page, records);
+    await openSeeded(page, [...records, ...inbox(width === 320 ? 28 : 3)]);
     await page.addStyleTag({ content: '.toast { display: none !important; }' });
 
     // Today: what has passed is darker, down to the line at now.

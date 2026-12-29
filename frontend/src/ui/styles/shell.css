@@ -317,6 +317,12 @@ p {
   [data-layout='phone'] .tabs button {
     min-width: 0;
   }
+
+  /* The Inbox's count grows over its icon rather than out of its tab, which here is barely wider than its word. */
+  [data-layout='phone'] .tabs .tbadge {
+    right: calc(-1 * var(--space-2));
+    left: auto;
+  }
 }
 
 /* From the bar's top, never above it, to the foot of the screen, or to the keyboard: three blurs, each stronger and

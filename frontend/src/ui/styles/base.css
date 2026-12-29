@@ -101,4 +101,5 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}
 .gdia.late,.msdia.late,:where([data-layout='desktop']) .pdot.late{border-color:var(--danger);background:var(--card)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
-.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card),0 0 0 3px var(--accent)}
+/* Project end's ring is an outline: as a shadow, WebKit left it out on phone. */
+.gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card);outline:1px solid var(--accent);outline-offset:2px}

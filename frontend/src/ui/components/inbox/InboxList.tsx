@@ -254,7 +254,7 @@ export function InboxList(props: {
                 {name}
                 {estimate}
               </div>
-              <Button variant="quiet" size="compact" className="rowend" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
+              <Button variant="quiet" size="compact" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
                 Process
               </Button>
             </div>

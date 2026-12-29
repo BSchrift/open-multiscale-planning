@@ -68,7 +68,7 @@ export function GiveDay(props: {
       {props.icon ? (
         <Button {...button} variant="icon" size="compact" icon="calendar" label={name} />
       ) : (
-        <Button {...button} variant="quiet" size="compact" className="rowend" aria-label={name}>
+        <Button {...button} variant="quiet" size="compact" aria-label={name}>
           {shown}
         </Button>
       )}

@@ -76,10 +76,19 @@ test("phone: a task moved to next week in its popup, over Planned's sheet, is sa
   await sheet.getByRole('button', { name: 'Collect the sources', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Collect the sources' });
   await popup.getByRole('button', { name: 'Add to next week' }).click();
+  // The frames a toast, or one fading, is drawn in.
+  await page.evaluate(() => {
+    const look = () => {
+      if (document.querySelector('.toast, .toastgone')) document.body.dataset.toast = 'seen';
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await expect(sheet.getByRole('status')).toContainText('Saved Collect the sources. Moved to next week.');
-  await expect(page.locator('.toast, .toastgone')).toHaveCount(0);
+  const seen = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.body.dataset.toast ?? 'none'))));
+  expect(await page.evaluate(seen), 'a toast drawn, if only as it fades').toBe('none');
   await expect(sheet).toContainText('1 task · 2h');
   const undo = sheet.getByRole('button', { name: 'Undo' });
   await expect(undo).toBeInViewport({ ratio: 1 });

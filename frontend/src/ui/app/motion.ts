@@ -20,8 +20,7 @@ export const still = () => !!window.matchMedia?.('(prefers-reduced-motion: reduc
  */
 export function fadeAway(toast: HTMLElement, words: HTMLElement): void {
   const frame = toast.closest('[data-layout]');
-  // One a sheet has taken to say itself (Toast.tsx's take) doesn't fade: it may never have been painted.
-  if (!frame || still() || toast.hasAttribute('data-taken')) return;
+  if (!frame || still()) return;
   const { left, top, width, height } = toast.getBoundingClientRect();
   const copy = toast.cloneNode(true) as HTMLElement;
   // .toast becomes .toastgone, so whatever looks for the toast on screen never finds one that has gone.

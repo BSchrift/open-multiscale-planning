@@ -26,6 +26,7 @@ const records: Seed[] = [
     { type: 'project', id: `p${i}`, fields: { objective_id: i === 5 ? 'h' : 'g', title, state: 'active', start: `2026-10-${10 + i}`, end: `2026-1${i % 2 ? 1 : 2}-${20 + i}` } },
     { type: 'task', id: `pt${i}`, fields: { kind: 'project', project_id: `p${i}`, title: `Next step ${i + 1}`, estimate_min: 60 } },
   ]),
+  { type: 'project', id: 'later', fields: { objective_id: 'h', title: 'Lay the patio', state: 'active', start: '2027-01-11', end: '2027-03-26' } },
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
   { type: 'time_block', id: 'b1', fields: { task_id: 'pt0', start: at(3, 9), end: at(3, 11), tz: 'America/Chicago' } },
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
@@ -130,6 +131,24 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       expect(b, `bar ${i + 1}`).toMatchObject({ hits: true, on: true });
       if (phone) expect(b.height, `bar ${i + 1}`).toBeGreaterThanOrEqual(23.9);
     }
+    // Under them, each goal names its projects, the one that starts later too: a name is whole, on its card, and pressed
+    // anywhere along its line, and a goal's chevron is clear of its name.
+    const cards = pane(page, 'Plan').locator('.pcgoals');
+    const named = await cards.locator('[data-project]').evaluateAll((all) =>
+      all.map((e) => {
+        e.scrollIntoView({ block: 'center' });
+        const [r, c] = [e.getBoundingClientRect(), e.closest('.pccard')!.getBoundingClientRect()];
+        const hits = [0.02, 0.5, 0.98].every((x) => document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)?.closest('[data-project]') === e);
+        return { hits, on: r.left >= c.left && r.right <= c.right && r.bottom <= c.bottom + 1, whole: e.scrollWidth <= e.clientWidth, height: r.height };
+      }),
+    );
+    expect(named).toHaveLength(NAMES.length + 1);
+    for (const [i, n] of named.entries()) {
+      expect(n, `name ${i + 1}`).toMatchObject({ hits: true, on: true, whole: true });
+      expect(n.height, `name ${i + 1}`).toBeGreaterThanOrEqual(phone ? 44 : 36);
+    }
+    const chevrons = await cards.locator('.pcopen').evaluateAll((all) => all.map((e) => e.querySelector('.pcname')!.getBoundingClientRect().right <= e.querySelector('.ico')!.getBoundingClientRect().left));
+    expect(chevrons).toEqual([true, true]);
     await noSideways(page, 'Plan');
     await card.locator('[data-bar="p2"]').click();
     await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Garden shed' })).toBeVisible();

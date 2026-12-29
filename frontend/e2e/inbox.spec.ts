@@ -752,7 +752,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   // Both goals are on Plan, and only Buy stamps is left to sort.
   await expect(inboxPane(page).locator('.inboxrow, .morerow')).toHaveText([/Buy stamps/]);
   await openCards(page);
-  await expect(goalCard(page, 'Money in order')).toHaveAccessibleName('Money in order. 1 project');
+  await expect(goalCard(page, 'Money in order')).toHaveAccessibleName('Money in order');
   await expect(goalCard(page, 'Keep the house')).toHaveAccessibleName('Keep the house. Nothing active');
 });
 

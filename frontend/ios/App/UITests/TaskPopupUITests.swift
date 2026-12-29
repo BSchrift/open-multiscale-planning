@@ -44,7 +44,7 @@ final class TaskPopupUITests: ShellTestCase {
     func testATaskOpensWithTheKeyboardDownThenItsDescriptionTakesBoldFromTheBarWithTheKeyboardUp() {
         let app = launchApp(seed: "Seed unscheduled")
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
         // The popup opens on the task's name, read as its heading, so the keyboard stays down until a field is tapped.
@@ -111,7 +111,7 @@ final class TaskPopupUITests: ShellTestCase {
     func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
         let app = launchApp(seed: "Seed unscheduled")
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf")
 
         app.tapWeb(startingWith: "Mix the dough")
@@ -143,7 +143,7 @@ final class TaskPopupUITests: ShellTestCase {
     func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurnsAndASlowDragOfItsSliderGoesInFives() throws {
         let app = launchApp(seed: "Seed unscheduled")
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
@@ -187,7 +187,7 @@ final class TaskPopupUITests: ShellTestCase {
     func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {
         let app = launchApp(seed: "Seed unscheduled", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch

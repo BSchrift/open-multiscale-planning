@@ -9,7 +9,7 @@ final class TaskUITests: ShellTestCase {
         // stays by itself.
         let app = launchApp(seed: "Seed unscheduled", toastsStay: true)
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton("Mix the dough"))
         let rename = app.webButton("Rename Mix the dough")
         app.tapWeb("Mix the dough", until: rename)

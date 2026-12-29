@@ -149,6 +149,10 @@
   flex: none;
 }
 
+[data-layout] .pcgoals .small {
+  line-height: var(--lh-meta);
+}
+
 /* A goal's projects by name under it. */
 [data-layout] .pcgoals ul {
   margin: 0;

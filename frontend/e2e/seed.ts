@@ -305,8 +305,11 @@ export async function openCards(page: Page): Promise<void> {
   await screenStill(page);
 }
 
-/** A goal's card on Plan, or No goal's. */
-export const goalCard = (page: Page, goal: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(goal)}\\. `) });
+/** A goal's name on its card on Plan, or No goal's, which opens it. A release before named projects said more after it. */
+export const goalCard = (page: Page, goal: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(goal)}(\\. |$)`) });
+
+/** A project's name on its goal's card on Plan, which opens its page. */
+export const namedProject = (page: Page, project: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(project)}, `) });
 
 /** Opens a goal in full from its card on Plan. */
 export async function openGoal(page: Page, goal: string): Promise<void> {

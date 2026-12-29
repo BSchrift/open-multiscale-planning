@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { goalCard, openCards, openGoal, projectRow, startPlanningOnToday, taskRow, openProjectPopup } from '../seed';
+import { goalCard, namedProject, openCards, openGoal, projectRow, startPlanningOnToday, taskRow, openProjectPopup } from '../seed';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, start, tab, TZ } from './journey';
 
 // A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is marked done
@@ -49,9 +49,9 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
   await expect(project.getByText('Replanned: 8 days later')).toBeVisible();
 
-  // The goal's card no longer says something's late.
+  // Its name on the goal's card no longer says it's late.
   await openCards(page);
-  await expect(goalCard(page, goal)).not.toContainText('late');
+  await expect(namedProject(page, 'Paint the garden fence')).toHaveAccessibleName('Paint the garden fence, On track');
 
   // Mark done asks where its open task goes, in a dialog that takes the popup's place; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');

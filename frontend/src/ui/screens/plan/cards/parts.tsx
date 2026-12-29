@@ -114,7 +114,7 @@ export function AddProject({ data }: { data: PlanData }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="pcfoot">
-      <Button variant="quiet" icon="plus" type="button" onClick={() => setOpen(true)}>
+      <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => setOpen(true)}>
         Add project
       </Button>
       {open && <ProjectAdd objectiveId={null} goals={data.objectives} onClose={() => setOpen(false)} />}

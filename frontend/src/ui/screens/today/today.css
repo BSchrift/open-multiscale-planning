@@ -214,9 +214,11 @@
 [data-layout='phone'] .raised .rmid { gap: 0; font-size: var(--fs-caption); }
 [data-layout='phone'] .rcacts { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
 [data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
-[data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+/* A third of the card each. On a phone too narrow for that, Not done is as wide as its words and the others share the rest, closer together. */
+[data-layout='phone'] .rcans { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+@media (max-width: 359px) { [data-layout='phone'] .rcans { column-gap: var(--space-1); } }
 [data-layout='phone'] .rclink { align-self: flex-start; }
-[data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
+[data-layout='phone'] .rcans .btn { flex: 1 1 0; gap: var(--space-1); padding-inline: var(--space-1); white-space: nowrap; }
 /* Today's sheets draw their rows as Today's cards do, though they open outside it. */
 [data-layout='phone'] .tdsheet .card > :is(.qrow, .rowline) { padding-inline: var(--space-4); }
 [data-layout='phone'] .tdsheet .card > :is(.qrow, .rowline):first-child { border-top: 0; }

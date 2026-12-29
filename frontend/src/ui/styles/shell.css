@@ -1115,8 +1115,9 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   min-width: 0;
 }
 
-/* Words beside a checkbox, or after a name in a list. */
-[data-text='large'] :is(.taskrow > span, .pkopt > .pkgoal) {
+/* Words beside a checkbox, or, at every text size, after a name in a list: longer than the row, they wrap in it. */
+[data-text='large'] .taskrow > span,
+[data-layout] .pkopt > .pkgoal {
   flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;

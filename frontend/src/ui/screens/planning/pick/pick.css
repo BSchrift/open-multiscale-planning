@@ -217,11 +217,10 @@
 @media (max-height:37.5em){:where([data-layout='phone']) .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}}
 /* At the accessibility text sizes the whole flow scrolls (shell.css) and a name takes more than 44px, so it stays put, wrapping, rather than spill over the tasks under it. */
 :where([data-layout='phone']) .flowpane.big .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}
-:where([data-layout='phone']) .planning .pkt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
-/* At the accessibility text sizes Add suggested goes under the heading, with a line to itself. */
-:where([data-text='large']) .planning .pkhead{flex-wrap:wrap}
-:where([data-text='large']) .planning .pkhead .btn{order:1}
-:where([data-text='large']) .planning .pkt{flex-basis:min-content}
+:where([data-layout='phone']) .planning .pkt{flex:1 1 min-content;min-width:0;display:flex;flex-direction:column}
+/* Add suggested goes under the heading, with a line to itself, where there's no room for them both: on a 320pt phone, and as the text grows. */
+:where([data-layout='phone']) .planning .pkhead{container-type:inline-size;flex-wrap:wrap}
+@container (max-width:19em){:where([data-layout='phone']) .planning .pkhead .btn{order:1}}
 :where([data-text='large']) .planning .pkmore{width:auto;min-width:var(--tap);height:auto}
 :where([data-text='large']) .planning .pph :is(.rtag,.ppaim){flex:0 1 auto;white-space:normal}
 :where([data-text='large']) .planning :is(.ovw,.tm){max-width:100%;overflow-wrap:anywhere}

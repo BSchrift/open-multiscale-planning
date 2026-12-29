@@ -139,7 +139,18 @@ export function DayStrip(props: {
             {props.suggestions ? (
               <>
                 <span className="wfree">{freeText}</span>{' '}
-                <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
+                {/* A time wider than its day goes on to a second line before am or pm. */}
+                <span className="wsug">
+                  {time ? (
+                    <>
+                      {time.slice(0, -2)}
+                      <wbr />
+                      {time.slice(-2)}
+                    </>
+                  ) : (
+                    noFit && 'No slot'
+                  )}
+                </span>
               </>
             ) : (
               <span className="wfree">{noFit ? 'No slot' : under ? under.text : freeText}</span>

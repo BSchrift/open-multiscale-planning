@@ -320,6 +320,29 @@ reserves no concurrency, since AWS keeps 100 of an account's unreserved and the 
 each person builds one export at a time. The accounts' Lambda quota needs raising before the beta, and then some
 reserving here.
 
+### Accounts nobody uses
+
+Planned, not built. During the beta every account is kept, however long it goes unused, and the privacy policy says so.
+Once the app is open to everyone, an account nobody has used for two years is deleted, with an email 30 days before.
+It needs:
+
+- **When an account was last used**, which nothing records today. The API would write the day into the person's
+  partition when a device syncs, at most once a day. The calendar worker's runs don't count as use. The two years count
+  from the day this ships for accounts that are quiet already, so it should ship well before the deletion does.
+- **A way to email people.** The server sends none: sign-in's own emails come from Cognito. It needs a verified sending
+  domain with Amazon SES, and AWS's approval to write to any address. An email that bounces is noted, and the deletion
+  waits for someone to look.
+- **A daily job** that finds accounts unused for 23 months and emails them, then deletes those still unused 30 days
+  after their email went. An account is never deleted without an email that was sent. Any sync in between clears both.
+- **The deletion itself is built:** the job starts the one Settings starts (above), which ends the Google connection and
+  removes the sign-in, the files and the records. A device that comes back after it erases its copy, so changes made
+  offline and never synced are lost. The email says so.
+- **Guards:** a run that only counts, for the first month; a stop and an alarm when a run would delete more than a few
+  accounts; and the test, review and protected accounts left out.
+- **Tests:** staging's own periods in minutes, in `config/retention.yaml` beside the others, and the retention suite
+  watching an unused account get its email and go, and a used one stay.
+- **Words:** the policy, the terms and Settings > Data retention change in the release that turns it on.
+
 ### Devices
 
 - A device that still holds a good token gets `401 {"error": "account_deleted"}` from its next sync, at launch or later.

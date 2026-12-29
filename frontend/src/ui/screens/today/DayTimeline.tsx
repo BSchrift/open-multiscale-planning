@@ -47,6 +47,9 @@ import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNot
 import { edgeScroll, swallowClick, timeDrop } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
+import { drawnHeight, reach } from '../../components/crowd/press';
+import { useLift } from '../../components/crowd/useLift';
+import type { ByCard } from '../../components/crowd/useLift';
 import { DraftCapture } from '../capture/DraftCapture';
 import { BlockPopup } from '../practice';
 import { DeleteTask } from '../task';
@@ -322,6 +325,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   };
   // On phone the first tap selects a block, raising it as a card, and a second opens its popup.
   const tap = (i: Item) => (pd && (pd.selected !== i.id || inLane(i)) ? pd.select(i.id) : openItem(i));
+  /** Where the block just tapped was drawn as a card of its own (useLift), for its raised card to grow from. */
+  const grown = useRef<{ id: string; from: DOMRect } | null>(null);
   const [moveMenu, setMoveMenu] = useState<{ id: string; at: { x: number; y: number }; from: HTMLElement } | null>(null);
   const popBlock = pop && data.blocks.find((b) => b.id === pop.block);
   // One not yet started can come off the calendar, as Have you started's Skip takes it.
@@ -372,10 +377,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     return true;
   };
 
-  const press = (i: Item, mode: 'move' | 'resize') => (e: ReactPointerEvent) => {
+  const press = (i: Item, mode: 'move' | 'resize', by?: ByCard) => (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const el = e.currentTarget as HTMLElement;
+    const el = by?.block ?? (e.currentTarget as HTMLElement);
     const slot = slotOf(i);
     const len = slot.end - slot.start;
     const start = mode === 'move' ? dayOffer(data.date, len, workOf(i), { ...ctx, placed: ctx.placed.filter((s) => s.id !== i.id) }) : null;
@@ -397,9 +402,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     };
     // A click, or a tap let go without dragging, opens the block by its own click.
     holdToDrag(e, {
-      lift: () => setDrag({ id: i.id, slot, ghost, held: true }),
+      lift: () => {
+        by?.lifted();
+        setDrag({ id: i.id, slot, ghost, held: true });
+      },
       drag: (_dx, dy, ev) => {
-        moved = dy;
+        moved = dy + (by?.off ?? 0);
         edges?.follow(ev.clientY);
         follow();
       },
@@ -420,10 +428,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     });
   };
   // On phone a block that doesn't move still lifts when held, so letting go opens its menu as on one that does.
-  const hold = (i: Item) => (e: ReactPointerEvent) => {
-    const el = e.currentTarget as HTMLElement;
+  const hold = (i: Item, by?: ByCard) => (e: ReactPointerEvent) => {
+    const el = by?.block ?? (e.currentTarget as HTMLElement);
     holdToDrag(e, {
-      lift: () => setDrag({ id: i.id, slot: slotOf(i), ghost: null, held: true }),
+      lift: () => {
+        by?.lifted();
+        setDrag({ id: i.id, slot: slotOf(i), ghost: null, held: true });
+      },
       drag: () => undefined,
       drop: () => setDrag(null),
       cancel: () => setDrag(null),
@@ -593,6 +604,53 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     wasInLane.current = raisedInLane;
   }, [shownRaised, raisedInLane]);
 
+  // How each block is drawn: never over the one after it, and pressed from no further than halfway to its neighbours.
+  const slots = blockItems.map((i) => ({ start: i.from, end: i.to }));
+  const boxOf = (i: Item) => ({ top: y(i.from), bottom: y(i.from) + (i.block ? drawnHeight({ start: i.from, end: i.to }, slots, y, 13, 1) : Math.max(13, y(i.to) - y(i.from) - 1)) });
+  const boxes = blockItems.map(boxOf);
+  // Where short blocks are close together, a press brings up the ones it could have meant (useLift).
+  const lift = useLift({
+    phone,
+    card: (id) => {
+      const i = blockItems.find((x) => x.id === id);
+      if (!i) return null;
+      const b = i.block!;
+      const state = blockState({ result: b.result, ended: ended(b), now: i.cur });
+      const look = LOOK[i.kind!];
+      const lead = blockLead(state, b.result);
+      const note = b.result || !i.clash ? undefined : i.note;
+      return {
+        id,
+        lead,
+        title: i.title,
+        time: look === 'inbox' ? `Inbox, ${i.time}` : i.time,
+        note,
+        also: `${KIND_WORD[i.kind!]}${i.tags?.said ?? ''}.${i.note && i.note !== lead && i.note !== note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`,
+        cls: blockClass(look, state),
+        marks: (
+          <>
+            <BlockMarks state={state} look={look} />
+            <OutcomeTag result={b.result} />
+          </>
+        ),
+      };
+    },
+    open: (id, from) => {
+      const i = blockItems.find((x) => x.id === id);
+      if (!i) return;
+      grown.current = { id, from };
+      tap(i);
+      setTimeout(() => (grown.current = null));
+    },
+    hold: (id, by) => {
+      const i = blockItems.find((x) => x.id === id);
+      return i && (movable(i.block!) ? press(i, 'move', by) : phone && menuOf(i) ? hold(i, by) : undefined);
+    },
+  });
+  const clicked = (i: Item) => (e: ReactMouseEvent) => {
+    if (!lift.click(e)) tap(i);
+  };
+
   const calendar = (
     <div
       className="daywrap"
@@ -689,7 +747,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {items.map((i) => {
           const top = i.from;
-          const height = Math.max(13, y(i.to) - y(top) - 1);
+          const box = boxOf(i);
+          const height = box.bottom - box.top;
           const compact = height < 24 ? ' compact' : '';
           const apart = overlaps(i);
           const lane = laneOf.get(i.id);
@@ -712,6 +771,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
               : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
+          // Its press area on phone, and the button's on it.
+          const past = phone && i.block ? reach(box, boxes) : null;
+          const area = past && { '--up': `${past.up}px`, '--down': `${past.down}px`, '--tall': `${height}px` };
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
@@ -736,7 +798,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${tagCls(i)}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
+              className={`cev ${cls}${compact}${tagCls(i)}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}${phone ? ' reach' : ''}${lift.risen(i.id)}`}
               {...(slider
                 ? {
                     role: 'slider',
@@ -752,11 +814,11 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               {...opens}
               data-block={i.block.id}
               title={i.time}
-              style={style}
+              style={{ ...style, ...area }}
               aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
               aria-describedby={helpOf(move, resize, !!compact)}
               // The release after a drag also clicks the block; press() stops that click before it gets here.
-              onClick={() => tap(i)}
+              onClick={clicked(i)}
               onPointerDown={move ? press(i, 'move') : phone && menuOf(i) ? hold(i) : undefined}
               onKeyDown={menuKeys(i)}
               onContextMenu={(e) => {
@@ -790,6 +852,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               inLane={lanes}
               short={lanes && height < MINI_PX}
               onSelect={() => pd.select(i.id)}
+              onTap={clicked(i)}
+              from={grown.current?.id === i.id ? grown.current.from : undefined}
               key={`raised${i.id}`}
               away={drag?.id === i.id}
               block={b}
@@ -797,9 +861,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               kind={i.kind!}
               look={look}
               state={state}
-              cls={blockClass(look, state)}
+              cls={`${blockClass(look, state)}${lift.risen(i.id)}`}
               // Beside another block or an event, it keeps to its lane side to side too, clear of what's beside it.
-              style={lanes ? { top: y(top), height, ...(shape || apart ? side : {}) } : { top: y(top) - RAISE_PX, minHeight: height + 2 * RAISE_PX }}
+              style={lanes ? { top: y(top), height, ...area, ...(shape || apart ? side : {}) } : { top: y(top) - RAISE_PX, minHeight: height + 2 * RAISE_PX }}
               actions={actions}
               next={nextUp}
               onMove={move && actions.moveChoices(b, ctx).length > 0 ? (from) => setMoveMenu({ id: i.id, at: below(from), from }) : undefined}
@@ -1055,6 +1119,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         </div>
       )}
       {view === 'calendar' ? calendar : (phoneList ?? <div className="tllist">{list}</div>)}
+      {lift.layer}
       {actions.asking}
       {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
       {holdNew.draft?.open && (

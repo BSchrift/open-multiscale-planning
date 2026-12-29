@@ -29,6 +29,9 @@ import { Icon } from '../ds/Icon';
 import { BlockTags, blockTagLook } from '../blocks/BlockTags';
 import type { CalendarTags } from '../blocks/BlockTags';
 import { hourHeight, hourLabelStep } from '../zoom';
+import { drawnHeight } from '../crowd/press';
+import { useLift } from '../crowd/useLift';
+import type { ByCard } from '../crowd/useLift';
 
 export interface GridBlock extends Slot {
   id: string;
@@ -235,25 +238,31 @@ export function WeekGrid(props: WeekGridProps) {
         }),
     ),
   );
+  /** The blocks on the week, without one being placed, which floats over them. */
+  const placed = blocks.filter((b) => !b.draft);
   const isPast = (date: LocalDate, minute: number) =>
     lockPast && (date < ctx.earliest.date || (date === ctx.earliest.date && minute < ctx.earliest.minutes));
   const movable = (b: GridBlock) => editing && !b.fixed && !isPast(b.date, b.start) && !!props.onChange;
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
 
-  const startDrag = (event: ReactPointerEvent, b: GridBlock, mode: 'move' | 'resize') => {
+  const startDrag = (event: ReactPointerEvent, b: GridBlock, mode: 'move' | 'resize', by?: ByCard) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    (event.currentTarget as HTMLElement).closest<HTMLElement>('.evdrag')?.focus();
-    const column = (event.currentTarget as HTMLElement).closest('.colbody');
+    const pressed = by?.block ?? (event.currentTarget as HTMLElement);
+    if (!by) pressed.closest<HTMLElement>('.evdrag')?.focus();
+    const column = pressed.closest('.colbody');
     const wide = (column?.getBoundingClientRect().width ?? 100) + COLUMN_GAP;
     let last: Slot = b;
     const leaving = (e: PointerEvent) => mode === 'move' && !!live.current.onUnschedule && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => setDrag({ id: b.id, slot: b, held: true }),
+      lift: () => {
+        by?.lifted();
+        setDrag({ id: b.id, slot: b, held: true });
+      },
       drag: (dx, dy, e) => {
         if (leaving(e)) return;
-        const next = dragResult(b, mode, Math.round(dx / wide), (dy * 60) / hr, mode === 'move' ? targets : []);
+        const next = dragResult(b, mode, Math.round(dx / wide), ((dy + (by?.off ?? 0)) * 60) / hr, mode === 'move' ? targets : []);
         if (isPast(next.date, next.start)) return;
         last = next;
         setDrag({ id: b.id, slot: next, held: true });
@@ -272,14 +281,54 @@ export function WeekGrid(props: WeekGridProps) {
           }
         } else setDrag(null);
       },
-      // A click, held or not, opens it: the block is a group, with no click of its own.
-      tap: () => live.current.onOpen?.(b.id),
+      // A click, held or not, opens it: the block is a group, with no click of its own. A card has its own.
+      ...(by ? {} : { tap: () => lift.press(pressed, event) || live.current.onOpen?.(b.id) }),
       cancel: () => {
         clearLane();
         setDrag(null);
       },
     });
   };
+
+  /** Being placed, or where a card would land (a draft that can't move); otherwise its answer and time. */
+  const stateOf = (b: GridBlock) => (b.draft ? (b.fixed ? 'drop' : 'placing') : b.moving || b.suggested ? 'suggested' : blockState({ result: b.result, ended: !!b.ended, now: b.now }));
+  /** What a block's name says after its title and time: its kind, its tags, how it went, and what it overlaps. */
+  const alsoOf = (b: GridBlock, note = b.note) => {
+    const result = b.result && OUTCOME_WORD[b.result] !== blockLead(stateOf(b), b.result) ? ` ${OUTCOME_WORD[b.result]}.` : '';
+    const tagged = blockTagLook(b.tags ?? [], props.tags, !!b.now || !!b.draft);
+    return `${KIND_WORD[b.kind]}${tagged.said}.${result}${note ? ` ${note}.` : ''}${overlapNote(laneOf.get(b.id)?.with ?? [])}`;
+  };
+
+  // Where short blocks are close together, a press brings up the ones it could have meant (useLift).
+  const lift = useLift({
+    phone: false,
+    card: (id) => {
+      const b = blocks.find((x) => x.id === id);
+      // One being placed that opens a popup is a placed block chosen to change.
+      if (!b || (b.draft && !b.popup)) return null;
+      const state = stateOf(b);
+      return {
+        id,
+        lead: blockLead(state, b.result),
+        title: b.title,
+        time: slotRange(b),
+        note: b.clash ? b.note : undefined,
+        also: alsoOf(b, b.clash ? '' : b.note),
+        cls: blockClass(LOOK[b.kind], state),
+        marks: (
+          <>
+            <BlockMarks state={state} look={LOOK[b.kind]} />
+            <OutcomeTag result={b.result} />
+          </>
+        ),
+      };
+    },
+    open: (id) => props.onOpen?.(id),
+    hold: (id, by) => {
+      const b = blocks.find((x) => x.id === id);
+      return b && movable(b) ? (e) => startDrag(e, b, 'move', by) : undefined;
+    },
+  });
 
   const onKey = (event: KeyboardEvent, b: GridBlock) => {
     // Keys on the × inside belong to it: Enter removes, and arrows don't move the block.
@@ -452,22 +501,21 @@ export function WeekGrid(props: WeekGridProps) {
                   const railed = !!props.ranges?.some((r) => r.date === date && r.from < at.end && at.start < r.to);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
-                  const style = { top: y(at.start), height: Math.max(13, h), ...lane?.style };
+                  // Never drawn over the block after it, which takes the presses there.
+                  const style = { top: y(at.start), height: drawnHeight(at, placed.filter((o) => o.date === date && o.id !== b.id), y, 13), ...lane?.style };
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
                   const tagged = blockTagLook(b.tags ?? [], props.tags, !!b.now || !!b.draft);
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
                   const beside = b.draft && [...blocks.filter((o) => !o.draft), ...ctx.busy].some((o) => o.date === at.date && o.start < at.end && at.start < o.end);
-                  // Under two lines tall, the title stays on one line rather than being cut through.
-                  // Being placed, or where a card would land (a draft that can't move); otherwise its answer and time.
-                  const state = b.draft ? (b.fixed ? 'drop' : 'placing') : b.moving || b.suggested ? 'suggested' : blockState({ result: b.result, ended: !!b.ended, now: b.now });
+                  const state = stateOf(b);
                   // Starts with the word it shows before its title, Now, Partly or Not done (WCAG 2.5.3 Label in Name).
                   const lead = blockLead(state, b.result);
-                  const result = b.result && OUTCOME_WORD[b.result] !== lead ? ` ${OUTCOME_WORD[b.result]}.` : '';
-                  const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${KIND_WORD[b.kind]}${tagged.said}.${result}${b.note ? ` ${b.note}.` : ''}${overlapNote(lane?.with ?? [])}`;
+                  const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${alsoOf(b)}`;
+                  // Under two lines tall, the title stays on one line rather than being cut through.
                   const short = h < 30;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const pills = props.tags && tagged.shown.length > 0;
-                  const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${tagged.veiled ? ' veiled' : ''}${pills ? ' tagged' : ''}${railed ? ' railclear' : ''}`;
+                  const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${tagged.veiled ? ' veiled' : ''}${pills ? ' tagged' : ''}${railed ? ' railclear' : ''}${lift.risen(b.id)}`;
                   // With pills to show, the marks and title go in one box, which keeps to the lines the pills leave.
                   const top = (marks: ReactNode) =>
                     pills ? (
@@ -540,7 +588,7 @@ export function WeekGrid(props: WeekGridProps) {
                         aria-label={said}
                         {...(b.popup ? { 'aria-haspopup': 'dialog' as const } : { 'aria-expanded': props.openId === b.id })}
                         title={b.note}
-                        onClick={() => props.onOpen?.(b.id)}
+                        onClick={(e) => lift.click(e) || props.onOpen?.(b.id)}
                       >
                         {top(
                           <>
@@ -594,6 +642,7 @@ export function WeekGrid(props: WeekGridProps) {
           );
         })}
       </div>
+      {lift.layer}
     </div>
   );
 }

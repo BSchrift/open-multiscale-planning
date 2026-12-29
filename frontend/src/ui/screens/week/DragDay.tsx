@@ -8,6 +8,7 @@ import type { Slot, SlotContext } from '../../../core/slots';
 import type { LocalDate } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { NowLine } from '../../components/NowLine';
+import { KIND_WORD } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
@@ -15,6 +16,9 @@ import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overL
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
+import { drawnHeight, reach } from '../../components/crowd/press';
+import { useLift } from '../../components/crowd/useLift';
+import type { ByCard } from '../../components/crowd/useLift';
 import { DraftCapture } from '../capture/DraftCapture';
 import type { WeekModel } from './data';
 
@@ -117,16 +121,20 @@ export function DragDay(props: {
   /** What the draft would share its time with: blocks and calendar events on the day. */
   const sharing = held ? [...props.blocks, ...ctx.busy].filter((o) => o.date === date && o.start < held.end && held.start < o.end) : [];
   // Measured from the drawn track each move, so zoom and scrolling during the drag can't shift the block.
-  const track = (key: string, event: ReactPointerEvent, apply: (minutes: number) => void, done?: (e: PointerEvent) => void, tap?: () => void, off?: () => void) => {
+  const track = (key: string, event: ReactPointerEvent, apply: (minutes: number) => void, done?: (e: PointerEvent) => void, tap?: () => void, off?: () => void, by?: ByCard) => {
     event.preventDefault();
     event.stopPropagation();
-    const day = (event.currentTarget as HTMLElement).closest('.day');
+    const block = by?.block ?? (event.currentTarget as HTMLElement);
+    const day = block.closest('.day');
     const perPx = (DAY_TO - DAY_FROM) / (day?.getBoundingClientRect().height || y(DAY_TO));
     const leaving = (e: PointerEvent) => !!off && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => setLifted(key),
+      lift: () => {
+        by?.lifted();
+        setLifted(key);
+      },
       drag: (_dx, dy, e) => {
-        if (!leaving(e)) apply(dy * perPx);
+        if (!leaving(e)) apply((dy + (by?.off ?? 0)) * perPx);
       },
       drop: (e) => {
         const out = leaving(e);
@@ -137,7 +145,8 @@ export function DragDay(props: {
           off?.();
         } else done?.(e);
       },
-      ...(tap ? { tap } : {}),
+      // A card has a press of its own.
+      ...(tap && !by ? { tap: () => lift.press(block, event) || tap() } : {}),
       cancel: () => {
         clearLane();
         setLifted(null);
@@ -147,13 +156,68 @@ export function DragDay(props: {
     });
   };
 
+  interface On {
+    change(s: Slot): unknown;
+    /** Saves on drop rather than following the finger. */
+    commit?: boolean;
+    open?(): void;
+    enter(): void;
+    unschedule?(): void;
+  }
+  /** What a block already on the day does. */
+  const onOf = (b: PlacedBlock): On => ({
+    change: (s) => props.onChange(b, s),
+    commit: true,
+    open: () => props.onOpen(b.id),
+    enter: () => props.onOpen(b.id),
+    ...(props.onUnschedule ? { unschedule: () => props.onUnschedule!(b) } : {}),
+  });
+  // The block being placed, or the one selected: drawn apart, and it snaps to the suggested times.
+  const isChosen = (key: string) => key === 'moving' || key === props.selected;
+  const dragOf = (key: string, slot: Slot, on: On) => (mode: 'move' | 'resize', by?: ByCard) => (e: ReactPointerEvent) => {
+    let latest = slot;
+    track(
+      key,
+      e,
+      (minutes) => {
+        latest = dragResult(slot, mode, 0, minutes, mode === 'move' && isChosen(key) ? targets : [], bounds);
+        if (on.commit) setPreview({ id: key, slot: latest });
+        else on.change(latest);
+      },
+      (dropped) => {
+        if (!on.commit || (latest.start === slot.start && latest.end === slot.end)) return setPreview(null);
+        const saved = timeDrop(dropped, () => on.change(latest));
+        if (saved instanceof Promise) void saved.then((ok) => ok === undefined && setPreview(null));
+      },
+      mode === 'move' ? on.open : undefined,
+      mode === 'move' ? on.unschedule : undefined,
+      by,
+    );
+  };
+  // Where short blocks are close together, a press brings up the ones it could have meant (useLift).
+  const lift = useLift({
+    phone: layout === 'phone',
+    card: (id) => {
+      const b = props.blocks.find((x) => x.id === id);
+      return b && live(b) ? { id, lead: '', title: b.title, time: slotRange(b), note: b.clash ? b.note : undefined, also: `${KIND_WORD[b.kind]}.${b.note && !b.clash ? ` ${b.note}.` : ''}`, cls: blockClass(LOOK[b.kind], isChosen(id) ? 'placing' : 'planned') } : null;
+    },
+    open: props.onOpen,
+    hold: (id, by) => {
+      const b = props.blocks.find((x) => x.id === id);
+      return b && dragOf(id, b, onOf(b))('move', by);
+    },
+  });
+  // How each block is drawn: never over the one after it, and pressed from no further than halfway to its neighbours.
+  const heightOf = (key: string, slot: Slot, smallest: number) => drawnHeight(slot, props.blocks.filter((b) => b.id !== key), y, smallest);
+  const boxOf = (key: string, slot: Slot) => ({ top: y(slot.start), bottom: y(slot.start) + heightOf(key, slot, 24) });
+
   const handle = (
     key: string,
     title: string,
     kind: PlacedBlock['kind'],
     slot: Slot,
     calm: boolean,
-    on: { change(s: Slot): unknown; /** Saves on drop rather than following the finger. */ commit?: boolean; open?(): void; enter(): void; unschedule?(): void },
+    on: On,
     /** Its column among blocks at the same time, and those it overlaps. */
     column?: { style: CSSProperties; others: readonly PlacedBlock[] },
   ) => {
@@ -171,34 +235,21 @@ export function DragDay(props: {
       const next = dragResult(slot, e.shiftKey ? 'resize' : 'move', 0, delta, [], bounds);
       if (next.start !== slot.start || next.end !== slot.end) on.change(next);
     };
-    let latest = slot;
-    // The block being placed, or the one selected: drawn apart, and it snaps to the suggested times.
-    const chosen = key === 'moving' || key === props.selected;
-    const drag = (mode: 'move' | 'resize') => (e: ReactPointerEvent) =>
-      track(
-        key,
-        e,
-        (minutes) => {
-          latest = dragResult(slot, mode, 0, minutes, mode === 'move' && chosen ? targets : [], bounds);
-          if (on.commit) setPreview({ id: key, slot: latest });
-          else on.change(latest);
-        },
-        (dropped) => {
-          if (!on.commit || (latest.start === slot.start && latest.end === slot.end)) return setPreview(null);
-          const saved = timeDrop(dropped, () => on.change(latest));
-          if (saved instanceof Promise) void saved.then((ok) => ok === undefined && setPreview(null));
-        },
-        mode === 'move' ? on.open : undefined,
-        mode === 'move' ? on.unschedule : undefined,
-      );
+    const chosen = isChosen(key);
+    const drag = dragOf(key, slot, on);
     const shown = preview?.id === key ? preview.slot : slot;
     // It floats beside what it overlaps, so nothing under it moves or hides; one in a column is beside them already.
     const beside = chosen && !column && overlaps([...props.blocks.filter((b) => b.id !== key), ...ctx.busy], date, shown.start, shown.end);
+    const box = boxOf(key, shown);
+    // One being placed floats over the rest, whole.
+    const height = on.commit ? box.bottom - box.top : Math.max(24, y(shown.end) - y(shown.start));
+    const past = on.commit && layout === 'phone' ? reach(box, props.blocks.filter((b) => b.id !== key).map((b) => boxOf(b.id, b))) : null;
     const help = on.commit ? ' Hold, then drag, or use the up and down arrow keys. Shift and arrows change its length. Enter opens its options.' : ' Hold, then drag, or use the up and down arrow keys. Shift and arrows change its length. Enter saves.';
     return (
       <div
         key={key}
-        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}`}
+        {...(on.commit ? { 'data-id': key } : {})}
+        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${past ? ' reach' : ''}${lift.risen(key)}`}
         role="slider"
         tabIndex={0}
         aria-label={(on.commit ? title : `Time for ${title}, being placed`) + '.' + overlapNote(column?.others ?? []) + help}
@@ -209,7 +260,7 @@ export function DragDay(props: {
         aria-valuemax={DAY_TO - floor}
         aria-valuenow={DAY_TO - shown.start}
         aria-valuetext={`${dayName(date)}, ${slotRange(shown)}`}
-        style={{ top: y(shown.start), height: Math.max(24, y(shown.end) - y(shown.start)), ...column?.style }}
+        style={{ top: y(shown.start), height, ...column?.style, ...(past ? { '--up': `${past.up}px`, '--down': `${past.down}px` } : {}) } as CSSProperties}
         onPointerDown={drag('move')}
         onKeyDown={step}
       >
@@ -217,9 +268,12 @@ export function DragDay(props: {
             says the same, since a slider's insides aren't read out. */}
         <Icon name="drag" size={16} className="cevgrip" />
         <span className="cevt">{title}</span>
-        <span className="rz" aria-hidden="true" onPointerDown={drag('resize')}>
-          <i />
-        </span>
+        {/* None on one drawn thinner than 24, whose handle would take the presses on the block before it. */}
+        {height >= 24 && (
+          <span className="rz" aria-hidden="true" onPointerDown={drag('resize')}>
+            <i />
+          </span>
+        )}
       </div>
     );
   };
@@ -268,10 +322,9 @@ export function DragDay(props: {
             .map(({ item: b, col, with: others }) => {
               const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? MORE_INSET : '0px'), others } : undefined;
               if (live(b)) {
-                const unschedule = props.onUnschedule && (() => props.onUnschedule!(b));
-                return handle(b.id, b.title, b.kind, b, b.id !== props.selected, { change: (s) => props.onChange(b, s), commit: true, open: () => props.onOpen(b.id), enter: () => props.onOpen(b.id), ...(unschedule ? { unschedule } : {}) }, column);
+                return handle(b.id, b.title, b.kind, b, b.id !== props.selected, onOf(b), column);
               }
-              const h = Math.max(13, y(b.end) - y(b.start));
+              const h = heightOf(b.id, b, 13);
               return (
                 <div key={b.id} className={`cev ${fixedLook(b, h < 24)}${h < 24 ? ' compact' : ''}`} style={{ top: y(b.start), height: h, ...column?.style }}>
                   <BlockMarks state={blockState({ result: b.result, ended: b.ended, now: b.now })} short={h < 24} look={LOOK[b.kind]} />
@@ -322,6 +375,7 @@ export function DragDay(props: {
         {held && <DraftBlock hold={holdNew} top={y(held.start)} height={y(held.end) - y(held.start)} beside={sharing.length > 0} />}
         <HoldRing ring={holdNew.ring} />
       </div>
+      {lift.layer}
       {held && holdNew.draft!.open && (
         <DraftCapture layout={layout} close={holdNew.close} slot={holdNew.slot(overlapWords(held, sharing.map((o) => ({ title: o.title || 'Busy', start: o.start, end: o.end }))))} />
       )}

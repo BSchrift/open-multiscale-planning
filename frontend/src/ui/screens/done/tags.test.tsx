@@ -58,7 +58,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     expect(pills(rowOf('Pay the water bill'))).toEqual(['#errands']);
     // At the end of the title's row, on both layouts.
     expect((await findSlotButton()).closest('.tagslot')!.parentElement).toBe(heading.parentElement);
-    expect(section('Totals')).toHaveTextContent('2 done · 3h 30m worked');
+    expect(section('Totals')).toHaveTextContent('3 done · 3h 30m worked');
   });
 
   it('with a tag chosen shows only what has it in Done and Time worked, and the totals add up only that', async () => {

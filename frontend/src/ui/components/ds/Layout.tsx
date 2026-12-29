@@ -4,14 +4,26 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 
-/** A section card on the ground, named by its heading, with the section's actions beside the heading. */
-export function Card(props: { title?: string; actions?: ReactNode; className?: string; children: ReactNode }) {
+/**
+ * A section card on the ground, named by its heading, with the section's actions beside the heading. `beside` is one icon
+ * button that belongs to the heading, such as how the card counts: it follows the heading's last word, never on its own line.
+ */
+export function Card(props: { title?: string; beside?: ReactNode; actions?: ReactNode; className?: string; children: ReactNode }) {
   const id = useId();
   return (
     <section className={`card${props.className ? ` ${props.className}` : ''}`} aria-labelledby={props.title ? id : undefined}>
       {(props.title || props.actions) && (
         <div className="cardhead">
-          {props.title && <h2 id={id}>{props.title}</h2>}
+          {props.title &&
+            (props.beside ? (
+              <div className="cardtitle">
+                <h2 id={id}>{props.title}</h2>
+                {'\u00a0'}
+                {props.beside}
+              </div>
+            ) : (
+              <h2 id={id}>{props.title}</h2>
+            ))}
           {props.actions}
         </div>
       )}

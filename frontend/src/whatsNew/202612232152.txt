@@ -1,1 +1,1 @@
-Analytics names both numbers on every bar and goes back to your first week.
+Analytics names both numbers on every bar, and says how each card counts when you ask.

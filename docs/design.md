@@ -397,7 +397,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   hands focus to the arrow before it as it goes.
 - **`Said`** (`components/Said.tsx`): short words shown with their full words for a screen reader, in text that names no
   control: "4h 30m" as 4 hours 30 minutes.
-- **`Card`**: a section card named by its heading, with the section's actions beside it.
+- **`Card`**: a section card named by its heading, with the section's actions beside it. `beside` is one icon button that
+  belongs to the heading, such as how the card counts: it stays on the line of the heading's last word.
 - **`ItemRow`**: a row for one item, such as a task. Its title is the button that opens its popup, the press area the whole
   row, named by the title then the words its marks show: "Collect the sources, has details, done". The meta line is text
   beside that button, never inside it, and in full words where it's short for something (`metaSaid`). A check or `KindMark`
@@ -540,8 +541,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 ## What got done
 
 One line says what a day came to, on Today, Week's day headings, More, Done and the widgets: "4 done · 4h 30m worked",
-from `doneWords` in `core/done.ts`. Done counts what Done's Done card lists, so a block answered Done that finishes nothing
-adds its time only. Each part is there only when there is some, and with neither there's no line. An amount against a total
+from `doneWords` in `core/done.ts`. Done counts what Done's Done card lists: what was finished, and the blocks and sessions answered
+Done. Each part is there only when there is some, and with neither there's no line. An amount against a total
 names both: "50m worked of 3h 30m a week".
 
 ## Dates and times

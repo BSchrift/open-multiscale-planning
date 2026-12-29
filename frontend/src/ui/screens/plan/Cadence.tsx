@@ -12,6 +12,8 @@ import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 import { Checkbox } from '../../components/ds/Checkbox';
+import { useFieldError } from '../../components/ds/Controls';
+import { useLeave } from '../../components/editors/useLeave';
 
 const maxEvery = (unit: CadenceUnit) => (unit === 'weeks' ? 26 : 12);
 
@@ -110,8 +112,15 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
   const toast = useToast();
   const name = useId();
   const [scheduled, setScheduled] = useState(!!settings.plan_cadence);
-  const [draft, setDraft] = useState(() => draftOf(settings.plan_cadence, on));
+  const [saved] = useState(() => draftOf(settings.plan_cadence, on));
+  const [draft, setDraft] = useState(saved);
   const [when, setWhen] = useState<'end' | 'now'>('end');
+  const [said, setSaid] = useState('');
+  const changed = scheduled !== !!settings.plan_cadence || when === 'now' || draft.every !== saved.every || draft.unit !== saved.unit || draft.anchor !== saved.anchor;
+  // Going back from the page asks first, once something has changed.
+  const { saveRef } = useLeave(changed, props.onClose, setSaid);
+  // About no one field.
+  const tie = useFieldError(false);
   const save = useMutation((w, fields: Fields<'settings'>) => updateSettings(w, fields));
   const now = !!cur && when === 'now';
   const from = !cur ? draft.anchor : now ? addDays(on, 1) : addDays(cur.end, 1);
@@ -161,8 +170,13 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
           <p className="small">{`${now ? 'New stretch' : 'Next stretch'}: ${formatDate(first.start)} to ${formatDate(first.end)}`}</p>
         </>
       )}
+      {said && changed && (
+        <p className="fielderr" {...tie.message} role="alert">
+          {said}
+        </p>
+      )}
       <div className="row">
-        <Button variant="primary" type="button" onClick={submit}>
+        <Button ref={saveRef} variant="primary" type="button" onClick={submit}>
           {scheduled && now ? 'End this plan and start again' : 'Save'}
         </Button>
         <Button type="button" onClick={props.onClose}>

@@ -134,6 +134,14 @@
   animation: screen-out var(--dur-slow) var(--ease) both;
 }
 
+/* Back by a swipe (app/swipeBack.ts): the same motion on both pages, held where the finger has it, and even, so the page
+   is under the finger all the way. */
+.pane[data-hand] {
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-play-state: paused;
+}
+
 /* What a page floats on the window, Inbox's Process button and Search's field, keeps its place on the page while it moves.
    Moving, the page holds it from the top of what it scrolls rather than from the window, so it's put back by the
    page's scroll, which motion.ts sets on it (--scrolled). */
@@ -240,6 +248,7 @@
   .foldbox,
   .foldin,
   [data-arrive],
+  .pane[data-hand],
   .pane[data-enter],
   .pane[data-enter='back'],
   .pane[data-leave='next'],

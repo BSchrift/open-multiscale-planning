@@ -8,7 +8,8 @@
 // it's the pointer events. The iPhone Simulator test swipes the app itself.
 
 import { expect, onMac, test } from './platform';
-import type { CDPSession, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { finger, path, swipe } from './finger';
 import { openSeeded, settled } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
@@ -30,53 +31,6 @@ const records: Seed[] = [
   { type: 'time_block', id: 'b2', fields: { task_id: 't2', start: at(3, '18:00'), end: at(3, '19:00'), tz: 'America/Chicago' } },
   { type: 'time_block', id: 'b3', fields: { task_id: 't3', start: at(9, '10:00'), end: at(9, '11:00'), tz: 'America/Chicago' } },
 ];
-
-/** A point the finger passes, `t` ms after it went down. */
-type Point = { x: number; y: number; t: number };
-
-/**
- * One finger, put down, moved and lifted. A touch given a time `t`, in ms after the finger went down, is the touch pointer
- * event a finger makes, carrying that time, in both browsers. One sent now, with `t` left out, is a real touch in
- * Chromium, and in WebKit the pointer event.
- */
-function finger(page: Page) {
-  const chromium = page.context().browser()?.browserType().name() === 'chromium';
-  let cdp: CDPSession | null = null;
-  let last = { x: 0, y: 0 };
-  return async (type: 'down' | 'move' | 'up', p: { x: number; y: number } | null, t?: number) => {
-    const to = p ?? last;
-    last = to;
-    if (chromium && t === undefined) {
-      if (type === 'down') cdp = await page.context().newCDPSession(page);
-      const kind = ({ down: 'touchStart', move: 'touchMove', up: 'touchEnd' } as const)[type];
-      await cdp!.send('Input.dispatchTouchEvent', { type: kind, touchPoints: type === 'up' ? [] : [{ x: to.x, y: to.y, id: 1 }] });
-      return;
-    }
-    // The page keeps the time the finger went down, which the events' times count from.
-    await page.evaluate(
-      ({ type, x, y, t }) => {
-        const kind = { down: 'pointerdown', move: 'pointermove', up: 'pointerup' }[type]!;
-        const held = window as unknown as { fingerDown: number };
-        if (type === 'down') held.fingerDown = performance.now();
-        const e = new PointerEvent(kind, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'up' ? 0 : 1, clientX: x, clientY: y });
-        if (t !== null) Object.defineProperty(e, 'timeStamp', { value: held.fingerDown + t });
-        (type === 'down' ? document.elementFromPoint(x, y)! : window).dispatchEvent(e);
-      },
-      { type, x: to.x, y: to.y, t: t ?? null },
-    );
-  };
-}
-
-/** A finger put down at the first point, moved through the rest at their times, and lifted `upAt` ms after it went down. */
-async function swipe(page: Page, points: readonly Point[], upAt: number) {
-  const send = finger(page);
-  for (const [i, p] of points.entries()) await send(i ? 'move' : 'down', p, p.t);
-  await send('up', null, upAt);
-}
-
-/** From `from`, `steps` moves of (dx, dy) each, `every` ms apart. */
-const path = (from: { x: number; y: number }, steps: number, dx: number, dy: number, every: number): Point[] =>
-  Array.from({ length: steps + 1 }, (_, i) => ({ x: from.x + dx * i, y: from.y + dy * i, t: every * i }));
 
 const day = (page: Page) => page.locator('.tdpager');
 /** The title over the day, which names the day shown: Today, Tomorrow, or its day of the week. */

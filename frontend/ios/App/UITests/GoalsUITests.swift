@@ -153,6 +153,47 @@ final class GoalsUITests: ShellTestCase {
         exists(task)
     }
 
+    /// A finger from the screen's left edge takes a project off to its goal, and the goal off to Plan. Let go early, it
+    /// springs back. A sheet goes down by its top the same way.
+    func testASwipeFromTheLeftEdgeGoesBackFromAProjectToItsGoalAndASheetSwipesDown() {
+        let app = launchApp(seed: "Seed goals overdue")
+        let goal = app.webButton(startingWith: "Learn to bake bread. ")
+        let project = app.webButton(startingWith: "Bake a sourdough loaf")
+        onTab("Plan", goal, in: app)
+        app.tap(goal, until: project)
+        let toGoal = app.webButton("Back to Learn to bake bread")
+        app.tap(project, until: toGoal)
+
+        // Slowly, and held at the end, so only how far it went counts.
+        let width = app.page.frame.width
+        let edge = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 5, dy: 0))
+        func swipe(to share: CGFloat) {
+            edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: width * share, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        swipe(to: 0.3)
+        let toPlan = app.webButton("Back to Plan")
+        XCTAssertFalse(toPlan.waitForExistence(timeout: 2), "a swipe let go early went back. On screen:\n\(app.debugDescription)")
+        exists(toGoal)
+
+        // Its sheet to add a milestone, dragged down by its heading, which is just above its first field's label. The point
+        // is fixed to the screen, as a finger is.
+        let name = app.page.textFields["Name"]
+        app.tapWeb("Add milestone", until: name)
+        app.hideKeyboard()
+        let heading = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: name.frame.midX, dy: name.frame.minY - 44))
+        heading.press(forDuration: 0.05, thenDragTo: heading.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        gone(name)
+
+        swipe(to: 0.75)
+        exists(toPlan)
+        gone(toGoal)
+        exists(project)
+        // Fast, and not far.
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: width * 0.4, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
+        exists(goal)
+        gone(toPlan)
+    }
+
     func testAPracticeWithNoGoalKeepsFridayAtItsOwnTimeWhenReopenedThenLinksToAGoalWithUndo() {
         let app = launchApp(seed: "Seed goals practice", toastsStay: true)
         let noGoal = app.webButton(startingWith: "No goal. ")

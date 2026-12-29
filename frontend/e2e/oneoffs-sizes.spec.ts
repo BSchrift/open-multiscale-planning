@@ -1,7 +1,7 @@
 // One offs at every size of screen people have, from the smallest iPhone still sold to a big monitor. Main's
 // screen-sizes.spec.ts does this for every screen: once this meets it, these checks move there.
 
-import { expect, test } from '@playwright/test';
+import { expect, onMac, test } from './platform';
 import type { Locator } from '@playwright/test';
 import { addOneOff, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
@@ -21,6 +21,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`One offs at ${width} by ${height}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
     test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: new Date('2026-11-02T20:00:00Z') });
     await openSeeded(page, records);

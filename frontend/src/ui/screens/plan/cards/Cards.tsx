@@ -125,7 +125,7 @@ export function Cards(props: CardsProps) {
             <section key={card.key} className="card pccard" data-card={card.key}>
               <GoalName plan={plan} card={card} onOpen={() => props.onOpen(card.key)} />
               {card.now.length + card.future.length > 0 && (
-                <ul>
+                <ul role="list">
                   {[...card.now, ...card.future].map((row) => (
                     <ProjectNamed key={row.plan.project.id} row={row} onOpen={() => props.onProject(row.plan.project.id)} />
                   ))}

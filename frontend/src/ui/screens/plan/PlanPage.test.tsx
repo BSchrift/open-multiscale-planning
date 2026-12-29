@@ -235,6 +235,8 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
     ]);
     expect(named('g2').map((b) => b.getAttribute('aria-label'))).toEqual(['Train for the race, Past end date', 'Fix the bike, Paused']);
     expect(named('nogoal').map((b) => b.getAttribute('aria-label'))).toEqual(['Sort the shed, On track']);
+    // Safari takes the list out of one with no bullets unless its role says it.
+    expect(list('g1')).toHaveAttribute('role', 'list');
     // With none, there's no list.
     expect(list('g3')).toBeNull();
     // A screen reader goes from goal to goal by its headings.

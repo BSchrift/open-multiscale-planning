@@ -31,9 +31,8 @@ function CardsPage(props: { plan: PlanModel }) {
   const land = useFocusLanding();
   const pressed = useRef<HTMLElement | null>(null);
   const placeOf = (key: string) => {
-    if (pressed.current?.isConnected) return pressed.current;
     const id = CSS.escape(key);
-    return box.current?.querySelector<HTMLElement>(`[data-card="${id}"] .pcopen, .pcgoals [data-project="${id}"]`) ?? box.current?.querySelector<HTMLElement>('.archived .seclabel');
+    return pressed.current?.isConnected ? pressed.current : box.current?.querySelector<HTMLElement>(`[data-card="${id}"] .pcopen, .pcgoals [data-project="${id}"], .archived .seclabel`);
   };
   useEffect(() => {
     const key = opened.current;

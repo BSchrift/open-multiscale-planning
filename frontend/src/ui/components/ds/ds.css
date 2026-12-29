@@ -34,6 +34,40 @@
   stroke: none;
 }
 
+/* A checkbox (Checkbox): a tick that chooses something, never done, which is the check circle's. Drawn here rather than by
+   the system, so it's the same box in every browser and theme. The tag chooser's rows, which are options, draw it too. */
+.checkbox,
+.tagbox {
+  flex: none;
+  box-sizing: border-box;
+  /* It grows with the text, to the check circle's size. */
+  width: clamp(var(--icon-md), 1em, 28px);
+  height: clamp(var(--icon-md), 1em, 28px);
+  margin: 0;
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--card);
+  font-size: inherit;
+}
+
+.checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.checkbox:checked,
+.tagrow[aria-selected='true'] .tagbox {
+  border-color: var(--accent);
+  background: var(--accent) var(--check) center / 100% no-repeat;
+}
+
+@media (hover: hover) {
+  .checkbox:hover {
+    border-color: var(--accent);
+  }
+}
+
 /* A button. Secondary is the default: outlined at 3:1, so it reads as a button beside the one filled primary. */
 .btn {
   display: inline-flex;
@@ -720,6 +754,15 @@
   box-shadow: var(--shadow-2);
 }
 
+/* In a sheet, or in a project's own question, it's that surface's content, never a card in a card. */
+:is(.sheet, .fixpanel) .confirmq {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .confirmqhead {
   font-size: var(--fs-heading);
   line-height: var(--lh-heading);
@@ -750,6 +793,11 @@
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* A fold's header, or an open section's in the same look, as the section's heading. */
+.foldheading {
+  margin: 0;
 }
 
 /* FoldHeader: label, count as Meta, then the chevron straight after in --ink-3, with no box. */
@@ -839,6 +887,34 @@
 
 .meterfill.k-accent {
   background: var(--accent);
+}
+
+/* A meter's tick, such as expected by now: a 2px --ink line 3px past the bar each way, edged 1px in the surface's colour
+   on each side, so it reads at least 3:1 against both the fill and the track. */
+.metertrack {
+  --meter-surface: var(--card);
+  position: relative;
+  display: flex;
+  flex: 1 1 8em;
+}
+
+.metertrack > .meter {
+  flex: 1 1 auto;
+}
+
+.sheet .metertrack,
+.popover .metertrack {
+  --meter-surface: var(--raised);
+}
+
+.metertick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--meter-surface);
 }
 
 /* KindMark: a short bar in the kind's edge pattern, solid project, double practice, dotted one off, dashed Inbox. Sized in

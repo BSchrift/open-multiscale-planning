@@ -30,8 +30,8 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Call the plumber', tags: ['calls'] }, 'i1');
 }
 
-const rowOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest<HTMLElement>('.maintrow')!;
-const titles = (el: Element = document.querySelector('.oneoffs')!) => [...el.querySelectorAll('.maintrow .rowname')].map((n) => n.textContent);
+const rowOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest<HTMLElement>('.taskline')!;
+const titles = (el: Element = document.querySelector('.oneoffs')!) => [...el.querySelectorAll('.taskline .dlname')].map((n) => n.textContent);
 
 describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout) => {
   it("shows each one off's tags at the end of its line, and the slot after the title", async () => {

@@ -346,7 +346,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   expect(errors).toEqual([]);
 });
 
-test('a practice session that ended offers All, Partly or Skipped, logs less when Partly and the slider say so, and shows done on the timeline', async ({ page }, info) => {
+test('a practice session that ended offers Did it, Some or Skipped, logs less when Some and the stepper say so, and shows done on the timeline', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const piano: Seed = { type: 'practice', id: 'pr', fields: { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' } };
   const session: Seed = { type: 'time_block', id: 'b1', fields: { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: 'America/Chicago' } };
@@ -359,26 +359,27 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
   }
   const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Piano practice')).toBeVisible();
-  // All, Partly or Skipped first; Partly asks how much, from half the session.
-  await expect(prompt.getByRole('button', { name: 'All 30m' })).toBeVisible();
+  // Its three answers first; Some asks how much, from half the session.
+  await expect(prompt.getByRole('button', { name: 'Did it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('practice-prompt.png') });
-  const partly = prompt.getByRole('button', { name: 'Partly' });
+  const some = prompt.getByRole('button', { name: 'Some', exact: true });
   if (phone) {
-    await expectTapTarget(prompt.getByRole('button', { name: 'All 30m' }));
-    await expectTapTarget(partly);
+    await expectTapTarget(prompt.getByRole('button', { name: 'Did it' }));
+    await expectTapTarget(some);
     await expectTapTarget(prompt.getByRole('button', { name: 'Skipped' }));
   }
-  await partly.click();
-  const amount = prompt.getByRole('slider', { name: 'How much did you do?' });
-  await expect(amount).toHaveAttribute('aria-valuetext', '15m');
+  await some.click();
+  const amount = prompt.getByRole('group', { name: 'How much did you do?' });
   await expect(amount).toBeFocused();
-  if (phone) await expectTapTarget(amount);
-  for (const text of ['20m', '25m']) {
-    await page.keyboard.press('ArrowRight');
-    await expect(amount).toHaveAttribute('aria-valuetext', text);
+  await expect(amount.getByRole('status')).toHaveText('15 minutes worked');
+  const more = amount.getByRole('button', { name: /^More time worked/ });
+  if (phone) await expectTapTarget(more);
+  for (const text of ['20 minutes worked', '25 minutes worked']) {
+    await more.click();
+    await expect(amount.getByRole('status')).toHaveText(text);
   }
-  await page.screenshot({ path: info.outputPath('practice-partly.png') });
-  await prompt.getByRole('button', { name: 'Save' }).click();
+  await page.screenshot({ path: info.outputPath('practice-some.png') });
+  await prompt.getByRole('button', { name: 'Save 25 minutes worked' }).click();
   await expect(prompt).toHaveCount(0);
   await expect(page.getByText('Answered Piano practice with Some, 25m worked.')).toBeVisible();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm, Practice\. Done\./ })).toBeVisible();

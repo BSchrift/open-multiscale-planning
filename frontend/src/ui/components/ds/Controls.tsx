@@ -94,6 +94,16 @@ export function useFieldError(error: unknown) {
   return { field, message: { id } };
 }
 
+/** A field's error, under it, led by the warning icon; the field points at it with aria-describedby. */
+export function FieldError(props: { id: string; children: ReactNode }) {
+  return (
+    <span id={props.id} className="fielderr">
+      <Icon name="warning" size="text" />
+      {props.children}
+    </span>
+  );
+}
+
 /** A text field with its label above, and help and error text tied to it for screen readers. */
 export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'> & { label: string; onChange(value: string): void; help?: string; error?: string }) {
   const { label, onChange, help, error, className, ...rest } = props;
@@ -108,12 +118,7 @@ export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'
           {help}
         </span>
       )}
-      {error && (
-        <span id={`${id}-error`} className="fielderr">
-          <Icon name="warning" size="text" />
-          {error}
-        </span>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }

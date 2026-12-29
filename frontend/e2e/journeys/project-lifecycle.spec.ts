@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { startPlanningOnToday } from '../seed';
+import { startPlanningOnToday, taskRow } from '../seed';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, start, tab, TZ } from './journey';
 
 // A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is marked done
@@ -33,7 +33,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: /^Paint the garden fence/ }).first()).toContainText('Overdue');
   let project = await openProject(page, phone, goal, 'Paint the garden fence');
-  const fix = project.getByRole('group', { name: 'Supplies bought was due Nov 4' });
+  const fix = project.getByRole('group', { name: 'Milestone: Supplies bought, Overdue, Due Wed Nov 4' });
   await expect(fix).toContainText('1 of 2 tasks done, 1h left.');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix.getByLabel('New due date')).toHaveValue('2026-11-12');
@@ -41,12 +41,12 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
   await expect(fix).toHaveCount(0);
   await expect(project.getByText(/^Nov 5: Moved Supplies bought from Nov 4 to Nov 12\./)).toBeVisible();
-  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought' })).toContainText('1 of 2 done, due Nov 12, was Nov 4');
+  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought', exact: true })).toContainText('1 of 2 done, due Thu Nov 12, was Wed Nov 4');
 
   // Undo puts the date and the question back.
   await project.getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
-  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought' })).toContainText('1 of 2 done, due Nov 4');
+  await expect(project.getByRole('group', { name: 'Milestone: Supplies bought', exact: true })).toContainText('1 of 2 done, due Wed Nov 4');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
   await expect(project.getByText('Replanned: 8 days later')).toBeVisible();
@@ -55,12 +55,9 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).not.toContainText('Overdue');
 
-  // Mark done asks where its open task goes, in a dialog that takes the settings' place; Drop task cancels it.
+  // Mark done, beside its status, asks where its open task goes; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await project.getByRole('button', { name: 'Project settings' }).click();
-  // The sheet draws from the layout's root, outside the project that opened it.
-  const settings = page.getByRole('dialog', { name: 'Project settings' });
-  await settings.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await project.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const ask = page.getByRole('dialog', { name: /^(Mark Paint the garden fence done|Where does this task go)\?$/ });
   await expect(ask.getByRole('button', { name: 'Buy the paint, 1 hour, Choose' })).toBeVisible();
@@ -72,11 +69,13 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
   await project.getByRole('button', { name: 'Project settings' }).click();
-  await settings.getByRole('button', { name: 'Drop', exact: true }).click();
+  // The sheet draws from the layout's root, outside the project that opened it.
+  const settings = page.getByRole('dialog', { name: 'Project settings' });
+  await settings.getByRole('button', { name: 'Drop…' }).click();
   await expect(settings.getByText('Drop Clear out the shed?')).toBeVisible();
-  await settings.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await settings.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(settings.getByText('Drop Clear out the shed?')).toHaveCount(0);
-  await settings.getByRole('button', { name: 'Drop', exact: true }).click();
+  await settings.getByRole('button', { name: 'Drop…' }).click();
   await settings.getByRole('button', { name: 'Yes, drop' }).click();
   await expect(page.getByText('Dropped Clear out the shed.')).toBeVisible();
 
@@ -85,14 +84,14 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).toBeVisible();
   await expect(page.getByText('Still a goal?')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Archived (2)' }).click();
+  await page.getByRole('button', { name: 'Archived, 2' }).click();
   await expect(page.getByRole('button', { name: 'Restore Clear out the shed' })).toBeVisible();
   await page.getByRole('button', { name: 'Restore Paint the garden fence' }).click();
-  await expect(page.getByRole('button', { name: 'Archived (1)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Archived, 1' })).toBeVisible();
 
   // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await expect(project.getByRole('button', { name: 'Buy the paint, 1h' })).toBeVisible();
+  await expect(taskRow(page, 'Buy the paint', project)).toContainText('1h');
   await project.getByRole('button', { name: /^Done, 1: / }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 

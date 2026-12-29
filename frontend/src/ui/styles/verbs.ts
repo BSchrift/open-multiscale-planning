@@ -50,6 +50,9 @@ const RETIRED: RegExp[] = [
   /^(?:Show|Hide)\b.*\bdone\b/, // Done, {n}: a fold header
   /\bmissed\b/i, // To answer (F28)
   /^Details$/, // Open (F29)
+  /\busual time\b/i, // Set time, a practice's time; planning's "your usual time" is its own
+  /\baround (?:a time|\d|…)/i, // Set time, at 7am
+  /\busually (?:\d|…)/i, // at 7am
 ];
 
 /** Words one place keeps though they're retired everywhere else, and why. */
@@ -59,6 +62,8 @@ const KEPT: [RegExp, RegExp][] = [
 ];
 
 // Finish stays only for planning a week or a stretch, where nothing is marked done.
+// Your usual time is when you usually plan, offered beside planning's times: not a practice's set time.
+const PLANNING_USUAL = /\byour usual time\b/i;
 const PLANNING_FINISH = /\bfinish(?:ing)? planning\b|^Ready to finish$|^Finishing pushes these blocks|\bcan still finish short\b|^Started, not finished\.$/i;
 const PLANNING = /(^|\/)(?:screens\/(?:planning|plan)|components\/planning)\//;
 const FINISH_STEP = /^(?:Continue to )?Finish(?: plan| and plan the week)?$/;
@@ -86,7 +91,7 @@ const prose = (s: string) => /[A-Z]|\S \S/.test(s);
 export function retired(file: string, text: string): boolean {
   if (NOT_RECORDS.test(text) || (PLANNING.test(file) && FINISH_STEP.test(text)) || (KEEP_BLOCKS.test(file) && text === 'Keep them')) return false;
   if (KEPT.some(([where, what]) => where.test(file) && what.test(text))) return false;
-  const t = text.replace(PLANNING_FINISH, '');
+  const t = text.replace(PLANNING_FINISH, '').replace(PLANNING_USUAL, '');
   return RETIRED.some((rx) => rx.test(t));
 }
 

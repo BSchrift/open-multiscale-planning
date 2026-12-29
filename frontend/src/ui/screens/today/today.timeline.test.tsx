@@ -381,7 +381,7 @@ describe('the timeline', () => {
     expect(practice).toHaveAttribute('aria-haspopup', 'dialog');
     await userEvent.click(practice);
     const popup = await dialog('Piano practice');
-    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText(/^Write more/)).toBeVisible();
+    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText('Practice · Write more')).toBeVisible();
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }));
@@ -516,7 +516,7 @@ describe('the timeline', () => {
     await openFromDay(piano, 'phone');
     const popup = await dialog('Piano practice');
     expect(popup).toHaveClass('taskpop');
-    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText(/^Write more/)).toBeVisible();
+    expect(await within(within(popup).getByRole('region', { name: 'Time block' })).findByText('Practice · Write more')).toBeVisible();
   });
 });
 

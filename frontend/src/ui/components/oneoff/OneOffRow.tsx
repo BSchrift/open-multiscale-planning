@@ -72,6 +72,8 @@ export function OneOffRow(props: {
   return (
     <TaskRow
       title={row.task.title}
+      kind="one_off"
+      data-task={row.task.id}
       checked={row.checked}
       line={props.line ?? rowLine(row)}
       pills={props.pills}

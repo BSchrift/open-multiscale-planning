@@ -438,14 +438,14 @@ function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
   }
 }
 
-/** The line under a row's title. */
+/** What a row says after its title: its date or how it repeats, then its estimate, and nothing for one it hasn't. */
 export function rowLine({ task, checked }: OneOffRow): string {
   const s = task.schedule ?? { type: 'once' as const };
   if (checked) return s.type === 'once' ? 'Done today' : `Done today, ${nextText(s, task.next_due)}`;
-  const when = s.type === 'once' ? onceWhen(s) || 'No date' : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
+  const when = s.type === 'once' ? onceWhen(s) : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
   // A time of day goes with the one date it's on.
   const line = task.time != null && hasOneDate(s) ? `${when}, ${formatTimeOfDay(task.time)}` : when;
-  return task.estimate_min ? `${line}, ${formatMinutes(task.estimate_min)}` : line;
+  return [line, task.estimate_min ? formatMinutes(task.estimate_min) : ''].filter(Boolean).join(', ');
 }
 
 /** A schedule with one day at a time to put a time of day on: one date, or a repeat whose next is a day. */

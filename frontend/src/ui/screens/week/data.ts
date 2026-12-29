@@ -271,7 +271,7 @@ export function weekModel(d: WeekData, device: Clock) {
         return x.dates.map((date) => {
           const offers = sessionOffers(p, date, ctx);
           const time = practiceTime(p, weekday(date));
-          const line = time === null ? formatMinutes(x.length) : `${formatMinutes(x.length)} · usually ${formatTimeOfDay(time)}`;
+          const line = time === null ? formatMinutes(x.length) : `${formatMinutes(x.length)} · at ${formatTimeOfDay(time)}`;
           const fit = setTimeFit(p, date, ctx);
           const why = fit && 'why' in fit ? { why: fit } : {};
           return { ...each, id: skippedSessionKey(p.id, date), left: x.length, line, dates: { from: date, to: date }, sessions: 1, offers, note: offers[0]?.note, ...why };

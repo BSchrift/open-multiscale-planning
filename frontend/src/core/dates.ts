@@ -8,6 +8,7 @@ import type { Instant, LocalDate, Minutes, TimeOfDay, Weekday } from './types';
 export const DAY_MS = 86_400_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
@@ -207,6 +208,11 @@ export function formatDate(date: LocalDate): string {
   return `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
 }
 
+/** 'November' */
+export function formatMonthLong(date: LocalDate): string {
+  return MONTHS_LONG[Number(date.slice(5, 7)) - 1]!;
+}
+
 /** 'Nov' */
 export function formatMonth(date: LocalDate): string {
   return MONTHS[Number(date.slice(5, 7)) - 1]!;
@@ -234,14 +240,20 @@ export function formatDay(date: LocalDate): string {
 
 /**
  * A day as a row, a field or a toast says it: 'Today', 'Tomorrow', the weekday within six days, else 'Fri Dec 18', with
- * the year only when it's another one. Said in full: 'Friday Dec 18'.
+ * the year only when it's another one. Said in full words: 'Friday, December 18'.
  */
 export function dayWords(date: LocalDate, today: LocalDate): { shown: string; said: string } {
   if (date === today) return { shown: 'Today', said: 'today' };
   if (date === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
   if (date > today && date < addDays(today, 7)) return { shown: formatWeekday(date), said: formatWeekdayLong(date) };
   const year = date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`;
-  return { shown: `${formatDay(date)}${year}`, said: `${formatDayLong(date)}${year}` };
+  return { shown: `${formatDay(date)}${year}`, said: `${formatWeekdayLong(date)}, ${formatMonthLong(date)} ${Number(date.slice(8, 10))}${year}` };
+}
+
+/** dayWords inside a sentence: 'today' and 'tomorrow' in lower case. */
+export function dayWordsMid(date: LocalDate, today: LocalDate): { shown: string; said: string } {
+  const day = dayWords(date, today);
+  return date === today || date === addDays(today, 1) ? { shown: day.said, said: day.said } : day;
 }
 
 /** 'Nov 2 to 8', or 'Oct 26 to Nov 1' across months. */

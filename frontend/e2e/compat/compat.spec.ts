@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, wayIntoPlanning } from '../seed';
+import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -100,6 +100,8 @@ async function expectTicked(page: Page, title: string) {
 /** A planning step: a button in the old bundle's nav, a tab in the new one's tablist. */
 const step = (page: Page, name: RegExp) => page.locator('[aria-label="Planning steps"] > button').filter({ hasText: name });
 
+/** A project task's name, which opens it: "Edit task", the name and its estimate in the last release. */
+const taskOpener = (scope: Page | Locator, title: string) => scope.getByRole('button', { name: new RegExp(`^(Edit task ${title}, |${title}(, has details)?$)`) });
 const dated = (page: Page, title: string, date: string) => oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`));
 
 /** A goal with a project to finish, which has an open task, and one to pause. */
@@ -143,7 +145,7 @@ async function restoreFence(page: Page, h: House) {
   await page.getByRole('button', { name: `Restore ${h.fence}` }).click();
   await expect(page.getByText(either(`${h.fence} restored.`, `Restored ${h.fence}.`))).toBeVisible();
   const project = await openProject(page, false, h.goal, h.fence);
-  await expect(project.getByRole('button', { name: `${h.task}, 1h` })).toBeVisible();
+  await expect(taskOpener(project, h.task)).toBeVisible();
 }
 
 /** Pauses or resumes the shed from its settings. Resuming moves its end by the days it was paused. */
@@ -502,14 +504,15 @@ test.describe('one device', () => {
     await openSeeded(page, [...week, dated]);
     // The update shows its date on the project page, warned as after its milestone.
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await expect(page.getByRole('button', { name: 'Order the cover proofs, Nov 27, 1h, due after Half the chapters (Nov 20)' })).toBeVisible();
+    await expect(taskRow(page, 'Order the cover proofs')).toContainText('Nov 27, 1h');
+    await expect(taskRow(page, 'Order the cover proofs')).toContainText('Due after Half the chapters (Nov 20)');
     await everyScreen(page);
 
     // The bundle before reads no date on a project task, and its popup's Save keeps the one there.
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^(Edit task )?Order the cover proofs/ }).click();
+    await taskOpener(page, 'Order the cover proofs').click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Order the cover proofs' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Order the cover proofs early');
@@ -518,7 +521,7 @@ test.describe('one device', () => {
 
     page = await relaunch(page, 'new', errors);
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await expect(page.getByRole('button', { name: /^Order the cover proofs early, Nov 27, 1h/ })).toBeVisible();
+    await expect(taskRow(page, 'Order the cover proofs early')).toContainText('Nov 27, 1h');
     await everyScreen(page);
     expect(errors).toEqual([]);
   });
@@ -797,7 +800,7 @@ test.describe('one device', () => {
     await everyScreen(page);
     await setDate(page, 'Renew the passport', '2026-11-20');
     await openProject(page, false, 'Write a book', 'Finish the first draft');
-    await page.getByRole('button', { name: /^(Edit task )?Outline chapter six/ }).click();
+    await taskOpener(page, 'Outline chapter six').click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Outline chapter six' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Outline chapters six and seven');
@@ -945,7 +948,7 @@ test.describe('one device', () => {
     // A bundle before that already shows Later folds them away: on CI, origin/main once Later is on there, as it is now.
     // Staging's cross-version suite still runs this against prod's.
     const ramen = pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true });
-    const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' });
+    const fold = pane(page, 'One offs').getByRole('button', { name: 'Later, 2' });
     await expect(ramen.or(fold)).toBeVisible();
     test.skip(await fold.isVisible(), 'The bundle before already shows Later, so there is no older one to run against.');
     await ramen.click();
@@ -964,7 +967,7 @@ test.describe('one device', () => {
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
     await go(page, 'One offs');
-    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1 task' })).toBeVisible();
+    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1' })).toBeVisible();
     await expect(oneOffRow(page, 'Try the climbing gym').getByText(/^Nov 20/)).toBeVisible();
     expect(errors).toEqual([]);
   });

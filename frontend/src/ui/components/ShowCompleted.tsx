@@ -14,7 +14,7 @@ export function ShowCompleted(props: { count: number; label?: string; list?: str
   const [shown, setShown] = useShowCompletedState();
   if (!props.count) return null;
   return (
-    <div>
+    <div className="tasksdone">
       <FoldHeader className="showcompleted" label={props.label ?? 'Done'} count={props.count} list={props.list} open={shown} onToggle={() => setShown(!shown)} />
     </div>
   );
@@ -35,12 +35,14 @@ export function useTickAway(): TickAway {
   const toast = useToast();
   const land = useFocusLanding();
   return async (box, title, tick) => {
-    const list = box.closest('.taskline, .maintrow')?.parentElement;
+    const list = box.closest('.dllist');
     const boxes = () => [...(list?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
     const all = boxes();
     // Past any that can't be ticked, such as cancelled ones.
     const next = all.slice(all.indexOf(box) + 1).find((c) => !c.disabled);
-    land(() => next ?? list?.querySelector<HTMLElement>('.showcompleted'));
+    // A Later group has no Show done of its own: what's ticked there waits behind the main list's.
+    const home = list?.querySelector('.taskfoot') ? list : box.closest('.pane, [data-layout]');
+    land(() => next ?? home?.querySelector<HTMLElement>('.showcompleted'));
     const done = await tick();
     if (!done) return;
     const back = () => land(() => boxes().find((c) => c.getAttribute('aria-label') === `${title} done`));

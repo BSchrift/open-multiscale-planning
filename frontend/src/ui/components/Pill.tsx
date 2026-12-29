@@ -39,16 +39,19 @@ export const STATES: Record<string, { tone: Exclude<PillTone, 'reason'>; icon?: 
 
 export function Pill(props: {
   /** The tone of a pill that isn't a state; a state's comes from STATES. */
-  tone: PillTone;
+  tone?: PillTone;
+  /** The state it says when its words say more than that, such as 'Done Sun Nov 1'. */
+  state?: string;
   children: ReactNode;
   /** Makes the pill a button, for one that opens a question. */
   onClick?(): void;
   'aria-label'?: string;
   'aria-expanded'?: boolean;
 }) {
-  const state = typeof props.children === 'string' && Object.hasOwn(STATES, props.children) ? STATES[props.children] : undefined;
+  const name = props.state ?? (typeof props.children === 'string' ? props.children : '');
+  const state = Object.hasOwn(STATES, name) ? STATES[name] : undefined;
   const pill = (
-    <span className={`pill ${TONE_CLASS[state?.tone ?? props.tone]}`}>
+    <span className={`pill ${TONE_CLASS[state?.tone ?? props.tone ?? 'grey']}`}>
       {state?.icon && <Icon name={state.icon} size="text" />}
       {props.children}
     </span>

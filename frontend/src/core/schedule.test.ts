@@ -651,7 +651,8 @@ describe('wording', () => {
   const line = (t: Task, completions: TaskCompletion[] = []) => rowLine(oneOffRows([t], completions, clockAt())[0]!);
 
   it('reads a one-time task with no date, a day or a range', () => {
-    expect(line(task({ type: 'once' }))).toBe('No date');
+    expect(line(task({ type: 'once' }))).toBe('');
+    expect(line(task({ type: 'once' }, null, { estimate_min: 45 }))).toBe('45m');
     expect(line(task({ type: 'once', from: '2026-12-01' }, '2026-12-01'))).toBe('Dec 1');
     expect(line(task({ type: 'once', from: '2026-11-03', to: '2026-11-06' }, '2026-11-03', { estimate_min: 90 }))).toBe('Nov 3 to Nov 6, 1h 30m');
   });

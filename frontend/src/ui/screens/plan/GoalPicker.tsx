@@ -2,8 +2,7 @@
 // goal field beside either that makes the goal and links it in one write. Every write goes through act, so each has
 // Undo.
 
-import { useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDate, nowInstant } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
@@ -84,30 +83,40 @@ export function useLink(act: Act, goals: readonly Objective[]) {
   };
 }
 
-/** A goal's name, added with Enter or its button. Esc goes back, without closing whatever it sits in. */
+/**
+ * A goal's name, added with Enter or its button. Esc goes back, without closing whatever it sits in. It isn't a form
+ * element, since a practice's popup, which can hold it, is one.
+ */
 export function NewGoalForm(props: { label: string; submit: string; onAdd(title: string): Promise<boolean>; onCancel?(): void; autoFocus?: boolean }) {
   const { layout } = useApp();
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
   const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     const name = title.trim();
     if (!name) return setError('Give it a name.');
     if (await props.onAdd(name)) setTitle('');
   };
+  // Heard on the element itself, before the popup or sheet around it, whose Enter saves and whose Esc closes.
+  const box = useRef<HTMLDivElement>(null);
+  const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
+  onKey.current = (event) => {
+    if (event.isComposing) return;
+    if (event.key === 'Enter' && (event.target as Element).matches('input')) void save();
+    else if (event.key === 'Escape' && props.onCancel) props.onCancel();
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  useEffect(() => {
+    const el = box.current!;
+    const listen = (event: KeyboardEvent) => onKey.current(event);
+    el.addEventListener('keydown', listen);
+    return () => el.removeEventListener('keydown', listen);
+  }, []);
   return (
-    <form
-      className="stack8 newgoal"
-      aria-label={props.submit}
-      onSubmit={save}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !props.onCancel) return;
-        event.stopPropagation();
-        props.onCancel();
-      }}
-    >
+    <div ref={box} className="stack8 newgoal" role="form" aria-label={props.submit}>
       <div className={layout === 'phone' ? 'row' : 'row nowrap'}>
         <input
           maxLength={MAX_TITLE}
@@ -122,7 +131,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
             setError('');
           }}
         />
-        <Button {...btn} variant="primary" type="submit">
+        <Button {...btn} variant="primary" type="button" onClick={() => void save()}>
           {props.submit}
         </Button>
         {props.onCancel && (
@@ -136,7 +145,40 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
           {error}
         </div>
       )}
-    </form>
+    </div>
+  );
+}
+
+/** Under a practice's Goal: Add goal, which makes the goal and links it at once, with Undo, while a pick waits for Save. */
+export function AddGoalTo(props: { item: Linked; goals: readonly Objective[]; act: Act }) {
+  const { item } = props;
+  const link = useLink(props.act, props.goals);
+  const [adding, setAdding] = useState(false);
+  const add = useRef<HTMLButtonElement>(null);
+  const back = () => {
+    setAdding(false);
+    setTimeout(() => add.current?.focus());
+  };
+  if (!adding) {
+    return (
+      <div className="addgoal">
+        <Button ref={add} variant="quiet" size="compact" icon="plus" type="button" aria-label={`Add goal for ${item.title}`} onClick={() => setAdding(true)}>
+          Add goal
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <NewGoalForm
+      label="Goal name"
+      submit="Add and link"
+      onCancel={back}
+      onAdd={async (title) => {
+        const saved = await link.make(item, title);
+        if (saved) back();
+        return saved;
+      }}
+    />
   );
 }
 
@@ -182,61 +224,5 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
         </div>
       )}
     </Popover>
-  );
-}
-
-/**
- * A practice's goal, as a select named for it, with + New goal after it. A pick waits for its editor's Save, as the
- * other fields do, while a new goal is made and linked at once, with Undo.
- */
-export function GoalField(props: { item: Linked; goals: readonly Objective[]; act: Act; value: string | null; onChange(goal: string | null): void }) {
-  const { item } = props;
-  const { layout } = useApp();
-  const link = useLink(props.act, props.goals);
-  const [adding, setAdding] = useState(false);
-  const selectRef = useRef<HTMLSelectElement>(null);
-  const back = () => {
-    setAdding(false);
-    setTimeout(() => selectRef.current?.focus());
-  };
-  return (
-    <div className="stack8">
-      <label className="popfield">
-        Goal
-        <select
-          ref={selectRef}
-          className="field"
-          aria-label={`Goal for ${item.title}`}
-          value={props.value ?? ''}
-          onChange={(event) => props.onChange(event.target.value || null)}
-        >
-          <option value="">No goal</option>
-          {linkable(props.goals).map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {adding ? (
-        <NewGoalForm
-          label="Goal name"
-          submit="Add and link"
-          onCancel={back}
-          onAdd={async (title) => {
-            const saved = await link.make(item, title);
-            if (saved) back();
-            return saved;
-          }}
-        />
-      ) : (
-        <div>
-          <button className={newGoalClass(layout)} type="button" aria-label={`Add goal for ${item.title}`} onClick={() => setAdding(true)}>
-            <Icon name="plus" size={16} />
-            Add goal
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

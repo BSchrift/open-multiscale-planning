@@ -5,7 +5,7 @@
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, ReactNode, Ref } from 'react';
+import type { FormEvent, Ref } from 'react';
 import type { Clock } from '../../../core/clock';
 import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -23,11 +23,12 @@ import { useToast } from '../Toast';
 import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, scheduleOf } from './PracticeSchedule';
 import type { ScheduleDraft } from './PracticeSchedule';
 import { SheetOnPhone } from './SheetOnPhone';
-import { HomeNotes } from '../../screens/notes/NoteList';
-import { UNSAVED, useLeave } from './useLeave';
+import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
-import { useFieldError } from '../ds/Controls';
+import { ActionBar } from '../ds/ActionBar';
+import { ChoiceField } from '../ds/Fields';
+import { FieldError, useFieldError } from '../ds/Controls';
 import { oneSentence } from '../../../core/sentence';
 
 export { practiceRule };
@@ -125,6 +126,20 @@ export function GoalSelect(props: {
         Add goal
       </Button>
     </div>
+  );
+}
+
+const NO_GOAL = 'none';
+
+/** A practice's or a project's goal, a field button that opens the goals, with No goal first. */
+export function GoalField(props: { goals: readonly Objective[]; value: string; onChange(id: string): void }) {
+  return (
+    <ChoiceField
+      label="Goal"
+      value={props.value || NO_GOAL}
+      options={[[NO_GOAL, 'No goal'], ...linkable(props.goals).map((g) => [g.id, g.title] as const)]}
+      onChange={(id) => props.onChange(id === NO_GOAL ? '' : id)}
+    />
   );
 }
 
@@ -293,94 +308,6 @@ export function usePracticeActions(p: Practice, onEnded?: () => void) {
   };
 }
 
-/**
- * Edits a practice as a draft. Nothing is written until Save, which writes every change at once, with Undo; Cancel
- * drops them. A blank name or no days is never saved. Pause and Drop act at once, apart from Save and Cancel.
- */
-export function PracticeFields(props: {
-  practice: Practice;
-  goals: readonly Objective[];
-  /** The editor's name, where nothing around it names it. */
-  label?: string;
-  heading?: ReactNode;
-  /** A goal control of the caller's own, in place of the select, as planning's links a new goal too. */
-  goalField?(value: string | null, onChange: (id: string | null) => void): ReactNode;
-  /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
-  write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
-  /** After Save, with the fields it wrote, or Cancel. */
-  onClose(saved?: Fields<'practice'>): void;
-  onEnded?(): void;
-  /** Set to the editor's other way out, for the caller's Esc, backdrop or toggle. It resolves to whether it closed. */
-  leaveRef?: { current: (() => boolean) | null };
-}) {
-  const p = props.practice;
-  const { layout } = useApp();
-  const { form, edit, save, leave, saveRef, error, daysError, monday } = usePracticeDraft(p, { ...(props.write ? { write: props.write } : {}), onClose: props.onClose });
-  const tie = useFieldError(error !== UNSAVED && error);
-  const { pause, end } = usePracticeActions(p, props.onEnded);
-  const { leaveRef } = props;
-  useEffect(() => {
-    if (!leaveRef) return;
-    leaveRef.current = leave;
-    return () => void (leaveRef.current = null);
-  });
-
-  const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
-
-  // Not a form, since planning's goal control holds a form of its own, so Enter in the name saves instead.
-  return (
-    <div
-      className="stack8 editor"
-      role={props.label ? 'group' : undefined}
-      aria-label={props.label}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        leave();
-      }}
-    >
-      {props.heading}
-      <label className="popfield">
-        Name
-        <input
-          maxLength={MAX_TITLE}
-          {...tie.field()}
-          className="field"
-          value={form.title}
-          onChange={(event) => edit({ title: event.target.value })}
-          onKeyDown={(event) => event.key === 'Enter' && void save()}
-        />
-      </label>
-      {props.goalField?.(form.objective_id, (id) => edit({ objective_id: id })) ?? (
-        <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
-      )}
-      <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
-      {error && (
-        <div className="fielderr" {...tie.message} role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row">
-        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={() => void save()}>
-          Save
-        </Button>
-        <Button {...btn} type="button" onClick={() => props.onClose()}>
-          Cancel
-        </Button>
-      </div>
-      <div className="row">
-        <Button size="compact" type="button" onClick={() => void pause()}>
-          {p.state === 'paused' ? 'Resume' : 'Pause'}
-        </Button>
-        <Button size="compact" type="button" onClick={end}>
-          Drop practice
-        </Button>
-      </div>
-      <HomeNotes home={{ type: 'practice', id: p.id }} />
-    </div>
-  );
-}
-
 /** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */
 export function PracticeAdd(props: {
   goals: readonly Objective[];
@@ -390,7 +317,7 @@ export function PracticeAdd(props: {
   onAdded?(id: string): void;
   onClose(): void;
 }) {
-  const { clock } = useApp();
+  const { clock, layout } = useApp();
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState(props.objectiveId ?? '');
@@ -428,10 +355,25 @@ export function PracticeAdd(props: {
     props.onClose();
   };
 
+  const formId = useId();
+  // On phone the buttons are pinned at the sheet's foot; in place on desktop they end the form.
+  const buttons = (
+    <ActionBar
+      primary={
+        <Button variant="primary" type="submit" form={formId}>
+          Add practice
+        </Button>
+      }
+    >
+      <Button type="button" onClick={props.onClose}>
+        Cancel
+      </Button>
+    </ActionBar>
+  );
+  const phone = layout === 'phone';
   return (
-    <SheetOnPhone label="Add practice" onClose={props.onClose}>
-      <form className="stack8 editor" aria-label="Add practice" onSubmit={save}>
-        <h2>Add practice</h2>
+    <SheetOnPhone label="Add practice" title onClose={props.onClose} footer={phone ? buttons : undefined}>
+      <form id={formId} className="fields editor" aria-label="Add practice" onSubmit={save}>
         <label className="popfield">
           Name
           <input
@@ -446,7 +388,7 @@ export function PracticeAdd(props: {
             }}
           />
         </label>
-        <GoalSelect goals={props.goals} value={goal} onChange={setGoal} />
+        <GoalField goals={props.goals} value={goal} onChange={setGoal} />
         <ScheduleFields
           value={schedule}
           onChange={(s) => {
@@ -457,18 +399,11 @@ export function PracticeAdd(props: {
           mondayRef={monday}
         />
         {error && (
-          <div className="fielderr" {...tie.message} role="alert">
-            {error}
+          <div role="alert">
+            <FieldError {...tie.message}>{error}</FieldError>
           </div>
         )}
-        <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
-            Add practice
-          </Button>
-          <Button size="compact" type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
+        {!phone && buttons}
       </form>
     </SheetOnPhone>
   );

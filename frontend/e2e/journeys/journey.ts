@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { drawn, pane } from '../seed';
+import { drawn, pane, taskRow } from '../seed';
 
 export { pane };
 
@@ -120,7 +120,7 @@ export async function addMilestones(page: Page | Locator, milestones: readonly {
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(editor.getByRole('status')).toHaveText(`Added ${m.name}.`);
   }
-  await editor.getByRole('button', { name: 'Close' }).click();
+  await editor.getByText('Close', { exact: true }).click();
   await expect(editor).toHaveCount(0);
   // The next open milestone starts open, ready for its tasks.
   await expect(page.getByRole('button', { name: `${milestones[0]!.name} tasks` })).toHaveAttribute('aria-expanded', 'true');
@@ -140,7 +140,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `${t.title}, ${t.estimate}` })).toBeVisible();
+  for (const t of tasks) await expect(taskRow(pageOf(page), t.title, page)).toContainText(t.estimate);
 }
 
 /**

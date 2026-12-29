@@ -1,24 +1,26 @@
-// Dropping a milestone: done tasks stay on record, and open ones move to the next open milestone or are cancelled.
+// Dropping a milestone asks first: done tasks stay on record, and open ones move to the next open milestone or are
+// dropped, chosen in the question's choice. The project's change line says it, with Undo.
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import { dropMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { fixSummary, withStatusLine } from '../../../core/status';
 import { isOpenTask } from '../../../core/tasks';
 import { usePlanChange } from './usePlanChange';
-import { Button } from '../ds/Button';
+import { ConfirmQuestion } from '../ds/Parts';
 
 export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; milestoneId: string; onBack(): void; onDone?(): void }) {
   const { plan, ctx, milestoneId } = props;
-  const name = useId();
   const apply = usePlanChange();
-  const [cancel, setCancel] = useState(false);
+  const [rest, setRest] = useState<'keep' | 'cancel'>('keep');
   const m = plan.milestones.find((x) => x.id === milestoneId);
   if (!m) return null;
   const f = fixSummary(plan, milestoneId, ctx);
   const open = plan.tasks.filter((t) => t.milestone_id === milestoneId && isOpenTask(t));
-  const openWhat = open.length === 1 ? open[0]!.title : `${open.length} open tasks`;
+  const left = formatMinutes(open.reduce((sum, t) => sum + minutesLeft(t), 0));
+  const line = !open.length ? 'Nothing under it is still open.' : `${open.length === 1 ? open[0]!.title : `${open.length} open tasks`}, ${left}, still open.`;
+  const cancel = rest === 'cancel';
 
   const drop = async () => {
     const reverse = await apply((work) => withStatusLine(plan, dropMilestone(plan, milestoneId, { cancelOpen: cancel, ...work }, ctx), ctx), {
@@ -28,31 +30,26 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
   };
 
   return (
-    <div className="stack8">
-      <div className="strong">Drop {m.title}?</div>
-      {open.length > 0 && (
-        <fieldset className="stack8 plainset">
-          <legend className="small">
-            {openWhat} ({formatMinutes(open.reduce((sum, t) => sum + minutesLeft(t), 0))}):
-          </legend>
-          <label className="taskrow small">
-            <input type="radio" name={name} checked={!cancel} onChange={() => setCancel(false)} />
-            <span>{f.keepLabel}</span>
-          </label>
-          <label className="taskrow small">
-            <input type="radio" name={name} checked={cancel} onChange={() => setCancel(true)} />
-            <span>{f.cancelLabel}</span>
-          </label>
-        </fieldset>
-      )}
-      <div className="row fixacts">
-        <Button variant="primary" size="compact" type="button" onClick={drop}>
-          Drop milestone
-        </Button>
-        <Button size="compact" type="button" onClick={props.onBack}>
-          Back
-        </Button>
-      </div>
-    </div>
+    <ConfirmQuestion<'keep' | 'cancel'>
+      question={`Drop ${m.title}?`}
+      line={line}
+      yes="Yes, drop"
+      verb="destructive"
+      onYes={drop}
+      onCancel={props.onBack}
+      {...(open.length
+        ? {
+            choice: {
+              label: open.length === 1 ? 'Its open task' : 'Its open tasks',
+              options: [
+                ['keep', f.keepLabel],
+                ['cancel', f.cancelLabel],
+              ] as const,
+              value: rest,
+              onChange: setRest,
+            },
+          }
+        : {})}
+    />
   );
 }

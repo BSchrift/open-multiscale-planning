@@ -377,7 +377,7 @@ describe('TagFilter', () => {
     expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
     unmount();
     render(<Slot known={[]} />);
-    expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Filter by tag/ })).toBeNull();
   });
 
   it('lists the tags here by count, then Elsewhere A to Z, and a tick shows only that tag at once, keeping the picker open', async () => {

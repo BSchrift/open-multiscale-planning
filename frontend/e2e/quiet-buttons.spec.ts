@@ -70,7 +70,7 @@ test('quiet buttons are centred on their words and clear of what is beside them,
   await go('Inbox');
   await centred(page, 'the Inbox');
   // With a tag chosen, its button is outlined and Show all follows it.
-  await pane(page, 'Inbox').getByRole('button', { name: 'Tags, showing all' }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: 'Filter by tag, showing all' }).click();
   await page.getByRole('option', { name: /^#errands/ }).click();
   await centred(page, 'the tag picker');
   await (phone ? page.getByRole('dialog', { name: 'Tags' }).getByRole('button', { name: 'Done' }).click() : page.keyboard.press('Escape'));

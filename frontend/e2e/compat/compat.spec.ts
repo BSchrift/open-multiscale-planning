@@ -6,7 +6,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffDay, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
+import { account, changeDay, go, oneOffDay, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -628,12 +628,10 @@ test.describe('one device', () => {
     await expect(page.getByText(either('Placed Renew passport at its set time, Thu 9am.', 'Placed Renew passport at its set time, Thu, 9am.'))).toBeVisible();
     expect(await readRecord(page, 'time_block', 'due:pass:2026-11-05')).toMatchObject({ start: at(5, '09:00'), end: at(5, '09:30') });
 
-    // The bundle before moves it to Friday with its own date control, which writes only the dates.
+    // The bundle before moves it to Friday in its popup, which writes only what changed.
     page = await relaunch(page, 'old', errors);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^((Change|Update) date|.+, update (day|date)) for Renew passport$/ }).click();
-    await pane(page, 'One offs').getByLabel(/^(Date|Day)$/).fill('2026-11-06');
-    await pane(page, 'One offs').getByRole('button', { name: /^(Set date|Update (day|date))$/ }).click();
+    await changeDay(page, 'Renew passport', '2026-11-06');
     await expect.poll(async () => ((await readRecord(page, 'task', 'pass'))?.schedule as { from?: string })?.from).toBe('2026-11-06');
     expect((await readRecord(page, 'task', 'pass'))?.time).toBe(540);
     await everyScreen(page);
@@ -908,9 +906,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^((Change|Update) date|.+, update (day|date)) for Pay the gas bill$/ }).click();
-    await pane(page, 'One offs').getByLabel(/^(Date|Day)$/).fill('2026-11-13');
-    await pane(page, 'One offs').getByRole('button', { name: /^(Set date|Update (day|date))$/ }).click();
+    await changeDay(page, 'Pay the gas bill', '2026-11-13');
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
@@ -1299,9 +1295,7 @@ test('an old device changing a task keeps the deadline and time range a new devi
 
   const later = daysAhead(10);
   await go(oldDevice.page, 'One offs');
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: new RegExp(`^((Change|Update) date|.+, update (day|date)) for ${title}$`) }).click();
-  await pane(oldDevice.page, 'One offs').getByLabel(/^(Date|Day)$/).fill(later);
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: /^(Set date|Update (day|date))$/ }).click();
+  await changeDay(oldDevice.page, title, later);
   await expect(oneOffDay(oldDevice.page, title, later)).toBeVisible();
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);

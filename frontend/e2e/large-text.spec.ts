@@ -548,7 +548,7 @@ test("Capture's pinned heading takes two lines at most with a long project and m
     const sheet = page.getByRole('dialog', { name: 'Capture' });
     await sheet.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Measure the wall');
     await sheet.getByRole('button', { name: 'Add details' }).click();
-    await sheet.getByRole('combobox', { name: 'Send to' }).selectOption(project);
+    await sheet.getByRole('combobox', { name: 'Send to' }).selectOption('p2');
     await sheet.getByRole('button', { name: 'Add to milestone' }).click();
     await sheet.getByRole('combobox', { name: 'Milestone' }).selectOption(milestone);
     await expect(sheet.getByRole('combobox', { name: `Capture to ${project}, ${milestone}`, exact: true })).toBeAttached();

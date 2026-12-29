@@ -266,7 +266,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   }
   const top = async (l: Locator) => (await l.boundingBox())!.y;
   const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByLabel('Send to')];
-  await capture.getByLabel('Send to').selectOption({ label: 'Report' });
+  await capture.getByLabel('Send to').selectOption('p1');
   const toMilestone = capture.getByRole('button', { name: 'Add to milestone' });
   if (phone) await expectTapTarget(toMilestone);
   await toMilestone.click();

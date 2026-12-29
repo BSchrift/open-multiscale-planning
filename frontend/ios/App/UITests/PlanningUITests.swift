@@ -113,6 +113,8 @@ final class PlanningUITests: ShellTestCase {
         // back out.
         let add = app.labeled("Add milestone Share a loaf to this plan")
         let takeOut = app.labeled("Remove milestone Share a loaf from this plan")
+        // It starts out behind the dock, where a tap on what shows of it lands on the milestone above.
+        scrollIntoTheDay(add, above: app.labeled("Previous step"), in: app)
         app.tap(add, until: takeOut)
         app.tapLabeled(startingWith: "Undo: Added Share a loaf to this plan, ", until: add)
         gone(takeOut)
@@ -269,7 +271,7 @@ private extension PlanningUITests {
     }
 
     /**
-     * Scrolls Schedule's day, by its left margin where nothing is held, until an element of it is in reach: below the
+     * Scrolls a planning step, by its left margin where nothing is held, until an element of it is in reach: below the
      * steps, and above the dock, whose first control is `dock`. The tree still places, and calls hittable, an element gone
      * under either, where a tap lands on them, so the band is measured. Each drag goes from the band's middle by the
      * distance to it, and stops before letting go, so the day doesn't fly on; a busy Simulator that flung it anyway is

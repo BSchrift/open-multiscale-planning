@@ -142,8 +142,8 @@ export function createAuth(deps: AuthDeps) {
         code_challenge: base64url(new Uint8Array(digest)),
         code_challenge_method: 'S256',
       });
-      if (options.again) query.set('prompt', 'login');
-      await deps.openExternal(`${deps.authUrl}/oauth2/authorize?${query}`);
+      // The sign-in pages remember a browser for an hour. /logout ends that, then goes on to a sign-in with this query.
+      await deps.openExternal(`${deps.authUrl}${options.again ? '/logout' : '/oauth2/authorize'}?${query}`);
     },
 
     /** Finishes a sign-in from a deep link. False if the link is something else; throws if the sign-in failed. */

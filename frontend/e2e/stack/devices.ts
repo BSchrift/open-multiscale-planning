@@ -32,7 +32,8 @@ export async function device(browser: Browser, user: string, options: BrowserCon
   if (t.localApi) {
     // The local sign-in lets anyone in, as the username in the query.
     await context.route(
-      (url) => url.href.startsWith(`${t.localApi}/cognito/oauth2/authorize?`),
+      // A new sign-in goes through /logout, which passes the query on. Signing out names nobody.
+      (url) => url.href.startsWith(`${t.localApi}/cognito/oauth2/authorize?`) || (url.href.startsWith(`${t.localApi}/cognito/logout?`) && url.searchParams.has('redirect_uri')),
       (route) => route.continue({ url: `${route.request().url()}&username=${encodeURIComponent(d.user)}` }),
     );
   }
@@ -80,11 +81,10 @@ export async function deleteAccount(page: Page, options: { signInAgain?: boolean
   if (options.signInAgain) {
     const field = p.getByRole('textbox', { name: 'Type DELETE to confirm' });
     await expect(field).toBeDisabled();
-    // The sign-in page asks again, even while the browser is still signed in to it.
-    const asked = page.context().waitForEvent('request', (r) => r.url().includes('/oauth2/authorize?') && new URL(r.url()).searchParams.get('prompt') === 'login');
+    // The sign-in page asks again, even while the browser is still signed in to it: the stand-in would otherwise let it
+    // back in as signed in when it first was, and step 2 would never be done.
     const opened = page.waitForEvent('popup');
     await p.getByRole('button', { name: 'Sign in again' }).click();
-    await asked;
     const popup = await opened;
     await expect.poll(() => popup.isClosed(), NETWORK).toBe(true);
   }

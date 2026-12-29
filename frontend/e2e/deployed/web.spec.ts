@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page, Request } from '@playwright/test';
-import { planStretch, syncNow } from '../seed';
+import { go, pane, planStretch, syncNow } from '../seed';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from './journey';
 import { deployed } from './target';
 
@@ -46,10 +46,10 @@ async function noteSync(r: Request) {
   syncs.push(`${new Date(startTime).toISOString().slice(11, 19)} ${Math.round(responseEnd)} ms: sent ${sent.changes?.length} at ${sent.cursor}, ${answer}`);
 }
 
-/** Signs a page in from the app's Sign in, through the hosted sign-in page. */
-async function signInAs(p: Page, user: { username: string; password: string }) {
+/** Signs a page in from the app's Sign in, or another button that opens it, through the hosted sign-in page. */
+async function signInAs(p: Page, user: { username: string; password: string }, button = p.getByRole('button', { name: 'Sign in' }).first()) {
   const opened = p.waitForEvent('popup');
-  await p.getByRole('button', { name: 'Sign in' }).first().click();
+  await button.click();
   const popup = await opened;
   try {
     // The hosted sign-in page has a wide and a narrow form, and shows one, in well under a second. Its head waits on two
@@ -204,6 +204,39 @@ test('signs in through the hosted page as the test user, and stays signed in aft
     await syncNow(page, CATCH_UP);
     console.log(`The sync after the reload took ${Math.round((Date.now() - started) / 1000)} s.`);
   }
+});
+
+// The sign-in service remembers the browser from the sign-in above, so this one has to end that first. It stops before
+// DELETE is typed, and the server never deletes a deployment's test users.
+test('asks for the password again before deleting an account, and takes that as a new sign-in', async ({}, info) => {
+  test.skip(info.project.name === 'history', HISTORY_ONLY);
+  // This checkout's web app isn't there yet, and the one before may not ask.
+  test.skip(beforePublish, 'Checks a sign-in new in this release');
+  // When the token says the person last signed in, from the session beside the database (platform/web.ts).
+  const signedInAt = () =>
+    page.evaluate(async () => {
+      const wait = <T>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+      const db = await wait(indexedDB.open('multiscale-dev', 1));
+      const { access_token } = JSON.parse((await wait(db.transaction('files').objectStore('files').get('token:auth.session'))) as string) as { access_token: string };
+      db.close();
+      return (JSON.parse(atob(access_token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))) as { auth_time: number }).auth_time;
+    });
+  const before = await signedInAt();
+  // The page counts a sign-in from the last few minutes as new, so its clock goes past that until it has asked.
+  await page.clock.setSystemTime(Date.now() + 10 * 60_000);
+  if (info.project.name === 'phone') {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /^Settings/ }).click();
+  } else await go(page, 'Settings');
+  await pane(page, 'Settings').getByRole('button', { name: 'Delete my account and data' }).click();
+  const again = pane(page, 'Settings').getByRole('button', { name: 'Sign in again' });
+  await expect(again).toBeVisible();
+  // Fails here, waiting for the form, if the service lets the browser straight back in.
+  await signInAs(page, d.user, again);
+  await expect.poll(signedInAt, NETWORK).toBeGreaterThan(before);
+  await page.clock.setSystemTime(Date.now());
+  await expect(page.getByText(/signed in recently enough to delete/)).toBeVisible(NETWORK);
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
 });
 
 // The history user's records carry no expiry, as records from before retention don't, which keeps its five years on

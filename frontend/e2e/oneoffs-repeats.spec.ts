@@ -134,7 +134,7 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   const clear = dates.getByRole('button', { name: phone ? 'Clear' : 'Clear date' });
   if (phone) await expectTapTarget(clear);
   await clear.click();
-  await expect(page.getByText('Removed the day from Return the drill.')).toBeVisible();
+  await expect(page.getByText('Return the drill, no date.')).toBeVisible();
   await expect(line(page, 'Return the drill')).toHaveCount(0);
   await expect(p.getByRole('button', { name: 'Add date for Return the drill' })).toBeVisible();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

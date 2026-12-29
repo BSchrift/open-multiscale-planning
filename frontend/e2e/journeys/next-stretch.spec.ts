@@ -94,7 +94,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // which the flow opening can cut off.
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
-  await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
+  await expect(steps.getByRole('button', { name: /Goals, done$/ })).toBeVisible();
   await expect(flow.locator('.lrowmeta').getByText(/^15m every day, at 7:30am/)).toBeVisible();
   await flow.getByRole('button', { name: 'Read about baking' }).click();
   const editor = page.getByRole('dialog', { name: 'Read about baking' });

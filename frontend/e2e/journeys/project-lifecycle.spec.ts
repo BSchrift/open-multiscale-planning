@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { startPlanningOnToday, taskRow } from '../seed';
+import { goalHead, startPlanningOnToday, taskRow } from '../seed';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, start, tab, TZ } from './journey';
 
 // A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is marked done
@@ -31,7 +31,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await jumpTo(page, chicago('2026-11-05', '09:00'));
   await tab(page, phone, 'Today');
   await goals(page, phone);
-  await expect(page.getByRole('button', { name: /^Paint the garden fence/ }).first()).toContainText('Overdue');
+  await expect(page.locator('.lrow').filter({ has: page.getByRole('button', { name: /^Paint the garden fence/ }) })).toContainText('Overdue');
   let project = await openProject(page, phone, goal, 'Paint the garden fence');
   const fix = project.getByRole('group', { name: 'Milestone: Supplies bought, Overdue, Due Wed Nov 4' });
   await expect(fix).toContainText('1 of 2 tasks done, 1h left.');
@@ -53,7 +53,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
 
   // The goal no longer reads Overdue.
   await goals(page, phone);
-  await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).not.toContainText('Overdue');
+  await expect(goalHead(page, goal)).not.toContainText('Overdue');
 
   // Mark done asks where its open task goes, in a dialog that takes the settings' place; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');

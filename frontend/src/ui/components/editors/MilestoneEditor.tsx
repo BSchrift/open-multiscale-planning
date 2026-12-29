@@ -24,7 +24,7 @@ import {
 import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
 import { status, withStatusLine } from '../../../core/status';
 import type { Milestone } from '../../../core/types';
-import { useMutation } from '../../app/store';
+import { useApp, useMutation } from '../../app/store';
 import type { DiamondState } from '../MilestoneDiamond';
 import { Popover } from '../Popover';
 import { DropMilestone } from './DropMilestone';
@@ -65,6 +65,7 @@ export function MilestoneEditor(props: { plan: ProjectPlan; ctx: PlanContext; mi
 
 function Fields(props: { plan: ProjectPlan; ctx: PlanContext; milestone?: Milestone; heading: string; onClose(): void }) {
   const { plan, ctx, milestone: m, onClose } = props;
+  const { layout } = useApp();
   const on = today(ctx.clock);
   const apply = usePlanChange();
   const [name, setName] = useState(m?.title ?? '');
@@ -130,6 +131,8 @@ function Fields(props: { plan: ProjectPlan; ctx: PlanContext; milestone?: Milest
   /** The error, for the field it's about, from how it starts. */
   const under = (start: string) => (error.startsWith(start) ? error : undefined);
 
+  const added = !!last && !name.trim();
+
   return (
     <Popover
       label={props.heading}
@@ -141,10 +144,13 @@ function Fields(props: { plan: ProjectPlan; ctx: PlanContext; milestone?: Milest
             foot: (
               <ActionBar
                 message={error === UNSAVED && UNSAVED}
+                // With nothing left to add it closes, which on phone the sheet's own head says already.
                 secondary={
-                  <Button type="button" onClick={onClose}>
-                    {last && !name.trim() ? 'Close' : 'Cancel'}
-                  </Button>
+                  !(added && layout === 'phone') && (
+                    <Button type="button" onClick={onClose}>
+                      {added ? 'Close' : 'Cancel'}
+                    </Button>
+                  )
                 }
                 primary={
                   <Button ref={saveRef} variant="primary" type="submit" form={formId}>

@@ -61,7 +61,7 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
-  await expect(pane(page, 'One offs').getByText('Done today', { exact: true })).toBeVisible();
+  await expect(pane(page, 'One offs').locator('.taskline').getByText('Done today', { exact: true })).toBeVisible();
   const plants = pane(page, 'One offs').getByRole('checkbox', { name: 'Feed the fish done' });
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Done today, next Mon Nov 16')).toBeVisible();

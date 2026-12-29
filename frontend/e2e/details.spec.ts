@@ -82,7 +82,7 @@ test('a task opens in its popup from its project, to read and change everything 
   await description.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
   await description.pressSequentially('\n- Attach the charts');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();
+  await expect(page.getByText('Saved Draft the executive summary.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Draft the executive summary, has details', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Draft the summary, has details', exact: true })).toBeVisible();

@@ -26,7 +26,8 @@ async function openBacklog(page: Page, phone: boolean) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   const row = page.getByRole('button', { name: 'No project', exact: true });
-  if (phone) await expectTapTarget(row);
+  // The name's press area is the whole row.
+  if (phone) await expectTapTarget(page.locator('.lrow').filter({ has: row }));
   await row.click();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Learn to bake bread No project' })).toBeFocused();
   else await expect(row).toHaveAttribute('aria-expanded', 'true');

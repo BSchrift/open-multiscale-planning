@@ -37,7 +37,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openGoals(page);
-  await expect(page.getByRole('button', { name: /^Learn to bake bread/ })).toContainText('Overdue');
+  await expect(goalHead(page, 'Learn to bake bread')).toContainText('Overdue');
   // Just seeded, so it isn't asked whether it's still a goal; that waits until nothing under it changes for a cadence.
   await expect(goalHead(page, 'Run a 10k')).not.toContainText('Still a goal');
   await openProject(page, phone);
@@ -183,7 +183,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await page.screenshot({ path: info.outputPath('project-settings.png') });
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText('Saved Bake two loaves.')).toBeVisible();
+  await expect(page.getByText('Changed Bake two loaves.')).toBeVisible();
   await expect(page.getByText('Nov 2: Ends Jan 15.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake two loaves' })).toBeVisible();
   else await expect(page.getByRole('button', { name: /^Bake two loaves/ })).toBeVisible();
@@ -303,7 +303,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(editor.getByRole('switch', { name: 'Different time on some days' })).toBeChecked();
   await expect(editor.getByRole('group', { name: 'Time on each day' }).getByLabel('Friday', { exact: true })).toHaveValue('09:30');
   await editor.getByRole('radio', { name: 'Times a week' }).click();
-  await expect(editor.getByText('3 times a week', { exact: true })).toBeVisible();
+  await expect(editor.getByRole('group', { name: 'How many times' })).toContainText('3 times a week');
   await editor.screenshot({ path: info.outputPath(`practice-times-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Cancel' }).click();
   expect(errors).toEqual([]);

@@ -80,7 +80,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
   await expectFrame(popup, 'Time block', phone);
-  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Move to…', 'Remove from calendar']);
+  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Move…', 'Remove from calendar']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByRole('button', { name: 'Where, Play music' }).click();
@@ -220,7 +220,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   await expect(asks.getByRole('button')).toHaveText(['Did it', 'Some', 'Skipped']);
   await shoot(page, popup, shot('prompt'));
   await asks.getByRole('button', { name: 'Did it' }).click();
-  await expect(page.locator('.toast')).toContainText('Piano practice: did it.');
+  await expect(page.locator('.toast')).toContainText('Answered Piano practice with Did it.');
   await expect(popup.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

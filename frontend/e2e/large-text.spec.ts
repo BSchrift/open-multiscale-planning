@@ -386,6 +386,33 @@ test("at the largest text, a status pill's words stay inside its tint", async ({
   await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
 });
 
+test("a place's row in Belongs to has the same room above and below at the larger text sizes, however many lines it takes", async ({ page }, info) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, SAMPLE);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: /^One offs/ }).click();
+  await pane(page, 'One offs').getByRole('button', { name: 'Paint the fence', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByLabel('Belongs to').click();
+  for (const size of [28, 53]) {
+    await textSize(page, size);
+    const rows = await page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option').evaluateAll((all) =>
+      all.map((row) => {
+        const box = row.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(row);
+        const lines = [...words.getClientRects()].filter((r) => r.width > 0);
+        return { above: Math.min(...lines.map((r) => r.top)) - box.top, below: box.bottom - Math.max(...lines.map((r) => r.bottom)), tall: box.height };
+      }),
+    );
+    // Inbox comes first, in one line.
+    expect(Math.max(...rows.map((r) => r.tall)), `a row takes more than one line at ${size}px`).toBeGreaterThan(rows[0]!.tall * 1.5);
+    for (const [i, r] of rows.entries()) {
+      for (const side of ['above', 'below'] as const) expect(Math.abs(r[side] - rows[0]![side]), `row ${i + 1}'s room ${side} at ${size}px`).toBeLessThanOrEqual(2);
+    }
+    await page.screenshot({ path: info.outputPath(`belongs-to-${size}.png`) });
+  }
+});
+
 test("at the largest text, a reminder slider's value stays inside its card", async ({ page }, info) => {
   // A browser that may show notifications, so the heads-up's switch shows, and it's on, with its Before slider.
   await page.addInitScript(() => {

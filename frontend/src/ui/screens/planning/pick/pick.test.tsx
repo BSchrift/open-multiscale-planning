@@ -1339,6 +1339,29 @@ describe('Pick tasks: a day for a task', () => {
     await waitFor(() => expect(within(sheet()).queryByRole('button', { name: 'Remove from this week' })).toBeNull());
   });
 
+  it('takes a task out of this week when planning next week gives it a day there', async () => {
+    const t = await openPlanning({
+      step: 1,
+      params: { week: '2026-11-09' },
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 60);
+        await setWeekPick(w, '2026-11-09', 't1', 60);
+      },
+    });
+    const inWeek = async (week: string) => !(await getRecord(t.db, 'week_pick', weekPickId(week, 't1')))!.deleted_at;
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /^1h of 2h .*: Collect the sources$/ }));
+    const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
+    await userEvent.click(within(pop).getByRole('radio', { name: 'Wednesday, November 11' }));
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await inWeek(WEEK)).toBe(false));
+    expect(await inWeek('2026-11-09')).toBe(true);
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await inWeek(WEEK)).toBe(true));
+  });
+
   it('adds a task not yet in the week when Save gives it a day', async () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
     await openReport();

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { formatClock } from '../../../core/clock';
 import { doneOn, loadDone } from '../../../core/done';
 import { useState } from 'react';
-import { applyRemote, getRecord, listRecords, weekPickId } from '../../../core/records';
+import { applyRemote, getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderInApp, renderScreen, timesReached, typeTime } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
@@ -2522,12 +2522,16 @@ describe('Dates on the card', () => {
   it('sets a date before the item moves: Add date opens the date form in place, Set date shows it, Esc goes back to it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
+    // In this week, for a day it had there.
+    await t.write((w) => setWeekPick(w, '2026-11-02', 'i1', 30));
     await addDetail('Date');
     expect(within(card()).getByRole('form', { name: 'Dates for Call the bank' })).toBeInTheDocument();
     expect(dateField()).toHaveFocus();
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.schedule).toEqual({ type: 'once', from: '2026-11-13', to: null }));
+    // Its new day is next week, so it's out of this one.
+    expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1')))?.deleted_at).toBeTruthy();
     expect(await within(card()).findByRole('button', { name: 'Update date, Nov 13' })).toHaveFocus();
     // A chip like the others, with its calendar icon; Add details no longer offers a date.
     expect(btn('Update date, Nov 13')).toHaveTextContent(/^Nov 13$/);

@@ -40,7 +40,7 @@ import { saveAsNote } from '../../../core/memos';
 import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange, TagFilter as Filter } from '../../../core/tags';
 import type { MemoHome } from '../../../core/types';
-import { closeTask, makeHome, undoHome } from '../../../core/tasks';
+import { closeTask, makeHome, saveTask, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -410,7 +410,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * item the change was made on, by its id: the card may have moved on by the time the change saves.
    */
   const edit = useMutation(async (w, id: string, fields: Fields<'task'>, tags: readonly string[]) => {
-    const { writes } = await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] });
+    const { writes } = await saveTask(w, id, fields, clock);
     return recorded(w.sql, { writes: tags.length ? [...writes, ...(await setTags(w, 'task', id, { add: tags })).writes] : writes });
   });
   const keepReverse = (itemId: string, reverse: RecordWrite) =>

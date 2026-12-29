@@ -1,12 +1,13 @@
 // The stretch's planning row on Today, in place of the old alert: the stretch's planning task waiting for a time, with
 // one tap to schedule the best time, Choose a time, and a bin that deletes the task for that stretch.
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { formatDate, instantMs } from '../../../core/dates';
 import { stretchPlanningTitle } from '../../../core/planning';
 import type { Stretch } from '../../../core/plan';
 import { slotInstants } from '../../../core/slots';
 import { useApp } from '../../app/store';
+import { useHeldPlace } from '../useHeldPlace';
 import { About } from './About';
 import { PlanningTimes } from './PlanningTimes';
 import { shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
@@ -23,8 +24,8 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
   const planning = usePlanningTimes(p);
   const act = usePlanningActions();
   const [choosing, setChoosing] = useState(false);
-  const ref = useRef<HTMLElement>(null);
-  if (!planning) return null;
+  const { ref, place } = useHeldPlace('today.stretch');
+  if (!planning) return place;
   const phone = layout === 'phone';
   const gone = () => {
     const after = ref.current?.nextElementSibling ?? null;

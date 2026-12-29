@@ -2,12 +2,12 @@
 // (Unscheduled.tsx). One dragged onto the day is placed where it's let go; its calendar has another day, and Choose a time,
 // which opens Week to place it by hand. Missed blocks to check in on wait at its top, as they do in the phone's sheet.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp, useStickyState } from '../../app/store';
+import { useApp } from '../../app/store';
 import type { WeekModel } from '../week/data';
 import { canSchedule, LaneActions, laneCount, laneShown } from '../week/lane';
 import { useWeek } from '../week/useWeek';
@@ -19,6 +19,7 @@ import type { Slot } from '../../../core/slots';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { useHeldPlace } from '../../components/useHeldPlace';
 import { dragCard } from '../../components/weekgrid';
 import { Unscheduled, useDayTimes } from './Unscheduled';
 
@@ -85,21 +86,13 @@ export function ToSchedule(props: {
   const [openId, setOpenId] = useState<string | null>(null);
   // A row let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
-  const card = useRef<HTMLElement>(null);
+  const { ref: card, place } = useHeldPlace('today.unscheduled', 'tosched');
   const times = useDayTimes(lane?.items ?? [], lane?.model.ctx, props.date);
   const drawn = !!lane;
   useEffect(() => {
     if (props.landing && drawn) card.current?.focus();
   }, [props.landing, drawn]);
-  // Its week is a read of its own, which comes after the day has drawn, and how tall it is follows what it lists. So
-  // until then its place is as tall as the card was last time on this device, and the day under it moves only when
-  // what's listed has changed.
-  const [height, setHeight] = useStickyState('today.unscheduledHeight', 0);
-  useEffect(() => {
-    const now = card.current?.offsetHeight;
-    if (now && now !== height) setHeight(now);
-  });
-  if (!lane) return height ? <div className="tosched tdheld" style={{ height }} aria-hidden="true" /> : null;
+  if (!lane) return place;
   const { model, week } = lane;
   const items = laneShown(lane.items, props.tags);
   const filter = props.tags?.filter;

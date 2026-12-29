@@ -94,7 +94,7 @@ function slowWeek() {
   requestAnimationFrame(look);
 }
 
-test('opened again, the day is there at once and stays put as Unscheduled comes in over it, however long its week takes to read', async ({ page }, info) => {
+test('opened again, the day is there at once and stays put as Unscheduled and the row to plan a stretch come in over it, however long the week takes to read', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', "the phone's Today draws its day once its week is read");
   test.skip(onMac, "the Mac app's database isn't in the page's worker");
   await page.clock.setFixedTime(NOW);
@@ -102,10 +102,11 @@ test('opened again, the day is there at once and stays put as Unscheduled comes 
     { type: 'task', id: `o${i}`, fields: { kind: 'one_off', title, estimate_min: 30 } },
     { type: 'week_pick', id: `pick:2026-11-02:o${i}`, fields: { week_start: '2026-11-02', task_id: `o${i}`, minutes: 30 } },
   ]);
-  // Its stretch is planned, so no row to plan one comes in above the day.
-  await openSeeded(page, [{ type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } }, planned, report, block('b1', 't1', '15:00', '16:00'), ...picked]);
+  await openSeeded(page, [planned, report, block('b1', 't1', '15:00', '16:00'), ...picked]);
   const unscheduled = page.getByRole('region', { name: 'Unscheduled' });
+  const stretch = page.getByRole('region', { name: 'Plan your first stretch' });
   await expect(unscheduled).toContainText('Order the seeds');
+  await expect(stretch).toBeVisible();
 
   await page.addInitScript(slowWeek);
   await page.reload();
@@ -113,6 +114,7 @@ test('opened again, the day is there at once and stays put as Unscheduled comes 
   await expect(unscheduled).toHaveCount(0);
   await page.evaluate(() => (window as unknown as { letWeek(): void }).letWeek());
   await expect(unscheduled).toContainText('Order the seeds');
+  await expect(stretch).toBeVisible();
   await still(page);
   expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops]), 'where the day was in each frame').toHaveLength(1);
 });

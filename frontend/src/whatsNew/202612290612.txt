@@ -1,0 +1,1 @@
+A task's popup is taller, and says what's missing under the name or over Save.

@@ -95,8 +95,8 @@ export interface PhoneDay {
   choose?(id: string): void;
   /** A hold's draft is waiting on the day for Capture, so swiping to another day would take it away. */
   onDrafting?(on: boolean): void;
-  /** A block's Length slider and what its time means, for its popup's section, as Week's popup had them. */
-  length?(id: string): ReactNode;
+  /** What a block's time means, for its popup's section, as Week's popup has it. */
+  note?(id: string): ReactNode;
   /** Pinching the day (usePinchZoom), in place of the steps between the zoom buttons' sizes. */
   pinch?: Pick<HTMLAttributes<HTMLDivElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>;
 }
@@ -1049,8 +1049,19 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           close={() => setPop(null)}
           section={
             popBlock && (
-              <BlockSection block={popBlock} move={{ ctx, choose: () => chooseOnWeek(popBlock) }} {...(removable(popBlock) ? { onRemove: () => void actions.skip(popBlock) } : {})}>
-                {pd?.length?.(popBlock.id)}
+              <BlockSection
+                block={popBlock}
+                move={{
+                  ctx,
+                  choose: () => chooseOnWeek(popBlock),
+                  save: (slot) => {
+                    const i = items.find((x) => x.id === popBlock.id);
+                    return i && save(i, slotOf(i), slot);
+                  },
+                }}
+                {...(removable(popBlock) ? { onRemove: () => void actions.skip(popBlock) } : {})}
+              >
+                {pd?.note?.(popBlock.id)}
               </BlockSection>
             )
           }

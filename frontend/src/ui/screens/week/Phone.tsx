@@ -121,8 +121,8 @@ export interface HostWeek {
   place(item: Placeable, length: Minutes, slot: Slot, from: PlaceFrom): void;
   add(): void;
   drafting(on: boolean): void;
-  /** A block's Length slider and slot note for its popup, this week's blocks only. */
-  length(id: string): ReactNode;
+  /** What's off about a block's time, for its popup, this week's blocks only. */
+  note(id: string): ReactNode;
 }
 
 export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
@@ -231,13 +231,13 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
 
   /**
    * Saves a block's new time. Cancelled on another block, or when the save fails, it resolves to nothing and changes
-   * nothing else, and the day puts it back.
+   * nothing else, and the day puts it back. From its popup, which is over the day, it says where it went.
    */
-  const changeBlock = async (b: PlacedBlock, slot: Slot) => {
+  const changeBlock = async (b: PlacedBlock, slot: Slot, say = false) => {
     if (slot.start === b.start && slot.end === b.end && slot.date === b.date) return undefined;
     const { go, off } = await landing(b.title, slot, b.id, b);
     if (!go) return undefined;
-    const saved = await act.move(b.id, slot);
+    const saved = await (say ? act.moveWithUndo(b.id, b.title, slot) : act.move(b.id, slot));
     if (!saved) return undefined;
     setAsk(b.practice_id ? { blockId: b.id, wasMin: ask?.blockId === b.id ? ask.wasMin : b.end - b.start } : null);
     setSplit(shortened(b, slot, { task: isTask(b), underWay: !!b.now, week: data.week, title: b.title, open: split }));
@@ -406,12 +406,12 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
               block={popRow}
               {...(popEdit && popPlaced
                 ? {
-                    move: { ctx: model.ctx, choose: () => startPlacing({ mode: 'move', block: popPlaced, length: popPlaced.end - popPlaced.start }, popPlaced) },
+                    move: { ctx: model.ctx, choose: () => startPlacing({ mode: 'move', block: popPlaced, length: popPlaced.end - popPlaced.start }, popPlaced), save: (slot) => changeBlock(popPlaced, slot, true) },
                     onRemove: () => void act.remove(popPlaced.id, popPlaced.title),
                   }
                 : {})}
             >
-              {popPlaced && <LengthAndNote block={popPlaced} model={model} canEdit={popEdit} onLength={(end) => changeBlock(popPlaced, { date: popPlaced.date, start: popPlaced.start, end })} />}
+              {popPlaced && <BlockNote block={popPlaced} model={model} />}
             </BlockSection>
           )
         }
@@ -471,9 +471,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       },
       add: () => setOpen({ kind: 'add' }),
       drafting: setDrafting,
-      length: (id) => {
+      note: (id) => {
         const b = model.blocks.find((x) => x.id === id);
-        return b && <LengthAndNote block={b} model={model} canEdit={offset >= 0 && !b.past} onLength={(end) => changeBlock(b, { date: b.date, start: b.start, end })} />;
+        return b && <BlockNote block={b} model={model} />;
       },
     };
     const dataOn = (date: LocalDate) => (weekStart(date) === data.week ? data : weekStart(date) === besideWeek && besideData?.week === besideWeek ? besideData : null);
@@ -597,43 +597,15 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   }
 }
 
-/** A block's length on a slider, while it can change, and what's off about its time, in its popup's block section. */
-function LengthAndNote(props: { block: PlacedBlock; model: WeekModel; canEdit: boolean; onLength(end: number): void }) {
+/** What's off about a block's time, such as past its due date, in its popup's block section. */
+function BlockNote(props: { block: PlacedBlock; model: WeekModel }) {
   const { block, model } = props;
-  const id = useId();
-  const len = block.end - block.start;
-  const max = Math.max(len, Math.min(480, DAY_TO - block.start));
   const note = slotNotes(block, { kind: block.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).join(' ');
-  return (
-    <>
-      {props.canEdit && (
-        <div className="stack8">
-          <div className="between">
-            <label className="small quiet" htmlFor={id}>
-              Length
-            </label>
-            <span className="strong">{formatMinutes(len)}</span>
-          </div>
-          <input
-            id={id}
-            className="wkrange"
-            type="range"
-            min={GRID}
-            max={max}
-            step={SLIDER_STEP}
-            value={len}
-            aria-valuetext={formatMinutes(len)}
-            onChange={(e) => props.onLength(block.start + Number(e.target.value))}
-          />
-        </div>
-      )}
-      {note && (
-        <p className="small" role="status">
-          {note}
-        </p>
-      )}
-    </>
-  );
+  return note ? (
+    <p className="small" role="status">
+      {note}
+    </p>
+  ) : null;
 }
 
 /** Tasks to add, by group, each with suggested times and Choose another time. */

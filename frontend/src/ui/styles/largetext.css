@@ -36,6 +36,18 @@
   max-width: 100%;
 }
 
+/* A stepper's value over its buttons, since "15m worked" doesn't fit between them. */
+:root[data-text='large'] .stepper {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .stepval {
+  flex: 1 0 100%;
+  order: -1;
+  padding-inline: 0;
+  text-align: start;
+}
+
 :root[data-text='large'] .itemrow {
   grid-template-columns: auto minmax(0, 1fr);
 }

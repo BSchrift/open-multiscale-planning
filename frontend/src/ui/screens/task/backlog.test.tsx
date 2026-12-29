@@ -27,32 +27,33 @@ const popup = async (task: string) => {
   const t = await renderScreen('task', { seed, presentation: 'overlay', params: { task }, close: vi.fn() });
   return { t, popup: await screen.findByRole('dialog') };
 };
-const belongs = (popup: HTMLElement) => within(popup).getByRole('combobox', { name: 'Belongs to' });
+const belongs = (popup: HTMLElement) => within(popup).getByRole('button', { name: /^Belongs to/ });
 
 describe('Belongs to, with goal backlogs', () => {
-  it('lists each active goal\'s backlog after One offs, flat, and never a backlog as a project', async () => {
+  it('lists each active goal over its projects and its own tasks, after One offs, and never a backlog as a project', async () => {
     const { popup: p } = await popup('i1');
     await userEvent.click(belongs(p));
-    expect(within(p).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    expect(within(p).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([
       'Inbox',
       'One offs',
+      'Rye bread',
+      'First loaf, in Rye bread',
       'Learn to bake bread, No project',
       'Stay fit, No project',
-      'Rye bread, First loaf',
-      'Rye bread, Project end',
     ]);
+    expect(within(p).getAllByRole('group', { name: /bake bread|Stay fit/ }).map((g) => g.getAttribute('aria-label'))).toEqual(['Learn to bake bread', 'Stay fit']);
   });
 
-  it('opened from a form that adds to one place, lists that place first, set apart, with where it is now still lit', async () => {
+  it('opened from a form that adds to one place, lists that place first, set apart, with where it is now still ticked', async () => {
     await renderScreen('task', { seed, presentation: 'overlay', params: { task: 'i1', here: 'm:m1' }, close: vi.fn() });
     const p = await screen.findByRole('dialog');
     await userEvent.click(belongs(p));
     const options = within(p).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['Rye bread, First loaf', 'Inbox', 'One offs', 'Learn to bake bread, No project', 'Stay fit, No project', 'Rye bread, Project end']);
+    expect(options.map((o) => o.textContent)).toEqual(['Rye bread, First loaf', 'Inbox', 'One offs', 'Rye bread', 'No project', 'No project']);
     expect(options[0]).toHaveClass('pksplit');
     expect(options[1]).toHaveAttribute('aria-selected', 'true');
     // Nothing moves until it's chosen.
-    expect(belongs(p)).toHaveDisplayValue('Inbox');
+    expect(belongs(p)).toHaveAccessibleName('Belongs to, Inbox');
   });
 
   it('moves an Inbox item into a backlog not made yet, last in arrival order, with Undo', async () => {
@@ -78,14 +79,14 @@ describe('Belongs to, with goal backlogs', () => {
     expect(await getRecord(t.db, 'task', 'o1')).toMatchObject({ kind: 'project', project_id: 'backlog:g1', schedule: null, next_due: null });
   });
 
-  it('keeps a repeating one off out of backlogs, saying why from the start', async () => {
+  it('keeps a repeating one off out of backlogs, saying why on each', async () => {
     const { popup: p } = await popup('o2');
-    expect(within(p).getByRole('status')).toHaveTextContent('A repeating task stays in One offs. For regular time toward a goal, add a practice.');
+    expect(within(p).queryByText(/stays in One offs/)).toBeNull();
     await userEvent.click(belongs(p));
     const option = within(p).getByRole('option', { name: 'Learn to bake bread, No project, Not for a repeating task' });
     expect(option).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(option);
-    expect(belongs(p)).toHaveDisplayValue('One offs');
+    expect(belongs(p)).toHaveAccessibleName('Belongs to, One offs');
   });
 
   it('moves a project task to a backlog, dropping its milestone', async () => {
@@ -98,6 +99,6 @@ describe('Belongs to, with goal backlogs', () => {
 
   it('shows a backlog task where it is', async () => {
     const { popup: p } = await popup('b1');
-    expect(belongs(p)).toHaveDisplayValue('Learn to bake bread, No project');
+    expect(belongs(p)).toHaveAccessibleName('Belongs to, Learn to bake bread, No project');
   });
 });

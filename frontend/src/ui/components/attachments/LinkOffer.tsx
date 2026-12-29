@@ -59,7 +59,7 @@ export function LinkOffer(props: { found: FoundLink; onTake(): void; onDismiss()
   const hold = props.keepFocus ? keepFocus : {};
   return (
     <p className="linkoffer">
-      <Icon name="link" size={16} />
+      <Icon name="link" size="text" />
       <span className="linkoffertext">
         <span>{breakable(site)}?</span>{' '}
         <Button ref={props.takeRef} variant="link" type="button" aria-label={`Add this link: ${site}`} onClick={props.onTake} {...hold}>
@@ -67,7 +67,7 @@ export function LinkOffer(props: { found: FoundLink; onTake(): void; onDismiss()
         </Button>
       </span>
       <button className="offerx" type="button" aria-label={`Don't offer ${site} again`} onClick={props.onDismiss} {...hold}>
-        <Icon name="close" size={16} />
+        <Icon name="close" size="text" />
       </button>
     </p>
   );

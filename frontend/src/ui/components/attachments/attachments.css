@@ -27,8 +27,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: max(36px, 1.5em);
+  height: max(36px, 1.5em);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
@@ -43,8 +43,8 @@
 
 [data-layout] .attachicon svg,
 [data-layout] .attachremove svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 [data-layout] .attachwhat {
@@ -96,8 +96,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--tap);
-  height: var(--tap);
+  width: max(var(--tap), 1em);
+  height: max(var(--tap), 1em);
   padding: 0;
   border: 0;
   background: transparent;
@@ -121,12 +121,6 @@
   gap: var(--space-2);
 }
 
-[data-layout] .attachadd svg {
-  flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-
 [data-layout='phone'] .attachadds .btn {
   flex: 1 1 0;
   /* Its 15px text left the button a fraction of a pixel under 44pt. */
@@ -146,7 +140,8 @@
 
 /* The offer of an address in the task's name or description as a link: Capture's line for a day and time, with a
    dismiss button at its end, offerx, which any offer's line can take. On phone each button keeps a full tap target,
-   reaching past the line rather than making it taller, so its words sit level with the icon. */
+   reaching past the line rather than making it taller, so its words sit level with the icon. At the largest text sizes
+   the line is the taller, and the dismiss button grows to it with its icon. */
 [data-layout] .linkoffer {
   display: flex;
   align-items: flex-start;
@@ -159,7 +154,7 @@
 
 [data-layout] .linkoffer > .ico {
   flex: none;
-  margin-top: calc((1lh - var(--icon-sm)) / 2);
+  margin-top: calc((1lh - max(var(--icon-sm), 1em)) / 2);
 }
 
 [data-layout] .linkoffertext {
@@ -182,13 +177,14 @@
 }
 
 [data-layout] .offerx {
+  --offerx: max(var(--tap-compact), 1lh);
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--tap-compact);
-  height: var(--tap-compact);
-  margin-block: calc((1lh - var(--tap-compact)) / 2);
+  width: var(--offerx);
+  height: var(--offerx);
+  margin-block: calc((1lh - var(--offerx)) / 2);
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
@@ -197,9 +193,7 @@
 }
 
 [data-layout='phone'] .offerx {
-  width: var(--tap);
-  height: var(--tap);
-  margin-block: calc((1lh - var(--tap)) / 2);
+  --offerx: max(var(--tap), 1lh);
 }
 
 @media (hover: hover) {

@@ -1,6 +1,7 @@
-/* The task popup. One column: the name and the buttons stay put, and what's between scrolls once the popup reaches 70%
-   of the window's height (at the phone's accessibility text sizes, all of it scrolls). On phone it rises from the bottom with a grab handle; on desktop it's a 480px dialog in the
-   middle of the dimmed window, as the missed blocks sheet is. */
+/* The task popup. One column: the name and the buttons stay put, and what's between scrolls once the popup reaches its
+   full height, as tall as the phone's other sheets, and on desktop 88% of the window up to 820px. On phone it rises from
+   the bottom with a grab handle; on desktop it's a 480px dialog in the middle of the dimmed window, as the missed blocks
+   sheet is. At the phone's accessibility text sizes it takes the screen's height and the name scrolls with the body. */
 
 [data-layout] .sheet.taskpop {
   display: flex;
@@ -71,8 +72,8 @@
 }
 
 [data-layout] .taskpopname .pen svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 @media (hover: hover) {
@@ -121,23 +122,59 @@
 }
 
 /* The editors' slider, at the body's full width: in a column, its desktop flex basis would be a height. */
-[data-layout] .taskpopbody > .estslider {
+[data-layout] .taskpopbody .estslider {
   flex: none;
   max-width: none;
+}
+
+/* The body's groups: what to do with it, where and when it is, then what's in it, a line between each. */
+[data-layout] .poprun {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+[data-layout] .poprun:empty {
+  display: none;
+}
+
+[data-layout] .poprun:not(:empty) ~ .poprun {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+/* What Belongs to says as it's changed is always there to be heard, and takes no gap while it's empty. */
+[data-layout] .poprun > [role='status']:empty {
+  margin-top: calc(-1 * var(--space-3));
 }
 
 [data-layout] .taskpopbar {
   flex: none;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--hairline);
 }
 
+[data-layout] .taskpopbtns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .taskpopbtns > .actionbar {
+  flex: 1 1 auto;
+}
+
+[data-layout] .taskpophead + .fielderr {
+  margin-top: var(--space-1);
+}
+
 [data-layout] .taskpopdelete {
   margin-right: auto;
-  color: var(--danger);
 }
 
 /* With nothing to save, as for planning, Close stands where Save would. */
@@ -153,14 +190,14 @@
 [data-layout='desktop'] .sheet.taskpop {
   width: min(480px, calc(100vw - 48px));
   max-width: none;
-  max-height: 70vh;
+  max-height: min(88vh, 820px);
 }
 
 /* On phone, above the keyboard and above any sheet it opened from, such as a block's. */
 [data-layout='phone'] .sheet.taskpop {
   z-index: calc(var(--z-overlay) + 3);
-  max-height: min(70vh, var(--sheet-room));
-  max-height: min(70dvh, var(--sheet-room));
+  max-height: min(86vh, var(--sheet-room));
+  max-height: min(86dvh, var(--sheet-room));
   padding-bottom: 0;
 }
 
@@ -191,7 +228,6 @@
 
 /* At the larger text sizes the buttons wrap onto another line rather than squeeze over each other and their words. */
 [data-layout='phone'] .taskpopbar {
-  flex-wrap: wrap;
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 }
 
@@ -200,25 +236,85 @@
   min-width: 88px;
 }
 
-/* At the accessibility text sizes a pinned name and bar would leave the body a strip, so the whole popup scrolls as one
-   page, the name and the bar with the body, as planning and Process do at those sizes. */
+/* At the accessibility text sizes it's as tall as the screen, the name scrolls with the body, and the bar stays, Save over
+   Cancel. On its side a phone has no room for a bar that tall, so the whole popup scrolls as one page. */
+[data-layout='phone'] .sheet.taskpop.big {
+  height: var(--sheet-room);
+  max-height: var(--sheet-room);
+}
+
 [data-layout='phone'] .sheet.taskpop.big .taskpopform {
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  flex: 1 1 auto;
+}
+
+[data-layout='phone'] .sheet.taskpop.big .taskpoptop {
+  padding-bottom: 0;
 }
 
 [data-layout='phone'] .sheet.taskpop.big .taskpopbody {
-  flex: none;
-  overflow: visible;
+  flex: 1 1 auto;
+  border-top: 0;
 }
 
-/* Opened from a block on a calendar: that block's own section, set apart above the task's fields. */
-[data-layout] .taskpopbody > .blocksec {
+[data-layout] .taskpopbighead {
   flex: none;
-  padding: var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--wash);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+@media (max-height: 500px) {
+  [data-layout='phone'] .sheet.taskpop.big .taskpopform {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+
+  [data-layout='phone'] .sheet.taskpop.big .taskpopbody {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* Opened from a block on a calendar, that block's own section, and Unscheduled for work waiting for a time: the first
+   of the popup's groups, with the line under it to set it apart. */
+[data-layout] .taskpopbody .blocksec {
+  flex: none;
+  gap: var(--space-3);
+}
+
+/* Add tag's words start level with the labels and fields, as Add day's do (shell.css, .whenadd). */
+@media not (prefers-contrast: more) {
+  [data-layout='desktop'] .taskpopbody .tagfieldsec > .btn.plain {
+    margin-inline: calc(-1 * (var(--space-2) + var(--border-hairline))) var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
+
+/* On desktop, Choose a time takes a line of its own under the times, so it starts level however many there are. */
+[data-layout='desktop'] .blocksecacts > .whenadd {
+  flex-basis: 100%;
+}
+
+/* A dropped task's pill, clear of the name's focus ring. */
+[data-layout] .taskpopstate {
+  margin-top: var(--space-2);
+}
+
+/* Its heading, in the block's own voice: the body's size, in ink. */
+[data-layout] .blocksec h3 {
+  color: var(--ink);
+  font-size: inherit;
+}
+
+/* A block's start and end, side by side where they fit. */
+[data-layout] .blocktimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+[data-layout] .blocktimes > .textfield {
+  flex: 1 1 8em;
 }
 
 [data-layout] .blocksec:focus:not(:focus-visible) {
@@ -230,17 +326,28 @@
   gap: var(--space-2);
 }
 /* Opened anywhere else: what can be done to the task, in the same place, as a row of its own. */
-[data-layout] .taskpopbody > .taskacts,
-[data-layout] .taskpopbody > .taskpopdates {
+[data-layout] .taskpopbody :is(.taskacts, .taskpopdates) {
   flex: none;
+}
+
+[data-layout] .taskpopdates {
+  gap: var(--space-3);
 }
 [data-layout] .taskacts:focus:not(:focus-visible) {
   outline: none;
 }
-/* Its dates' fields read at the size of Belongs to's, above them. */
-[data-layout='desktop'] .taskpopdates {
-  font-size: var(--fs-meta);
-}
-[data-layout='phone'] .taskpopdates {
+/* Every label over a field in one style: Label size, regular, in --ink-2 (docs/design.md). */
+[data-layout] .taskpopbody :is(.notesname, .attachname, .tagfieldsec > :is(label, span:not(.sr)), .taskpopdates .small.quiet:is(label, span)) {
+  color: var(--ink-2);
   font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+}
+
+/* Save goes back to a blank name, so it says it's wrong while it has the focus too. */
+[data-layout] .taskpopnamefield[aria-invalid='true']:focus-visible {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--danger);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }

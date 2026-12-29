@@ -1,0 +1,67 @@
+/* The list of places (PlacePicker.tsx): fixed under its row on desktop, the places scrolling over Mark done and
+   Delete. */
+[data-layout='desktop'] .plpop {
+  position: fixed;
+  z-index: calc(var(--z-overlay) + 1);
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  padding: var(--space-2) 0 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+[data-layout='desktop'] .plpop .pkopts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+
+/* Typed, with nothing pinned left to show, the matches scroll on their own. */
+[data-layout='desktop'] .plpop .pkopts:not(.haspinned) {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .plpop .pkscroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+[data-layout] .plsearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+[data-layout='desktop'] .plpop .plsearch {
+  margin: 0 var(--space-2) var(--space-1);
+}
+
+[data-layout] .plsearch .ico {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+[data-layout] .plsearch .field {
+  width: 100%;
+  padding-left: calc(var(--space-3) + var(--icon-md) + var(--space-2));
+}
+
+/* Above the close dialog's sheet on phone, its scrim with it. */
+[data-layout='phone'] .sheet.plsheet {
+  z-index: calc(var(--z-overlay) + 3);
+}
+
+[data-layout='phone'] .scrim:has(+ .sheet.plsheet) {
+  z-index: calc(var(--z-overlay) + 2);
+}

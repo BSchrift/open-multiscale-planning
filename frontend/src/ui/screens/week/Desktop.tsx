@@ -301,6 +301,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     setPop(null);
                     startMoving(popPlaced);
                   },
+                  save: (slot: Slot) => saveMove(popPlaced, slot),
                 },
               }
             : {}),

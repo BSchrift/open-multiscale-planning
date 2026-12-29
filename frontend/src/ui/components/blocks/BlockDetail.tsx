@@ -1,4 +1,4 @@
-// A block's details, its outcome and what it belongs to, in its popup's block section.
+// A block's details in its popup's block section: its outcome, and for a practice's session, its goal and how often.
 
 import type { Sql } from '../../../core/db';
 import type { BlockRow } from '../../../core/queries';
@@ -10,22 +10,21 @@ import { blockState } from '../ds/Block';
 import { describeBlock, OUTCOME_WORD } from './describe';
 import type { BlockRecords } from './describe';
 
-/** The records describeBlock needs for one block. */
-async function loadBlockRecords(sql: Sql, block: Pick<BlockRow, 'task_id' | 'practice_id'>): Promise<BlockRecords> {
-  const task = block.task_id ? await getRecord(sql, 'task', block.task_id) : undefined;
-  const practice = block.practice_id ? await getRecord(sql, 'practice', block.practice_id) : undefined;
-  const project = task?.project_id ? await getRecord(sql, 'project', task.project_id) : undefined;
-  const goalId = practice?.objective_id ?? project?.objective_id;
-  const objective = goalId ? await getRecord(sql, 'objective', goalId) : undefined;
-  return { task, practice, project, objective };
+/** A practice's own record and its goal's, which name its block. */
+async function loadPractice(sql: Sql, id: string): Promise<BlockRecords> {
+  const practice = await getRecord(sql, 'practice', id);
+  const objective = practice?.objective_id ? await getRecord(sql, 'objective', practice.objective_id) : undefined;
+  return { practice, objective };
 }
 
+/** A task's place isn't said here: Belongs to, in the same popup, is the one place that names it. */
 export function BlockDetailBody(props: { block: BlockRow }) {
   const { block } = props;
-  const records = useQuery((sql) => loadBlockRecords(sql, block), [block.task_id, block.practice_id]).data;
+  const records = useQuery((sql) => (block.practice_id ? loadPractice(sql, block.practice_id) : Promise.resolve(null)), [block.practice_id]).data;
   const info = records && describeBlock(block, records);
+  if (!block.result && !info?.path) return null;
   return (
-    <>
+    <div className="stack8 small">
       {block.result && (
         <div className="row">
           <AnswerBadge answer={blockState({ result: block.result, ended: true }) as Answer} />
@@ -38,6 +37,6 @@ export function BlockDetailBody(props: { block: BlockRow }) {
           {info.path}
         </div>
       )}
-    </>
+    </div>
   );
 }

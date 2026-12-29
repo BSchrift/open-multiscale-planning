@@ -184,18 +184,17 @@ export async function expectTapTarget(target: Locator): Promise<void> {
 }
 
 /** A main area's page. */
-/** Takes a place from a task popup's Belongs to: its field opens the list, under it on desktop and in a sheet on phone. */
+/** Takes a place from a task popup's Belongs to, found by its full name: its list opens under the field, or on phone in a sheet. */
 export async function belongsTo(page: Page, popup: Locator, place: string): Promise<void> {
-  await popup.getByLabel('Belongs to').click();
-  await page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name: place, exact: true }).click();
+  await popup.getByRole('button', { name: /^Belongs to, / }).click();
+  await page.getByRole('combobox', { name: 'Search places' }).fill(place);
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: place, exact: true }).click();
 }
 
-/** Where a task popup's Belongs to says the task goes: the field's text on desktop, its button's name on phone. */
-export async function expectBelongs(popup: Locator, place: string, phone: boolean): Promise<void> {
-  if (phone) await expect(popup.getByRole('button', { name: `Belongs to: ${place}`, exact: true })).toBeVisible();
-  else await expect(popup.getByRole('combobox', { name: 'Belongs to' })).toHaveValue(place);
+/** Where a task popup's Belongs to says the task goes: its field is named label then value. */
+export async function expectBelongs(popup: Locator, place: string): Promise<void> {
+  await expect(popup.getByRole('button', { name: `Belongs to, ${place}`, exact: true })).toBeVisible();
 }
-
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);
 export const account = (page: Page) => pane(page, 'Settings').getByRole('region', { name: 'Account' });
 

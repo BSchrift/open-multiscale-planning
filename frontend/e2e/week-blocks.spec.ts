@@ -84,7 +84,8 @@ test("desktop: a practice's block opens its popup and Esc gives focus back, and 
   const popup = page.getByRole('dialog', { name: 'Draft the summary' });
   const section = popup.getByRole('region', { name: 'Time block' });
   await expect(section.getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
-  await expect(section).toContainText('Project: Annual report');
+  // Belongs to, below, says where it belongs, once.
+  await expect(section).not.toContainText('Annual report');
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(summary).toBeFocused();
@@ -93,7 +94,7 @@ test("desktop: a practice's block opens its popup and Esc gives focus back, and 
   await page.getByRole('button', { name: 'Paint the fence, Mon Nov 2, 9am to 10am, One off. Done.' }).click();
   const fence = page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('region', { name: 'Time block' });
   await expect(fence.getByText('Done', { exact: true })).toBeVisible();
-  await expect(fence).toContainText('One off: No date');
+  await expect(fence).not.toContainText('No date');
   expect(errors).toEqual([]);
 });
 
@@ -129,13 +130,14 @@ test("a task's block made shorter asks what about the rest, and Change the estim
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);
   if (phone) {
-    // A quarter hour off on the Length slider in its popup, in 5-minute steps.
+    // A quarter hour off its end in its popup.
     await page.getByRole('group', { name: 'Choose a day' }).getByRole('button').nth(1).tap();
     await openBlock(page, page.getByLabel(/^Draft the summary, 6pm to 7pm/), true);
     const popup = page.getByRole('dialog', { name: 'Draft the summary' });
-    await popup.getByRole('slider', { name: 'Length' }).focus();
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
-    await expect(popup.getByText('Tue Nov 3, 6pm to 6:45pm')).toBeVisible();
+    await popup.getByRole('button', { name: 'Time, Tue Nov 3, 6pm to 7pm' }).click();
+    await popup.getByLabel('Ends at').fill('18:45');
+    await popup.getByRole('button', { name: 'Save time' }).click();
+    await expect(popup.getByRole('button', { name: 'Time, Tue Nov 3, 6pm to 6:45pm' })).toBeFocused();
     await popup.getByRole('button', { name: 'Cancel' }).click();
   } else {
     // Moved by hand, Shift and the up arrow take a quarter hour off, and Enter saves it.
@@ -152,27 +154,30 @@ test("a task's block made shorter asks what about the rest, and Change the estim
   expect(errors).toEqual([]);
 });
 
-test("phone: a task's block on another day of Today's week changes its length on a slider in the task's popup, and Remove from calendar takes it off with Undo", async ({ page }, info) => {
+test("phone: a task's block on another day of Today's week changes its time from the task's popup, and Remove from calendar takes it off with Undo", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip is the phone layout');
   const errors = await openWeek(page);
   // The popup Today's day opens moves a block and takes it off; its length changes on the day, from the block's edge,
-  // and on a slider in the popup too.
+  // and in the popup too.
   await page.getByRole('group', { name: 'Choose a day' }).getByRole('button').nth(1).tap();
   await expect(page.getByRole('heading', { level: 1, name: 'Tomorrow' })).toBeVisible();
   await openBlock(page, page.getByLabel(/^Draft the summary, 6pm to 7pm/), true);
   const popup = page.getByRole('dialog', { name: 'Draft the summary' });
   const section = popup.getByRole('region', { name: 'Time block' });
-  const length = section.getByRole('slider', { name: 'Length' });
-  await expect(length).toHaveAttribute('aria-valuetext', '1h');
+  const time = section.getByRole('button', { name: /^Time, / });
+  await expect(time).toHaveAccessibleName('Time, Tue Nov 3, 6pm to 7pm');
   for (const name of ['Move to…', 'Remove from calendar']) await expectTapTarget(section.getByRole('button', { name, exact: true }));
-  await expectTapTarget(length);
-  await length.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(length).toHaveAttribute('aria-valuetext', '1h 5m');
-  await expect(section.getByText('Tue Nov 3, 6pm to 7:05pm')).toBeVisible();
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
-  await expect(section.getByText('Tue Nov 3, 6pm to 6:55pm')).toBeVisible();
+  await expectTapTarget(time);
+  await time.click();
+  await expect(time).toHaveAttribute('aria-expanded', 'true');
+  // While it's open, Save time is the one filled button, and an end before its start says so.
+  await expect(popup.locator('.btn.pri')).toHaveText(['Save time']);
+  await section.getByLabel('Ends at').fill('17:00');
+  await section.getByRole('button', { name: 'Save time' }).click();
+  await expect(section.getByRole('alert')).toHaveText('The end time must be after the start time.');
+  await section.getByLabel('Ends at').fill('18:55');
+  await section.getByRole('button', { name: 'Save time' }).click();
+  await expect(time).toHaveAccessibleName('Time, Tue Nov 3, 6pm to 6:55pm');
   await page.screenshot({ path: info.outputPath('week-phone-length.png') });
 
   // The block comes off the day and its section goes, while the task stays open.
@@ -181,7 +186,7 @@ test("phone: a task's block on another day of Today's week changes its length on
   await expect(section).toHaveCount(0);
   await expect(page.getByLabel(/^Draft the summary, 6pm to 6:55pm/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(section.getByText('Tue Nov 3, 6pm to 6:55pm')).toBeVisible();
+  await expect(time).toHaveAccessibleName('Time, Tue Nov 3, 6pm to 6:55pm');
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.getByLabel(/^Draft the summary, 6pm to 6:55pm/)).toBeVisible();

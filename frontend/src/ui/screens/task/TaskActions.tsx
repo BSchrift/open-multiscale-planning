@@ -19,7 +19,6 @@ import { LeavePopup } from '../../components/blocks/BlockSection';
 import { dayName } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 import { LaterDateForm, laterEntries, LaterSheet, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -31,7 +30,11 @@ import { useWeekActions } from '../week/useWeekActions';
 const MENU_GAP = 8;
 const CHOOSE = 'schedule:choose';
 
-export function TaskActions(props: { task: Task }) {
+export function TaskActions(props: {
+  task: Task;
+  /** Its Unscheduled section is over them, with the same times, so Schedule… is left out. */
+  offered?: boolean;
+}) {
   const { task } = props;
   const { clock, layout } = useApp();
   const nav = useNav();
@@ -160,13 +163,13 @@ export function TaskActions(props: { task: Task }) {
         )}
         <Button
           size="compact"
+          icon="done"
           type="button"
           onClick={() => {
             landHere();
             void week.markDone(task);
           }}
         >
-          <Icon name="done" size={16} />
           Mark done
         </Button>
         {laterable &&
@@ -179,16 +182,16 @@ export function TaskActions(props: { task: Task }) {
             <Button
               ref={laterButton}
               size="compact"
+              iconEnd="chevron-down"
               type="button"
               aria-haspopup={phone ? 'dialog' : 'menu'}
               aria-expanded={phone ? laterSheet : !!laterAt}
               onClick={openLater}
             >
               Later
-              <Icon name="chevron-down" size={16} />
             </Button>
           ))}
-        {timed && (
+        {timed && !props.offered && (
           <Button ref={scheduleButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
             Schedule…
           </Button>

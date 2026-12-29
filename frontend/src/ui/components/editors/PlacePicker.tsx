@@ -1,5 +1,5 @@
-// The list of places a closing project's task can go, opened from its row in the close dialog: on desktop a popover
-// under the row, or over it where there's no room below, and on phone a sheet named for the task, as Belongs to's.
+// The list of places a task can go, opened from its row in the close dialog or from a place field, such as Belongs to: on
+// desktop a popover under it, or over it where there's no room below, and on phone a sheet named for the task or field.
 // Search is a combobox over the list, focused on desktop. Nothing is lit as it opens: the arrows or typing light a row,
 // and the place the row has now is ticked, the only one selected. Mark done and Delete stay pinned at the foot. Picking
 // a place closes the list and gives focus back to the row; Esc closes just the list. Typing finds each word from a
@@ -15,6 +15,10 @@ import { count, mark, optionId, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
+import './places.css';
+
+/** Room under a field for its search and a few places. */
+const ENOUGH = 240;
 
 export interface PlaceOption {
   key: string;
@@ -28,6 +32,10 @@ export interface PlaceOption {
   kind?: 'project' | 'milestone' | 'oneoffs' | 'inbox';
   /** Red, as Delete is. */
   danger?: boolean;
+  /** Why it can't be chosen here, such as a goal's own tasks for one that repeats. */
+  off?: string | undefined;
+  /** Set apart from the rest by a line under it. */
+  split?: boolean;
 }
 
 export interface PlaceGroup {
@@ -41,6 +49,8 @@ export function PlacePicker(props: {
   /** The task's name, or the bulk button's, naming the list. */
   label: string;
   anchor: HTMLElement | null;
+  /** Hung from the anchor's start edge, at least as wide as it, as from a field, rather than from its end. */
+  start?: boolean;
   groups: readonly PlaceGroup[];
   value: string | null;
   onChoose(key: string): void;
@@ -71,7 +81,7 @@ export function PlacePicker(props: {
     props.onClose();
   };
   const choose = (c: Choice | undefined) => {
-    if (!c) return;
+    if (!c || c.off) return;
     props.anchor?.focus();
     props.onChoose(c.key);
   };
@@ -130,7 +140,7 @@ export function PlacePicker(props: {
     );
   }
   return (
-    <Hanging label={props.label} anchor={props.anchor} onClose={close}>
+    <Hanging label={props.label} anchor={props.anchor} start={props.start} onClose={close}>
       {body}
     </Hanging>
   );
@@ -141,7 +151,8 @@ function choice(o: PlaceOption, typed: string): Choice {
   return {
     key: o.key,
     said: typed ? o.label : (o.said ?? o.label),
-    className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
+    off: o.off,
+    className: [!typed && o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : '', o.split ? 'pksplit' : ''].filter(Boolean).join(' '),
     body: (
       <>
         {o.kind && o.kind !== 'milestone' && <KindMark kind={o.kind === 'oneoffs' ? 'oneoff' : o.kind} />}
@@ -152,15 +163,16 @@ function choice(o: PlaceOption, typed: string): Choice {
 }
 
 /**
- * Fixed under its row's right edge, so the dialog's own scrolling can't clip it, or over the row when there's more room
- * above. Placed as it opens, then moved over the row once its height is known, before it's drawn.
+ * Fixed under its row's right edge, or its field's left, so the dialog's own scrolling can't clip it, or over it when
+ * there's more room above. Placed as it opens, then moved over the row once its height is known, before it's drawn.
  */
-function Hanging(props: { label: string; anchor: HTMLElement | null; onClose(): void; children: ReactNode }) {
+function Hanging(props: { label: string; anchor: HTMLElement | null; start?: boolean | undefined; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { anchor, onClose } = props;
   const [style, setStyle] = useState<CSSProperties>(() => {
     const r = anchor?.getBoundingClientRect();
-    return r ? { top: r.bottom + 4, left: Math.max(8, r.right - 300) } : {};
+    if (!r) return {};
+    return { top: r.bottom + 4, ...(props.start ? { left: r.left, width: Math.max(300, r.width) } : { left: Math.max(8, r.right - 300) }) };
   });
   useLayoutEffect(() => {
     const r = anchor?.getBoundingClientRect();
@@ -168,9 +180,11 @@ function Hanging(props: { label: string; anchor: HTMLElement | null; onClose(): 
     if (!r || !el) return;
     const below = innerHeight - r.bottom - 12;
     const above = r.top - 12;
-    if (el.offsetHeight > below && above > below) setStyle((s) => ({ ...s, top: undefined, bottom: innerHeight - r.top + 4, maxHeight: above }));
+    // From a field it opens under it, its places scrolling, unless there's hardly any room.
+    const up = props.start ? below < ENOUGH && above > below : el.offsetHeight > below && above > below;
+    if (up) setStyle((s) => ({ ...s, top: undefined, bottom: innerHeight - r.top + 4, maxHeight: above }));
     else setStyle((s) => ({ ...s, maxHeight: below }));
-  }, [anchor, ref]);
+  }, [anchor, ref, props.start]);
   // A press outside closes it, but not one on its own row, whose click closes it.
   const shut = useRef(onClose);
   shut.current = onClose;

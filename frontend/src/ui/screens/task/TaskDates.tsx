@@ -3,10 +3,12 @@
 // and never repeats; and a goal's backlog has none, as Belongs to's note says. One day can be a deadline, or have a time
 // range, and a one off's a set time. They save with the rest of the popup, on Save.
 
+import { useEffect, useId, useRef } from 'react';
 import { sameSchedule, scheduledDue, setOnceDates } from '../../../core/schedule';
 import type { Fields, LocalDate, Task } from '../../../core/types';
 import { draftSchedule, scheduleError, whenFields } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
+import { Icon } from '../../components/ds/Icon';
 import { RepeatFields } from '../../components/oneoff/OneOffForm';
 
 /** What a task's dates can be where it's going. */
@@ -60,13 +62,31 @@ const NONE: Partial<Record<DatesFor, string>> = {
   backlog: 'Tasks with no project have no date.',
 };
 
-export function TaskDates(props: { kind: DatesFor; draft: OneOffDraft; put(patch: Partial<OneOffDraft>): void; said?: boolean }) {
+export function TaskDates(props: {
+  kind: DatesFor;
+  draft: OneOffDraft;
+  put(patch: Partial<OneOffDraft>): void;
+  said?: boolean;
+  /** Why they can't be saved yet, said under them and brought into view. */
+  error?: string;
+}) {
   const { kind, draft, put } = props;
   const none = NONE[kind];
+  const wrong = useRef<HTMLDivElement>(null);
+  const wrongId = useId();
+  useEffect(() => {
+    if (props.error) wrong.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [props.error]);
   if (none && props.said) return null;
   return (
-    <div className="stack8 taskpopdates">
+    <div className="stack8 taskpopdates" role="group" aria-label="When" aria-describedby={props.error ? wrongId : undefined}>
       {none ? <p className="small quiet">{none}</p> : <RepeatFields draft={kind === 'one_off' ? draft : onceOf(draft)} put={put} onceOnly={kind !== 'one_off'} />}
+      {props.error && (
+        <div ref={wrong} id={wrongId} className="fielderr" role="alert">
+          <Icon name="warning" size="text" />
+          {props.error}
+        </div>
+      )}
     </div>
   );
 }

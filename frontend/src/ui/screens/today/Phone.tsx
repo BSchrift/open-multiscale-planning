@@ -286,7 +286,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     setPh,
     pinch,
     choose: w.move,
-    length: w.length,
+    note: w.note,
     ...(current ? { onDrafting: w.drafting } : {}),
   });
 

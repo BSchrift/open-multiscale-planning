@@ -124,7 +124,7 @@
   font-size: var(--fs-label);
 }
 
-/* A search in a sheet on phone, Process's picker's and SearchSelect's: its field stays put while the list under it
+/* A search in a sheet on phone, Process's picker's and the place picker's: its field stays put while the list under it
    scrolls. */
 [data-layout='phone'] .sheet.pksheet {
   display: flex;
@@ -144,27 +144,6 @@
   overflow-y: auto;
 }
 
-/* SearchSelect on desktop: its list opens under the field, within the page, so nothing around it can clip it. */
-[data-layout='desktop'] .sselect .pkopts {
-  max-height: min(264px, 40vh);
-  margin-top: var(--space-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  color: var(--ink);
-  font-size: var(--fs-label);
-  line-height: var(--lh-label);
-}
-
-/* On phone, the choice on a button, which opens the sheet. */
-[data-layout] .ssbutton {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  text-align: left;
-}
-
 /* A list that ticks what something has now (current): that row is the selected one, in bold with a tick, and the row
    the arrows or typing light is ringed. */
 [data-layout] .pkopt.lit {
@@ -175,10 +154,14 @@
   font-weight: var(--fw-strong);
 }
 
+/* Its tick at the end; an icon that leads a row, such as New tag's plus, stays at its start. */
 [data-layout] .pkopt .ico {
   flex: none;
-  margin-left: auto;
   color: var(--accent-text);
+}
+
+[data-layout] .pkopt > .ico:last-child {
+  margin-left: auto;
 }
 
 /* A project's mark: the row's gap spaces it from the name. */

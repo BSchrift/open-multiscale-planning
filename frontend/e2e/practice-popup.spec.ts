@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectNoSideways, expectTapTarget, openSeeded } from './seed';
+import { expectNoSideways, expectTapTarget, openSeeded, textSize } from './seed';
 import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -78,7 +78,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
   await expectFrame(popup, 'Time block', phone);
-  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
+  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText([/^Mon Nov 2, \d/, 'Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
@@ -94,7 +94,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   if (phone) await openBlock(page, timeline.getByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }), true);
   else await page.getByRole('region', { name: 'Current block' }).getByRole('button', { name: 'Piano practice' }).click();
   await expectFrame(popup, 'Time block', phone);
-  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Mark done', 'Pause']);
+  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText([...(phone ? [/^Mon Nov 2, \d/] : []), 'Mark done', 'Pause']);
   await shoot(page, popup, shot('now-card'));
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
@@ -109,7 +109,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   // A planning block has the same frame, with its own Start planning and no fields.
   await openBlock(page, timeline.getByRole(phone ? 'slider' : 'button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }), phone);
   const planning = page.getByRole('dialog', { name: 'Plan the week of Nov 9' });
-  await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move to…', 'Remove from calendar']);
+  await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText([/^Mon Nov 2, \d/, 'Start planning', 'Move to…', 'Remove from calendar']);
   await expect(planning.locator('.taskpopbar').getByRole('button')).toHaveText(['Close']);
   if (phone) await expectTapTarget(planning.locator('.taskpopbar').getByRole('button', { name: 'Close' }));
   await shoot(page, planning, shot('planning'));
@@ -184,8 +184,8 @@ test("Week: a session opens the same popup from the grid, while editing too, and
     await (await openStrip(page)).getByRole('button').nth(2).tap();
     await openBlock(page, page.getByRole('slider', { name: /^Piano practice, 7am to 7:30am/ }), true);
     await expectFrame(popup, 'Time block', phone);
-    // Its section has the session's length.
-    await expectTapTarget(popup.getByRole('region', { name: 'Time block' }).getByRole('slider', { name: 'Length' }));
+    // Its section has the session's time, as a field.
+    await expectTapTarget(popup.getByRole('region', { name: 'Time block' }).getByRole('button', { name: /^Time, / }));
     await shoot(page, popup, shot('week'));
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
@@ -230,4 +230,25 @@ test("phone: a session's popup and a planning block's never scroll sideways", as
   popup = page.getByRole('dialog', { name: 'Plan the week of Nov 9' });
   await expectNoSideways(popup);
   expect(errors).toEqual([]);
+});
+
+test("at the largest text, Some's stepper keeps its value clear of its buttons", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await open(page, [...records.filter((r) => r.id !== 'bd' && r.id !== 'outcome:bd'), session('bd', 2, '09:00', '09:30')]);
+  await openBlock(page, page.getByRole('button', { name: /^Piano practice, 9am to 9:30am/ }), true);
+  const popup = page.getByRole('dialog', { name: 'Piano practice' });
+  await popup.getByRole('button', { name: 'Some', exact: true }).click();
+  await textSize(page, 53);
+  // Its words' own box, which can spill out of the one around them.
+  const words = await popup.locator('.stepval').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { left, right, top, bottom } = range.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+  for (const button of await popup.locator('.stepper button').all()) {
+    const box = (await button.boundingBox())!;
+    const apart = words.right <= box.x + 0.5 || box.x + box.width <= words.left + 0.5 || words.bottom <= box.y + 0.5 || box.y + box.height <= words.top + 0.5;
+    expect(apart, `the value's words and a button overlap, ${JSON.stringify([words, box])}`).toBe(true);
+  }
 });

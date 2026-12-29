@@ -1,0 +1,1 @@
+Esc in a popup's tag list or link fields closes only those.

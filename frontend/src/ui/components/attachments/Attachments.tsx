@@ -1,8 +1,9 @@
 // A task's or a note's attachments in its popup: links, and photos kept in private storage. Each is a row with its state and
-// Remove, with Undo in the toast. A web address in the task's name or description is offered first, to add as a link. Add link and Add photo sit under them, with the storage used under those. Photos are offered only where the server stores them and this app may reach its storage: signed in, on a
-// server with attachments, and not on a Mac app from before them.
+// Remove, with Undo in the toast. Add link and Add photo sit under them, with the storage used under those. Photos are offered only where the server stores them and this app may reach its storage: signed in, on a
+// server with attachments, and not on a Mac app from before them. A web address in the task's name or description is
+// offered as a link under the popup's name (TaskLinkOffer), where it's in view as the popup opens.
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { protocol } from '@multiscale/config';
 import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine, webAddress } from '../../../core/attachments';
@@ -14,14 +15,17 @@ import type { FoundLink } from '../../../core/linkOffers';
 import type { RecordWrite } from '../../../core/plan';
 import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
-import type { Attachment } from '../../../core/types';
+import type { Attachment, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
+import { HoldPopupSave } from '../blocks/BlockSection';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
+import { useEscape } from '../useEscape';
 import { LinkOffer, useLinkOffer } from './LinkOffer';
 import { photoName, sha256Base64, shrinkPhoto } from './photo';
 import './attachments.css';
+import { ActionBar } from '../ds/ActionBar';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { useFieldError } from '../ds/Controls';
@@ -119,14 +123,12 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
       ) : (
         <>
           <div className="attachadds">
-            <Button ref={linkButton} {...btn} type="button" onClick={() => setLinking(true)}>
-              <Icon name="link" />
+            <Button ref={linkButton} {...btn} icon="link" type="button" onClick={() => setLinking(true)}>
               Add link
             </Button>
             {photos.offered && (
               <>
-                <Button ref={photoButton} {...btn} type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
-                  <Icon name="photo" />
+                <Button ref={photoButton} {...btn} icon="photo" type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
                   Add photo
                 </Button>
                 {/* The system's photo picker. On iPhone its own menu offers the camera and the library. */}
@@ -165,13 +167,10 @@ export function Attachments(props: {
   labelledBy?: string;
   /** Opened to add one: a link's fields open at once, or Add photo takes focus. */
   start?: 'link' | 'photo';
-  /**
-   * The task's name and description as saved, whose web addresses it offers as links first, one at a time, and what it
-   * has answered. Taking one saves the link at once, and tells onTaken, for the name the popup is editing.
-   */
-  offer?: { title: string; notes: string | null | undefined; answered: readonly string[] | null | undefined; onTaken(found: FoundLink): void };
+  /** The link just taken from the offer under the name, whose row takes focus as it appears. */
+  taken?: string | null;
 }) {
-  const { taskId, memoId, onWrite, offer } = props;
+  const { taskId, memoId, onWrite } = props;
   const { platform, clock } = useApp();
   const toast = useToast();
   const rows = useQuery((sql) => (memoId ? memoAttachments(sql, memoId) : taskAttachments(sql, taskId ?? '')), [taskId, memoId]).data ?? [];
@@ -183,27 +182,6 @@ export function Attachments(props: {
   const remove = useMutation(async (w, id: string) =>
     recorded(w.sql, { writes: [{ type: 'attachment', id, fields: await w.set('attachment', id, { deleted_at: nowInstant(clock) }) }] }),
   );
-  const found = useLinkOffer(offer?.title ?? '', offer?.notes, rows, offer?.answered);
-  const take = useMutation(async (w, link: FoundLink, answered: string[]) => {
-    const id = await w.create('attachment', { task_id: taskId ?? null, kind: 'link', name: link.name, url: link.url });
-    await w.set('task', taskId ?? '', { link_offers_answered: answered });
-    return id;
-  });
-  const answer = useMutation((w, answered: string[]) => w.set('task', taskId ?? '', { link_offers_answered: answered }));
-  const section = useRef<HTMLElement>(null);
-  // The link just taken, whose row takes focus as it takes the offer's place.
-  const [taken, setTaken] = useState<string | null>(null);
-  const takeOffer = async (link: FoundLink) => {
-    const id = await take.run(link, await answerOffer(offer?.answered, link));
-    if (!id) return;
-    setTaken(id);
-    offer?.onTaken(link);
-  };
-  // Focus goes on to Add link, before the line goes.
-  const dismissOffer = async (link: FoundLink) => {
-    section.current?.querySelector<HTMLElement>('.attachadds button')?.focus();
-    await answer.run(await answerOffer(offer?.answered, link));
-  };
 
   const add = async (a: NewAttachment) => {
     const id = await create.run(recordOf(a));
@@ -216,20 +194,19 @@ export function Attachments(props: {
 
   if (props.inline && rows.length === 0) return <AddAttachment count={0} onAdd={add} start={props.start} />;
   return (
-    <section ref={section} className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
+    <section className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
       {!props.labelledBy && (
         <h3 id={label} className="attachname">
           Attachments
         </h3>
       )}
-      {found && <LinkOffer found={found} onTake={() => void takeOffer(found)} onDismiss={() => void dismissOffer(found)} />}
       {rows.length > 0 && (
         <ul className="attachrows">
           {rows.map((a) => (
             <AttachmentRow
               key={a.id}
               attachment={a}
-              focus={a.id === taken}
+              focus={a.id === props.taken}
               onRemove={async () => {
                 const done = await remove.run(a.id);
                 if (!done) return;
@@ -244,6 +221,37 @@ export function Attachments(props: {
       )}
       <AddAttachment count={rows.length} onAdd={add} start={props.start} />
     </section>
+  );
+}
+
+/**
+ * The offer of a web address in a task's name or description as saved, one at a time, for under its name in the popup.
+ * Taking it saves the link at once and hands on its id, for its row to take focus; dismissed, focus goes to onDismissed's.
+ */
+export function TaskLinkOffer(props: { task: Pick<Task, 'id' | 'title' | 'notes' | 'link_offers_answered'>; onTaken(found: FoundLink, id: string): void; onDismissed(): void }) {
+  const { task } = props;
+  const rows = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data;
+  const found = useLinkOffer(rows ? task.title : '', rows && task.notes, rows ?? [], task.link_offers_answered);
+  const take = useMutation(async (w, link: FoundLink, answered: string[]) => {
+    const id = await w.create('attachment', { task_id: task.id, kind: 'link', name: link.name, url: link.url });
+    await w.set('task', task.id, { link_offers_answered: answered });
+    return id;
+  });
+  const answer = useMutation((w, answered: string[]) => w.set('task', task.id, { link_offers_answered: answered }));
+  if (!found) return null;
+  return (
+    <LinkOffer
+      found={found}
+      onTake={async () => {
+        const id = await take.run(found, await answerOffer(task.link_offers_answered, found));
+        if (id) props.onTaken(found, id);
+      }}
+      onDismiss={async () => {
+        // Before the line goes, so focus is never left on the page behind the popup.
+        props.onDismissed();
+        await answer.run(await answerOffer(task.link_offers_answered, found));
+      }}
+    />
   );
 }
 
@@ -296,6 +304,14 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   const tie = useFieldError(error);
   const ids = { url: useId(), name: useId() };
   const btn = { size: 'compact' as const };
+  const form = useRef<HTMLDivElement>(null);
+  // Esc is its Cancel, and the popup around it stays; while it's open its Add link is the popup's one filled button.
+  useEscape(form, props.onCancel);
+  const hold = useContext(HoldPopupSave);
+  useEffect(() => {
+    hold?.(true);
+    return () => hold?.(false);
+  }, [hold]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -306,6 +322,7 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   return (
     // Not a form of its own, which can't sit inside the popup's: Enter adds the link rather than saving the task.
     <div
+      ref={form}
       className="attachlink stack8"
       role="group"
       aria-label="Paste a link"
@@ -323,17 +340,21 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
       <input id={ids.name} className="field" maxLength={300} value={name} onChange={(e) => setName(e.target.value)} />
       {error && (
         <p className="fielderr" {...tie.message} role="alert">
+          <Icon name="warning" size="text" />
           {error}
         </p>
       )}
-      <div className="row">
-        <Button {...btn} variant="primary" type="button" onClick={submit}>
-          Add link
-        </Button>
+      <ActionBar
+        primary={
+          <Button {...btn} variant="primary" type="button" onClick={submit}>
+            Add link
+          </Button>
+        }
+      >
         <Button {...btn} type="button" onClick={props.onCancel}>
           Cancel
         </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }

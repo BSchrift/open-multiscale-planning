@@ -714,7 +714,7 @@ describe('Goals', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter, 2h' }));
       editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
       expect(within(editor).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '2h');
-      await pickFrom(within(editor).getByLabelText('Belongs to'), 'Bake a sourdough loaf, First loaf');
+      await pickFrom(within(editor).getByLabelText(/^Belongs to/), 'First loaf, in Bake a sourdough loaf');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Moved Feed the starter to Bake a sourdough loaf, First loaf.')).toBeVisible();
       expect((await record(t, 'task', 't2'))?.milestone_id).toBe('m2');
@@ -781,26 +781,26 @@ describe('Goals', () => {
       expect(document.querySelector('.taskghost')).toBeNull();
       expect(screen.queryByRole('button', { name: /milestone Done/ })).toBeNull();
       expect(within(done).queryByRole('button', { name: /Drop|Delete/ })).toBeNull();
-      // A task's popup offers each milestone, then Project end, where tasks with no milestone sit.
+      // A task's popup offers the project, where tasks with no milestone sit under its Project end, then each milestone.
       await userEvent.click(within(head).getByRole('button', { name: 'Project end tasks' }));
       await userEvent.click(within(done).getByRole('button', { name: /^Buy flour/ }));
       let editor = await screen.findByRole('dialog', { name: 'Buy flour' });
       await userEvent.click(within(editor).getByLabelText('Belongs to'));
-      expect(within(editor).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      expect(within(editor).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([
         'Inbox',
         'One offs',
-        'Bake a sourdough loaf, Make a starter',
-        'Bake a sourdough loaf, Project end',
+        'Bake a sourdough loaf',
+        'Make a starter, in Bake a sourdough loaf',
       ]);
       // The list is open, on phone in its sheet.
-      await userEvent.click(screen.getByRole('option', { name: 'Bake a sourdough loaf, Make a starter' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Make a starter, in Bake a sourdough loaf' }));
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf, Make a starter.')).toBeVisible();
       await userEvent.click(await within(group('Make a starter')).findByRole('button', { name: /^Buy flour/ }));
       editor = await screen.findByRole('dialog', { name: 'Buy flour' });
-      await pickFrom(within(editor).getByLabelText('Belongs to'), 'Bake a sourdough loaf, Project end');
+      await pickFrom(within(editor).getByLabelText(/^Belongs to/), 'Bake a sourdough loaf');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf, Project end.')).toBeVisible();
+      expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf.')).toBeVisible();
     });
   });
 

@@ -8,7 +8,7 @@ import { parse } from 'yaml';
 import { loadRetention } from '../config/retention';
 import { appIdentity } from './electron/identity';
 import { contentSecurityPolicy } from './electron/security';
-import { loadAppConfig, loadPrivacyUrl } from './src/core/appConfig';
+import { loadAppConfig, loadSiteUrl } from './src/core/appConfig';
 import type { Retention } from './src/core/retention';
 import { licensesPlugins } from './scripts/licenses';
 import { macBuild, shellHashes } from './scripts/shell-hash';
@@ -41,8 +41,8 @@ const shell = shellHashes(import.meta.dirname, mac);
 // takes another environment's block for a build that talks to this one's backend, so CI can run the suites staging
 // runs with staging's minutes rather than local's years.
 const retention: Retention = loadRetention(process.env.RETENTION || appConfig.env, { read: (path) => readFileSync(path, 'utf8'), parse });
-const privacyUrl = loadPrivacyUrl(readConfigFile, configDir);
-const config = { ...appConfig, version, build, release, shell, settings: forEnv(appConfig.env), retention, ...(privacyUrl ? { privacyUrl } : {}) };
+const siteUrl = loadSiteUrl(readConfigFile, configDir);
+const config = { ...appConfig, version, build, release, shell, settings: forEnv(appConfig.env), retention, ...(siteUrl ? { siteUrl } : {}) };
 // The public half of the key releases are signed with (docs/releasing.md, The release keys). Without it the apps take no
 // updates.
 const releaseKey = releaseKeyIn(configDir, config.env);

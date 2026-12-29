@@ -87,7 +87,7 @@ createPlatform(__APP_CONFIG__.env).then(
     });
     root.render(
       <StrictMode>
-        <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, { forget: forgetScreenState, reports: diagnosticsKept(), ...(updates ? { updates } : {}) })} updates={updates} build={build} privacyUrl={__APP_CONFIG__.privacyUrl}>
+        <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, { forget: forgetScreenState, reports: diagnosticsKept(), ...(updates ? { updates } : {}) })} updates={updates} build={build} siteUrl={__APP_CONFIG__.siteUrl}>
           <Shell />
         </AppProvider>
       </StrictMode>,

@@ -40,7 +40,7 @@ for (const name of names.filter((n) => !deploying || n === deploying)) {
     const controlStack = new ControlStack(app, 'Multiscale-control', { control, environments });
     if (control.dns) {
       // Deploying control deploys the site first, so make deploy ENV=control covers both.
-      controlStack.addDependency(new SiteStack(app, 'Multiscale-site', { control, siteDir: join(import.meta.dirname, '../../site') }));
+      controlStack.addDependency(new SiteStack(app, 'Multiscale-site', { control, siteDir: join(import.meta.dirname, '../../site'), requireSite: real }));
     }
   } else {
     const { config, control } = loadConfig(name, dir, real);

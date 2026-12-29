@@ -109,18 +109,31 @@ describe('Settings', () => {
     });
 
     // App Review asks for the policy inside the app as well as on the store listing (guideline 5.1.1(i)).
-    it('links to the privacy policy, opening outside the app, when the build has the site', async () => {
-      await renderScreen('settings', { layout, privacyUrl: 'https://www.example.com/privacy.html' });
-      const link = await screen.findByRole('link', { name: 'Privacy policy' });
-      expect(link).toHaveAttribute('href', 'https://www.example.com/privacy.html');
+    it.each([
+      ['Privacy policy', 'privacy.html'],
+      ['Terms', 'terms.html'],
+    ])('links to the site for %s, opening outside the app, when the build has the site', async (name, page) => {
+      await renderScreen('settings', { layout, siteUrl: 'https://www.example.com' });
+      const link = await screen.findByRole('link', { name });
+      expect(link).toHaveAttribute('href', `https://www.example.com/${page}`);
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noreferrer');
     });
 
-    it('has no privacy policy link in a build with no site to link to', async () => {
+    // Someone who skipped sign-in when they started signs in for the first time from here.
+    it('says what a first sign-in agrees to beside Sign in, and not to someone signing in again', async () => {
+      const t = await renderScreen('settings', { layout, sync: fakeSync(), siteUrl: 'https://www.example.com' });
+      await syncState(t, null, 'sign_in_expired');
+      expect(await screen.findByText(/^By signing in, you agree to the/)).toBeVisible();
+      await syncState(t, '2026-11-02T20:00:00Z', 'sign_in_expired');
+      expect(await screen.findByText(/^Last synced/)).toBeVisible();
+      expect(screen.queryByText(/^By signing in/)).toBeNull();
+    });
+
+    it('has no links to the site in a build with none', async () => {
       await renderScreen('settings', { layout });
       await screen.findByRole('checkbox', { name: 'Send diagnostics' });
-      expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /Privacy policy|Terms/ })).toBeNull();
     });
   });
 

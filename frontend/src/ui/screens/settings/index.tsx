@@ -31,6 +31,7 @@ import { EstimateSlider } from '../../components/EstimateSlider';
 import { HowToUpdate } from '../../components/HowToUpdate';
 import { Pill } from '../../components/Pill';
 import type { PillTone } from '../../components/Pill';
+import { SignInTerms } from '../../components/SignInTerms';
 import { useToast } from '../../components/Toast';
 import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
@@ -127,6 +128,7 @@ function Account(props: { layout: Layout }) {
           </div>
         )}
       </div>
+      {sync && signedOut && !status.lastSyncAt && <SignInTerms />}
       {sync && !signedOut && status.lastSyncAt && (
         <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
           <span className="small">Your data, and your account.</span>
@@ -838,7 +840,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
 
 export default function Screen(props: ScreenProps) {
   const { layout } = props;
-  const { updates, privacyUrl } = useApp();
+  const { updates, siteUrl } = useApp();
   const nav = useNav();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'licenses') return <LicensesPage layout={layout} />;
@@ -864,11 +866,15 @@ export default function Screen(props: ScreenProps) {
       {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). A target="_blank" link opens in the
           system browser on Electron and iOS too. */}
       <div className="row links">
-        {privacyUrl && (
-          <a className="small source" href={privacyUrl} target="_blank" rel="noreferrer">
-            Privacy policy
-          </a>
-        )}
+        {siteUrl &&
+          [
+            ['Privacy policy', 'privacy.html'],
+            ['Terms', 'terms.html'],
+          ].map(([name, page]) => (
+            <a key={page} className="small source" href={`${siteUrl}/${page}`} target="_blank" rel="noreferrer">
+              {name}
+            </a>
+          ))}
         <Button variant="link" className="small source" type="button" onClick={() => nav.go('settings', { page: 'licenses' })}>
           Open source licenses
         </Button>

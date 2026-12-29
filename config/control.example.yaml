@@ -14,6 +14,13 @@ dns:
   # Optional: TXT values on the domain itself, such as the one Google Search Console gives to prove you own it.
   # txt:
   #   - google-site-verification=...
+# Who runs the app, for the pages in site/ that name them, such as the terms. With a domain, control needs these to deploy.
+site:
+  name: Your Name
+  # Where people write with questions about their data, and to report a security problem.
+  contact: hello@example.com
+  # The place whose law the terms are under.
+  law: the State of Oregon, in the United States
 # Optional: the release pipeline, which runs in this account and deploys staging and prod (docs/releasing.md). Deploy
 # it with make deploy ENV=pipeline. Without this section there is no pipeline, and releases run from make as before.
 pipeline:

@@ -90,6 +90,20 @@ describe('first-run setup', () => {
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible();
   });
 
+  it.each(['desktop', 'phone'] as const)('says beside Sign in, on %s, that signing in agrees to the terms, with the site to link to', async (layout) => {
+    const t = await renderScreen('setup', { layout, firstRun: true, sync: fakeSync(), siteUrl: 'https://www.example.com' });
+    await syncState(t, null, 'sign_in_expired');
+    expect((await screen.findByText(/^By signing in/)).textContent).toBe("By signing in, you agree to the terms and confirm you're 13 or older. Privacy policy");
+    for (const [name, page] of [['terms', 'terms.html'], ['Privacy policy', 'privacy.html']]) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('href', `https://www.example.com/${page}`);
+      expect(link).toHaveAttribute('target', '_blank');
+    }
+    await syncState(t, '2026-11-02T20:00:00Z', null);
+    expect(await screen.findByText('Signed in')).toBeVisible();
+    expect(screen.queryByText(/^By signing in/)).toBeNull();
+  });
+
   it("can't skip sign-in in the web app, whose data would stay in one browser", async () => {
     vi.stubEnv('DEV', false);
     try {

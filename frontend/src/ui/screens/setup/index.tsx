@@ -12,6 +12,7 @@ import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
+import { SignInTerms } from '../../components/SignInTerms';
 import { UnavailableList } from '../settings/Availability';
 import { useCalendarCall } from '../settings/useCalendarCall';
 import { Button } from '../../components/ds/Button';
@@ -117,6 +118,7 @@ export default function Screen(props: ScreenProps) {
               next(true)
             )}
           </div>
+          {sync && !signedIn && <SignInTerms />}
         </>
       )}
       {step === 'calendar' && sync && (

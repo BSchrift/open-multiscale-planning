@@ -12,8 +12,8 @@
 [data-layout] .pagewhen { text-align: center; font-variant-numeric: tabular-nums; }
 [data-layout] .pagemeta .wkarrows > .pagewhen { min-width: 8.5em; }
 [data-layout] .pagemeta .wkarrows > .btn:not(.btn-icon) { margin-left: var(--space-2); }
-/* At the phone's large text sizes the arrows go to the row's ends, the date wrapping between them, and the way back goes
-   under it. */
-:root[data-text='large'] [data-layout='phone'] .pagemeta .wkarrows { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr) auto; margin-right: calc(-1 * var(--space-3)); }
+/* At the phone's large text sizes the arrows go to the row's ends, their larger icons on the page's edges, the date
+   wrapping between them, and the way back goes under it. */
+:root[data-text='large'] [data-layout='phone'] .pagemeta .wkarrows { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr) auto; margin-inline: calc((var(--icon-lg) - var(--tap)) / 2); }
 :root[data-text='large'] [data-layout='phone'] .pagemeta .wkarrows > .pagewhen { min-width: 0; }
 :root[data-text='large'] [data-layout='phone'] .pagemeta .wkarrows > .btn:not(.btn-icon) { grid-column: 1 / -1; justify-self: start; margin-top: var(--space-2); margin-left: var(--space-3); }

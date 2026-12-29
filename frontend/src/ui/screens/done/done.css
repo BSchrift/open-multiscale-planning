@@ -29,7 +29,8 @@
 [data-layout] .doneend > * { display: block; }
 [data-layout] .doneend b { color: var(--ink); font-weight: var(--fw-strong); }
 [data-layout] .donewhat > .doneend { text-align: start; }
-/* The one thing to press on a row sits on its first line. */
+/* The one thing to press on a row sits on its first line, its word on the name's. */
+[data-layout] .donerow:has(> .doneend > .btn) > :is(.donewhat, .doneend) { align-self: baseline; padding-top: 0; }
 [data-layout] .doneend > .btn { margin-block: calc((var(--lh-body) - var(--tap)) / 2); padding-inline: var(--space-3) 0; }
 [data-layout='desktop'] .doneend > .btn { margin-block: calc((var(--lh-body) - var(--tap-compact)) / 2); }
 [data-layout] .donewhat > .doneend > .btn { margin-block: 0; padding-inline: 0; }

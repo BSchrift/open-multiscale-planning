@@ -1,1 +1,1 @@
-Skipping a block from its notification offers Choose a time when you next open the app.
+Skipping a block from its notification opens the task on the times it could take instead.

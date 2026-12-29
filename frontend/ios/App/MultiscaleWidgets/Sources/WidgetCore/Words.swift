@@ -119,20 +119,9 @@ extension WidgetState {
     public var planTitle: String { WidgetState.planTitle(begun: planningBegun) }
     static func planTitle(begun: Bool) -> String { begun ? "Keep going" : "Start planning" }
 
-    /// The app's Done line for a finished day: "4 done · 4h 30m worked", each part only when there is some, as doneWords in
-    /// frontend/src/core/done.ts. Empty with neither.
-    public var doneLine: [String] { doneParts(Format.minutes) }
-
-    /// What a finished day came to, for VoiceOver: "4 done, 4 hours 30 minutes worked, 1 to answer.", with a space before it.
-    public var finishedSaid: String {
-        let parts = doneParts(Format.spokenMinutes) + (counts.toAnswer > 0 ? ["\(counts.toAnswer) to answer"] : [])
-        return parts.isEmpty ? "" : " \(parts.joined(separator: ", "))."
-    }
-
-    private func doneParts(_ length: (Int) -> String) -> [String] {
-        guard let done else { return [] }
-        return (done.finished > 0 ? ["\(done.finished) done"] : []) + (done.workedMinutes > 0 ? ["\(length(done.workedMinutes)) worked"] : [])
-    }
+    /// How a finished day's blocks were answered, for VoiceOver, with a space before it: " Blocks: 2 done, 1 not done, 1 to
+    /// answer." Named for blocks, since Today's own Done line counts finishes, and with what never happened left out.
+    public var finishedSaid: String { counts.isEmpty ? "" : " Blocks: \(counts.earlierSaid)." }
 
     /// One VoiceOver element per widget, read in order of importance, with end times rather than minutes left, since a
     /// label can't tick. `redacted` is a locked phone hiding names, when the placeholders are read instead.

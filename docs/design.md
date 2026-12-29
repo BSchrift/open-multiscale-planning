@@ -564,11 +564,11 @@ The widgets (`frontend/ios/App/MultiscaleWidgets`) draw with the app's tokens, w
 - **A tinted Home Screen keeps only each colour's opacity,** so a filled button there is a faint fill with a line, and
   the done check stands in a ring.
 
-A notification's title is always the block's name, and its body says what's asked: "Starts now, 9am to 10:30am", "Have you
-started?", "Ended. 1h 30m worked. Done?". Its buttons are the app's own words in Apple's title case, from the one list in
+A notification's title is always the event, "Starting", "Have you started?", "Paused 30 min" or "Block ended", and its body
+starts with the block's name: "Write the report, 9am to 10:30am", "Write the report. 1h 30m worked. Done?". Its buttons are the app's own words in Apple's title case, from the one list in
 `core/reminders.ts`. A tap opens Today with the block in view and its question open.
 
-What floats over the page, such as the time wheel's popover, is drawn in `--raised` with a 1px `--line` edge and
+What floats over the page, such as the time wheel's popover before iOS 27, which draws its own, is drawn in `--raised` with a 1px `--line` edge and
 `--shadow-2`, under the value it changes. The launch screen and the web view stand on `--ground`. The icon is drawn once,
 in `scripts/app-icon.ts`, for the iPhone's light, dark and tinted versions and the Mac's.
 

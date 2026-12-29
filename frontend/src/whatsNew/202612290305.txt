@@ -1,1 +1,1 @@
-Notifications start with the block’s name, and tapping one opens its question.
+A notification’s title says what’s happening, and tapping one opens its question.

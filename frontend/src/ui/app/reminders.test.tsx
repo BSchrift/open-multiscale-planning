@@ -153,7 +153,7 @@ describe('reminders', () => {
     it('comes before the start at the lead time kept on this device, and is off unless turned on', async () => {
       const t = await withHeadsUp(10);
       const first = (await t.platform.notifications.scheduled())[0]!;
-      expect(first).toMatchObject({ kind: 'before_start', block_id: 'b1', at: at(14, 50), until: at(15), title: 'Write the report', body: 'Starts at 3pm' });
+      expect(first).toMatchObject({ kind: 'before_start', block_id: 'b1', at: at(14, 50), until: at(15), title: 'Starts at 3pm', body: 'Write the report' });
       cleanup();
       localStorage.clear();
       const off = await open();
@@ -180,7 +180,7 @@ describe('reminders', () => {
       const t = await withHeadsUp();
       vi.spyOn(t.clock, 'zone').mockReturnValue('America/New_York');
       act(() => t.platform.wake());
-      await waitFor(async () => expect((await t.platform.notifications.scheduled())[0]).toMatchObject({ kind: 'before_start', body: 'Starts at 4pm' }));
+      await waitFor(async () => expect((await t.platform.notifications.scheduled())[0]).toMatchObject({ kind: 'before_start', title: 'Starts at 4pm' }));
     });
 
     it('clicked, opens Today with focus on its block', async () => {
@@ -328,7 +328,7 @@ describe('reminders', () => {
         end = (await t.scheduled()).find((r) => r.kind === 'block_end');
         expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m Left', 'Mark Done', 'Partly', 'Not Done']);
       });
-      expect(end!.body).toBe('Ended. 22m worked. Paused at 3:22pm. Done?');
+      expect(end!.body).toBe('Write the report. 22m worked. Paused at 3:22pm. Done?');
       act(() => t.clock.set(at(16, 5)));
       await act(() => t.platform.notifications.respond({ reminder_id: end!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
       await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 43, end: at(16, 43) }));
@@ -340,7 +340,7 @@ describe('reminders', () => {
       let still: Reminder | undefined;
       await waitFor(async () => {
         still = (await t.scheduled()).find((r) => r.kind === 'still_paused');
-        expect(still).toMatchObject({ title: 'Write the report', body: 'Paused 30 min. Ends at 4pm.' });
+        expect(still).toMatchObject({ title: 'Paused 30 min', body: 'Write the report. Ends at 4pm.' });
       });
       act(() => t.clock.set(at(15, 40)));
       await act(() => t.platform.notifications.respond({ reminder_id: still!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
@@ -421,17 +421,17 @@ describe('reminders', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.end).toBe(at(16));
   });
 
-  it('Skip from the check-in takes the block off the calendar to schedule again, not crossed off, and says so with Choose a time', async () => {
+  it('Skip from the check-in takes the block off the calendar to schedule again, not crossed off, and opens its task on the times it could take', async () => {
     const t = await open();
     await respond(t, REMINDER_ACTION.skip, 'check_in');
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     const toast = (await screen.findByText('Skipped Write the report.')).closest('.toast') as HTMLElement;
-    // Its action isn't Undo, which the undo history still has.
-    expect(within(toast).queryByRole('button', { name: 'Undo' })).toBeNull();
-    expect(t.history.next().undo).toBe('Skip');
-    await act(async () => within(toast).getByRole('button', { name: 'Choose a time' }).click());
-    await waitFor(() => expect(document.documentElement.dataset.screen).toBe('week'));
+    expect(within(toast).getByRole('button', { name: 'Undo' })).toBeVisible();
+    const popup = await screen.findByRole('dialog', { name: 'Write the report' }, { timeout: 5000 });
+    expect(within(popup).getByRole('button', { name: 'Schedule…' })).toHaveAttribute('aria-expanded', 'true');
+    const times = await screen.findByRole('menu', { name: 'Schedule' }, { timeout: 5000 });
+    expect(within(times).getAllByRole('menuitem')[0]!.textContent).toMatch(/^(Today|Tomorrow), /);
   });
 
   describe('a tap on the notification itself opens Today with the block in view and its question open', () => {

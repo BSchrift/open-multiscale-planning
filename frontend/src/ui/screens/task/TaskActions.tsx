@@ -31,7 +31,8 @@ import { useWeekActions } from '../week/useWeekActions';
 const MENU_GAP = 8;
 const CHOOSE = 'schedule:choose';
 
-export function TaskActions(props: { task: Task }) {
+/** schedule: opened on Schedule…'s times, as from Skip on its block's notification. */
+export function TaskActions(props: { task: Task; schedule?: boolean | undefined }) {
   const { task } = props;
   const { clock, layout } = useApp();
   const nav = useNav();
@@ -45,6 +46,10 @@ export function TaskActions(props: { task: Task }) {
   const ref = useRef<HTMLElement>(null);
   const scheduleButton = useRef<HTMLButtonElement>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const openMenu = () => {
+    const r = scheduleButton.current!.getBoundingClientRect();
+    setMenuAt({ x: r.left, y: r.bottom + MENU_GAP });
+  };
   const open = isOpenTask(task);
   const timed = open && task.kind !== 'inbox';
   const phone = layout === 'phone';
@@ -95,14 +100,18 @@ export function TaskActions(props: { task: Task }) {
     toast.show(`Couldn't find an open time for ${task.title} this week.`);
   }, [empty, task.title, toast]);
 
+  // Once its button is there, whose popup then stands still: the menu opens at it.
+  const openOn = useRef(props.schedule);
+  useEffect(() => {
+    if (!openOn.current || !scheduleButton.current) return;
+    openOn.current = false;
+    openMenu();
+  });
+
   if (!open) return null;
   const landHere = () => {
     const name = ref.current?.closest('.taskpop')?.querySelector<HTMLElement>('h2') ?? null;
     land(() => ref.current ?? name);
-  };
-  const openMenu = () => {
-    const r = scheduleButton.current!.getBoundingClientRect();
-    setMenuAt({ x: r.left, y: r.bottom + MENU_GAP });
   };
   const closeMenu = () => {
     setMenuAt(null);

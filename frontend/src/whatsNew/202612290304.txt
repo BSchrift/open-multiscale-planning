@@ -1,1 +1,1 @@
-A finished day’s widget says what you did in the same words as Today.
+A finished day’s widget names its answers for its blocks: Blocks, 2 done, 1 not done.

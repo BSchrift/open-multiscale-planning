@@ -75,19 +75,12 @@ final class StateTests: XCTestCase {
         XCTAssertNil(s.button)
     }
 
-    func testAFinishedDaySaysTheAppsDoneLine() {
-        XCTAssertEqual(state("finished").doneLine, ["1 done", "3h 14m worked"])
-        // Nothing finished, or no time worked: each part only when there is some.
-        func line(_ done: Snapshot.Done?) -> [String] {
-            var s = Fixtures.snapshot("finished")
-            s.done = done
-            return WidgetState(.ok(s), at: Fixtures.moment("finished")).doneLine
-        }
-        XCTAssertEqual(line(.init(finished: 0, workedMinutes: 150)), ["2h 30m worked"])
-        XCTAssertEqual(line(.init(finished: 3, workedMinutes: 0)), ["3 done"])
-        XCTAssertEqual(line(.init(finished: 0, workedMinutes: 0)), [])
-        // An app from before it wrote the line.
-        XCTAssertEqual(line(nil), [])
+    /// Named for blocks, since the app's own Done line counts finishes.
+    func testAFinishedDaysTallyIsNamedForItsBlocks() {
+        XCTAssertEqual(state("finished").finishedSaid, " Blocks: 2 done, 1 partly, 1 not done, 1 to answer.")
+        var s = Fixtures.snapshot("finished")
+        s.blocks = []
+        XCTAssertEqual(WidgetState(.ok(s), at: Fixtures.moment("finished")).finishedSaid, "")
     }
 
     func testSignedOutShowsNoneOfTheAccount() {

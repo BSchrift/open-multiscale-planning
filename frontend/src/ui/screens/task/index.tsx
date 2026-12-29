@@ -117,14 +117,14 @@ function moveFields(place: Place): Fields<'task'> {
 const datesFor = (place: string): DatesFor => (place === INBOX ? 'inbox' : place === ONE_OFFS ? 'one_off' : place.startsWith('b:') ? 'backlog' : 'project');
 
 export default function Screen(props: ScreenProps) {
-  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} close={props.close} />;
+  return <TaskPopupFor id={props.params.task ?? ''} note={props.params.note} here={props.params.here} schedule={!!props.params.schedule} close={props.close} />;
 }
 
 /**
  * The popup, for a calendar that draws it itself, opened from one of its blocks: block is that block's section, whose
  * actions can reach back into the calendar, such as Move.
  */
-export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode }) {
+export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; schedule?: boolean; close(): void; block?: ReactNode }) {
   const { id, close } = props;
   const data = useQuery((sql, clock) => loadTask(sql, id, clock.zone()), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -143,6 +143,7 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; her
       settings={data.settings}
       note={props.note}
       here={props.here}
+      schedule={props.schedule}
       close={close}
       block={props.block}
     />
@@ -203,6 +204,8 @@ function TaskPopup(props: {
   note?: string | undefined;
   /** The place of the add form it was opened from, which Belongs to lists first. */
   here?: string | undefined;
+  /** Opened on the times it could take, as from Skip on its notification. */
+  schedule?: boolean | undefined;
   close(): void;
   block?: ReactNode;
 }) {
@@ -337,7 +340,7 @@ function TaskPopup(props: {
       remove={{ label: 'Delete task', run: deleteTask }}
       save={{ ref: saveRef, submit: save }}
     >
-      {props.block || <TaskActions task={task} />}
+      {props.block || <TaskActions task={task} schedule={props.schedule} />}
       {attachedFirst && attachments}
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       <SearchSelect

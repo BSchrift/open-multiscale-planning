@@ -50,7 +50,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: NOW });
-    await openSeeded(page, [...records, ...inbox(width === 320 ? 28 : 3)]);
+    const toSort = inbox(width === 320 ? 28 : 3);
+    await openSeeded(page, [...records, ...toSort]);
     await page.addStyleTag({ content: '.toast { display: none !important; }' });
 
     // Today: what has passed is darker, down to the line at now.
@@ -99,13 +100,15 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await noSideways(page, 'Week');
     }
 
-    // An empty Inbox reads down one edge, from its title.
+    // An empty Inbox, its items moved to One offs, reads down one edge, from its title.
+    await seed(page, toSort.map((r) => ({ ...r, fields: { kind: 'one_off' } })));
     await go(page, 'Inbox');
-    const inbox = pane(page, 'Inbox');
-    const [title, clear] = [await box(inbox.getByRole('heading', { level: 1 })), await box(inbox.locator('.inboxclear .doneck'))];
+    const empty = pane(page, 'Inbox');
+    await expect(empty.locator('.inboxclear')).toBeVisible();
+    const [title, clear] = [await box(empty.getByRole('heading', { level: 1 })), await box(empty.locator('.inboxclear .doneck'))];
     expect(clear.x).toBeCloseTo(title.x, 0);
-    // Close under what's above it: the Tags row on phone, and the intro line on a computer.
-    const above = await box(phone ? inbox.getByRole('button', { name: /^Tags/ }) : inbox.locator('.inboxintro'));
+    // Close under what's above it: Filter's row on phone, and the intro line on a computer.
+    const above = await box(phone ? empty.getByRole('button', { name: /^Filter by tag, showing/ }) : empty.locator('.inboxintro'));
     expect(clear.y - above.y - above.height).toBeGreaterThan(0);
     expect(clear.y - above.y - above.height).toBeLessThanOrEqual(24);
 

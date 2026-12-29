@@ -1,16 +1,17 @@
 // The frame around every screen: navigation for each layout, panes that keep their state, flows and overlays.
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { inputTime, perf } from '../../core/perf';
 import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
 import { getSettings } from '../../core/records';
-import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
-import { leaveCopy, leaveScreen, showScreen } from './motion';
-import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
-import type { Route } from './nav';
+import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
+import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
+import type { Nav, Route } from './nav';
+import type { SwipeBack } from './swipeBack';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
 import { typing, useKeyboardInset } from './keyboard';
 import { useLargeText } from './largeText';
@@ -22,6 +23,7 @@ import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
+import { asksFirst } from '../components/editors/useLeave';
 import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
@@ -30,6 +32,9 @@ import type { ReactNode } from 'react';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+
+// Shown only in the Mac app, which carries its code.
+const HowToUpdate = lazy(() => import('../components/HowToUpdate').then((m) => ({ default: m.HowToUpdate })));
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
@@ -63,9 +68,16 @@ export function AreaScreen(props: { area: AreaId; params: RouteParams; presentat
   );
 }
 
-function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
+/** The page's element, by its name on screen: the one shown, or the one a swipe back is showing under it. */
+const paneNow = (which: 'shown' | 'peek') => document.querySelector<HTMLElement>(which === 'shown' ? '.pane[aria-hidden="false"]' : '.pane[data-peek]');
+
+/**
+ * `peek` draws a page out of sight, still out of reach, as it's under one a finger is swiping back from (swipeBack.ts).
+ * Kept from drawing again with the pages around it, so starting a swipe draws only that page.
+ */
+const Pane = memo(function Pane(props: { route: Route; visible: boolean; isTop: boolean; peek: boolean }) {
   const nav = useNav();
-  const { route, visible, isTop } = props;
+  const { route, visible, isTop, peek } = props;
   const ref = useRef<HTMLDivElement>(null);
   const label = tabLabel(route.area);
 
@@ -95,8 +107,10 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   const scrolled = useRef(0);
   // Shown, as a page opens or a tab's page shows again, it comes in the way the change said, over the page left, which
   // goes once it has (motion.ts). A page whose screen hasn't drawn yet, its code or its data still coming, comes in once
-  // it has.
+  // it has. One a swipe back shows under the page it's moving is put back in the layout the same way, and stays there
+  // once it's gone back to, already in its place.
   const shown = useRef(false);
+  const peeked = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -104,20 +118,21 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     // Said before the change starts, which ends the one before: a page shown again while it was still leaving stays.
     const was = shown.current;
     shown.current = visible;
+    peeked.current = peek;
     const hide = () => {
-      if (shown.current) return;
+      if (shown.current || peeked.current) return;
       scrolled.current = el.scrollTop;
       el.style.display = 'none';
     };
-    if (visible && hidden) {
+    if ((visible || peek) && hidden) {
       el.style.display = '';
       el.scrollTop = scrolled.current;
-    } else if (!visible && !hidden) {
+    } else if (!visible && !peek && !hidden) {
       if (was) leaveScreen(el, hide);
       else hide();
     }
     if (visible && !was) showScreen(el);
-  }, [visible]);
+  }, [visible, peek]);
   // Taken away while shown, as back takes its page away, a still copy of it stays under the page coming in until that
   // has.
   useLayoutEffect(() => {
@@ -127,35 +142,88 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     };
   }, []);
 
+  // Under a page being swiped back from, it says where back goes from it, as it will once it's shown.
+  const backLabel = visible && isTop ? nav.backLabel : peek ? nav.behind?.backLabel : null;
   return (
     <div
       ref={ref}
       className="pane"
+      data-peek={peek || undefined}
       role="region"
       tabIndex={-1}
       aria-label={label}
       aria-hidden={!visible}
       inert={!visible}
     >
-      {nav.backLabel && visible && isTop && (
-        <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
+      {backLabel && (
+        <button className="backbtn" type="button" aria-label={`Back to ${backLabel}`} onClick={() => ref.current && !asksFirst(ref.current) && nav.back()}>
           <Icon name="chevron-left" size={16} />
-          <span>{nav.backLabel}</span>
+          <span>{backLabel}</span>
         </button>
       )}
       <PaneShown.Provider value={visible}>
-        {route.area === 'more' ? (
-          <ScreenBoundary>
-            <Suspense fallback={null}>
-              <MorePage />
-            </Suspense>
-          </ScreenBoundary>
-        ) : (
-          <AreaScreen area={route.area} params={route.params} presentation="page" close={nav.back} />
-        )}
+        <PanePeek.Provider value={peek}>
+          {route.area === 'more' ? (
+            <ScreenBoundary>
+              <Suspense fallback={null}>
+                <MorePage />
+              </Suspense>
+            </ScreenBoundary>
+          ) : (
+            <AreaScreen area={route.area} params={route.params} presentation="page" close={nav.back} />
+          )}
+        </PanePeek.Provider>
       </PaneShown.Provider>
     </div>
   );
+});
+
+/**
+ * On phone, a swipe from the left edge goes back from a page that slid in (swipeBack.ts), loaded once the app has drawn.
+ * Gives the page it's showing under the one it moves, while it does.
+ */
+function useSwipeBack(): Nav['behind'] {
+  const { layout } = useApp();
+  const nav = useNav();
+  const latest = useRef(nav);
+  latest.current = nav;
+  const [peek, setPeek] = useState<Nav['behind']>(null);
+  useEffect(() => {
+    const area = document.getElementById('main');
+    if (layout !== 'phone' || !area) return;
+    const on: SwipeBack = {
+      page: () => (latest.current.behind && !latest.current.flow ? paneNow('shown') : null),
+      peek() {
+        const page = paneNow('shown');
+        if (!page || still() || typeof page.getAnimations !== 'function') return null;
+        flushSync(() => setPeek(latest.current.behind));
+        const under = paneNow('peek');
+        return under && byHand(page, under);
+      },
+      asks: () => {
+        const page = paneNow('shown');
+        return !!page && asksFirst(page);
+      },
+      done(back) {
+        // Left as a tap on Back leaves it, so a field that saves as it's left does.
+        const at = document.activeElement;
+        if (back && at instanceof HTMLElement && paneNow('shown')?.contains(at)) at.blur();
+        flushSync(() => {
+          setPeek(null);
+          if (back) latest.current.swipedBack();
+        });
+      },
+    };
+    let stop: (() => void) | undefined;
+    let gone = false;
+    // Where its code can't be fetched, there's still the Back button.
+    void import('./swipeBack').then((m) => gone || (stop = m.swipeBack(area, on)), () => undefined);
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [layout]);
+  return peek;
 }
 
 function Panes() {
@@ -165,6 +233,7 @@ function Panes() {
   // whole flow scrolls, bars and all, as it does on desktop.
   const big = useLargeText();
   const visibleTab = nav.flow ? null : nav.tab;
+  const peek = useSwipeBack();
   const tabs = Object.keys(nav.stacks) as TabId[];
   return (
     <>
@@ -176,6 +245,7 @@ function Panes() {
             route={route}
             isTop={i === stack.length - 1}
             visible={tab === visibleTab && i === stack.length - 1}
+            peek={peek?.tab === tab && peek.depth === i}
           />
         ));
       })}
@@ -296,7 +366,11 @@ function UpdateNotice(props: { updates: Updater }) {
           </div>
         </div>
       )}
-      {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}
+      {howTo && download && (
+        <Suspense fallback={null}>
+          <HowToUpdate download={download} onClose={() => setHowTo(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

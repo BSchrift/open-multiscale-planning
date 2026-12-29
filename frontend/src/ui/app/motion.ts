@@ -3,7 +3,8 @@
 // third of the way left and dims under it, and back reverses that. Between tabs, the new page comes in from the side its
 // tab is on and pushes the page left out the other. The page left stays drawn, out of reach and read by nothing, until
 // the new one has come in. The new page takes taps, focus and what a screen reader reads from its first frame. The way
-// each moves is data from the navigation (nav.tsx), never a guess from timing.
+// each moves is data from the navigation (nav.tsx), never a guess from timing. On phone a finger can move back's motion by
+// hand (swipeBack.ts).
 
 /** Into a page and back out of one, or to a tab further right (or down the sidebar) and to one further left (or up). */
 export type ScreenMotion = 'forward' | 'back' | 'next' | 'previous';
@@ -194,6 +195,51 @@ export function leaveScreen(page: HTMLElement, gone: () => void): void {
   const move = screenMove();
   if (!move || move.over) return gone();
   hold(move, page, gone);
+}
+
+/** A page's own part in the change under way: its slide, and its dimming under another page. */
+const motions = (page: HTMLElement) => page.getAnimations?.() ?? [];
+
+/** Back, moved by a finger (byHand). */
+export interface ByHand {
+  /** Puts both pages where Back has them once it's this far through, from 0 to 1. */
+  to(part: number): void;
+  /** Lets both go, where the screen now says they are. */
+  end(): void;
+}
+
+/**
+ * Back by hand (swipeBack.ts): the motion a tap on Back runs, on the page leaving and the page under it, held still and
+ * put as far through as a finger has gone. Runs evenly, so the page is where the finger is. Another change of screen
+ * takes over from it part way, as from any other.
+ */
+export function byHand(leaving: HTMLElement, under: HTMLElement): ByHand {
+  if (moving) end(moving);
+  const pages = [leaving, under];
+  for (const page of pages) {
+    entering.delete(page);
+    delete page.dataset.enter;
+    delete page.dataset.leave;
+    place(page, undefined);
+    page.dataset.hand = '';
+  }
+  const move: ScreenMove = { way: 'back', page: under, left: new Map([[leaving, () => undefined]]), at: new Map(), stops: [], over: false };
+  move.stops.push(() => pages.forEach((page) => delete page.dataset.hand));
+  moving = move;
+  leaving.dataset.leave = 'back';
+  under.dataset.enter = 'back';
+  const held = pages.flatMap(motions).map((motion) => ({ motion, whole: Number(motion.effect?.getComputedTiming().duration) || 0 }));
+  return {
+    to(part) {
+      if (!move.over) for (const { motion, whole } of held) motion.currentTime = part * whole;
+    },
+    end() {
+      if (move.over) return;
+      delete under.dataset.enter;
+      settle(under);
+      end(move);
+    },
+  };
 }
 
 /**

@@ -145,11 +145,13 @@ and at every sheet and popup on the narrower.
   which reads the unit with the number: a build writes `200ms` as `.2s`. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
-  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
-  phone sheet dragged down by its grabber follows the finger too, and the scrim lightens as it goes, each on a layer of
-  its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
-  let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
-  finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
+  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches.
+  Every phone sheet has a grabber, and is dragged down by its top, the grabber's strip and its heading's row. It follows
+  the finger, and the scrim lightens as it goes, each on a layer of its own so a move paints nothing. Let go past 80px,
+  or flicked down from 16px, it carries on out of sight and closes; let go short of that, or while pushing it back up, it
+  springs back. Both go on the day swipe's spring from the finger's speed. Changes not saved ask first, and it springs
+  back. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`). `Sheet` does all of
+  this; one that draws its own top, such as Capture's, says so with `ownTop`.
 - **Sections and screens:** one way each, in `styles/motion.css`, for every screen.
   - A section that opens in place (`Fold`, below) eases its height open from nothing and back in `--dur-slow`, the
     duration of larger surfaces, its content fading in `--dur-medium`, both on `--ease`. The content keeps its own
@@ -175,6 +177,14 @@ and at every sheet and popup on the narrower.
     - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
       Process button, moving with it. It's out of reach and read by nothing; a page that back takes away stays as a
       still copy.
+    - On phone, a page that pushed in also goes back with a swipe from the left edge of the screen, starting within 24px
+      of it (`app/swipeBack.ts`). The finger moves Back's own motion on both pages, held at how far it has gone, so the
+      page leaving stays under it. Let go past halfway or with speed, by the day swipe's rule, it goes back; let go short
+      of that, pushed back, or with the finger taken away, it springs back, both on the day swipe's spring from the
+      finger's speed. The scroll and focus come back as with a tap on Back, once it's there. Changes not saved ask first,
+      by the swipe and by Back, and the page stays. With `prefers-reduced-motion` nothing follows the finger, and the
+      page changes as it lifts. Tabs don't swipe. A slider, a row scrolled sideways, the field being typed in and what
+      drags by hand (`touch-action: none`) keep their own drags; the day's swipe starts further in.
     - A page whose code or data is still loading, which draws nothing, comes in once it has drawn something, the page
       left holding still meanwhile. If that takes longer than `--dur-medium`, the page is just there.
     - A change made while pages still move, such as a second tap, carries each page on from where it has got to: a tab

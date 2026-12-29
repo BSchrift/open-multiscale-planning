@@ -4,6 +4,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
+import { finger } from './finger';
 import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 import { pressDay } from './today';
@@ -140,6 +141,32 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       const b = await box(popup);
       expect(b.x >= 0 && b.x + b.width <= width && b.y >= 0 && b.y + b.height <= height + 1, 'the popup is off the screen').toBe(true);
       await popup.getByRole('button', { name: 'Cancel' }).click();
+    }
+
+    if (phone) {
+      // A sheet's strip, which drags it down, runs across its top and covers nothing in it.
+      await pane(page, 'Plan').getByRole('button', { name: 'Add milestone' }).click();
+      const sheet = page.getByRole('dialog', { name: /milestone/i });
+      const [s, strip, title] = [await box(sheet), await box(sheet.locator('.sheetgrab')), await box(sheet.getByRole('heading').first())];
+      expect(strip).toMatchObject({ x: s.x, y: s.y, width: width });
+      expect(title.y).toBeGreaterThanOrEqual(strip.y + strip.height - 0.5);
+      await sheet.getByRole('button', { name: 'Cancel' }).click();
+
+      // Swiped back from halfway: the project is half off, over Plan half of its third of the way back, with nothing to
+      // either side; let go, Plan fills the screen.
+      const send = finger(page);
+      const y = height / 2;
+      await send('down', { x: 4, y }, 0);
+      await send('move', { x: 20, y }, 100);
+      await send('move', { x: 20 + width / 2, y }, 600);
+      const lefts = await page.locator('.pane:visible').evaluateAll((all) => all.map((p) => p.getBoundingClientRect().left / innerWidth).sort((a, b) => a - b));
+      expect(lefts).toEqual([expect.closeTo(-0.15, 2), expect.closeTo(0.5, 2)]);
+      expect(await page.evaluate(() => document.querySelector('[data-layout]')!.scrollWidth <= innerWidth), 'the screen scrolls sideways').toBe(true);
+      await send('move', { x: width * 0.8, y }, 900);
+      await send('up', null, 1000);
+      await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
+      await screenStill(page);
+      await noSideways(page, 'Plan, swiped back to');
     }
 
     // One offs: Filter is whole and pressed where it's drawn; on phone it's beside Add one off, over the list's right edge.

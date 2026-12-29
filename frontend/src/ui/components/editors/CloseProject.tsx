@@ -17,7 +17,6 @@ import type { Project, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery } from '../../app/store';
-import { dragToClose } from '../dragToClose';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
 import { useProjectWhens } from '../useProjectWhens';
@@ -397,8 +396,8 @@ export function CloseDialog(props: {
   const picking = open === ALL ? bulkLabel : tasks.find((t) => t.id === open)?.title;
 
   return (
-    <Sheet label={title} className={`cldlg${big ? ' clbig' : n > 6 ? ' clscroll' : ''}`} onClose={esc}>
-      <div className="cltop" onPointerDown={phone ? (event) => dragToClose(event, esc) : undefined}>
+    <Sheet label={title} className={`cldlg${big ? ' clbig' : n > 6 ? ' clscroll' : ''}`} ownTop onClose={esc}>
+      <div className="cltop">
         {phone && <div className="clgrab" aria-hidden="true" />}
         <h2 ref={heading} tabIndex={-1}>
           {title}

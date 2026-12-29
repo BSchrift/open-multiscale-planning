@@ -266,7 +266,8 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
       // The calendar it opens is drawn over the page, but is the row's in React.
       await press(list, 'Add day: Fix the gate');
       expect(drag(within(await dialog('Day for Fix the gate')).getByRole('heading', { name: 'Fix the gate' }))).toBeNull();
-      await userEvent.click(within(await dialog('Day for Fix the gate')).getByRole('button', { name: 'Cancel' }));
+      // That dragged the sheet itself down, which closed it.
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(await listRecords(t.db, 'time_block')).toEqual([]);
       expect(drag(within(list).getByRole('checkbox', { name: 'Fix the gate done' }).closest('.dlrow')!)).not.toBeNull();
       await waitFor(async () => expect((await listRecords(t.db, 'time_block')).map((b) => [b.task_id, b.start])).toEqual([['gate', at('18:00')]]));

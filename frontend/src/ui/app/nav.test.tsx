@@ -134,6 +134,27 @@ describe('moving between screens', () => {
     expect(way()).toBeUndefined();
   });
 
+  it('a swipe back has moved the screen already, so nothing slides, and what back shows is known before it goes', () => {
+    render(<NavProvider layout="phone"><Probe /></NavProvider>);
+    expect(nav.behind).toBeNull();
+    act(() => nav.selectTab('plan'));
+    act(() => nav.go('plan', { show: 'g1' }));
+    expect(nav.behind).toEqual({ tab: 'plan', depth: 0, backLabel: null });
+    act(() => nav.nameRoute(nav.route.params, 'Learn to bake bread'));
+    act(() => nav.go('plan', { project: 'p1' }));
+    // The goal, whose own back goes to Plan.
+    expect(nav.behind).toEqual({ tab: 'plan', depth: 1, backLabel: 'Plan' });
+    act(() => nav.go('settings'));
+    expect(nav.behind).toEqual({ tab: 'plan', depth: 2, backLabel: 'Learn to bake bread' });
+    act(() => nav.swipedBack());
+    expect(at()).toBe('plan: plan project=p1');
+    expect(way()).toBe('forward');
+    act(() => nav.swipedBack());
+    expect(at()).toBe('plan: plan show=g1');
+    // Still marked by the way it came before: nothing brought a page in since.
+    expect(way()).toBe('forward');
+  });
+
   it('back says the name of the page it goes to, once that page has one, and the tab otherwise', () => {
     render(<NavProvider layout="phone"><Probe /></NavProvider>);
     act(() => nav.go('plan', { show: 'g1' }));

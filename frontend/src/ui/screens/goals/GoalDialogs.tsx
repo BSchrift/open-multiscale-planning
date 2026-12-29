@@ -10,6 +10,7 @@ import { plural } from '../../../core/words';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { useFieldError } from '../../components/ds/Controls';
+import { UNSAVED, useLeave } from '../../components/editors/useLeave';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 
@@ -17,8 +18,10 @@ import { useToast } from '../../components/Toast';
 export function RenameGoal(props: { goal: Objective; save(title: string): Promise<unknown>; onDone(): void; onDelete(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
-  const tie = useFieldError(error);
+  const tie = useFieldError(error !== UNSAVED && error);
   const btn = { size: 'compact' as const };
+  // Going back from the page asks first, once the name has changed.
+  const { saveRef } = useLeave(name !== props.goal.title, props.onDone, setError);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const title = name.trim();
@@ -40,7 +43,7 @@ export function RenameGoal(props: { goal: Objective; save(title: string): Promis
             setError('');
           }}
         />
-        <Button {...btn} variant="primary" type="submit">
+        <Button ref={saveRef} {...btn} variant="primary" type="submit">
           Save
         </Button>
         <Button {...btn} type="button" onClick={props.onDone}>

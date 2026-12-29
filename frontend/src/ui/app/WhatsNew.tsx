@@ -4,7 +4,7 @@
 // swipe down puts it away and records the newest line as seen. Shell loads it only on the iPhone, so the web app's
 // first load doesn't carry it.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { formatDate, localDate } from '../../core/dates';
 import { readSeen, unseenEntries, writeSeen } from '../../core/whatsNew';
 import type { WhatsNewEntry } from '../../core/whatsNew';
@@ -19,8 +19,6 @@ import { useApp } from './store';
 const CHECK_MS = 250;
 /** How long the app is idle before it shows, so the questions a launch asks come first. */
 const SETTLE_MS = 1500;
-/** A swipe down at least this far, and mostly down, puts it away, as a sideways one changes Week's day. */
-const SWIPE_PX = 48;
 
 /** A new install has seen every line, which are for updates. Shell calls it during first-run setup. */
 export function markAllSeen(): void {
@@ -58,9 +56,6 @@ export function WhatsNew() {
 
 function WhatsNewSheet(props: { lines: readonly WhatsNewEntry[]; onClose(): void }) {
   const { build, clock } = useApp();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const close = useRef(props.onClose);
-  close.current = props.onClose;
   // What's behind is inert while it's open, as VoiceOver doesn't reliably keep to aria-modal. Before the sheet's own
   // focus handling gives focus back on close, which it can't to an inert element.
   useLayoutEffect(() => {
@@ -78,34 +73,11 @@ function WhatsNewSheet(props: { lines: readonly WhatsNewEntry[]; onClose(): void
       }),
     [],
   );
-  // A swipe down from the top of the sheet puts it away, as people expect of a sheet on iPhone.
-  useEffect(() => {
-    const sheet = heading.current?.closest<HTMLElement>('[role="dialog"]');
-    if (!sheet) return;
-    let from: { x: number; y: number } | null = null;
-    const start = (event: TouchEvent) => {
-      const touch = event.touches[0];
-      from = event.touches.length === 1 && touch && sheet.scrollTop === 0 ? { x: touch.clientX, y: touch.clientY } : null;
-    };
-    const end = (event: TouchEvent) => {
-      const touch = event.changedTouches[0];
-      if (!from || !touch) return;
-      const dx = touch.clientX - from.x;
-      const dy = touch.clientY - from.y;
-      if (dy >= SWIPE_PX && dy > 2 * Math.abs(dx)) close.current();
-    };
-    sheet.addEventListener('touchstart', start, { passive: true });
-    sheet.addEventListener('touchend', end);
-    return () => {
-      sheet.removeEventListener('touchstart', start);
-      sheet.removeEventListener('touchend', end);
-    };
-  }, []);
   // The day this update was built, which is the day it was released: never a version.
   const date = build ? formatDate(localDate(build * 1000, clock.zone())) : null;
   return (
     <Sheet label="Multiscale has been updated!" onClose={props.onClose}>
-      <h2 ref={heading}>Multiscale has been updated!</h2>
+      <h2>Multiscale has been updated!</h2>
       <h3>What's new</h3>
       {date && <p className="quiet">{date}</p>}
       <ul className="whatsnew">

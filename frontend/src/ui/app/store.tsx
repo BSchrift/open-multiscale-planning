@@ -51,6 +51,12 @@ const AppContext = createContext<App | null>(null);
  */
 export const PaneShown = createContext<boolean | null>(null);
 
+/**
+ * Whether a page out of sight is being drawn under one a finger is swiping back from (swipeBack.ts), so its queries read
+ * as it comes into sight. It isn't shown until the swipe has gone back, so nothing on it takes focus before then.
+ */
+export const PanePeek = createContext(false);
+
 export function useApp(): App {
   const app = useContext(AppContext);
   if (!app) throw new Error('useApp needs an AppProvider');
@@ -266,7 +272,8 @@ export function useQuery<T>(
   const { db, clock } = useApp();
   const pane = useContext(PaneShown);
   const inPane = pane !== null;
-  const shown = (pane ?? true) || !!opts.whileHidden;
+  const peek = useContext(PanePeek);
+  const shown = (pane ?? true) || peek || !!opts.whileHidden;
   const latest = useRef(query);
   latest.current = query;
   const previous = useRef<T | undefined>(undefined);

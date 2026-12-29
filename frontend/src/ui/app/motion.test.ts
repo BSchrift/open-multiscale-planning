@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { arrivals, enterScreen, leaveCopy, leaveScreen, ms, screenMoves, showScreen } from './motion';
+import { arrivals, byHand, enterScreen, leaveCopy, leaveScreen, ms, screenMoves, showScreen } from './motion';
 
 // jsdom runs no CSS, so each motion is stood in for: getAnimations() returns one animation that finishes when the test
 // lands it, as the browser's would after its duration.
@@ -85,6 +85,49 @@ describe('arrivals', () => {
     el.append(row);
     arrived();
     expect(row).not.toHaveAttribute('data-arrive');
+  });
+});
+
+describe('back by hand', () => {
+  /** A page whose one motion lasts 250ms, held by the test's own record of where it's put. */
+  const held = (label: string) => {
+    const el = page(label);
+    const motion = { currentTime: 0, effect: { getComputedTiming: () => ({ duration: 250 }) }, finished: new Promise<void>(() => {}) };
+    el.getAnimations = () => [motion as unknown as Animation];
+    return { el, motion };
+  };
+
+  it('puts both pages as far through back as it is told, and lets them go where they are', () => {
+    const [leaving, under] = [held('Project'), held('Goal')];
+    const hand = byHand(leaving.el, under.el);
+    expect(leaving.el.dataset).toMatchObject({ leave: 'back', hand: '' });
+    expect(under.el.dataset).toMatchObject({ enter: 'back', hand: '' });
+    hand.to(0.4);
+    expect([leaving.motion.currentTime, under.motion.currentTime]).toEqual([100, 100]);
+    hand.to(1);
+    expect(leaving.motion.currentTime).toBe(250);
+    hand.end();
+    for (const { el } of [leaving, under]) for (const name of ['data-hand', 'data-enter', 'data-leave']) expect(el).not.toHaveAttribute(name);
+  });
+
+  it('gives way to another change of screen, which carries the pages on from where they are', async () => {
+    const [leaving, under] = [held('Project'), held('Goal')];
+    const hand = byHand(leaving.el, under.el);
+    hand.to(0.5);
+    placed(leaving.el, 200);
+    placed(under.el, -60);
+    // The project is deleted on another device, so its page goes by itself.
+    screenMoves('back');
+    leaveScreen(leaving.el, () => undefined);
+    enterScreen(under.el);
+    expect(leaving.el).not.toHaveAttribute('data-hand');
+    expect(under.el).not.toHaveAttribute('data-hand');
+    expect(under.el.dataset.enter).toBe('back');
+    expect(under.el.style.getPropertyValue('--from')).toBe('-15%');
+    hand.to(0.9);
+    expect(leaving.motion.currentTime).toBe(125);
+    hand.end();
+    expect(under.el.dataset.enter).toBe('back');
   });
 });
 

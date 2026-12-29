@@ -1,11 +1,12 @@
-// A modal: centred on desktop, rising from the bottom on phone. Esc and the backdrop close it, and focus stays
-// inside until it returns to where it was.
+// A modal: centred on desktop, rising from the bottom on phone, where dragging its top down closes it too. Esc and the
+// backdrop close it, and focus stays inside until it returns to where it was.
 
 import { useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FlowFrame, PaneShown } from '../app/nav';
 import { useApp } from '../app/store';
+import { dragToClose } from './dragToClose';
 import { useDialogFocus } from './useDialogFocus';
 
 export function Sheet(props: {
@@ -17,9 +18,12 @@ export function Sheet(props: {
   className?: string;
   /** Out of sight while a dialog it opened takes its place, such as a project popup's close dialog. */
   hidden?: boolean;
+  /** Its content draws its top itself, with a grabber (dragToClose.ts names it), as Capture's does. */
+  ownTop?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
+  const phone = layout === 'phone';
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
@@ -44,12 +48,14 @@ export function Sheet(props: {
       tabIndex={-1}
       style={hide}
       onClick={(event) => event.stopPropagation()}
+      onPointerDown={phone ? (event) => dragToClose(event, props.onClose) : undefined}
     >
+      {phone && !props.ownTop && <div className="sheetgrab" aria-hidden="true" />}
       {props.children}
     </div>
   );
   const drawn =
-    layout === 'phone' ? (
+    phone ? (
       <>
         <button className="scrim" type="button" aria-label="Close" tabIndex={-1} style={hide} onClick={props.onClose} />
         {sheet}

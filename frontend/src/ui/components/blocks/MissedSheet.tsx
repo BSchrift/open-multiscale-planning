@@ -6,7 +6,6 @@
 // window. Later (Esc, a swipe down, or the button) puts it away until Today's Review row.
 
 import { useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
 import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
@@ -35,8 +34,6 @@ export const WORDS: Record<'task' | 'practice', Record<Choice, string>> = {
   practice: { done: 'Did it', partly: 'Some', not: 'Skipped' },
 };
 
-/** How far down a swipe on the sheet's top puts it away. */
-const SWIPE_AWAY_PX = 72;
 
 const nameOf = (b: BlockRow) => b.title ?? 'Time block';
 const blocks = (n: number) => `${n} ${n === 1 ? 'block' : 'blocks'}`;
@@ -86,7 +83,7 @@ export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minut
 export function MissedSheet(props: { blocks: readonly BlockRow[]; onClose(): void }) {
   const count = props.blocks.length;
   return (
-    <PromptFrame label={`${count} missed ${count === 1 ? 'block' : 'blocks'}`} onClose={props.onClose} sheet="missed">
+    <PromptFrame label={`${count} missed ${count === 1 ? 'block' : 'blocks'}`} onClose={props.onClose} ownTop sheet="missed">
       <MissedRows {...props} />
     </PromptFrame>
   );
@@ -259,30 +256,6 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
     return () => document.removeEventListener('keydown', listen, true);
   }, [layout]);
 
-  // A swipe down from the sheet's top puts it away, as Later does. Moves and the release are read from the window,
-  // since a finger soon leaves the strip it started on.
-  const swipe = (event: ReactPointerEvent<HTMLElement>) => {
-    if (layout !== 'phone' || (event.target as Element).closest('button, input, label')) return;
-    const sheet = event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-    if (!sheet) return;
-    const from = event.clientY;
-    let down = 0;
-    const move = (e: PointerEvent) => {
-      down = Math.max(0, e.clientY - from);
-      sheet.style.transform = down ? `translateY(${down}px)` : '';
-    };
-    const end = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      sheet.style.transform = '';
-      if (e.type === 'pointerup' && down >= SWIPE_AWAY_PX) props.onClose();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-  };
-
   const heading = stepping
     ? stepRows.every((b) => b.practice_id)
       ? 'How much did you do?'
@@ -291,7 +264,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
 
   return (
     <>
-      <div className="misstop" ref={top} onPointerDown={swipe}>
+      <div className="misstop" ref={top}>
         {layout === 'phone' && <div className="missgrab" aria-hidden="true" />}
         <div className="misshead">
           {selecting && !stepping ? (

@@ -161,7 +161,9 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     expect(words!.y + words!.height).toBeLessThanOrEqual(head!.y + head!.height + 0.5);
     const tops = await page.locator('.hours, .colbody').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
-    // Today's disc leaves its line level with the other days'.
+    // Today's figure stands on its month's line, and its disc leaves the line under it level with the other days'.
+    const figure = page.locator('.colhead .todayfig');
+    expect(Math.abs((await baseline(figure)) - (await baseline(figure.locator('..'))))).toBeLessThanOrEqual(0.5);
     const lines = await Promise.all((await page.locator('.dnlink').all()).map(baseline));
     expect(lines.length).toBeGreaterThan(1);
     expect(Math.max(...lines) - Math.min(...lines)).toBeLessThanOrEqual(0.5);

@@ -95,10 +95,11 @@ One look each, on every screen, and never by colour alone.
 
 - **The tint means one thing: you picked this.** The Now card, a card to plan, a drop target, the row the arrow keys are
   on and a form opened in place have none.
-- **A ticked row** in a list being selected from takes the tint alone, since its box is ticked.
+- **A row ticked in a list** needs no edge, since its box is ticked: the tint alone, or in the Inbox the box alone.
 - **A kind's colour marks only work:** a block, a row's edge, a bar, a project's mark. A page's title, a heading, a row
   in Settings and a frame, such as Capture's, have none.
-- **The days on phone** keep marks of their own: the day shown takes the tint without its edge, and a ring marks today.
+- **Days** keep marks of their own, since a ring already marks today: the day shown on phone takes the tint without its
+  edge, and a day picked in the one-row calendar is filled.
 
 ## Type
 
@@ -401,7 +402,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
 - **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
   a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
-  day's letter over its date, today ringed, the chosen day in the chosen look, days gone by dimmed. A day is given at once, with
+  day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
   Undo, and the chosen day pressed again, or Remove from Thursday, takes it off. The calendar is `WeekCalendar`, which
   Pick's time popover draws too, where it waits for Save and the arrows choose; here they only move, for Enter to
   choose. Neither is on the reference page, since they read the task; their component tests hold

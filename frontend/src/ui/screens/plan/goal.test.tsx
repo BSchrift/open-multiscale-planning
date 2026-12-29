@@ -253,6 +253,8 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     await userEvent.click(add);
     await userEvent.type(field(), 'Write a book{Enter}');
     await openGoal('Write a book');
+    // By the title it's one of the page's buttons, outlined as they are, or on phone its icon.
+    expect(screen.getAllByRole('button', { name: 'Add to Write a book' })[0]!.className.trim()).toBe(layout === 'phone' ? 'btn btn-icon' : 'btn');
     await choose('Add to Write a book', 'Add project');
     const form = screen.getByRole('form', { name: 'Add project' });
     // Ends with the current stretch: the default cadence's quarter.

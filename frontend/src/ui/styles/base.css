@@ -8,7 +8,7 @@
 .gbar.late{background:var(--danger-tint)}
 .gbar.late span{background:var(--danger)}
 .gtoday{position:absolute;top:-1px;bottom:-1px;z-index:calc(var(--z-raised) + 1);width:2px;margin-left:-1px;background:var(--ink)}
-.ctband{position:absolute;top:0;bottom:0;background:var(--card);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.ctband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 .cttoday{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-3);pointer-events:none}
 .pband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 .mfill.calm{background:var(--accent)}

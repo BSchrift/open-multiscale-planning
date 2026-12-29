@@ -430,6 +430,11 @@
   flex: 1 1 auto;
 }
 
+[data-layout='phone'] .daybtns > .btn.plain {
+  flex-basis: 100%;
+  margin-inline: 0;
+}
+
 /* A week as a one-row calendar (WeekCalendar): each day's letter over its date in a circle, today ringed, the chosen day
    filled. Seven to a row while they fit; at the larger text sizes four and three, each circle no wider than its column. */
 .daycalbox {
@@ -490,9 +495,8 @@
 }
 
 .daycal > [aria-checked='true'] .daycalnum {
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
-  color: var(--accent-text);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: var(--fw-strong);
 }
 

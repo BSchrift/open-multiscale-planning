@@ -1009,13 +1009,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         {nextDates}
       </Fold>
       <div className="stepsnav">
-        <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-          <Icon name="chevron-left" />
-        </Button>
+        <Button variant="icon" size="compact" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
         {tabs}
-        <Button size="compact" className="steparrow" type="button" aria-label="Next step" disabled={at === steps.length - 1} onClick={() => go(steps[at + 1]!)}>
-          <Icon name="chevron-right" />
-        </Button>
+        <Button variant="icon" size="compact" icon="chevron-right" label="Next step" type="button" disabled={at === steps.length - 1} onClick={() => go(steps[at + 1]!)} />
       </div>
       {(fitBar || showPinned) && (
         <div className="planpin">

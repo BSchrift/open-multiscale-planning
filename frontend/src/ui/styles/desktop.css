@@ -154,7 +154,7 @@
 :where([data-layout='desktop']) .qname{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}
 :where([data-layout='desktop']) .qbtn{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:transparent;color:inherit;text-align:left}
 :where([data-layout='desktop']) .paxis{position:relative;height:36px;font-size:var(--fs-caption);color:var(--ink-3)}
-:where([data-layout='desktop']) .paxis .wk{top:18px;color:var(--project-ink);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .paxis .wk{top:18px;color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .pcard{display:flex;flex-direction:column;gap:var(--space-2);margin:0 0 var(--space-3) calc(var(--space-8) + var(--space-2));padding:var(--space-3);border-radius:var(--radius-control);background:var(--wash)}
 :where([data-layout='desktop']) .ptrack{position:relative;height:36px;border-radius:var(--radius-block);background:var(--wash)}
 :where([data-layout='desktop']) .pspan{position:absolute;top:5px;height:6px;border-radius:var(--radius-block);background:var(--line)}
@@ -187,7 +187,7 @@
 :where([data-layout='desktop']) .ev-ghost{z-index:calc(var(--z-raised) + 1);font-weight:var(--fw-strong);cursor:pointer}
 :where([data-layout='desktop']) .schedlist{display:flex;flex-direction:column;gap:var(--space-1);margin:0;padding:0;list-style:none}
 :where([data-layout='desktop']) .schedrow{display:flex;align-items:flex-start;border-radius:var(--radius-control);color:var(--ink-3)}
-:where([data-layout='desktop']) .schedrow.cur{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .schedrow.cur{background:var(--wash);color:var(--ink)}
 :where([data-layout='desktop']) .schedbtn{display:flex;flex:1;min-width:0;gap:var(--space-2);min-height:36px;padding:var(--space-2) var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:inherit;text-align:left}
 :where([data-layout='desktop']) .schedbtn:hover{color:var(--ink)}
 :where([data-layout='desktop']) .schedmark{flex:none;width:18px;text-align:center}
@@ -206,10 +206,11 @@
 :where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
 :where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
+/* The first arrow's icon starts where the title over it does. */
+:where([data-layout='desktop']) .stepsnav>.btn-icon:first-child{margin-left:calc(-1 * var(--space-2))}
 :where([data-layout='desktop']) .steptab{min-height:36px;padding:var(--space-1) var(--space-3);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .steptab:hover{color:var(--ink)}
 :where([data-layout='desktop']) .steptab.on{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) .steparrow{width:36px;height:36px;padding:0}
 :where([data-layout='desktop']) .mrow{display:flex;align-items:center;gap:var(--space-2);flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-2));font-size:var(--fs-caption);color:var(--ink-2);font-variant-numeric:tabular-nums}
 :where([data-layout='desktop']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:var(--space-2);padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat;cursor:pointer}
 :where([data-layout='desktop']) .checkcircle:hover{border-color:var(--accent)}

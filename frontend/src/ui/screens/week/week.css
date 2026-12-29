@@ -1,5 +1,8 @@
 /* Week, on top of the shared week classes. */
 [data-layout] .wkhead { gap: var(--space-3); }
+/* The arrows' icons start where the cards under them do, and ⋯ ends there. */
+[data-layout='desktop'] .wkhead > .wkarrows { margin-left: calc(-1 * var(--space-3)); }
+[data-layout='desktop'] .week > .between > .row > .btn-icon:last-child { margin-right: calc(-1 * var(--space-3)); }
 [data-layout] .wkpanel { margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }

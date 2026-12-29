@@ -149,7 +149,7 @@
 :where([data-layout='phone']) .flowsum{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-1) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .pkaxis{position:sticky;top:-20px;z-index:calc(var(--z-raised) + 2);margin:0 calc(-1 * var(--space-4));padding:var(--space-2) var(--space-4) var(--space-1);background:var(--card);border-bottom:1px solid var(--hairline)}
 :where([data-layout='phone']) .paxis{position:relative;height:34px;font-size:var(--fs-caption);color:var(--ink-3)}
-:where([data-layout='phone']) .paxis .wk{top:16px;color:var(--accent-text);font-weight:var(--fw-strong)}
+:where([data-layout='phone']) .paxis .wk{top:16px;color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .prow{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='phone']) .prow.muted{color:var(--ink-3)}
 :where([data-layout='phone']) .prow.muted .pspan{background:var(--line)}

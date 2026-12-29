@@ -154,15 +154,16 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // Bake rye's Done is in the plan too, at the stretch's end.
   await next('Continue with 3 milestones');
 
-  // Inbox: Process gives the item a home, then a line says what was sorted, with focus on it.
+  // Inbox: Process gives the item a home and a week, then a line says what was sorted, with focus on it.
   await expect(page.getByRole('heading', { name: 'Step 4 of 5, Inbox. Give each item a home' })).toBeFocused();
   await (phone ? next('Process 1 item') : page.getByRole('button', { name: 'Process 1 item' }).click());
   const cards = page.getByRole('dialog', { name: 'Process Inbox' });
+  await cards.getByRole('button', { name: 'Add to this week' }).click();
   await processTo(page, phone, 'Bake a sourdough loaf');
   // The only item, so Process closes itself.
   await expect(cards).toHaveCount(0);
   // Under the project's next milestone, which Process chooses unless another is picked.
-  await expect(page.locator('.toast')).toContainText(/to Bake a sourdough loaf, under [^.]+\./);
+  await expect(page.locator('.toast')).toContainText(/to Bake a sourdough loaf, under [^.]+ and to this week\./);
   await expect(page.getByText('1 sorted. Your Inbox is clear.')).toBeFocused();
   await next('Continue to Finish');
 
@@ -184,6 +185,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
   // Nothing new has reached the Inbox since its step, so weekly planning starts on Pick tasks.
   await expect(steps.getByRole('button', { name: phone ? 'Pick' : '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+  // It opens on this week, not planned yet, with the item added to it in the stretch's Inbox step.
+  await expect(page.getByRole('button', { name: /^1h this week: Buy a banneton/ })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await openCurrentPlan(page);
   const nextPlan = plan.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' });

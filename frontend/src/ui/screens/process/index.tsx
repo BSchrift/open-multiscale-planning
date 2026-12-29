@@ -20,8 +20,7 @@
 // Tags change as they go, inside its Undo.
 //
 // params.planning is the week being planned, so Add to this week adds to that plan; params.item opens on one item.
-// params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
-// and the week isn't offered, since weekly planning follows.
+// params.stretchStart and stretchEnd are the stretch being planned: its projects come first, and new projects end with it.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
@@ -922,7 +921,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(canLater ? { l: () => setLatering(true) } : {}),
-      ...(stretch ? {} : { w: () => toggleWeek('this'), n: () => toggleWeek('next') }),
+      w: () => toggleWeek('this'),
+      n: () => toggleWeek('next'),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
     const fn = keys[k];
@@ -966,9 +966,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       {cap(k)}
     </kbd>
   );
-  // Planning a stretch, weekly planning comes next, so the week isn't offered. Otherwise the pills choose the week: this
-  // week or next, or planning a week, that week or the one after.
-  const weekToggle = stretch ? null : (
+  // The pills choose the week: this week or next, or planning a week, that week or the one after.
+  const weekToggle = (
     <>
       <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
@@ -1220,7 +1219,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onKeepGoing={waiting ? () => retarget(null) : undefined}
       />
     ) : null;
-  const weekKeys: [string, string][] = stretch ? [] : [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
+  const weekKeys: [string, string][] = [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} later={laterOn} onClose={() => setAllKeys(false)} />;
 
   if (phone) {

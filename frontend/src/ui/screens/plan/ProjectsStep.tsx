@@ -1,7 +1,7 @@
 // The Projects step: every project on one timeline with the stretch as a band. A solid diamond is in the plan and a
 // hollow one isn't. Click a name to add or take it out, drag a diamond or type a date, drag Done to change the end.
-// Each project's goal sits under its name, to change in place. Overdue comes first; then active projects in added
-// order, so a row never jumps while its dates are dragged, and + Add project after them. Every change goes through
+// Each project's goal sits under its name, to change in place. Add project is at the top. Overdue comes first in the
+// list; then active projects in added order, so a row never jumps while its dates are dragged. Every change goes through
 // act, so the pinned Undo line takes them back newest first.
 
 import { useRef, useState } from 'react';
@@ -1008,7 +1008,13 @@ export function ProjectsStep(props: {
         <StepHead head={props.head}>{`What will you reach by ${formatDate(st.end)}?`}</StepHead>
         <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
         {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
+        <div>
+          <Button size="compact" icon="plus" type="button" onClick={() => setAdding(true)}>
+            Add project
+          </Button>
+        </div>
       </div>
+      {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
       {calls.length > 0 && (
         <section className="stack8" aria-label={`Overdue (${calls.length})`}>
           <h3>{`Overdue (${calls.length})`}</h3>
@@ -1031,12 +1037,6 @@ export function ProjectsStep(props: {
           </div>
         )}
         {active.map(row)}
-        <div className={phone ? 'planadd' : 'planadd planlater'}>
-          <Button size="compact" icon="plus" type="button" onClick={() => setAdding(true)}>
-            Add project
-          </Button>
-        </div>
-        {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
         {later.length > 0 && <Caret open={laterOpen} label={`Paused or starting later (${later.length})`} onToggle={() => setLaterOpen(!laterOpen)} phone={phone} />}
         <Fold open={laterOpen}>{later.map(row)}</Fold>
         <Legend phone={phone} />

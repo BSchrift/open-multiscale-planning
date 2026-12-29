@@ -4,7 +4,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openGoal, openProjectPopup, openSeeded, pane, screenStill, settled } from './seed';
+import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -121,15 +121,43 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     // A tag typed in a title: its list opens under the field, whole and on the screen, with the form's button in reach.
     if (phone) await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
     const adding = page.getByRole('form', { name: 'Add a one off' });
-    const title = adding.getByLabel('Title');
-    await title.click();
-    await title.pressSequentially('Buy paint #err');
+    const field = adding.getByLabel('Title');
+    await field.click();
+    await field.pressSequentially('Buy paint #err');
     const tags = page.getByRole('listbox', { name: 'Tags' });
     await expect(tags.getByRole('option')).toHaveCount(2);
     await expect(tags).toBeInViewport({ ratio: 1 });
-    const [under, listed] = [await box(title), await box(tags)];
+    const [under, listed] = [await box(field), await box(tags)];
     expect(listed.y).toBeGreaterThanOrEqual(under.y + under.height);
     expect(listed.x >= 0 && listed.x + listed.width <= width, "the tags' list is off the screen").toBe(true);
     if (phone) await expect(adding.getByRole('button', { name: 'Add one off' })).toBeInViewport({ ratio: 1 });
+    await field.fill('');
+    if (phone) await adding.getByRole('button', { name: 'Cancel' }).click();
+
+    // Planning a stretch: Add project and Add practice are at the top of their steps, in sight as the step opens.
+    await go(page, 'Plan');
+    await openCurrentPlan(page);
+    await pane(page, 'Plan').getByRole('button', { name: 'More for Plan' }).click();
+    await page.getByRole('menuitem', { name: 'Plan the next stretch early' }).click();
+    const step = (name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
+    for (const [name, add] of [['Practices', 'Add practice'], ['Projects', 'Add project']] as const) {
+      await step(name);
+      await expect(page.getByRole('heading', { name: new RegExp(`${name}\\.`) })).toBeFocused();
+      await expect(page.getByRole('button', { name: add, exact: true })).toBeInViewport({ ratio: 1 });
+      expect(await page.locator('.flowpane').evaluate((p) => p.scrollWidth - p.clientWidth), `planning's ${name} scrolls sideways`).toBe(0);
+    }
+    // A row's Process, a computer's only: its words in the middle of its box, which hover fills.
+    if (!phone) {
+      await seed(page, [{ type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Call the plumber' } }]);
+      await step('Inbox');
+      const process = page.getByRole('button', { name: 'Process Call the plumber' });
+      const [before, after] = await process.evaluate((b) => {
+        const words = document.createRange();
+        words.selectNodeContents(b);
+        const [r, t] = [b.getBoundingClientRect(), words.getBoundingClientRect()];
+        return [t.left - r.left, r.right - t.right];
+      });
+      expect(before).toBeCloseTo(after!, 0);
+    }
   });
 }

@@ -126,7 +126,7 @@ export function ReviewStep(props: {
               <h3>Next planning</h3>
               <div>{planningWhen(shown)}</div>
             </div>
-            <Button variant="quiet" type="button" aria-label={`Change when to plan ${nextName}`} onClick={() => setChoosing(true)}>
+            <Button variant="quiet" className="rowend" type="button" aria-label={`Change when to plan ${nextName}`} onClick={() => setChoosing(true)}>
               Change
             </Button>
           </section>

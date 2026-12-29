@@ -548,6 +548,26 @@ describe('Planning ahead', () => {
       expect(screen.getByRole('button', { name: 'Add practice' })).toHaveFocus();
     });
 
+    it.each([
+      ['practices', 'Add practice', 'Edit Stretch'],
+      // Over Overdue too, which comes first in the list.
+      ['projects', 'Add project', 'Mark done: Make a starter'],
+    ] as const)('%s start with %s, its form opening over the first of them', async (step, name, first) => {
+      await flow(layout, step);
+      const add = await screen.findByRole('button', { name });
+      const row = screen.getByRole('button', { name: first });
+      const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(screen.getByRole('heading', { name: /^Step/ }), add)).toBe(true);
+      expect(before(add, row)).toBe(true);
+      await userEvent.click(add);
+      const form = screen.getByRole('form', { name });
+      expect(within(form).getByRole('textbox', { name: 'Name' })).toHaveFocus();
+      // On phone it's a sheet.
+      if (layout === 'desktop') expect([before(add, form), before(form, row)]).toEqual([true, true]);
+      await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(add).toHaveFocus());
+    });
+
     it('Add practice closes the form and shows the new practice as a summary, with focus on its Edit', async () => {
       await flow(layout, 'practices');
       const add = await screen.findByRole('button', { name: 'Add practice' });

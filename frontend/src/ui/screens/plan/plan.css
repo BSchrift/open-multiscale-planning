@@ -15,6 +15,11 @@
   padding: var(--space-3) var(--space-4);
 }
 
+/* The Inbox's rows reach the card's edges, with room of their own, as they do on the Inbox. */
+[data-layout] .planflow .inboxlist {
+  padding: 0;
+}
+
 /* A first row's line would double the card's edge. */
 [data-layout] .planflow .card > :first-child,
 [data-layout] .planflow .card > :first-child > :first-child {
@@ -405,10 +410,6 @@
 [data-layout] .planflow .goalpick .pickrow[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-tint);
-}
-
-[data-layout] .planflow .planadd {
-  padding: var(--space-2) 0;
 }
 
 [data-layout] .planflow .changed {

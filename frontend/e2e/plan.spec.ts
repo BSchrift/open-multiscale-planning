@@ -247,9 +247,13 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   const heading = page.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' });
   await expect(heading).toBeFocused();
   const card = page.getByRole('region', { name: 'Learn to bake bread' });
+  // Its counts open to them.
+  const under = card.getByRole('button', { name: '1 project, Learn to bake bread' });
+  if (phone) await expectTapTarget(under);
+  await under.click();
   const block = card.getByRole('button', { name: 'Open project Bake a sourdough loaf' });
   await expect(block).toContainText('On track');
-  // The goal stays the card's heading: larger and heavier than its projects' names, which come before + Project.
+  // The goal stays the card's heading: larger and heavier than its projects' names.
   const look = (l: Locator) => l.evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), weight: Number(getComputedStyle(e).fontWeight) }));
   const goalLook = await look(card.getByRole('heading', { level: 3, name: 'Learn to bake bread' }));
   const projectLook = await look(block.getByText('Bake a sourdough loaf', { exact: true }));

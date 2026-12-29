@@ -49,7 +49,7 @@
 :where([data-layout='desktop']) .plantrack .cthandle{top:4px}
 :where([data-layout='desktop']) .plantrack .cthandle::after{top:6px;bottom:6px}
 :where([data-layout='desktop']) .cttip.drag::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);background:var(--ink);color:var(--on-accent);font-size:var(--fs-caption);white-space:nowrap;z-index:calc(var(--z-raised) + 4)}
-:where([data-layout='desktop']) .planline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);padding:0 0 var(--space-3) var(--space-8);font-size:var(--fs-meta)}
+:where([data-layout='desktop']) .planline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .planms{display:inline-flex;align-items:center}
 :where([data-layout='desktop']) .planname,:where([data-layout='desktop']) .plandate{min-height:32px;padding:var(--space-1) var(--space-1);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .planname:hover,:where([data-layout='desktop']) .plandate:hover{background:var(--wash)}
@@ -57,7 +57,7 @@
 :where([data-layout='desktop']) .plandate.late{color:var(--danger)}
 :where([data-layout='desktop']) .planms.off .planname{color:var(--ink-3)}
 :where([data-layout='desktop']) .planform{padding:0 0 var(--space-3) var(--space-8)}
-:where([data-layout='desktop']) .planlater{border-top:1px solid var(--line);padding:var(--space-1) 0}
+:where([data-layout='desktop']) .planlater{border-top:1px solid var(--hairline);padding:var(--space-1) 0}
 :where([data-layout='desktop']) .pxwrap{position:fixed;inset:0;z-index:var(--z-dialog);display:flex;justify-content:center;padding:var(--space-12) var(--space-6);background:var(--scrim)}
 :where([data-layout='desktop']) .pxcard{display:flex;flex-direction:column;gap:var(--space-4);width:100%;max-width:1040px;padding:var(--space-6) var(--space-8);overflow:auto;border-radius:var(--radius-sheet);background:var(--card);box-shadow:var(--shadow-3)}
 :where([data-layout='desktop']) .pxtop{display:flex;align-items:center;gap:var(--space-4)}
@@ -144,15 +144,16 @@
 :where([data-layout='desktop']) .picklay{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}
 :where([data-layout='desktop']) .pickmain{flex:999 1 520px;min-width:0}
 :where([data-layout='desktop']) .pickside{flex:1 1 260px;min-width:0;position:sticky;top:8px}
-:where([data-layout='desktop']) .qline{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:var(--space-1) var(--space-3);align-items:center;padding:var(--space-3) 0;border-top:1px solid var(--line)}
-:where([data-layout='desktop']) .qline.qhead{border-top:0;padding:0 0 var(--space-1)}
+/* Every row starts at one line: the name level with its timeline, then what's under each. */
+:where([data-layout='desktop']) .qline{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:var(--space-1) var(--space-4);align-items:start;padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
+:where([data-layout='desktop']) .qline.qhead{align-items:center;border-top:0;padding:0 0 var(--space-1)}
 :where([data-layout='desktop']) .qcaret{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--line);border-radius:var(--radius-block);background:var(--card);font-size:var(--fs-body)}
 :where([data-layout='desktop']) .qpop{position:absolute;top:100%;left:0;z-index:calc(var(--z-raised) + 4);width:320px;background:var(--card);box-shadow:var(--shadow-2)}
 :where([data-layout='desktop']) .planitem{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .qline.muted{color:var(--ink-3)}
 :where([data-layout='desktop']) .qline.muted .pspan{background:var(--line)}
-:where([data-layout='desktop']) .qname{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}
-:where([data-layout='desktop']) .qbtn{display:flex;align-items:center;gap:var(--space-2);min-height:44px;padding:0;border:0;background:transparent;color:inherit;text-align:left}
+:where([data-layout='desktop']) .qname{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);min-width:0}
+:where([data-layout='desktop']) .qbtn{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap-compact);padding:0;border:0;background:transparent;color:inherit;text-align:left}
 :where([data-layout='desktop']) .paxis{position:relative;height:36px;font-size:var(--fs-caption);color:var(--ink-3)}
 :where([data-layout='desktop']) .paxis .wk{top:18px;color:var(--project-ink);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .pcard{display:flex;flex-direction:column;gap:var(--space-2);margin:0 0 var(--space-3) calc(var(--space-8) + var(--space-2));padding:var(--space-3);border-radius:var(--radius-control);background:var(--wash)}

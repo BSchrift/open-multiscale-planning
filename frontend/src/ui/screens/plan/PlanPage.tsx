@@ -17,7 +17,11 @@ import type { PlanData } from './data';
 
 const pageClass = (plan: PlanModel) => (plan.phone ? 'planpage' : 'planpage wide');
 
-/** The cards. Back from what one opened, focus goes to the card again, or to Archived once its goal has gone there. */
+/**
+ * The cards. Back from what one opened, focus goes to what was pressed: a goal, a project's bar, its name on its goal's
+ * card or in Archived. Gone from there, as a project marked done on its page has, it goes to another of those that opens
+ * the same, or to Archived.
+ */
 function CardsPage(props: { plan: PlanModel }) {
   const { plan } = props;
   const nav = useNav();
@@ -25,17 +29,21 @@ function CardsPage(props: { plan: PlanModel }) {
   const opened = useRef<string | null>(null);
   const shown = useContext(PaneShown);
   const land = useFocusLanding();
-  // The card, or the bar of a project opened from the current plan's.
-  const cardOf = (key: string) => box.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(key)}"] .pcopen, [data-bar="${CSS.escape(key)}"]`);
+  const pressed = useRef<HTMLElement | null>(null);
+  const placeOf = (key: string) => {
+    if (pressed.current?.isConnected) return pressed.current;
+    const id = CSS.escape(key);
+    return box.current?.querySelector<HTMLElement>(`[data-card="${id}"] .pcopen, .pcgoals [data-project="${id}"]`) ?? box.current?.querySelector<HTMLElement>('.archived .seclabel');
+  };
   useEffect(() => {
     const key = opened.current;
     if (!shown || !key) return;
     opened.current = null;
     // Its goal deleted, focus is on the toast's Undo.
     if (document.activeElement?.closest('.toast')) return;
-    cardOf(key)?.focus({ preventScroll: true });
-    // The card is still here as the page shows, and goes once the page has read that its goal was dropped.
-    land(() => (cardOf(key) ? null : box.current?.querySelector<HTMLElement>('.archived .seclabel')));
+    placeOf(key)?.focus({ preventScroll: true });
+    // It's still here as the page shows, and goes, or moves, once the page has read what changed on what it opened.
+    land(() => (placeOf(key) === document.activeElement ? null : placeOf(key)));
   }, [shown]);
   const open = (key: string, more: RouteParams = {}) => {
     opened.current = key;
@@ -46,7 +54,7 @@ function CardsPage(props: { plan: PlanModel }) {
     nav.go('plan', { project: id });
   };
   return (
-    <div ref={box} className={pageClass(plan)}>
+    <div ref={box} className={pageClass(plan)} onClickCapture={(event) => (pressed.current = (event.target as Element).closest('button'))}>
       <Cards plan={plan} onOpen={open} onProject={openProject} onCadence={() => open(PLAN, { cadence: 'edit' })} />
     </div>
   );

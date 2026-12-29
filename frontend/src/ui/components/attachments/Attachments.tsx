@@ -123,14 +123,12 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
       ) : (
         <>
           <div className="attachadds">
-            <Button ref={linkButton} {...btn} type="button" onClick={() => setLinking(true)}>
-              <Icon name="link" />
+            <Button ref={linkButton} {...btn} icon="link" type="button" onClick={() => setLinking(true)}>
               Add link
             </Button>
             {photos.offered && (
               <>
-                <Button ref={photoButton} {...btn} type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
-                  <Icon name="photo" />
+                <Button ref={photoButton} {...btn} icon="photo" type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
                   Add photo
                 </Button>
                 {/* The system's photo picker. On iPhone its own menu offers the camera and the library. */}

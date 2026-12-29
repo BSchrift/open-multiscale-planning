@@ -78,9 +78,11 @@ export function UnscheduledSection(props: { items: readonly LaneItem[] }) {
         ))}
         {/* Week would close a flow it opened over, such as planning's, so there only the suggested times are offered. */}
         {!nav.flow && (
-          <Button variant="quiet" size="compact" type="button" onClick={() => (leave?.() ?? true) && nav.go('week', { place: item.id })}>
-            Choose a time
-          </Button>
+          <div className="whenadd">
+            <Button variant="quiet" size="compact" type="button" onClick={() => (leave?.() ?? true) && nav.go('week', { place: item.id })}>
+              Choose a time
+            </Button>
+          </div>
         )}
       </div>
       {item.note && <p className="small">{item.note}</p>}

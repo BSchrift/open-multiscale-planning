@@ -43,6 +43,7 @@
 
 [data-layout] .notesbar {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-1);
   border-bottom: 1px solid var(--hairline);
@@ -65,6 +66,12 @@
   [data-layout] .notestool:hover {
     background: var(--wash);
   }
+}
+
+/* As big as Link's word beside them, once that's the bigger. */
+[data-layout] .notestool svg {
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 [data-layout='phone'] .notestool {

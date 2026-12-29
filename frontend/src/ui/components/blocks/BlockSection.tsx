@@ -299,11 +299,11 @@ export function BlockSection(props: {
                 <Button
                   key={c}
                   variant={c === 'done' ? loud : 'secondary'} size="compact"
+                  icon={c === 'not' ? 'not-done' : c}
                   type="button"
                   pending={actions.pending}
                   onClick={() => (c === 'partly' ? setLeft(practice ? halfOfPractice(block) : task ? partlyLeft(task, block) : workMinutes(block)) : answer(c))}
                 >
-                  <Icon name={c === 'not' ? 'not-done' : c} size={16} />
                   {words[c]}
                 </Button>
               ))}
@@ -335,8 +335,7 @@ export function BlockSection(props: {
             )
           )}
           {doable && (
-            <Button size="compact" type="button" pending={actions.pending} onClick={done}>
-              <Icon name="done" size={16} />
+            <Button size="compact" icon="done" type="button" pending={actions.pending} onClick={done}>
               Mark done
             </Button>
           )}

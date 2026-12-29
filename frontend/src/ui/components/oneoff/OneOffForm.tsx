@@ -175,8 +175,8 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
                   <input id={ids.to} className="field oodatefield" type="date" min={draft.from || undefined} value={draft.to} onChange={(e) => put({ to: e.target.value })} />
                 </>
               ) : (
-                <div>
-                  <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
+                <div className="whenadd">
+                  <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
                     Add end date
                   </Button>
                 </div>
@@ -185,9 +185,10 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
             </div>
           </div>
         ) : (
-          <div>
+          <div className="whenadd">
             <Button
               ref={focusOn('addDay')}
+              variant="quiet"
               size="compact"
               type="button"
               icon="plus"
@@ -271,9 +272,10 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
           {tod !== 'between' && <Switch checked={draft.deadline} onChange={(deadline) => put({ deadline })} label="Deadline" />}
           {timeable &&
             (tod === 'none' ? (
-              <div>
+              <div className="whenadd">
                 <Button
                   ref={focusOn('addTime')}
+                  variant="quiet"
                   size="compact"
                   type="button"
                   icon="plus"

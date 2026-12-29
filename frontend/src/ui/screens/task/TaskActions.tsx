@@ -19,7 +19,6 @@ import { LeavePopup } from '../../components/blocks/BlockSection';
 import { dayName } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 import { LaterDateForm, laterEntries, LaterSheet, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -164,13 +163,13 @@ export function TaskActions(props: {
         )}
         <Button
           size="compact"
+          icon="done"
           type="button"
           onClick={() => {
             landHere();
             void week.markDone(task);
           }}
         >
-          <Icon name="done" size={16} />
           Mark done
         </Button>
         {laterable &&
@@ -183,13 +182,13 @@ export function TaskActions(props: {
             <Button
               ref={laterButton}
               size="compact"
+              iconEnd="chevron-down"
               type="button"
               aria-haspopup={phone ? 'dialog' : 'menu'}
               aria-expanded={phone ? laterSheet : !!laterAt}
               onClick={openLater}
             >
               Later
-              <Icon name="chevron-down" size={16} />
             </Button>
           ))}
         {timed && !props.offered && (

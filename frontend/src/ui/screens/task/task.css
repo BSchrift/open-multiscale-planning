@@ -72,8 +72,8 @@
 }
 
 [data-layout] .taskpopname .pen svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
 }
 
 @media (hover: hover) {
@@ -282,9 +282,17 @@
   gap: var(--space-3);
 }
 
-/* With no box of their own, Add tag's and Choose a time's words start level with the fields. */
-[data-layout='desktop'] .taskpopbody :is(.tagfieldsec, .blocksecacts) > .btn.plain {
-  padding-inline: var(--space-1);
+/* Add tag's words start level with the labels and fields, as Add day's do (shell.css, .whenadd). */
+@media not (prefers-contrast: more) {
+  [data-layout='desktop'] .taskpopbody .tagfieldsec > .btn.plain {
+    margin-inline: calc(-1 * (var(--space-2) + var(--border-hairline))) var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
+
+/* On desktop, Choose a time takes a line of its own under the times, so it starts level however many there are. */
+[data-layout='desktop'] .blocksecacts > .whenadd {
+  flex-basis: 100%;
 }
 
 /* A dropped task's pill, clear of the name's focus ring. */

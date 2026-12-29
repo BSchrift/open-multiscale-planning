@@ -271,7 +271,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await answers(popped);
     await popped.getByRole('button', { name: 'Cancel' }).click();
     await go(page, 'Inbox');
-    await pane(page, 'Inbox').getByRole('button', { name: /^Process \d+ items/ }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: /^Process \d+ item/ }).click();
     const process = page.getByRole('dialog', { name: 'Process Inbox' });
     await process.getByRole('button', { name: /^More for / }).click();
     await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();

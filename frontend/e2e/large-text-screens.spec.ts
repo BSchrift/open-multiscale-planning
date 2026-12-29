@@ -261,7 +261,7 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['some chosen', async (page) => (await press(page, 'Select'), await press(page, 'Select all'))],
     ['One offs', (page) => tab(page, 'One offs'), ['Add one off', 'Change the water filter']],
     ["a one off's popup, a day added", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))],
-    ["a task's Delete, asked first", async (page) => (await tab(page, 'Inbox'), await press(page, 'Cancel'), await press(page, 'Book the car service'), await press(page, 'Delete task'))],
+    ["a task's Delete, asked first", async (page) => (await tab(page, 'Inbox'), await press(page, 'Cancel'), await press(page, 'Book the car service'), await press(page, 'Delete task…'))],
     ['Process', (page) => press(page, /^Process \d+ items/), ['Later']],
   ]],
   ['More', planned, [

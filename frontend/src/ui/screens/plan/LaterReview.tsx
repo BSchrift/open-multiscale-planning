@@ -128,12 +128,12 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
   };
 
   const row = (t: Task, how: 'keep' | 'back', group: 'untouched' | 'undated') => (
-    <div key={t.id} className="between strow laterrow">
+    <div key={t.id} className="between strow">
       <span className="grow">
         <span className="lineblock">{t.title}</span>
         <span className="small quiet lineblock">{line(t)}</span>
       </span>
-      <span className="row laterrowbtns">
+      <span className="row">
         <Button
           {...btn}
           type="button"

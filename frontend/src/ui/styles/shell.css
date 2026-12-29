@@ -1139,7 +1139,9 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* None at all: with any length, every element fades its colour as light and dark switch, each nested one after its
+       parent, and names kept the old one's for a moment. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

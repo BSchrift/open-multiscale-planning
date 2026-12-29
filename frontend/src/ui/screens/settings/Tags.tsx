@@ -275,11 +275,11 @@ function TagRow(props: {
           </p>
           {merge && (
             <div className="row">
-              <Button size={size} variant="primary" type="button" onClick={() => props.onMerge(merge.tag)}>
-                Merge into #{merge.tag}
-              </Button>
               <Button size={size} type="button" onClick={props.onCancel}>
                 Cancel
+              </Button>
+              <Button size={size} variant="primary" type="button" onClick={() => props.onMerge(merge.tag)}>
+                Merge into #{merge.tag}
               </Button>
             </div>
           )}

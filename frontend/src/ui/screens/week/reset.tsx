@@ -128,11 +128,11 @@ export function ResetWeek(props: {
             <p>{`${cap(name)} then shows as not planned, so you can plan it again. You can undo this.`}</p>
           </div>
           <div className="row">
-            <Button {...btn} variant="primary" type="button" onClick={confirm}>
-              Reset plan
-            </Button>
             <Button {...btn} type="button" onClick={() => setAsking(false)}>
               Cancel
+            </Button>
+            <Button {...btn} variant="primary" type="button" onClick={confirm}>
+              Reset plan
             </Button>
           </div>
         </Sheet>

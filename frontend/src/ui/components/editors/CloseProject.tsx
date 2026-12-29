@@ -111,11 +111,11 @@ export function DropQuestion(props: {
         {cost && ` and its ${cost} left`}?
       </div>
       <div className="row">
-        <Button variant="destructive" filled size="compact" className="grow" type="button" onClick={props.onYes}>
-          Yes, drop
-        </Button>
         <Button size="compact" type="button" autoFocus onClick={no}>
           Cancel
+        </Button>
+        <Button variant="destructive" filled size="compact" className="grow" type="button" onClick={props.onYes}>
+          Yes, drop
         </Button>
       </div>
     </div>
@@ -432,7 +432,7 @@ export function CloseDialog(props: {
           {rows.map((t) => row(t, !follow || n === 1))}
         </ul>
       </div>
-      <div className="clfoot">{phone ? [...buttons].reverse() : buttons}</div>
+      <div className="clfoot">{buttons}</div>
       {open && picking !== undefined && (
         <PlacePicker
           label={picking}

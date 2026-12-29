@@ -591,10 +591,11 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Leave a view | **Close** | | | popups, sheets and editors |
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
+- **A question's Cancel, or Back, comes first and its Yes last,** as Delete's do.
 - **Delete asks first, everywhere; Drop doesn't.** Delete asks Delete {name}? with Cancel, which has focus, and Yes, delete
   (`DeleteQuestion`), and has Undo in its toast after. Drop runs at once, with Undo in its toast. A project is the
   exception, since closing it closes its open tasks too. With no open tasks, Mark done runs at once, as a task's does, and
-  Drop asks in place, as in Drop Kitchen renovation? with Yes, drop and Cancel.
+  Drop asks in place, as in Drop Kitchen renovation? with Cancel and Yes, drop.
   With open tasks both open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each
   task's row sets where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2
   tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,

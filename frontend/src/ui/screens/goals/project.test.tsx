@@ -291,6 +291,7 @@ describe('A project’s page', () => {
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(within(fix).getByText('Drop Make a starter?')).toBeVisible();
+    expect(within(fix).getAllByRole('button', { name: /^(Back|Drop milestone)$/ }).map((b) => b.textContent)).toEqual(['Back', 'Drop milestone']);
     expect(within(fix).getByText('Drop Make a starter?').childNodes).toHaveLength(1);
     expect(within(fix).queryByText(/stays on record/)).toBeNull();
     expect(within(fix).getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();

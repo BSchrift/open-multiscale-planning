@@ -192,6 +192,14 @@ export async function textSize(page: Page, body: number): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
 
+/** In a task's row in a preview, its name and its buttons: the name from the row's left edge, the buttons beside it. */
+export async function expectRowBeside(row: Locator): Promise<void> {
+  const [whole, name, last] = await Promise.all([row, row.locator('> .grow'), row.getByRole('button').last()].map(async (l) => (await l.boundingBox())!));
+  expect(Math.abs(name!.x - whole!.x), 'the name starts away from the left edge').toBeLessThanOrEqual(1);
+  expect(name!.y < last!.y + last!.height && last!.y < name!.y + name!.height, 'the buttons are not beside the name').toBe(true);
+  expect(whole!.height, 'the row is taller than its name and its buttons').toBeLessThanOrEqual(Math.max(name!.height, last!.height) + 2 * 12 + 2);
+}
+
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
 export async function expectTapTarget(target: Locator): Promise<void> {
   // A control that isn't there fails here, by name, rather than as a timeout in the wait below, which reads like an

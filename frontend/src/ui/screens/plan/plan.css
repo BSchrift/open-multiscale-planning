@@ -585,27 +585,18 @@
   border-color: var(--oneoff-ink);
 }
 
-/* A Later row and the sheet's heading: the name keeps room to read, and once the buttons leave too little, as at the
-   larger text sizes, they go under it, kept together on one line. */
-[data-layout] .laterrow,
+/* Later's heading: Close goes under it once there's no room beside. */
 [data-layout] .laterhead {
   flex-wrap: wrap;
 }
 
-[data-layout] .laterrow > .grow {
-  flex: 1 1 9em;
-  min-width: 0;
-}
-
-[data-layout] .laterrowbtns {
-  flex: none;
-  flex-wrap: nowrap;
-}
-
-/* A task in planning's previews of a goal's own tasks and Later one offs, with its answers: beside its name on desktop. */
+/* A task in planning's previews of a goal's own tasks and Later one offs, with its answers beside its name: the name keeps
+   room to read, and once the buttons leave too little, as at the larger text sizes, they go under it, kept together on
+   one line. */
 [data-layout] .strow {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   padding: var(--space-3) 0;
   border-top: var(--border-hairline) solid var(--hairline);
@@ -621,9 +612,18 @@
   padding: var(--space-3) var(--space-4);
 }
 
+[data-layout] .strow > .grow {
+  flex: 1 1 9em;
+  min-width: 0;
+}
+
+[data-layout] .strow > .row {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
 @media (max-width: 880px) {
   [data-layout='desktop'] .strow {
     display: flex;
-    align-items: stretch;
   }
 }

@@ -142,11 +142,11 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     expect(field).toHaveAttribute('aria-describedby', ask.id);
     expect(ask).toHaveAttribute('aria-live', 'polite');
     expect(await tagsOf(t, 'task', 'i2')).toEqual(['errand']);
-    // Tab reaches Merge into #errands, then Cancel.
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'Merge into #errands' })).toHaveFocus();
+    // Tab reaches Cancel, then Merge into #errands.
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Merge into #errands' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Merge into #errands' }));
     await screen.findByText('Merged #errand into #errands.');

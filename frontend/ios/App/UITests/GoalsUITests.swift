@@ -44,7 +44,7 @@ final class GoalsUITests: ShellTestCase {
         app.tap(app.labeled("Edit Draft ten chapters"), until: renamed)
         let drop = app.webButton("Yes, drop")
         app.tapWeb("Drop", until: drop)
-        drop.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 40, dy: 0)).tap()
+        drop.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0)).tap()
         gone(drop)
         exists(app.webButton("Drop"))
         app.tapWeb("Cancel")

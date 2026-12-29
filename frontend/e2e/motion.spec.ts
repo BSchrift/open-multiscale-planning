@@ -728,6 +728,26 @@ test('with reduced motion nothing moves: folds open and shut and the screen chan
   expect(await stillRunning(page)).toBe(0);
 });
 
+// Every element's colour used to fade for a moment, each nested one after its parent, so some names kept light's colour.
+test('with reduced motion everything takes its new colours at once as the system goes dark', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await openPlan(page);
+  const changed = page.evaluate(
+    () =>
+      new Promise<{ running: number; ink: string[] }>((done) =>
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          const words = [...document.querySelectorAll<HTMLElement>('.pane h1, .pane h2, .pane button')].filter((e) => e.checkVisibility());
+          const ink = words.map((e) => getComputedStyle(e).color);
+          const running = document.getAnimations().length;
+          setTimeout(() => done({ running, ink: words.filter((e, i) => getComputedStyle(e).color !== ink[i]).map((e) => e.textContent!) }), 500);
+        }),
+      ),
+  );
+  await page.evaluate(() => 0);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await changed).toEqual({ running: 0, ink: [] });
+});
+
 // Each lasts as long as its token says, in a build as in development, by the animations' own timing: a build writes 200ms
 // as .2s, and code that read the number alone drew 0.2ms of motion. These three take a duration from the stylesheet in
 // code, so nothing but a build shows it wrong. CI runs this spec on one at both sizes (e2e/built, and the Mac app's).

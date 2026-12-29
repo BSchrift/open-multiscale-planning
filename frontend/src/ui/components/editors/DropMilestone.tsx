@@ -44,11 +44,11 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
         </fieldset>
       )}
       <div className="row fixacts">
-        <Button variant="primary" size="compact" type="button" onClick={drop}>
-          Drop milestone
-        </Button>
         <Button size="compact" type="button" onClick={props.onBack}>
           Back
+        </Button>
+        <Button variant="primary" size="compact" type="button" onClick={drop}>
+          Drop milestone
         </Button>
       </div>
     </div>

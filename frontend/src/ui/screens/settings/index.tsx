@@ -267,6 +267,9 @@ function Calendar(props: { layout: Layout }) {
       <Fold open={!!sync && !!calendar?.connected && confirming} className="stack8">
           <p>Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.</p>
           <div className="row">
+            <Button {...btn} type="button" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
             <Button
               {...btn}
               variant="primary"
@@ -275,9 +278,6 @@ function Calendar(props: { layout: Layout }) {
               onClick={() => sync && void call(sync.disconnectCalendar).then(() => setConfirming(false))}
             >
               Disconnect Google Calendar
-            </Button>
-            <Button {...btn} type="button" onClick={() => setConfirming(false)}>
-              Cancel
             </Button>
           </div>
       </Fold>

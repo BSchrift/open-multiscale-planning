@@ -1094,7 +1094,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   hyphens: auto;
 }
 
-[data-text='large'] :is(.btn:not(.btn-icon), .link, .weekpill, .estbtn) {
+[data-text='large'] :is(.btn:not(.btn-icon, .tagfilterbtn), .link, .weekpill, .estbtn) {
   max-width: 100%;
   overflow-wrap: anywhere;
   white-space: normal;

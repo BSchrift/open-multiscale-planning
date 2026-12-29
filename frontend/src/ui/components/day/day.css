@@ -205,6 +205,11 @@
   margin-left: calc(var(--tap) + var(--space-1));
 }
 
+/* Its day's name stays whole there, the calendar going under it instead. */
+.dlbig .dlend .btn {
+  overflow-wrap: normal;
+}
+
 /* No day yet, at the end of a day's list (useNoDay): on desktop its button is a line across the list, under a hairline; on
    phone it ends Add task's line (today.css). */
 .dlnoday {

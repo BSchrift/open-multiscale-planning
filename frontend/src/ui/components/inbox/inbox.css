@@ -136,6 +136,11 @@
   flex: 1 1 0;
 }
 
+/* At the accessibility text sizes they go under one another once their words don't fit a line. */
+[data-text='large'] .inboxacts > .btn {
+  flex-basis: auto;
+}
+
 /* Delete's question takes its own line, over its two answers. */
 [data-layout='phone'] .inboxacts > .strong {
   flex: 1 1 100%;

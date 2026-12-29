@@ -341,6 +341,8 @@
 /* At the accessibility text sizes the time beside a name squeezed it until short words broke mid-word, so the time goes on its own line under the name, which takes the whole width. */
 :where([data-layout]) .flowpane.big .planning .tk.editrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout]) .flowpane.big .planning .tk.editrow>:is(.tq,.tpw){grid-column:2;justify-content:flex-start}
+/* What needs you has its answer under it. */
+[data-text='large'] .needrow{grid-template-columns:minmax(0,1fr);justify-items:start}
 /* And a time wider than what's beside the check wraps inside its pill. */
 [data-text='large'] .tp{max-width:100%;white-space:normal}
 /* What's planned: a name takes its line, with its meter and figure, or its time and ×, on the next. */

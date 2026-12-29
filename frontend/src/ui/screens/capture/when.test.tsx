@@ -516,7 +516,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('places it in a project chosen in Send to', async () => {
     const t = await opened();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
     await userEvent.type(field(), 'Buy brushes');
     await userEvent.click(save());
     expect(await screen.findByText('Saved to Paint the fence, 3pm to 3:30pm')).toBeVisible();

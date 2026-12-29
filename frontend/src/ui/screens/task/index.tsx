@@ -40,6 +40,7 @@ import type { OneOffDraft } from '../../components/oneoff/draft';
 import { SearchSelect } from '../../components/SearchSelect';
 import { Sheet } from '../../components/Sheet';
 import { Became } from '../../components/task/Became';
+import { useProjectWhens } from '../../components/useProjectWhens';
 import { useToast } from '../../components/Toast';
 import { datesError, datesFields, TaskDates } from './TaskDates';
 import type { DatesFor } from './TaskDates';
@@ -312,6 +313,7 @@ function TaskPopup(props: {
 
   const deleteTask = () => void remove.run(task, close);
 
+  const whens = useProjectWhens();
   const listed = places.some((p) => p.value === place) ? places : [{ value: place, label: 'Where it is now' }, ...places];
   // Found from a form that adds to one place, it may well belong there, so that place comes first, set apart.
   const here = listed.find((p) => p.value === props.here);
@@ -352,7 +354,7 @@ function TaskPopup(props: {
         label="Belongs to"
         phone={phone}
         value={place}
-        options={choices.map((p) => ({ value: p.value, label: p.label, off: repeats && p.goalId ? 'Not for a repeating task' : undefined, split: p === here }))}
+        options={choices.map((p) => ({ value: p.value, label: p.label, end: p.projectId && whens.get(p.projectId), off: repeats && p.goalId ? 'Not for a repeating task' : undefined, split: p === here }))}
         placeholder="Search places"
         describedBy={note ? noteId : undefined}
         onChange={setPlace}

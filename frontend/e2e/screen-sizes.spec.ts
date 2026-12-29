@@ -188,6 +188,26 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await field.fill('');
     if (phone) await adding.getByRole('button', { name: 'Cancel' }).click();
 
+    // Picking a project: its name beside when it is, both inside the row.
+    await pane(page, 'One offs').getByRole('button', { name: 'Thing to do about the house 2', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Thing to do about the house 2' }).getByLabel('Belongs to').click();
+    const places = page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name: /, This stretch$/ });
+    await expect(places).toHaveCount(NAMES.length);
+    const drawn = await places.evaluateAll((all) =>
+      all.map((e) => {
+        // The words themselves, since under a long name their line's own spacing reaches a hair past the row.
+        const words = document.createRange();
+        words.selectNodeContents(e.querySelector('.pkend')!);
+        const [row, when] = [e.getBoundingClientRect(), words.getBoundingClientRect()];
+        return { inside: when.left >= row.left && when.right <= row.right && when.bottom <= row.bottom, whole: e.scrollWidth <= e.clientWidth };
+      }),
+    );
+    for (const [i, d] of drawn.entries()) expect(d, `place ${i + 1}`).toEqual({ inside: true, whole: true });
+    await page.keyboard.press('Escape');
+    await expect(places).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Thing to do about the house 2' })).toHaveCount(0);
+
     // Planning a stretch: Add is at the top of its steps, in sight as the step opens.
     await go(page, 'Plan');
     await openCurrentPlan(page);

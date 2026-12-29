@@ -144,7 +144,7 @@ final class GoalsUITests: ShellTestCase {
         app.tap(app.labeled("Belongs to: Bake a sourdough loaf, Make a starter"), until: search)
         app.type("First loaf", into: search)
         app.putTheKeyboardAway()
-        app.tapLabeled("Bake a sourdough loaf, First loaf")
+        app.tapLabeled(startingWith: "Bake a sourdough loaf, First loaf")
         exists(app.labeled("Belongs to: Bake a sourdough loaf, First loaf"))
         app.tapWeb("Save")
         exists(app.webText("Moved Proof the dough to Bake a sourdough loaf, First loaf."))

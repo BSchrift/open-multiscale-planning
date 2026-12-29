@@ -20,6 +20,7 @@ import { useApp, useMutation, useQuery } from '../../app/store';
 import { dragToClose } from '../dragToClose';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
+import { useProjectWhens } from '../useProjectWhens';
 import { usePlanChange } from './usePlanChange';
 import { PlacePicker } from './PlacePicker';
 import type { PlaceGroup, PlaceOption } from './PlacePicker';
@@ -137,7 +138,7 @@ const tasksWord = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
  * One offs, the Inbox, then other projects, each with its open milestones under it, then Mark done and Delete. Keyed as
  * the dialog keeps them, each with its name and where it sends the task.
  */
-function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>> | undefined) {
+function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>> | undefined, whens: ReadonlyMap<string, string>) {
   const goal = homes?.goals.find((g) => g.id === project.objective_id);
   const goes = new Map<string, TaskGoes>([
     ['backlog', 'backlog'],
@@ -150,10 +151,11 @@ function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>>
   const other: PlaceOption[] = [];
   for (const p of homes?.projects ?? []) {
     if (p.id === project.id) continue;
-    other.push({ key: `p:${p.id}`, label: p.title, kind: 'project' });
+    const when = whens.get(p.id);
+    other.push({ key: `p:${p.id}`, label: p.title, kind: 'project', when });
     goes.set(`p:${p.id}`, { project: p.id, milestone: null });
     for (const m of homes!.milestones.filter((x) => x.project_id === p.id)) {
-      other.push({ key: `m:${m.id}`, label: `${p.title}, ${m.title}`, shown: m.title, said: `${m.title}, in ${p.title}`, kind: 'milestone' });
+      other.push({ key: `m:${m.id}`, label: `${p.title}, ${m.title}`, shown: m.title, said: `${m.title}, in ${p.title}`, kind: 'milestone', under: `p:${p.id}`, when });
       goes.set(`m:${m.id}`, { project: p.id, milestone: m.id });
     }
   }
@@ -216,7 +218,7 @@ export function CloseDialog(props: {
   const done = state === 'finished';
   const name = plan.project.title;
   const homes = useQuery((sql) => taskHomes(sql), []).data;
-  const { groups, goes, labels } = placesOf(plan.project, homes);
+  const { groups, goes, labels } = placesOf(plan.project, homes, useProjectWhens());
   const tasks = plan.tasks.filter((t) => isOpenTask(t) && !t.deleted_at);
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   // All N tasks' place, for any row not set on its own, and any task that arrives.

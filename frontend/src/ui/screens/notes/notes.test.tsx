@@ -214,7 +214,7 @@ describe('a note open', () => {
     await userEvent.click(within(popup()).getByRole('button', { name: /^Belongs to/ }));
     const search = screen.getByRole('combobox', { name: 'Belongs to' });
     await waitFor(() => expect(search).toHaveFocus());
-    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Notes, On its own', 'Home, Goal', 'Kitchen redo, Project · Home', 'Inbox, Make it a task']);
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Notes, On its own', 'Home, Goal', 'Kitchen redo, Project · Home, This stretch', 'Inbox, Make it a task']);
     await userEvent.type(search, 'kitchen');
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(within(popup()).getByRole('button', { name: 'Belongs to Kitchen redo · Project · Home' })).toHaveFocus());
@@ -239,7 +239,7 @@ describe('a note open', () => {
     const search = screen.getByRole('combobox', { name: 'Belongs to' });
     const homes = () => screen.getAllByRole('option').map((o) => o.getAttribute('aria-label')).filter((n) => !/^(Notes|Inbox),/.test(n!));
     await userEvent.type(search, 'redo kit');
-    expect(homes()).toEqual(['Kitchen redo, Project · Home']);
+    expect(homes()).toEqual(['Kitchen redo, Project · Home, This stretch']);
     await userEvent.clear(search);
     await userEvent.type(search, 'cafe');
     expect(homes()).toEqual([expect.stringMatching(/^Café French, Practice/)]);

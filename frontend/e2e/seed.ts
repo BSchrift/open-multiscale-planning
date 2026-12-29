@@ -218,7 +218,9 @@ export async function expectTapTarget(target: Locator): Promise<void> {
 /** Takes a place from a task popup's Belongs to: its field opens the list, under it on desktop and in a sheet on phone. */
 export async function belongsTo(page: Page, popup: Locator, place: string): Promise<void> {
   await popup.getByLabel('Belongs to').click();
-  await page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name: place, exact: true }).click();
+  // A project's place says when it is after its name; the last release's bundle doesn't yet.
+  const name = new RegExp(`^${escaped(place)}(, (This stretch|Next stretch|Paused|(Starts|Ends|Ended) .+))?$`);
+  await page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name }).click();
 }
 
 /** Where a task popup's Belongs to says the task goes: the field's text on desktop, its button's name on phone. */

@@ -169,7 +169,7 @@ describe('Search', () => {
     const close = vi.fn();
     const u = await open({ close });
     await userEvent.type(field(), 'garden');
-    await waitFor(() => expect(options()[0]).toBe('Garden, Project, New fence'));
+    await waitFor(() => expect(options()[0]).toBe('Garden, Project, New fence, Next stretch'));
     await userEvent.keyboard('{Enter}');
     expect(close).toHaveBeenCalled();
     expect(u.nav().route).toMatchObject({ area: 'plan', params: { project: 'p1' } });

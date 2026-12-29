@@ -317,6 +317,17 @@ export function doneInPlan({ project }: ProjectPlan, st: Stretch): boolean {
   return project.state === 'active' && project.end >= st.start && project.end <= st.end;
 }
 
+/**
+ * Whether a project still going is in a stretch's plan, as Plan and its goal's page list it: it ends by the stretch's end,
+ * or has a milestone in it. That's doneInPlan and msInPlan, less two of their limits: a paused project dated in the
+ * stretch stays in view, and so does one still open from before it, or with a milestone late. Everything else ends after
+ * the stretch with nothing due in it: a future project.
+ */
+export function inStretch(plan: ProjectPlan, st: Stretch, late: boolean): boolean {
+  const { project } = plan;
+  return project.end <= st.end || late || plan.milestones.some((m) => msInPlan({ ...plan, project: { ...project, state: 'active' } }, m, st));
+}
+
 /** Every project has an implicit Project end at its end, always last. It's a view, never stored, and only Mark done marks it done. */
 export function doneOf({ project, tasks }: ProjectPlan) {
   return {

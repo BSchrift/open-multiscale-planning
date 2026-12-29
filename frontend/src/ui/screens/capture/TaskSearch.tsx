@@ -14,6 +14,7 @@ import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMem
 import type { ComponentProps, KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { projectWhens } from '../../../core/projectWhen';
 import { openTasks } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import { useNav, useOverlay } from '../../app/nav';
@@ -88,15 +89,16 @@ export function useOwnFinder(options: { first?: string; here?: string } = {}): T
   const start = useCallback(() => setStarted(true), []);
   // In one read, so the page draws once for them all: what was typed in the meantime waited for each.
   const read = useQuery(
-    (sql) => (started ? Promise.all([openTasks(sql), listRecords(sql, 'project'), listRecords(sql, 'objective'), listRecords(sql, 'practice')]) : Promise.resolve(undefined)),
+    (sql, clock) =>
+      started ? Promise.all([openTasks(sql), listRecords(sql, 'project'), listRecords(sql, 'objective'), listRecords(sql, 'practice'), projectWhens(sql, clock)]) : Promise.resolve(undefined),
     [started],
   ).data;
   // Put together by the first look at it, which waits for a pause in the typing.
   const found = useMemo(() => {
     let made: ReturnType<typeof openFindable> | undefined;
     return () => {
-      const [tasks, projects, goals, practices] = read ?? [[], [], [], []];
-      return (made ??= openFindable(tasks, projects, goals.filter((g) => g.state !== 'archived'), practices));
+      const [tasks, projects, goals, practices, whens] = read ?? [[], [], [], []];
+      return (made ??= openFindable(tasks, projects, goals.filter((g) => g.state !== 'archived'), practices, whens));
     };
   }, [read]);
   const find = useCallback((typed: string) => search(found(), typed, options.first), [found, options.first]);

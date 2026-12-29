@@ -161,7 +161,9 @@ export async function typeTime(scope: HTMLElement, label: string, text: string, 
 /** Picks from a search of choices, as Belongs to is: its field opens the list, on phone in a sheet, then a click picks. */
 export async function pickFrom(field: HTMLElement, option: string) {
   await userEvent.click(field);
-  await userEvent.click(await screen.findByRole('option', { name: option }));
+  // A project's place says when it is after its name.
+  const name = new RegExp(`^${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, (This stretch|Next stretch|Paused|(Starts|Ends|Ended) .+))?$`);
+  await userEvent.click(await screen.findByRole('option', { name }));
 }
 
 /**

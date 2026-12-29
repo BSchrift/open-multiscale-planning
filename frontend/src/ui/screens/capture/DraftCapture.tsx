@@ -8,6 +8,7 @@ import { useCallback, useMemo } from 'react';
 import { weekStart } from '../../../core/dates';
 import { DRAWN_DAY } from '../../../core/slots';
 import type { Layout } from '../../app/registry';
+import { useProjectWhens } from '../../components/useProjectWhens';
 import { useLanding } from '../week/landing';
 import { useWeek } from '../week/useWeek';
 import { useWeekActions } from '../week/useWeekActions';
@@ -29,7 +30,8 @@ function Draft(props: { layout: Layout; close(): void; slot: CaptureSlot }) {
   const read = useWeek(week);
   const act = useWeekActions();
   const { landing, takeOff, asking } = useLanding(read?.model.blocks ?? [], week);
-  const found = useMemo(() => (read ? findable(read.data, read.model, at, to) : null), [read, at]);
+  const whens = useProjectWhens();
+  const found = useMemo(() => (read ? findable(read.data, read.model, at, to, whens) : null), [read, at, whens]);
 
   const find = useCallback((typed: string) => (found ? search(found, typed) : []), [found]);
   const finder: TaskFinder = {

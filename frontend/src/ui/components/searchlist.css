@@ -14,6 +14,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   gap: var(--space-1) var(--space-3);
   min-height: 40px;
   padding: var(--space-2) var(--space-4);
@@ -181,14 +182,53 @@
   color: var(--accent-text);
 }
 
+/* A row's name (RowName), in a column of its own beside its mark however long it is. With words at its end, a row takes a
+   little less room above and below, so one whose end goes under its name is no taller than the list's other rows on
+   phone. */
+[data-layout] .pkname {
+  display: flow-root;
+  flex: 1 1 0;
+  min-width: 50%;
+  overflow-wrap: anywhere;
+}
+
+/* Its mark, in the middle of the name's first line. */
+[data-layout] .pklead {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  align-items: center;
+  height: 1lh;
+}
+
+[data-layout] :is(.pklead, .pkname).ended {
+  margin-block: calc(-1 * var(--space-1));
+}
+
+[data-layout] .pkend {
+  float: right;
+  position: relative;
+  top: 1px;
+  margin: 0 0 calc(-1 * var(--space-1)) var(--space-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+  color: var(--ink-3);
+}
+
+[data-layout] .pkopt[aria-selected='true'] .pkend {
+  color: var(--ink-2);
+}
+
 /* A project's mark: the row's gap spaces it from the name. */
-[data-layout] .pkopt > .projmark {
+[data-layout] .pklead > .projmark {
   margin-right: 0;
 }
 
-/* A project's milestone, under it, its name in line with the project's. */
-[data-layout] .pkopt.ind {
-  padding-left: calc(var(--space-4) + var(--space-6));
+/* A project's milestone, under it, the room of the project's mark before its name, so the two line up. */
+[data-layout] .pkopt.ind::before {
+  content: '';
+  flex: none;
+  width: 10px;
 }
 
 [data-layout] .pkopt.del {

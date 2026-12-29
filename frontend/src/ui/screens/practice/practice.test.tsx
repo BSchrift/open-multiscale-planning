@@ -6,7 +6,7 @@ import { getRecord, outcomeId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { AREAS } from '../../app/registry';
 import type { Layout } from '../../app/registry';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 // Loaded once up front, as the app preloads them, so no test waits on a screen's first import.
@@ -46,22 +46,21 @@ const open = (area: 'today' | 'week' | 'done', seed: (w: Writer) => Promise<unkn
 /** The popup's sections top to bottom, as its body lays them out. */
 function sections(popup: HTMLElement): string[] {
   return [...popup.querySelector('.taskpopbody')!.children].flatMap((el) => {
-    if (el.matches('.blocksec')) return ['Time block'];
+    if (el.matches('.blocksec')) return [el.getAttribute('aria-label') ?? el.querySelector('h3')!.textContent!];
+    if (el.matches('.popsecs')) return [...el.querySelectorAll('[data-section]')].map((x) => x.getAttribute('data-section')!);
     if (el.matches('.taskacts')) return ['Actions'];
-    if (el.querySelector('select[aria-label="Goal"]')) return ['Goal'];
-    if (el.matches('.schedfields')) return ['Schedule'];
     if (el.matches('.homenotes')) return ['Notes'];
     if (el.matches('p')) return [el.textContent!];
     return [];
   });
 }
-const FIELDS = ['Goal', 'Schedule', 'Notes'];
+const FIELDS = ['When', 'Where', 'Notes'];
 const buttonsIn = (el: HTMLElement) => within(el).getAllByRole('button').map((b) => b.textContent);
 const bar = (popup: HTMLElement) => buttonsIn(popup.querySelector<HTMLElement>('.taskpopbar')!);
 const popupOf = async (name: string) => {
   const popup = await screen.findByRole('dialog', { name });
   expect(popup).toHaveClass('taskpop');
-  return popup;
+  return unfolded(popup, 'Where');
 };
 const sectionOf = (popup: HTMLElement) => within(popup).getByRole('region', { name: 'Time block' });
 
@@ -79,7 +78,7 @@ describe("a practice's popup", () => {
       expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
       expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
       expect(within(sectionOf(popup)).getByText('Mon Nov 2, 4pm to 4:30pm')).toBeVisible();
-      expect(within(popup).getByLabelText('Goal')).toHaveDisplayValue('Play music');
+      expect(within(popup).getByRole('combobox', { name: 'Goal' })).toHaveDisplayValue('Play music');
       expect(bar(popup)).toEqual(['Drop practice', 'Cancel', 'Save']);
       expect(within(popup).queryByRole('button', { name: 'Close' }) === null).toBe(layout === 'phone');
     });
@@ -167,16 +166,18 @@ describe("a practice's popup", () => {
     expect(within(sectionOf(popup)).getByText('Done')).toBeVisible();
   });
 
-  it('opens from its name in To schedule with no block, where its actions are Pause practice, with Undo', async () => {
+  it('opens from its name in To schedule with no block, where what waits comes first, then Pause practice, with Undo', async () => {
     const t = await open('today', piano);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, .*, Practice.*, to schedule$/ }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
-    expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
+    expect(sections(popup)).toEqual(['Unscheduled', 'Actions', ...FIELDS]);
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
     expect(await screen.findByText('Paused Piano practice.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('paused'));
     expect(await within(popup).findByRole('button', { name: 'Resume practice' })).toBeVisible();
+    // What state it's in comes first, under its name.
+    expect(popup.querySelector('.taskpoptop .popstate')).toHaveTextContent('Paused');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('active'));
   });
@@ -225,7 +226,7 @@ describe("a practice's popup", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Rename Piano practice' }));
     await userEvent.clear(within(popup).getByLabelText('Name'));
     await userEvent.type(within(popup).getByLabelText('Name'), 'Scales');
-    await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Keep fit');
+    await userEvent.selectOptions(within(popup).getByRole('combobox', { name: 'Goal' }), 'Keep fit');
     fireEvent.change(within(popup).getByRole('slider', { name: 'Each session' }), { target: { value: '45' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -239,7 +240,7 @@ describe("a practice's popup", () => {
     await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     const popup = await popupOf('Piano practice');
-    await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Keep fit');
+    await userEvent.selectOptions(within(popup).getByRole('combobox', { name: 'Goal' }), 'Keep fit');
     await userEvent.keyboard('{Escape}');
     expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
     expect(screen.getByRole('dialog', { name: 'Piano practice' })).toBeVisible();

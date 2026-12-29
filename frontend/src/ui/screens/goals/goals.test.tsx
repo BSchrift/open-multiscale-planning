@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, pickFrom, renderScreen, typeTime } from '../../app/testing';
+import { holdTimers, pass, pickPlace, renderScreen, typeTime, unfolded } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -712,9 +712,9 @@ describe('Goals', () => {
 
       // A task once added opens in its popup, which moves it and deletes it.
       await userEvent.click(await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h' }));
-      editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
+      editor = unfolded(await screen.findByRole('dialog', { name: 'Feed the starter' }));
       expect(within(editor).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '2h');
-      await pickFrom(within(editor).getByLabelText('Belongs to'), 'Bake a sourdough loaf, First loaf');
+      await pickPlace(editor, 'Bake a sourdough loaf, First loaf');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Moved Feed the starter to Bake a sourdough loaf, First loaf.')).toBeVisible();
       expect((await record(t, 'task', 't2'))?.milestone_id).toBe('m2');
@@ -785,22 +785,21 @@ describe('Goals', () => {
       await userEvent.click(within(head).getByRole('button', { name: 'Project end tasks' }));
       await userEvent.click(within(done).getByRole('button', { name: /^Edit task Buy flour/ }));
       let editor = await screen.findByRole('dialog', { name: 'Buy flour' });
-      await userEvent.click(within(editor).getByLabelText('Belongs to'));
-      expect(within(editor).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      await userEvent.click(within(editor).getByRole('button', { name: /^Where, / }));
+      expect(within(editor).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([
         'Inbox',
         'One offs',
+        'Bake a sourdough loaf, project',
         'Bake a sourdough loaf, Make a starter',
-        'Bake a sourdough loaf, Project end',
       ]);
-      // The list is open, on phone in its sheet.
       await userEvent.click(screen.getByRole('option', { name: 'Bake a sourdough loaf, Make a starter' }));
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf, Make a starter.')).toBeVisible();
       await userEvent.click(await within(group('Make a starter')).findByRole('button', { name: /^Edit task Buy flour/ }));
       editor = await screen.findByRole('dialog', { name: 'Buy flour' });
-      await pickFrom(within(editor).getByLabelText('Belongs to'), 'Bake a sourdough loaf, Project end');
+      await pickPlace(editor, 'Bake a sourdough loaf');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
-      expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf, Project end.')).toBeVisible();
+      expect(await screen.findByText('Moved Buy flour to Bake a sourdough loaf.')).toBeVisible();
     });
   });
 
@@ -893,7 +892,7 @@ describe('Goals', () => {
       const t = await project(layout, more);
       const ms = await starter();
       await userEvent.click(within(ms).getByRole('button', { name: /^Edit task Feed the starter/ }));
-      const popup = await screen.findByRole('dialog', { name: 'Feed the starter' });
+      const popup = unfolded(await screen.findByRole('dialog', { name: 'Feed the starter' }));
       await userEvent.click(within(popup).getByRole('button', { name: 'Rename Feed the starter' }));
       const title = within(popup).getByRole('textbox', { name: 'Name' });
       await userEvent.clear(title);
@@ -1166,7 +1165,7 @@ describe('Goals', () => {
   describe('practices', () => {
     it('a link to a practice opens its popup, on desktop and on phone', async () => {
       await renderScreen('goals', { seed: bread, params: { show: 'pr1' } });
-      expect(within(await screen.findByRole('dialog', { name: 'Stretch' })).getByRole('slider', { name: 'Each session' })).toBeVisible();
+      expect(within(await screen.findByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: /^When, / })).toBeVisible();
       cleanup();
       await renderScreen('goals', { seed: bread, params: { show: 'pr1' }, layout: 'phone' });
       expect(await screen.findByRole('dialog', { name: 'Stretch' })).toHaveClass('taskpop');
@@ -1184,7 +1183,7 @@ describe('Goals', () => {
       const row = screen.getByRole('button', { name: /^Stretch/ });
       expect(row).toHaveAttribute('aria-haspopup', 'dialog');
       await userEvent.click(row);
-      const popup = await screen.findByRole('dialog', { name: 'Stretch' });
+      const popup = unfolded(await screen.findByRole('dialog', { name: 'Stretch' }), 'Where');
       // As from To schedule: no block, so its actions are the practice's own, then its fields and Drop practice.
       expect(within(within(popup).getByRole('region', { name: 'Actions' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pause practice']);
       expect(within(popup.querySelector<HTMLElement>('.taskpopbar')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Drop practice', 'Cancel', 'Save']);
@@ -1192,7 +1191,7 @@ describe('Goals', () => {
       await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('paused'));
       expect(await screen.findByText('Paused Stretch.')).toBeVisible();
-      await userEvent.selectOptions(within(popup).getByLabelText('Goal'), 'Run a 10k');
+      await userEvent.selectOptions(within(popup).getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
       expect((await record(t, 'practice', 'pr1'))?.target_min).toBe(15);
       await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ target_min: 30, objective_id: 'g2' }));
@@ -1207,7 +1206,7 @@ describe('Goals', () => {
       const t = await renderScreen('goals', { layout: 'phone', seed });
       await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
       await userEvent.click(screen.getByRole('button', { name: /^Stretch/ }));
-      const sheet = await screen.findByRole('dialog', { name: 'Stretch' });
+      const sheet = unfolded(await screen.findByRole('dialog', { name: 'Stretch' }), 'Where');
       await userEvent.click(within(sheet).getByRole('button', { name: 'Rename Stretch' }));
       await userEvent.clear(within(sheet).getByLabelText('Name'));
       await userEvent.type(within(sheet).getByLabelText('Name'), 'Stretch daily');
@@ -1216,7 +1215,7 @@ describe('Goals', () => {
       await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', preferred_times: [1110] }));
       await userEvent.click(screen.getByRole('button', { name: /^Stretch daily/ }));
-      const reopened = await screen.findByRole('dialog', { name: 'Stretch daily' });
+      const reopened = unfolded(await screen.findByRole('dialog', { name: 'Stretch daily' }), 'Where');
       await userEvent.click(within(reopened).getByRole('button', { name: 'Drop practice' }));
       expect(await screen.findByText('Dropped Stretch daily.')).toBeVisible();
       expect((await record(t, 'practice', 'pr1'))?.state).toBe('ended');

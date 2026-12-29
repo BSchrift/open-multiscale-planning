@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, go, openSeeded, pane, readRecord } from './seed';
+import { expectOnTop, expectTapTarget, go, openSection, openSeeded, pane, readRecord } from './seed';
 import type { Seed } from './seed';
 import { openBlock } from './today';
 
@@ -47,9 +47,11 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   let popup = await openPopup(page, phone);
+  await openSection(popup, 'Tags');
   await expect(pills(popup)).toHaveText(['#errands', '#calls']);
 
   if (phone) {
+    await openSection(popup, 'Tags');
     const add = popup.getByRole('button', { name: 'Add tag' });
     await expectTapTarget(add);
     await add.click();
@@ -62,6 +64,7 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(sheet).toHaveCount(0);
   } else {
+    await openSection(popup, 'Tags');
     await popup.getByRole('combobox', { name: 'Tags' }).click();
     await page.keyboard.type('ho');
     const list = page.getByRole('listbox', { name: 'Tags' });
@@ -88,6 +91,7 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(tags).toEqual(['errands', 'calls']);
   popup = await openPopup(page, phone);
+  await openSection(popup, 'Tags');
   await expect(pills(popup)).toHaveText(['#errands', '#calls']);
   expect(errors).toEqual([]);
 });
@@ -105,6 +109,7 @@ test("on phone the Tags sheet sits above the popup a Today block opened, so a ro
   await openBlock(page, page.getByRole('slider', { name: new RegExp(`^${TITLE}, Inbox, 4pm to 5pm`) }), true);
   const popup = popupOf(page);
   await expect(popup).toBeVisible();
+  await openSection(popup, 'Tags');
   await popup.getByRole('button', { name: 'Add tag' }).click();
   const sheet = page.getByRole('dialog', { name: 'Tags' });
   // Filtered to a row or two, the sheet is short, and its rows sit where the popup's Cancel and Save are.

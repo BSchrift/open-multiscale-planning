@@ -10,7 +10,7 @@ import { fixedClock } from '../../../core/clock';
 import { createTestPlatform } from '../../../platform/testing';
 import type { Layout } from '../../app/registry';
 import { AppProvider } from '../../app/store';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 import { Notes } from './Notes';
 import { NotesField } from './NotesField';
 
@@ -163,7 +163,7 @@ describe('descriptions in the editors', () => {
     it(`a project task saves its description, and clears it (${layout})`, async () => {
       const t = await renderScreen('goals', { layout, seed: bread, params: { project: 'p1' } });
       await userEvent.click(await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h' }));
-      let editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
+      let editor = unfolded(await screen.findByRole('dialog', { name: 'Feed the starter' }));
       await userEvent.type(within(editor).getByLabelText('Description'), 'Use **rye**');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.notes).toBe('Use **rye**'));
@@ -172,7 +172,7 @@ describe('descriptions in the editors', () => {
       const row = await screen.findByRole('button', { name: 'Edit task Feed the starter, 2h, has details' });
       expect(within(row).getByRole('img', { name: 'Has details' })).toBeInTheDocument();
       await userEvent.click(row);
-      editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
+      editor = unfolded(await screen.findByRole('dialog', { name: 'Feed the starter' }));
       expect(within(editor).getByText('rye').tagName).toBe('STRONG');
       await userEvent.click(within(editor).getByRole('button', { name: 'Edit description' }));
       await userEvent.clear(within(editor).getByLabelText('Description'));
@@ -207,7 +207,7 @@ describe('descriptions in the editors', () => {
     });
     // Its popup changes how it repeats.
     await userEvent.click(await screen.findByRole('button', { name: /^Tidy the shed/ }));
-    const form = await screen.findByRole('dialog', { name: 'Tidy the shed' });
+    const form = unfolded(await screen.findByRole('dialog', { name: 'Tidy the shed' }));
     expect(within(form).getByText('tools').tagName).toBe('STRONG');
     await userEvent.selectOptions(within(form).getByLabelText('Repeats'), 'In certain months');
     await userEvent.click(within(form).getByRole('button', { name: 'March' }));

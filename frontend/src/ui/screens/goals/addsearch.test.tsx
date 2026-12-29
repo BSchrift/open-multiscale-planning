@@ -8,7 +8,7 @@ import { addToBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
@@ -61,7 +61,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     await userEvent.type(title, 'notes');
     await userEvent.click(await within(list()).findByRole('option', { name: 'Shape notes from Sam, Inbox' }));
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i1', here: 'm:m1' } }));
-    const popup = await screen.findByRole('dialog', { name: 'Shape notes from Sam' });
+    const popup = unfolded(await screen.findByRole('dialog', { name: 'Shape notes from Sam' }));
     // The form stays under it, its list too, with the task's row lit, and can't be reached while the popup is open.
     expect(editor).toBeInTheDocument();
     expect(lit()).toHaveAccessibleName('Shape notes from Sam, Inbox');
@@ -82,7 +82,7 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     await userEvent.keyboard('{ArrowDown}');
     expect(lit()).toHaveAccessibleName('Shape the dough, Bake a sourdough loaf, Project · 1h');
     await userEvent.keyboard('{Enter}');
-    const popup = await screen.findByRole('dialog', { name: 'Shape the dough' });
+    const popup = unfolded(await screen.findByRole('dialog', { name: 'Shape the dough' }));
     fireEvent.change(within(popup).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(popup).not.toBeInTheDocument());

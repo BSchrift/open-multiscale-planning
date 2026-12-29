@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { LATER_KEY } from '../../app/laterSetting';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 
 afterEach(() => {
   cleanup();
@@ -133,7 +133,7 @@ describe("Later in a one off's popup", () => {
   it('opens its choices after Mark done, saves at once, and turns to Bring back with focus, which turns it back', async () => {
     const t = await renderScreen('oneoffs', { seed: seedLater });
     await userEvent.click(await screen.findByRole('button', { name: 'Pay the gas bill' }));
-    const popup = await screen.findByRole('dialog', { name: /Pay the gas bill/ });
+    const popup = unfolded(await screen.findByRole('dialog', { name: /Pay the gas bill/ }));
     const acts = within(popup).getByRole('region', { name: 'Actions' });
     const buttons = within(acts).getAllByRole('button').map((b) => b.textContent);
     expect(buttons.indexOf('Later')).toBe(buttons.indexOf('Mark done') + 1);

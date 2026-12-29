@@ -9,7 +9,7 @@ import type { Writer } from '../../../core/records';
 import { noFiles } from '../../../core/sync-testing';
 import type { AppSync } from '../../../core/syncRunner';
 import type { Layout } from '../../app/registry';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 
 vi.mock('./photo', () => ({
@@ -60,7 +60,7 @@ async function open(options: HarnessOptions & { signedIn?: boolean; layout?: Lay
       if (options.signedIn !== false) await setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z');
     },
   });
-  const popup = await screen.findByRole('dialog', { name: 'Fix the gate' });
+  const popup = unfolded(await screen.findByRole('dialog', { name: 'Fix the gate' }));
   return { t, popup, section: within(popup).getByRole('region', { name: 'Attachments' }) };
 }
 
@@ -77,7 +77,7 @@ describe('attachments in the popup', () => {
     expect(address).toHaveFocus();
     await userEvent.type(address, 'javascript:alert(1)');
     await userEvent.click(within(section).getByRole('button', { name: 'Add link' }));
-    expect(within(section).getByRole('alert')).toHaveTextContent('Enter a web address, starting https:// or http://.');
+    expect(within(section).getByText('Enter a web address, starting https:// or http://.')).toHaveAttribute('role', 'alert');
     await userEvent.clear(address);
     await userEvent.type(address, 'https://docs.example.com/q3');
     await userEvent.type(within(section).getByRole('textbox', { name: 'Name (optional)' }), 'Q3 numbers{Enter}');

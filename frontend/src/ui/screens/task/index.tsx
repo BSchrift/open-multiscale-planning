@@ -1,57 +1,73 @@
 // A task's popup: everything about one task, to read and change, opened by tapping the task wherever it shows, the same
-// popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
-// a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
-// block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its
-// Attachments under the actions instead, in view as it opens, and they stay there while it's open. A web address in its
-// name or description is offered first in Attachments, to add as a link. Where it opens from changes only which actions
-// apply.
+// popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with Dropped and its day
+// on a dropped task, what Process made of a finished Inbox item and the offer of a web address in its name or description
+// as a link; then what can be done to it, which is that block's own section when a calendar opens it from a block, and
+// anywhere else its Unscheduled section while it waits for a time this week, then Start now, Mark done and Schedule…;
+// then When, its estimate and dates, Where, Tags, Description and Attachments, each a row that says what it holds and
+// opens in place (sections.tsx); then Save, Cancel and Delete task. Where it opens from changes only which actions apply.
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
 // Its frame, PopupShell, is the one a practice's and a planning block's popups have too.
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
-import { formatDate, formatWeekday, localDate } from '../../../core/dates';
+import type { Clock } from '../../../core/clock';
+import { formatDate, formatMinutes, formatWeekday, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
 import { taskAttachments } from '../../../core/queries';
+import { notesLines } from '../../../core/notes';
 import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { isRepeating, onceWhen } from '../../../core/schedule';
+import { isRepeating, onceWhen, scheduleLabel } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import { closeTask, taskHomes } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
+import { plural } from '../../../core/words';
 import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { Attachments } from '../../components/attachments/Attachments';
+import { Attachments, TaskLinkOffer } from '../../components/attachments/Attachments';
+import { dayName } from '../../components/blocks/describe';
 import { useLeave } from '../../components/editors/useLeave';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { NotesField } from '../../components/notes/NotesField';
-import { draftOf } from '../../components/oneoff/draft';
+import { draftOf, draftSchedule } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
-import { SearchSelect } from '../../components/SearchSelect';
+import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { Became } from '../../components/task/Became';
 import { useToast } from '../../components/Toast';
+import { useDismiss } from '../../components/useDialogFocus';
+import { useFocusLanding } from '../../components/useFocusLanding';
 import { datesError, datesFields, TaskDates } from './TaskDates';
 import type { DatesFor } from './TaskDates';
 import { TaskActions } from './TaskActions';
+import { PopupSection, useSections } from './sections';
+import { unscheduledItems, UnscheduledSection } from './UnscheduledSection';
+import type { LaneItem } from '../week/data';
 import { PopupShell } from './PopupShell';
 import './task.css';
-import { Button, TagField, useTagList } from '../../components/ds';
+import { Button, KindMark, PlaceList, TagField, TagPills, useTagList } from '../../components/ds';
+import type { Place as PlaceRow, PlaceGroup } from '../../components/ds';
+
+const WHEN = 'When';
+const WHERE = 'Where';
+const TAGS = 'Tags';
+const DESCRIPTION = 'Description';
+const ATTACHMENTS = 'Attachments';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
 
-/** Where a task can belong, as the Belongs to choice shows it. */
+/** Where a task can belong, and what moving there takes. */
 interface Place {
   value: string;
+  /** Its full name, as Belongs to shows it. */
   label: string;
   projectId?: string;
   milestoneId?: string;
@@ -73,12 +89,12 @@ function dateOf(task: Task): string {
 }
 
 /**
- * The task, the projects and open milestones it could move to, with wherever it is now, its latest finish, whether it
- * has attachments, and the settings, for its tags' colours.
+ * The task, the places it could move to, with wherever it is now, as Belongs to lists them, its latest finish, its
+ * attachments' kinds, what of it waits for a time this week, and the settings, for its tags' colours.
  */
-async function loadTask(sql: Sql, id: string, zone: string) {
+async function loadTask(sql: Sql, id: string, clock: Clock, fromBlock: boolean) {
   const task = await getRecord(sql, 'task', id);
-  if (!task) return { task, places: [], lastDone: null, attached: false, settings: null };
+  if (!task) return { task, places: [], groups: [], lastDone: null, attached: [], waiting: [], settings: null };
   const here = placeOf(task);
   const { goals, projects, milestones } = await taskHomes(sql, {
     goal: here.startsWith('b:') ? here.slice(2) : undefined,
@@ -90,16 +106,38 @@ async function loadTask(sql: Sql, id: string, zone: string) {
     { value: ONE_OFFS, label: 'One offs' },
     ...goals.map((g) => ({ value: `b:${g.id}`, label: backlogTitle(g.title), goalId: g.id, goalTitle: g.title })),
     ...projects.flatMap((p) => [
+      // No milestone: it sits under the project's end.
+      { value: `p:${p.id}`, label: p.title, projectId: p.id },
       ...milestones.filter((m) => m.project_id === p.id).map((m) => ({ value: `m:${m.id}`, label: `${p.title}, ${m.title}`, projectId: p.id, milestoneId: m.id })),
-      // No milestone: it sits under the project's Done.
-      { value: `p:${p.id}`, label: `${p.title}, Project end`, projectId: p.id },
     ]),
+  ];
+  // As every place list has them: Inbox and One offs, then each goal over its projects, their milestones and its own tasks.
+  const inProjects = (own: typeof projects): PlaceRow[] =>
+    own.flatMap((p): PlaceRow[] => [
+      { id: `p:${p.id}`, name: p.title, kind: 'project' },
+      ...milestones.filter((m) => m.project_id === p.id).map((m): PlaceRow => ({ id: `m:${m.id}`, name: `${p.title}, ${m.title}`, short: m.title, depth: 1 })),
+    ]);
+  const loose = projects.filter((p) => !goals.some((g) => g.id === p.objective_id));
+  const groups: PlaceGroup[] = [
+    {
+      places: [
+        { id: INBOX, name: 'Inbox', kind: 'inbox' },
+        { id: ONE_OFFS, name: 'One offs', kind: 'oneoff' },
+      ],
+    },
+    ...goals.map((g) => ({
+      label: g.title,
+      places: [...inProjects(projects.filter((p) => p.objective_id === g.id)), { id: `b:${g.id}`, name: backlogTitle(g.title), short: 'No project' }],
+    })),
+    ...(loose.length ? [{ label: 'No goal', places: inProjects(loose) }] : []),
   ];
   // A new repeat counts from the latest finish, as One offs counts it.
   const finishes = await sql.all<TaskCompletion>('SELECT * FROM task_completion WHERE task_id = :task', { task: id });
-  const lastDone = finishes.filter((c) => !c.deleted_at).map((c) => localDate(c.done_at, zone)).sort().pop() ?? null;
-  const attached = (await taskAttachments(sql, id)).length > 0;
-  return { task, places, lastDone, attached, settings: await getSettings(sql) };
+  const lastDone = finishes.filter((c) => !c.deleted_at).map((c) => localDate(c.done_at, clock.zone())).sort().pop() ?? null;
+  const attached = (await taskAttachments(sql, id)).map((x) => x.kind);
+  // From a block, the popup has that block's section in its place.
+  const waiting = fromBlock ? [] : await unscheduledItems(sql, clock, { task });
+  return { task, places, groups, lastDone, attached, waiting, settings: await getSettings(sql) };
 }
 
 /**
@@ -125,7 +163,8 @@ export default function Screen(props: ScreenProps) {
  */
 export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode }) {
   const { id, close } = props;
-  const data = useQuery((sql, clock) => loadTask(sql, id, clock.zone()), [id]).data;
+  const fromBlock = !!props.block;
+  const data = useQuery((sql, clock) => loadTask(sql, id, clock, fromBlock), [id, fromBlock]).data;
   // Deleted, here or on another device, it has nothing left to show.
   const gone = !!data && (!data.task || !!data.task.deleted_at);
   useEffect(() => {
@@ -137,6 +176,8 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; her
       key={id}
       task={data.task}
       places={data.places}
+      groups={data.groups}
+      waiting={data.waiting}
       lastDone={data.lastDone}
       attached={data.attached}
       settings={data.settings}
@@ -195,9 +236,13 @@ export function DeleteTask(props: { task: Pick<Task, 'id' | 'title'>; onClose():
 function TaskPopup(props: {
   task: Task;
   places: readonly Place[];
+  /** The same places, as Where lists them. */
+  groups: readonly PlaceGroup[];
+  /** What of it waits for a time this week. */
+  waiting: readonly LaneItem[];
   lastDone: LocalDate | null;
-  /** Whether it has links or photos as it opens. */
-  attached: boolean;
+  /** What each of its attachments is. */
+  attached: readonly string[];
   settings: Settings | null;
   note?: string | undefined;
   /** The place of the add form it was opened from, which Belongs to lists first. */
@@ -229,7 +274,6 @@ function TaskPopup(props: {
     const moved = await fileToBacklog(w, goalId, [task.id], clock);
     return recorded(w.sql, { writes: [...moved.writes, ...edited.writes, ...tagged] });
   });
-  const noteId = useId();
   const [title, setTitle] = useState(task.title);
   const [estimate, setEstimate] = useState(task.estimate_min ?? 0);
   const [place, setPlace] = useState(placeOf(task));
@@ -250,8 +294,10 @@ function TaskPopup(props: {
   const tagsReadable = task.tags == null || Array.isArray(task.tags);
   const known = useTagList();
   const [error, setError] = useState('');
-  // Where the attachments go is settled as it opens, so adding the first or removing the last never moves them.
-  const [attachedFirst] = useState(props.attached);
+  // The link just taken from the offer under the name, whose row takes focus.
+  const [taken, setTaken] = useState<string | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const sections = useSections([...(notes ? [DESCRIPTION] : []), ...(props.attached.length ? [ATTACHMENTS] : [])]);
   const phone = layout === 'phone';
 
   const name = title.trim();
@@ -277,14 +323,17 @@ function TaskPopup(props: {
   const added = tags.filter((tag) => !openedTags.includes(tag));
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
-  const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
+  const note = dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!name) return setError('Give it a title.');
     const wrong = datesError(dates, draft);
-    if (wrong) return setError(wrong);
+    if (wrong) {
+      sections.set(WHEN, true);
+      return setError(wrong);
+    }
     if (Object.keys(fields).length === 0 && !tagChange) return close();
     if (moved?.goalId) {
       const done = await file.run(moved.goalId, edits, tagChange);
@@ -305,17 +354,35 @@ function TaskPopup(props: {
 
   const deleteTask = () => void remove.run(task, close);
 
-  const listed = places.some((p) => p.value === place) ? places : [{ value: place, label: 'Where it is now' }, ...places];
-  // Found from a form that adds to one place, it may well belong there, so that place comes first, set apart.
-  const here = listed.find((p) => p.value === props.here);
-  const choices = here ? [here, ...listed.filter((p) => p !== here)] : listed;
-  const attachments = (
-    <Attachments
-      taskId={task.id}
-      // The link saves at once; the site's name in place of the address waits for Save, like any change to the name.
-      offer={{ title: task.title, notes: task.notes, answered: task.link_offers_answered, onTaken: (found) => setTitle((was) => tidyTitle(was, found)) }}
-    />
-  );
+  // Found from a form that adds to one place, it may well belong there, so that place comes first, set apart; and one it
+  // can't go to while it repeats says so.
+  const all = props.groups.flatMap((g) => g.places);
+  const first = all.find((p) => p.id === props.here);
+  const groups: PlaceGroup[] = [
+    ...(all.some((p) => p.id === place) ? [] : [{ places: [{ id: place, name: 'Where it is now' }] }]),
+    ...(first ? [{ places: [{ ...first, short: first.name, depth: 0 as const, split: true }] }] : []),
+    ...props.groups.map((g) => ({
+      ...g,
+      places: g.places.filter((p) => p !== first).map((p) => (repeats && p.id.startsWith('b:') ? { ...p, off: 'Not for a repeating task' } : p)),
+    })),
+  ];
+  const where = groups.flatMap((g) => g.places).find((p) => p.id === place)!;
+  const whereKind = where.kind ?? (place.startsWith('m:') ? 'project' : undefined);
+  const day = dates === 'backlog' ? '' : dates !== 'one_off' || draft.type === 'once' ? (draft.from ? dayName(draft.from) + (draft.ranged && draft.to && draft.to !== draft.from ? ` to ${dayName(draft.to)}` : '') : '') : scheduleLabel(draftSchedule(draft));
+  // Opened from its block, whose time is over it, a task with no day of its own says only its estimate.
+  const when = props.block && !day ? (estimate ? formatMinutes(estimate) : 'No estimate') : `${day || 'No day'}, ${estimate ? formatMinutes(estimate) : 'no estimate'}`;
+  // The list closes on a choice, and by what would close the popup, and focus goes back to its row.
+  const land = useFocusLanding();
+  const list = useRef<HTMLDivElement>(null);
+  const closeWhere = () => {
+    const row = list.current?.closest('.popsec')?.querySelector<HTMLElement>('.popsecrow') ?? null;
+    sections.set(WHERE, false);
+    land(() => row);
+  };
+  useDismiss(list, sections.of(WHERE).open ? closeWhere : null);
+  const links = props.attached.filter((kind) => kind === 'link').length;
+  const others = props.attached.length - links;
+  const attached = [links && plural(links, 'link'), others && plural(others, 'photo')].filter(Boolean).join(', ');
   return (
     <PopupShell
       label={task.title}
@@ -329,47 +396,96 @@ function TaskPopup(props: {
       top={
         <>
           {props.note && <p className="small quiet">{props.note}</p>}
+          {task.cancelled_at && !task.done_at && (
+            <div className="row small popstate">
+              <Pill>Dropped</Pill>
+              {dayName(localDate(task.cancelled_at, clock.zone()))}
+            </div>
+          )}
           {task.done_at && task.became && <Became became={task.became} onGo={close} />}
+          <div ref={top}>
+            <TaskLinkOffer
+              task={task}
+              // The link saves at once; the site's name in place of the address waits for Save, like any change to the name.
+              onTaken={(found, id) => {
+                setTaken(id);
+                sections.set(ATTACHMENTS, true);
+                setTitle((was) => tidyTitle(was, found));
+              }}
+              onDismissed={() => top.current?.closest('.taskpop')?.querySelector<HTMLElement>('h2, .taskpopnamefield')?.focus()}
+            />
+          </div>
         </>
       }
       error={error}
       remove={{ label: 'Delete task', run: deleteTask }}
       save={{ ref: saveRef, submit: save }}
     >
-      {props.block || <TaskActions task={task} />}
-      {attachedFirst && attachments}
-      <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
-      <SearchSelect
-        className="popfield"
-        label="Belongs to"
-        phone={phone}
-        value={place}
-        options={choices.map((p) => ({ value: p.value, label: p.label, off: repeats && p.goalId ? 'Not for a repeating task' : undefined, split: p === here }))}
-        placeholder="Search places"
-        describedBy={note ? noteId : undefined}
-        onChange={setPlace}
-      />
-      {/* In the field's description, so it's heard as it appears and on returning to the field. */}
-      <div id={noteId} className="small quiet" role="status">
-        {note}
-      </div>
-      <TaskDates
-        kind={dates}
-        draft={draft}
-        said={!!note}
-        put={(patch) => {
-          setDraft((d) => ({ ...d, ...patch }));
-          setError('');
-        }}
-      />
-      {tagsReadable && (
-        // The tag list is read on first reaching the field, by pointer or by Tab.
-        <div onFocus={known.load} onPointerDown={known.load}>
-          <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
-        </div>
+      {props.block || (
+        <>
+          <UnscheduledSection items={props.waiting} />
+          <TaskActions task={task} offered={props.waiting.length > 0} />
+        </>
       )}
-      <NotesField value={notes} onChange={setNotes} />
-      {!attachedFirst && attachments}
+      <div className="popsecs">
+        <PopupSection {...sections.of(WHEN)} value={when}>
+          <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
+          <TaskDates
+            kind={dates}
+            draft={draft}
+            said={!!note}
+            put={(patch) => {
+              setDraft((d) => ({ ...d, ...patch }));
+              setError('');
+            }}
+          />
+        </PopupSection>
+        <PopupSection
+          {...sections.of(WHERE)}
+          said={where.name}
+          value={
+            <>
+              {whereKind && <KindMark kind={whereKind} />}
+              {where.name}
+            </>
+          }
+        >
+          <div ref={list}>
+            <PlaceList
+              label="Places"
+              groups={groups}
+              chosen={place}
+              onPick={(id) => {
+                setPlace(id);
+                closeWhere();
+              }}
+            />
+          </div>
+        </PopupSection>
+        {/* Said as the place changes. */}
+        <p className="small quiet popsecnote" role="status">
+          {note}
+        </p>
+        {tagsReadable && (
+          <PopupSection
+            {...sections.of(TAGS)}
+            empty={!tags.length}
+            said={tags.length ? tags.join(', ') : 'None'}
+            value={tags.length ? <TagPills tags={tags} colourOf={(tag) => colourOf(tag, props.settings ?? {})} size="meta" /> : 'None'}
+          >
+            {/* The tag list is read on first reaching the field, by pointer or by Tab. */}
+            <div onFocus={known.load} onPointerDown={known.load}>
+              <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} open={!phone} />
+            </div>
+          </PopupSection>
+        )}
+        <PopupSection {...sections.of(DESCRIPTION)} empty={!notes.trim()} value={notesLines(notes, 1)[0] || 'None'}>
+          <NotesField value={notes} onChange={setNotes} />
+        </PopupSection>
+        <PopupSection {...sections.of(ATTACHMENTS)} empty={!attached} value={attached || 'None'}>
+          <Attachments taskId={task.id} taken={taken} />
+        </PopupSection>
+      </div>
     </PopupShell>
   );
 }

@@ -4,7 +4,7 @@
 // versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openSeeded } from './seed';
+import { openSection, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -93,6 +93,7 @@ test("the task popup's Save and Cancel stay above the keyboard, with its name on
   await openProject(page);
   await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
   const popup = page.getByRole('dialog', { name: 'Feed the starter' });
+  await openSection(popup, 'Description');
   await popup.getByRole('textbox', { name: 'Description' }).click();
   const top = await keyboardUp(page);
   await page.screenshot({ path: info.outputPath('task-popup.png') });

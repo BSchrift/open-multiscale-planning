@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openSection, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -150,6 +150,7 @@ test('repeats weekly on chosen days, and changing it keeps them', async ({ page 
   // Changed in its popup, it keeps its days, and Mon to Fri reads as every weekday.
   await pane(page, 'One offs').getByRole('button', { name: 'Put the bins out', exact: true }).click();
   form = page.getByRole('dialog', { name: 'Put the bins out' });
+  await openSection(form, 'When');
   const kept = form.getByRole('group', { name: 'On' });
   await expect(kept.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
   await expect(kept.getByRole('checkbox', { name: 'Thursday' })).toBeChecked();

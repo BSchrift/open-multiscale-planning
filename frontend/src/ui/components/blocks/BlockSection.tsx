@@ -46,9 +46,14 @@ function takenOffLine(date: LocalDate, today: boolean, p: Practice | undefined):
 
 /** Focus on the first of the practice's schedule fields in the popup around the section, to change its set times. */
 function toSchedule(from: HTMLElement | null) {
-  const target = from?.closest('[role="dialog"]')?.querySelector<HTMLElement>('.schedfields input, .schedfields button, .schedfields select');
-  target?.scrollIntoView?.({ block: 'center' });
-  target?.focus();
+  const popup = from?.closest('[role="dialog"]');
+  popup?.querySelector<HTMLElement>('[data-section="When"] > [aria-expanded="false"]')?.click();
+  // Once When has opened on them.
+  setTimeout(() => {
+    const target = popup?.querySelector<HTMLElement>('.schedfields input, .schedfields button, .schedfields select');
+    target?.scrollIntoView?.({ block: 'center' });
+    target?.focus();
+  });
 }
 
 /** Where Move…'s choices open: this far below the button. */
@@ -62,6 +67,9 @@ export const LeavePopup = createContext<(() => boolean) | null>(null);
 
 /** Whether the popup around the section has a filled Save, so the section's own buttons are outlined beside it. */
 export const PopupSaves = createContext(false);
+
+/** Hands the popup's one filled button to a step open inside it, such as Add link's, and back. */
+export const HoldPopupSave = createContext<((held: boolean) => void) | null>(null);
 
 export function BlockSection(props: {
   block: BlockRow;
@@ -152,9 +160,7 @@ export function BlockSection(props: {
       <div className="strong">
         {dayName(date)}, {formatRange(block.start, block.end, zone)}
       </div>
-      <div className="stack8 small">
-        <BlockDetailBody block={block} />
-      </div>
+      <BlockDetailBody block={block} />
       {props.children}
       {asking && (
         <div className="stack8" role="group" aria-labelledby={askId}>

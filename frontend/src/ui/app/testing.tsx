@@ -152,6 +152,21 @@ export async function pickFrom(field: HTMLElement, option: string) {
   await userEvent.click(await screen.findByRole('option', { name: option }));
 }
 
+/** A popup with its sections open: When, Description and Attachments, and those named, as each opens in place from its row. */
+export function unfolded(popup: HTMLElement, ...more: ('Where' | 'Tags')[]): HTMLElement {
+  for (const name of ['When', 'Description', 'Attachments', ...more]) {
+    const row = popup.querySelector(`[data-section="${name}"] > [aria-expanded="false"]`);
+    if (row) fireEvent.click(row);
+  }
+  return popup;
+}
+
+/** Takes a place from a task popup's Where, by its full name. */
+export async function pickPlace(popup: HTMLElement, place: string) {
+  await userEvent.click(within(popup).getByRole('button', { name: /^Where, / }));
+  await userEvent.click(await within(popup).findByRole('option', { name: new RegExp(`^${place}(, project)?$`) }));
+}
+
 /**
  * A press held past the hold that lifts a block or card to drag (HOLD_MS), as a person holds before dragging: the
  * page's clock moves on, so the next move lifts it and drags. Time only goes forward, so nothing else minds.

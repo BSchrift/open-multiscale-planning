@@ -22,7 +22,8 @@ final class TaskPopupUITests: ShellTestCase {
 
         // Weekdays, then untick Wednesday and Thursday: the chips are checkboxes named in full. The row's tap waits for
         // the popup, since on CI's Simulator a tap now and then is lost.
-        app.tapWeb(anyStartingWith: "Morning run", until: app.webButton("Weekdays"))
+        app.tapWeb(anyStartingWith: "Morning run", until: app.webButton(startingWith: "When, "))
+        app.tapWeb(startingWith: "When, ", until: app.webButton("Weekdays"))
         app.tapWeb("Weekdays")
         for day in ["Wednesday", "Thursday"] {
             let chip = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", day)).firstMatch
@@ -37,7 +38,8 @@ final class TaskPopupUITests: ShellTestCase {
         // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
         // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
         app.tapWeb("Undo", until: app.webElement(startingWith: "Morning run 0m of 3h 30m"))
-        app.tapWeb(anyStartingWith: "Morning run", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
+        app.tapWeb(anyStartingWith: "Morning run", until: app.webButton(startingWith: "When, "))
+        app.tapWeb(startingWith: "When, ", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
         app.tapWeb("Cancel")
     }
 
@@ -52,7 +54,8 @@ final class TaskPopupUITests: ShellTestCase {
         let keyboard = app.keyboards.element
         XCTAssertFalse(keyboard.waitForExistence(timeout: 2), "the keyboard came up as the popup opened")
         let field = app.page.textViews["Description"]
-        exists(field)
+        app.tapWeb(startingWith: "Description, ", until: field)
+        XCTAssertFalse(keyboard.exists, "the keyboard came up as Description opened")
         field.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
         // With the keyboard, as type(_:into:) does, since the field can drop from the tree as the keyboard comes up.
@@ -83,12 +86,13 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         app.tapWeb("Return the drill", until: app.webButton("Start now"))
-        // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs
-        // to's button "other" rather than a text field or a button.
+        app.tapWeb(startingWith: "When, ", until: app.webText("Repeats"))
+        // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Where's
+        // row "other" rather than a text field or a button.
         let other = XCUIElement.ElementType.other.rawValue
         let field = NSPredicate(format: "label == 'Day' AND elementType == %d AND value != nil AND value != ''", other)
         let date = app.page.descendants(matching: .any).matching(field).firstMatch
-        let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Belongs to: '")).firstMatch
+        let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Where, '")).firstMatch
         let start = app.webButton("Start now")
         for element in [date, belongs, start] { exists(element) }
         let screen = app.windows.firstMatch.frame
@@ -114,7 +118,7 @@ final class TaskPopupUITests: ShellTestCase {
 
         app.tapWeb(startingWith: "Edit task Mix the dough")
         let description = app.page.textViews["Description"]
-        exists(description)
+        app.tapWeb(startingWith: "Description, ", until: description)
         description.tap()
         XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
         app.typeText("Use rye")
@@ -145,7 +149,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Edit task Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
-        exists(value)
+        app.tapWeb(startingWith: "When, ", until: value)
         value.tap()
         // The system's own wheel, not the page's field: one wheel for hours and one for minutes, named for each.
         let hours = app.pickerWheels.element(boundBy: 0)

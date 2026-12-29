@@ -17,6 +17,7 @@ import { useApp } from '../../app/store';
 import { optionId, SearchList } from '../SearchList';
 import type { Choice } from '../SearchList';
 import { Sheet } from '../Sheet';
+import { useDismiss } from '../useDialogFocus';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { AS_TYPED, TagChooser, tagRows } from './TagChooser';
@@ -194,6 +195,9 @@ export function TagField(props: {
       setQ('');
     }
   };
+
+  // In a layer, what would close it closes the list first, with what was typed.
+  useDismiss(input, !phone && q ? () => setQ('') : null);
 
   const live = (
     <span className="sr tagfieldsaid" aria-live="polite">

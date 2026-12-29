@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { belongsTo, expectNoSideways, expectTapTarget, openSeeded, pane } from './seed';
+import { belongsTo, expectNoSideways, expectTapTarget, openSection, openSeeded, pane } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
 
@@ -72,6 +72,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await shoot(page, popup, shot('list'));
 
   // A date range, with the rules One offs uses, saved with the rest of the popup and its Undo.
+  await openSection(popup, 'When');
   await expect(popup.getByLabel('Repeats')).toHaveValue('once');
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-04');
   await popup.getByRole('button', { name: 'Add end date', exact: true }).click();
@@ -131,6 +132,7 @@ test('from Inbox: Process and Mark done, and a day, which it keeps as Belongs to
   const popup = popupOf(page, 'Call the bank');
   const actions = popup.getByRole('region', { name: 'Actions' });
   await expect(actions.getByRole('button')).toHaveText(['Process', 'Mark done']);
+  await openSection(popup, 'When');
   await popup.getByRole('button', { name: 'Add day' }).click();
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-05');
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-inbox-${info.project.name}-${theme}.png`));
@@ -155,6 +157,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
   await expect(popup.getByRole('region', { name: 'Actions' })).toHaveCount(0);
   // The same fields below it as from a list, a project's task with no day yet and no repeat.
+  await openSection(popup, 'When');
   await expect(popup.getByRole('button', { name: 'Add day' })).toBeVisible();
   await expect(popup.getByLabel('Repeats')).toHaveCount(0);
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-block-${info.project.name}-${theme}.png`));
@@ -185,12 +188,14 @@ test("phone: no popup scrolls sideways, whatever its fields, from a list or a bl
   await openOneOffs(page, true);
   await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).tap();
   popup = popupOf(page, 'Return the drill');
+  await openSection(popup, 'When', 'Tags', 'Description', 'Attachments');
   await expectNoSideways(popup);
   await popup.getByRole('button', { name: 'Add end date', exact: true }).tap();
   await expectNoSideways(popup);
   await popup.getByRole('button', { name: 'Cancel' }).tap();
   await pane(page, 'One offs').getByRole('button', { name: 'Put the bins out', exact: true }).tap();
   popup = popupOf(page, 'Put the bins out');
+  await openSection(popup, 'When');
   await expect(popup.getByLabel('How often')).toBeVisible();
   await expectNoSideways(popup);
   await popup.getByRole('button', { name: 'Cancel' }).tap();

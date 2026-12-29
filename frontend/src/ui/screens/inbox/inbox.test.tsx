@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { pass, renderApp, renderScreen } from '../../app/testing';
+import { pass, renderApp, renderScreen, unfolded } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(cleanup);
@@ -113,7 +113,7 @@ describe('Inbox on phone', () => {
     it(`an item's name opens its popup, to rename it and write its description (${layout})`, async () => {
       const t = await renderScreen('inbox', { seed, layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Fix the gate' }));
-      const popup = await screen.findByRole('dialog', { name: 'Fix the gate' });
+      const popup = unfolded(await screen.findByRole('dialog', { name: 'Fix the gate' }));
       await userEvent.click(within(popup).getByRole('button', { name: 'Rename Fix the gate' }));
       await userEvent.clear(within(popup).getByRole('textbox', { name: 'Name' }));
       await userEvent.type(within(popup).getByRole('textbox', { name: 'Name' }), 'Fix the side gate');

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openSection, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 // A practice's popup on Goals, the one its sessions open everywhere: a number of times a week with a session length and
@@ -81,6 +81,7 @@ test('Times a week with a longer session and no set time saves as one line, and 
   const phone = info.project.name === 'phone';
   const { errors, open } = await openPractice(page);
   let editor = await open();
+  await openSection(editor, 'When');
   await editor.getByRole('radio', { name: 'Times a week' }).click();
   const fewer = editor.getByRole('button', { name: 'One fewer time a week' });
   const more = editor.getByRole('button', { name: 'One more time a week' });
@@ -94,6 +95,7 @@ test('Times a week with a longer session and no set time saves as one line, and 
   await preferred.getByRole('button', { name: 'Weekends' }).click();
   await expect(editor.getByText('Sat and Sun first.', { exact: false })).toBeVisible();
 
+  await openSection(editor, 'When');
   const length = editor.getByRole('slider', { name: 'Each session' });
   await length.fill('30');
   await expect(length).toHaveAttribute('aria-valuetext', '30 minutes');
@@ -104,9 +106,11 @@ test('Times a week with a longer session and no set time saves as one line, and 
   await expect(page.getByText('Saved Stretch: 3 times a week, 30m each, preferably on weekends, any time.')).toBeVisible();
 
   editor = await open();
+  await openSection(editor, 'When');
   await expect(editor.getByRole('radio', { name: 'Times a week' })).toBeChecked();
   await expect(editor.getByRole('group', { name: 'How many times' })).toContainText('3 times a week');
   await expect(editor.getByRole('radio', { name: 'Any time' })).toBeChecked();
+  await openSection(editor, 'When');
   await expect(editor.getByRole('slider', { name: 'Each session' })).toHaveValue('30');
   await expect(editor.getByRole('group', { name: 'Preferred days' }).getByRole('checkbox', { checked: true })).toHaveCount(2);
   await editor.getByRole('button', { name: 'Cancel' }).click();

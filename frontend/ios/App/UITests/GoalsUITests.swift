@@ -114,7 +114,7 @@ final class GoalsUITests: ShellTestCase {
         exists(app.labeled("Edit milestone First loaf, due \(appDate(nextFifteenth))"))
 
         // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
-        // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
+        // Where opens a search of places in place; the keyboard goes before the place found is tapped,
         // so nothing slides under the taps that follow. The milestone's sheet leaves the page scrolled with the task up
         // under the status bar, where the tree still calls it hittable but a tap is lost, so the page comes down first.
         let goals = app.labeled("Goals, region")
@@ -125,11 +125,11 @@ final class GoalsUITests: ShellTestCase {
         XCTAssertGreaterThanOrEqual(task.frame.minY, goals.frame.minY, "the task is still under the status bar. On screen:\n\(app.debugDescription)")
         app.tap(task, until: app.webButton("Rename Proof the dough"))
         let search = app.control(labeled: "Search places")
-        app.tap(app.labeled("Belongs to: Bake a sourdough loaf, Make a starter"), until: search)
+        app.tap(app.labeled("Where, Bake a sourdough loaf, Make a starter"), until: search)
         app.type("First loaf", into: search)
         app.putTheKeyboardAway()
         app.tapLabeled("Bake a sourdough loaf, First loaf")
-        exists(app.labeled("Belongs to: Bake a sourdough loaf, First loaf"))
+        exists(app.labeled("Where, Bake a sourdough loaf, First loaf"))
         app.tapWeb("Save")
         exists(app.webText("Moved Proof the dough to Bake a sourdough loaf, First loaf."))
         gone(task)

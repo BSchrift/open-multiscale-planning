@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectBelongs, expectTapTarget, go, openSeeded, pane } from './seed';
+import { expectBelongs, expectTapTarget, go, openSection, openSeeded, pane } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -60,8 +60,8 @@ test('a task opens in its popup from its project, to read and change everything 
   await expect(popup.getByRole('heading', { name: 'Draft the summary' })).toBeFocused();
   await page.waitForTimeout(300);
   await expectShape(page, popup, phone);
-  await expect(popup.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '2h');
-  await expectBelongs(popup, 'Report, Drafts', phone);
+  await expect(popup.getByRole('button', { name: 'When, No day, 2h' })).toBeVisible();
+  await expectBelongs(popup, 'Report, Drafts');
   await expect(popup.locator('.notes strong')).toHaveText('Q3 numbers');
   await page.screenshot({ path: info.outputPath(`popup-${info.project.name}.png`) });
   if (phone) {
@@ -107,25 +107,29 @@ test('Belongs to searches the places a task can go: typing narrows them, and the
   await openProject(page, phone);
   await page.getByRole('button', { name: 'Edit task Draft the summary, 2h, has details' }).click();
   const popup = popupOf(page, 'Draft the summary');
-  const list = page.getByRole('listbox', { name: 'Belongs to' });
-  // Desktop's field opens the list under it; phone's button opens a sheet, ready to search.
-  if (phone) {
-    const button = popup.getByRole('button', { name: 'Belongs to: Report, Drafts' });
-    await expectTapTarget(button);
-    await button.click();
-    await expect(page.getByRole('dialog', { name: 'Belongs to' }).getByRole('combobox', { name: 'Search places' })).toBeFocused();
-  } else {
-    await popup.getByRole('combobox', { name: 'Belongs to' }).click();
-  }
+  // Its row opens the list in place, ready to search.
+  const row = popup.getByRole('button', { name: 'Where, Report, Drafts' });
+  const list = popup.getByRole('listbox', { name: 'Places' });
+  if (phone) await expectTapTarget(row);
+  await row.click();
+  await expect(popup.getByRole('combobox', { name: 'Search places' })).toBeFocused();
+  // Opened, it comes into view under the name, which stays.
+  await expect(list.getByRole('option', { name: 'Report, project' })).toBeInViewport();
+  await expect(popup.getByRole('heading', { name: 'Draft the summary' })).toBeInViewport({ ratio: 1 });
   await expect(list.getByRole('option', { name: 'Report, Drafts' })).toHaveAttribute('aria-selected', 'true');
+  // Esc closes the list alone, and focus goes back to its row.
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await row.click();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: info.outputPath(`belongs-search-open-${info.project.name}-${scheme}.png`) });
   }
   await page.keyboard.type('gar');
-  await expect(list.getByRole('option')).toHaveText(['Garden, Beds built', 'Garden, Spring planting', 'Garden, Project end']);
+  await expect(list.getByRole('option')).toHaveText(['Garden', 'Garden, Beds built', 'Garden, Spring planting']);
   const option = list.getByRole('option', { name: 'Garden, Beds built' });
-  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await expect(list.getByRole('option', { name: 'Garden, project' })).toHaveClass(/\blit\b/);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: info.outputPath(`belongs-search-typed-${info.project.name}-${scheme}.png`) });
@@ -136,12 +140,11 @@ test('Belongs to searches the places a task can go: typing narrows them, and the
     await option.click();
   } else {
     await page.keyboard.press('ArrowDown');
-    await expect(list.getByRole('option', { name: 'Garden, Spring planting' })).toHaveAttribute('aria-selected', 'true');
-    await page.keyboard.press('ArrowUp');
+    await expect(option).toHaveClass(/\blit\b/);
     await page.keyboard.press('Enter');
   }
   await expect(list).toHaveCount(0);
-  await expectBelongs(popup, 'Garden, Beds built', phone);
+  await expectBelongs(popup, 'Garden, Beds built');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Moved Draft the summary to Garden, Beds built.')).toBeVisible();
   expect(errors).toEqual([]);
@@ -177,9 +180,10 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   if (phone) await expectTapTarget(name);
   await name.click();
   const popup = popupOf(page, 'Fix the gate');
-  await expectBelongs(popup, 'Inbox', phone);
+  await expectBelongs(popup, 'Inbox');
   await popup.getByRole('button', { name: 'Rename Fix the gate' }).click();
   await popup.getByRole('textbox', { name: 'Name' }).fill('Fix the side gate');
+  await openSection(popup, 'Description');
   await popup.getByRole('textbox', { name: 'Description' }).fill('Hinges are in the **shed**');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Fix the side gate.')).toBeVisible();

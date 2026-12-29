@@ -1,0 +1,1 @@
+A task's popup says When, Where, Tags, Description and Attachments in rows that open in place.

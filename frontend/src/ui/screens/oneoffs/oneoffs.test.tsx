@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../core/clock';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 import { moreLine } from './moreLine';
 
 afterEach(cleanup);
@@ -210,7 +210,7 @@ describe('a one off at a time of day', () => {
   it('moves its block when its popup gives it a new time, with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: timed });
     await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
-    const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
+    const popup = unfolded(await screen.findByRole('dialog', { name: 'Renew passport' }));
     fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '10:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
@@ -237,7 +237,7 @@ describe("changing how a one off repeats, in its popup", () => {
   /** A row's name opens its popup, which has the add form's repeat fields. */
   const popupOf = async (title: string) => {
     await userEvent.click(await screen.findByRole('button', { name: title }));
-    return screen.findByRole('dialog', { name: title });
+    return unfolded(await screen.findByRole('dialog', { name: title }));
   };
   const save = async (popup: HTMLElement) => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));

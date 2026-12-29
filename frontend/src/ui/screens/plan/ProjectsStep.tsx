@@ -1,6 +1,7 @@
 // The Projects step: every project on one timeline with the stretch as a band. A solid diamond is in the plan and a
 // hollow one isn't. Click a name to add or take it out, drag a diamond or type a date, drag Done to change the end.
-// Each project's goal sits under its name, to change in place. Add project is at the top. Overdue comes first in the
+// Every row is laid out one way, whatever its name's length: the name, then its status and hours, then its goal, to change
+// in place, with its timeline beside them and its milestones under that; on phone, one under the other. Add project is at the top. Overdue comes first in the
 // list; then active projects in added order, so a row never jumps while its dates are dragged. Every change goes through
 // act, so the pinned Undo line takes them back newest first.
 
@@ -541,7 +542,7 @@ function ProjectRow(props: RowProps) {
 
   const addForm = adding !== null && (
     <form
-      className={phone ? 'stack8' : 'row small planform'}
+      className={phone ? 'stack8' : 'row small'}
       aria-label={`New milestone for ${project.title}`}
       onKeyDown={(event) => event.key === 'Escape' && setAdding(null)}
       onSubmit={(event) => {
@@ -573,7 +574,10 @@ function ProjectRow(props: RowProps) {
   );
   const addButton = (
     <Button
+      variant="quiet"
       size="compact"
+      icon="plus"
+      className="pladd"
       type="button"
       aria-label={`Add milestone to ${project.title}`}
       onClick={() => {
@@ -581,7 +585,6 @@ function ProjectRow(props: RowProps) {
         setEditing(null);
       }}
     >
-      <Icon name="plus" />
       Add milestone
     </Button>
   );
@@ -592,38 +595,47 @@ function ProjectRow(props: RowProps) {
         setMenu(true);
       }}
     >
-      <span className="small strong grow">{project.title} <Icon name="chevron-down" size={16} /></span>
+      {/* At the end of the name's column, so the chevrons line up from row to row. */}
+      <span className="small strong grow">{project.title}</span>
+      <Icon name="chevron-down" size={16} />
     </button>
   );
-  const pill = <Pill tone={stat.tone}>{stat.pill}</Pill>;
+  const standing = (
+    <div className="plstat">
+      <Pill tone={stat.tone}>{stat.pill}</Pill>
+      <span className="small quiet">{hoursText}</span>
+    </div>
+  );
   const goal = props.goals.find((g) => g.id === project.objective_id && !g.deleted_at && g.state !== 'archived');
-  const goalName = goal?.title ?? 'No goal';
-  const goalButton = (
-    <button
-      className={`plgoal small${goal ? '' : ' none'}`}
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={picking}
-      aria-label={`Goal for ${project.title}: ${goalName}. Change`}
-      onClick={() => setPicking(true)}
-    >
-      {goalName} <Icon name="chevron-down" size={16} />
-    </button>
-  );
-  const goalPicker = picking && (
-    <GoalPicker item={{ type: 'project', id: project.id, title: project.title, goal: goal?.id ?? null }} goals={props.goals} act={act} onClose={() => setPicking(false)} />
+  const goalName = goal?.title ?? 'None';
+  const goalLine = (
+    <div className="editrow plgoalline">
+      {/* The button's name says Goal too. */}
+      <span className="small quiet" aria-hidden="true">
+        Goal
+      </span>
+      <button
+        className={`${phone ? 'pldate' : 'plandate'} plgoal${goal ? '' : ' none'}`}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={picking}
+        aria-label={`Goal for ${project.title}: ${goalName}. Change`}
+        onClick={() => setPicking(true)}
+      >
+        {goalName}
+      </button>
+      {picking && (
+        <GoalPicker item={{ type: 'project', id: project.id, title: project.title, goal: goal?.id ?? null }} goals={props.goals} act={act} onClose={() => setPicking(false)} />
+      )}
+    </div>
   );
 
   if (phone) {
     return (
       <div className={`prow${nothing ? ' muted' : ''}`}>
         {menuButton}
-        <div className="pline">
-          {goalButton}
-          {pill}
-          <span className="small quiet">{hoursText}</span>
-        </div>
-        {goalPicker}
+        {standing}
+        {goalLine}
         {track}
         <div>
           {items.map((it) => (
@@ -646,38 +658,34 @@ function ProjectRow(props: RowProps) {
     );
   }
   return (
-    <>
-      <div className={`qline${nothing ? ' muted' : ''}`}>
-        <div className="qname">
-          {menuButton}
-          {pill}
-          <span className="small quiet">{hoursText}</span>
-          {menuSheet}
-          {closeDialog}
-          <div className="editrow">
-            {goalButton}
-            {goalPicker}
-          </div>
-        </div>
+    <div className={`qline${nothing ? ' muted' : ''}`}>
+      <div className="qname">
+        {menuButton}
+        {menuSheet}
+        {closeDialog}
+        {standing}
+        {goalLine}
+      </div>
+      <div className="stack8">
         {track}
+        <div className={`planline${nothing ? ' quiet' : ''}`}>
+          {items.map((it) => (
+            <span key={it.key} className={`planms${it.on ? '' : ' off'}`}>
+              <button className="planname" type="button" aria-pressed={it.on} aria-label={it.nameLabel} onClick={it.toggle}>
+                <Diamond cls={it.cls} phone={false} />
+                {it.name}
+              </button>
+              <button className={`plandate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
+                {it.when}
+              </button>
+            </span>
+          ))}
+          {addButton}
+        </div>
+        {addForm}
+        {dateForm}
       </div>
-      <div className={`planline${nothing ? ' quiet' : ''}`}>
-        {items.map((it) => (
-          <span key={it.key} className={`planms${it.on ? '' : ' off'}`}>
-            <button className="planname" type="button" aria-pressed={it.on} aria-label={it.nameLabel} onClick={it.toggle}>
-              <Diamond cls={it.cls} phone={false} />
-              {it.name}
-            </button>
-            <button className={`plandate${it.late ? ' late' : ''}`} type="button" aria-label={it.dateLabel} onClick={it.openDate}>
-              {it.when}
-            </button>
-          </span>
-        ))}
-        {addButton}
-      </div>
-      {addForm}
-      {dateForm}
-    </>
+    </div>
   );
 }
 
@@ -1014,7 +1022,7 @@ export function ProjectsStep(props: {
           </Button>
         </div>
       </div>
-      {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
+      {adding && <ProjectAdd objectiveId={null} goals={data.objectives} end={st.end} write={add.project} onClose={() => setAdding(false)} />}
       {calls.length > 0 && (
         <section className="stack8" aria-label={`Overdue (${calls.length})`}>
           <h3>{`Overdue (${calls.length})`}</h3>

@@ -927,7 +927,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         />
       </SheetOnPhone>
     ) : adding === 'project' ? (
-      <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={doneAdding} />
+      <ProjectAdd objectiveId={null} goals={data.objectives} end={st.end} write={add.project} onClose={doneAdding} />
     ) : adding === 'practice' ? (
       <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onClose={doneAdding} />
     ) : null;

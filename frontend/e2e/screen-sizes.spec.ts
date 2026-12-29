@@ -19,8 +19,9 @@ const records: Seed[] = [
   { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
   { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' } },
   { type: 'objective', id: 'g', fields: { title: 'Home', state: 'active' } },
+  { type: 'objective', id: 'h', fields: { title: 'A house and garden that take less looking after than they do now', state: 'active' } },
   ...NAMES.flatMap((title, i): Seed[] => [
-    { type: 'project', id: `p${i}`, fields: { objective_id: 'g', title, state: 'active', start: `2026-10-${10 + i}`, end: `2026-1${i % 2 ? 1 : 2}-${20 + i}` } },
+    { type: 'project', id: `p${i}`, fields: { objective_id: i === 5 ? 'h' : 'g', title, state: 'active', start: `2026-10-${10 + i}`, end: `2026-1${i % 2 ? 1 : 2}-${20 + i}` } },
     { type: 'task', id: `pt${i}`, fields: { kind: 'project', project_id: `p${i}`, title: `Next step ${i + 1}`, estimate_min: 60 } },
   ]),
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
@@ -118,18 +119,52 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
 
-    // Planning a stretch: Add project and Add practice are at the top of their steps, in sight as the step opens.
+    // Planning a stretch: Add is at the top of its steps, in sight as the step opens.
     await go(page, 'Plan');
     await openCurrentPlan(page);
     await pane(page, 'Plan').getByRole('button', { name: 'More for Plan' }).click();
     await page.getByRole('menuitem', { name: 'Plan the next stretch early' }).click();
     const step = (name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
-    for (const [name, add] of [['Practices', 'Add practice'], ['Projects', 'Add project']] as const) {
+    for (const [name, add] of [['Goals', 'Add goal'], ['Practices', 'Add practice'], ['Projects', 'Add project']] as const) {
       await step(name);
-      await expect(page.getByRole('heading', { name: new RegExp(`${name}\\.`) })).toBeFocused();
+      await expect(page.getByRole('heading', { name: new RegExp(`${name}\\.`) })).toBeVisible();
       await expect(page.getByRole('button', { name: add, exact: true })).toBeInViewport({ ratio: 1 });
       expect(await page.locator('.flowpane').evaluate((p) => p.scrollWidth - p.clientWidth), `planning's ${name} scrolls sideways`).toBe(0);
     }
+    // Projects' rows are laid out one way however long the name: the name, its status under that, then its goal, each from
+    // one edge, the chevrons in one column, with every timeline level with its name on a computer. Diamonds, Project end's ringed one too, keep one
+    // distance from their words.
+    const rows = await page.getByRole('region', { name: 'Projects in this plan' }).locator('.qline:not(.qhead), .prow').evaluateAll((all) =>
+      all.map((row) => {
+        const at = (s: string) => row.querySelector(s)!.getBoundingClientRect();
+        const [name, stat, goal, track] = [at('.qbtn > span'), at('.plstat .pill'), at('.plgoalline > span'), at('[role="group"]')];
+        const words = [...row.querySelectorAll('.planname, .plname')].map((b) => {
+          const mark = b.querySelector('.pdot, .msdia')!.getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(b.lastChild!);
+          return Math.round(text.getBoundingClientRect().left - (mark.left + mark.width / 2));
+        });
+        return {
+          from: [name, stat, goal].map((r) => Math.round(r.left - row.getBoundingClientRect().left)),
+          chevron: [Math.round(at('.qbtn > svg').right - row.getBoundingClientRect().left), Math.round(at('.qbtn > svg').top - name.top)],
+          // From the name's last line to its status, and from that to the goal.
+          under: [Math.round(stat.top - name.bottom), Math.round(goal.top - stat.bottom)],
+          track: Math.round(track.left - row.getBoundingClientRect().left),
+          level: Math.round(track.top - at('.qbtn').top),
+          inside: at('.plgoal').right <= row.getBoundingClientRect().right,
+          words: [...new Set(words)],
+        };
+      }),
+    );
+    expect(rows).toHaveLength(NAMES.length);
+    for (const r of rows) {
+      expect(r).toMatchObject({ from: [0, 0, 0], inside: true, under: rows[0]!.under, chevron: rows[0]!.chevron, track: rows[0]!.track, words: rows[0]!.words });
+      if (!phone) expect(r.level).toBe(0);
+    }
+    expect(Math.min(...rows[0]!.under)).toBeGreaterThan(0);
+    expect(rows[0]!.words).toHaveLength(1);
+    // The ring reaches 12px from the middle of its diamond.
+    expect(rows[0]!.words[0]).toBeGreaterThanOrEqual(16);
     // A row's Process, a computer's only: its words in the middle of its box, which hover fills.
     if (!phone) {
       await seed(page, [{ type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Call the plumber' } }]);

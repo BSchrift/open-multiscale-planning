@@ -475,7 +475,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         {current && !check && (
           <div
             ref={toastEl}
-            className="toast"
+            className={current.act ? 'toast acts' : 'toast'}
             onFocus={(e) => {
               setHeld((h) => ({ ...h, focus: true }));
               if (!e.currentTarget.contains(e.relatedTarget)) cameFrom.current = e.relatedTarget as HTMLElement | null;

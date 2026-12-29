@@ -501,6 +501,11 @@ p {
   overflow-wrap: break-word;
 }
 
+/* An action longer than Undo, such as Choose a time, leaves the words less room before the × would drop to a line alone. */
+.toast.acts .toastwords {
+  flex-basis: 8em;
+}
+
 .toastact {
   flex: none;
   margin-left: auto;

@@ -435,11 +435,12 @@ describe('reminders', () => {
   });
 
   describe('a tap on the notification itself opens Today with the block in view and its question open', () => {
-    it('on desktop, a start focuses the block, whose Start is in the Now card', async () => {
+    it('on desktop, a start brings the Now card into view, with focus on its Start', async () => {
       const t = await open({ initial: { area: 'week', params: {} } });
       t.clock.set(at(15));
       await respond(t, null, 'start');
-      await waitFor(() => expect(document.activeElement).toHaveAttribute('data-block', 'b1'), { timeout: 5000 });
+      const card = await screen.findByRole('region', { name: 'Current block' }, { timeout: 5000 });
+      await waitFor(() => expect(within(card).getByRole('button', { name: 'Start' })).toHaveFocus(), { timeout: 5000 });
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 

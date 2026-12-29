@@ -231,6 +231,12 @@ p {
   scroll-padding-bottom: calc(60px + var(--barfoot) + 76px);
 }
 
+/* A page back leaves goes back with a swipe from the left edge (app/swipeBack.ts), so the browser leaves sideways drags
+   on it be. A row that scrolls sideways still does. */
+[data-layout='phone'] .pane:has(> .backbtn) {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* A flow covers everything, tab bar included, and brings its own bottom bar. */
 [data-layout='phone'] .flowpane {
   position: fixed;

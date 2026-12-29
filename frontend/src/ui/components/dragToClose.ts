@@ -11,8 +11,6 @@ import type { Sample } from './week/swipePhysics';
 
 /** Let go at least this far down and the sheet closes. */
 const CLOSE_PX = 80;
-/** A flick down closes it from at least this far, past iOS's 10pt touch slop, so a twitch never throws away what was typed. */
-const FLICK_MIN_PX = 16;
 /** The springs are drawn as keyframes this far apart, in ms, and run by the browser off the page's own thread. */
 const FRAME_MS = 1000 / 60;
 
@@ -89,7 +87,7 @@ export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () =
     if (e.type === 'pointerup') move(e);
     const v = velocity(samples, e.timeStamp);
     // Never while pushing it back up: that's someone changing their mind.
-    const closing = e.type === 'pointerup' && v > -SWIPE.flick && (down >= CLOSE_PX || (down >= FLICK_MIN_PX && v >= SWIPE.flick));
+    const closing = e.type === 'pointerup' && v > -SWIPE.flick && (down >= CLOSE_PX || (down >= SWIPE.flickMin && v >= SWIPE.flick));
     if (closing && still()) return onClose();
     if (!closing) place(0);
     if ((!closing && !down) || still()) return layers(false);

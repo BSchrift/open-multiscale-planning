@@ -13,6 +13,8 @@ export const SWIPE = {
   damping: 0.9,
   /** Let go faster than this, in px per ms (300 pt/s), and the day always changes. */
   flick: 0.3,
+  /** A flick that takes a page or a sheet away goes at least this far (px), past iOS's 10pt touch slop, so a twitch never does. */
+  flickMin: 16,
   /** How far the page follows the finger past one day: iOS's rubber band. */
   rubber: 0.55,
 } as const;

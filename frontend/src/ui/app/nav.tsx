@@ -48,8 +48,12 @@ export interface Nav {
   go(area: AreaId, params?: RouteParams): void;
   selectTab(tab: TabId): void;
   back(): void;
+  /** Back, by a swipe that has already moved the screen there (swipeBack.ts), so nothing slides. */
+  swipedBack(): void;
   /** Label for the back button, such as More, or null at a tab's root. */
   backLabel: string | null;
+  /** The page back shows, at the top of its tab once this one has gone, with its own back label; null at a tab's root. */
+  behind: { tab: TabId; depth: number; backLabel: string | null } | null;
   /** Names the page these params opened, once its screen has read what it's called, and again as that changes. */
   nameRoute(params: RouteParams, title: string): void;
   openFlow(area: AreaId, params?: RouteParams): void;
@@ -60,7 +64,7 @@ export interface Nav {
 
 // Whether a page's pane is in sight. In store.tsx, whose queries wait while it isn't, so the core tests that read
 // through it needn't load the screens.
-export { PaneShown } from './store';
+export { PanePeek, PaneShown } from './store';
 
 /**
  * Inside a flow, its frame. A sheet opened in a flow is drawn at the top of the flow's screen, so a sticky bar or column
@@ -91,6 +95,18 @@ export function useOverlay(): Overlay | null {
 
 const root = (tab: TabId): Route => ({ area: tab, params: {} });
 const stackOf = (state: NavState, tab: TabId): Route[] => state.stacks[tab] ?? [root(tab)];
+/** What back says on the page at the top of a stack: where it goes. */
+function backLabel(stack: Route[]): string | null {
+  const [previous, route] = [stack[stack.length - 2], stack[stack.length - 1]!];
+  return !previous ? null : ((!route.returnTab && previous.title) || tabLabel(route.returnTab ?? previous.area));
+}
+/** Where back goes: the tab, and its pages once the page shown has gone. */
+function behind(state: NavState): { tab: TabId; stack: Route[] } | null {
+  const stack = stackOf(state, state.tab);
+  if (stack.length < 2) return null;
+  const tab = stack[stack.length - 1]!.returnTab ?? state.tab;
+  return { tab, stack: tab === state.tab ? stack.slice(0, -1) : stackOf(state, tab) };
+}
 
 /**
  * Which way a change moves the screen, from what it did: forward into a page, from this tab or another, as from Search;
@@ -124,10 +140,10 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   });
   // Which way a change moves the screen, said as it's worked out, for the page it shows to come in that way as it's
   // drawn (Shell.tsx). Said again on each change, so a later one wins, and dropped once drawn, so nothing else uses it.
-  const move = useCallback((change: (s: NavState) => NavState, byTab = false) => {
+  const move = useCallback((change: (s: NavState) => NavState, byTab = false, byHand = false) => {
     setState((s) => {
       const now = change(s);
-      screenMoves(screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab));
+      screenMoves(byHand ? null : screenMotion(s, now, layout === 'phone' ? PHONE_TABS : DESKTOP_TABS, byTab));
       return now;
     });
   }, [layout]);
@@ -169,15 +185,14 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
     );
   }, [layout, move]);
 
-  const back = useCallback(() => {
+  const goBack = useCallback((byHand: boolean) => {
     move((s) => {
-      const stack = stackOf(s, s.tab);
-      const top = stack[stack.length - 1]!;
-      if (stack.length < 2) return s;
-      const stacks = { ...s.stacks, [s.tab]: stack.slice(0, -1) };
-      return { ...s, stacks, tab: top.returnTab ?? s.tab };
-    });
+      const to = behind(s);
+      return to ? { ...s, stacks: { ...s.stacks, [s.tab]: stackOf(s, s.tab).slice(0, -1) }, tab: to.tab } : s;
+    }, false, byHand);
   }, [move]);
+  const back = useCallback(() => goBack(false), [goBack]);
+  const swipedBack = useCallback(() => goBack(true), [goBack]);
 
   const nameRoute = useCallback((params: RouteParams, title: string) => {
     setState((s) => {
@@ -189,27 +204,27 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
 
   const value = useMemo<Nav>(() => {
     const stack = stackOf(state, state.tab);
-    const route = stack[stack.length - 1]!;
-    const previous = stack[stack.length - 2];
-    const backLabel = !previous ? null : ((!route.returnTab && previous.title) || tabLabel(route.returnTab ?? previous.area));
+    const under = behind(state);
     return {
       tabs: layout === 'phone' ? PHONE_TABS : DESKTOP_TABS,
       tab: state.tab,
-      route,
+      route: stack[stack.length - 1]!,
       stacks: state.stacks,
       flow: state.flow,
       topSignal: state.topSignal,
       go,
       selectTab,
       back,
-      backLabel,
+      swipedBack,
+      backLabel: backLabel(stack),
+      behind: under && { tab: under.tab, depth: under.stack.length - 1, backLabel: backLabel(under.stack) },
       nameRoute,
       openFlow: (area, params = {}) => setState((s) => ({ ...s, flow: { area, params } })),
       closeFlow: () => setState((s) => ({ ...s, flow: null })),
       openOverlay,
       closeOverlay,
     };
-  }, [state, layout, go, selectTab, back, nameRoute, openOverlay, closeOverlay]);
+  }, [state, layout, go, selectTab, back, swipedBack, nameRoute, openOverlay, closeOverlay]);
 
   return (
     <NavContext.Provider value={value}>

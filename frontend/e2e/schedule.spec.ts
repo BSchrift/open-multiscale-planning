@@ -176,15 +176,17 @@ test('desktop: what the Schedule step asks is drawn over the week and inside the
       await page.getByRole('button', { name: 'Remove from this week', exact: true }).click();
       await expectOnTop(page.getByRole('dialog', { name: 'Remove Collect the sources from this week' }));
       await page.keyboard.press('Escape');
-      // With no room beside the list, the week is under it, and never scrolls over it.
-      const [list, week] = [await page.locator('.planstick').boundingBox(), await page.locator('.planright').boundingBox()];
-      if (week!.x < list!.x + list!.width) {
+      // With no room beside the list, the week is under it, and never scrolls over it. Measured together, as the page may
+      // still be scrolling.
+      const boxes = () => page.evaluate(() => ['.planstick', '.planright'].map((c) => document.querySelector(c)!.getBoundingClientRect().toJSON() as DOMRect));
+      const [list, week] = await boxes();
+      if (week!.left < list!.right) {
         await draft.scrollIntoViewIfNeeded();
-        await page.mouse.move(week!.x + week!.width / 2, height / 2);
+        await page.mouse.move(week!.left + week!.width / 2, height / 2);
         await page.mouse.wheel(0, 5000);
-        await expect.poll(async () => (await page.locator('.planstick').boundingBox())!.y, { message: `the list scrolls away, ${at}` }).toBeLessThan(0);
-        const [above, below] = [(await page.locator('.planstick').boundingBox())!, (await page.locator('.planright').boundingBox())!];
-        expect(above.y + above.height, `the list is above the week, ${at}`).toBeLessThanOrEqual(below.y);
+        await expect.poll(async () => (await boxes())[0]!.top, { message: `the list scrolls away, ${at}` }).toBeLessThan(0);
+        const [above, below] = await boxes();
+        expect(above!.bottom, `the list is above the week, ${at}`).toBeLessThanOrEqual(below!.top);
       }
     }
   }

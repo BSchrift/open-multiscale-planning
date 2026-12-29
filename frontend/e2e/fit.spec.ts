@@ -82,7 +82,7 @@ const misfits = (page: Page) =>
 for (const width of [720, 900, 1100]) {
   test(`at ${width}px wide, every screen fits and Today's day keeps at least 400px`, async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'the desktop layout, from 641px');
-    test.skip(onMac && width < 900, "The Mac app's window is never narrower than 900px");
+    test.skip(onMac && width < 720, "The Mac app's window is never narrower than 720px");
     await page.setViewportSize({ width, height: 800 });
     // With a task on today's list, which has a column of its own in a wide window.
     await start(page, false, [{ type: 'task', id: 'd1', fields: { kind: 'one_off', title: 'Return the drill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04' } }]);
@@ -153,7 +153,7 @@ test('in a short window, and at the largest text on phone, Capture and a task po
   const phone = info.project.name === 'phone';
   await start(page, phone);
   if (phone) await textSize(page, 53);
-  else await page.setViewportSize(onMac ? { width: 900, height: 600 } : { width: 720, height: 450 });
+  else await page.setViewportSize(onMac ? { width: 720, height: 600 } : { width: 720, height: 450 });
   const inReach = async (control: Locator) => {
     await control.scrollIntoViewIfNeeded();
     await control.click({ trial: true });

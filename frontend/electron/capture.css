@@ -103,38 +103,3 @@ kbd > svg {
   width: 14px;
   height: 14px;
 }
-
-/* Saved: the tick and what it saved where, in place of the field, until the panel goes. Nothing fades or moves. The
-   status is always there, empty and taking no room, so VoiceOver reads the words as they arrive. */
-[data-saved] {
-  display: flex;
-  flex: 0 0 0;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-}
-
-[data-saved] > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-saved] > svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-
-body:not(.saved) [data-saved] > svg {
-  display: none;
-}
-
-body.saved [data-saved] {
-  flex: 1;
-}
-
-body.saved input {
-  display: none;
-}

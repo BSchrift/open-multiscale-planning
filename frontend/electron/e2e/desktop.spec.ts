@@ -16,10 +16,6 @@ declare global {
   var closedNotifications: string[];
   var browserUrls: string[];
   var trayMenu: Electron.Menu;
-  var poppedMenu: unknown;
-  var poppedKeys: unknown;
-  var poppedAt: unknown;
-  var menuChoice: string | null;
 }
 
 // Always the unpackaged app: the packaged one has its inspector fuse off, so Playwright can't attach to it.
@@ -178,15 +174,12 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
 
   await field.fill('Paint the fence');
   await field.press('Enter');
-  // A tick and the app's toast's words, in a status VoiceOver reads, then the panel goes.
-  await expect(capture.getByRole('status')).toHaveText('Saved Paint the fence to Inbox.');
   await expect.poll(() => inbox(page)).toEqual([{ title: 'Paint the fence' }]);
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
-  // Opens again with an empty field, the last save's words gone.
+  // Opens again with an empty field.
   await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await expect(field).toHaveValue('');
-  await expect(capture.getByRole('status')).toHaveText('');
   await field.press('Escape');
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
 
@@ -218,37 +211,19 @@ test('a save that fails keeps the text and says so', async () => {
   await expect(field).toHaveValue('Paint the fence');
 });
 
-test("the capture key opens the app's own Capture with its window in front, and the panel from anywhere else or over a dialog", async () => {
+test('the capture key opens the panel with the app in front too, over whatever it shows', async () => {
   const { app: running, page } = await launch();
   await pastSetup(page);
   await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.focus());
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   const panel = running.windows().find((w) => w.url().endsWith('capture.html'))!;
-  const panelField = panel.getByRole('textbox', { name: 'Capture to Inbox' });
-  // In front or not, as macOS would say: a test can't count on taking the keyboard from whatever else is open.
-  const inFront = (on: boolean) => running.evaluate(({ BrowserWindow }, answer) => void (BrowserWindow.fromId(1)!.isFocused = () => answer), on);
-  // As the global shortcut's callback does.
-  const press = () => running.evaluate(({ app: a }) => void a.emit('capture-key'));
-  await inFront(true);
-  await commandsOn(running);
-  await press();
-  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
-  expect(await visibleWindows(running)).toBe(1);
-  await page.keyboard.press('Escape');
+  await expect(panel.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-
-  await inFront(false);
-  await press();
-  await expect(panelField).toBeFocused();
-  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
-  await panelField.press('Escape');
-
-  // Over a dialog, opening the app's own would close it and lose what's in it.
-  await inFront(true);
-  await command(running, 'shortcuts');
-  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
-  await press();
-  await expect(panelField).toBeFocused();
-  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  // File › Capture opens the app's own, and so shows no keys.
+  expect(await running.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('capture')!.accelerator ?? null)).toBeNull();
+  await command(running, 'capture');
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toBeVisible();
 });
 
 /**
@@ -487,44 +462,6 @@ test('a sign-in return reaches the page, a foreign link does not, and links open
   expect(running.windows().map((w) => new URL(w.url()).pathname.split('/').pop()).sort()).toEqual(['', 'capture.html']);
 });
 
-test("a right-click's menu: macOS draws the items the page gives, and the page hears which was chosen", async () => {
-  const { app: running, page } = await launch();
-  // Stands in for macOS's menu, which a test can't click: it keeps what it was asked to draw, then chooses the item
-  // labelled menuChoice, if any, and closes.
-  await running.evaluate(({ Menu }) => {
-    Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
-      const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
-      globalThis.poppedMenu = said(this.items);
-      globalThis.poppedAt = [options?.x ?? null, options?.y ?? null];
-      globalThis.poppedKeys = this.items.filter((i) => i.accelerator).map((i) => [i.label, i.accelerator, i.registerAccelerator]);
-      this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === globalThis.menuChoice)?.click();
-      options?.callback?.();
-    };
-  });
-  const choose = (label: string | null) => running.evaluate((_, l) => void (globalThis.menuChoice = l), label);
-  const show = (items: unknown) => page.evaluate((i) => (window.multiscaleElectron as ElectronBridge).showMenu!(i as never), items);
-  const menu = [{ id: 'done', label: 'Done' }, { type: 'separator' }, { id: 'move', label: 'Move to', submenu: [{ id: 'move:tomorrow', label: 'Tomorrow, 4pm' }] }];
-
-  await choose('Tomorrow, 4pm');
-  expect(await show(menu)).toBe('move:tomorrow');
-  expect(await running.evaluate(() => globalThis.poppedMenu)).toEqual(['Done', '-', { 'Move to': ['Tomorrow, 4pm'] }]);
-  // At the pointer, or where the page says, which measures in its own pixels whatever the zoom.
-  expect(await running.evaluate(() => globalThis.poppedAt)).toEqual([null, null]);
-  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.webContents.setZoomFactor(2));
-  await page.evaluate((i) => (window.multiscaleElectron as ElectronBridge).showMenu!(i as never, { x: 100, y: 50.5 }), menu);
-  expect(await running.evaluate(() => globalThis.poppedAt)).toEqual([200, 101]);
-  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.webContents.setZoomFactor(1));
-  // Closed without a choice.
-  await choose(null);
-  expect(await show(menu)).toBeNull();
-  // A choice's key shows in the menu, and isn't registered: the page handles it.
-  await choose('Delete…');
-  expect(await show([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }])).toBe('delete');
-  expect(await running.evaluate(() => globalThis.poppedKeys)).toEqual([['Delete…', 'Alt+D', false]]);
-  // Anything but labelled choices is refused before macOS sees it, such as an item with a role of its own.
-  await expect(show([{ id: 'quit', label: 'Quit', role: 'quit' }])).rejects.toThrow(/Bad menu/);
-});
-
 test('closing the window keeps the app running in the tray, and it comes back', async () => {
   const { app: running, page } = await launch();
   // The app's window is the first one made; the capture window comes after it.
@@ -637,8 +574,6 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
   expect(items.find((i) => i.label === 'Capture')?.accelerator).toBe('Control+Alt+Shift+K');
   // Named, as the menu sits apart from the app.
   expect(items.find((i) => i.role === 'quit')?.label).toBe('Quit Multiscale Local');
-  // File › Capture shows the same keys.
-  expect(await running.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('capture')!.accelerator)).toBe('Control+Alt+Shift+K');
   // Its items open capture, and bring back the window once it's closed.
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
   await expect.poll(() => visibleWindows(running)).toBe(0);
@@ -754,33 +689,20 @@ test('the window opens where it was left, at the size it was', async () => {
   expect(again.x).toBeLessThan(workArea.x + workArea.width);
 });
 
-test('with no title bar, nothing sits under the traffic lights, in the desktop layout, at setup and zoomed to the phone layout', async () => {
+test('the title bar names the screen, and zoomed to the phone layout every page keeps to its width and its keys', async () => {
   const { app: running, page } = await launch();
-  // The strip macOS keeps for them, in the page's own pixels: nothing on Linux, where the window keeps its title bar.
-  const strip = () => page.evaluate(() => (navigator as unknown as { windowControlsOverlay: { getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay.getTitlebarAreaRect().height);
-  // What's drawn across the strip where they sit: nothing that can be pressed or read.
-  const under = () =>
-    page.evaluate((height) => {
-      const at = [10, 25, 40, 55, 70].map((x) => document.elementFromPoint(x, height / 2)?.closest('h1, h2, p, button, a, input, li'));
-      return at.filter((el) => el).map((el) => el!.textContent);
-    }, height);
-  if (process.platform === 'darwin') await expect.poll(strip).toBeGreaterThan(20);
-  let height = await strip();
-  expect(await under()).toEqual([]);
   await pastSetup(page);
-  expect(await under()).toEqual([]);
+  const title = () => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.getTitle());
+  await expect.poll(title).toBe('Today – Multiscale');
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Multiscale' })).toHaveCount(0);
   await running.evaluate(({ BrowserWindow }) => {
     BrowserWindow.fromId(1)!.setSize(900, 600);
     BrowserWindow.fromId(1)!.webContents.setZoomLevel(4);
   });
   await expect(page.locator('[data-layout="phone"]')).toBeVisible();
-  // The page's own pixels are larger zoomed in, so the strip is fewer of them.
-  if (process.platform === 'darwin') await expect.poll(strip).toBeLessThan(height);
-  height = await strip();
-  expect(await under()).toEqual([]);
-  // Every page there keeps to the window's width, and the keyboard's keys still work.
   await page.keyboard.press('Meta+2');
   await expect(page.getByRole('region', { name: 'Inbox' })).toBeVisible();
+  await expect.poll(title).toBe('Inbox – Multiscale');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
@@ -1010,7 +932,7 @@ test('a clock installed as soon as launch() returns reaches the hidden capture w
 /** Each main area's tab on desktop, by the start of its name. */
 const TABS = ['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings'];
 
-test('the window keeps to 900 by 600 at its smallest, and every main screen fits it without scrolling sideways', async () => {
+test('the window keeps to 720 by 600 at its smallest, half of a 13-inch display, and every main screen fits it without scrolling sideways', async () => {
   // Past the content security policy, as the screen specs run, for the clock's stand-in.
   const { app: running, page } = await launch({}, { bypassCSP: true });
   const today = (h: number) => {
@@ -1040,7 +962,7 @@ test('the window keeps to 900 by 600 at its smallest, and every main screen fits
   );
   // Smaller than it allows, as dragging its corner past the limit would.
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.setSize(600, 400));
-  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.getSize())).toEqual([900, 600]);
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.getSize())).toEqual([720, 600]);
   const nav = page.getByRole('navigation', { name: 'Main' });
   for (const name of TABS) {
     await nav.getByRole('button', { name: new RegExp(`^${name}`) }).click();

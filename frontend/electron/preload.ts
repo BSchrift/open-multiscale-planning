@@ -49,12 +49,10 @@ const bridge: ElectronBridge = {
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onDeepLink: (listener) => subscribe('deep-link', listener),
   onWake: (listener) => subscribe('power:wake', listener),
-  onOpenCapture: (listener) => subscribe('capture:open', () => void (listener() === false && ipcRenderer.send('capture:panel'))),
   onCapture: (listener) => subscribe('capture:save', listener),
   captureDone: (id, error) => ipcRenderer.send('capture:done', id, error),
   ready: () => ipcRenderer.send('app:ready'),
   setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),
-  showMenu: (items, at) => ipcRenderer.invoke('menu:show', items, at),
   onMenu: (options, listener) => {
     const stop = subscribe('menu:command', listener);
     ipcRenderer.send('menu:on', options);
@@ -64,7 +62,6 @@ const bridge: ElectronBridge = {
     };
   },
   setUnsaved: (name) => ipcRenderer.send('unsaved', name),
-  titleBar: 'inset',
   onUndo: (listener) => {
     undo = listener;
     return () => {

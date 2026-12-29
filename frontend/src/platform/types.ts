@@ -13,10 +13,6 @@ export type PlatformKind = 'electron' | 'ios' | 'web' | 'test';
 /** Settings > Appearance on this device. System follows the OS. */
 export type Appearance = 'system' | 'light' | 'dark';
 
-/** A choice in a menu the platform draws, or a line between groups of them. A choice holds one level of submenu at most. */
-/** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
-export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
-
 /** The Mac app's own commands in the menu bar: whether they can run, and whether the app updates itself. */
 export interface MenuOptions {
   on: boolean;
@@ -140,11 +136,8 @@ export interface Platform {
   onWake?(listener: () => void): () => void;
   /** Only where a global shortcut exists. */
   readonly hotkey?: {
-    /**
-     * Calls listener on the global capture shortcut, pressed while the app is in front. It returns false to leave it to
-     * the Mac app's own panel. Returns an unsubscribe function.
-     */
-    onCapture(listener: () => boolean | void): () => void;
+    /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */
+    onCapture(listener: () => void): () => void;
   };
   /** Only where native parts draw around the page: the window and menus on desktop, the status bar on iPhone. */
   setAppearance?(appearance: Appearance): Promise<void>;
@@ -164,11 +157,6 @@ export interface Platform {
    * it closes. Missing in an app installed before it, where the time sliders open their typed field instead.
    */
   pickDuration?(options: { minutes: Minutes; max: Minutes; anchor: { x: number; y: number; width: number; height: number } }, onChange: (minutes: Minutes) => void): Promise<void>;
-  /**
-   * Only in the Mac app: a menu macOS draws at a point on the page, as for a right-click. Resolves to the chosen item's
-   * id, or null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.
-   */
-  showMenu?(items: readonly NativeMenuItem[], at?: { x: number; y: number }): Promise<string | null>;
   /**
    * Only in the Mac app: the menu bar's own commands, such as Settings… or Go › Inbox (app/Mac.tsx), chosen or by key.
    * Returns an unsubscribe function, which greys them out. Missing in a Mac app from before it.

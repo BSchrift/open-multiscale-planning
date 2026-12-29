@@ -18,24 +18,11 @@ export const home = onMac ? 'multiscale-app://app/' : '/';
 const ROOT = join(import.meta.dirname, '..');
 const KEYCHAIN = process.platform === 'linux' ? ['-r', join(import.meta.dirname, '../electron/e2e/linux-keychain.cjs')] : [];
 
-/** Each Mac test's app, by its page, for what only the app can do, such as choosing from macOS's own menu. */
+/** Each Mac test's app, by its page, for what only the app can do, such as resizing its window. */
 const apps = new WeakMap<Page, ElectronApplication>();
 
 /** The Mac test's app behind a page, for a spec that checks what the main process did. Undefined in the browser. */
 export const macApp = (page: Page): ElectronApplication | undefined => apps.get(page);
-
-/**
- * The item the next menu the Mac app draws as macOS's own will choose, by its label, since a test can't click that menu.
- * In the browser, the app's own menu is drawn on the page instead, and this does nothing.
- */
-export async function chooseFromMenu(page: Page, label: string) {
-  await apps.get(page)?.evaluate((_, l) => void ((globalThis as { menuChoice?: string | null }).menuChoice = l), label);
-}
-
-/** What the last menu the Mac app drew as macOS's own held: each item's label, a submenu as its label and items, '-' a separator. */
-export async function menuShown(page: Page): Promise<unknown[] | undefined> {
-  return apps.get(page)?.evaluate(() => (globalThis as { menuShown?: unknown[] }).menuShown);
-}
 
 /** The addresses the Mac app handed to the system's browser, in order. */
 export async function openedInBrowser(page: Page): Promise<string[]> {
@@ -138,20 +125,8 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
       const main = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!;
       return main.isVisible() ? undefined : new Promise<void>((resolve) => main.once('show', () => resolve()));
     });
-    await app.evaluate(({ Menu, Notification, shell }) => {
-      const g = globalThis as { menuChoice?: string | null; menuShown?: unknown[]; browserUrls?: string[] };
-      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once.
-      // With none named it draws nothing and says so, and the page draws its own menu, as it does for one macOS won't, so a
-      // spec that isn't about macOS's menus reads and clicks the same menu it does in the browser.
-      Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
-        const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
-        g.menuShown = said(this.items);
-        const label = g.menuChoice;
-        g.menuChoice = null;
-        if (!label) throw new Error('No choice named for this menu');
-        this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === label)?.click();
-        options?.callback?.();
-      };
+    await app.evaluate(({ Notification, shell }) => {
+      const g = globalThis as { browserUrls?: string[] };
       // A link the app hands to the system's browser is kept for the test rather than opened on this computer, and a
       // reminder isn't shown on its screen: desktop.spec.ts checks both reach macOS.
       g.browserUrls = [];
@@ -159,7 +134,7 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
       Notification.prototype.show = () => undefined;
     });
     // The window's own size stands in for a browser context's viewport, set and read as the specs do, rather than an
-    // emulated one. It can't go below the app's smallest, 900 by 600. A size the screen can't hold, as a laptop's can't
+    // emulated one. It can't go below the app's smallest, 720 by 600. A size the screen can't hold, as a laptop's can't
     // hold 1000 tall, is emulated over the largest window it can, so a spec runs the same on any Mac; CI's screen holds
     // every size the specs ask for.
     let size = viewport;
@@ -167,7 +142,7 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     const emulate = page.setViewportSize.bind(page);
     page.viewportSize = () => size;
     page.setViewportSize = async (next) => {
-      if (next.width < 900 || next.height < 600) throw new Error(`The Mac app's window is never smaller than 900 by 600, so not ${next.width} by ${next.height}`);
+      if (next.width < 720 || next.height < 600) throw new Error(`The Mac app's window is never smaller than 720 by 600, so not ${next.width} by ${next.height}`);
       const { took, zoom } = await app.evaluate(({ BrowserWindow }, { width, height }) => {
         const main = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!;
         main.setContentSize(width, height);

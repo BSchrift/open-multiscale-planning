@@ -8,7 +8,6 @@ const bar = (options: Partial<MenuBar> = {}): MenuBar => ({
   develop: false,
   on: true,
   updates: true,
-  capture: 'Shift+Command+Space',
   undo: { label: 'Undo', enabled: true },
   onUndo: () => undefined,
   send: () => undefined,
@@ -22,7 +21,7 @@ describe('the menu bar', () => {
     const menu = menuBar(bar());
     expect(menu.map((m) => m.label ?? m.role)).toEqual(['Multiscale', 'File', 'editMenu', 'View', 'Go', 'windowMenu', 'help']);
     expect(items(menu, 'Multiscale').slice(0, 5)).toEqual(['about', 'Check for Updates…', '-', 'Settings… Command+,', '-']);
-    expect(items(menu, 'File')).toEqual(['Capture Shift+Command+Space', 'Search Command+K']);
+    expect(items(menu, 'File')).toEqual(['Capture', 'Search Command+K']);
     expect(items(menu, 'Go')).toEqual(['Today Command+1', 'Inbox Command+2', 'Week Command+3', 'Plan Command+4', 'Goals Command+5', 'One Offs Command+6', 'Notes Command+7', 'Analytics Command+8', 'Done Command+9']);
     expect(items(menu, 'help')).toEqual(["What's New", 'Keyboard Shortcuts']);
   });

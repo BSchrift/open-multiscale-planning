@@ -125,27 +125,23 @@ describe("the menu bar's commands", () => {
   });
 });
 
-describe('the capture shortcut with the window in front', () => {
-  it("opens the app's own Capture, and leaves the key to the panel over any other dialog", async () => {
-    let press: () => boolean | void = () => undefined;
-    const { choose } = await withMenu({ hotkey: { onCapture: (listener) => ((press = listener), () => undefined) } });
-    expect(press()).toBe(true);
-    expect(await screen.findByRole('dialog', { name: 'Capture' })).toBeVisible();
-    // Pressed again, the open one stays.
-    expect(press()).toBe(true);
-    await userEvent.keyboard('{Escape}');
-    choose('whats-new');
-    await screen.findByRole('dialog', { name: "What's new" });
-    expect(press()).toBe(false);
-  });
-
-  it('names the chosen keys on the sidebar’s button, and the page takes no keys of its own for it', async () => {
+describe("the sidebar's Capture in the Mac app", () => {
+  it("shows no keys, as the shortcut opens the panel, and the page takes none for it", async () => {
     await withMenu({ captureShortcut: { get: async () => ({ accelerator: 'Control+Alt+K', registered: true }), set: async () => true } });
-    const button = screen.getByRole('button', { name: /^Capture/ });
-    await waitFor(() => expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Alt+K'));
-    expect(button).toHaveTextContent('⌃⌥K');
+    const button = screen.getByRole('button', { name: 'Capture' });
+    expect(button).not.toHaveAttribute('aria-keyshortcuts');
+    expect(button).toHaveTextContent(/^Capture$/);
     fireEvent.keyDown(window, { code: 'Space', shiftKey: true, metaKey: true });
     expect(showing()).toBe('today');
+  });
+
+  it("has no name over it, which the window's title bar shows, while the browser's keeps it", async () => {
+    await withMenu();
+    expect(screen.queryByRole('button', { name: 'Multiscale' })).toBeNull();
+    cleanup();
+    await renderApp();
+    expect(await screen.findByRole('button', { name: 'Multiscale' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Capture/ })).toHaveAttribute('aria-keyshortcuts', 'Shift+Meta+Space');
   });
 });
 

@@ -5,11 +5,11 @@ import { accessSync, existsSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, screen, session, shell, Tray } from 'electron';
-import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
+import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { MenuOptions, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { MenuOptions, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
@@ -19,7 +19,7 @@ import { menuBar } from './menuBar';
 import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isPoint, isSqlValues, isTitle, isWebUrl, menuItems, menuOptions, undoItem } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isTitle, isWebUrl, menuOptions, undoItem } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
 import { checkFile, webBundles } from './updates';
@@ -29,20 +29,17 @@ declare const __BUILD__: { name: string; scheme: string; backendOrigins: string[
 /** Only an e2e build, which runs unpackaged, stands in for where the app is and for electron-updater (e2e/desktop.spec.ts). */
 declare const __E2E__: boolean;
 
-/** Custom events, so that the tray and tests take the same paths as the key press: the panel, and the key itself. */
+/** A custom event, so that the tray and tests take the same path as the key press. */
 const CAPTURE_EVENT = 'capture-shortcut';
-const CAPTURE_KEY_EVENT = 'capture-key';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
 const CAPTURE_ROOT = join(__dirname, 'capture');
 /** How long a newly downloaded web bundle has to start and draw the app before it's rolled back. */
 const TRIAL_MS = 20_000;
-/** How long after a right-click's menu closes its chosen item still counts. */
-const MENU_CLOSE_MS = 100;
-/** The window's size on a first launch, and the smallest it goes. */
+/** The window's size on a first launch, and the smallest it goes: narrow enough for half of a 13-inch display. */
 const WINDOW = { width: 1360, height: 900 };
-const LEAST = { width: 900, height: 600 };
+const LEAST = { width: 720, height: 600 };
 /** How long after the window last moved or changed size its place is kept, as a drag moves it many times a second. */
 const PLACE_KEPT_MS = 500;
 
@@ -212,10 +209,6 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
     minWidth: LEAST.width,
     minHeight: LEAST.height,
     show: false,
-    // No title bar: the traffic lights sit over the sidebar's top, and the page draws up to the window's edge and says
-    // where it's dragged from (titlebar.css), by the height the overlay gives it.
-    titleBarStyle: 'hiddenInset',
-    titleBarOverlay: true,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -332,15 +325,6 @@ function createCaptureWindow() {
   void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
 }
 
-/**
- * The capture key. With the app's window in front, its own Capture opens, as the sidebar's button does, rather than the
- * panel over it; anywhere else, the panel.
- */
-function pressCapture() {
-  if (pageMenu && mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.webContents.send('capture:open');
-  else app.emit(CAPTURE_EVENT);
-}
-
 function openCapture() {
   // When the shortcut reached this process, for the capture.global KPI the panel's preload measures. The wall clock,
   // which both processes share: the main process's performance clock drifts from it over a long run.
@@ -391,8 +375,7 @@ function trayMenu(hotkey: string) {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: `Open ${__BUILD__.name}`, click: showMain },
-      // It shows the key, so it does what the key does.
-      { label: 'Capture', accelerator: hotkey, click: () => app.emit(CAPTURE_KEY_EVENT) },
+      { label: 'Capture', accelerator: hotkey, click: () => app.emit(CAPTURE_EVENT) },
       { type: 'separator' },
       // A ready app update, in its own group above Quit. Quit always quits: an update installs then, and doesn't reopen.
       ...(appUpdater?.ready() ? [{ label: 'Restart to Update', click: () => appUpdater?.restart() }, { type: 'separator' as const }] : []),
@@ -446,7 +429,6 @@ function setAppMenu() {
         develop: !!__BUILD__.devUrl,
         on: !!pageMenu?.on,
         updates: !!pageMenu?.updates,
-        capture: hotkey?.get().accelerator ?? null,
         undo: captureKey ? TEXT_UNDO : pageUndo,
         onUndo: undo,
         send: command,
@@ -587,30 +569,6 @@ function start() {
   });
   nativeTheme.on('updated', () => mainWindow.setBackgroundColor(pageBackground()));
 
-  // A menu of the page's, such as a block's right-click, with the items it gives: macOS draws it where the page says, else
-  // at the pointer.
-  handleFrom(main, 'menu:show', (items: unknown, at: unknown) => {
-    const checked = menuItems(items);
-    if (!checked || (at !== undefined && !isPoint(at))) throw new Error('Bad menu');
-    // The page measures in its own pixels, which zoom makes larger or smaller than the window's.
-    const zoom = mainWindow.webContents.getZoomFactor();
-    const place = isPoint(at) ? { x: Math.round(at.x * zoom), y: Math.round(at.y * zoom) } : {};
-    return new Promise<string | null>((resolve) => {
-      const template = (list: readonly NativeMenuItem[]): MenuItemConstructorOptions[] =>
-        list.map((item) =>
-          'type' in item
-            ? { type: 'separator' }
-            : item.submenu
-              ? { label: item.label, submenu: template(item.submenu) }
-              : // A key the page handles itself, only shown here.
-                { label: item.label, click: () => resolve(item.id), ...(item.shortcut ? { accelerator: item.shortcut, registerAccelerator: false } : {}) },
-        );
-      // macOS can close the menu before it sends the chosen item's click, so closing waits a moment before it means no
-      // choice. shortcut: a fixed wait; resolve on the click's own event if Electron ever orders them.
-      Menu.buildFromTemplate(template(checked)).popup({ window: mainWindow, ...place, callback: () => setTimeout(() => resolve(null), MENU_CLOSE_MS) });
-    });
-  });
-
   handleFrom(main, 'open-external', async (url: unknown) => {
     if (!isWebUrl(url)) throw new Error('Only web links can open in the browser');
     await shell.openExternal(url);
@@ -719,17 +677,12 @@ function start() {
     if (event.sender === mainWindow.webContents) unsaved = isTitle(name) ? name : null;
   });
 
-  // The capture key over a dialog of the page's: the panel after all.
-  ipcMain.on('capture:panel', (event) => {
-    if (event.sender === mainWindow.webContents) app.emit(CAPTURE_EVENT);
-  });
-
   const saveThroughPage = savesThroughPage();
   handleFrom(capture, 'capture:save', async (text: unknown) => {
     const title = cleanCapture(text);
     if (!title) throw new Error('Nothing to save');
     await saveThroughPage(title);
-    // The panel shows what it saved, then asks to be put away.
+    // The panel says what it saved, then asks to be put away.
     return title;
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
@@ -739,20 +692,16 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   registerAppScheme();
+  setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
-  (app as NodeJS.EventEmitter).on(CAPTURE_KEY_EVENT, pressCapture);
-  const keys = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_KEY_EVENT));
+  const keys = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
   hotkey = keys;
-  setAppMenu();
   handleFrom(main, 'shortcut:get', () => keys.get());
   handleFrom(main, 'shortcut:set', (accelerator: unknown) => {
     const ok = keys.set(accelerator);
-    if (ok) {
-      trayMenu(keys.get().accelerator);
-      setAppMenu();
-    }
+    if (ok) trayMenu(keys.get().accelerator);
     return ok;
   });
   createTray(keys.get().accelerator);

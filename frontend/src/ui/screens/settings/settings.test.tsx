@@ -995,13 +995,6 @@ describe('Capture shortcut', () => {
     expect(within(keys).queryByRole('button', { name: 'Use Shift Command Space' })).toBeNull();
   });
 
-  it('the Capture button shows the shortcut saved', async () => {
-    const shortcut = native();
-    await shortcut.set('Control+Alt+K');
-    await renderApp({ captureShortcut: shortcut });
-    expect(await screen.findByRole('button', { name: /^Capture/ })).toHaveTextContent('⌃⌥K');
-  });
-
   it('keys another app holds are refused and the old ones stay; Escape stops listening', async () => {
     const shortcut = native(['Shift+Command+Return']);
     await renderScreen('settings', { captureShortcut: shortcut });

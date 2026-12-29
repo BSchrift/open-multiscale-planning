@@ -1,1 +1,1 @@
-On the Mac, every right-click opens macOS's own menu, and Shift-F10 opens it from the keyboard.
+On the Mac, Shift-F10 opens a row's right-click menu from the keyboard.

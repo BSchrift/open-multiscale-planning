@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isPoint, isSqlValues, isTitle, isWebUrl, menuItems, menuOptions, undoItem } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isTitle, isWebUrl, menuOptions, undoItem } from './security';
 
 describe('appFilePath', () => {
   it('maps paths inside the root, with / as the page', () => {
@@ -86,38 +86,6 @@ describe('isSqlValues', () => {
   });
 });
 
-describe('menuItems', () => {
-  it('accepts a list of named choices, separators and one level of submenu', () => {
-    const items = [{ id: 'done', label: 'Done' }, { type: 'separator' }, { id: 'move', label: 'Move to', submenu: [{ id: 'move:next', label: 'Next free time, 5pm' }] }];
-    expect(menuItems(items)).toEqual(items);
-  });
-
-  it('accepts a key a choice shows, with Option held or alone, which macOS draws but never registers', () => {
-    const items = [
-      { id: 'delete', label: 'Delete…', shortcut: 'Alt+D' },
-      { id: 'keys', label: 'All keys', shortcut: 'H' },
-    ];
-    expect(menuItems(items)).toEqual(items);
-    expect(menuItems([{ id: 'delete', label: 'Delete…', shortcut: 'CommandOrControl+Q' }])).toBeNull();
-    expect(menuItems([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+DD' }])).toBeNull();
-    expect(menuItems([{ id: 'delete', label: 'Delete…', shortcut: '' }])).toBeNull();
-  });
-
-  it('refuses anything else the page could send', () => {
-    expect(menuItems('Done')).toBeNull();
-    expect(menuItems([])).toBeNull();
-    expect(menuItems([{ id: 'done' }])).toBeNull();
-    expect(menuItems([{ id: '', label: 'Done' }])).toBeNull();
-    expect(menuItems([{ id: 'done', label: 'Done', click: 'x' }])).toBeNull();
-    expect(menuItems([{ id: 'done', label: 'Done', role: 'quit' }])).toBeNull();
-    expect(menuItems([{ type: 'checkbox', id: 'done', label: 'Done' }])).toBeNull();
-    expect(menuItems([{ id: 'done', label: 'x'.repeat(201) }])).toBeNull();
-    expect(menuItems(Array.from({ length: 41 }, (_, i) => ({ id: `i${i}`, label: 'Item' })))).toBeNull();
-    // A submenu inside a submenu.
-    expect(menuItems([{ id: 'a', label: 'A', submenu: [{ id: 'b', label: 'B', submenu: [{ id: 'c', label: 'C' }] }] }])).toBeNull();
-  });
-});
-
 describe('undoItem', () => {
   it('accepts what Edit › Undo says and whether it is on, and nothing else', () => {
     expect(undoItem({ label: 'Undo Mark Done', enabled: true })).toEqual({ label: 'Undo Mark Done', enabled: true });
@@ -147,12 +115,7 @@ describe('contentSecurityPolicy', () => {
   });
 });
 
-describe("what the page says of the menu bar and its menus", () => {
-  it('takes a point of two finite numbers, and nothing else', () => {
-    expect(isPoint({ x: 1.5, y: -2 })).toBe(true);
-    for (const bad of [null, undefined, 1, {}, { x: 1 }, { x: 1, y: '2' }, { x: NaN, y: 1 }, { x: 1, y: Infinity }, { x: 1, y: 2, window: 3 }]) expect(isPoint(bad)).toBe(false);
-  });
-
+describe("what the page says of the menu bar", () => {
   it("takes the menu bar's two answers, and nothing else", () => {
     expect(menuOptions({ on: true, updates: false })).toEqual({ on: true, updates: false });
     for (const bad of [null, undefined, true, {}, { on: true }, { on: 1, updates: true }]) expect(menuOptions(bad)).toBeNull();

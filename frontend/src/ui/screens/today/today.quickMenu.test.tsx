@@ -242,38 +242,10 @@ describe("a block's quick menu", () => {
     expect(await screen.findByLabelText('Time left')).toBeVisible();
   });
 
-  it("in the Mac app, macOS draws the menu in its title case, and the item chosen there acts", async () => {
-    const shown: unknown[] = [];
-    const t = await open(day, {
-      showMenu: async (items) => {
-        shown.push(items);
-        return 'done';
-      },
-    });
+  it("in the Mac app it's the same menu, drawn by the app", async () => {
+    await open(day, { kind: 'electron' });
     rightClick(await report());
-    expect(await screen.findByText('Marked Write the report done and removed its 4pm block.')).toBeVisible();
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(shown).toEqual([
-      [
-        { id: 'done', label: 'Done' },
-        { id: 'start', label: 'Start Now' },
-        {
-          id: 'move',
-          label: 'Move To',
-          submenu: [
-            { id: 'move:next', label: 'Next Free Time, 5pm' },
-            { id: 'move:tomorrow', label: 'Tomorrow, 4pm' },
-            { type: 'separator' },
-            { id: 'move:choose', label: 'Choose a Time…' },
-          ],
-        },
-        { id: 'open', label: 'Open' },
-        { type: 'separator' },
-        { id: 'remove', label: 'Remove from Calendar' },
-        { id: 'delete', label: 'Delete Task…' },
-      ],
-    ]);
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW));
+    expect(within(await screen.findByRole('menu', { name: 'Write the report' })).getByRole('menuitem', { name: 'Delete task…' })).toHaveClass('mdanger');
   });
 
   it('on phone, a hold let go without moving opens it, on a block that moves and one that does not', async () => {

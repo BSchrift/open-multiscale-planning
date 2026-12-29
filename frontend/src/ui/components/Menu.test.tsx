@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Platform } from '../../platform/types';
 import { renderApp } from '../app/testing';
 import type { HarnessOptions } from '../app/testing';
 
@@ -52,30 +51,13 @@ describe('a row’s menu', () => {
   });
 });
 
-describe("in the Mac app, macOS's own menu", () => {
-  it('has the items in its title case, opens where the row was clicked, and does what is chosen', async () => {
-    const showMenu = vi.fn<NonNullable<Platform['showMenu']>>(async () => 'open');
-    const { row } = await inboxRow({ showMenu });
+describe('in the Mac app', () => {
+  it("is the app's own menu, with its icons and red Delete, as in the browser", async () => {
+    const { row } = await inboxRow({ kind: 'electron' });
     fireEvent.contextMenu(row, { clientX: 40, clientY: 50 });
-    expect(await screen.findByRole('dialog', { name: 'Call the plumber' })).toBeVisible();
-    expect(showMenu).toHaveBeenCalledOnce();
-    const [items, at] = showMenu.mock.calls[0]!;
-    expect(items.map((i) => ('type' in i ? '-' : i.label))).toEqual(['Process', 'Open', 'Delete']);
-    expect(at).toEqual({ x: 40, y: 50 });
-    expect(screen.queryByRole('menu')).toBeNull();
-  });
-
-  it('closed without a choice gives focus back', async () => {
-    const { name, row } = await inboxRow({ showMenu: async () => null });
-    fireEvent.contextMenu(row, { clientX: 40, clientY: 50 });
-    await waitFor(() => expect(name).toHaveFocus());
-  });
-
-  it("is the page's own where macOS won't draw it", async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { row } = await inboxRow({ showMenu: () => Promise.reject(new Error('Bad menu')) });
-    fireEvent.contextMenu(row, { clientX: 40, clientY: 50 });
-    expect(within(await screen.findByRole('menu')).getAllByRole('menuitem').length).toBeGreaterThan(1);
+    const items = within(await screen.findByRole('menu', { name: 'Call the plumber' })).getAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Process', 'Open', 'Delete']);
+    expect(items[2]).toHaveClass('mdanger');
   });
 });
 

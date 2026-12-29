@@ -2,7 +2,7 @@
 // Erasing it keeps the device's own choices.
 
 import { diagnosticLog } from '../../core/diagnosticLog';
-import { WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../../core/whatsNew';
+import { LAST_BUILD_KEY, WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../../core/whatsNew';
 import { APPEARANCE_KEY } from './appearance';
 import { HEADS_UP_KEY, HEADS_UP_MIN_KEY } from './headsUp';
 import { LATER_KEY } from './laterSetting';
@@ -16,6 +16,7 @@ const DEVICE_KEYS = [
   PROCESS_KEYS_KEY,
   WHATS_NEW_KEY,
   WHATS_NEW_IDS_KEY,
+  LAST_BUILD_KEY,
   LATER_KEY,
   HEADS_UP_KEY,
   HEADS_UP_MIN_KEY,

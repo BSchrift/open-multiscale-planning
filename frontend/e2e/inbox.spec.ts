@@ -1,4 +1,4 @@
-import { expect, onMac, test } from './platform';
+import { expect, onMac, pressCaptureKey, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
 import { expectTapTarget, openSeeded, settled, textSize } from './seed';
@@ -43,7 +43,7 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
   await expect(inboxPane(page).locator('.inboxrow, .morerow').last()).toContainText('Return the books');
 
   if (!phone) {
-    await page.keyboard.press('Shift+Meta+Space');
+    await pressCaptureKey(page);
     await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(capture).toHaveCount(0);

@@ -1,5 +1,7 @@
 /* Week, on top of the shared week classes. */
 [data-layout] .wkhead { gap: var(--space-3); }
+/* Beside the title or wrapped under it, the actions keep to the page's right edge, ⋯ last. */
+[data-layout] .wkacts { flex: auto; justify-content: flex-end; }
 [data-layout] .wkpanel { margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }

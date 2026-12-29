@@ -414,9 +414,9 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     expect(end.x + end.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   }
   if (onMac) {
-    await chooseFromMenu(page, 'Delete');
+    await chooseFromMenu(page, 'Delete…');
     await more.click();
-    await expect.poll(() => menuShown(page)).toEqual(['Delete', '-', 'All Keys']);
+    await expect.poll(() => menuShown(page)).toEqual(['Delete…', '-', 'All Keys']);
   } else {
     await more.click();
     await remove.click();

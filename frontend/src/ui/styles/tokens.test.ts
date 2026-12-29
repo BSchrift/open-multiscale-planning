@@ -54,7 +54,9 @@ const ALIASES: [string, string][] = [
 ];
 // The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
 const TAGS = TAG_COLOURS.flatMap((colour) => [`tag-${colour}`, `tag-${colour}-fill`]);
-const colourNames = [...ROLES, ...TAGS, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
+// What the Mac app's sidebar takes from macOS (titlebar.css).
+const MAC = ['mac-label', 'mac-sidebar'];
+const colourNames = [...ROLES, ...MAC, ...TAGS, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
 
 type Rgba = [number, number, number, number];
 function parse(colour: string): Rgba {
@@ -162,7 +164,7 @@ const OVER: [string, string, string, number][] = [
 const ON_RAISED = PAIRS.filter(([, bg]) => bg === 'card').map(([fg, , least]): [string, string, number] => [fg, 'raised', least]);
 
 describe('the colour tokens', () => {
-  it('are the 26 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
+  it('are the 26 roles, the 16 tag colours, the colours derived from the roles, the shadows and the two of the Mac sidebar, in dark under the same names', () => {
     const aliases = ALIASES.map(([name]) => `--${name}`);
     const colours = [...light.keys()].filter(
       (name) => !/^--(font|fw-|fs-|lh-|space-|pad-|gap-|radius-|border-|edge|tap|commit-|icon-|mark|hour-|trail|z-|dur-|ease|pt)/.test(name) && !aliases.includes(name),
@@ -189,13 +191,29 @@ describe('the colour tokens', () => {
     expect(unknown).toEqual([]);
   });
 
-  // The Mac app's window is drawn in --ground before the page is, so a resize or a reload never flashes another colour.
-  // Electron's main process can't read the stylesheet, so it keeps a copy, which has to stay the same. Settings ›
-  // Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
-  it("give the Mac app's window the ground of each theme", () => {
-    const main = readFileSync(join(import.meta.dirname, '../../../electron/main.ts'), 'utf8');
-    const [dark, light] = /shouldUseDarkColors \? '(#[0-9a-f]{6})' : '(#[0-9a-f]{6})'/.exec(main)?.slice(1) ?? [];
-    expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
+  // The Mac app's chrome layer. The sidebar and the capture panel sit on macOS's own materials, whose words take its label
+  // colour. What shows through a material can't be tested, but the opaque colour it takes under Reduce transparency can,
+  // and the page draws that one itself. The panel is a page of its own with no access to these tokens, so it keeps copies.
+  it("read on the Mac's materials once they're opaque, in each theme, and the capture panel's copies match", () => {
+    const panel = readFileSync(join(import.meta.dirname, '../../../electron/capture.css'), 'utf8');
+    const copy = (start: string) => {
+      const at = panel.indexOf(`${start} {`);
+      return new Map([...panel.slice(at, panel.indexOf('}', at)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
+    };
+    const backing = Number(panel.match(/color-mix\(in srgb, var\(--panel\) (\d+)%, transparent\)/)![1]) / 100;
+    // The material alone draws as 215 in light and 98 in dark. The last of each allows for a dark window behind it in
+    // light, and a bright one in dark.
+    for (const [app, mine, through] of [[themes.light, copy(':root'), 100], [themes.dark, copy('  :root'), 160]] as const) {
+      expect([mine.get('--label'), mine.get('--panel')]).toEqual([app.get('--mac-label'), app.get('--mac-sidebar')]);
+      const opaque = parse(app.get('--mac-sidebar')!);
+      const [r, g, b, a] = parse(app.get('--mac-label')!);
+      expect(contrast(over([r, g, b, a], opaque), opaque)).toBeGreaterThanOrEqual(BODY);
+      // The panel's placeholder is some of it, and the panel's ground its opaque colour over the material.
+      const quiet: Rgba = [r, g, b, a * Number(mine.get('--placeholder'))];
+      const ground = over([opaque[0], opaque[1], opaque[2], backing], [through, through, through, 1]);
+      for (const on of [opaque, ground]) expect(contrast(over(quiet, on), on)).toBeGreaterThanOrEqual(BODY);
+    }
+    expect(panel).toContain(`font-family: ${themes.light.get('--font')};`);
   });
 
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {

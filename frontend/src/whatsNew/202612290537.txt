@@ -1,0 +1,1 @@
+On the Mac, the window has no title bar, a see-through sidebar, and opens where you left it.

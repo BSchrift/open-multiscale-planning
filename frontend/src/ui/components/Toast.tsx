@@ -15,6 +15,8 @@ import { toastLine } from '../../core/toastWords';
 import type { ToastLine } from '../../core/toastWords';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
+import { useAppIfAny } from '../app/store';
+import { Button } from './ds/Button';
 import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
@@ -33,6 +35,8 @@ const CHECK_MS = 1200;
 const FADE_MS = 200;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
+/** How soon after a toast a page showing is the change's own doing, such as a flow it finished closing. */
+const SAME_MS = 1000;
 
 /** A change for the undo history. Its words are the toast's message unless given. */
 export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
@@ -130,6 +134,8 @@ export function useToastOr(say?: Say): ToastApi {
 }
 
 interface Current extends ToastBase {
+  /** Held for a screen reader, until another page shows. */
+  heard?: boolean;
   message: string;
   /** The message in full words, where the shown one is short: "30 minutes" for "30m". */
   said?: string;
@@ -161,6 +167,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const messageId = useId();
   const cardEl = useRef<HTMLDivElement>(null);
   const history = useUndoHistory();
+  const platform = useAppIfAny()?.platform;
   // The toast showing, for Cmd+Z: not one waiting for the check.
   const shown = useRef<Current | null>(null);
   shown.current = check ? null : current;
@@ -204,8 +211,9 @@ export function ToastProvider(props: { children: ReactNode }) {
           if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
       }
-      if (options.undo && fromKeys.current) options.stay = true;
-      setCurrent({ ...options, ...(name ? { name } : {}), ...(line.said !== message ? { said: line.said } : {}), message, key: ++counter.current });
+      const heard = !!(options.undo || options.action) && !!platform?.screenReader?.();
+      if ((options.undo && fromKeys.current) || heard) options.stay = true;
+      setCurrent({ ...options, heard, ...(name ? { name } : {}), ...(line.said !== message ? { said: line.said } : {}), message, key: ++counter.current });
     };
     return {
       show,
@@ -227,7 +235,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         return () => void watchers.current.delete(listener);
       },
     };
-  }, [history]);
+  }, [history, platform]);
   // What Cmd+Z would undo changes with the history and with the toast showing.
   useEffect(() => {
     const tell = () => watchers.current.forEach((listener) => listener());
@@ -302,6 +310,17 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (!target.closest?.('.toastact')) setCurrent(null);
     });
   }, [current, !!check]);
+
+  // One held for a screen reader goes once another page shows, as what it says is behind. Its own change can show one too,
+  // as finishing a flow does, in the same moment.
+  const heard = !!current?.heard && !check;
+  useEffect(() => {
+    if (!heard) return;
+    const from = Date.now();
+    const page = new MutationObserver(() => Date.now() - from > SAME_MS && setCurrent(null));
+    page.observe(document.documentElement, { attributes: true, attributeFilter: ['data-page'] });
+    return () => page.disconnect();
+  }, [current, heard]);
 
   // Esc puts away a toast that stays, once nothing else has taken it: an open dialog, menu or list, or a text field, keeps
   // Esc for itself, and so does anything that moves focus or changes the page as Esc goes down, such as an inline form
@@ -461,6 +480,8 @@ export function ToastProvider(props: { children: ReactNode }) {
                 onKeyDown={(e) => {
                   // An Enter held down to save repeats onto Undo once focus moves there, which would undo the save.
                   if (e.key === 'Enter' && e.repeat) return e.preventDefault();
+                  // Held, it has its Close after Undo.
+                  if (current.heard && !e.shiftKey) return;
                   if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
                   e.preventDefault();
                   cameFrom.current.focus();
@@ -487,6 +508,24 @@ export function ToastProvider(props: { children: ReactNode }) {
               >
                 {current.action.label}
               </button>
+            )}
+            {current.heard && (
+              <Button
+                variant="icon"
+                icon="close"
+                label="Close message"
+                type="button"
+                className="toastclose"
+                onKeyDown={(e) => {
+                  if (e.key !== 'Tab' || e.shiftKey || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
+                  e.preventDefault();
+                  cameFrom.current.focus();
+                }}
+                onClick={() => {
+                  if (cameFrom.current?.isConnected) cameFrom.current.focus();
+                  setCurrent(null);
+                }}
+              />
             )}
           </div>
         )}

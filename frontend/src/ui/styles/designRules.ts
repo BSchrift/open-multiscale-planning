@@ -140,7 +140,7 @@ const ROW = /(^|\s)(?:taskrow|planrow|setrow|nrow|maintrow|inboxrow|taskline|bac
  * A new one is added here with its path.
  */
 export const TOAST_ACTIONS: Record<string, string> = {
-  "What's New": "Help › What's New",
+  "What's new": "Help › What's New",
   Connect: "Settings' Google Calendar card",
   'Choose a time': "the task's To schedule section",
 };

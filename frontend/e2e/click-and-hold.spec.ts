@@ -235,7 +235,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await report.click({ button: 'right' });
     await expect
       .poll(() => menuShown(page))
-      .toEqual(['Done', 'Start Now', { 'Move To': ['Next Free Time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a Time'] }, 'Open', '-', 'Remove from Calendar', 'Delete Task']);
+      .toEqual(['Done', 'Start Now', { 'Move To': ['Next Free Time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a Time…'] }, 'Open', '-', 'Remove from Calendar', 'Delete Task…']);
   } else {
     await report.scrollIntoViewIfNeeded();
     await report.click({ button: 'right' });
@@ -280,7 +280,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
   if (onMac) {
     await chooseFromMenu(page, 'Pause');
     await figures.click({ button: 'right' });
-    await expect.poll(() => menuShown(page)).toEqual(['Done', 'Pause', 'Open', '-', 'Delete Task']);
+    await expect.poll(() => menuShown(page)).toEqual(['Done', 'Pause', 'Open', '-', 'Delete Task…']);
   } else {
     if (phone) await holdInPlace(page, figures);
     else await figures.click({ button: 'right' });

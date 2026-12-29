@@ -23,12 +23,13 @@ import { recorded } from '../../../core/undo';
 import type { Fields, Objective, Settings, Task } from '../../../core/types';
 import { useLater } from '../../app/laterSetting';
 import { useShowCompleted } from '../../app/showCompleted';
+import { useMouse } from '../../app/pointer';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { ProjectAdd, TaskEditor, usePlanChange } from '../../components/editors';
 import { LaterDateForm, laterEntries, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
 import { LaterFold } from '../../components/later/LaterFold';
 import { BackLine } from '../../components/later/LaterRow';
-import { Menu } from '../../components/Menu';
+import { choice, Menu, menuKeys } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { NoteMark } from '../../components/notes/NoteMark';
 import { spokenMinutes } from '../../components/planning/usePlanning';
@@ -112,6 +113,7 @@ export function BacklogBody(props: {
   const filter = props.filter ?? null;
   const { layout, clock } = useApp();
   const phone = layout === 'phone';
+  const mouse = useMouse();
   const apply = usePlanChange();
   const openTask = useOpenTask();
   const showCompleted = useShowCompleted();
@@ -325,14 +327,15 @@ export function BacklogBody(props: {
         className={`taskline editrow backlogline${drag?.id === t.id ? ' lifted' : ''}${dropOn}`}
         data-task={t.id}
         data-drop={isOpen(t) ? t.id : undefined}
-        onContextMenu={
-          laterOn && !phone && isOpen(t)
-            ? (event: MouseEvent<HTMLElement>) => {
+        {...(laterOn && mouse && isOpen(t)
+          ? {
+              onContextMenu: (event: MouseEvent<HTMLElement>) => {
                 event.preventDefault();
                 setMenu({ task: t, at: { x: event.clientX, y: event.clientY }, el: event.currentTarget });
-              }
-            : undefined
-        }
+              },
+              onKeyDown: menuKeys((at, el) => setMenu({ task: t, at, el })),
+            }
+          : {})}
       >
         <label className="taskcheck">
           <input
@@ -506,7 +509,7 @@ export function BacklogBody(props: {
       {menu && (
         <Menu
           label={menu.task.title}
-          entries={[{ id: 'later', label: 'Later', submenu: laterEntries(choices) }]}
+          entries={[choice('later', { submenu: laterEntries(choices) })]}
           at={menu.at}
           onChoose={chooseLater}
           onClose={() => {

@@ -17,7 +17,7 @@ const NOT_SHIPPED =
  * new Mac app.
  */
 export const ELECTRON_PACKAGES = new Set([
-  'electron', 'better-sqlite3', 'electron-builder',
+  'electron', 'better-sqlite3', 'electron-builder', '@fontsource-variable/instrument-sans',
   'electron-updater', 'electron-updater/node_modules/fs-extra', 'electron-updater/node_modules/semver', 'builder-util-runtime', 'debug', 'graceful-fs',
   'has-flag', 'js-yaml', 'jsonfile', 'lazy-val', 'lodash.escaperegexp', 'lodash.isequal', 'ms', 'sax', 'supports-color', 'universalify',
 ]);
@@ -28,7 +28,7 @@ export const SHELL_SOURCES: Record<'electron' | 'ios', { paths: string[]; packag
     // With the web app's own code that esbuild bundles into the main process. electron-compile.mjs checks this list
     // against what it bundled, so a new import from src fails the Mac build until it's added here. And how the app is
     // built, signed and entitled, which changes the app that ships.
-    paths: ['electron', 'scripts/electron-compile.mjs', 'scripts/electron-build.mjs', 'scripts/entitlements.mac.plist', 'scripts/mac-signing.ts', 'src/platform/shortcut.ts', 'src/core/captureTitle.ts'],
+    paths: ['electron', 'scripts/electron-compile.mjs', 'scripts/electron-build.mjs', 'scripts/entitlements.mac.plist', 'scripts/mac-signing.ts', 'src/platform/shortcut.ts', 'src/platform/commands.ts', 'src/core/captureTitle.ts'],
     packages: (name) => ELECTRON_PACKAGES.has(name),
   },
   ios: { paths: ['ios', 'capacitor.config.json'], packages: (name) => name.includes('capacitor') },

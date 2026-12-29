@@ -58,7 +58,7 @@ export function ProjectAdd(props: {
   const goalLine = useId();
   const from = props.fromTasks;
   const label = from ? `New project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
-  const { saveRef, leave } = useLeave(!!from && !!title.trim(), props.onClose, setError, "This project isn't made yet. Make it, or Cancel to drop it.");
+  const { saveRef, leave } = useLeave(!!from && !!title.trim(), props.onClose, setError, "This project isn't made yet. Make it, or Cancel to drop it.", title);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();

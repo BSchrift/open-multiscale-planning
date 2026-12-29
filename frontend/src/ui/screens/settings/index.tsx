@@ -13,17 +13,21 @@ import { slotContext } from '../../../core/slots';
 import { isSignedOut, syncStatus } from '../../../core/sync';
 import { recorded } from '../../../core/undo';
 import type { SyncErrorCode } from '../../../core/sync';
+import { buildVersion } from '../../../core/updates';
 import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
 import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
 import type { BrowserPermission } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
+import { setTextSize, useTextSize } from '../../app/textSize';
+import type { TextSize } from '../../app/textSize';
 import { useCaptureShortcut } from '../../app/captureShortcut';
 import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
+import { useMouse } from '../../app/pointer';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { HowToUpdate } from '../../components/HowToUpdate';
@@ -37,6 +41,7 @@ import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
+import { Segmented } from '../../components/ds/Controls';
 
 function Section(props: { title: string; children: ReactNode }) {
   const id = useId();
@@ -510,8 +515,16 @@ const APPEARANCES = [
   ['dark', 'Dark'],
 ] as const;
 
+const TEXT_SIZES: readonly (readonly [TextSize, string])[] = [
+  ['default', 'Default'],
+  ['large', 'Large'],
+  ['larger', 'Larger'],
+];
+
 function Appearance(props: { layout: Layout }) {
   const appearance = useAppearance();
+  const size = useTextSize();
+  const mouse = useMouse();
   return (
     <Section title="Appearance">
       <div className="row" role="group" aria-label="Appearance">
@@ -528,6 +541,8 @@ function Appearance(props: { layout: Layout }) {
         ))}
       </div>
       <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>System follows this device's light or dark setting. Kept on this device only.</p>
+      {/* A phone follows its own text size setting. */}
+      {mouse && <Segmented<TextSize> label="Text size" options={TEXT_SIZES} value={size} onChange={setTextSize} />}
     </Section>
   );
 }
@@ -724,7 +739,7 @@ function CaptureKeys() {
 /** Updates download by themselves; this shows where they're at and lets someone check or switch now. */
 function Updates(props: { layout: Layout; updates: Updater }) {
   const { updates } = props;
-  const { platform, clock } = useApp();
+  const { platform, clock, build } = useApp();
   const status = useSyncExternalStore(updates.subscribe, updates.status);
   const [howTo, setHowTo] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -732,7 +747,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
   const app = updates.app;
   const card = app ? appCard(status, app.place()) : null;
   const download = status.state === 'needs-app' && updates.download ? ('dmg' in status && status.dmg) || updates.download : undefined;
-  const line = card?.line ?? (download ? NEEDS_MAC_APP : UPDATE_LINE[status.state]?.replace('{v}', 'version' in status ? (status.version ?? '') : ''));
+  const line = card?.line ?? (download ? NEEDS_MAC_APP : UPDATE_LINE[status.state]?.replace('{v}', 'build' in status && status.build ? buildVersion(status.build) : ''));
   const built = app?.built();
   const how = card?.how && built ? `App built ${formatDate(localDate(built * 1000, clock.zone()))}, ${localDate(built * 1000, clock.zone()).slice(0, 4)}. Updates download by themselves and install when Multiscale quits or your Mac restarts.` : null;
   const dmg = ('dmg' in status && status.dmg) || updates.download;
@@ -785,7 +800,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
     <Section title="Updates">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
         <div className="stack8">
-          <span>Version {updates.version}</span>
+          <span>Version {build ? buildVersion(build) : updates.version}</span>
           {line && <span className="small quiet">{line}</span>}
           {status.state === 'app-downloading' && (
             <div className="updbar" role="progressbar" aria-label="Downloading an update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
@@ -815,6 +830,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
 export default function Screen(props: ScreenProps) {
   const { layout } = props;
   const { updates, privacyUrl } = useApp();
+  const mouse = useMouse();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
   if (props.params.page === 'tags') return <TagsPage layout={layout} />;
@@ -829,7 +845,7 @@ export default function Screen(props: ScreenProps) {
       <Reminders layout={layout} />
       <Appearance layout={layout} />
       {layout === 'phone' && <TagsRow />}
-      {layout === 'desktop' && <ProcessKeys />}
+      {mouse && <ProcessKeys />}
       {layout === 'desktop' && <TagsSection />}
       <CaptureKeys />
       {updates && <Updates layout={layout} updates={updates} />}

@@ -217,7 +217,7 @@ export function usePracticeDraft(
   };
   const next: Draft = { ...form, title: form.title.trim() };
   const changed = (Object.keys(next) as (keyof Draft)[]).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(live[k]));
-  const { saveRef, leave } = useLeave(changed.length > 0, () => options.onClose(), setError);
+  const { saveRef, leave } = useLeave(changed.length > 0, () => options.onClose(), setError, undefined, p.title);
   // A goal made and linked at once, beside the select, replaces one picked here.
   useEffect(
     () =>

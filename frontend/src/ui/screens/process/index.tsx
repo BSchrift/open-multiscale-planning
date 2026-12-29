@@ -47,6 +47,7 @@ import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
+import { useMouse } from '../../app/pointer';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { undoMessage } from '../../app/undoHistory';
 import type { UndoStep } from '../../app/undoHistory';
@@ -55,7 +56,7 @@ import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { INBOX_CHECK } from '../../components/inbox/InboxClear';
 import { LateWarning, lateText } from '../../components/LateWarning';
-import { Menu, nativeMenu } from '../../components/Menu';
+import { choice, Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { dayDraft, emptyDraft, oneOffFields } from '../../components/oneoff';
 import { useDialogFocus } from '../../components/useDialogFocus';
@@ -179,7 +180,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const { data, layout, close, stretch } = props;
   const planning: LocalDate | undefined = props.params.planning;
   const phone = layout === 'phone';
-  const { clock, platform, history: shared } = useApp();
+  const { clock, history: shared } = useApp();
+  const mouse = useMouse();
   const today = useToday();
   const toast = useToast();
   const [keysOn] = useProcessKeys();
@@ -810,14 +812,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setWeekSaid(next ? (weekNames?.[next === 'next' ? 1 : 0] ?? (next === 'this' ? 'This week' : 'Next week')) : 'No week');
   };
 
-  // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
+  // More, from its button: a menu below it on desktop, a sheet on phone.
   const keyFor = (k: string) => (keysOn ? k : `Alt+${k}`);
-  const moreEntries: MenuEntry[] = [{ id: 'delete', label: 'Delete…', icon: 'bin', tone: 'danger', shortcut: keyFor('D') }, 'separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }];
+  const moreEntries: MenuEntry[] = [choice('delete', { label: 'Delete…', shortcut: keyFor('D') }), 'separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }];
   const openMore = (from: HTMLElement) => {
-    if (!phone && platform.showMenu) {
-      void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? askDelete() : id === 'keys' ? setAllKeys(true) : undefined));
-      return;
-    }
     moreAt.current = below(from);
     setMore(true);
   };
@@ -837,9 +835,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const big = useLargeText();
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
-  // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
+  // to as well, where letters only search. Never while a form or the delete question is open, and never without a keyboard, as on a phone.
   const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (form || phone || allKeys) return;
+    if (form || !mouse || allKeys) return;
     const target = event.target as HTMLElement;
     // The tag filter's picker keeps its own keys.
     if (target.closest('.tagpicker')) return;
@@ -885,7 +883,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // item. A button keeps Enter too, as does the place field, whose own Enter adds.
   const onEnter = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
-    if (form || phone || delAsk || choosing || latering || allKeys || !item) return;
+    if (form || !mouse || delAsk || choosing || latering || allKeys || !item) return;
     const target = event.target as HTMLElement;
     if (target !== ref.current && (target as HTMLInputElement).type !== 'range') return;
     event.preventDefault();
@@ -903,7 +901,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // No button shows a key: the legend and All keys do, and each control names its own for screen readers. A key needs
   // Option or Alt held until Settings makes single keys work, and still in a field.
   const cap = (k: string) => capText(k, keysOn && !inField);
-  const keyed = (k: string) => (phone ? {} : { 'aria-keyshortcuts': keyshortcuts(k, keysOn) });
+  const keyed = (k: string) => (!mouse ? {} : { 'aria-keyshortcuts': keyshortcuts(k, keysOn) });
   const keycap = (k: string) => (
     <kbd className="keycap" aria-hidden="true">
       {cap(k)}
@@ -913,7 +911,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // week or next, or planning a week, that week or the one after.
   const weekToggle = stretch ? null : (
     <>
-      <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
+      <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={!mouse ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
         {weekSaid}
       </span>
@@ -977,7 +975,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       onNamed={() => void (refocus.current = 'add')}
       listing={listing}
       setListing={setListing}
-      keys={phone ? undefined : { change: keyshortcuts('U', keysOn), make: keyshortcuts('M', keysOn), cap: keycap('M') }}
+      keys={!mouse ? undefined : { change: keyshortcuts('U', keysOn), make: keyshortcuts('M', keysOn), cap: keycap('M') }}
     />
   );
   const picker = item && (
@@ -997,7 +995,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
       typedRef={typedRef}
-      keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
+      keys={!mouse ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
       late={lateFor}
       onAdd={() => (note ? saveNote(note) : shown !== undefined && void send(shown))}
       onPick={(place) => {
@@ -1035,7 +1033,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     pickRef.current?.click();
   };
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
+    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(!mouse ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}

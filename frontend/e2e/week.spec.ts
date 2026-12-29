@@ -582,6 +582,20 @@ test("phone: blocks at the same time sit side by side on Today's day, and each o
   expect(errors).toEqual([]);
 });
 
+test('desktop: in the narrowest window the actions stay at the right edge', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the head is the desktop layout');
+  const errors = await openWeek(page);
+  await page.setViewportSize({ width: 720, height: 600 });
+  const head = page.locator('.pane[aria-hidden="false"] .week > .between').first();
+  const more = head.getByRole('button', { name: 'More' });
+  await expect(more).toBeVisible();
+  const right = async (what: Locator) => (await what.boundingBox())!.x + (await what.boundingBox())!.width;
+  expect(Math.abs((await right(more)) - (await right(head)))).toBeLessThan(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('week-720.png') });
+  expect(errors).toEqual([]);
+});
+
 test("phone: blocks at the same time past what Today's day has room for go behind +N more, which lists them all", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Today's day is the phone layout");
   const errors = await openWeek(page, [

@@ -477,7 +477,7 @@ describe('sign-in and deep links', () => {
     let captures = 0;
     platform.onDeepLink((url) => links.push(url));
     native.fire('appUrlOpen', { url: 'multiscale://capture' });
-    platform.hotkey!.onCapture(() => captures++);
+    platform.hotkey!.onCapture(() => void captures++);
     expect(captures).toBe(1);
     expect(links).toEqual([]);
   });

@@ -75,8 +75,8 @@ test('on desktop, a right-click opens Mark done, Schedule and Move to, and Move 
     await row(page, 'Buy stamps').getByRole('button', { name: /^Buy stamps/ }).click({ button: 'right' });
     await expect.poll(() => menuShown(page)).toEqual([
       'Mark Done',
-      { Schedule: expect.arrayContaining(['Choose a Time']) },
-      { 'Move To': ['Tomorrow', 'Friday', 'Saturday', 'Sunday', '-', 'Pick a Day'] },
+      { Schedule: expect.arrayContaining(['Choose a Time…']) },
+      { 'Move To': ['Tomorrow', 'Friday', 'Saturday', 'Sunday', '-', 'Pick a Day…'] },
     ]);
   } else {
     await row(page, 'Buy stamps').getByRole('button', { name: /^Buy stamps/ }).click({ button: 'right' });

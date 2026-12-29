@@ -46,7 +46,8 @@ textarea:focus-visible,
 
 .pane:focus,
 .flowpane:focus,
-.mainarea:focus {
+.mainarea:focus,
+.sheet:focus {
   outline: none;
 }
 
@@ -466,7 +467,8 @@ p {
 
 .toast.withaction > span:first-child {
   flex: 1 1 12em;
-  min-width: 0;
+  /* As wide as it's given, or a short message leaves the toast too narrow for its button, which then wraps. */
+  min-width: min(12em, 60vw);
   overflow-wrap: anywhere;
 }
 
@@ -481,8 +483,15 @@ p {
   font-weight: var(--fw-strong);
 }
 
+/* The toast's own look, not an icon button's circle: it sits on the reverse surface. */
+[data-layout] .toast .btn.toastclose {
+  background: transparent;
+  color: var(--ink-action);
+}
+
 /* The ring sits on the toast, where the usual blue is too faint. */
 .toastact:focus-visible,
+.toastclose:focus-visible,
 .pktoast button:focus-visible {
   outline-color: var(--ink-action);
 }

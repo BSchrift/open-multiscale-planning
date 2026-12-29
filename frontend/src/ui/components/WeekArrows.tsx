@@ -2,6 +2,7 @@
 // once somewhere else is showing. No limit either way unless given one; at a limit its arrow stays in the Tab order and
 // says it can't go further, so focus is never dropped as the last step is taken.
 
+import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, addWeeks } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
@@ -10,13 +11,22 @@ import { Button } from './ds/Button';
 /** The arrows, with the week or day shown between them, and the way back: This week, or Today. */
 export function TimeNav(props: { unit: 'week' | 'day'; onPrevious: (() => void) | null; onNext: (() => void) | null; onBack?: (() => void) | null; children?: ReactNode }) {
   const { unit, onPrevious, onNext, onBack } = props;
+  const next = useRef<HTMLButtonElement>(null);
   return (
     <span className="row wkarrows" role="group" aria-label={`Change ${unit}`}>
       <Button variant="icon" icon="chevron-left" label={`Previous ${unit}`} type="button" disabled={!onPrevious} onClick={() => onPrevious?.()} />
       {props.children}
-      <Button variant="icon" icon="chevron-right" label={`Next ${unit}`} type="button" disabled={!onNext} onClick={() => onNext?.()} />
+      <Button ref={next} variant="icon" icon="chevron-right" label={`Next ${unit}`} type="button" disabled={!onNext} onClick={() => onNext?.()} />
       {onBack && (
-        <Button size="compact" type="button" onClick={onBack}>
+        <Button
+          size="compact"
+          type="button"
+          onClick={() => {
+            // It goes once pressed, so focus goes to the arrow before it, which stays.
+            next.current?.focus();
+            onBack();
+          }}
+        >
           {unit === 'week' ? 'This week' : 'Today'}
         </Button>
       )}
@@ -50,6 +60,6 @@ export function WeekArrows(props: { week: LocalDate; current: LocalDate; onWeek(
 }
 
 /** Any day up to last, such as today. */
-export function DayArrows(props: { day: LocalDate; today: LocalDate; onDay(day: LocalDate): void; last?: LocalDate }) {
-  return <Arrows unit="day" at={props.day} current={props.today} go={props.onDay} last={props.last} />;
+export function DayArrows(props: { day: LocalDate; today: LocalDate; onDay(day: LocalDate): void; last?: LocalDate; label?: ReactNode }) {
+  return <Arrows unit="day" at={props.day} current={props.today} go={props.onDay} last={props.last} label={props.label} />;
 }

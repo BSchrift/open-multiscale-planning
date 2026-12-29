@@ -81,7 +81,6 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .cev.compact{padding:0 var(--space-2);font-size:var(--fs-caption);line-height:1.1}
 /* +N more beside blocks at the same time, for those with no room: over the day, under one being dragged. */
 .cev.cevmore{z-index:calc(var(--z-raised) + 1);display:block;padding:var(--space-1);border:1px solid var(--hairline);background:var(--card);color:var(--accent-text);font:inherit;font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2;text-align:center;white-space:normal;cursor:pointer}
-.tb.on{background:var(--project)}
 /* Over the day and its blocks, under one being dragged; drops and drags pass through it. */
 /* The current time. Calendars draw it before their blocks and give it no z-index, so it passes behind them and never
    strikes through the block under way; only its dot comes in front. */

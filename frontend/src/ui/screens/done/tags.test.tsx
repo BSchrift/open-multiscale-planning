@@ -51,18 +51,20 @@ const rowOf = (title: string) => screen.getByText(title).closest('li')!;
 describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => {
   it("shows a finished row's tags at the end of its line, and the slot after the title", async () => {
     await open(layout);
-    const heading = await screen.findByRole('heading', { name: 'Thursday Nov 12', level: 1 });
+    await screen.findByText('Thursday Nov 12');
+    const heading = screen.getByRole('heading', { name: 'Done', level: 1 });
     expect(pills(rowOf('Draft the summary'))).toEqual(['#writing', '#client-a']);
     expect(within(rowOf('Draft the summary')).getByText('tags: writing, client-a')).toHaveClass('sr');
     expect(pills(rowOf('Pay the water bill'))).toEqual(['#errands']);
-    const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.closest('.donehead')!.contains(slot) : heading.closest('.donehead')!.nextElementSibling === slot).toBe(true);
+    // At the end of the title's row, on both layouts.
+    expect((await findSlotButton()).closest('.tagslot')!.parentElement).toBe(heading.parentElement);
     expect(section('Totals')).toHaveTextContent('2 done · 3h 30m worked');
   });
 
   it('with a tag chosen shows only what has it in Done and Time worked, and the totals add up only that', async () => {
     await open(layout);
-    const heading = await screen.findByRole('heading', { name: 'Thursday Nov 12', level: 1 });
+    await screen.findByText('Thursday Nov 12');
+    const heading = screen.getByRole('heading', { name: 'Done', level: 1 });
     await userEvent.click(await findSlotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
     // Here is what Done lists: the finishes and the time worked.
@@ -85,7 +87,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     filtered({ tags: ['gifts'], match: 'any' }, THU);
     await open(layout);
     expect(await screen.findByText('Nothing in Done is tagged #gifts.')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Done' })).toBeNull();
+    expect(within(section('Done')).queryByRole('list')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Time worked' })).toBeNull();
   });
 

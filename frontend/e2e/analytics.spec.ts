@@ -40,7 +40,7 @@ async function openAnalytics(page: Page, phone: boolean) {
   if (phone) {
     await nav.getByRole('button', { name: 'More' }).click();
     const row = page.getByRole('button', { name: /^Analytics/ });
-    await expect(row).toContainText('50% reliable this week, 2h of 4h so far');
+    await expect(row).toContainText('50% reliable this week, 2h worked of 4h planned');
     await row.click();
     await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
   } else {
@@ -56,20 +56,20 @@ test('reads a week, moves between weeks, and acts on a pattern', async ({ page }
   await openAnalytics(page, phone);
   const p = pane(page, 'Analytics');
 
-  await expect(p.getByText('Nov 2 to Nov 8')).toBeVisible();
-  await expect(p.getByText('This week, so far')).toBeVisible();
-  await expect(p.getByText('2h worked of 4h planned, with the week still in progress.')).toBeVisible();
-  await expect(p.getByRole('img', { name: 'Project tasks: 1 done, 0 partly, 1 not done' })).toBeVisible();
-  await expect(p.getByText("1 block went unanswered and isn't included.", { exact: false })).toBeVisible();
+  await expect(p.getByText('Nov 2 to 8')).toBeVisible();
+  await expect(p.getByText('2h worked of 4h planned', { exact: true })).toBeVisible();
+  await expect(p.getByRole('meter', { name: 'Learn to bake bread' })).toHaveAttribute('aria-valuetext', '1 hour worked of 3 hours planned');
+  await expect(p.getByRole('img', { name: 'Project tasks: 1 done, 1 not done' })).toBeVisible();
+  await expect(p.getByText('1 block to answer')).toBeVisible();
   await expect(p.getByRole('button', { name: 'Next week' })).toBeDisabled();
 
   await p.getByRole('button', { name: 'Previous week' }).click();
   await expect(p.getByText('Oct 26 to Nov 1')).toBeVisible();
-  await expect(p.getByText('Past week')).toBeVisible();
+  await expect(p.getByRole('button', { name: 'This week' })).toBeVisible();
 
   if (phone) {
-    for (const name of ['Week', 'This stretch', 'Previous week', 'Next week']) {
-      const box = await p.getByRole('button', { name, exact: true }).boundingBox();
+    for (const [role, name] of [['radio', 'Week'], ['radio', 'This stretch'], ['button', 'Previous week'], ['button', 'Next week'], ['button', 'This week']] as const) {
+      const box = await p.getByRole(role, { name, exact: true }).boundingBox();
       expect(box!.height, name).toBeGreaterThanOrEqual(44);
       expect(box!.width, name).toBeGreaterThanOrEqual(44);
     }
@@ -77,8 +77,13 @@ test('reads a week, moves between weeks, and acts on a pattern', async ({ page }
     await expect(p.getByRole('button', { name: "Hide each week's numbers" })).toHaveAttribute('aria-expanded', 'true');
   }
 
-  await p.getByRole('button', { name: 'This stretch' }).click();
-  await expect(p.getByText('This stretch, Oct 1 to Dec 31')).toBeVisible();
+  // The way back to this week goes once pressed, and focus goes to the arrow beside it.
+  await p.getByRole('button', { name: 'This week' }).press('Enter');
+  await expect(p.getByText('Nov 2 to 8')).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Next week' })).toBeFocused();
+
+  await p.getByRole('radio', { name: 'This stretch' }).click();
+  await expect(p.getByText('Oct 1 to Dec 31')).toBeVisible();
   await expect(p.getByText('Tuesday evenings rarely hold: 0 of the last 5 blocks were done.')).toBeVisible();
   await p.getByRole('button', { name: 'Stop suggesting them' }).click();
   await expect(p.getByText('Tuesday evenings are no longer suggested.')).toBeVisible();

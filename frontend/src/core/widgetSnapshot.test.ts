@@ -127,6 +127,13 @@ describe('the widget snapshot', () => {
   });
 });
 
+describe('what today adds up to in the widget snapshot', () => {
+  it('is the finishes and time worked Done lists, not a tally of answers', async () => {
+    expect((await snapshotOf('finished')).done).toEqual({ finished: 1, workedMinutes: 194 });
+    expect((await snapshotOf('empty')).done).toEqual({ finished: 0, workedMinutes: 0 });
+  });
+});
+
 describe('the week in the widget snapshot', () => {
   /** The scenario's database, changed first, as This week would see it. */
   async function weekOf(name: WidgetScenario, edit?: (w: Writer) => Promise<unknown>, change: (d: WidgetData) => WidgetData = (d) => d) {

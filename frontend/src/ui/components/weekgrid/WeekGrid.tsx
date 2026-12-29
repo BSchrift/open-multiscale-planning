@@ -11,6 +11,8 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { doneWords } from '../../../core/done';
+import type { DoneDay } from '../../../core/done';
 import { diffDays, formatMinutes, formatTimeOfDay, formatWeekdayLong, instantMs, weekDates } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { dayBaseAhead, dayFree, dragResult, DRAWN_DAY, isOpen, TIGHT_SHARE } from '../../../core/slots';
@@ -89,9 +91,6 @@ export function placedBlocks(placed: readonly Span[], rows: readonly BlockRow[],
   });
 }
 
-/** '4 done' under a day's heading, which opens Done on that day. */
-export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
-
 /** '5pm to 6:30pm' */
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
 
@@ -159,8 +158,8 @@ export interface WeekGridProps {
   openId?: string | null;
   /** Now, in the week's zone: a line marks it across today's column, when today is in the week. */
   now?: { date: LocalDate; minutes: number };
-  /** How many things were finished each day up to today: those days' headings say so, and open Done. */
-  done?: { finished: Readonly<Record<LocalDate, number>>; open(date: LocalDate): void };
+  /** What each day up to today adds up to: those days' headings say it, and open Done. A day with nothing says nothing. */
+  done?: { totals: Readonly<Record<LocalDate, DoneDay['total']>>; open(date: LocalDate): void };
   /** Hold to create, from HoldWeekGrid. */
   hold?: ReturnType<typeof useHoldToCreate>;
   /**
@@ -308,10 +307,17 @@ export function WeekGrid(props: WeekGridProps) {
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
 
   const today = ctx.earliest.date;
+  // Not while editing, which shows neither, nor under a note, whose control can't sit inside the heading's.
+  const doneOn = (date: LocalDate) => {
+    const total = editing || props.dayNote?.(date) ? undefined : props.done?.totals[date];
+    return total ? doneWords(total) : null;
+  };
+  // A day with things done and time worked says them on two lines in a narrow column, and every heading is as tall.
+  const headLines = days.some((date) => doneOn(date)?.shown.includes(' · ')) ? 2 : 1;
   return (
     <div className="gridbox">
-      <div ref={grid} className="grid" role="group" aria-label="Week calendar">
-        <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
+      <div ref={grid} className="grid" role="group" aria-label="Week calendar" style={{ '--head-lines': headLines } as CSSProperties}>
+        <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(var(--colhead) + ${laneH}px)` }}>
           {hours.map((h) => (
             <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
               {formatTimeOfDay(h * 60)}
@@ -324,25 +330,31 @@ export function WeekGrid(props: WeekGridProps) {
           // Counted from now on: a day gone by shows what happened, never free time.
           const past = date < ctx.earliest.date;
           const note = props.dayNote?.(date);
-          // Not while editing, which shows neither, nor under a note, whose control can't sit inside the heading's.
-          const count = editing || note ? undefined : props.done?.finished[date];
+          const done = doneOn(date);
           const closed = closedZones(date, ctx, y);
           if (lockPast && date <= ctx.earliest.date) {
             closed.push({ top: 0, h: date < ctx.earliest.date ? gridH : y(ctx.earliest.minutes), end: TO });
           }
           return (
             <div key={date}>
-              {count !== undefined ? (
+              {done ? (
                 <button
                   type="button"
                   className={`colhead dnhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}
-                  aria-label={`Done on ${dayName(date)}: ${finishedCount(count).toLowerCase()}`}
+                  aria-label={`${dayName(date)}: ${done.said}`}
                   aria-current={date === today ? 'date' : undefined}
                   onClick={() => props.done!.open(date)}
                 >
                   <DayHead date={date} today={date === today} />{' '}
                   <span className="free dnlink">
-                    {finishedCount(count)} <Icon name="chevron-right" size={16} />
+                    <span>
+                      {done.shown.split(' · ').map((part, i, all) => (
+                        <span key={part}>
+                          {part}
+                          {i === all.length - 1 && <Icon name="chevron-right" size="text" />}
+                        </span>
+                      ))}
+                    </span>
                   </span>
                 </button>
               ) : (

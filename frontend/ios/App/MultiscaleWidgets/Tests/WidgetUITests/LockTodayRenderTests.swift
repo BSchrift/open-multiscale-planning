@@ -114,6 +114,8 @@ final class LockTodayRenderTests: XCTestCase {
             b.startedAt = i == 6 && !finished ? b.start : nil
             return b
         }
+        // Longer than a small widget's line.
+        s.done = .init(finished: 12, workedMinutes: 645)
         return WidgetState(.ok(s), at: Fixtures.instant(finished ? "2026-11-19T02:20:00Z" : "2026-11-18T19:10:00Z"))
     }
 

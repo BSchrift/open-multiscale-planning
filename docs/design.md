@@ -391,6 +391,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
   3:1. The hour slider in Settings draws its own two handles.
+- **`PageTop`** and **`PageWhen`** (`components/PageTop.tsx`): the top of a page that shows a day or a week at a time (Done,
+  Analytics). The page's name with what acts on all of it at that row's end, then the Meta line: the arrows around the day
+  or range on view, and the way back once you've moved. An arrow at its end keeps its place and focus, and the way back
+  hands focus to the arrow before it as it goes.
+- **`Said`** (`components/Said.tsx`): short words shown with their full words for a screen reader, in text that names no
+  control: "4h 30m" as 4 hours 30 minutes.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ItemRow`**: a row for one item, such as a task. Its title is the button that opens its popup, the press area the whole
   row, named by the title then the words its marks show: "Collect the sources, has details, done". The meta line is text
@@ -530,6 +536,13 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Undo is the only action that may go by itself.** Another (`act`), such as What's new, is also somewhere lasting, and its
   toast stays. So does any toast with an action while a screen reader runs, or for a change made from the keyboard.
 - **Every toast has ×, Close message.** Tab reaches it from the control that made the change; Esc puts it away.
+
+## What got done
+
+One line says what a day came to, on Today, Week's day headings, More, Done and the widgets: "4 done · 4h 30m worked",
+from `doneWords` in `core/done.ts`. Done counts what Done's Done card lists, so a block answered Done that finishes nothing
+adds its time only. Each part is there only when there is some, and with neither there's no line. An amount against a total
+names both: "50m worked of 3h 30m a week".
 
 ## Dates and times
 

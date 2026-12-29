@@ -245,8 +245,8 @@ describe('practice time against target', () => {
     block(d, { practice: 'pr1' }, '2026-11-04', 540, { mins: 30, result: 'not' });
     block(d, { practice: 'pr2' }, MON, 600, { mins: 90, result: 'done' });
     expect(weekAnalytics(d, clock, WEEK).practices).toEqual([
-      { id: 'pr1', name: 'Knead dough', spent_min: 45, target_min: 90, pct: 50 },
-      { id: 'pr2', name: 'Stretch', spent_min: 90, target_min: 70, pct: 100 },
+      { id: 'pr1', name: 'Knead dough', spent_min: 45, target_min: 90, weeks: 1, pct: 50 },
+      { id: 'pr2', name: 'Stretch', spent_min: 90, target_min: 70, weeks: 1, pct: 100 },
     ]);
   });
 
@@ -274,7 +274,7 @@ describe('practice time against target', () => {
     const d = emptyData();
     block(d, { practice: 'pr2' }, addWeeks(MON, -1), 540, { mins: 70, result: 'done' });
     const stretch = { start: addWeeks(WEEK, -3), end: addWeeks(WEEK, 5) };
-    expect(stretchAnalytics(d, clock, stretch).practices.find((p) => p.id === 'pr2')).toMatchObject({ spent_min: 70, target_min: 140, pct: 50 });
+    expect(stretchAnalytics(d, clock, stretch).practices.find((p) => p.id === 'pr2')).toMatchObject({ spent_min: 70, target_min: 140, weeks: 2, pct: 50 });
   });
 
   it('hides an ended practice with no time in range', () => {
@@ -294,7 +294,7 @@ describe('week view', () => {
     const now = weekAnalytics(d, clock, WEEK);
     const past = weekAnalytics(d, clock, addWeeks(WEEK, -1));
     expect([now.current, past.current]).toEqual([true, false]);
-    expect(now.trend.rows[0]).toMatchObject({ id: 'all', name: 'All time', shown_min: 180, change_min: 60 });
+    expect(now.trend.rows[0]).toMatchObject({ id: 'all', name: 'Total', shown_min: 180, change_min: 60 });
     expect(past.trend.rows[0]).toMatchObject({ shown_min: 120, change_min: null }); // Nothing before it.
   });
 });
@@ -314,6 +314,20 @@ describe('trend', () => {
     expect(all.bars[3]).toMatchObject({ min: 0, h: 0 });
     expect(trend.rows[1]!.bars[0]!.h).toBe(11);
     expect(trend.rows[1]!.bars[7]!.h).toBe(0);
+  });
+
+  it('ends at a week older than its eight, so the week opened is on it, and knows the first week with a block', () => {
+    const d = emptyData();
+    block(d, { task: 't1' }, addWeeks(MON, -14), 540, { mins: 60, result: 'done' });
+    block(d, { task: 't1' }, addWeeks(MON, -12), 540, { mins: 90, result: 'done' });
+    const old = weekAnalytics(d, clock, addWeeks(WEEK, -12));
+    expect(old.trend.weeks[0]).toBe(addWeeks(WEEK, -19));
+    expect(old.trend.weeks[7]).toBe(addWeeks(WEEK, -12));
+    expect(old.trend.rows[0]!.bars[7]).toMatchObject({ min: 90, on: true });
+    expect(old.first_week).toBe(addWeeks(WEEK, -14));
+    // Within the eight, they still end this week.
+    expect(weekAnalytics(d, clock, addWeeks(WEEK, -7)).trend.weeks[7]).toBe(WEEK);
+    expect(weekAnalytics(emptyData(), clock, WEEK).first_week).toBeNull();
   });
 
   it('gives a tiny value at least a 2px bar', () => {

@@ -58,8 +58,8 @@ const cases: Case[] = [
   { mark: 'today:drawn', layout: 'phone', tab: 'Today', pane: 'Today', seed: withBlock, drawn: () => holds('Today', /Write the report/) },
   { mark: 'today:drawn', layout: 'desktop', tab: 'Today', pane: 'Today', seed: withBlock, drawn: () => holds('Today', /Write the report/) },
   { mark: 'week:drawn', layout: 'desktop', tab: 'Week', pane: 'Week', seed: withBlock, drawn: () => holds('Week', /Write the report/) },
-  { mark: 'done:drawn', layout: 'desktop', tab: 'Done', pane: 'Done', drawn: () => !!pane('Done') && !!within(pane('Done')!).queryByRole('heading', { name: 'Monday Nov 2', level: 1 }) },
-  { mark: 'analytics:drawn', layout: 'desktop', tab: 'Analytics', pane: 'Analytics', drawn: () => !!pane('Analytics') && !!within(pane('Analytics')!).queryByRole('heading', { name: 'Reliability' }) },
+  { mark: 'done:drawn', layout: 'desktop', tab: 'Done', pane: 'Done', drawn: () => !!pane('Done') && !!within(pane('Done')!).queryByText('Monday Nov 2') },
+  { mark: 'analytics:drawn', layout: 'desktop', tab: 'Analytics', pane: 'Analytics', drawn: () => !!pane('Analytics') && !!within(pane('Analytics')!).queryByText('Nothing planned Nov 2 to 8.') },
   // Its stretch's card, and This week's, from a read of its own.
   { mark: 'plan:drawn', layout: 'phone', tab: 'Plan', pane: 'Plan', drawn: () => !!pane('Plan') && !!within(pane('Plan')!).queryByRole('button', { name: /^This week, / }) },
   {
@@ -79,7 +79,14 @@ const cases: Case[] = [
     drawn: () => !!pane('Inbox') && !!within(pane('Inbox')!).queryByRole('button', { name: 'Process 1 item' }),
   },
   // Each row's line, which More reads for it.
-  { mark: 'more:drawn', layout: 'phone', tab: 'More', pane: 'More', drawn: () => holds('More', /^Nothing done yet today$/) },
+  {
+    mark: 'more:drawn',
+    layout: 'phone',
+    tab: 'More',
+    pane: 'More',
+    seed: (w) => w.create('task', { kind: 'one_off', title: 'Paint the fence', done_at: '2026-11-02T14:00:00Z' }),
+    drawn: () => holds('More', /^1 done$/),
+  },
 ];
 
 describe('drawn marks', () => {

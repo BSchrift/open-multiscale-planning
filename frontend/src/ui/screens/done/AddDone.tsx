@@ -93,7 +93,7 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[]; colour
   return (
     <div ref={root} className="doneadd">
       {open ? (
-        <form className="card doneaddform" aria-label="Add something you did" noValidate onSubmit={submit} onKeyDown={escape}>
+        <form className="doneaddform" aria-label="Add something you did" noValidate onSubmit={submit} onKeyDown={escape}>
           <input
             ref={field}
             className="field"

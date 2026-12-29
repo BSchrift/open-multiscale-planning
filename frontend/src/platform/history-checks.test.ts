@@ -205,7 +205,7 @@ describe('the history on a device', () => {
       answered += reliability.project.total;
       const parts = [
         reliability.project.total ? `${reliability.project.pct}% reliable this week` : '',
-        time.planned_min ? `${formatMinutes(time.delivered_min)} of ${formatMinutes(time.planned_min)} so far` : '',
+        time.planned_min ? `${formatMinutes(time.delivered_min)} worked of ${formatMinutes(time.planned_min)} planned` : '',
       ];
       expect(line).toBe(parts.filter(Boolean).join(', ') || null);
     }

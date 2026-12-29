@@ -307,9 +307,6 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
     );
   }
 
-  return (
-    <section className="now stack" aria-label="Current block">
-      <div className="small quiet">Nothing else planned today.</div>
-    </section>
-  );
+  // Nothing left on the day: Today's Done line stands here instead.
+  return null;
 }

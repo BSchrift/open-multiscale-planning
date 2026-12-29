@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectNoSideways, expectTapTarget, openGoal, openSeeded } from './seed';
-import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
+import { askOnBlock, closeWaiting, openBlock, phoneView, pressDay, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
 
 // A practice's session and a planning block open one popup everywhere, in the task popup's frame: from Today's
@@ -180,7 +180,7 @@ test("Week: a session opens the same popup from the grid, while editing too, and
   if (phone) {
     // Wednesday's session, on the strip of the week Today draws: a tap selects it, raised as a card, and a second opens it.
     await todayRead(page, true);
-    await (await openStrip(page)).getByRole('button').nth(2).tap();
+    await pressDay(page, 2);
     await openBlock(page, page.getByRole('slider', { name: /^Piano practice, 7am to 7:30am/ }), true);
     await expectFrame(popup, 'Time block', phone);
     // Its section has the session's length.

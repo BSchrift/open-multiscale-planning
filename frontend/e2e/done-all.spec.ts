@@ -2,7 +2,7 @@ import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord, saved, screenStill, textSize } from './seed';
 import type { Seed } from './seed';
-import { openStrip } from './today';
+import { pressDay } from './today';
 
 // All, in Done: everything done, newest first under each day, with a search and the tag filter, where a done task is
 // unmarked from its circle or its popup. And the view Done opens on.
@@ -242,7 +242,7 @@ test('Done opens on the view last used, after a reload too, and a day opened fro
   await expect(view(page, 'By day')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await screenStill(page);
-  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Mon Dec 21/ }).tap();
+  if (phone) await pressDay(page, /^Mon Dec 21/);
   else await main(page).getByRole('button', { name: 'Week', exact: true }).click();
   await page.getByRole('button', { name: phone ? 'Done on Monday, 2 done, Dec 21' : 'Done on Mon Dec 21: 2 done' }).click();
   await expect(done(page).getByRole('heading', { name: 'Monday, Dec 21' })).toBeVisible();

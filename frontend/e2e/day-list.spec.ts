@@ -6,7 +6,7 @@ import { actMidSlide, expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, openSeeded, pane, readRecord, screenStill, seed, settled, skipPlanningOnToday } from './seed';
 import type { Seed } from './seed';
-import { openStrip, waitingSheet } from './today';
+import { pressDay, waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
 
@@ -378,8 +378,7 @@ test.describe('phone', () => {
     await expect.poll(async () => (await list(page).boundingBox())!.height).toBe(tall);
     await expect(list(page)).toHaveClass(/\bpinned\b/);
 
-    const days = await openStrip(page);
-    await days.getByRole('button', { name: /^Thu/ }).click();
+    await pressDay(page, /^Thu/);
     const tomorrow = list(page, 'For tomorrow');
     await expect(tomorrow.getByRole('button', { name: 'Order a present, One off, 30 minutes' })).toBeVisible();
     await expect(tomorrow.getByRole('button', { name: 'Pay the gas bill, One off, due Friday' })).toBeVisible();
@@ -511,8 +510,7 @@ test.describe('phone', () => {
     expect(nine.y).toBeGreaterThanOrEqual(b.y + b.height - 1);
     expect(nine.y).toBeLessThan(b.y + b.height + nine.height);
 
-    const days = await openStrip(page);
-    await days.getByRole('button', { name: /^Fri/ }).click();
+    await pressDay(page, /^Fri/);
     await expect(page.getByRole('region', { name: /^For / })).toHaveCount(0);
   });
 

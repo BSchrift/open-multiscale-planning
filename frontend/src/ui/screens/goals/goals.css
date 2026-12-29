@@ -206,6 +206,15 @@
   white-space: normal;
 }
 
+[data-layout='desktop'] .glabel:has(.pill) > :first-child {
+  display: flex;
+  align-items: baseline;
+}
+
+[data-layout='desktop'] .glabel:has(.pill) .msdia {
+  flex: none;
+}
+
 [data-layout='desktop'] .gtrack .gdia {
   top: 7px;
 }

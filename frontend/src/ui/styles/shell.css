@@ -894,6 +894,8 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 
 /* The phone's grabber, the strip a finger drags the sheet down by. */
 .sheetgrab {
+  /* Its room stays when the sheet holds more than fits. */
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: center;

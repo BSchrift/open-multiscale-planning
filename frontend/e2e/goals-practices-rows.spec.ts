@@ -1,6 +1,6 @@
 // Where things sit on a project's page, in a practice's fields and in planning's Practices step: words and buttons line up
-// with what's over them, controls are as wide as what they hold, a form opens at its top, and at the largest text a mark
-// stays by its name and buttons take the width.
+// with what's over them, controls are as wide as what they hold, a sheet's grabber keeps its room, and at the largest
+// text a mark stays by its name and buttons take the width.
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
@@ -92,7 +92,7 @@ test("an overdue milestone's name is in ink on the timeline, beside its pill", a
   expect(await row.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-test("Add practice opens at its top, with How often's track no wider than its options and the quiet fills under the label", async ({ page }, info) => {
+test("Add practice's sheet keeps its grabber's room, with How often's track no wider than its options and the quiet fills under the label", async ({ page }, info) => {
   await goals(page, practiceRecords, 'Play music');
   await page.getByRole('button', { name: 'Add practice', exact: true }).first().click();
   const form = page.getByRole('form', { name: 'Add practice' });
@@ -101,12 +101,11 @@ test("Add practice opens at its top, with How often's track no wider than its op
   if (info.project.name === 'phone') {
     const sheet = page.getByRole('dialog', { name: 'Add practice' });
     await arrived(sheet);
-    expect(await sheet.evaluate((e) => e.scrollTop)).toBe(0);
+    expect((await box(sheet.locator('.grabber'))).y - (await box(sheet)).y, "the grabber's room").toBeGreaterThanOrEqual(4);
   }
   await settled(page);
   for (const name of ['How often', 'Time']) {
     const track = form.getByRole('radiogroup', { name });
-    if ((await track.count()) === 0) continue; // System B's are fields.
     const last = await box(track.getByRole('radio').last());
     expect((await box(track)).right - last.right, name).toBeLessThanOrEqual(8);
   }
@@ -167,9 +166,15 @@ test("at the largest text, a place's mark stays beside its name", async ({ page 
   await page.getByRole('button', { name: /^All \d tasks, Choose$/ }).click();
   await textSize(page, 53);
   const place = page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: /^Plant spring bulbs/ });
-  const name = await words(place);
-  const mark = await box(place.locator('.kindmark'));
-  expect(mark.y, 'the mark under the name').toBeGreaterThanOrEqual(name.top - name.line / 2);
-  expect(mark.y, 'the mark over the first line').toBeLessThan(name.top + name.line);
-  expect(mark.x).toBeLessThan(name.left);
+  // Both at once, since the sheet is still growing with its words.
+  const at = await place.evaluate((e, mark) => {
+    const name = document.createRange();
+    name.selectNodeContents(e.querySelector('.grow')!);
+    const [first] = name.getClientRects();
+    const m = e.querySelector(mark)!.getBoundingClientRect();
+    return { middle: m.top + m.height / 2, top: first!.top, bottom: first!.bottom, right: m.right, left: first!.left };
+  }, '.kindmark');
+  expect(at.middle, 'the mark under the first line').toBeGreaterThan(at.top);
+  expect(at.middle, 'the mark over the second').toBeLessThan(at.bottom);
+  expect(at.right).toBeLessThan(at.left);
 });

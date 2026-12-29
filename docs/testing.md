@@ -226,7 +226,8 @@ gh workflow run ios-by-hand.yml --ref <branch>
 
 **Run some browser tests on GitHub** for a branch that's pushed and has no pull request yet, when they'd take too long
 on the Mac. A push alone starts nothing. The tests are what `playwright test` takes, and the run's check,
-`browser-by-hand`, is no required one:
+`browser-by-hand`, is no required one. What a spec writes to `$SHOTS_DIR` comes back with
+`gh run download <run> -n browser-by-hand`:
 
 ```sh
 gh workflow run browser-by-hand.yml -f ref=<branch> -f tests="e2e/today.spec.ts e2e/plan.spec.ts --project=phone"

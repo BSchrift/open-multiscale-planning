@@ -251,6 +251,19 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Thing to do about the house 2' })).toHaveCount(0);
 
+    // A task's popup: This week and Next week whole inside it, each with its own press, and Save in reach.
+    await pane(page, 'One offs').getByRole('button', { name: 'Thing to do about the house 2', exact: true }).click();
+    const task = page.locator('.sheet.taskpop');
+    for (const name of ['Add to this week', 'Add to next week', 'Save']) {
+      const control = task.getByRole('button', { name });
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const [c, t] = [await box(control), await box(task)];
+      expect(c.x >= t.x && c.x + c.width <= t.x + t.width, `${name} is inside the popup`).toBe(true);
+      expect(await control.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${name} takes its own press`).toBe(true);
+    }
+    await task.getByRole('button', { name: 'Cancel' }).click();
+
     // Delete's question, in a task's popup and in Process: whole and in reach, however long the name.
     const long = 'Ask everyone on the street about the hedge '.repeat(12).trim();
     await seed(page, [{ type: 'task', id: 'long', fields: { kind: 'one_off', title: long } }, { type: 'task', id: 'i0', fields: { kind: 'inbox', title: long } }]);
@@ -277,19 +290,6 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
     await answers(process);
     await process.getByRole('button', { name: 'Exit' }).click();
-
-    // A task's popup: This week and Next week whole inside it, each with its own press, and Save in reach.
-    await pane(page, 'One offs').getByRole('button', { name: 'Thing to do about the house 2', exact: true }).click();
-    const task = page.locator('.sheet.taskpop');
-    for (const name of ['Add to this week', 'Add to next week', 'Save']) {
-      const control = task.getByRole('button', { name });
-      await control.scrollIntoViewIfNeeded();
-      await expect(control).toBeInViewport({ ratio: 1 });
-      const [c, t] = [await box(control), await box(task)];
-      expect(c.x >= t.x && c.x + c.width <= t.x + t.width, `${name} is inside the popup`).toBe(true);
-      expect(await control.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${name} takes its own press`).toBe(true);
-    }
-    await task.getByRole('button', { name: 'Cancel' }).click();
 
     // Planning a stretch: Add is at the top of its steps, in sight as the step opens.
     await go(page, 'Plan');

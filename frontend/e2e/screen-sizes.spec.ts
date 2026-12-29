@@ -86,7 +86,10 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     const inbox = pane(page, 'Inbox');
     const [title, clear] = [await box(inbox.getByRole('heading', { level: 1 })), await box(inbox.locator('.inboxclear .doneck'))];
     expect(clear.x).toBeCloseTo(title.x, 0);
-    expect(clear.y - title.y - title.height).toBeLessThanOrEqual(60);
+    // Close under what's above it: the Tags row on phone, and the intro line on a computer.
+    const above = await box(phone ? inbox.getByRole('button', { name: /^Tags/ }) : inbox.locator('.inboxintro'));
+    expect(clear.y - above.y - above.height).toBeGreaterThan(0);
+    expect(clear.y - above.y - above.height).toBeLessThanOrEqual(24);
 
     // Plan: each bar with a name is pressed anywhere on it, stays on the card, and clears the next.
     await go(page, 'Plan');

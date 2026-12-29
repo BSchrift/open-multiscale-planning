@@ -7,7 +7,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp } from '../../app/store';
+import { useApp, useStickyState } from '../../app/store';
 import type { WeekModel } from '../week/data';
 import { canSchedule, LaneActions, laneCount, laneShown } from '../week/lane';
 import { useWeek } from '../week/useWeek';
@@ -91,7 +91,15 @@ export function ToSchedule(props: {
   useEffect(() => {
     if (props.landing && drawn) card.current?.focus();
   }, [props.landing, drawn]);
-  if (!lane) return null;
+  // Its week is a read of its own, which comes after the day has drawn, and how tall it is follows what it lists. So
+  // until then its place is as tall as the card was last time on this device, and the day under it moves only when
+  // what's listed has changed.
+  const [height, setHeight] = useStickyState('today.unscheduledHeight', 0);
+  useEffect(() => {
+    const now = card.current?.offsetHeight;
+    if (now && now !== height) setHeight(now);
+  });
+  if (!lane) return height ? <div className="tosched tdheld" style={{ height }} aria-hidden="true" /> : null;
   const { model, week } = lane;
   const items = laneShown(lane.items, props.tags);
   const filter = props.tags?.filter;

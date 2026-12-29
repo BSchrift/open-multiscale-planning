@@ -143,6 +143,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       for (const name of ['Mark done', 'Pause', 'Drop']) await expect(popup.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
       await popup.getByRole('button', { name: 'Save' }).scrollIntoViewIfNeeded();
       await expect(popup.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
+      // Once it has slid up, as Save is in view a little before.
+      await popup.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
       const b = await box(popup);
       expect(b.x >= 0 && b.x + b.width <= width && b.y >= 0 && b.y + b.height <= height + 1, 'the popup is off the screen').toBe(true);
       await popup.getByRole('button', { name: 'Cancel' }).click();

@@ -128,8 +128,9 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: NOW });
+    // Nothing on the calendar, so no question about a block that ended is over the foot of a small window.
     const pick = (task: string): Seed => ({ type: 'week_pick', id: `pick:2026-11-02:${task}`, fields: { week_start: '2026-11-02', task_id: task, minutes: 60 } });
-    await openSeeded(page, [...records.filter((r) => r.type !== 'week_plan'), ...NAMES.map((_, i) => pick(`pt${i}`)), { type: 'project', id: 'p1', fields: { weekly_aim: 120 } }]);
+    await openSeeded(page, [...records.filter((r) => r.type !== 'week_plan' && r.type !== 'time_block'), ...NAMES.map((_, i) => pick(`pt${i}`)), { type: 'project', id: 'p1', fields: { weekly_aim: 120 } }]);
     await startPlanningOnToday(page);
     if (phone) await page.getByRole('button', { name: /^Planned, / }).click();
     const rows = page.getByRole('region', { name: 'Planned', exact: true }).getByRole('list', { name: 'Projects' }).getByRole('button');

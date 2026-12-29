@@ -942,8 +942,11 @@ describe('Pick tasks: the rows in Planned', () => {
     await userEvent.click(await row(/^Write the report, /));
     const sheet = screen.getByRole('dialog', { name: 'Write the report' });
     expect(sheet).toHaveClass('sheet');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Remove Write chapter one from this week' }));
+    // A tap, which in WebKit leaves focus on the sheet rather than the button.
+    expect(sheet).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove Write chapter one from this week' }));
     expect(await within(sheet).findByText('Removed Write chapter one from this week.')).toBeInTheDocument();
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Remove Collect the sources from this week' })).toHaveFocus());
     await userEvent.click(within(sheet).getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await minutesOf(t, 't2')).toBe(60));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));

@@ -136,12 +136,15 @@ function PlannedPopup(props: PickProps & { row: Row; phone: boolean; at: HTMLEle
   const box = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const n = row.practices?.length ?? row.tasks.length;
-  // What was pressed goes with its row, so focus goes on to the next one's, or with none left to the popup.
+  // What was pressed goes with its row, so focus goes on to the next one's, or with none left to the popup. WebKit, which
+  // doesn't focus a button that's tapped, has it on the popup already.
   const left = useRef(-1);
   useEffect(() => {
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const outs = box.current!.querySelectorAll<HTMLElement>('[data-out]');
-    (outs[Math.min(left.current, outs.length - 1)] ?? box.current!.closest<HTMLElement>('[role="dialog"]'))?.focus();
+    const popup = box.current!.closest<HTMLElement>('[role="dialog"]')!;
+    const at = document.activeElement;
+    if (at && at !== document.body && !(at === popup && left.current >= 0)) return;
+    const outs = popup.querySelectorAll<HTMLElement>('[data-out]');
+    (outs[Math.min(left.current, outs.length - 1)] ?? popup).focus();
     left.current = -1;
   }, [n]);
   return (

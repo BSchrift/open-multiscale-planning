@@ -862,6 +862,8 @@ test('while VoiceOver or another assistive app reads the window, a toast with Un
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Capture/ }).click();
     await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill(title);
     await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: /^Save/ }).click();
+    // Saved, so closing it leaves the toast.
+    await expect(page.getByRole('dialog', { name: 'Capture' })).toContainText(`Saved ${title}`);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
   };

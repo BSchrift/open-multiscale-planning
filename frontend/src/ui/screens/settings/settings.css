@@ -150,6 +150,11 @@
 [data-layout] .settings .links {
   gap: var(--space-4);
 }
+/* The page that opens in the app is a button, which lines up with the links beside it. */
+[data-layout='desktop'] .settings button.source {
+  min-height: 0;
+  padding: 0;
+}
 [data-layout='phone'] .settings .source {
   display: inline-flex;
   align-items: center;

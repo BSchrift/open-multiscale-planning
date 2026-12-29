@@ -28,7 +28,7 @@ describe('the retired verbs', () => {
     for (const text of ['Around a time', '30m every day, around 7am', '30m · usually 7am']) {
       expect(retired('ui/components/editors/PracticeSchedule.tsx', text), text).toBe(true);
     }
-    for (const text of ['Usual time', 'Starts at', '30m every day, at 7am', 'Use the usual time, 7 AM, on Monday']) {
+    for (const text of ['Usual time', 'Starts at', '30m every day at 7am', 'Use the usual time, 7 AM, on Monday']) {
       expect(retired('ui/components/editors/PracticeSchedule.tsx', text), text).toBe(false);
     }
     expect(retired('ui/components/planning/PlanningTimes.tsx', ', your usual time')).toBe(false);

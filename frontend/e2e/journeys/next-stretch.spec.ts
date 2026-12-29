@@ -95,7 +95,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
-  await expect(flow.getByText(/^15m every day, at 7:30am/)).toBeVisible();
+  await expect(flow.getByText(/^15m every day at 7:30am/)).toBeVisible();
   await flow.getByRole('button', { name: /^Read about baking, / }).click();
   const editor = flow.getByRole('group', { name: 'Read about baking' });
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');
@@ -103,7 +103,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(flow.getByText(/^20m every day, at 7:30am/)).toBeVisible();
+  await expect(flow.getByText(/^20m every day at 7:30am/)).toBeVisible();
   await expect(flow.getByRole('button', { name: /^Read about bread, / })).toBeFocused();
   await next('Practices look right');
 

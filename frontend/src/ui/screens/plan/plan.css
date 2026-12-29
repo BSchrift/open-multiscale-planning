@@ -964,7 +964,7 @@
 }
 
 /* A practice in the Practices step: its row, then its fields under it in place. */
-[data-layout] .pracrows {
+[data-layout] .card.pracrows {
   padding-block: 0;
 }
 
@@ -989,6 +989,13 @@
 [data-layout] .pracbtn > .grow {
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+/* Its mark stays on its name's line. */
+[data-layout] .pracbtn > .kindmark {
+  align-self: flex-start;
+  height: 1.25em;
+  margin: 0.1em 0 0;
 }
 
 [data-layout] .pracbtn .lineblock {

@@ -64,7 +64,7 @@ export function practiceRule(p: Rule, spoken = false): string {
     if (g) g.days.push(d);
     else groups.push({ t, days: [d] });
   }
-  if (groups.length <= 1) return `${head}, at ${T(groups[0]?.t ?? usual)}`;
+  if (groups.length <= 1) return `${head}${p.per === 'day' ? '' : ','} at ${T(groups[0]?.t ?? usual)}`;
   const parts = groups.map((g) => `${groupWords(g.days, spoken)} at ${T(g.t)}`).join(', ');
   if (p.per === 'week' || isAll(days) || isWeekdays(days)) return `${head}: ${parts}`;
   return `${M(length)} on ${parts}`;

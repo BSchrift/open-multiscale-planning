@@ -133,7 +133,7 @@ export function LaneActions(props: {
   const when = datesText(item.dates);
   const s = sessionDay(item);
   const sub = s
-    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, at ${formatTimeOfDay(s.time)}`}`
+    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : ` at ${formatTimeOfDay(s.time)}`}`
     : item.practice
       ? `Practice, ${item.line.replace(' · ', ', ')}`
       : item.carried

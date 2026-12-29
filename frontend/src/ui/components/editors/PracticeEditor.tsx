@@ -5,7 +5,7 @@
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, Ref } from 'react';
+import type { FormEvent, ReactNode, Ref } from 'react';
 import type { Clock } from '../../../core/clock';
 import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -321,6 +321,8 @@ export function PracticeFields(props: {
   /** After Save, with the fields it wrote, or Cancel. */
   onClose(saved?: Fields<'practice'>): void;
   onEnded?(): void;
+  /** Under its goal, planning's way to add one. */
+  addGoal?: ReactNode;
   /** Set to the editor's other way out, for the caller's Esc or toggle. It resolves to whether it closed. */
   leaveRef?: { current: (() => boolean) | null };
 }) {
@@ -353,6 +355,7 @@ export function PracticeFields(props: {
         />
       </label>
       <GoalField goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
+      {props.addGoal}
       <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
       <HomeNotes home={{ type: 'practice', id: p.id }} />
       {error && (

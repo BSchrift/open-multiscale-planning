@@ -444,7 +444,8 @@ export function BacklogBody(props: {
           ])}
           <div className="taskfoot">
             <div className="editrow addrow">
-              <Button ref={addRef} variant="quiet" size="compact" icon="plus" type="button" aria-label={`Add task to ${list}`} onClick={() => setAdding(true)}>
+              <Button ref={addRef} variant="quiet" size="compact" type="button" aria-label={`Add task to ${list}`} onClick={() => setAdding(true)}>
+                <Icon name="plus" />
                 Add task
               </Button>
               {adding && (

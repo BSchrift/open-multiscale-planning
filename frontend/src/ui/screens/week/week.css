@@ -1,5 +1,8 @@
 /* Week, on top of the shared week classes. */
 [data-layout] .wkhead { gap: var(--space-3); }
+/* The arrows' icons start where the cards under them do, and ⋯ ends there. */
+[data-layout='desktop'] .wkhead > .wkarrows { margin-left: calc(-1 * var(--space-3)); }
+[data-layout='desktop'] .week > .between > .row > .btn-icon:last-child { margin-right: calc(-1 * var(--space-3)); }
 [data-layout] .wkpanel { margin-bottom: var(--space-4); }
 /* Each section is a card on the ground. Panels are grey boxes elsewhere, so here they take the card's look. */
 [data-layout] .week .panel { border-color: var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
@@ -78,7 +81,7 @@
 /* Unscheduled: rows waiting for a time, above the week, and above desktop's day. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }
 [data-layout='phone'] .tosched { background: var(--card); }
-[data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--project-tint); }
+[data-layout] .tosched.drop, [data-layout] .collane.drop { outline-color: var(--focus); background: var(--pressed); }
 [data-layout] .collane .oochip { touch-action: none; user-select: none; -webkit-user-select: none; }
 /* A set day's practice session, waiting above its own day. */
 [data-layout] .collane .oochip.pracchip { border-color: var(--practice); border-left-style: double; background: var(--practice-tint); color: var(--practice-ink); }

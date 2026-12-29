@@ -980,7 +980,7 @@ describe('Pick tasks on phone', () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     await userEvent.click(await screen.findByRole('button', { name: 'Planned, 1 task' }));
     await userEvent.click(within(screen.getByRole('region', { name: 'In this week' })).getByRole('button', { name: 'Paint the fence' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Paint the fence' })).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(await screen.findByRole('dialog', { name: 'Paint the fence' })).getByRole('button', { name: 'Delete task…' })).toBeVisible();
   });
 
   it('shows the list under tabs, Tasks and Planned', async () => {

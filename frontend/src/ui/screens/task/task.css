@@ -162,6 +162,11 @@
   color: var(--danger);
 }
 
+/* Delete's question, in place of the bar's buttons. */
+[data-layout] .taskpopbar > .delq {
+  flex: 1;
+}
+
 /* With nothing to save, as for planning, Close stands where Save would. */
 [data-layout] .taskpopclosebar {
   margin-left: auto;

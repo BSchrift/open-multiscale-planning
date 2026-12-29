@@ -311,11 +311,6 @@
 [data-layout='phone'] .tdcal .btn:first-child .ico {
   color: var(--ink-2);
 }
-/* The card's edge is enough: × needs none of its own. */
-[data-layout='phone'] .tdcal .btn-icon {
-  border-color: transparent;
-  background: transparent;
-}
 [data-layout='phone'] .dlband > .card {
   padding: 0 var(--space-3) var(--space-1);
   box-shadow: var(--shadow-1);

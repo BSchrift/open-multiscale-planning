@@ -1,7 +1,7 @@
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
-import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
+import { deleteQuestion, expectTapTarget, oneOffRow, openSeeded, pane, sayDelete, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
 
@@ -77,7 +77,7 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
 
   await expect(title(page, 'Call the plumber')).toBeVisible();
   await deleteFromProcess(page);
-  await card(page).getByRole('alert').getByRole('button', { name: 'Yes, delete' }).click();
+  await sayDelete(page, 'Call the plumber');
   await expect(card(page)).toHaveCount(0);
   // The last item's toast waits until the Inbox clear check has gone.
   await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });
@@ -157,8 +157,7 @@ test("Skip keeps an item for later, Delete's Cancel keeps it too, and leaving pa
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await expect(card(page).getByText('2 of 3')).toBeVisible();
   await deleteFromProcess(page);
-  const ask = card(page).getByRole('alert');
-  await expect(ask).toContainText('Delete this item?');
+  const ask = deleteQuestion(page, 'Fix the gate');
   if (phone) for (const name of ['Yes, delete', 'Cancel']) await expectTapTarget(ask.getByRole('button', { name }));
   await ask.getByRole('button', { name: 'Cancel' }).click();
   await expect(ask).toHaveCount(0);
@@ -364,17 +363,23 @@ test('a title being edited when the item is added is saved to that item, and the
   expect(errors).toEqual([]);
 });
 
-test('desktop: W, E and G do what their buttons do, D asks and Enter or a second D deletes, and Ctrl or Cmd with Z steps back', async ({ page }, info) => {
+test('desktop: W, E and G do what their buttons do, D asks and neither Enter nor a second D deletes, and Ctrl or Cmd with Z steps back', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await expect(picker).toBeFocused();
 
-  // From Add to, Enter answers the question.
+  // From Add to, Enter cancels the question, back in Add to.
+  const ask = deleteQuestion(page, 'Call the bank');
   await page.keyboard.press('Alt+KeyD');
-  await expect(card(page).getByRole('alert')).toContainText('Delete this item?');
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(ask).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await expect(title(page, 'Call the bank')).toBeVisible();
+  await page.keyboard.press('Alt+KeyD');
+  await sayDelete(page, 'Call the bank');
   await expect(toast(page)).toContainText('Deleted Call the bank.');
   await expect(title(page, 'Fix the gate')).toBeVisible();
   // Focus is back in Add to with nothing typed, so the shortcut steps back rather than undoing typing.
@@ -409,16 +414,19 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   await expect(keys).toHaveCount(0);
   await expect(title(page, 'Call the bank')).toBeVisible();
 
-  // On a button, Enter is that button's, so a second D answers.
+  // A second D isn't a yes; Tab goes from Cancel to it.
   await page.keyboard.press('Alt+KeyD');
-  await expect(card(page).getByRole('alert')).toContainText('Delete this item?');
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Alt+KeyD');
+  await expect(ask).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Deleted Call the bank.');
   await expect(title(page, 'Fix the gate')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('Mark done is plain with a tick, Delete waits in More, red with a bin, and Yes, delete is outlined red', async ({ page }, info) => {
+test('Mark done is plain with a tick, Delete waits in More, red with a bin, and Yes, delete is the one filled button, in red', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
@@ -476,10 +484,8 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     await remove.click();
   }
   const yes = card(page).getByRole('button', { name: 'Yes, delete' });
-  // Outlined, so the filled button stays the one filled button.
-  await expect(yes).toHaveCSS('border-color', await token('--danger'));
-  await expect(yes).toHaveCSS('color', await token('--danger'));
-  await expect(yes).not.toHaveCSS('background-color', await token('--danger'));
+  await expect(yes).toHaveCSS('background-color', await token('--danger'));
+  await expect(card(page).locator('.btn.pri')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('process-delete-ask.png') });
   expect(errors).toEqual([]);
 });

@@ -5,7 +5,7 @@ import { localToInstant } from '../../../core/dates';
 import { stretchPlanningId } from '../../../core/planning';
 import { getRecord, getSettings, listRecords, updateSettings, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, sayDelete } from '../../app/testing';
 import { writeFlow } from './flowState';
 
 afterEach(() => {
@@ -37,10 +37,11 @@ describe("the stretch's planning row on Today", () => {
     expect(await getRecord(t.db, 'task', ID)).toMatchObject({ kind: 'planning', title: 'Plan Jan 1 to Mar 31' });
   });
 
-  it('Delete takes it away for that stretch, with Undo', async () => {
+  it('Delete asks, then takes it away for that stretch, with Undo', async () => {
     const t = await renderScreen('today', { now: THURSDAY, zone: ZONE, seed: planned });
     const row = await screen.findByRole('region', { name: 'Plan the next stretch' });
     await userEvent.click(within(row).getByRole('button', { name: 'Delete planning task: Plan Jan 1 to Mar 31' }));
+    await sayDelete('Plan Jan 1 to Mar 31');
     expect(await screen.findByText('Planning for Jan 1 to Mar 31 deleted.')).toBeVisible();
     expect((await getRecord(t.db, 'task', ID))?.deleted_at).toBe(THURSDAY);
   });

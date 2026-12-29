@@ -115,7 +115,7 @@ export interface PickReason {
   long: string;
   short: string;
   sr: string;
-  tone: 'red' | 'blue' | 'new' | '';
+  tone: 'red' | 'new' | '';
 }
 
 export interface PickProject {
@@ -388,8 +388,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     if (s.late) return { long: 'Overdue, from last stretch', short: 'Overdue, last stretch', sr: 'overdue from the last stretch, outside this stretch', tone: 'red' };
     if (whole) return { long: 'New since you planned this stretch', short: 'New', sr: 'new since you planned this stretch', tone: 'new' };
     if (rows.some((r) => r.dueDay != null)) return tag(`Due by ${formatWeekday(after)}, ${formatDate(after)}`, 'red', `due by ${formatWeekday(after)}, ${formatDate(after)}`);
-    if (inWeek) return tag('In this week', 'blue', `${plural(inWeek, 'task')} in this week`);
-    if (rows.some((r) => r.hint)) return tag('Suggested', 'blue');
+    if (inWeek) return tag('In this week', '', `${plural(inWeek, 'task')} in this week`);
+    if (rows.some((r) => r.hint)) return tag('Suggested');
     if (s.pill === 'Past end date') return tag('Past end date', 'red');
     if (s.pill === 'No tasks') return tag('No tasks');
     if (s.pill === 'Behind') return tag('Behind pace');

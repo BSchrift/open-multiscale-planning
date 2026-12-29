@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
 import { BlockTags } from '../ui/components/blocks/BlockTags';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Checkbox, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, Card, Checkbox, Chip, DeleteQuestion, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
@@ -242,6 +242,12 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Button size="compact">Compact</Button>
           <Button variant="icon" size="compact" icon="pen" label="Rename" />
         </div>
+      </Part>
+
+      <Part title="Delete question">
+        <DeleteQuestion what="Book the dentist" onYes={() => {}} onCancel={() => {}}>
+          Its block comes off the calendar.
+        </DeleteQuestion>
       </Part>
 
       <Part title="Icons">

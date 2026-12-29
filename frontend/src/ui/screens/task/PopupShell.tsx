@@ -1,8 +1,8 @@
 // The popup's frame, the same for everything that opens in it: a task, a practice, a project and a planning block. A sheet on
 // phone and a centred dialog on desktop. Top to bottom: its name, read as the heading, which a tap turns into a field to
 // rename it; then its body, what can be done to it first and then its fields; then its bar, with the record's own way to
-// go on the left, such as Delete task, then Cancel and Save. With nothing to save, as for planning, the bar has Close
-// alone. Focus starts on the name, so the phone's keyboard stays down until a field is tapped.
+// go on the left, such as Delete task…, which asks in the bar's place, then Cancel and Save. With nothing to save, as for
+// planning, the bar has Close alone. Focus starts on the name, so the phone's keyboard stays down until a field is tapped.
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode, Ref } from 'react';
@@ -11,6 +11,7 @@ import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
 import { LeavePopup, PopupSaves } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
+import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import { Icon } from '../../components/ds/Icon';
 import { useFieldError } from '../../components/ds/Controls';
 import { Sheet } from '../../components/Sheet';
@@ -36,8 +37,8 @@ export function PopupShell(props: {
   error?: string;
   /** Ties the error to its field, for a body with a field of its own it can be about. */
   tie?: ReturnType<typeof useFieldError>;
-  /** The record's own way to go, at the bar's left, such as Delete task. */
-  remove?: { label: string; run(): void };
+  /** The record's own way to go, at the bar's left. With `what`, as for Delete task…, it asks Delete {what}? first; Drop runs at once. */
+  remove?: { label: string; what?: string; busy?: boolean; run(): void };
   save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void; pressed?(event: MouseEvent): void };
   /** Another class on the sheet, such as a note's. */
   className?: string;
@@ -58,6 +59,12 @@ export function PopupShell(props: {
   const own = useFieldError(props.error);
   const tie = props.tie ?? own;
   const head = useRef<HTMLHeadingElement>(null);
+  const [asking, setAsking] = useState(false);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const keep = () => {
+    setAsking(false);
+    requestAnimationFrame(() => removeRef.current?.focus());
+  };
 
   // What's wrong is said at the end of the fields, which may be out of sight, as when it's swiped down by its top.
   const wrong = useRef<HTMLDivElement>(null);
@@ -70,7 +77,7 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} ownTop onClose={props.onClose ?? props.leave}>
+    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} ownTop onClose={asking ? keep : (props.onClose ?? props.leave)}>
       {props.before}
       <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">
@@ -115,12 +122,14 @@ export function PopupShell(props: {
           )}
         </div>
         <div className="taskpopbar">
-          {props.remove && (
-            <button className="link taskpopdelete" type="button" onClick={props.remove.run}>
+          {props.remove && !asking && (
+            <button ref={removeRef} className="link taskpopdelete" type="button" onClick={props.remove.what ? () => setAsking(true) : props.remove.run}>
               {props.remove.label}
             </button>
           )}
-          {props.save ? (
+          {props.remove?.what && asking ? (
+            <DeleteQuestion what={props.remove.what} busy={props.remove.busy} onYes={props.remove.run} onCancel={keep} />
+          ) : props.save ? (
             <>
               <Button type="button" onClick={props.close}>
                 Cancel

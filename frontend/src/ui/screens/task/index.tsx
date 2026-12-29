@@ -2,7 +2,7 @@
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with any has its
+// Tags, Description, Attachments, then Save, Cancel and Delete task…. A task that opens with any has its
 // Attachments under the actions instead, in view as it opens, and they stay there while it's open. A web address in its
 // name or description is offered first in Attachments, to add as a link. Where it opens from changes only which actions
 // apply.
@@ -38,7 +38,6 @@ import { NotesField } from '../../components/notes/NotesField';
 import { draftOf } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
 import { SearchSelect } from '../../components/SearchSelect';
-import { Sheet } from '../../components/Sheet';
 import { Became } from '../../components/task/Became';
 import { useProjectWhens } from '../../components/useProjectWhens';
 import { useToast } from '../../components/Toast';
@@ -48,7 +47,7 @@ import { TaskActions } from './TaskActions';
 import { PopupShell } from './PopupShell';
 import { useTitleEdit } from '../capture/tags';
 import './task.css';
-import { Button, TagField } from '../../components/ds';
+import { DeleteQuestion, TagField } from '../../components/ds';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
@@ -173,26 +172,14 @@ export function useDeleteTask() {
   };
 }
 
-/** Delete task, asked first where the popup's Save and Cancel aren't there to show what goes, as from a block's menu. */
+/** Delete task… from a block's menu. */
 export function DeleteTask(props: { task: Pick<Task, 'id' | 'title'>; onClose(): void }) {
   const { task, onClose } = props;
-  const { layout } = useApp();
   const remove = useDeleteTask();
-  const id = useId();
-  const btn = { className: layout === 'phone' ? 'grow' : undefined };
   return (
-    <Sheet label={`Delete ${task.title}?`} describedBy={id} onClose={onClose}>
-      <h2>{`Delete ${task.title}?`}</h2>
-      <p id={id}>Its blocks come off the calendar.</p>
-      <div className="row">
-        <Button {...btn} variant="destructive" filled icon="bin" type="button" disabled={remove.pending} onClick={() => void remove.run(task, onClose)}>
-          Delete task
-        </Button>
-        <Button {...btn} type="button" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </Sheet>
+    <DeleteQuestion sheet what={task.title} busy={remove.pending} onYes={() => void remove.run(task, onClose)} onCancel={onClose}>
+      <p>Its blocks come off the calendar.</p>
+    </DeleteQuestion>
   );
 }
 
@@ -343,7 +330,7 @@ function TaskPopup(props: {
         </>
       }
       error={error}
-      remove={{ label: 'Delete task', run: deleteTask }}
+      remove={{ label: 'Delete task…', what: task.title, busy: remove.pending, run: deleteTask }}
       save={{ ref: saveRef, submit: save, pressed: (event) => perf.start('popup.save', inputTime(event)) }}
     >
       {props.block || <TaskActions task={task} />}

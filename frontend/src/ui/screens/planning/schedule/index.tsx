@@ -610,7 +610,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <Popover label={`Remove ${removingRow.title} from this week`} onClose={() => setRemoving(null)}>
       <p>{`Remove ${removingRow.title} from this week's plan? It stays in ${removingRow.oneOff ? 'One offs' : 'its project'}.`}</p>
       <div className="row">
-        <Button variant="destructive" filled className={phone ? 'grow' : 'sm'} type="button" onClick={() => void removeFromWeek(removingRow)}>
+        <Button variant="primary" className={phone ? 'grow' : 'sm'} type="button" onClick={() => void removeFromWeek(removingRow)}>
           Remove
         </Button>
         <Button className={phone ? 'grow' : 'sm'} type="button" autoFocus onClick={() => setRemoving(null)}>

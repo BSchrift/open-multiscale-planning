@@ -418,7 +418,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
-              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{`${line.title}:`}</span> {line.items}
+              <span className="strong">{`${line.title}:`}</span> {line.items}
             </div>
           ))}
         </div>
@@ -972,9 +972,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </div>
         )}
         <div className="flowbot" data-dock>
-          <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-            <Icon name="chevron-left" />
-          </button>
+          <Button variant="icon" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
           <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
@@ -1011,13 +1009,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         {nextDates}
       </Fold>
       <div className="stepsnav">
-        <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
-          <Icon name="chevron-left" />
-        </Button>
+        <Button variant="icon" size="compact" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
         {tabs}
-        <Button size="compact" className="steparrow" type="button" aria-label="Next step" disabled={at === steps.length - 1} onClick={() => go(steps[at + 1]!)}>
-          <Icon name="chevron-right" />
-        </Button>
+        <Button variant="icon" size="compact" icon="chevron-right" label="Next step" type="button" disabled={at === steps.length - 1} onClick={() => go(steps[at + 1]!)} />
       </div>
       {(fitBar || showPinned) && (
         <div className="planpin">

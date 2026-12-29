@@ -312,7 +312,7 @@
 }
 
 [data-layout] .msgroup.dropon {
-  background: var(--accent-tint);
+  background: var(--wash);
   outline: 2px solid var(--focus);
 }
 
@@ -374,18 +374,18 @@
   flex-basis: 100%;
 }
 
-[data-layout] .backlogbody .inboxacts {
+[data-layout] .backlogbody .editrow > :is(.inboxacts, .delq) {
   margin-bottom: var(--space-2);
 }
 
 [data-layout] .taskline.dropon {
   outline: 0;
   border-radius: 0;
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 0 2px 0 var(--accent);
 }
 
-/* The tint and the line go with forced colours; an outline stays. */
+/* The wash and the line go with forced colours; an outline stays. */
 @media (forced-colors: active) {
   [data-layout] .taskline.dropon {
     outline: 2px solid;

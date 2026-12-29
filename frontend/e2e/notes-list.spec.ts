@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openGoal, openSeeded, projectRow, readRecord } from './seed';
+import { expectTapTarget, openGoal, openSeeded, projectRow, readRecord, sayDelete } from './seed';
 import type { Seed } from './seed';
 
 // Notes: an Inbox item saved as a note from Process in one tap, found again by search on the Notes screen, opened in its
@@ -79,7 +79,8 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await expect(popup(page).getByRole('heading', { level: 2 })).toBeFocused();
   await expect(popup(page).getByRole('link', { name: 'example.com' })).toHaveAttribute('href', 'https://example.com/gate');
   await page.screenshot({ path: info.outputPath('note.png'), fullPage: true, animations: 'disabled' });
-  await popup(page).getByRole('button', { name: 'Delete note' }).click();
+  await popup(page).getByRole('button', { name: 'Delete note…' }).click();
+  await sayDelete(page, 'Émile’s gate code');
   await expect(page.locator('.toast')).toContainText('Deleted Émile’s gate code.');
   await expect(page.locator('.toast').getByRole('button', { name: /^Undo/ })).toBeFocused();
 

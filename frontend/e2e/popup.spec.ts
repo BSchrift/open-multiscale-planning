@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openInGoal, openSeeded } from './seed';
+import { deleteQuestion, expectTapTarget, openInGoal, openSeeded, sayDelete } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
 
@@ -32,7 +32,7 @@ async function open(page: Page) {
 
 const openProject = (page: Page) => openInGoal(page, 'Write the quarterly report', 'Report');
 
-test('Delete task takes the task and its block off Today, and Undo, which takes focus, puts both back', async ({ page }, info) => {
+test('Delete task asks, then takes the task and its block off Today, and Undo, which takes focus, puts both back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   // On phone a block still to come is a slider.
@@ -41,7 +41,15 @@ test('Delete task takes the task and its block off Today, and Undo, which takes 
   const popup = popupOf(page, 'Draft the summary');
   const del = popup.getByRole('button', { name: 'Delete task' });
   if (phone) await expectTapTarget(del);
+  // Esc puts away the question alone, back on what asked it.
   await del.click();
+  const ask = deleteQuestion(page, 'Draft the summary');
+  if (phone) for (const name of ['Cancel', 'Yes, delete']) await expectTapTarget(ask.getByRole('button', { name }));
+  await page.keyboard.press('Escape');
+  await expect(ask).toHaveCount(0);
+  await expect(del).toBeFocused();
+  await del.click();
+  await sayDelete(page, 'Draft the summary');
   await expect(popup).toHaveCount(0);
   await expect(page.getByText('Deleted Draft the summary.')).toBeVisible();
   await expect(block).toHaveCount(0);

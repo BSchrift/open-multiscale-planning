@@ -175,7 +175,7 @@ function AvailableHours(props: { layout: Layout }) {
       {summary && <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>{summary}</p>}
       <UnavailableList layout={props.layout} />
       {settings && (
-        <div className={`${props.layout === 'phone' ? 'rowline' : 'setrow'} mhead`}>
+        <div className={props.layout === 'phone' ? 'rowline' : 'setrow'}>
           <EstimateSlider kind="aim" label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
         </div>
       )}
@@ -252,7 +252,7 @@ function Calendar(props: { layout: Layout }) {
                 <Button {...btn} type="button" disabled={busy} onClick={() => void call(sync.refreshCalendar)}>
                   Refresh
                 </Button>
-                <Button {...btn} variant="destructive" type="button" disabled={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
+                <Button {...btn} type="button" disabled={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
                   Disconnect
                 </Button>
               </>
@@ -268,7 +268,8 @@ function Calendar(props: { layout: Layout }) {
           <p>Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.</p>
           <div className="row">
             <Button
-              {...btn} variant="destructive" filled
+              {...btn}
+              variant="primary"
               type="button"
               disabled={busy}
               onClick={() => sync && void call(sync.disconnectCalendar).then(() => setConfirming(false))}

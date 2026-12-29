@@ -855,7 +855,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     const overlap = overlapsText(others(i));
     if (phone) {
       return (
-        <button key={i.id} className={`tl tlbtn${i.cur ? ' cur' : ''}`} type="button" aria-label={alt(i)} {...opens} onClick={() => openItem(i)}>
+        <button key={i.id} className="tl tlbtn" type="button" aria-label={alt(i)} {...opens} onClick={() => openItem(i)}>
           <span className="small quiet">{formatTime(i.start, zone)}</span>
           <span className="tlwhat">
             <span className={titleCls}>{i.title}</span>
@@ -870,7 +870,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     }
     const label = i.kind === 'project' ? (i.path ?? '').split(' > ')[0] : i.word;
     return (
-      <div key={i.id} className={`tlrow${i.cur ? ' tlcur' : ''}`}>
+      <div key={i.id} className="tlrow">
         <button className="tlbtn" type="button" {...opens} onClick={() => openItem(i)}>
           <span className="small quiet">{i.time}</span>
           <span className="tlwhat">

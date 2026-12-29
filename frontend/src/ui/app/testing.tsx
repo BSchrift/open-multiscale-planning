@@ -8,7 +8,7 @@
 //
 // Tests import this file; the app never does.
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -224,6 +224,13 @@ export function watchView(): { show(): void } {
         }
       }),
   };
+}
+
+/** Yes to the question every delete asks first (ds/DeleteQuestion.tsx), its focus on Cancel, so Enter alone keeps it. */
+export async function sayDelete(what: string) {
+  const ask = (await screen.findByRole('heading', { name: `Delete ${what}?` })).closest<HTMLElement>('.delq')!;
+  await waitFor(() => expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+  await userEvent.click(within(ask).getByRole('button', { name: 'Yes, delete' }));
 }
 
 /** Renders one area on its own, with the same data, toast and navigation context it has in the app. */

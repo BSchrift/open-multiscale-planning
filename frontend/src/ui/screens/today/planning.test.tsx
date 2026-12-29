@@ -48,6 +48,8 @@ describe('the card to plan', () => {
     expect(within(c).getByRole('heading', { name: 'Plan Nov 9 to 15' })).toBeVisible();
     expect(within(c).getByText('1 in your Inbox')).toBeVisible();
     expect(within(c).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start planning', 'Choose a time', 'Skip for now']);
+    // It opens the times to choose from, so it's text, as other buttons that open something first are.
+    expect(within(c).getByRole('button', { name: 'Choose a time to plan next week' })).toHaveClass('plain');
     // No gate and no second way in: the day is there under the card, and the strip's footer has no Plan button.
     expect(screen.queryByRole('heading', { name: 'Plan your week' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Plan (this|next) week$/ })).toBeNull();

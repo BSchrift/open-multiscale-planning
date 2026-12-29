@@ -88,7 +88,7 @@ export function GiveDay(props: {
           )}
           <div className="row daybtns">
             {props.onChoose && (
-              <Button {...plain} onClick={leave(props.onChoose)}>
+              <Button {...plain} variant="quiet" onClick={leave(props.onChoose)}>
                 Choose a time
               </Button>
             )}

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, readRecord, sayDelete, textSize } from './seed';
 import type { Seed } from './seed';
 
 // Settings › Tags: rename with Undo, merge, delete, and a picked colour, which shows on the Inbox's rows. A section after
@@ -72,8 +72,9 @@ test('renames a tag, then Undo; merges one into another; deletes one, then Undo'
   await expect(settings(page).locator('.tagsetcount')).toHaveText(['1 task', '3 tasks, 1 note', '2 tasks']);
   await expect.poll(async () => (await readRecord(page, 'task', 'i2'))?.tags).toEqual(['errands']);
 
-  // Delete acts at once; Undo brings it back.
+  // Delete asks first; Undo brings it back.
   await settings(page).getByRole('button', { name: 'Delete tag town' }).click();
+  await sayDelete(page, '#town');
   await expect(page.getByText('Deleted #town from 2 tasks.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await expect.poll(async () => (await readRecord(page, 'task', 'i3'))?.tags).toEqual(['errands']);

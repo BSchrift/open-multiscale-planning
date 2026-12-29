@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { pass, renderApp, renderScreen, timesReached } from '../../app/testing';
+import { pass, renderApp, renderScreen, sayDelete, timesReached } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(cleanup);
@@ -212,20 +212,29 @@ describe('Inbox rows', () => {
       const row = await hold('Fix the gate');
       fireEvent.click(row);
       const menu = screen.getByRole('menu', { name: 'Fix the gate' });
-      expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Process', 'Open', 'Delete']);
+      expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Process', 'Open', 'Delete…']);
       expect(t.nav().overlay).toBeFalsy();
       await userEvent.click(within(menu).getByRole('menuitem', { name: 'Process' }));
       expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
     });
 
-    it('Open opens the popup, and Delete deletes it, with Undo', async () => {
+    it('Open opens the popup, and Delete asks, then deletes it, with Undo', async () => {
       const t = await renderScreen('inbox', { seed, layout: 'phone' });
       await hold('Fix the gate');
       await userEvent.click(within(screen.getByRole('menu', { name: 'Fix the gate' })).getByRole('menuitem', { name: 'Open' }));
       expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 'i2' } });
       act(() => t.nav().closeOverlay());
       await hold('Call the bank');
-      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete' }));
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete…' }));
+      expect(await screen.findByRole('dialog', { name: 'Delete Call the bank?' })).toBeVisible();
+      // Cancel has focus, so Enter keeps it, back on its row.
+      await userEvent.keyboard('{Enter}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Call the bank' })).toHaveFocus();
+      expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toBeFalsy();
+      await hold('Call the bank');
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Call the bank' })).getByRole('menuitem', { name: 'Delete…' }));
+      await sayDelete('Call the bank');
       expect(await screen.findByText('Deleted Call the bank.')).toBeVisible();
       await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at).toEqual(expect.any(String)));
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -396,16 +405,16 @@ describe('Inbox select mode', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Delete 4 items?');
-    expect(within(screen.getByRole('alert')).getByText('Delete 4 items?').childNodes).toHaveLength(1);
-    await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('alert')).toBeNull();
+    const ask = screen.getByRole('alertdialog', { name: 'Delete 4 items?' });
+    await waitFor(() => expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus();
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'inbox']);
 
     const before = timesReached('app.inbox.emptied');
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await sayDelete('4 items');
     expect(await screen.findByText('Deleted 4 items.')).toBeVisible();
     await waitFor(() => expect(timesReached('app.inbox.emptied') - before).toBe(1));
     expect(await where(t)).toEqual(['deleted', 'deleted', 'deleted', 'deleted']);
@@ -428,6 +437,6 @@ describe('Inbox select mode', () => {
     await act(() => t.write((w) => w.set('task', 'i3', { kind: 'one_off' })));
     await waitFor(() => count('1 selected'));
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Delete 1 item?');
+    expect(screen.getByRole('alertdialog', { name: 'Delete 1 item?' })).toBeVisible();
   });
 });

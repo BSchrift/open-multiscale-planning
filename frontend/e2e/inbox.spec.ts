@@ -1,7 +1,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, goalCard, openCards, openSeeded, screenStill, settled, startPlanningOnToday, taskRow, textSize } from './seed';
+import { deleteQuestion, expectTapTarget, goalCard, openCards, openSeeded, sayDelete, screenStill, settled, startPlanningOnToday, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -277,8 +277,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(toast).toContainText('Added Fix the gate to Write the report.');
 
   await deleteFromProcess(page);
-  await expect(card(page).getByRole('alert')).toContainText('Delete this item?');
-  await card(page).getByRole('button', { name: 'Yes, delete' }).click();
+  await sayDelete(page, 'Buy stamps');
   // That was the last: Process closes itself, and a green check over the empty Inbox says so, then fades.
   await expect(card(page)).toHaveCount(0);
   const check = page.locator('.clearveil');
@@ -513,7 +512,8 @@ test('an Inbox row opens its popup from anywhere on it, ends clean, and a hold o
   await expect(row.locator('svg')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('inbox-rows.png') });
 
-  if (phone) {
+  const openMenu = async () => {
+    if (!phone) return row.click({ button: 'right' });
     // Held still, it opens the menu where the finger is, and the release opens nothing.
     const box = (await row.boundingBox())!;
     const at = { pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + 40, clientY: box.y + box.height / 2 };
@@ -524,13 +524,20 @@ test('an Inbox row opens its popup from anywhere on it, ends clean, and a hold o
       el.dispatchEvent(new PointerEvent('pointerup', { ...init, bubbles: true }));
       el.dispatchEvent(new MouseEvent('click', { ...init, bubbles: true }));
     }, at);
-  } else {
-    await row.click({ button: 'right' });
-  }
+  };
+  await openMenu();
   const menu = page.getByRole('menu', { name: 'Fix the gate' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete…']);
   await expect(popup).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('inbox-row-menu.png') });
+  // Delete… asks first, with focus on Cancel, so Enter keeps the item, back on its row.
+  await menu.getByRole('menuitem', { name: 'Delete…' }).click();
+  await expect(deleteQuestion(page, 'Fix the gate').getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.screenshot({ path: info.outputPath('inbox-row-delete.png') });
+  await page.keyboard.press('Enter');
+  await expect(deleteQuestion(page, 'Fix the gate')).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Fix the gate', exact: true })).toBeFocused();
+  await openMenu();
   await menu.getByRole('menuitem', { name: 'Process' }).click();
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 });
@@ -597,9 +604,8 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   await pane.getByRole('button', { name: 'Select all' }).click();
   await expect(pane.getByRole('status')).toHaveText('3 selected');
   await pane.getByRole('button', { name: 'Delete…' }).click();
-  await expect(pane.getByRole('alert')).toContainText('Delete 3 items?');
-  if (phone) for (const name of ['Yes, delete', 'Cancel']) await expectTapTarget(pane.getByRole('alert').getByRole('button', { name }));
-  await pane.getByRole('button', { name: 'Yes, delete' }).click();
+  if (phone) for (const name of ['Yes, delete', 'Cancel']) await expectTapTarget(deleteQuestion(page, '3 items').getByRole('button', { name }));
+  await sayDelete(page, '3 items');
   await expect(page.getByText('Deleted 3 items.')).toBeVisible();
   await expect(pane.locator('.inboxclear')).toHaveText('Inbox clear');
   await expect(undo).toBeFocused();

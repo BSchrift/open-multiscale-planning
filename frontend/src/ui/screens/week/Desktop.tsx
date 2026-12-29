@@ -402,9 +402,9 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
         </div>
         <div className="row">
           {offset <= 0 && !placing && (
-            <button className="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
+            <Button type="button" onClick={() => nav.go('analytics', { week: data.week })}>
               See this week's analytics
-            </button>
+            </Button>
           )}
           {/* A planned week changes in planning, on Schedule, which places nothing for planning itself. */}
           {isThis && model.thisPlanned && !placing && (
@@ -444,7 +444,7 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
             <Menu
               label="More"
               at={moreAt}
-              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo', tone: 'danger' }]}
+              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' }]}
               onChoose={() => {
                 // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
                 moreBtn.current?.focus();

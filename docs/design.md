@@ -37,7 +37,7 @@ never by how it looks, and never add a colour for one screen.
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
 | `--accent-text` | `#1f5f8b` | `#72b3e3` | Links, quiet buttons and selected labels. |
-| `--accent-tint` | `#e8f0f6` | `#1b2d3c` | A selected pill, a toggle that's on, the chosen answer. |
+| `--accent-tint` | `#e8f0f6` | `#1b2d3c` | A value picked, and nothing else (States, below). |
 | `--focus` | `#1f5f8b` | `#72b3e3` | The focus ring. |
 | `--project`, `--practice`, `--oneoff` | | | A kind's edge, dot and solid fill. |
 | `--project-tint`, `--practice-tint`, `--oneoff-tint` | | | A kind's block fill. |
@@ -72,7 +72,7 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 | Token | Recipe | For |
 | --- | --- | --- |
 | `--hairline` | ink at 11% | Dividers, card outlines, grid lines. |
-| `--wash` | ink at 7% | Quiet fills and hover; done blocks; tracks. |
+| `--wash` | ink at 7% | Quiet fills and hover; done blocks; tracks; where you are; what a drag would drop on. |
 | `--pressed` | ink at 13% | A pressed control; the second stripe of another calendar's event. |
 | `--accent-hover` | the accent with 18% ink | A hovered primary. |
 | `--danger-tint`, `--warn-tint`, `--ok-tint` | the tone at 14% | Status pills. |
@@ -82,6 +82,24 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 **Contrast** is computed from the tokens in both themes by `tokens.test.ts`: text at 4.5:1 on what it sits on, and
 icons that carry meaning, focus rings, control boundaries, kind edges, bars and meters at 3:1. A new pairing goes into
 its list in the same change.
+
+## States
+
+One look each, on every screen, and never by colour alone.
+
+| State | Looks like | Such as |
+| --- | --- | --- |
+| Chosen, a value being picked | `--accent-tint` with a 2px `--accent-text` edge, its words strong in `--accent-text` | A chip, a segment, a week pill, a day of the week, the goal an item goes to, a time picked in planning |
+| Where you are | `--wash`, its words strong in `--ink`; the others regular, and under the pointer only their words darken | A tab, a place in the sidebar, a planning step, the task Schedule is placing |
+| Now | A plain card, first on Today; on a list, the title strong | The Now card |
+
+- **The tint means one thing: you picked this.** The Now card, a card to plan, a drop target, the row the arrow keys are
+  on and a form opened in place have none.
+- **A row ticked in a list** needs no edge, since its box is ticked: the tint alone, or in the Inbox the box alone.
+- **A kind's colour marks only work:** a block, a row's edge, a bar, a project's mark. A page's title, a heading, a row
+  in Settings and a frame, such as Capture's, have none.
+- **Days** keep marks of their own, since a ring already marks today: the day shown on phone takes the tint without its
+  edge, and a day picked in the one-row calendar is filled.
 
 ## Type
 
@@ -248,7 +266,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
 | Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. While a new task is drafted in planning's Schedule step, the block waiting there takes a suggestion's dashed outline, in `--placing`, and its suggested times go, so the draft stands alone. |
 | Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
-| Drop target | A 2px dashed accent outline over a faint accent wash. |
+| Drop target | A 2px dashed outline in `--line` over the wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
 | Inbox, not yet sorted | Planning's wash with a dashed ink-3 edge, the inbox icon and the word Inbox. Once Process files it, it takes its kind's look. |
@@ -287,13 +305,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
   `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size, its
-  hover and focus ring reaching as far before its words as after), `destructive` (outlined, or `filled` when it's the confirming
-  choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line of text).
+  hover and focus ring reaching as far before its words as after), `destructive` (red, for Drop and Delete alone: outlined, or
+  `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`, with no outline) and `link` (an underlined action inside a
+  line of text).
   `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
   Plan today, take Meta text with sides at `--space-2`, so three fit to a line.
+  - A button that acts is outlined, or filled when it's the view's one primary. One that opens something to choose from
+    first is quiet, such as Choose a time and Schedule….
+  - A page's own buttons, such as Week's Shift days, are outlined and sit together at the end of the title's row.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
@@ -316,7 +338,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
-  one on takes Chip's chosen look, the accent's tint, an accent edge and strong text, and each keeps the width of its
+  one on takes the chosen look, and each keeps the width of its
   strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
   full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
   area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
@@ -326,7 +348,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields
+- **`Segmented`**: two or three views of one thing, such as Calendar and List, on a `--wash` track: the one shown takes the
+  chosen look, and the others are plain text. `wide` makes it as wide as the fields
   around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
@@ -342,6 +365,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
   time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
+- **`DeleteQuestion`**: what every delete asks first, `<DeleteQuestion what="Buy milk" onYes={remove} onCancel={close}>Its
+  block comes off the calendar.</DeleteQuestion>`: Delete Buy milk? as its heading, what goes with it where anything does,
+  then Cancel, which has focus, so Enter cancels as Esc does, and Yes, delete, filled red. It takes the place of the
+  buttons that asked, in a box, as in a popup's bar, Process and Select; or with `sheet` it's a sheet of its own, for a
+  delete from a menu or a row's own button. A popup gets it from `PopupShell`, with `remove={{ label: 'Delete task…',
+  what: title, run }}`. While it's open the view's primary button is outlined, so there's still one filled. A name past
+  three lines is cut, so the answers stay in reach. The button or choice that opens it ends in an ellipsis, Delete….
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details, laid
   out as Day and Time are. It starts as Add to milestone, since a task with none goes to Project end; pressed, it's the
@@ -561,16 +591,17 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Leave a view | **Close** | | | popups, sheets and editors |
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
-- **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
-  Undo in its toast. A project is the exception, since closing it closes its open tasks too. With no open tasks, Mark
-  done runs at once, as a task's does, and Drop asks in place, as in Drop Kitchen renovation? with Yes, drop and Cancel.
+- **Delete asks first, everywhere; Drop doesn't.** Delete asks Delete {name}? with Cancel, which has focus, and Yes, delete
+  (`DeleteQuestion`), and has Undo in its toast after. Drop runs at once, with Undo in its toast. A project is the
+  exception, since closing it closes its open tasks too. With no open tasks, Mark done runs at once, as a task's does, and
+  Drop asks in place, as in Drop Kitchen renovation? with Yes, drop and Cancel.
   With open tasks both open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each
   task's row sets where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2
   tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,
   deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
-  destructive.
+  destructive, in red. Reset, Disconnect and Remove aren't: their question's Yes is the primary button.
 - **Unscheduled is what this week has with no time:** picked for it, missed since it was planned, or until it's planned,
   left from the last. Work passed over when the week was planned isn't in it: Pick tasks' Needs a new time, One offs or
   its project has it.
@@ -620,8 +651,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   (seven text styles at two weights, eight spacing steps, four radii plus the pill and circle, three shadows, six
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
-  no tag colour read outside `components/ds/tags.css`;
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no plain
+  no tag colour read outside `components/ds/tags.css`; the accent's tint only on a value picked, and no fill under the
+  pointer in a list of places (States);
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no delete in a file
+  that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop and Delete; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,
   which slows every change of screen. A failure names

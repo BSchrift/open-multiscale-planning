@@ -589,13 +589,13 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
         }
         menu={
           <>
-            <AddButton goal={goal} iconOnly={plan.phone} onChoose={(what) => setAdding({ what, at: 'top' })} />
+            <AddButton goal={goal} variant={plan.phone ? 'icon' : 'secondary'} onChoose={(what) => setAdding({ what, at: 'top' })} />
             {goal && (
               <MenuButton
                 label={`More for ${title}`}
                 entries={[
                   { id: 'rename', label: 'Rename' },
-                  { id: 'delete', label: 'Delete goal', tone: 'danger' },
+                  { id: 'delete', label: 'Delete goal…', tone: 'danger' },
                 ]}
                 onChoose={(id) => (id === 'rename' ? setRenaming(true) : setDeleting(true))}
               >
@@ -650,7 +650,7 @@ export function GoalView(props: { plan: PlanModel; card: GoalCard; onGone(): voi
             </section>
           )}
           <div className="pcadd">
-            <AddButton goal={goal} onChoose={(what) => setAdding({ what, at: 'foot' })} />
+            <AddButton goal={goal} variant="quiet" onChoose={(what) => setAdding({ what, at: 'foot' })} />
             {formAt('foot')}
           </div>
         </div>

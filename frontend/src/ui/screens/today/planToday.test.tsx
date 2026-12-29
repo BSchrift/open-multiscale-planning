@@ -164,6 +164,7 @@ describe('Plan today', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' }));
     let days = await dialog('Day for Buy rye flour');
     expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a time', 'Remove from this week', 'Cancel']);
+    expect(within(days).getByRole('button', { name: 'Choose a time' })).toHaveClass('plain');
     await userEvent.click(within(days).getByRole('button', { name: 'Remove from this week' }));
     expect(await screen.findByText('Removed Buy rye flour from this week')).toBeVisible();
     await waitFor(() => expect(rows(sheet, 'Unscheduled')).toHaveLength(1));

@@ -5,7 +5,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { finger } from './finger';
-import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
+import { deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 import { pressDay } from './today';
 
@@ -250,6 +250,33 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await expect(places).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Thing to do about the house 2' })).toHaveCount(0);
+
+    // Delete's question, in a task's popup and in Process: whole and in reach, however long the name.
+    const long = 'Ask everyone on the street about the hedge '.repeat(12).trim();
+    await seed(page, [{ type: 'task', id: 'long', fields: { kind: 'one_off', title: long } }, { type: 'task', id: 'i0', fields: { kind: 'inbox', title: long } }]);
+    const popped = page.getByRole('dialog', { name: long, exact: true });
+    const answers = async (where: Locator) => {
+      const ask = deleteQuestion(page, long);
+      await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await screenStill(page);
+      await page.screenshot({ path: info.outputPath(`delete-${where === popped ? 'popup' : 'process'}.png`) });
+      for (const name of ['Cancel', 'Yes, delete']) await expect(ask.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      const [q, around] = [await box(ask), await box(where)];
+      expect(q.x >= around.x && q.x + q.width <= around.x + around.width && q.y >= around.y && q.y + q.height <= around.y + around.height + 1, `the delete question is outside ${await where.getAttribute('aria-label')}`).toBe(true);
+      await ask.getByRole('button', { name: 'Cancel' }).click();
+      await expect(ask).toHaveCount(0);
+    };
+    await pane(page, 'One offs').getByRole('button', { name: long, exact: true }).click();
+    await popped.getByRole('button', { name: 'Delete task…' }).click();
+    await answers(popped);
+    await popped.getByRole('button', { name: 'Cancel' }).click();
+    await go(page, 'Inbox');
+    await pane(page, 'Inbox').getByRole('button', { name: /^Process \d+ items/ }).click();
+    const process = page.getByRole('dialog', { name: 'Process Inbox' });
+    await process.getByRole('button', { name: /^More for / }).click();
+    await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+    await answers(process);
+    await process.getByRole('button', { name: 'Exit' }).click();
 
     // Planning a stretch: Add is at the top of its steps, in sight as the step opens.
     await go(page, 'Plan');

@@ -1,7 +1,7 @@
 // One offs: things to do that don't belong to a project. One-time ones soonest first with undated last, then the
 // repeating ones in their own group, then those set to Later in a closed group of their own, then everything finished.
 // A Later one that came back on its day says Back for a week, first among the undated. One-time ones ticked today wait
-// behind Show completed until the day changes. The tag filter's slot after the title shows only the one offs with the
+// behind Show completed until the day changes. The tag filter's slot, after the title, shows only the one offs with the
 // chosen tags, and Done tasks only the finished ones with them. The form that adds one is above the list, folded to its
 // title and Add one off until the title has text.
 
@@ -142,7 +142,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   };
 
   const title = (
-    <h1 aria-describedby={known.length > 0 || filter ? statusId : undefined}>
+    <h1 aria-describedby={statusId}>
       One offs
     </h1>
   );
@@ -151,6 +151,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
       filter={filter}
       onChange={setFilter}
       known={known}
+      always
       here={hereCounts(all.map((r) => tagsOf(r.task.tags)))}
       shown={rows.length}
       total={all.length}
@@ -165,10 +166,10 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     <div className={phone ? 'stack oneoffs' : 'wrap stack32 oneoffs'}>
       <section className="stack8">
         {phone ? (
-          <>
+          <div className="oohead">
             {title}
             {slot}
-          </>
+          </div>
         ) : (
           <div className="tagtitle">
             {title}

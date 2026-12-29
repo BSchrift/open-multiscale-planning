@@ -1,3 +1,18 @@
+/* On phone the tag filter ends the title's line, at the list's right edge. With a tag chosen, Show all and the count go
+   under it. At the largest text sizes the two are wider than the phone together, and take a line each. */
+[data-layout='phone'] .oohead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+[data-layout='phone'] .oohead > .tagslot {
+  flex: 1 1 6em;
+}
+[data-layout='phone'] .oohead :is(.tagslot, .tagslotwrap) {
+  justify-content: flex-end;
+}
+
 [data-layout='phone'] .oneoffs > section > .card {
   margin-top: var(--space-1);
 }

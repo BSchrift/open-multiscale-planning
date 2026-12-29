@@ -1,4 +1,4 @@
-import { expect, test } from '../platform';
+import { expect, pressCaptureKey, test } from '../platform';
 import type { Page } from '@playwright/test';
 import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
@@ -9,7 +9,7 @@ import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, first
 test.use({ timezoneId: TZ, actionTimeout: 15_000 });
 
 async function capture(page: Page, phone: boolean, title: string, hotkey: boolean) {
-  if (hotkey) await page.keyboard.press('Shift+Meta+Space');
+  if (hotkey) await pressCaptureKey(page);
   else await page.getByRole('button', { name: phone ? 'Capture a task' : /^Capture/ }).first().click();
   const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
   await expect(field).toBeFocused();

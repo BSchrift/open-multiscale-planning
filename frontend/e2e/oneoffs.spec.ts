@@ -107,7 +107,7 @@ test('adds one offs of each kind, and gives one a day in its popup', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await addDay(page, 'Tidy the shed', '2026-11-04');
-  await expect(oneOffRow(page, 'Tidy the shed').locator('.dlmeta')).toHaveText('Wed');
+  await expect(oneOffRow(page, 'Tidy the shed').getByText('Wed', { exact: true })).toBeVisible();
   const names = await boxes(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
   expect(names.slice(0, 3)).toEqual(['Mend the gate done', 'Tidy the shed done', 'Return the drill done']);
 });

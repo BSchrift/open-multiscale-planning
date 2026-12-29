@@ -7,7 +7,7 @@
 // scrolls. Given a footer, it pins it to the foot on --raised, marked data-dock so a toast docks above it. A sheet whose
 // form has unsaved changes (dirty) stays open on the ×, Esc, the scrim and a drag, saying so in the footer.
 
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FlowFrame, PaneShown } from '../app/nav';
@@ -65,10 +65,6 @@ export function Sheet(props: {
   const [root] = useState(() =>
     shown !== null ? document.querySelector<HTMLElement>('[data-layout]') : ((flow?.current?.firstElementChild as HTMLElement | null | undefined) ?? null),
   );
-  // A field that takes focus as it opens scrolls the sheet to it, over the grabber: it opens at its top.
-  useLayoutEffect(() => {
-    if (ref.current) ref.current.scrollTop = 0;
-  }, [ref]);
   // The head's hairline shows only while the body scrolls under it.
   useEffect(() => {
     const sheet = ref.current;

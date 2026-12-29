@@ -1071,6 +1071,27 @@ describe('Sheet', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
 
+    it('a sheet opened inside another takes its own drag, and the one under it stays put', async () => {
+      const [outer, inner] = [vi.fn(), vi.fn()];
+      await inApp(
+        <Sheet label="Capture" onClose={outer}>
+          <h2>Capture</h2>
+          <Sheet label="Tags" onClose={inner}>
+            <h2>Tags</h2>
+          </Sheet>
+        </Sheet>,
+        'phone',
+      );
+      const tags = screen.getByRole('heading', { name: 'Tags' });
+      fireEvent.pointerDown(tags, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      // Not even readied to move, which would shift what's fixed inside it from under the finger.
+      expect(screen.getByRole('dialog', { name: 'Capture' }).style.willChange).toBe('');
+      fireEvent.pointerUp(window, { clientY: 200, pointerId: 1, pointerType: 'touch' });
+      drag(tags, 200);
+      expect(inner).toHaveBeenCalledOnce();
+      expect(outer).not.toHaveBeenCalled();
+    });
+
     it("a sheet that draws its own top has no second strip, and desktop's dialog has none", async () => {
       const view = await inApp(<Sheet label="Edit" ownTop onClose={() => undefined}><div className="capgrab">Edit</div></Sheet>, 'phone');
       expect(document.querySelector('.sheetgrab')).toBeNull();

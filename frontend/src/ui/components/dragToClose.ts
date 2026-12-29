@@ -46,7 +46,7 @@ function springPath(from: number, to: number, v: number) {
 export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () => void) {
   const [sheet, on] = [event.currentTarget, event.target as Element];
   // What the sheet opened over itself, such as another sheet, tells it of its presses too, being drawn from inside it.
-  if (event.button !== 0 || !sheet.contains(on) || !on.closest(TOP) || on.closest(FIELDS)) return;
+  if (event.button !== 0 || on.closest('[role="dialog"]') !== sheet || !on.closest(TOP) || on.closest(FIELDS)) return;
   const slack = on.closest('button, a, label:has(input)') ? PRESS_PX : 0;
   // A mouse or trackpad pressed here would take focus from the field. A click on the heading still gives it back.
   if (event.pointerType === 'mouse' && !slack) event.preventDefault();

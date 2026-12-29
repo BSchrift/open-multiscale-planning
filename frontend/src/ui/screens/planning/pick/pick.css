@@ -212,6 +212,7 @@
 :where([data-layout='phone']) .flowpane.big .planning .pdrow{grid-template-columns:minmax(0,1fr) auto;padding-block:var(--space-2)}
 :where([data-layout='phone']) .flowpane.big .planning .pdrow>.rowname{grid-column:1/-1}
 :where([data-layout='phone']) .flowpane.big .planning .pdrow>.pdtime{justify-self:start}
+[data-text='large'] .planning span.pdtime{white-space:normal}
 :where([data-layout='phone']) .flowpane.big .planning .pi{grid-template-columns:minmax(0,1fr) 44px;padding-block:var(--space-2)}
 :where([data-layout='phone']) .flowpane.big .planning .pi .pit{grid-column:1/-1}
 :where([data-layout='phone']) .flowpane.big .planning .pi .pim{justify-self:start}

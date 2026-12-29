@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { finger, path, swipe } from './finger';
 import { expect, onMac, test } from './platform';
-import { goalCard, openCards, openGoal, openInGoal, openSeeded, pane, projectRow, screenStill, settled } from './seed';
+import { goalCard, openCards, openCurrentPlan, openGoal, openInGoal, openSeeded, pane, projectRow, screenStill, seed, settled } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -159,11 +159,12 @@ test('every page that slides in goes back with the swipe, to where Back says', a
   }
 });
 
-test("Today opened from a project: from the edge the swipe goes back, and further in it's still the day's", async ({ page }) => {
-  await openInGoal(page, GOAL, PROJECT);
-  await pane(page, 'Plan').getByRole('button', { name: 'Bake loaf 1', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Bake loaf 1' }).getByRole('button', { name: 'Schedule…' }).click();
-  await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
+test("Today opened from the current plan: from the edge the swipe goes back, and further in it's still the day's", async ({ page }) => {
+  // A block gone by this morning, which the plan's This week says was missed and opens Today for.
+  await seed(page, [{ type: 'time_block', id: 'b1', fields: { task_id: 't0', start: '2026-11-02T15:00:00Z', end: '2026-11-02T15:30:00Z', tz: 'America/Chicago' } }]);
+  await openCurrentPlan(page);
+  await pane(page, 'Plan').getByRole('button', { name: '1 missed block' }).click();
+  await page.getByRole('dialog', { name: 'Unscheduled' }).getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'Back to Plan' })).toBeVisible();
   await screenStill(page);
   const heading = page.locator('.pane[aria-hidden="false"] .tdhead h1');
@@ -173,7 +174,7 @@ test("Today opened from a project: from the edge the swipe goes back, and furthe
   await slowTo(page, 340, { x: 40, y: 600 });
   await expect(heading).toHaveText('Today');
   await slowTo(page, 300, { x: 6, y: 600 });
-  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: PROJECT })).toBeVisible();
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();
 });
 
 test('at a tab the edge has nowhere to go back to, so the day follows a swipe from there too', async ({ page }) => {

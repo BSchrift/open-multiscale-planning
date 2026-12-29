@@ -1,29 +1,16 @@
-/* On desktop the title's row ends with Add one off. On phone a row under it has Add one off, then the tag filter at the
-   list's right edge. With a tag chosen, Show all and the count go under the filter. */
-[data-layout='phone'] .oocontrols {
+/* On phone the tag filter ends the title's line, at the list's right edge. With a tag chosen, Show all and the count go
+   under it. At the largest text sizes the two are wider than the phone together, and take a line each. */
+[data-layout='phone'] .oohead {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: baseline;
   gap: var(--space-2);
 }
-
-[data-layout] .ooadd {
-  flex: none;
-}
-[data-layout='desktop'] .ooadd {
-  margin-inline-start: auto;
-}
-
-/* The slot measures itself, so it says how wide it is to wrap by. At the largest text sizes the two are wider than the
-   phone together, and take a line each. */
-[data-layout='phone'] .oocontrols > .tagslot {
+[data-layout='phone'] .oohead > .tagslot {
   flex: 1 1 6em;
 }
-[data-layout='phone'] .oocontrols :is(.tagslot, .tagslotwrap) {
+[data-layout='phone'] .oohead :is(.tagslot, .tagslotwrap) {
   justify-content: flex-end;
-}
-:root[data-text='large'] [data-layout='phone'] .ooadd {
-  flex: 1 1 auto;
 }
 
 [data-layout='phone'] .oneoffs > section > .card {

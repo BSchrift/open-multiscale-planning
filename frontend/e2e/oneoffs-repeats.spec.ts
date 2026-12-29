@@ -155,15 +155,12 @@ for (const px of [17, 53]) {
     await on.getByRole('checkbox', { name: 'Monday' }).click();
     await form.getByLabel('Starts').scrollIntoViewIfNeeded();
     await form.getByRole('button', { name: 'Add one off' }).click();
-    const monday = on.getByRole('checkbox', { name: 'Monday' });
-    await expect(monday).toBeFocused();
+    await expect(on.getByRole('checkbox', { name: 'Monday' })).toBeFocused();
     await expect(on.getByText('Choose at least one day.')).toBeInViewport({ ratio: 1 });
     await expect(on.locator('.daychip').first()).toBeInViewport({ ratio: 1 });
-    // Neither is under the sheet's pinned head or foot.
-    const [day, error, foot] = await Promise.all([monday, on.getByText('Choose at least one day.'), form.getByRole('button', { name: 'Cancel' })].map((el) => el.boundingBox()));
-    const head = await form.getByRole('heading', { name: 'Add a one off' }).boundingBox();
-    if (px === 17) expect(day!.y).toBeGreaterThanOrEqual(head!.y + head!.height);
-    expect(error!.y + error!.height).toBeLessThanOrEqual(foot!.y);
+    // The tab bar doesn't cover it.
+    const [error, tabs] = await Promise.all([on.getByText('Choose at least one day.').boundingBox(), page.getByRole('navigation', { name: 'Main' }).boundingBox()]);
+    expect(error!.y + error!.height).toBeLessThanOrEqual(tabs!.y);
     await form.getByRole('button', { name: 'Cancel' }).click();
     expect(errors).toEqual([]);
   });

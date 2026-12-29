@@ -102,16 +102,16 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   expect(errors).toEqual([]);
 });
 
-test('on phone, One offs has Filter on Add one off’s line, its right edge on the list’s, with a tag chosen too', async ({ page }, info) => {
+test('on phone, One offs has Filter on its title’s line, its right edge on the list’s, with a tag chosen too', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'a computer has it beside the title');
   await open(page);
   await go(page, true, 'One offs');
   const oneOffs = pane(page, 'One offs');
-  const add = oneOffs.getByRole('button', { name: 'Add one off' });
+  const title = oneOffs.getByRole('heading', { name: 'One offs', level: 1 });
   const lined = async () => {
     const box = async (l: Locator) => (await l.boundingBox())!;
-    const [a, f, list] = [await box(add), await box(oneOffs.getByRole('button', { name: /^Filter by tag, showing/ })), await box(oneOffs.locator('.card').first())];
-    expect(Math.round(f.y)).toBe(Math.round(a.y));
+    const [a, f, list] = [await box(title), await box(oneOffs.getByRole('button', { name: /^Filter by tag, showing/ })), await box(oneOffs.locator('.card').first())];
+    expect(Math.abs(f.y + f.height / 2 - a.y - a.height / 2)).toBeLessThanOrEqual(6);
     expect(Math.round(f.x + f.width)).toBe(Math.round(list.x + list.width));
   };
   await lined();

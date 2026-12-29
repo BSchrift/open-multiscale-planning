@@ -131,6 +131,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await form.getByRole('button', { name: 'Add one off' }).click();
     await expect(page.getByText('Post the forms', { exact: true }).first()).toBeVisible();
-    await expect(form).toHaveCount(0);
+    // It folds again, ready for the next with no day.
+    await expect(form.getByRole('button', { name: 'Add day' })).toHaveCount(0);
   });
 }

@@ -269,11 +269,10 @@ export async function startPlanningThenUndo(page: Page) {
 export const oneOffDay = (page: Page, title: string, date: string) =>
   oneOffRow(page, title).getByText(new RegExp(`^(${formatWeekday(date)} )?${formatDate(date)}(,|$)`));
 
-/** Add one off, and the form it opens. */
+/** One offs' own form, its title focused. The rest of it shows once the title has text. */
 export async function addOneOff(page: Page): Promise<Locator> {
-  await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
-  const form = page.getByRole('dialog', { name: 'Add a one off' });
-  await expect(form.getByLabel('Title')).toBeFocused();
+  const form = pane(page, 'One offs').getByRole('form', { name: 'Add a one off' });
+  await form.getByLabel('Title').focus();
   return form;
 }
 

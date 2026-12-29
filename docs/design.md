@@ -431,7 +431,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change
   politely, as "Added tag home, 3 tags".
 - **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
-  phone. On One offs on phone it's on Add one off's line instead, at the list's right edge, drawn as Add is. At rest a
+  phone. On One offs on phone it ends the title's line, at the list's right edge, drawn as Add one off is. At rest a
   quiet Filter button, shown once there's a tag, and on One offs (`always`) before that, where it says how to add one; with tags chosen the button holds their pills (two joined
   by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of
   7" or "5 of 22 blocks". The button is one menu button, named "Filter by tag, showing only #errands", with Alt+T. Its picker, a

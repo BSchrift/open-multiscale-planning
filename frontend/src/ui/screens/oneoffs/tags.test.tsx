@@ -44,7 +44,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     expect(within(picker).queryByRole('button', { name: 'Manage tags' })).toBeNull();
   });
 
-  it("shows each one off's tags at the end of its line, and the slot after the title, or on phone beside Add", async () => {
+  it("shows each one off's tags at the end of its line, and the slot after the title", async () => {
     await renderScreen('oneoffs', { seed, layout });
     const heading = await screen.findByRole('heading', { name: 'One offs', level: 1 });
     await screen.findByText('Mend the gate');
@@ -53,7 +53,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     expect(rowOf('Mend the gate')).toHaveTextContent(/Tomorrow, 1h/);
     expect(pills(rowOf('Sharpen the knives'))).toEqual([]);
     const slot = (await findSlotButton()).closest('.tagslot')!;
-    expect(layout === 'desktop' ? heading.parentElement!.contains(slot) : slot.previousElementSibling === screen.getByRole('button', { name: 'Add one off' })).toBe(true);
+    expect(slot.previousElementSibling).toBe(heading);
   });
 
   it('with a tag chosen shows only its one offs, counted, without that tag on them', async () => {

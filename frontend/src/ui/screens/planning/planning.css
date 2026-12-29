@@ -15,6 +15,7 @@
 :where([data-layout='phone']) .planning .card>.morerow{padding:var(--space-2) var(--space-4)}
 /* Does it fit: beside the week and kept in view on desktop, in the top bar on phone. */
 :where([data-layout='desktop']) .planning .planpin{position:sticky;top:-24px;z-index:calc(var(--z-raised) + 5);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-6);margin:calc(-1 * var(--space-4)) 0;padding:var(--space-2) 0;background:var(--ground)}
+:where([data-layout='desktop']) .planning .planpin>.wkarrows{margin-left:calc(-1 * var(--space-3))}
 :where([data-layout]) .planning :is(.fitbar,.fitline){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--fs-label)}
 :where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--ink);animation:fitin var(--dur-medium) var(--ease)}
 :where([data-layout]) .planning :is(.fitbar,.fitline) .over{font-weight:var(--fw-strong);color:var(--danger)}
@@ -34,7 +35,7 @@
 :where([data-layout='phone']) .planning .flowhead .btn.plain{margin-inline-end:calc(-1 * var(--space-2));padding:var(--space-2);font-size:var(--fs-label);font-weight:var(--fw-regular)}
 :where([data-layout='phone']) .planning .flowhead .wkarrows{margin-left:auto;margin-right:calc(-1 * var(--space-3))}
 :where([data-layout]) .planning .wkdates{font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
-:where([data-layout='desktop']) .planning .wkarrows{align-items:center;gap:var(--space-2);margin-left:calc(-1 * var(--space-3))}
+:where([data-layout='desktop']) .planning .wkarrows{align-items:center;gap:var(--space-2)}
 :where([data-layout='phone']) .planning .fitline{flex:1 0 100%;gap:var(--space-1) var(--space-2);min-height:44px;padding:0;border:0;background:transparent;color:var(--ink);font-size:var(--fs-caption);text-align:left}
 :where([data-layout='phone']) .planning .fitline .fend{margin-left:auto;color:var(--ink-3);font-size:var(--fs-meta)}
 @media (max-width:359px){:where([data-layout='phone']) .planning .fitline .fitname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}

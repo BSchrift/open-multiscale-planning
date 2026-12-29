@@ -113,7 +113,7 @@ public struct NowNextView: View {
                 Message(icon: detail == .full ? .today : nil, head: "Nothing else planned today")
                 Spacer(minLength: 0)
                 // At larger text the sun goes first, then what the day came to.
-                if detail != .least { DoneRow(state: state) }
+                if detail != .least { CountsRow(counts: state.counts, named: true) }
             case .signedOut:
                 Message(head: "Sign in to see your day")
             case .noData, .tooNew:
@@ -189,7 +189,7 @@ public struct NowNextView: View {
         case .paused: stateLine(more ? "Paused, \(state.leftLine)" : "Paused") { mark(.pause) }
         case .free: stateLine(state.startsLine!) { mark(.clock) }
         case .empty: if more, !state.weekPlanned { stateLine("This week isn't planned yet") { EmptyView() } }
-        case .finished: if more { DoneRow(state: state) }
+        case .finished: if more { CountsRow(counts: state.counts, named: true) }
         case .signedOut, .noData, .tooNew: EmptyView()
         }
     }

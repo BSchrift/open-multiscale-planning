@@ -340,13 +340,15 @@ export function useReminders(): void {
       if (result.planning === 'stretch') nav.openFlow('plan');
       else nav.openFlow('planning', { week: result.planning });
     } else if (result && 'told' in result) {
-      // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread. Skipped
-      // work wants another time more than it wants its old one back, which the undo history still has.
+      // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread. 
       const { told, name, subject, done, place } = result;
       const step = { name, words: told, subject, ...done };
       if (!place) return toast.show(told, { stay: true, step });
-      history?.push(step);
-      toast.show(told, { stay: true, act: { label: 'Choose a time', run: () => nav.go('week', { place }) } });
+      // Work skipped before its end opens on the times it could take instead (Skip brings the app to the front for it),
+      // with no toast, which would cover them on a phone. The undo history still has the skip.
+      history?.push({ ...step, words: told });
+      nav.go('today');
+      nav.openOverlay('task', { task: place, schedule: '1' });
     }
   };
   const latest = useRef(respond);

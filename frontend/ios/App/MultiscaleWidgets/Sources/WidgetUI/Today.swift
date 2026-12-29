@@ -86,7 +86,7 @@ public struct TodayView: View {
     @ViewBuilder
     private func finishedLines(done: Bool) -> some View {
         Message(icon: large ? nil : .today, head: "Nothing else planned today", beside: true)
-        if done { DoneRow(state: state) }
+        if done { CountsRow(counts: state.counts, named: true) }
     }
 
     // MARK: Large
@@ -371,51 +371,36 @@ private struct LinkRow<Words: View>: View {
     }
 }
 
-/// What a finished day came to: the app's Done line, then any block still to answer, on one line where both fit.
-@available(iOS 17.0, macOS 14.0, *)
-struct DoneRow: View {
-    let state: WidgetState
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { parts(joined: true) }
-            VStack(alignment: .leading, spacing: 2) { parts(joined: true) }
-            // On two lines where one hasn't room, as Week's day headings, never cut.
-            VStack(alignment: .leading, spacing: 2) { parts(joined: false) }
-        }
-        .font(Type.caption)
-        .foregroundStyle(palette.ink2)
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder
-    private func parts(joined: Bool) -> some View {
-        ForEach(joined ? [state.doneLine.joined(separator: " · ")].filter { !$0.isEmpty } : state.doneLine, id: \.self) { Text($0).lineLimit(1) }
-        if state.counts.toAnswer > 0 {
-            HStack(spacing: 4) {
-                AnswerBadge(answer: .toAnswer)
-                Text("\(state.counts.toAnswer) to answer").lineLimit(1)
-            }
-        }
-    }
-}
-
-/// How the blocks behind now were answered, each with its badge and only what happened, folded into one line.
+/// How blocks were answered, each with its badge and only what happened: those behind now folded into one line, or a
+/// finished day's, named for blocks, since Today's own Done line counts finishes.
 @available(iOS 17.0, macOS 14.0, *)
 struct CountsRow: View {
     let counts: WidgetState.Counts
+    var named = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         let items: [(AnswerBadge.Answer, Int, String)] = [(.done, counts.done, "done"), (.partly, counts.partly, "partly"),
                                                           (.notDone, counts.notDone, "not done"), (.toAnswer, counts.toAnswer, "to answer")]
-        Flow {
+        let row = Flow {
+            if named { Text("Blocks:").lineLimit(1) }
             ForEach(items.filter { $0.1 > 0 }, id: \.2) { item in
                 HStack(spacing: 4) {
                     AnswerBadge(answer: item.0)
                     Text("\(item.1) \(item.2)").lineLimit(1)
                 }
+            }
+        }
+        Group {
+            if named {
+                // Words alone where the badges would take a second line, which would cost Today its heading.
+                ViewThatFits(in: .horizontal) {
+                    row
+                    Text("Blocks: \(counts.earlierSaid)").lineLimit(1)
+                    row
+                }
+            } else {
+                row
             }
         }
         .font(Type.caption)

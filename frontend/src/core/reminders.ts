@@ -56,7 +56,7 @@ const START = says(A.start, 'Start');
 const NEXT_BLOCK = says(A.nextBlock, 'Do next block instead');
 const RESUME = says(A.resume, 'Resume');
 const START_ACTIONS: ReminderAction[] = [START, NEXT_BLOCK];
-const CHECK_IN_ACTIONS: ReminderAction[] = [says(A.started, 'Yes, started'), says(A.snooze, `Ask again in ${SNOOZE_MIN} min`), NEXT_BLOCK, says(A.skip, 'Skip')];
+const CHECK_IN_ACTIONS: ReminderAction[] = [says(A.started, 'Yes, started'), says(A.snooze, `Ask again in ${SNOOZE_MIN} min`), NEXT_BLOCK, says(A.skip, 'Skip', true)];
 // Mark done is never first. On the Mac the first action shows as a button beside Close, where a bare Done there read as
 // dismissing the notification and finished tasks unasked; the rest sit in that button's menu. A paused block's Resume
 // takes Still going's place, first.
@@ -139,28 +139,28 @@ function remindersFor(
   inbox: number,
   canTrade: CanTrade,
 ): Reminder[] {
-  // The title is always the block's name, so a stack of notifications lines up by it; the body says what's asked.
+  // The title is always the event, and the body starts with the block's name, then says what's asked.
   const name = block.title ?? 'Time block';
   const end = instantMs(block.end);
-  const starts = `Starts now, ${formatTime(block.start, zone)} to ${formatTime(end, zone)}`;
+  const starts = `${name}, ${formatTime(block.start, zone)} to ${formatTime(end, zone)}`;
   const out: Reminder[] = [];
   if (isPlanning(block)) {
     if (block.started_at || !settings.block_start) return [];
     const body = inbox ? `${starts}. ${inbox} to sort in Inbox.` : starts;
     const actions = offering(PLANNING_ACTIONS, canTrade(block.start));
-    return [{ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body, actions }];
+    return [{ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: 'Starting', body, actions }];
   }
 
   if (!block.started_at) {
     if (settings.block_start) {
       const actions = offering(START_ACTIONS, canTrade(block.start));
-      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body: starts, actions });
+      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: 'Starting', body: starts, actions });
     }
     if (settings.check_in) {
       const at = checkInAt(block, settings, snoozedTo);
       if (instantMs(at) < end) {
         const actions = offering(CHECK_IN_ACTIONS, canTrade(at));
-        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: name, body: 'Have you started?', actions });
+        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: 'Have you started?', body: name, actions });
       }
     }
   }
@@ -173,8 +173,8 @@ function remindersFor(
         kind: 'still_paused',
         block_id: block.id,
         at: toInstant(at),
-        title: name,
-        body: `Paused ${pauseWords(PAUSE_REMINDER_MIN)}. Ends at ${formatTime(end, zone)}.`,
+        title: `Paused ${pauseWords(PAUSE_REMINDER_MIN)}`,
+        body: `${name}. Ends at ${formatTime(end, zone)}.`,
         actions: [RESUME],
       });
     }
@@ -189,8 +189,8 @@ function remindersFor(
       kind: 'block_end',
       block_id: block.id,
       at: block.end,
-      title: name,
-      body: ['Ended.', spent, practice ? 'Did you do it?' : 'Done?'].filter(Boolean).join(' '),
+      title: 'Block ended',
+      body: [`${name}.`, spent, practice ? 'Did you do it?' : 'Done?'].filter(Boolean).join(' '),
       actions: practice
         ? PRACTICE_ACTIONS
         : isPaused(block)
@@ -214,8 +214,8 @@ function headsUpsFor(blocks: readonly BlockRow[], lead: Minutes, zone: string): 
     block_id: b.id,
     at: toInstant(instantMs(until) - leadMs),
     until,
-    title: b.title ?? 'Time block',
-    body: `${words} ${formatTime(until, zone)}`,
+    title: `${words} ${formatTime(until, zone)}`,
+    body: b.title ?? 'Time block',
     actions: [],
   });
   const starts = blocks.filter((b) => !b.started_at).map((b) => before(b, beforeStartId(b.id), 'before_start', b.start, 'Starts at'));
@@ -228,7 +228,7 @@ function headsUpsFor(blocks: readonly BlockRow[], lead: Minutes, zone: string): 
     const next = starts.find((s) => !merged.has(s) && minute(s) === minute(end));
     if (!next) continue;
     merged.add(next);
-    end.body += `. Next: ${next.title}`;
+    end.body += `. Next: ${next.body}`;
   }
   return [...ends, ...starts.filter((s) => !merged.has(s))];
 }

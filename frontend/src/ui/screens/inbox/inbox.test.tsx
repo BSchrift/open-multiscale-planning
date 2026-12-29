@@ -214,6 +214,8 @@ describe('Inbox rows', () => {
       fireEvent.click(row);
       const menu = screen.getByRole('menu', { name: 'Fix the gate' });
       expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Process', 'Open', 'Delete']);
+      // Each with its icon, as a block's menu has.
+      for (const item of within(menu).getAllByRole('menuitem')) expect(item.querySelector('svg')).not.toBeNull();
       expect(t.nav().overlay).toBeFalsy();
       await userEvent.click(within(menu).getByRole('menuitem', { name: 'Process' }));
       expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });

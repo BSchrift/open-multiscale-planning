@@ -456,9 +456,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
-  opens. On desktop it hangs at a point in the popover look; in the Mac app the part hands the same items to macOS, which
-  draws them as its own menu at that point (`nativeMenu`), so no screen draws one or the other itself. A row or block with
-  a menu opens it on a right-click, Shift-F10 and the menu key (`menuKeys`), in the phone layout too wherever there's a
+  opens. On desktop it hangs at a point in the popover look; the Mac app draws it too,
+  so its icons and red Delete are the same on every platform. A row or block with a menu opens it on a right-click, Shift-F10 and the menu key (`menuKeys`), in the phone layout too wherever there's a
   mouse (`app/pointer.ts`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
   where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
@@ -551,16 +550,14 @@ bar, a sheet, a flow or a block's question is up.
 
 ## The Mac app's window
 
-- **No title bar.** The traffic lights sit over the sidebar's top, the brand under them, and the page runs to the window's
-  edge (`styles/titlebar.css`). The window is dragged from the strip over the sidebar and from a page's head while the page
-  is at its top. Whatever can be pressed there takes itself out of the drag region, and so does every layer over it.
+- **macOS's title bar names the screen,** as its own apps do: Today – Multiscale. The sidebar has no brand line there.
 - **The menu bar has the app's commands** (`electron/menuBar.ts`): Settings… and Check for Updates…, File's Capture and
   Search, Go's nine places, and Help's What's New and Keyboard Shortcuts. Each does what its button does (`app/Mac.tsx`), and
   is greyed out during setup and while a dialog is open.
 - **One version,** the day the running bundle was built: 2026.12.15 in About, in Settings and in "Updated to 2026.12.15."
 - **The capture panel** draws with copies of the app's tokens, which `tokens.test.ts` keeps the same: `--raised`, a 1px
-  `--line` edge just inside macOS's corners, and Heading. It says "Saved {name} to Inbox." with a tick, then goes. macOS's own
-  shadow lifts it.
+  `--line` edge just inside macOS's corners, and Heading. Saved, it goes at once, with "Saved {name} to Inbox." said to
+  VoiceOver. macOS's own shadow lifts it. The capture shortcut opens it from anywhere, Multiscale included.
 - **A dialog of macOS's names what it's about:** Quit without saving Return the books? One line of why, at most.
 
 ## Do and don't

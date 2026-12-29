@@ -2,7 +2,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { chooseFromMenu, home, onMac } from '../platform';
+import { home } from '../platform';
 import { drawn, pane } from '../seed';
 
 export { pane };
@@ -167,13 +167,11 @@ export async function processTo(page: Page, phone: boolean, place: string) {
 }
 
 /**
- * Delete, from Process's More: the app's menu on desktop, macOS's own in the Mac app, a sheet on phone. The question
+ * Delete, from Process's More: the app's menu on desktop, a sheet on phone. The question
  * that follows is the caller's.
  */
 export async function deleteFromProcess(page: Page) {
-  await chooseFromMenu(page, 'Delete…');
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
-  if (onMac) return;
   await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
 }
 
@@ -185,11 +183,9 @@ export async function fromPlaceList(page: Page, phone: boolean, row: string) {
   await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: row }).first().click();
 }
 
-/** One of Process's Add details: the app's menu on desktop, macOS's own in the Mac app, a sheet of plain buttons on phone. */
+/** One of Process's Add details: the app's menu on desktop, a sheet of plain buttons on phone. */
 export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link' | 'Photo') {
-  await chooseFromMenu(page, name);
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Add details' }).click();
-  if (onMac) return;
   await page.getByRole('menuitem', { name }).or(page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name })).click();
 }
 

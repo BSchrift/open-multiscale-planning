@@ -11,7 +11,7 @@ import { openDb } from '../src/core/db';
 import type { SqlDriver } from '../src/core/db';
 import { nodeSqliteDriver } from '../src/platform/node-sqlite';
 import { captureTitle } from '../src/core/captureTitle';
-import { appFilePath, cleanCapture, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
+import { appFilePath, cleanCapture, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl } from './security';
 import { anyText, fc, fuzz, jsonValue, printableId, urlish } from '../src/test/fuzz';
 
 describe('isOwnDbSql', () => {
@@ -121,66 +121,6 @@ describe('isWebUrl and isExternalUrl', () => {
 
   it('reads a link with a space before it as the URL parser does', () => {
     expect(isWebUrl(' https://x')).toBe(true);
-  });
-});
-
-describe('menuItems', () => {
-  const text = fc.oneof(anyText({ maxLength: 12 }), printableId(), fc.constantFrom('', 'x'.repeat(200), 'x'.repeat(201)));
-  const shortcut = fc.oneof(fc.stringMatching(/^(Alt\+)?[A-Z0-9]$/), anyText({ maxLength: 6 }), fc.constant(''));
-  const extra = fc.dictionary(fc.constantFrom('role', 'click', 'type', '__proto__'), fc.oneof(fc.string(), fc.constant('separator'), fc.constant(null)), { maxKeys: 2 });
-  const item: fc.Arbitrary<unknown> = fc.letrec<{ item: unknown; items: unknown[] }>((tie) => ({
-    item: fc.oneof(
-      { maxDepth: 2, depthSize: 'small' },
-      fc.constantFrom<unknown>({ type: 'separator' }, { type: 'separator', id: 'x' }, { type: 'separator', label: 'x' }),
-      fc.record({ id: text, label: text, shortcut, submenu: tie('items') }, { requiredKeys: [] }),
-      fc.tuple(fc.record({ id: text, label: text }), extra).map(([choice, more]) => ({ ...more, ...choice })),
-      fc.record({ id: text, label: text }).map((choice) => Object.assign(Object.create(null) as object, choice)),
-    ),
-    items: fc.array(tie('item'), { maxLength: 41 }),
-  })).items;
-  const anyMenu: fc.Arbitrary<unknown> = fc.oneof(fc.jsonValue(), item);
-  const objects = (v: unknown): object[] => (v && typeof v === 'object' ? [v, ...Object.values(v).flatMap(objects)] : []);
-  const forty = Array.from({ length: 41 }, (_, i) => ({ id: `c${i}`, label: 'Choice' }));
-
-  it('gives null or a fresh, bounded menu of labelled choices and separators', () => {
-    fuzz<[unknown]>(anyMenu, (input) => {
-      const menu = menuItems(input);
-      if (menu === null) return;
-      const check = (items: unknown[], depth: number) => {
-        expect(items.length).toBeGreaterThan(0);
-        expect(items.length).toBeLessThanOrEqual(40);
-        for (const i of items as Record<string, unknown>[]) {
-          if (i.type === 'separator') {
-            expect(i).toStrictEqual({ type: 'separator' });
-            continue;
-          }
-          expect(Object.keys(i).every((k) => ['id', 'label', 'shortcut', 'submenu'].includes(k))).toBe(true);
-          for (const t of [i.id, i.label]) expect(typeof t === 'string' && t.length >= 1 && t.length <= 200).toBe(true);
-          if (i.shortcut !== undefined) {
-            expect(i.shortcut).toMatch(/^(Alt\+)?[A-Z0-9]$/);
-            expect(i.submenu).toBeUndefined();
-          }
-          if (i.submenu !== undefined) {
-            expect(depth).toBe(0);
-            check(i.submenu as unknown[], 1);
-          }
-        }
-      };
-      check(menu, 0);
-      const given = new Set(objects(input));
-      expect(objects(menu).some((o) => given.has(o))).toBe(false);
-    }, { examples: [[forty.slice(0, 40)], [forty]] });
-  });
-
-  it('gives the same menu when checked again', () => {
-    fuzz(anyMenu, (input) => {
-      const menu = menuItems(input);
-      if (menu !== null) expect(menuItems(menu)).toEqual(menu);
-    });
-  });
-
-  it('refuses a separator with anything else on it', () => {
-    expect(menuItems([{ type: 'separator', id: 'x' }])).toBeNull();
   });
 });
 

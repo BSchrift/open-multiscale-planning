@@ -13,7 +13,7 @@ import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
-import { appleTitle, Menu, nativeMenu } from './Menu';
+import { appleTitle, Menu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
@@ -970,13 +970,6 @@ describe('Menu', () => {
     // Alt away from a Mac, as the test browser is.
     expect(cap).toHaveTextContent('Alt+D');
     expect(screen.getByRole('menuitem', { name: 'All keys' }).querySelector('kbd.keycap')).toHaveTextContent(/^H$/);
-  });
-
-  it("passes each key to the Mac app's own menu, in Apple's title case", () => {
-    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
-    expect(nativeMenu([{ id: 'move', label: 'Move to', submenu: [{ id: 'next', label: 'Next free time, 5pm' }] }])).toEqual([
-      { id: 'move', label: 'Move To', submenu: [{ id: 'next', label: 'Next Free Time, 5pm' }] },
-    ]);
   });
 
   it("puts a glossary verb in Apple's title case: short words lower case inside, and no ellipsis", () => {

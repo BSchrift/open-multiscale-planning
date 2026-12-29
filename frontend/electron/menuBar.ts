@@ -26,8 +26,6 @@ export interface MenuBar {
   on: boolean;
   /** Whether the app updates itself, so there's an update to look for. */
   updates: boolean;
-  /** The capture shortcut, as an accelerator. */
-  capture: string | null;
   undo: UndoItem;
   /** Edit › Undo, which needs the window it was chosen in. */
   onUndo: NonNullable<MenuItemConstructorOptions['click']>;
@@ -62,7 +60,8 @@ export function menuBar(bar: MenuBar): MenuItemConstructorOptions[] {
         { role: 'quit' },
       ],
     },
-    { label: 'File', submenu: [command('Capture', 'capture', bar.capture), command('Search', 'search', 'Command+K')] },
+    // The app's own Capture, as the sidebar's button opens. The shortcut opens the panel, so its keys aren't shown here.
+    { label: 'File', submenu: [command('Capture', 'capture'), command('Search', 'search', 'Command+K')] },
     // Electron's own Edit menu on the Mac, but for Undo.
     {
       role: 'editMenu',

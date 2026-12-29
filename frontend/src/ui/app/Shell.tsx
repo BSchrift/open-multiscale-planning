@@ -4,7 +4,6 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { inputTime, perf } from '../../core/perf';
 import { inboxCount } from '../../core/queries';
 import { getSettings } from '../../core/records';
-import { topLayer } from '../components/layers';
 import { ToastProvider } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
 import { FlowFrame, goTo, NavProvider, PaneShown, useNav, useOverlay } from './nav';
@@ -22,7 +21,6 @@ import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useMouse } from './pointer';
 import { useApp, useQuery } from './store';
-import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { ariaShortcut, DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
@@ -202,18 +200,20 @@ function DesktopNav() {
   const { updates, platform } = useApp();
   const mac = platform.kind === 'electron';
   const count = useInboxCount();
-  const { shortcut } = useCaptureShortcut();
-  const capture = shortcut?.accelerator ?? DEFAULT_SHORTCUT;
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
   return (
     <nav className="side" aria-label="Main">
-      <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
-        Multiscale
-      </button>
+      {/* The Mac's title bar has the name. */}
+      {!mac && (
+        <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
+          Multiscale
+        </button>
+      )}
       <div className="stack8">
-        <Button className="capture" icon="plus" type="button" aria-keyshortcuts={ariaShortcut(capture)} onClick={(e) => openCapture(nav, e)}>
+        <Button className="capture" icon="plus" type="button" aria-keyshortcuts={mac ? undefined : ariaShortcut(DEFAULT_SHORTCUT)} onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
-          <span className="key">{shortcutLabel(capture)}</span>
+          {/* The Mac's shortcut opens the capture panel, not this. */}
+          {!mac && <span className="key">{shortcutLabel(DEFAULT_SHORTCUT)}</span>}
         </Button>
         <Button className="capture" icon="search" type="button" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
           <span>Search</span>
@@ -293,18 +293,7 @@ function Frame() {
   useKeyboardInset();
   useSetTimes();
 
-  // The Mac's capture shortcut, pressed with the window in front. Over another dialog it's left to the panel, as opening
-  // Capture there would close what's being done.
-  useEffect(
-    () =>
-      platform.hotkey?.onCapture(() => {
-        if (topLayer()) return document.documentElement.dataset.screen === 'capture';
-        perf.start('capture.open');
-        nav.openOverlay('capture');
-        return true;
-      }),
-    [platform, nav.openOverlay],
-  );
+  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(

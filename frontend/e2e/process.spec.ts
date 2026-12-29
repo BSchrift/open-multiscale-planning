@@ -1,4 +1,4 @@
-import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
+import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
 import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
@@ -386,8 +386,6 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     // Neutral: it finishes the task, and isn't the loudest thing on the card.
     await expect(done).toHaveCSS('color', await token('--ink'));
     await expect(done.locator('[data-icon="done"]')).toBeVisible();
-    // The Mac app draws More as macOS's own menu, in its own colours, so only the browser's is the page's to colour.
-    if (onMac) continue;
     await more.click();
     await expect(remove).toHaveCSS('color', await token('--danger'));
     await expect(remove.locator('[data-icon="bin"]')).toBeVisible();
@@ -397,7 +395,7 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
   }
   await page.emulateMedia({ colorScheme: 'light' });
   // A press outside the menu, on the card, puts it away and does nothing else.
-  if (!phone && !onMac) {
+  if (!phone) {
     const count = (await card(page).getByText('1 of 3').boundingBox())!;
     await more.click();
     await page.mouse.click(count.x + count.width / 2, count.y + count.height / 2);
@@ -413,14 +411,8 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
     const end = (await more.boundingBox())!;
     expect(end.x + end.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   }
-  if (onMac) {
-    await chooseFromMenu(page, 'Delete…');
-    await more.click();
-    await expect.poll(() => menuShown(page)).toEqual(['Delete…', '-', 'All Keys']);
-  } else {
-    await more.click();
-    await remove.click();
-  }
+  await more.click();
+  await remove.click();
   const yes = card(page).getByRole('button', { name: 'Yes, delete' });
   // Outlined, so the filled button stays the one filled button.
   await expect(yes).toHaveCSS('border-color', await token('--danger'));

@@ -7,22 +7,21 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | --- | --- |
 | Launch, first-run setup, the page kept from Node and refused every browser permission | covered (desktop: "launches to first-run setup with the page isolated from Node") |
 | Data survives a restart, and a quit while the page is partway through a save waits for it (rolled back after 5 seconds if it never finishes) | covered (desktop: "data survives a restart"; quitAfterSave unit: "holds a quit while the page is partway through a save…", "rolls back a save the page doesn't finish…") |
-| The capture shortcut opens the app's own Capture with its window in front, and the panel from any other app or over a dialog | covered (desktop: "the capture key opens the app's own Capture with its window in front…"; Mac unit: "opens the app's own Capture, and leaves the key to the panel…") |
+| The capture shortcut opens the panel with the app's window in front too | covered (desktop: "the capture key opens the panel with the app in front too…") |
 | Global capture shortcut and its window | covered (desktop: "the shortcut opens a one-field window that saves to the Inbox…", "a save that fails keeps the text and says so", "clicking away from the capture window hides it, and keeps what was typed…") |
 | Changing the capture shortcut in Settings | covered (desktop: "a new capture shortcut from Settings replaces the old one…") |
 | Tray: closing keeps the app running; its menu's Open, Capture and Quit | covered (desktop: "closing the window keeps the app running in the tray…", "a new capture shortcut from Settings…") |
 | The menu bar: the app menu, File, Edit with its roles for fields, View's zoom and full screen, Go, Window and Help; no reload or developer tools | covered (desktop: "the menu bar is the app menu, File, Edit, View, Go, Window and Help…"; menuBar unit) |
 | Each of its commands does what its button does, and waits for setup and dialogs | covered (Mac unit: "the menu bar's commands"; desktop: the same test as above) |
-| A right-click's menu, drawn by macOS where the page says, at any zoom | covered (desktop: "a right-click's menu: macOS draws the items the page gives…"; Menu unit: "in the Mac app, macOS's own menu") |
+| A right-click's menu, drawn by the app as in the browser | covered (Menu unit: "in the Mac app") |
 | The toast after an update names its version and offers What's new, whichever kind of update it was | covered (Mac unit: "after an update"; Shell unit: "says which version it updated to…") |
 | About Multiscale's version | partly: aboutVersion unit; macOS draws the panel, which a test can't read |
 | Edit › Undo names the change it would undo ("Undo Mark Done"), is greyed out with none, and is plain Undo in a text field or the capture window | covered (desktop: "Edit › Undo names the change it would undo, is greyed out with none, and is plain Undo in a text field"; undoKeys unit: "names the change the Mac app's Edit › Undo would undo…") |
 | The window opens where it was left, at its size, on a display that's still there | covered (desktop: "the window opens where it was left…"; windowState unit) |
 | Full screen is kept too | partly: windowState unit; a test that takes the whole display would get in the way of whoever is at the Mac |
-| No title bar: nothing under the traffic lights, at setup, in the desktop layout and zoomed to the phone layout | covered (desktop: "with no title bar, nothing sits under the traffic lights…") |
-| Dragging the window by the sidebar's top or a page's head | missing: only a real mouse moves a window |
+| The title bar names the screen, and the phone layout of a zoomed window keeps its keys | covered (desktop: "the title bar names the screen…") |
 | While VoiceOver runs, a toast with an action stays | covered (desktop: "while VoiceOver or another assistive app reads the window…"; components unit: "stays while a screen reader runs…") |
-| The window's smallest size, 900 by 600, where every main screen still fits without scrolling sideways | covered (desktop: "the window keeps to 900 by 600 at its smallest…") |
+| The window's smallest size, 720 by 600, where every main screen still fits without scrolling sideways | covered (desktop: "the window keeps to 720 by 600 at its smallest…") |
 | Opening the app again while it runs brings its window back, and the second copy quits | covered (desktop: "opening the app again while it runs brings its window back…") |
 | A page that crashes is loaded again, with the transaction it left open rolled back | covered (desktop: "a page that crashes is loaded again…") |
 | Every main screen keeps to the app's content security policy, which the screen specs run without | covered (desktop: "every main screen keeps to the app's content security policy") |

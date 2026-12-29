@@ -26,7 +26,6 @@
     "components/blocks/BlockPrompts.tsx": 2,
     "components/blocks/BlockSection.tsx": 1,
     "components/blocks/BothAsk.tsx": 1,
-    "components/editors/CloseProject.tsx": 1,
     "components/editors/DateForm.tsx": 1,
     "components/editors/HomeForm.tsx": 1,
     "components/editors/OverdueFix.tsx": 2,

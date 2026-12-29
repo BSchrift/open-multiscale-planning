@@ -1,7 +1,7 @@
 // A one off with its tick, its line and its dates, as on the One offs page. How it repeats is changed in its popup.
 
 import { useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { isRepeating, rowLine } from '../../../core/schedule';
@@ -66,6 +66,7 @@ export function OneOffRow(props: {
   under?: ReactNode;
   onToggle(row: Row, box: HTMLInputElement): void;
   onContextMenu?(event: MouseEvent<HTMLElement>): void;
+  onKeyDown?(event: KeyboardEvent<HTMLElement>): void;
 }) {
   const { row } = props;
   const openTask = useOpenTask();
@@ -79,6 +80,7 @@ export function OneOffRow(props: {
       onOpen={() => openTask(row.task.id)}
       onToggle={(_, box) => props.onToggle(row, box)}
       onContextMenu={props.onContextMenu}
+      onKeyDown={props.onKeyDown}
     >
       <OneOffDates task={row.task} />
       {props.under}

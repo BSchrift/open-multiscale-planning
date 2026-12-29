@@ -46,6 +46,15 @@ function settle() {
       around.push(sibling);
     }
   }
+  watchers.forEach((watcher) => watcher());
+}
+
+const watchers = new Set<() => void>();
+
+/** Calls back as a layer opens or closes. Returns what stops it. */
+export function watchLayers(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
 }
 
 /**

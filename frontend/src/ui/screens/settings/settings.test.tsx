@@ -820,6 +820,11 @@ describe('Settings updates', () => {
     expect(screen.queryByRole('region', { name: 'Updates' })).toBeNull();
   });
 
+  it('shows the version as the day it was built, the same as About Multiscale and the toast after an update', async () => {
+    await renderScreen('settings', { updates: fakeUpdater({ state: 'current' }), build: Date.UTC(2026, 11, 15) / 1000 });
+    expect(await within(section('Updates')).findByText('Version 2026.12.15')).toBeVisible();
+  });
+
   it('shows the version, and checks on request', async () => {
     const updates = fakeUpdater({ state: 'idle' });
     await renderScreen('settings', { updates });
@@ -866,8 +871,8 @@ describe('Settings updates', () => {
     await renderScreen('settings', { updates: fakeUpdater({ state: 'failed', failure: 'fetch' }) });
     expect(await within(section('Updates')).findByText("Couldn't check for updates. It tries again later.")).toBeVisible();
     cleanup();
-    await renderScreen('settings', { updates: fakeUpdater({ state: 'needs-app', version: '0.2.0-bbbbbbb', build: 200 }) });
-    await within(section('Updates')).findByText('Version 0.2.0-bbbbbbb needs a new version of the app.');
+    await renderScreen('settings', { updates: fakeUpdater({ state: 'needs-app', version: '0.2.0-bbbbbbb', build: Date.UTC(2026, 11, 15) / 1000 }) });
+    await within(section('Updates')).findByText('Version 2026.12.15 needs a new version of the app.');
     expect(within(section('Updates')).queryByRole('button', { name: 'Download the app' })).toBeNull();
     expect(within(section('Updates')).queryByRole('button', { name: 'How to update' })).toBeNull();
   });

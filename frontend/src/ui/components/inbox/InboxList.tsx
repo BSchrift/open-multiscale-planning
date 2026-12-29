@@ -17,12 +17,13 @@ import type { InboxRow } from '../../../core/queries';
 import { tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import { recorded } from '../../../core/undo';
+import { useMouse } from '../../app/pointer';
 import { useApp, useMutation, useToday } from '../../app/store';
 import { dayWord, formatRange } from '../blocks/describe';
 import { TaskName, useOpenTask } from '../task/TaskName';
 import { useToast } from '../Toast';
 import { useFocusLanding } from '../useFocusLanding';
-import { Menu } from '../Menu';
+import { choice, Menu, menuKeys } from '../Menu';
 import type { MenuEntry } from '../Menu';
 import { HOLD_MS, SLOP_PX, swallowClick } from '../weekgrid';
 import { SelectBar } from './SelectBar';
@@ -35,9 +36,9 @@ import { TagPills } from '../ds/TagPill';
 const SWIPE_PX = 88;
 
 const MENU: readonly MenuEntry[] = [
-  { id: 'process', label: 'Process' },
-  { id: 'open', label: 'Open' },
-  { id: 'delete', label: 'Delete', tone: 'danger' },
+  choice('process'),
+  choice('open'),
+  choice('delete', { label: 'Delete' }),
 ];
 
 /** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
@@ -71,6 +72,7 @@ export function InboxList(props: {
   const remove = useMutation(async (w, id: string) => recorded(w.sql, await deleteTasks(w, [id], clock)));
   const zone = clock.zone();
   const today = useToday();
+  const mouse = useMouse();
   if (rows.length === 0) return null;
 
   // Anywhere on the row opens the popup, as its name does; its own buttons do their own thing.
@@ -128,6 +130,8 @@ export function InboxList(props: {
     event.preventDefault();
     setMenu({ row: i, at: { x: event.clientX, y: event.clientY }, from: nameOf(event.currentTarget) });
   };
+  // A row's menu with a mouse and keyboard, at any width. A finger's hold opens it instead (press).
+  const rowMenu = (i: InboxRow) => (mouse ? { onContextMenu: rightClick(i), onKeyDown: menuKeys((at, row) => setMenu({ row: i, at, from: nameOf(row) })) } : {});
   const closeMenu = () => {
     menu?.from?.focus();
     setMenu(null);
@@ -237,7 +241,7 @@ export function InboxList(props: {
           const name = <TaskName id={i.id} title={i.title} details={!!i.has_notes} className={phone ? 'rowname inboxname' : 'rowname'} />;
           const estimate = meta && <span className="small quiet inboxest inboxmeta">{meta}</span>;
           return phone ? (
-            <div key={i.id} className="inboxrow phone whole" data-id={i.id} onClick={(event) => openRow(event, i.id)} onPointerDown={press(i)}>
+            <div key={i.id} className="inboxrow phone whole" data-id={i.id} onClick={(event) => openRow(event, i.id)} onPointerDown={press(i)} {...rowMenu(i)}>
               {swiping === i.id && (
                 <span className="inboxswipe" aria-hidden="true">
                   Process
@@ -248,7 +252,7 @@ export function InboxList(props: {
               <button className="sr" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)} />
             </div>
           ) : (
-            <div key={i.id} className="inboxrow whole" data-id={i.id} onClick={(event) => openRow(event, i.id)} onContextMenu={rightClick(i)}>
+            <div key={i.id} className="inboxrow whole" data-id={i.id} onClick={(event) => openRow(event, i.id)} {...rowMenu(i)}>
               <div className="rowmain">
                 {name}
                 {estimate}

@@ -112,13 +112,15 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     });
     await app.evaluate(({ Menu, Notification, shell }) => {
       const g = globalThis as { menuChoice?: string | null; menuShown?: unknown[]; browserUrls?: string[] };
-      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once,
-      // else closes with no choice.
+      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once.
+      // With none named it draws nothing and says so, and the page draws its own menu, as it does for one macOS won't, so a
+      // spec that isn't about macOS's menus reads and clicks the same menu it does in the browser.
       Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
         const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
         g.menuShown = said(this.items);
         const label = g.menuChoice;
         g.menuChoice = null;
+        if (!label) throw new Error('No choice named for this menu');
         this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === label)?.click();
         options?.callback?.();
       };
@@ -156,10 +158,14 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     page.viewportSize = () => size;
     page.setViewportSize = async (next) => {
       if (next.width < 900 || next.height < 600) throw new Error(`The Mac app's window is never smaller than 900 by 600, so not ${next.width} by ${next.height}`);
-      const { took, zoom } = await app.evaluate(({ BrowserWindow }, { width, height }) => {
+      const { took, zoom } = await app.evaluate(({ BrowserWindow, screen }, { width, height }) => {
         const main = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!;
         main.setContentSize(width, height);
-        return { took: main.getContentSize(), zoom: main.webContents.getZoomFactor() };
+        // On macOS's material, the window says it took the size and is cut to the screen's a moment later, so the
+        // screen's is read too.
+        const { workArea } = screen.getDisplayMatching(main.getBounds());
+        const [w, h] = main.getContentSize();
+        return { took: [Math.min(w!, workArea.width), Math.min(h!, workArea.height)], zoom: main.webContents.getZoomFactor() };
       }, next);
       if (emulated || took[0] !== next.width || took[1] !== next.height) {
         await emulate(next);

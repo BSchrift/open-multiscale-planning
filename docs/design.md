@@ -340,8 +340,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
-  opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
-  (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
+  opens. On desktop it hangs at a point in the popover look; the Mac app's are macOS's own menu, drawn at
+  the same point (`nativeMenu`), whichever screen opened it. A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
   where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
   a point over the page, so the reference page doesn't hold it; its component test does.
@@ -538,6 +538,24 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.
 
+## The Mac app's window
+
+- **A chrome layer in macOS's own materials.** No title bar: the traffic lights sit over the sidebar, which is on macOS's
+  sidebar material with the page's ground only to its right, and the capture panel is on its popover material at
+  Spotlight's height, its line at Title (`styles/titlebar.css`, `electron/capture.css`). Words on a material take macOS's
+  label colour, `--mac-label`. Under Reduce transparency or Increase contrast the page draws the opaque `--mac-sidebar`
+  itself, and `tokens.test.ts` checks the pair.
+- **Dragged from the strip over the sidebar and from a page's head** while the page is at its top. Whatever can be pressed
+  there takes itself out of the drag region, and so does every layer over it.
+- **One command list** (`platform/commands.ts`): each command's words, keys, icon and danger once, read by the sidebar, the
+  menu bar and its icon's menu (`electron/menuBar.ts`), Keyboard shortcuts (`app/Mac.tsx`) and right-click menus (`choice` in
+  `Menu.tsx`). A command chosen from the menu bar does what its button does, and is greyed out during setup and while a
+  dialog is open.
+- **Text size sets the point** (`--pt`), so one scale drives both layouts on the phone's curve. The layout goes by the
+  window's width alone, and keys, right-clicks and keycaps by whether there's a mouse and keyboard (`app/pointer.ts`).
+- **One version,** the day the running bundle was built: 2026.12.15 in About, in Settings and in "Updated to 2026.12.15."
+- **A dialog of macOS's names what it's about:** Quit without saving Return the books? One line of why, at most.
+
 ## Do and don't
 
 - **Do** take every colour, size, space, radius, shadow, layer and duration from a token. **Don't** type a raw value
@@ -554,7 +572,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 `npm test` in `frontend` runs them, and CI fails a pull request that breaks one:
 
-- `styles/tokens.test.ts`: the 26 roles, the 16 tag colours and the derived colours in both themes, every contrast
+- `styles/tokens.test.ts`: the 26 roles, the 16 tag colours, the derived colours and the Mac sidebar's two in both themes, every contrast
   pair (a tag's name at 6.5:1 on its fill), each again on a raised sheet, that no accent is a kind's colour, the budget
   (seven text styles at two weights, eight spacing steps, four radii plus the pill and circle, three shadows, six
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.

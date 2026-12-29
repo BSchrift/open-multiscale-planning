@@ -278,7 +278,7 @@ function TaskPopup(props: {
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
   const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
-  const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
+  const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError, undefined, task.title);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();

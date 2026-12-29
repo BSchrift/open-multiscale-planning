@@ -94,6 +94,11 @@
   --disabled-ink: var(--ink-3);
   --disabled-edge: var(--hairline);
 
+  /* The Mac app's sidebar on macOS's material: its label colour, as it draws its own sidebars' words
+     (systemPreferences.getColor), and the opaque colour the sidebar takes under Reduce transparency or Increase
+     contrast. Copies, as a page can't read them. */
+  --mac-label: #000000d9;
+  --mac-sidebar: #ececec;
   /* Elevation: three shadows and the scrim. */
   /* Cards. */
   --shadow-1: 0 1px 2px rgba(30, 33, 38, 0.06), 0 2px 8px rgba(30, 33, 38, 0.05);
@@ -276,6 +281,9 @@
     /* Placing at 16%: the block being placed. */
     --placing-tint: #f5944d29;
 
+    /* The Mac app's sidebar on macOS's material. */
+    --mac-label: #ffffffd9;
+    --mac-sidebar: #323232;
     /* Elevation: three shadows and the scrim. */
     /* Cards, with a 1px highlight along the top edge so a card reads as lifted off the dark ground. */
     --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -365,6 +373,9 @@
   /* Placing at 16%: the block being placed. */
   --placing-tint: #f5944d29;
 
+  /* The Mac app's sidebar on macOS's material. */
+  --mac-label: #ffffffd9;
+  --mac-sidebar: #323232;
   /* Elevation: three shadows and the scrim. */
   /* Cards, with a 1px highlight along the top edge so a card reads as lifted off the dark ground. */
   --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -421,4 +432,14 @@
 :root[data-platform='ios'] {
   font: -apple-system-body;
   --pt: calc(1rem / 17);
+}
+
+/* The browser's and the Mac's Text size (Settings): Large and Larger, desktop's Body at 19 and 23. One point, so both
+   layouts scale by it on the phone's curve, and a window narrow enough for the phone layout keeps the size chosen. */
+:root[data-textsize='large'] {
+  --pt: calc(19px / 15);
+}
+
+:root[data-textsize='larger'] {
+  --pt: calc(23px / 15);
 }

@@ -270,6 +270,40 @@ describe('Toast', () => {
     }
   });
 
+  it('stays while a screen reader runs when it has Undo, so there is time to reach it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const platform = { ...(await createTestPlatform()), screenReader: () => true };
+      render(
+        <AppProvider platform={platform} clock={fixedClock(0)} layout="desktop">
+          <ToastProvider>
+            <div data-layout="desktop">
+              <Host undo={vi.fn()} />
+            </div>
+          </ToastProvider>
+        </AppProvider>,
+      );
+      fireEvent.click(screen.getByText('go'));
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+      // Its Close, and another page showing, put it away; the page its own change opens, in the same moment, doesn't.
+      const showPage = async (page: string) => {
+        document.documentElement.dataset.page = page;
+        await act(async () => undefined);
+      };
+      await showPage('week');
+      expect(screen.queryByText('Moved')).toBeNull();
+      fireEvent.click(screen.getByText('go'));
+      await showPage('today');
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+      expect(screen.queryByText('Moved')).toBeNull();
+    } finally {
+      delete document.documentElement.dataset.page;
+      vi.useRealTimers();
+    }
+  });
+
   it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to reach Undo", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.multiscaleToastsStay = true;
@@ -895,7 +929,7 @@ describe('Menu', () => {
   });
 
   it("passes each key to the Mac app's own menu, in Apple's title case", () => {
-    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
+    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
     expect(nativeMenu([{ id: 'move', label: 'Move to', submenu: [{ id: 'next', label: 'Next free time, 5pm' }] }])).toEqual([
       { id: 'move', label: 'Move To', submenu: [{ id: 'next', label: 'Next Free Time, 5pm' }] },
     ]);

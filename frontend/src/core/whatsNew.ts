@@ -25,6 +25,9 @@ export const WHATS_NEW_KEY = 'multiscale.whatsNew.seen';
  */
 export const WHATS_NEW_IDS_KEY = 'multiscale.whatsNew.seenIds';
 
+/** Where a Mac keeps the build it last ran, so it knows an update of either kind, the app's or its web bundle's. */
+export const LAST_BUILD_KEY = 'multiscale.lastBuild';
+
 /** The most lines shown at once. Older unseen ones are dropped, so a phone back after months gets a short list. */
 export const WHATS_NEW_SHOWN = 6;
 
@@ -48,6 +51,12 @@ export function entriesFromFiles(files: Record<string, string>): WhatsNewEntry[]
 export function unseenEntries(entries: readonly WhatsNewEntry[], seen: Seen): WhatsNewEntry[] {
   const wasSeen = (id: number) => (seen === null ? false : 'ids' in seen ? seen.ids.has(id) : id <= seen.newest);
   return entries.filter((e) => !wasSeen(e.id)).slice(0, WHATS_NEW_SHOWN);
+}
+
+/** The lines Help › What's New opens: the newest, seen or not, with none left out that this device hasn't seen. */
+export function latestEntries(entries: readonly WhatsNewEntry[], seen: Seen): WhatsNewEntry[] {
+  const unseen = unseenEntries(entries, seen);
+  return [...unseen, ...entries.filter((e) => !unseen.includes(e))].slice(0, WHATS_NEW_SHOWN).sort((a, b) => b.id - a.id);
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;

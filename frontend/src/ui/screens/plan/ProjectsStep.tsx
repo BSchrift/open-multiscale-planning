@@ -242,7 +242,7 @@ function ProjectRow(props: RowProps) {
     setMenu(false);
     setAsking(null);
   };
-  const { saveRef, leave } = useLeave(startDraft !== null && startDraft !== project.start, closeMenu, setMenuError);
+  const { saveRef, leave } = useLeave(startDraft !== null && startDraft !== project.start, closeMenu, setMenuError, undefined, project.title);
   const saveStart = (event: FormEvent) => {
     event.preventDefault();
     if (startDraft === null || startDraft === project.start) return closeMenu();

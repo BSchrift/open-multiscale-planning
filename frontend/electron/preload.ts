@@ -22,6 +22,10 @@ ipcRenderer.on('edit:undo', () => {
   if (!undo?.()) ipcRenderer.send('edit:text-undo');
 });
 
+// Whether an assistive app reads the screen, kept up to date as VoiceOver is turned on and off.
+let screenReader = ipcRenderer.sendSync('screen-reader:get') === true;
+ipcRenderer.on('screen-reader', (_event, on: boolean) => void (screenReader = on));
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
@@ -45,11 +49,23 @@ const bridge: ElectronBridge = {
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onDeepLink: (listener) => subscribe('deep-link', listener),
   onWake: (listener) => subscribe('power:wake', listener),
+  onOpenCapture: (listener) => subscribe('capture:open', () => void (listener() === false && ipcRenderer.send('capture:panel'))),
   onCapture: (listener) => subscribe('capture:save', listener),
   captureDone: (id, error) => ipcRenderer.send('capture:done', id, error),
   ready: () => ipcRenderer.send('app:ready'),
   setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),
-  showMenu: (items) => ipcRenderer.invoke('menu:show', items),
+  showMenu: (items, at) => ipcRenderer.invoke('menu:show', items, at),
+  onMenu: (options, listener) => {
+    const stop = subscribe('menu:command', listener);
+    ipcRenderer.send('menu:on', options);
+    return () => {
+      stop();
+      ipcRenderer.send('menu:on', null);
+    };
+  },
+  setUnsaved: (name) => ipcRenderer.send('unsaved', name),
+  screenReader: () => screenReader,
+  titleBar: 'inset',
   onUndo: (listener) => {
     undo = listener;
     return () => {

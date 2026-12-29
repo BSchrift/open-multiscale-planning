@@ -13,6 +13,7 @@ const KEYS: Record<string, [shown: string, said: string]> = {
   Escape: ['esc', 'Escape'],
   Enter: ['', 'Return'],
   Space: ['Space', 'Space'],
+  ',': [',', 'Comma'],
   ArrowUp: ['↑', 'Up Arrow'],
   ArrowDown: ['↓', 'Down Arrow'],
   ArrowLeft: ['←', 'Left Arrow'],

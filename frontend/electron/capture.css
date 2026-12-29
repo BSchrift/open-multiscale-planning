@@ -1,10 +1,48 @@
+/* The Mac capture panel: macOS's popover material at Spotlight's height, its line at Title in the app's font and macOS's
+   label colours. It can't read the app's stylesheet, so its colours are copies of tokens.css's, which tokens.test.ts
+   keeps the same. */
+@font-face {
+  font-family: 'Instrument Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('instrument-sans-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  /* macOS's label colours, as it draws its own text on a material (systemPreferences.getColor), and the opaque colour the
+     panel takes under Reduce transparency or Increase contrast. A page can't read them, so these are copies, and
+     tokens.test.ts checks each pair. */
+  --label: #000000d9;
+  --panel: #ececec;
+  --fs-title: 24px;
+  --lh-title: 30px;
+  --fs-label: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --label: #ffffffd9;
+    --panel: #323232;
+  }
+}
+
 html,
 body {
   height: 100%;
   margin: 0;
-  background: #fff;
-  color: #1e2126;
-  font: 18px system-ui, -apple-system, sans-serif;
+  background: transparent;
+  color: var(--label);
+  font-family: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: var(--fs-title);
+  line-height: var(--lh-title);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html,
+  body {
+    background: var(--panel);
+  }
 }
 
 body {
@@ -29,13 +67,17 @@ input {
 }
 
 input::placeholder {
-  color: #6b7079;
+  color: var(--label);
+  /* Quieter than what's typed, and still 4.5:1 with a bright window behind the material. */
+  opacity: 0.9;
 }
 
 [data-problem] {
   margin: 0;
-  color: #8f1e18;
-  font-size: 14px;
+  /* In the label colour, as no red holds against whatever shows through; its words say what went wrong. */
+  color: var(--label);
+  font-weight: 600;
+  font-size: var(--fs-label);
   white-space: nowrap;
 }
 
@@ -43,18 +85,62 @@ input::placeholder {
   display: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html,
-  body {
-    background: #1e2126;
-    color: #f1f1ed;
-  }
+/* The way on, as the panel has no buttons: Return's key, then what it does. */
+.again {
+  font-weight: 400;
+  color: var(--label);
+}
 
-  input::placeholder {
-    color: #a4a8ae;
-  }
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  margin-left: 4px;
+  border: 1px solid var(--label);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
 
-  [data-problem] {
-    color: #f3a59f;
-  }
+kbd > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Saved: the tick and what it saved where, in place of the field, until the panel goes. Nothing fades or moves. The
+   status is always there, empty and taking no room, so VoiceOver reads the words as they arrive. */
+[data-saved] {
+  display: flex;
+  flex: 0 0 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+[data-saved] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-saved] > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+body:not(.saved) [data-saved] > svg {
+  display: none;
+}
+
+body.saved [data-saved] {
+  flex: 1;
+}
+
+body.saved input {
+  display: none;
 }

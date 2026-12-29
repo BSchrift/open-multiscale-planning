@@ -54,7 +54,7 @@ import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
-import { pickChange } from '../pick/PickStep';
+import { pickChange } from '../../../../core/weekPick';
 import type { SuggestedTime } from '../pick/PickStep';
 import { queued, scheduleModel, waits } from './model';
 import type { Choices, SchedRow } from './model';

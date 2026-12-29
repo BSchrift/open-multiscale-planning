@@ -642,8 +642,6 @@ p {
   box-shadow: var(--shadow-3);
   text-align: center;
   animation: ck-in var(--dur-slow) var(--ease) both;
-  /* Moved so its check lands on the page's, where Toast.tsx found one. */
-  translate: var(--land, none);
 }
 
 /* The card's DoneCheck: the ring draws, then the tick. */

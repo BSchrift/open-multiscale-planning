@@ -83,7 +83,6 @@ describe('Inbox on desktop', () => {
   it('shows the quiet clear check and Inbox clear when it is empty, under the intro line', async () => {
     await renderScreen('inbox');
     const clear = await screen.findByText('Inbox clear');
-    expect(clear.closest('.inboxclear')).toHaveClass('centred');
     expect(clear.closest('.inboxclear')!.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
     // Plain text, outside any live region: what's heard as Process ends is the card's own message.
     expect(clear.closest('[aria-live]')).toBeNull();
@@ -131,7 +130,7 @@ describe('Inbox on phone', () => {
 
   it('shows Inbox clear when it is empty, the same before anything has ever been captured', async () => {
     await renderScreen('inbox', { layout: 'phone' });
-    expect((await screen.findByText('Inbox clear')).closest('.inboxclear')).toHaveClass('centred');
+    expect(await screen.findByText('Inbox clear')).toBeInTheDocument();
     expect(screen.queryByText(/Inbox is empty|Anything you capture lands here/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Process/ })).toBeNull();
   });

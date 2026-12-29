@@ -271,7 +271,6 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <DoneCheck quiet />
         </div>
         <InboxClear />
-        <InboxClear inline />
       </Part>
 
       <Part title="Controls">

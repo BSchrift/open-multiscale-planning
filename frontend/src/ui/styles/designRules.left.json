@@ -24,7 +24,6 @@
   "buttonrow": {
     "app/SwitchAccount.tsx": 1,
     "components/HowToUpdate.tsx": 1,
-    "components/attachments/Attachments.tsx": 1,
     "components/blocks/BlockPrompts.tsx": 2,
     "components/blocks/BlockSection.tsx": 1,
     "components/blocks/BothAsk.tsx": 1,
@@ -116,7 +115,6 @@
   },
   "label": {
     "components/EstimateSlider.tsx": 1,
-    "components/SearchSelect.tsx": 2,
     "components/attachments/Attachments.tsx": 2,
     "components/blocks/BlockPrompts.tsx": 1,
     "components/editors/CloseProject.tsx": 1,
@@ -176,7 +174,6 @@
     "app/SwitchAccount.tsx": 1,
     "app/WhatsNew.tsx": 1,
     "components/HowToUpdate.tsx": 1,
-    "components/SearchSelect.tsx": 1,
     "components/attachments/Attachments.tsx": 1,
     "components/blocks/BlockPrompts.tsx": 1,
     "components/blocks/BothAsk.tsx": 1,

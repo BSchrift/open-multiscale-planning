@@ -455,14 +455,15 @@ describe('Week on desktop', () => {
     await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
     const section = within(popup).getByRole('region', { name: 'Time block' });
     expect(within(section).getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
-    expect(await within(section).findByText('Write the report')).toBeVisible();
+    // Where, below, says where it belongs, once.
+    expect(within(section).queryByText('Write the report')).toBeNull();
     expect(within(section).getByRole('button', { name: 'Move…' })).toBeVisible();
     expect(within(section).getByRole('button', { name: 'Remove from calendar' })).toBeVisible();
     // Still to come and not today, so nothing to start or answer yet.
     expect(within(section).queryByRole('button', { name: /^Start/ })).toBeNull();
     expect(within(section).queryByRole('group', { name: 'How did it go?' })).toBeNull();
-    // The section comes first, then the task's own fields.
-    expect(section.compareDocumentPosition(within(popup).getByRole('slider', { name: 'Time estimate' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The section comes first, then the task's own.
+    expect(section.compareDocumentPosition(within(popup).getByRole('button', { name: /^When, / })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Draft the summary' })).toBeNull();
 
     // Esc closes it, and focus goes back to the block, not the page.

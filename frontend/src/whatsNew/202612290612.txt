@@ -1,0 +1,1 @@
+Esc or a press outside a popup closes what's open inside it first.

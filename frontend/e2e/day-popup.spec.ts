@@ -4,7 +4,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectNoSideways, expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
+import { expectNoSideways, expectTapTarget, openSection, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -34,6 +34,7 @@ for (const theme of ['light', 'dark'] as const) {
     } else await nav.getByRole('button', { name: 'One offs' }).click();
     await pane(page, 'One offs').getByRole('button', { name: 'Buy stamps', exact: true }).click();
     const popup = popupOf(page, 'Buy stamps');
+    await openSection(popup, 'When');
     await expect(popup.getByLabel('Day', { exact: true })).toHaveValue('2026-11-04');
     await popup.getByRole('switch', { name: 'Deadline' }).click();
     await popup.getByRole('switch', { name: 'Deadline' }).scrollIntoViewIfNeeded();
@@ -49,6 +50,7 @@ test("an Inbox item takes a day and a time range, and stays in the Inbox", async
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await pane(page, 'Inbox').getByRole('button', { name: 'Pick up the parcel', exact: true }).click();
   const popup = popupOf(page, 'Pick up the parcel');
+  await openSection(popup, 'When');
   await popup.getByRole('button', { name: 'Add day' }).click();
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-02');
   await popup.getByRole('button', { name: 'Add time' }).click();
@@ -102,6 +104,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
     await pane(page, 'Inbox').getByRole('button', { name: 'Pick up the parcel', exact: true }).click();
     const popup = popupOf(page, 'Pick up the parcel');
+    await openSection(popup, 'When');
     await addDayAndTime(page, popup, `popup-${info.project.name}-${theme}`, '2026-11-03');
     if (phone) for (const name of ['Clear day', 'Clear time']) await expectTapTarget(popup.getByRole('button', { name }));
     await popup.getByRole('button', { name: 'Clear day' }).click();

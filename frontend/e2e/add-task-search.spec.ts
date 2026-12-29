@@ -5,7 +5,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openSection, openSeeded, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -91,8 +91,9 @@ test("Pick's + Task finds the tasks you have, its project first; the week chip a
   await grid.getByRole('gridcell', { name: /^Revise chapter three/ }).click();
   const popup = page.getByRole('dialog', { name: 'Revise chapter three' });
   await expect(popup).toBeVisible();
-  await expect(popup.getByRole('combobox', { name: 'Belongs to' }).or(popup.getByRole('button', { name: /^Belongs to/ }))).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Where, / })).toBeVisible();
   await shoot(page, `pick-task-popup-${info.project.name}`);
+  await openSection(popup, 'When');
   await popup.getByRole('slider', { name: 'Time estimate' }).focus();
   // From 1h 30m to 2h, in 5 minute steps.
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
@@ -133,7 +134,7 @@ test("Pick's + One off finds One offs first, with the week chip", async ({ page 
   await shoot(page, `pick-oneoff-back-${info.project.name}`);
 });
 
-test("a project's Add task finds an Inbox task under Inbox, and its popup lists the project first in Belongs to", async ({ page }, info) => {
+test("a project's Add task finds an Inbox task under Inbox, and its popup lists the project first in Where", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
@@ -149,12 +150,11 @@ test("a project's Add task finds an Inbox task under Inbox, and its popup lists 
   await expect(popup).toBeVisible();
   // A click in the popup leaves the form under it open.
   await popup.getByRole('heading', { name: 'Chapter four notes from Sam' }).click();
-  const belongs = phone ? popup.getByRole('button', { name: /^Belongs to/ }) : popup.getByRole('combobox', { name: 'Belongs to' });
-  await belongs.click();
-  await expect(page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option').first()).toHaveText('Finish the first draft, Half the chapters');
+  await openSection(popup, 'Where');
+  await expect(popup.getByRole('listbox', { name: 'Places' }).getByRole('option').first()).toHaveText('Finish the first draft, Half the chapters');
   await shoot(page, `project-task-popup-belongs-${info.project.name}`);
   await page.keyboard.press('Escape');
-  if (phone) await expect(page.getByRole('dialog', { name: 'Belongs to' })).toHaveCount(0);
+  await expect(popup.getByRole('listbox', { name: 'Places' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(editor).toBeVisible();

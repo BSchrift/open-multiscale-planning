@@ -17,6 +17,7 @@ final class TaskUITests: ShellTestCase {
         // A list and italic from the bar, typing on between the marks with the keyboard up. The popup opens with the
         // keyboard down, so the field is tapped first.
         let description = app.page.textViews["Description"]
+        app.tapWeb(startingWith: "Description, ", until: description)
         app.tap(description)
         app.type("Weigh the flour ", into: description)
         app.tapWeb("Bulleted list")
@@ -39,6 +40,7 @@ final class TaskUITests: ShellTestCase {
         // A longer estimate and a new name save together, and Undo puts both back. The estimate's value opens the
         // system's wheel, as TaskPopupUITests shows, here turned an hour on; a tap above it closes it.
         let hours = app.pickerWheels.element(boundBy: 0)
+        app.tapWeb(startingWith: "When, ", until: app.webButton("30m, edit time estimate"))
         app.tap(app.webButton("30m, edit time estimate"), until: hours)
         hours.adjust(toPickerWheelValue: "1 hour")
         exists(app.webButton("1h 30m, edit time estimate"))
@@ -60,6 +62,7 @@ final class TaskUITests: ShellTestCase {
         let name = app.page.textFields["Name (optional)"]
         let link = app.page.links["Recipe"]
         app.tap(row, until: rename)
+        app.tapWeb(startingWith: "Attachments, ", until: app.webButton("Add link"))
         app.tapWeb("Add link", until: address)
         app.type("https://example.com/recipe", into: address)
         app.tap(name)

@@ -4,7 +4,7 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, go, openSection, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -34,11 +34,12 @@ test('types 5h 20m in the task popup, where an error and the field move nothing,
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   let popup = await openPopup(page, phone);
+  await openSection(popup, 'When');
   // Measured once the popup has finished coming in.
   await popup.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
   const value = popup.getByRole('button', { name: '2h, edit time estimate' });
   if (phone) await expectTapTarget(value);
-  const belongs = popup.getByText('Belongs to', { exact: true });
+  const belongs = popup.getByRole('button', { name: /^Where, / });
   const before = { value: await value.boundingBox(), belongs: await belongs.boundingBox() };
 
   await value.click();
@@ -65,7 +66,7 @@ test('types 5h 20m in the task popup, where an error and the field move nothing,
 
   await page.getByRole('button', { name: /^Edit task Draft the summary/ }).click();
   popup = page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
-  await expect(popup.getByRole('button', { name: '5h 20m, edit time estimate' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'When, No day, 5h 20m' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

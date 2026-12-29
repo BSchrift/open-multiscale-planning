@@ -7,7 +7,7 @@ import { formatTimeOfDay, localToInstant } from '../../../../core/dates';
 import { DRAWN_DAY } from '../../../../core/slots';
 import { getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
-import { typeTime } from '../../../app/testing';
+import { typeTime, unfolded } from '../../../app/testing';
 import { EST_STEPS } from '../../../components/EstimateSlider';
 import { openPlanning, seedWeek } from '../testing';
 
@@ -219,7 +219,7 @@ describe('Pick tasks: one list', () => {
     const row = open.closest<HTMLElement>('li')!;
     expect(within(row).getByText('No estimate')).toBeInTheDocument();
     await userEvent.click(open);
-    const popup = await popupOf('Outline chapter two');
+    const popup = unfolded(await popupOf('Outline chapter two'));
     expect(within(popup).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', 'No estimate');
     setEstimate(within(popup).getByRole('slider', { name: 'Time estimate' }), 90);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
@@ -233,7 +233,7 @@ describe('Pick tasks: one list', () => {
     const oneOffs = await screen.findByRole('region', { name: 'One offs' });
     expect(oneOffs).toHaveClass('oo');
     await userEvent.click(within(oneOffs).getByRole('button', { name: 'Edit task Call the plumber' }));
-    const popup = await popupOf('Call the plumber');
+    const popup = unfolded(await popupOf('Call the plumber'));
     await renameIn(popup, 'Call the plumber', 'Call the electrician');
     setEstimate(within(popup).getByRole('slider', { name: 'Time estimate' }), 30);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { instantMs } from '../../../core/dates';
-import { renderInApp, renderScreen } from '../../app/testing';
+import { renderInApp, renderScreen, unfolded } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { SplitAsk } from './SplitAsk';
 import type { Shortened } from './SplitAsk';
@@ -96,7 +96,7 @@ async function openStretch(layout: 'desktop' | 'phone') {
   await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
   const open = screen.getByRole('button', { name: /^Stretch/ });
   await userEvent.click(open);
-  await screen.findByRole('dialog', { name: 'Stretch' });
+  unfolded(await screen.findByRole('dialog', { name: 'Stretch' }), 'Where');
   const editor = () => screen.getByRole('dialog', { name: 'Stretch' });
   return { t, open, editor };
 }
@@ -131,7 +131,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     await expectUnchanged(t);
 
     await userEvent.click(open);
-    expect(await nameOf(await screen.findByRole('dialog', { name: 'Stretch' }))).toHaveValue('Stretch');
+    expect(await nameOf(unfolded(await screen.findByRole('dialog', { name: 'Stretch' })))).toHaveValue('Stretch');
     expect(within(editor()).getByLabelText('Usual time')).toHaveValue('07:00');
   });
 

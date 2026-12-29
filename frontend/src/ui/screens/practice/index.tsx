@@ -14,6 +14,7 @@ import { formatDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { planningWeekOf } from '../../../core/planning';
 import { blockRow } from '../../../core/queries';
+import type { Clock } from '../../../core/clock';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Fields, Objective, Practice } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
@@ -22,10 +23,13 @@ import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { GoalSelect, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
-import { ScheduleFields } from '../../components/editors/PracticeSchedule';
+import { practiceRule, scheduleFields, ScheduleFields } from '../../components/editors/PracticeSchedule';
 import { HomeNotes } from '../notes/NoteList';
 import { TaskPopupFor } from '../task';
 import { PopupShell } from '../task/PopupShell';
+import { PopupSection, useSections } from '../task/sections';
+import { unscheduledItems, UnscheduledSection } from '../task/UnscheduledSection';
+import type { LaneItem } from '../week/data';
 
 /** Over the page: params block, for a session or planning, with practice or planning; or practice alone, with no block. */
 export default function Screen(props: ScreenProps) {
@@ -53,27 +57,32 @@ const closed = (close: () => void) => () => {
   return true;
 };
 
-async function loadPractice(sql: Sql, id: string) {
-  return { practice: await getRecord(sql, 'practice', id), goals: await listRecords(sql, 'objective') };
+async function loadPractice(sql: Sql, id: string, clock: Clock, fromBlock: boolean) {
+  const practice = await getRecord(sql, 'practice', id);
+  const waiting = !practice || practice.deleted_at || fromBlock ? [] : await unscheduledItems(sql, clock, { practice });
+  return { practice, goals: await listRecords(sql, 'objective'), waiting };
 }
 
 /** close has the fields Save wrote, for Goals, whose row moves to the practice's new goal. */
 export function PracticePopupFor(props: { id: string; close(saved?: Fields<'practice'>): void; block?: ReactNode }) {
   const { id, close } = props;
-  const data = useQuery((sql) => loadPractice(sql, id), [id]).data;
+  const fromBlock = !!props.block;
+  const data = useQuery((sql, clock) => loadPractice(sql, id, clock, fromBlock), [id, fromBlock]).data;
   // Deleted, here or on another device, it has nothing left to show.
   const gone = !!data && (!data.practice || !!data.practice.deleted_at);
   useEffect(() => {
     if (gone) close();
   }, [gone, close]);
   if (!data?.practice || gone) return null;
-  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} />;
+  return <PracticePopup key={id} practice={data.practice} goals={data.goals} waiting={data.waiting} close={close} block={props.block} />;
 }
 
-function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode }) {
+function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; waiting: readonly LaneItem[]; close(saved?: Fields<'practice'>): void; block?: ReactNode }) {
   const { practice: p, close } = props;
   const draft = usePracticeDraft(p, { onClose: close });
   const { paused, pause, end } = usePracticeActions(p, close);
+  const sections = useSections();
+  const goal = props.goals.find((g) => g.id === draft.form.objective_id);
   if (p.state === 'ended') {
     return (
       <PopupShell label={p.title} name={p.title} leave={closed(close)} close={close}>
@@ -100,16 +109,26 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
       }}
     >
       {props.block || (
-        <section className="taskacts" aria-label="Actions">
-          <div className="row blocksecacts">
-            <Button size="compact" type="button" onClick={() => void pause()}>
-              {paused ? 'Resume practice' : 'Pause practice'}
-            </Button>
-          </div>
-        </section>
+        <>
+          <UnscheduledSection items={props.waiting} />
+          <section className="taskacts" aria-label="Actions">
+            <div className="row blocksecacts">
+              <Button size="compact" type="button" onClick={() => void pause()}>
+                {paused ? 'Resume practice' : 'Pause practice'}
+              </Button>
+            </div>
+          </section>
+        </>
       )}
-      <GoalSelect goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
-      <ScheduleFields value={draft.form.schedule} onChange={(schedule) => draft.edit({ schedule })} daysError={draft.daysError} mondayRef={draft.monday} />
+      <div className="popsecs">
+        {/* With no days chosen it's open, as that's what Save asks for. */}
+        <PopupSection {...sections.of('When')} open={sections.of('When').open || !!draft.daysError} value={practiceRule({ ...p, ...scheduleFields(draft.form.schedule) } as Practice)}>
+          <ScheduleFields value={draft.form.schedule} onChange={(schedule) => draft.edit({ schedule })} daysError={draft.daysError} mondayRef={draft.monday} />
+        </PopupSection>
+        <PopupSection {...sections.of('Where')} empty={!goal} value={goal?.title ?? 'No goal'}>
+          <GoalSelect goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
+        </PopupSection>
+      </div>
       <HomeNotes home={{ type: 'practice', id: p.id }} />
     </PopupShell>
   );

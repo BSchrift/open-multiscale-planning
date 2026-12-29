@@ -229,12 +229,114 @@
   }
 }
 
-/* Opened from a block on a calendar: that block's own section, set apart above the task's fields. */
+/* Opened from a block on a calendar, that block's own section, and Unscheduled for work waiting for a time: plain, over
+   the first section's line. */
 [data-layout] .taskpopbody > .blocksec {
   flex: none;
-  padding: var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--wash);
+}
+
+[data-layout] .blocksec h3 {
+  color: var(--ink);
+  font-size: inherit;
+}
+
+/* The sections (sections.tsx): rows the popup's width, a line over each, that say what they hold and open in place. */
+[data-layout] .popsecs {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+[data-layout] .popsec {
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout] .popsecrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+
+[data-layout] .popseclabel {
+  flex: 0 0 6.5em;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+[data-layout] .popsecvalue {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+[data-layout] .popsecvalue > .kindmark {
+  margin-inline-end: var(--space-2);
+}
+
+[data-layout] .popsecrow.empty .popsecvalue {
+  color: var(--ink-3);
+}
+
+[data-layout] .popsecrow > .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+@media (hover: hover) {
+  [data-layout] .popsecrow:hover > .ico {
+    color: var(--ink);
+  }
+}
+
+/* At the accessibility sizes the value goes under its label. */
+[data-layout='phone'] .big .popsecrow {
+  flex-wrap: wrap;
+}
+
+[data-layout='phone'] .big .popseclabel {
+  flex: 1 1 auto;
+}
+
+[data-layout='phone'] .big .popsecvalue {
+  flex: 1 0 100%;
+  order: 1;
+}
+
+[data-layout='phone'] .big .popsecvalue:empty {
+  display: none;
+}
+
+[data-layout] .popsecbody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+/* The row over it is its label. */
+[data-layout] .popsecbody :is(.attachname, .notesname, .tagfieldsec > :is(label, span:not(.sr))) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* With its label the row's, Edit goes to the end of its line. */
+[data-layout] .popsecbody .notesedit {
+  margin-inline-start: auto;
+}
+
+[data-layout] .popsecnote:empty {
+  display: none;
 }
 
 [data-layout] .blocksec:focus:not(:focus-visible) {

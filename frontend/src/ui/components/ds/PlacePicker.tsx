@@ -20,6 +20,12 @@ export interface Place {
   kind?: Kind;
   /** Indented under the place above it: a milestone under its project. */
   depth?: 0 | 1 | 2;
+  /** Why it can't be chosen here, such as a goal's own tasks for one that repeats. */
+  off?: string;
+  /** Its name in the list, under what it's in, where that's shorter. */
+  short?: string;
+  /** Set apart from the rest by a line under it. */
+  split?: boolean;
 }
 
 export interface PlaceGroup {
@@ -54,11 +60,12 @@ export function PlaceList(props: ListProps) {
           key: p.id,
           // Its name, then its kind, unless the name says it: "Make a starter, project".
           said: p.kind && KIND_SAID[p.kind] && p.name !== 'One offs' ? `${p.name}, ${KIND_SAID[p.kind]}` : p.name,
-          className: `placeopt depth${p.depth ?? 0}`,
+          off: p.off,
+          className: `placeopt depth${p.depth ?? 0}${p.split ? ' pksplit' : ''}`,
           body: (
             <>
               {p.kind && <KindMark kind={p.kind} />}
-              <span className="placename">{mark(p.name, query)}</span>
+              <span className="placename">{mark(q ? p.name : (p.short ?? p.name), query)}</span>
             </>
           ),
         })),
@@ -73,7 +80,7 @@ export function PlaceList(props: ListProps) {
       setLit(step(choices, lit < 0 ? (down ? -1 : choices.length) : lit, down ? 1 : -1));
     } else if (event.key === 'Enter' && choices[lit]) {
       event.preventDefault();
-      props.onPick(choices[lit].key);
+      if (!choices[lit].off) props.onPick(choices[lit].key);
     }
   };
   return (

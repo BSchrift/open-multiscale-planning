@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openSection, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -227,8 +227,9 @@ test('edits a practice with no goal and links it to one', async ({ page }, info)
   await page.getByRole('button', { name: phone ? 'Practices with no goal' : 'Practices with no goal 1 practice', exact: true }).click();
   await page.getByRole('button', { name: /^Stretch/ }).click();
   const scope = page.getByRole('dialog', { name: 'Stretch' });
+  await openSection(scope, 'When', 'Where');
   await expect(scope.getByRole('slider', { name: 'Each session' })).toBeVisible();
-  await scope.getByLabel('Goal', { exact: true }).selectOption('Run a 10k');
+  await scope.getByRole('combobox', { name: 'Goal' }).selectOption('Run a 10k');
   // Nothing changes until Save.
   await expect(page.getByRole('button', { name: /^Run a 10k/ })).toContainText('Nothing active.');
   if (phone) {
@@ -254,6 +255,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
     return page.getByRole('dialog', { name: 'Stretch' });
   };
   let editor = await open();
+  await openSection(editor, 'When');
   // Arrow keys move between the radios of each group, as native radios do.
   await editor.getByRole('radio', { name: 'Set days' }).focus();
   await page.keyboard.press('ArrowRight');
@@ -297,6 +299,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   // Reopened, it reads as it was saved.
   await page.getByRole('button', { name: /^Stretch/ }).click();
   editor = page.getByRole('dialog', { name: 'Stretch' });
+  await openSection(editor, 'When');
   await expect(editor.getByRole('group', { name: 'Days' }).getByRole('checkbox', { checked: true })).toHaveCount(3);
   await expect(editor.getByRole('switch', { name: 'Different time on some days' })).toBeChecked();
   await expect(editor.getByRole('group', { name: 'Time on each day' }).getByLabel('Friday', { exact: true })).toHaveValue('09:30');

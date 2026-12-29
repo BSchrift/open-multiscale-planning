@@ -176,18 +176,25 @@ export async function expectTapTarget(target: Locator): Promise<void> {
 }
 
 /** A main area's page. */
-/** Takes a place from a task popup's Belongs to: its field opens the list, under it on desktop and in a sheet on phone. */
-export async function belongsTo(page: Page, popup: Locator, place: string): Promise<void> {
-  await popup.getByLabel('Belongs to').click();
-  await page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name: place, exact: true }).click();
+/** Opens sections of a task's or practice's popup, each in place from its row, those not open yet. */
+export async function openSection(popup: Locator, ...names: ('When' | 'Where' | 'Tags' | 'Description' | 'Attachments')[]): Promise<void> {
+  for (const name of names) {
+    const row = popup.locator(`[data-section="${name}"] > button`);
+    if ((await row.getAttribute('aria-expanded')) === 'false') await row.click();
+  }
 }
 
-/** Where a task popup's Belongs to says the task goes: the field's text on desktop, its button's name on phone. */
-export async function expectBelongs(popup: Locator, place: string, phone: boolean): Promise<void> {
-  if (phone) await expect(popup.getByRole('button', { name: `Belongs to: ${place}`, exact: true })).toBeVisible();
-  else await expect(popup.getByRole('combobox', { name: 'Belongs to' })).toHaveValue(place);
+/** Takes a place from a task popup's Where, found by its full name. */
+export async function belongsTo(_page: Page, popup: Locator, place: string): Promise<void> {
+  await openSection(popup, 'Where');
+  await popup.getByRole('combobox', { name: 'Search places' }).fill(place);
+  await popup.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: new RegExp(`^${place}(, project)?$`) }).click();
 }
 
+/** Where a task popup says the task goes, in its Where row. */
+export async function expectBelongs(popup: Locator, place: string): Promise<void> {
+  await expect(popup.getByRole('button', { name: `Where, ${place}`, exact: true })).toBeVisible();
+}
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);
 export const account = (page: Page) => pane(page, 'Settings').getByRole('region', { name: 'Account' });
 

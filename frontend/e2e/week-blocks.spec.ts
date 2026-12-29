@@ -84,7 +84,8 @@ test("desktop: a practice's block opens its popup and Esc gives focus back, and 
   const popup = page.getByRole('dialog', { name: 'Draft the summary' });
   const section = popup.getByRole('region', { name: 'Time block' });
   await expect(section.getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
-  await expect(section).toContainText('Project: Annual report');
+  // Where, below, says where it belongs, once.
+  await expect(section).not.toContainText('Annual report');
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await expect(summary).toBeFocused();
@@ -93,7 +94,7 @@ test("desktop: a practice's block opens its popup and Esc gives focus back, and 
   await page.getByRole('button', { name: 'Paint the fence, Mon Nov 2, 9am to 10am, One off. Done.' }).click();
   const fence = page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('region', { name: 'Time block' });
   await expect(fence.getByText('Done', { exact: true })).toBeVisible();
-  await expect(fence).toContainText('One off: No date');
+  await expect(fence).not.toContainText('No date');
   expect(errors).toEqual([]);
 });
 

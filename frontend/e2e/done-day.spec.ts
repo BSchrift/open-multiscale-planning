@@ -68,7 +68,7 @@ test('the totals split time worked by kind, a finished task’s name opens its p
 
   await finished.getByRole('button', { name: 'Draft the summary' }).click();
   const popup = page.locator('.sheet.taskpop[aria-label="Draft the summary"]');
-  await expect(popup.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '1h 30m');
+  await expect(popup.getByRole('button', { name: 'When, No day, 1h 30m' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`done-${info.project.name}.png`), fullPage: true });

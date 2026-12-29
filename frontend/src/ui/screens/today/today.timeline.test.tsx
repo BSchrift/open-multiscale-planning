@@ -28,10 +28,10 @@ describe('the timeline', () => {
     await userEvent.click(el);
     const popup = await taskPopup('Write the report');
     expect(screen.queryByRole('region', { name: 'Write the report' })).toBeNull();
-    // The block's own time, what it belongs to and what can be done to it, above the task's fields.
+    // The block's own time and what can be done to it, above the task's sections; Where says where it belongs.
     const section = within(popup).getByRole('region', { name: 'Time block' });
     expect(within(section).getByText('Mon Nov 2, 4pm to 5pm')).toBeVisible();
-    expect(await within(section).findByText('Write more > Finish the essay')).toBeVisible();
+    expect(within(section).queryByText(/Finish the essay/)).toBeNull();
     expect(within(section).getByRole('button', { name: 'Start now' })).toBeVisible();
     expect(within(section).getByRole('button', { name: 'Remove from calendar' })).toBeVisible();
     // Esc closes it, and focus goes back to the block.

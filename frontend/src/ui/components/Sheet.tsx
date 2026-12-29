@@ -10,7 +10,7 @@ import { FlowFrame, PaneShown } from '../app/nav';
 import { useApp } from '../app/store';
 import { PinnedBar } from './ds/Bars';
 import { SheetHead } from './ds/SheetHead';
-import { useDialogFocus } from './useDialogFocus';
+import { dismissPart, useDialogFocus } from './useDialogFocus';
 
 export function Sheet(props: {
   label: string;
@@ -44,6 +44,8 @@ export function Sheet(props: {
   const [root] = useState(() =>
     shown !== null ? document.querySelector<HTMLElement>('[data-layout]') : ((flow?.current?.firstElementChild as HTMLElement | null | undefined) ?? null),
   );
+  /** A press outside closes the newest part open in it first, as Esc does. */
+  const away = () => void (dismissPart(ref.current) || props.onClose());
   // Out of sight with the pane it opened from, as it was when it was drawn inside it.
   const hide = shown === false || props.hidden ? { visibility: 'hidden' as const } : undefined;
   const sheet = (
@@ -69,11 +71,11 @@ export function Sheet(props: {
   const drawn =
     layout === 'phone' ? (
       <>
-        <button className="scrim" type="button" aria-label="Close" tabIndex={-1} style={hide} onClick={props.onClose} />
+        <button className="scrim" type="button" aria-label="Close" tabIndex={-1} style={hide} onClick={away} />
         {sheet}
       </>
     ) : (
-      <div className="overlay" style={hide} onClick={props.onClose}>
+      <div className="overlay" style={hide} onClick={away}>
         {sheet}
       </div>
     );

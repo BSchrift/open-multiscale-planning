@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, go, openSeeded } from './seed';
+import { expectTapTarget, go, openSection, openSeeded } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
 
@@ -74,6 +74,7 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await expect(popup).toHaveCount(0);
 
   await row.click();
+  await openSection(popup, 'Description');
   await popup.getByRole('textbox', { name: 'Description' }).fill('Start from the **Q3 numbers**.');
   await page.keyboard.press('Escape');
   const unsaved = popup.getByRole('alert');
@@ -94,7 +95,7 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await expect(page.locator('.toast')).toHaveCount(0);
   await expect(row).toBeVisible();
   await row.click();
-  await expect(popup.getByRole('textbox', { name: 'Description' })).toHaveValue('');
+  await expect(popup.getByRole('button', { name: 'Description, None' })).toBeVisible();
 
   // A name can't be saved blank.
   await popup.getByRole('button', { name: 'Rename Draft the summary' }).click();

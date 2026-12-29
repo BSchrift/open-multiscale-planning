@@ -1,6 +1,6 @@
 import { expect, opensOutside, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openSection, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -43,7 +43,8 @@ test('writes a description with the bar, shows it formatted, and opens its links
   await openProject(page, phone);
   let editor = await editTask(page);
 
-  const field = editor.getByLabel('Description');
+  await openSection(editor, 'Description');
+  const field = editor.getByRole('textbox', { name: 'Description' });
   await field.fill('Use the Q3 numbers first.\nCheck the totals with finance\nSend it to Sam by Friday');
   // Bold from the bar, on the selected words.
   await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(8, 18));
@@ -99,7 +100,8 @@ test('stops a description at the limit and counts the last tenth', async ({ page
   }
   await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Return the drill' });
-  const field = form.getByLabel('Description');
+  await openSection(form, 'Description');
+  const field = form.getByRole('textbox', { name: 'Description' });
   await field.fill('x'.repeat(MAX_NOTES - 1));
   await expect(form.getByText('19,999 of 20,000')).toBeVisible();
   await toEnd(field);

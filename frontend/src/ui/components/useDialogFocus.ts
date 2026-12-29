@@ -78,6 +78,36 @@ export function useLayer(ref: RefObject<HTMLElement | null>, { modal = true, ine
   return useCallback(() => leave.current(), []);
 }
 
+// The parts open inside a layer that aren't layers themselves: a list under a field, a form opened in place. The same
+// stack dismisses them: whatever would close the layer, Esc, a press on its scrim or a drag down, closes the newest part
+// open in it first.
+interface Part {
+  el: HTMLElement;
+  close(): void;
+}
+const parts: Part[] = [];
+
+/** While `close` is given, the part is on the dismiss stack. */
+export function useDismiss(ref: RefObject<HTMLElement | null>, close: (() => void) | null) {
+  const run = useRef(close);
+  run.current = close;
+  const on = !!close;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !on) return;
+    const part = { el, close: () => run.current?.() };
+    parts.push(part);
+    return () => void parts.splice(parts.indexOf(part), 1);
+  }, [ref, on]);
+}
+
+/** Closes the newest part open in a layer, if there's one: whether it did, so the layer stays. */
+export function dismissPart(layer: HTMLElement | null): boolean {
+  const part = parts.findLast((p) => layer && p.el.closest('[data-layer]') === layer);
+  part?.close();
+  return !!part;
+}
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
@@ -111,7 +141,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
       if (modal && own && own !== element) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
-        close.current();
+        if (!dismissPart(element)) close.current();
       } else if (event.key === 'Tab' && modal) {
         const items = focusables();
         const first = items[0];

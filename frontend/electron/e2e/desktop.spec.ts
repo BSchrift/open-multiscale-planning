@@ -607,7 +607,7 @@ test('closing the window keeps the edits not yet saved in an open task, for when
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
   await running.evaluate(({ app: a }) => void a.emit('activate'));
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
-  await expect(popup.getByLabel('Description')).toHaveValue('Two are overdue');
+  await expect(popup.getByRole('textbox', { name: 'Description' })).toHaveValue('Two are overdue');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText('Saved Return the books.');
   const notes = await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT notes FROM task WHERE title = 'Return the books'", []));
@@ -745,7 +745,8 @@ async function unsavedEdit(page: Page) {
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await page.locator('.pane:visible .inboxrow').getByRole('button', { name: 'Return the books', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Return the books' });
-  await popup.getByLabel('Description').fill('Two are overdue');
+  await popup.getByRole('button', { name: /^Description, / }).click();
+  await popup.getByRole('textbox', { name: 'Description' }).fill('Two are overdue');
   return popup;
 }
 
@@ -763,7 +764,7 @@ test('quitting with edits not yet saved in an open task asks first, and Cancel k
   await running.evaluate(({ app: a }) => a.quit());
   await expect.poll(() => dialogsSaid(running)).toEqual([UNSAVED_ON_QUIT]);
   expect(await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
-  await expect(popup.getByLabel('Description')).toHaveValue('Two are overdue');
+  await expect(popup.getByRole('textbox', { name: 'Description' })).toHaveValue('Two are overdue');
   // Not left half quit: closing the window hides it again, and capture still opens.
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);

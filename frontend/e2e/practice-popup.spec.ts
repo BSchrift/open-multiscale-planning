@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectNoSideways, expectTapTarget, openSeeded } from './seed';
+import { expectNoSideways, expectTapTarget, openSection, openSeeded } from './seed';
 import { askOnBlock, closeWaiting, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -59,7 +59,8 @@ async function shoot(page: Page, target: Locator, path: (theme: string) => strin
 async function expectFrame(popup: Locator, first: 'Time block' | 'Actions', phone: boolean) {
   await expect(popup).toHaveClass(/\btaskpop\b/);
   await expect(popup.getByRole('region', { name: first })).toBeVisible();
-  await expect(popup.getByLabel('Goal')).toBeVisible();
+  await openSection(popup, 'When', 'Where');
+  await expect(popup.getByRole('combobox', { name: 'Goal' })).toBeVisible();
   await expect(popup.getByRole('group', { name: 'How often' })).toBeVisible();
   await expect(popup.locator('.taskpopbar').getByRole('button')).toHaveText(['Drop practice', 'Cancel', 'Save']);
   if (phone) {
@@ -77,17 +78,18 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
 
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
+  await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await expectFrame(popup, 'Time block', phone);
   await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
-  await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
-  await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
+  await popup.getByRole('combobox', { name: 'Goal' }).selectOption({ label: 'Keep fit' });
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.locator('.toast')).toContainText('Saved Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await openBlock(page, later, phone);
-  await expect(popup.getByLabel('Goal')).toHaveValue('g');
+  await openSection(popup, 'Where');
+  await expect(popup.getByRole('combobox', { name: 'Goal' })).toHaveValue('g');
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // The Now card's name opens it with the session under way; on phone, the block under way does.

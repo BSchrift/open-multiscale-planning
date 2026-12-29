@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Practice } from '../../../core/types';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, unfolded } from '../../app/testing';
 import { practiceRule } from './PracticeEditor';
 
 afterEach(() => {
@@ -44,7 +44,7 @@ async function open(fields: Partial<Practice> = {}, layout: 'desktop' | 'phone' 
   await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
   const row = screen.getByRole('button', { name: /^Morning run/ });
   await userEvent.click(row);
-  const editor = await screen.findByRole('dialog', { name: 'Morning run' });
+  const editor = unfolded(await screen.findByRole('dialog', { name: 'Morning run' }));
   const days = () => within(editor).getByRole('group', { name: /^(Days|Preferred days)$/ });
   const day = (name: string) => within(days()).getByRole('checkbox', { name });
   const save = async () => userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
@@ -191,7 +191,7 @@ describe('the practice editor', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
-    const editor = await screen.findByRole('dialog', { name: 'Morning run' });
+    const editor = unfolded(await screen.findByRole('dialog', { name: 'Morning run' }));
     await userEvent.click(within(editor).getByRole('checkbox', { name: 'Thursday' }));
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(said)).toBeVisible();
@@ -207,7 +207,7 @@ describe('the practice editor', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
-    const editor = await screen.findByRole('dialog', { name: 'Morning run' });
+    const editor = unfolded(await screen.findByRole('dialog', { name: 'Morning run' }));
     fireEvent.change(within(editor).getByLabelText('Usual time'), { target: { value: '07:30' } });
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Morning run: 30m on Tue and Wed, around 7:30am. Moved 2 sessions to 7:30am.')).toBeVisible();
@@ -226,7 +226,7 @@ describe('the practice editor', () => {
     const live = async () => (await listRecords(t.db, 'time_block')).filter((b) => !b.cancelled).length;
     await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
-    const popup = await screen.findByRole('dialog', { name: 'Morning run' });
+    const popup = unfolded(await screen.findByRole('dialog', { name: 'Morning run' }));
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
     expect(await screen.findByText('Paused Morning run. Removed 2 sessions from the calendar.')).toBeVisible();
     expect(await live()).toBe(0);

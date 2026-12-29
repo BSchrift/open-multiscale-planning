@@ -169,11 +169,17 @@ test("Today opened from the current plan: from the edge the swipe goes back, and
   await screenStill(page);
   const heading = page.locator('.pane[aria-hidden="false"] .tdhead h1');
   await expect(heading).toHaveText('Today');
-  await slowTo(page, 80, { x: 360, y: 600 });
+  // Low enough on the day that it's clear of the strip over it, and above the tab bar.
+  const y = await page.locator('.pane[aria-hidden="false"] .tdpager').evaluate((el) => {
+    el.scrollIntoView({ block: 'start' });
+    const strip = el.closest('.pane')!.querySelector('.sfbg')!.getBoundingClientRect().bottom;
+    return Math.min(Math.max(el.getBoundingClientRect().top, strip) + 60, innerHeight - 160);
+  });
+  await slowTo(page, 80, { x: 360, y });
   await expect(heading).toHaveText('Tomorrow');
-  await slowTo(page, 340, { x: 40, y: 600 });
+  await slowTo(page, 340, { x: 40, y });
   await expect(heading).toHaveText('Today');
-  await slowTo(page, 300, { x: 6, y: 600 });
+  await slowTo(page, 300, { x: 6, y });
   await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();
 });
 

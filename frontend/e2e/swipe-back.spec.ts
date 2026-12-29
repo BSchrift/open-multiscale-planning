@@ -20,7 +20,7 @@ const records: Seed[] = [
   { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: PROJECT, state: 'active', start: '2026-10-01', end: '2026-12-15' } },
   { type: 'milestone', id: 'm1', fields: { project_id: 'p1', title: 'First loaf', due: '2026-11-20' } },
   ...Array.from({ length: 14 }, (_, i): Seed => ({ type: 'task', id: `t${i}`, fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: `Bake loaf ${i + 1}`, estimate_min: 30 } })),
-  ...Array.from({ length: 16 }, (_, i): Seed => ({ type: 'objective', id: `h${i}`, fields: { title: `Room ${i + 1}`, state: 'active' } })),
+  ...Array.from({ length: 30 }, (_, i): Seed => ({ type: 'objective', id: `h${i}`, fields: { title: `Room ${i + 1}`, state: 'active' } })),
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -102,7 +102,7 @@ test('the page gone back to is scrolled where it was, with focus where a tap on 
   const plan = pane(page, 'Plan');
   const left = async (back: () => Promise<void>) => {
     await openCards(page);
-    await card.scrollIntoViewIfNeeded();
+    await plan.evaluate((el) => (el.scrollTop = 300));
     const top = await plan.evaluate((el) => el.scrollTop);
     expect(top).toBeGreaterThan(0);
     await card.click();
@@ -149,30 +149,33 @@ test('every page that slides in goes back with the swipe, to where Back says', a
       const button = page.getByRole('button', { name: `Back to ${back}`, exact: true });
       await expect(button).toBeVisible();
       await screenStill(page);
-      const label = await page.locator('.pane[aria-hidden="false"]').getAttribute('aria-label');
       await slowTo(page, 300);
       await expect(button).toHaveCount(0);
       await screenStill(page);
       const now = page.locator('.pane[aria-hidden="false"]');
-      expect(await now.getByRole('heading', { level: 1 }).first().textContent().catch(() => label)).not.toBe(name);
       // Where Back said: its tab, or the page by that name.
       expect([await now.getAttribute('aria-label'), await now.getByRole('heading', { level: 1 }).first().textContent()]).toContain(back);
     });
   }
 });
 
-test("Today opened from Plan: from the edge the swipe goes back, and further in it's still the day's", async ({ page }) => {
-  await openCards(page);
-  await pane(page, 'Plan').getByRole('button', { name: /^Current plan, / }).click();
-  await pane(page, 'Plan').getByRole('button', { name: /^This week, .*Today$/ }).click();
+test("Today opened from a project: from the edge the swipe goes back, and further in it's still the day's", async ({ page }) => {
+  await openInGoal(page, GOAL, PROJECT);
+  await pane(page, 'Plan').getByRole('button', { name: 'Bake loaf 1', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Bake loaf 1' }).getByRole('button', { name: 'Schedule…' }).click();
+  await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
+  await expect(page.getByRole('button', { name: 'Back to Plan' })).toBeVisible();
+  // Not placing it after all, so the day can be swiped.
+  await page.keyboard.press('Escape');
+  await screenStill(page);
   const heading = page.locator('.tdhead h1');
   await expect(heading).toHaveText('Today');
-  const pushed = page.getByRole('button', { name: 'Back to Current plan' }).or(page.getByRole('button', { name: 'Back to Plan' }));
-  if (await pushed.count()) {
-    await screenStill(page);
-    await slowTo(page, 300, { x: 6, y: 600 });
-    await expect(pane(page, 'Plan').getByRole('heading', { level: 1 })).toBeVisible();
-  }
+  await slowTo(page, 80, { x: 360, y: 600 });
+  await expect(heading).toHaveText('Tomorrow');
+  await slowTo(page, 340, { x: 40, y: 600 });
+  await expect(heading).toHaveText('Today');
+  await slowTo(page, 300, { x: 6, y: 600 });
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: PROJECT })).toBeVisible();
 });
 
 test('at a tab the edge has nowhere to go back to, so the day follows a swipe from there too', async ({ page }) => {

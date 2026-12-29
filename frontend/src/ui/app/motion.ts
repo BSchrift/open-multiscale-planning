@@ -3,7 +3,8 @@
 // third of the way left and dims under it, and back reverses that. Between tabs, the new page comes in from the side its
 // tab is on and pushes the page left out the other. The page left stays drawn, out of reach and read by nothing, until
 // the new one has come in. The new page takes taps, focus and what a screen reader reads from its first frame. The way
-// each moves is data from the navigation (nav.tsx), never a guess from timing.
+// each moves is data from the navigation (nav.tsx), never a guess from timing. On phone a finger can move back's motion by
+// hand (swipeBack.ts).
 
 /** Into a page and back out of one, or to a tab further right (or down the sidebar) and to one further left (or up). */
 export type ScreenMotion = 'forward' | 'back' | 'next' | 'previous';

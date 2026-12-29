@@ -479,7 +479,7 @@ p {
   margin-bottom: calc(-1 * var(--space-3));
 }
 
-[data-layout='phone'] :is(.sheetgrab, .sheetgrab + :is(h2, p, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)), .sheetgrab + * > :is(h2, p, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)):first-child, .taskpoptop) {
+[data-layout='phone'] :is(.sheetgrab, .sheetgrab + :is(button, img, h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)), .sheetgrab + * > :is(h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)):first-child, .taskpoptop) {
   touch-action: none;
 }
 

@@ -16,11 +16,11 @@ const CLOSE_PX = 80;
  * A sheet's top: the strip with its grabber, and its heading's row. shell.css gives the same its touch-action. A sheet
  * that draws its own top, such as Capture's, names it here.
  */
-const HEAD = 'h2, p, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)';
-const TOP = `.sheetgrab, .sheetgrab + :is(${HEAD}), .sheetgrab + * > :is(${HEAD}):first-child, .capgrab, .cltop, .misstop, .taskpoptop`;
+const HEAD = 'h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)';
+const TOP = `.sheetgrab, .sheetgrab + :is(button, img, ${HEAD}), .sheetgrab + * > :is(${HEAD}):first-child, .capgrab, .cltop, .misstop, .taskpoptop`;
 /** What's typed in or set there keeps its own drags. */
 const FIELDS = 'input, select, textarea, [contenteditable="true"]';
-/** A finger on a button there drags the sheet once it's down this far, so a tap that wobbles is still a tap. */
+/** A finger on a button or a ticked choice there drags the sheet once it's down this far, so a tap that wobbles is still a tap. */
 const PRESS_PX = 10;
 /** The springs are drawn as keyframes this far apart, in ms, and run by the browser off the page's own thread. */
 const FRAME_MS = 1000 / 60;
@@ -47,7 +47,7 @@ export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () =
   const [sheet, on] = [event.currentTarget, event.target as Element];
   // What the sheet opened over itself, such as another sheet, tells it of its presses too, being drawn from inside it.
   if (event.button !== 0 || !sheet.contains(on) || !on.closest(TOP) || on.closest(FIELDS)) return;
-  const slack = on.closest('button, a') ? PRESS_PX : 0;
+  const slack = on.closest('button, a, label:has(input)') ? PRESS_PX : 0;
   // A mouse or trackpad pressed here would take focus from the field. A click on the heading still gives it back.
   if (event.pointerType === 'mouse' && !slack) event.preventDefault();
   const before = sheet.previousElementSibling;

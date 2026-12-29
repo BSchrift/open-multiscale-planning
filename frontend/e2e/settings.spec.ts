@@ -160,6 +160,22 @@ test("Open source licenses lists each app's and the server's packages, and a pac
   await openSettings(page, phone);
   const open = pane(page, 'Settings').getByRole('button', { name: 'Open source licenses' });
   if (phone) await expectTapTarget(open);
+  // A button on a line with links to the site, which only a build with a site has, so one stands in here: its words are
+  // level with a link's, and start where it does.
+  const { below, inset } = await open.evaluate((button) => {
+    const at = (e: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return range.getBoundingClientRect();
+    };
+    const link = Object.assign(document.createElement('a'), { className: 'small source', href: '#', textContent: 'Terms' });
+    button.after(link);
+    const result = { below: at(button).top - at(link).top, inset: at(button).left - button.getBoundingClientRect().left };
+    link.remove();
+    return result;
+  });
+  expect(Math.abs(below), 'above or below the links beside it').toBeLessThanOrEqual(1);
+  expect(inset, 'in from where it starts').toBeLessThanOrEqual(1);
   await open.click();
   const p = pane(page, 'Settings');
   await expect(p.getByRole('heading', { name: 'Open source licenses', level: 1 })).toBeFocused();

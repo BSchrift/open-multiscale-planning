@@ -60,17 +60,14 @@ export function useOneOffTick() {
   };
 }
 
-/** A line's parts, 'Wed Oct 28,' then '15m', each kept whole on a line where it fits. */
+/** A line's parts, 'Wed Oct 28,' then '15m', each kept whole on a line at the large text sizes, where it fits. */
 const inParts = (line: string): ReactNode => {
   const parts = line.split(', ');
   if (parts.length < 2) return line;
   return parts.map((part, i) => (
     <Fragment key={i}>
       {i > 0 && ' '}
-      <span className="oopart">
-        {part}
-        {i < parts.length - 1 && <span className="oocomma">,</span>}
-      </span>
+      <span className="oopart">{i < parts.length - 1 ? `${part},` : part}</span>
     </Fragment>
   ));
 };

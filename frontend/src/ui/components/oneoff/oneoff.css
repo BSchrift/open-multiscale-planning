@@ -109,12 +109,13 @@
   text-align: start;
 }
 
-/* A part of a row's line, such as its day, whose comma leaves its room to the day at the large text sizes. */
-.oopart {
+/* At the large text sizes each part of a row's line, such as its day, keeps to one line where it fits, reaching into the
+   row's end padding for it. */
+:root[data-text='large'] [data-layout='phone'] .oopart {
   display: inline-block;
 }
-:root[data-text='large'] [data-layout='phone'] .oocomma {
-  display: none;
+:root[data-text='large'] [data-layout='phone'] .oneoffs .dlmeta {
+  margin-inline-end: calc(-1 * var(--space-3));
 }
 
 [data-layout] .taskline .oodate {

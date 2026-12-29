@@ -62,7 +62,7 @@ export const ITEM = commands({
 });
 
 // Short words Apple's title case keeps lower case, unless they start or end the label.
-const SHORT = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into', 'nor', 'of', 'on', 'or', 'the', 'to', 'up', 'via', 'with']);
+const SHORT = new Set('a an and as at but by for from in into nor of on or the to up via with'.split(' '));
 
 /** A glossary verb as Apple's own menus and dialogs say it: "Remove from Calendar", "Not Now", with no ellipsis. */
 export function appleTitle(label: string): string {

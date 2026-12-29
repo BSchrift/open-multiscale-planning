@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 
 const APP = 'Multiscale';
 const names: { name: string }[] = [];
-const show = () => (document.title = names.length ? `${names.at(-1)!.name} – ${APP}` : APP);
+const show = () => (document.title = [...names.slice(-1).map((n) => n.name), APP].join(' – '));
 
 /** Names the window for as long as the component is drawn. */
 export function useTitle(name: string | null): void {

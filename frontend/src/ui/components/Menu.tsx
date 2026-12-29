@@ -30,8 +30,8 @@ export type MenuEntry = MenuChoice | 'separator';
 
 /** A choice from the command list (platform/commands.ts), with what this menu says or does differently. */
 export function choice(id: keyof typeof ITEM, own: Partial<MenuChoice> = {}): MenuChoice {
-  const { words, icon, tone } = ITEM[id];
-  return { id, label: words, ...(icon ? { icon: icon as IconName } : {}), ...(tone ? { tone } : {}), ...own };
+  const { words: label, ...rest } = ITEM[id];
+  return { id, label, ...(rest as { icon?: IconName }), ...own };
 }
 
 export { appleTitle };
@@ -41,9 +41,7 @@ export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
   return entries.map((e) =>
     e === 'separator'
       ? { type: 'separator' }
-      : e.submenu
-        ? { id: e.id, label: menuTitle(e.label), submenu: nativeMenu(e.submenu) }
-        : { id: e.id, label: menuTitle(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
+      : { id: e.id, label: menuTitle(e.label), ...(e.submenu ? { submenu: nativeMenu(e.submenu) } : e.shortcut ? { shortcut: e.shortcut } : {}) },
   );
 }
 

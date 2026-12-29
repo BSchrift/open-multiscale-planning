@@ -211,9 +211,9 @@ export function ToastProvider(props: { children: ReactNode }) {
           if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
       }
-      const heard = (options.undo || options.action) && !!platform?.screenReader?.();
+      const heard = !!(options.undo || options.action) && !!platform?.screenReader?.();
       if ((options.undo && fromKeys.current) || heard) options.stay = true;
-      setCurrent({ ...options, ...(heard ? { heard } : {}), ...(name ? { name } : {}), ...(line.said !== message ? { said: line.said } : {}), message, key: ++counter.current });
+      setCurrent({ ...options, heard, ...(name ? { name } : {}), ...(line.said !== message ? { said: line.said } : {}), message, key: ++counter.current });
     };
     return {
       show,

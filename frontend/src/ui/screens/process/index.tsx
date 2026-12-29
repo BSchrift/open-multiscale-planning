@@ -328,6 +328,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [naming, setNaming] = useState(false);
   // The milestone list, from Change or Option U.
   const [listing, setListing] = useState(false);
+  // The list of places, on phone.
+  const [placing, setPlacing] = useState(false);
   // Where the item has just gone, on its card as that swipes off (swipe.ts).
   const [went, setWent] = useState<Went | null>(null);
   // A key or a press, before anything acts on it, uncovers the live card, and so does closing.
@@ -879,7 +881,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
   // the bottom row, with the place, its line and the week flowing after the card. At the accessibility text sizes even
   // that bar would leave the card too little room, so the whole of Process scrolls, the bar after the card.
-  const full = useFullBar(phone, ref);
+  // While something in it is open, or being typed in, it stays where it is: drawn anew in the other place, that would go.
+  const full = useFullBar(phone, ref, placing || listing || naming);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) refocus.current ??= 'pick';
+  }, [full]);
   const big = useLargeText();
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
@@ -1052,6 +1058,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       later={laterOn}
       tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
+      onOpen={setPlacing}
       typedRef={typedRef}
       keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
       late={lateFor}
@@ -1412,18 +1419,21 @@ const below = (el: HTMLElement) => {
 
 /**
  * Whether the phone's whole decision fits pinned in the thumb bar: a portrait screen at least 700pt tall, at the default
- * text size or smaller. A shorter screen, such as the iPhone SE's, landscape and larger text pin less.
+ * text size or smaller. A shorter screen, such as the iPhone SE's, landscape and larger text pin less. While held, the
+ * answer stays as it was.
  */
-function useFullBar(phone: boolean, ref: RefObject<HTMLElement | null>) {
+function useFullBar(phone: boolean, ref: RefObject<HTMLElement | null>, held: boolean) {
   const fits = () => {
     // Body text, 17pt at the default size, which the phone's text size setting scales.
     const body = parseFloat(getComputedStyle(ref.current ?? document.querySelector('[data-layout]') ?? document.body).fontSize) || 17;
-    return window.innerHeight >= 700 && window.innerHeight > window.innerWidth && body <= 17.5;
+    // The page's height, which the keyboard leaves alone: iOS takes innerHeight down as it comes (app/keyboard.ts).
+    const height = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    return height >= 700 && height > window.innerWidth && body <= 17.5;
   };
   // Known from the first draw, so the place field isn't drawn in one place and then moved, losing focus.
   const [full, setFull] = useState(() => phone && fits());
   useLayoutEffect(() => {
-    if (!phone) return;
+    if (!phone || held) return;
     const read = () => setFull(fits());
     read();
     window.addEventListener('resize', read);
@@ -1432,7 +1442,7 @@ function useFullBar(phone: boolean, ref: RefObject<HTMLElement | null>) {
       window.removeEventListener('resize', read);
       document.removeEventListener('visibilitychange', read);
     };
-  }, [phone]);
+  }, [phone, held]);
   return full;
 }
 

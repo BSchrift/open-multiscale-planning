@@ -79,6 +79,8 @@ export function Picker(props: {
   /** Why adding the item to a project would leave its date after the deadline, or null. It only warns. */
   late(dest: Destination): string | null;
   fieldRef: RefObject<HTMLElement | null>;
+  /** The list opening and closing, on phone. */
+  onOpen(open: boolean): void;
   /** What's typed in the field now, for the card's P and G. */
   typedRef: MutableRefObject<string>;
   /** On desktop, a key as aria-keyshortcuts names it and as its cap shows it. */
@@ -138,6 +140,11 @@ export function Picker(props: {
     setQ(null);
     setAt(null);
   };
+  useLayoutEffect(() => {
+    if (!phone || !open) return;
+    props.onOpen(true);
+    return () => props.onOpen(false);
+  }, [phone, open]);
   const choose = (row: Row | undefined) => {
     if (!row) return;
     reset();

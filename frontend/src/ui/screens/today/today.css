@@ -212,7 +212,7 @@
 [data-layout='phone'] .rcin { display: flex; flex-direction: column; gap: var(--space-1); }
 [data-layout='phone'] .rcmeta { display: flex; align-items: center; gap: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* The live dot's halo is drawn outside it, so it's kept inside the line, which clips. */
-[data-layout='phone'] .rcmeta .live { margin-left: 3px; }
+[data-layout='phone'] .rcmeta .live { margin-left: var(--space-1); }
 [data-layout='phone'] .rctitle { overflow: hidden; color: var(--ink); font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--fw-strong); white-space: nowrap; text-overflow: ellipsis; }
 [data-layout='phone'] .rcnow { display: flex; align-items: center; gap: var(--space-2); }
 [data-layout='phone'] .rcnowtxt { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-1); min-width: 0; }

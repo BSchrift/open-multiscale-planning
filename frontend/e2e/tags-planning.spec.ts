@@ -43,7 +43,7 @@ async function open(page: Page) {
 async function showOnly(page: Page, phone: boolean, option: string) {
   const showAll = slot(page).getByRole('button', { name: 'Show all' });
   if (await showAll.isVisible()) await showAll.click();
-  await slot(page).getByRole('button', { name: /^Tags, showing/ }).click();
+  await slot(page).getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
   if (phone) await picker.getByRole('button', { name: 'Done' }).click();
@@ -90,9 +90,9 @@ test('the filter carries from the Inbox step to Pick tasks and Schedule, and Sel
   // Schedule's list holds only the picked tasks with the tag.
   await next(page, phone, 'Continue to scheduling');
   await expect(page.getByText('0 of 2 placed').first()).toBeVisible();
-  await expect(slot(page).getByRole('button', { name: 'Tags, showing only #weekend' })).toBeVisible();
+  await expect(slot(page).getByRole('button', { name: 'Filter by tag, showing only #weekend' })).toBeVisible();
   await slot(page).getByRole('button', { name: 'Show all' }).click();
-  await expect(slot(page).getByRole('button', { name: 'Tags, showing all' })).toBeVisible();
+  await expect(slot(page).getByRole('button', { name: 'Filter by tag, showing all' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

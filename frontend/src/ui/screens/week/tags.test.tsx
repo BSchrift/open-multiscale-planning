@@ -52,7 +52,7 @@ describe('tags on Week, on desktop', () => {
     filtered({ tags: ['work'], match: 'any' });
     await renderScreen('week', { zone: ZONE, seed: week });
     const heading = await screen.findByRole('heading', { name: 'This week', level: 1 });
-    const button = await screen.findByRole('button', { name: 'Tags, showing only #work' });
+    const button = await screen.findByRole('button', { name: 'Filter by tag, showing only #work' });
     expect(heading.parentElement!.contains(button)).toBe(true);
     const budget = await screen.findByRole('button', { name: /^Budget review with Lee, .*, tags: finance, work, calls, matches filter\./ });
     expect(budget).not.toHaveClass('veiled');

@@ -53,7 +53,7 @@ const shownPills = (el: Locator) => el.locator('.blktags .tagpill:visible');
 
 /** Shows only one tag from the slot's picker. */
 async function showOnly(page: Page, phone: boolean, where: Locator, option: string) {
-  await where.getByRole('button', { name: /^Tags, showing/ }).click();
+  await where.getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
   if (phone) await picker.getByRole('button', { name: 'Done' }).click();
@@ -81,7 +81,7 @@ test('a tall block shows its tags as pills, a short one none; with #work chosen 
   if (!phone) {
     // The slot keeps its pill whole and its parts on the title's line, with Plan today at the header's end.
     const slot = today(page).locator('.tdhead .tagslot');
-    const parts = [today(page).getByRole('heading', { level: 1 }), slot.getByRole('button', { name: 'Tags, showing only #work' }), slot.getByRole('button', { name: 'Show all' }), count, today(page).locator('.tdhead').getByRole('button', { name: 'Plan today' })];
+    const parts = [today(page).getByRole('heading', { level: 1 }), slot.getByRole('button', { name: 'Filter by tag, showing only #work' }), slot.getByRole('button', { name: 'Show all' }), count, today(page).locator('.tdhead').getByRole('button', { name: 'Plan today' })];
     const boxes = await Promise.all(parts.map(async (el) => (await el.boundingBox())!));
     for (const [i, b] of boxes.entries()) {
       expect(Math.abs(b.y + b.height / 2 - boxes[0]!.y - boxes[0]!.height / 2), `part ${i} of the header, on the title's line`).toBeLessThan(12);
@@ -120,7 +120,7 @@ test('a tall block shows its tags as pills, a short one none; with #work chosen 
     // The filter carries to Week, which veils its blocks without it.
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week', exact: true }).click();
     const week = pane(page, 'Week');
-    await expect(week.getByRole('button', { name: 'Tags, showing only #work' })).toBeVisible();
+    await expect(week.getByRole('button', { name: 'Filter by tag, showing only #work' })).toBeVisible();
     const tue = week.locator('[data-id="b6"]');
     await expect(shownPills(tue)).toHaveText(['#finance', '#calls']);
     await expect(week.locator('[data-id="b7"]')).toHaveClass(/\bveiled\b/);
@@ -133,13 +133,13 @@ test('on phone the quiet Tags button sits before the title’s menu, and once a 
   test.skip(info.project.name !== 'phone', "the phone's Today");
   await open(page);
   const head = today(page).locator('.tdhead');
-  const button = head.getByRole('button', { name: 'Tags, showing all' });
+  const button = head.getByRole('button', { name: 'Filter by tag, showing all' });
   const menu = head.getByRole('button', { name: 'View and week' });
   const [b, m] = await Promise.all([button.boundingBox(), menu.boundingBox()]);
   expect(Math.abs(b!.y + b!.height / 2 - (m!.y + m!.height / 2))).toBeLessThan(4);
   expect(b!.x).toBeLessThan(m!.x);
   await showOnly(page, true, today(page), '#work, 2 here');
-  const chosen = head.getByRole('button', { name: 'Tags, showing only #work' });
+  const chosen = head.getByRole('button', { name: 'Filter by tag, showing only #work' });
   expect((await chosen.boundingBox())!.y).toBeGreaterThan((await menu.boundingBox())!.y + (await menu.boundingBox())!.height - 1);
 });
 

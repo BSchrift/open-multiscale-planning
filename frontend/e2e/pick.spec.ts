@@ -67,6 +67,26 @@ test('a row in Planned opens its tasks, beside it with an arrow or in a sheet, t
   await expect(card.getByRole('button', { name: 'Write the quarterly report, 2h of 4h planned' })).toBeFocused();
 });
 
+test("phone: a task moved to next week in its popup, over Planned's sheet, is said in the sheet with Undo", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's sheet");
+  await openPick(page);
+  await page.getByRole('button', { name: /^Planned, / }).click();
+  await page.getByRole('region', { name: 'Planned', exact: true }).getByRole('button', { name: /^Write the quarterly report/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Write the quarterly report' });
+  await sheet.getByRole('button', { name: 'Collect the sources', exact: true }).click();
+  const popup = page.getByRole('dialog', { name: 'Collect the sources' });
+  await popup.getByRole('button', { name: 'Add to next week' }).click();
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(sheet.getByRole('status')).toContainText('Saved Collect the sources. Moved to next week.');
+  await expect(page.locator('.toast, .toastgone')).toHaveCount(0);
+  await expect(sheet).toContainText('1 task · 2h');
+  const undo = sheet.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  await undo.click();
+  await expect(sheet).toContainText('2 tasks · 4h');
+});
+
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
 

@@ -268,8 +268,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   if (movingBlock && moving) gridBlocks.push({ ...moving.at, id: MOVE, title: movingBlock.title, kind: movingBlock.kind, draft: true });
   let ghosts: GridGhost[] = [];
   const item = model.unscheduled.find((x) => x.id === openItem);
-  if (item && isThis) {
-    ghosts = item.offers.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => placeItem(item, o) }));
+  if (item && offset >= 0) {
+    ghosts = item.offers.map((o) => ({ ...o, kind: item.kind, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => placeItem(item, o) }));
   }
   if (dropAt) gridBlocks.push({ ...dropAt.slot, id: 'drop', title: dropAt.item.title, kind: dropAt.item.kind, draft: true, fixed: true });
   if (drafted && draft) {
@@ -277,6 +277,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     // A card's other suggested times keep a practice's session to its own day and usual time.
     const others = curCard ? curCard.offers.filter((o) => o.date !== draft.date || o.start !== draft.start) : otherOffers(draft, drafted.work, model.ctx);
     ghosts = others.map((o) => ({
+      kind: drafted.kind,
       date: o.date,
       start: o.start,
       end: o.end,
@@ -484,7 +485,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             <div className="panel stack8 wkpanel" role="group" aria-label={item.title}>
               <LaneActions
                 item={item}
-                canPlace={isThis}
+                canPlace={offset >= 0}
                 onPlace={(slot) => placeItem(item, slot)}
                 onChoose={() => choose(item.id)}
                 onSkipDay={() => {

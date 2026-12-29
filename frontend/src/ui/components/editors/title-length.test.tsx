@@ -9,6 +9,10 @@ import { longText } from '../../../test/fuzz';
 import { renderScreen } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
+/** Add practice's own button, which on phone sits in the sheet's pinned foot rather than in the form. */
+const addOf = (form: HTMLElement) => screen.getAllByRole<HTMLButtonElement>('button', { name: 'Add practice' }).find((b) => b.form === form)!;
+
+
 afterEach(cleanup);
 
 // The one paste every title field gets: far past the longest title, with line breaks, emoji and CJK in it.
@@ -45,7 +49,7 @@ const rows: Row[] = [
       const t = await goals();
       await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
       await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
-      const field = screen.getByRole('textbox', { name: 'Goal name' });
+      const field = screen.getByRole('textbox', { name: /^Goal name, / });
       return { t, field, submit: () => userEvent.click(screen.getByRole('button', { name: 'Save' })), saved: same('objective', 'g1') };
     },
   },
@@ -54,7 +58,8 @@ const rows: Row[] = [
     async open() {
       const t = await goals();
       await screen.findByRole('heading', { level: 1, name: 'Goals' });
-      const field = screen.getByRole('textbox', { name: 'New goal' });
+      await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
+      const field = screen.getByRole('textbox', { name: 'Goal name' });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: newest('objective', ['g1']) };
     },
   },
@@ -108,7 +113,7 @@ const rows: Row[] = [
       await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
       const form = screen.getByRole('form', { name: 'Add practice' });
       const field = within(form).getByLabelText('Name');
-      return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add practice' })), saved: newest('practice', ['pr1']) };
+      return { t, field, submit: () => userEvent.click(addOf(form)), saved: newest('practice', ['pr1']) };
     },
   },
 ];

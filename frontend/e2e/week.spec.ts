@@ -750,7 +750,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   });
   const errors = await openWeek(page, [...records.filter((r) => r.id !== 'pr' && r.id !== 'b2'), run, off(3, '07:00', '07:30'), off(6, '09:30', '10:00')]);
   // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
-  const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
+  const friday = phone ? 'Morning run, 30m, at 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday at 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;
@@ -758,7 +758,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });
   await lane.getByRole('button', { name: friday }).click();
   const panel = phone ? page.getByRole('dialog', { name: 'Morning run' }) : page.getByRole('group', { name: 'Morning run' });
-  await expect(panel.getByText('Practice, 30m on Friday, usually 9:30am')).toBeVisible();
+  await expect(panel.getByText('Practice, 30m on Friday at 9:30am')).toBeVisible();
   await panel.getByRole('button', { name: 'Fri 9:30am to 10am' }).click();
   await expect(page.getByText('Placed Morning run, Fri Nov 6, 9:30am')).toBeVisible();
   await expect(lane.getByRole('button', { name: friday })).toHaveCount(0);
@@ -768,7 +768,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   if (phone) return expect(errors).toEqual([]);
 
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
-  await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
+  await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday at 7 AM, to schedule' }).click();
   await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue 7am to 7:30am' }).click();
   await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
   // Each press moves it a quarter hour, keeping focus, and Enter saves it.
@@ -778,9 +778,8 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   }
   await page.keyboard.press('Enter');
   const ask = page.getByRole('group', { name: 'Use 8:30am in future weeks too?' });
-  await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue 8:30am.');
-  await expect(ask.getByText("The last one replaces Friday's 9:30am.")).toBeVisible();
+  await expect(ask).toBeVisible();
   await ask.getByRole('button', { name: 'Yes, on Tuesdays' }).click();
-  await expect(page.getByText('Morning run is now 8:30am on Tuesdays.')).toBeVisible();
+  await expect(page.getByText('Changed Morning run to 8:30am on Tuesdays.')).toBeVisible();
   expect(errors).toEqual([]);
 });

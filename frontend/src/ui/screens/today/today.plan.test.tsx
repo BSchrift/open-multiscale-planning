@@ -472,7 +472,7 @@ describe('To schedule on Today', () => {
     cleanup();
     await open(days, { now: '2026-11-03T12:00:00Z' });
     const tuesday = await screen.findByRole('region', { name: 'To schedule' });
-    expect(within(tuesday).getByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' })).toBeVisible();
+    expect(within(tuesday).getByRole('button', { name: 'Morning run, 30m, at 7:30am, Practice on Tuesday, to schedule' })).toBeVisible();
     cleanup();
     const count = async (w: Writer) => {
       await w.create('practice', { title: 'Climbing', target_min: 120, per: 'week', sessions: 2, preferred_times: [18 * 60], state: 'active' }, 'climb');
@@ -491,7 +491,7 @@ describe('To schedule on Today', () => {
     const t = await open(run, { layout, now: '2026-11-03T12:00:00Z' });
     // On phone, To schedule is in the sheet behind the strip footer's count, the week's: Tuesday's run and Friday's.
     if (layout === 'phone') await weekSheet('This week: 2 to schedule');
-    await userEvent.click(await screen.findByRole('button', { name: 'Morning run, 30m, usually 7:30am, Practice on Tuesday, to schedule' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Morning run, 30m, at 7:30am, Practice on Tuesday, to schedule' }));
     const panel = layout === 'phone' ? await dialog('Morning run') : screen.getByRole('group', { name: 'Morning run' });
     const times = within(within(panel).getByRole('group', { name: 'Suggested times for Morning run' })).getAllByRole('button');
     expect(times[0]).toHaveTextContent(/^Tue 7:30am to 8am$/);

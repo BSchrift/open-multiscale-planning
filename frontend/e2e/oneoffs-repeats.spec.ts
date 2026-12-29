@@ -42,7 +42,7 @@ async function addForm(page: Page, phone: boolean): Promise<Locator> {
   return page.getByRole('dialog', { name: 'Add a one off' });
 }
 
-const line = (page: Page, title: string) => oneOffRow(page, title).locator('.small').first();
+const line = (page: Page, title: string) => oneOffRow(page, title).locator('.dlmeta > span').first();
 
 test('adds one offs over a date range, monthly, a set time after last done and within a window, and a tick moves each by its own rule', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -135,7 +135,7 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   if (phone) await expectTapTarget(clear);
   await clear.click();
   await expect(page.getByText('Return the drill, no date.')).toBeVisible();
-  await expect(line(page, 'Return the drill')).toHaveText('No date');
+  await expect(line(page, 'Return the drill')).toHaveCount(0);
   await expect(p.getByRole('button', { name: 'Add date for Return the drill' })).toBeVisible();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(line(page, 'Return the drill')).toHaveText('Nov 7');

@@ -35,6 +35,22 @@
   font-size: var(--fs-heading);
 }
 
+/* A state pill sits straight after the name, and the close button stays at the end. */
+[data-layout] .taskpophead h2:has(+ .pill) {
+  flex: 0 1 auto;
+}
+
+[data-layout] .taskpophead > .pill {
+  flex: none;
+  align-self: center;
+  margin-right: auto;
+}
+
+/* At large text a long name leaves the pill no room beside it, so it goes under. */
+:root[data-text='large'] .taskpophead:has(> .pill) {
+  flex-wrap: wrap;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;
@@ -61,6 +77,19 @@
   justify-content: flex-start;
   width: auto;
   max-width: 100%;
+}
+
+/* There it stays with a state pill between it and the name. */
+[data-layout='phone'] .taskpophead:has(> .pill) {
+  position: relative;
+  padding-inline-end: calc(var(--icon-md) + var(--space-2));
+}
+
+[data-layout='phone'] .taskpophead:has(> .pill) .pen {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  align-items: center;
 }
 
 /* The pencil that says the name can be changed, as on Process's title. */
@@ -170,6 +199,16 @@
   z-index: calc(var(--z-overlay) + 2);
 }
 
+/* A sheet opened from the popup, such as a choice's list, goes over it. The popup is inert under it, which the sheet the
+   popup itself was opened from, drawn after it at times, never makes it. */
+[data-layout='phone'] .sheet.taskpop[inert] ~ .sheet:not([inert]) {
+  z-index: calc(var(--z-overlay) + 5);
+}
+
+[data-layout='phone'] .sheet.taskpop[inert] ~ .scrim:has(+ .sheet:not([inert])) {
+  z-index: calc(var(--z-overlay) + 4);
+}
+
 [data-layout='phone'] .taskpoptop {
   padding-top: 0;
 }
@@ -245,6 +284,11 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* At the largest text its buttons take its width, one under the other. */
+:root[data-text='large'] .blocksecacts > .btn {
+  flex: 1 1 100%;
+}
 /* Opened anywhere else: what can be done to the task, in the same place, as a row of its own. */
 [data-layout] .taskpopbody > .taskacts,
 [data-layout] .taskpopbody > .taskpopdates {
@@ -259,4 +303,58 @@
 }
 [data-layout='phone'] .taskpopdates {
   font-size: var(--fs-label);
+}
+
+/* A popup section as one row: what it is, its own words, then its chevron; its fields open under it. */
+.sumsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-stack);
+}
+
+.sumrow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+
+.sumlabel {
+  flex: none;
+  min-width: 4em;
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+.sumvalue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.sumrow > .ico {
+  flex: none;
+  align-self: center;
+  color: var(--ink-3);
+}
+
+/* At large text its value goes under what it is, so the value's words stay whole; the chevron keeps the first line. */
+:root[data-text='large'] .sumrow {
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .sumlabel {
+  flex: 1 1 0;
+}
+
+:root[data-text='large'] .sumvalue {
+  order: 1;
+  flex: 1 0 100%;
 }

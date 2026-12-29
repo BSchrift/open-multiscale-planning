@@ -1515,13 +1515,13 @@ describe('Adding a project from the picker', () => {
     const goal = within(form()).getByRole('combobox', { name: 'Goal' });
     // New goal is a button after the select, not one of its options.
     expect(within(goal).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a goal', 'Keep the house']);
-    await userEvent.click(within(form()).getByRole('button', { name: 'New goal' }));
+    await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
     const goalName = within(form()).getByRole('textbox', { name: 'New goal name' });
     expect(goalName).toHaveFocus();
     // Esc in it steps back to the select, leaving the form open.
     fireEvent.keyDown(goalName, { key: 'Escape' });
     expect(within(form()).getByRole('combobox', { name: 'Goal' })).toBeInTheDocument();
-    await userEvent.click(within(form()).getByRole('button', { name: 'New goal' }));
+    await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
     await userEvent.type(within(form()).getByRole('textbox', { name: 'New goal name' }), 'Money in order');
     await userEvent.click(within(form()).getByRole('button', { name: 'Change dates' }));
     fireEvent.change(within(form()).getByLabelText('Ends'), { target: { value: '2026-11-30' } });

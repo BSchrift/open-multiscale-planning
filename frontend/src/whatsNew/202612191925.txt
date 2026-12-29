@@ -1,0 +1,1 @@
+A link to a project now opens it in place on Goals, and Back returns you to the row you left.

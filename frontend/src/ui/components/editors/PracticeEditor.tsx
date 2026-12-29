@@ -5,7 +5,7 @@
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, ReactNode, Ref } from 'react';
+import type { FormEvent, Ref } from 'react';
 import type { Clock } from '../../../core/clock';
 import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -20,14 +20,16 @@ import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
-import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, scheduleOf } from './PracticeSchedule';
+import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, scheduleOf } from './PracticeSchedule';
+import { ScheduleFields } from './ScheduleFields';
 import type { ScheduleDraft } from './PracticeSchedule';
 import { SheetOnPhone } from './SheetOnPhone';
-import { HomeNotes } from '../../screens/notes/NoteList';
-import { UNSAVED, useLeave } from './useLeave';
+import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
-import { useFieldError } from '../ds/Controls';
+import { ActionBar } from '../ds/Bars';
+import { ChoiceField } from '../ds/Choice';
+import { FormRow } from '../ds/Form';
 
 export { practiceRule };
 
@@ -121,9 +123,25 @@ export function GoalSelect(props: {
     <div className="row nowrap fieldandbtn">
       {select}
       <Button size="compact" icon="plus" type="button" onClick={props.onNew}>
-        New goal
+        Add goal
       </Button>
     </div>
+  );
+}
+
+const NO_GOAL = 'none';
+
+/** A practice's or a project's goal, a field button that opens the goals, with No goal first. */
+export function GoalField(props: { goals: readonly Objective[]; value: string; onChange(id: string): void }) {
+  return (
+    <ChoiceField
+      showLabel
+      form="list"
+      label="Goal"
+      value={props.value || NO_GOAL}
+      options={[[NO_GOAL, 'No goal'], ...linkable(props.goals).map((g) => [g.id, g.title] as const)]}
+      onChange={(id) => props.onChange(id === NO_GOAL ? '' : id)}
+    />
   );
 }
 
@@ -152,7 +170,6 @@ export function TargetSlider(props: { per: Practice['per']; value: number; onCha
   );
 }
 
-
 interface Draft {
   title: string;
   objective_id: string | null;
@@ -178,14 +195,14 @@ function scheduleChanges(p: Practice, before: ScheduleDraft, after: ScheduleDraf
 }
 
 /**
- * "Thursday's placed session stays.", for sessions still ahead this week on days the new set days leave out, which were
+ * "Kept Thursday's placed session.", for sessions still ahead this week on days the new set days leave out, which were
  * moved by hand. Those at their set time come off with the days.
  */
 function staysLine(placed: readonly { day: LocalDate; moved: boolean }[], s: ScheduleDraft): string {
   const days = s.mode === 'days' ? [...new Set(placed.filter((b) => b.moved && !s.days.includes(weekday(b.day))).map((b) => b.day))].sort() : [];
   if (!days.length) return '';
   const names = new Intl.ListFormat('en-GB').format(days.map((d) => `${DAY_NAMES[weekday(d)]}'s`));
-  return days.length === 1 ? ` ${names} placed session stays.` : ` ${names} placed sessions stay.`;
+  return `Kept ${names} placed ${days.length === 1 ? 'session' : 'sessions'}.`;
 }
 
 /**
@@ -253,15 +270,14 @@ export function usePracticeDraft(
     };
     if (!Object.keys(fields).length) return options.onClose();
     const scheduled = SCHEDULE_KEYS.some((k) => k in fields);
-    const first = scheduled ? `Saved ${next.title}: ${practiceRule({ ...p, ...fields })}.` : `Saved ${next.title}.`;
-    const text = scheduled ? `${first}${staysLine(ahead, next.schedule)}` : first;
+    const first = scheduled ? `Changed ${next.title} to ${practiceRule({ ...p, ...fields })}.` : `Changed ${next.title}.`;
+    const kept = scheduled && staysLine(ahead, next.schedule);
     // Its sessions follow a new schedule in the same write, and the same toast says what they did.
     const build = async (w: Writer): Promise<SaidChange> => {
       const back = await applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields }] });
-      if (!scheduled) return { ...back, said: text };
+      if (!scheduled) return { ...back, said: first };
       const follow = await followSetTimes(w, p, { ...p, ...fields }, clock);
-      const more = followMessage(follow);
-      return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text, words: first };
+      return { writes: [...follow.writes, ...back.writes], said: [first, kept, followMessage(follow)].filter(Boolean).join(' '), words: first };
     };
     // A failed save keeps the fields as they were, and has said so.
     if (await write(build)) options.onClose(fields);
@@ -293,94 +309,6 @@ export function usePracticeActions(p: Practice, onEnded?: () => void) {
   };
 }
 
-/**
- * Edits a practice as a draft. Nothing is written until Save, which writes every change at once, with Undo; Cancel
- * drops them. A blank name or no days is never saved. Pause and Drop act at once, apart from Save and Cancel.
- */
-export function PracticeFields(props: {
-  practice: Practice;
-  goals: readonly Objective[];
-  /** The editor's name, where nothing around it names it. */
-  label?: string;
-  heading?: ReactNode;
-  /** A goal control of the caller's own, in place of the select, as planning's links a new goal too. */
-  goalField?(value: string | null, onChange: (id: string | null) => void): ReactNode;
-  /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
-  write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
-  /** After Save, with the fields it wrote, or Cancel. */
-  onClose(saved?: Fields<'practice'>): void;
-  onEnded?(): void;
-  /** Set to the editor's other way out, for the caller's Esc, backdrop or toggle. It resolves to whether it closed. */
-  leaveRef?: { current: (() => boolean) | null };
-}) {
-  const p = props.practice;
-  const { layout } = useApp();
-  const { form, edit, save, leave, saveRef, error, daysError, monday } = usePracticeDraft(p, { ...(props.write ? { write: props.write } : {}), onClose: props.onClose });
-  const tie = useFieldError(error !== UNSAVED && error);
-  const { pause, end } = usePracticeActions(p, props.onEnded);
-  const { leaveRef } = props;
-  useEffect(() => {
-    if (!leaveRef) return;
-    leaveRef.current = leave;
-    return () => void (leaveRef.current = null);
-  });
-
-  const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
-
-  // Not a form, since planning's goal control holds a form of its own, so Enter in the name saves instead.
-  return (
-    <div
-      className="stack8 editor"
-      role={props.label ? 'group' : undefined}
-      aria-label={props.label}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        leave();
-      }}
-    >
-      {props.heading}
-      <label className="popfield">
-        Name
-        <input
-          maxLength={MAX_TITLE}
-          {...tie.field()}
-          className="field"
-          value={form.title}
-          onChange={(event) => edit({ title: event.target.value })}
-          onKeyDown={(event) => event.key === 'Enter' && void save()}
-        />
-      </label>
-      {props.goalField?.(form.objective_id, (id) => edit({ objective_id: id })) ?? (
-        <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
-      )}
-      <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
-      {error && (
-        <div className="fielderr" {...tie.message} role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row">
-        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={() => void save()}>
-          Save
-        </Button>
-        <Button {...btn} type="button" onClick={() => props.onClose()}>
-          Cancel
-        </Button>
-      </div>
-      <div className="row">
-        <Button size="compact" type="button" onClick={() => void pause()}>
-          {p.state === 'paused' ? 'Resume' : 'Pause'}
-        </Button>
-        <Button size="compact" type="button" onClick={end}>
-          Drop practice
-        </Button>
-      </div>
-      <HomeNotes home={{ type: 'practice', id: p.id }} />
-    </div>
-  );
-}
-
 /** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */
 export function PracticeAdd(props: {
   goals: readonly Objective[];
@@ -390,14 +318,12 @@ export function PracticeAdd(props: {
   onAdded?(id: string): void;
   onClose(): void;
 }) {
-  const { clock } = useApp();
+  const { clock, layout } = useApp();
   const toast = useToast();
-  const { layout } = useApp();
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const [schedule, setSchedule] = useState(newSchedule);
   const [error, setError] = useState('');
-  const tie = useFieldError(error);
   const [daysError, setDaysError] = useState('');
   const monday = useRef<HTMLInputElement>(null);
   const add = useMutation(async (w, fields: Fields<'practice'>) => {
@@ -422,34 +348,49 @@ export function PracticeAdd(props: {
     if (!made?.id) return;
     props.onAdded?.(made.id);
     if ('added' in made) {
-      // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
-      const waits = `Practice added. It waits in ${layout === 'phone' ? 'To schedule' : 'To schedule on Week'} until you give it a time.`;
-      toast.show(made.said ? `Practice added. ${made.said}` : waits, {
-        step: { name: 'Add', words: 'Practice added.', subject: { type: 'practice', id: made.id }, ...made.added },
+      toast.show(made.said ? `Added ${name}. ${made.said}` : `Added ${name} to To schedule.`, {
+        step: { name: 'Add', words: `Added ${name}.`, subject: { type: 'practice', id: made.id }, ...made.added },
       });
     }
     props.onClose();
   };
 
+  const formId = useId();
+  // On phone the buttons are pinned at the sheet's foot; in place on desktop they end the form.
+  const buttons = (
+    <ActionBar
+      secondary={
+        <Button type="button" onClick={props.onClose}>
+          Cancel
+        </Button>
+      }
+      primary={
+        <Button variant="primary" type="submit" form={formId}>
+          Add practice
+        </Button>
+      }
+    />
+  );
+  const phone = layout === 'phone';
   return (
-    <SheetOnPhone label="Add practice" onClose={props.onClose}>
-      <form className="stack8 editor" aria-label="Add practice" onSubmit={save}>
-        <h2>Add practice</h2>
-        <label className="popfield">
-          Name
-          <input
-            maxLength={MAX_TITLE}
-            {...tie.field()}
-            className="field"
-            autoFocus
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setError('');
-            }}
-          />
-        </label>
-        <GoalSelect goals={props.goals} value={goal} onChange={setGoal} />
+    <SheetOnPhone label="Add practice" title onClose={props.onClose} footer={phone ? buttons : undefined}>
+      <form id={formId} className="fields editor" aria-label="Add practice" onSubmit={save}>
+        <FormRow label="Name" error={error}>
+          {(field) => (
+            <input
+              {...field}
+              maxLength={MAX_TITLE}
+              className="field"
+              autoFocus
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setError('');
+              }}
+            />
+          )}
+        </FormRow>
+        <GoalField goals={props.goals} value={goal} onChange={setGoal} />
         <ScheduleFields
           value={schedule}
           onChange={(s) => {
@@ -459,19 +400,7 @@ export function PracticeAdd(props: {
           daysError={daysError}
           mondayRef={monday}
         />
-        {error && (
-          <div className="fielderr" {...tie.message} role="alert">
-            {error}
-          </div>
-        )}
-        <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
-            Add practice
-          </Button>
-          <Button size="compact" type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
+        {!phone && buttons}
       </form>
     </SheetOnPhone>
   );

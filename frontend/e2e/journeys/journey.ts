@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { pane } from '../seed';
+import { pane, taskRow } from '../seed';
 
 export { pane };
 
@@ -67,7 +67,7 @@ export async function slide(slider: Locator, step: number, text: string) {
 
 /** Where a project's body is: its own page on phone, its expanded row on desktop, where several can be open. */
 export function projectScope(page: Page, phone: boolean, name: string): Locator {
-  return phone ? pane(page, 'Goals') : page.locator('.prow').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
+  return phone ? pane(page, 'Goals') : page.locator('[data-project]').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
 }
 
 /** Adds a project under a goal, with the required end date, and opens it. */
@@ -139,7 +139,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
-  for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
+  for (const t of tasks) await expect(taskRow(pageOf(page), t.title, page)).toContainText(t.estimate);
 }
 
 /**

@@ -3,21 +3,26 @@
 // today's line is behind.
 
 import { formatDate, formatMinutes, formatMonth, today } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import { doneInPlan, effectiveDue, minutesLeft, msInPlan, msReached, planStretch, sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import type { ProjectStatus } from '../../../core/status';
 import type { Task } from '../../../core/types';
 import { diamondFor, doneDiamond } from '../../components/editors';
 import { MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
+import { TimelineKey } from '../../components/ds/Timeline';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
+import { Pill } from '../../components/Pill';
+import { Meter } from '../../components/ds/Meter';
 
 interface Row {
   key: string;
   label: string;
   state: string;
   diamond?: DiamondState;
-  late?: boolean;
+  /** Its state's word, in the pill after its name: Overdue, or Past end date for the project's end. */
+  late?: string | undefined;
   bar?: { left: number; width: number; fill: number; cls: string };
   dot?: number;
 }
@@ -30,23 +35,33 @@ function doneShare(tasks: readonly Task[]): number {
   return all ? Math.round((done / all) * 100) : 0;
 }
 
-/** How a project is going, once it has started: this timeline when it has milestones, else a bar of the work done. */
+/**
+ * How a project is going, once it has started: this timeline when it has milestones, else a meter of the work done, named
+ * by the project: '3h done of 5h', then what's expected by now. A paused project has nothing expected.
+ */
 export function ProjectProgress(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {
   const { plan, st } = props;
   if (st.pill === 'Not started') return null;
   if (plan.milestones.some((m) => !m.dropped_at)) return <ProjectTimeline {...props} />;
+  const paused = plan.project.state === 'paused';
+  const whole = st.doneMin + st.leftMin;
+  const expected = Math.round((st.expected * whole) / 100);
   return (
-    <div className="stack8">
-      <div className="small">
-        {formatMinutes(st.doneMin)} done, {formatMinutes(st.leftMin)} left
-      </div>
-      <div className="prog" role="img" aria-label={`${st.pct}% done${plan.project.state === 'paused' ? '' : `, ${st.expected}% expected by now`}`}>
-        <span style={{ width: `${st.pct}%` }} />
-        {plan.project.state !== 'paused' && <i style={{ left: `${st.expected}%` }} />}
-      </div>
+    <div className="projmeter">
+      <Meter
+        label={plan.project.title}
+        value={st.doneMin}
+        total={whole}
+        valueWord="done"
+        kind="project"
+        {...(paused ? {} : { note: { shown: `${formatMinutes(expected)} expected by now`, said: `${minutesSaid(expected)} expected by now` } })}
+      />
     </div>
   );
 }
+
+/** '3h done, 2h left', as a project's row says it. */
+const doneLeft = (st: ProjectStatus) => `${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`;
 
 export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {
   const { plan, ctx, st } = props;
@@ -60,7 +75,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     {
       key: 'whole',
       label: 'Whole project',
-      state: `${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`,
+      state: doneLeft(st),
       bar: { left: 0, width: 100, fill: st.pct, cls: 'whole' },
     },
   ];
@@ -69,14 +84,14 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
     const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
-    const state = met ? 'done' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
+    const state = met ? 'done' : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
       key: m.id,
       label: m.title,
       state: fill && !met ? `${state}, ${fill}% done` : state,
       diamond: diamondFor(plan, m, ctx),
-      late,
+      late: late ? 'Overdue' : undefined,
       dot: pos(due),
       ...(m.start ? { bar: { left: pos(m.start), width: Math.max(1, end - pos(m.start)), fill, cls: late ? 'late' : '' } } : {}),
     });
@@ -85,11 +100,11 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
   const fill = doneShare(plan.tasks.filter((t) => !t.milestone_id));
   const done = `due ${formatDate(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
   const doneMark = doneDiamond(plan, ctx);
-  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
+  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: doneMark.late ? 'Past end date' : undefined, dot: 100 });
 
   const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
-    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state}`)
+    .map((r) => [`${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}`, r.late, r.state].filter(Boolean).join(', '))
     .join('. ')}.`;
 
   return (
@@ -108,9 +123,17 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
         {rows.map((r) => (
           <div key={r.key} className="gline" aria-hidden="true">
             <div className="glabel">
-              <span className={r.late ? 'latetext' : r.key === 'whole' ? 'strong' : undefined}>
+              <span className={r.key === 'whole' ? 'strong' : undefined}>
                 {r.diamond && <MilestoneDiamond state={r.diamond} />}
-                {r.label}
+                <span>
+                  {r.label}
+                  {r.late && (
+                    <>
+                      {' '}
+                      <Pill>{r.late}</Pill>
+                    </>
+                  )}
+                </span>
               </span>
               <span className="quiet gstate">{r.state}</span>
             </div>
@@ -129,24 +152,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
           </div>
         ))}
       </div>
-      <div className="ctkey small quiet" aria-hidden="true">
-        <span>
-          <MilestoneDiamond state={{ on: true }} />
-          In this plan
-        </span>
-        <span>
-          <MilestoneDiamond />
-          Not in this plan
-        </span>
-        <span>
-          <MilestoneDiamond state={{ met: true }} />
-          Done
-        </span>
-        <span>
-          <MilestoneDiamond state={{ late: true }} />
-          Overdue
-        </span>
-      </div>
+      <TimelineKey />
     </div>
   );
 }

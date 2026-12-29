@@ -1,15 +1,18 @@
 // Goals as a quiet hierarchy: each goal opens to its practices and projects, with a pen in its title to rename or
-// delete it. A closed goal shows its worst project when one needs you, and asks "Still a goal?" when nothing is
-// active and nothing under it has changed for a cadence. Done and dropped projects and archived goals wait under Archived, each with Restore.
-// A practice's row opens the practice's popup, the one its sessions open everywhere, with no block.
+// delete it. Every fold (a goal, No goal, Archived) is its label then a chevron, and every row under a goal is one
+// anatomy: its kind's mark, its title, one meta line, and a chevron where it opens. A closed goal shows its worst project
+// when one needs you, and an open one asks "Still a goal?" as its first row when nothing is active and nothing under it
+// has changed for a cadence. Add goal follows the last goal. Dropped goals, then done and dropped projects, wait under
+// Archived, each with Restore. A practice's row opens the practice's popup, the one its sessions open everywhere, with no
+// block. A link to a project or a goal's No project opens it here in place, scrolled to and focused.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
-import { backlogId } from '../../../core/backlog';
+import { backlogId, isBacklog } from '../../../core/backlog';
 import { cadenceBefore, nextStretch, restoreProject } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
-import { shortWord, status } from '../../../core/status';
+import { status } from '../../../core/status';
 import { colourOf } from '../../../core/tags';
 import { deleteGoal, goalContents } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
@@ -18,13 +21,16 @@ import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { PracticeAdd, ProjectAdd, usePlanChange } from '../../components/editors';
 import { Pill } from '../../components/Pill';
+import { KindMark } from '../../components/ds/Kinds';
+import { Card, FoldHeader, ListRow } from '../../components/ds/Layout';
+import { ConfirmQuestion } from '../../components/ds/Questions';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { PracticePopupFor } from '../practice';
 import { BacklogAdd, BacklogBody, backlogFor, backlogSummary } from './BacklogView';
 import type { GoalsData } from './data';
-import { ProjectBody } from './ProjectView';
+import { KeepDates, ProjectBody } from './ProjectView';
 import { useStretchPlanning } from '../../components/planning/useStretchPlanning';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -57,7 +63,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
           maxLength={MAX_TITLE}
           {...tie.field()}
           className="field grow"
-          aria-label="Goal name"
+          aria-label={`Goal name, ${props.goal.title}`}
           autoFocus
           value={name}
           onChange={(event) => {
@@ -71,8 +77,8 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
         <Button {...btn} type="button" onClick={props.onDone}>
           Cancel
         </Button>
-        <Button {...btn} type="button" onClick={props.onDelete}>
-          Delete goal
+        <Button {...btn} variant="destructive" type="button" onClick={props.onDelete}>
+          Delete goal…
         </Button>
       </div>
       {error && (
@@ -84,20 +90,23 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
   );
 }
 
-/** Asks before deleting a goal, naming everything that goes with it. Undo brings it all back. */
+/**
+ * Asks before deleting a goal, naming everything that goes with it: its projects, then its practices, then its own tasks
+ * with no project, which aren't a project. Focus starts on Cancel. Undo brings it all back.
+ */
 function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void }) {
   const { goal } = props;
-  const { clock, layout } = useApp();
+  const { clock } = useApp();
   const toast = useToast();
-  const id = useId();
   const { data } = useQuery((sql) => goalContents(sql, goal.id), [goal.id]);
   const remove = useMutation(async (w) => recorded(w.sql, await deleteGoal(w, goal.id, clock)));
-  const projects = data?.projects ?? [];
+  const projects = (data?.projects ?? []).filter((p) => !isBacklog(p));
+  const own = (data?.projects ?? []).find((p) => isBacklog(p))?.tasks.length ?? 0;
   const practices = data?.practices ?? [];
   const total = (key: 'milestones' | 'tasks') => projects.reduce((sum, p) => sum + p[key].length, 0);
-  const btn = { className: layout === 'phone' ? 'grow' : undefined };
 
   const confirm = async () => {
+    if (!data) return;
     const done = await remove.run();
     if (!done) return;
     props.onDeleted();
@@ -105,45 +114,22 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
     toast.show(`Deleted ${goal.title}.`, { step: { name: 'Delete goal', subject: { type: 'objective', id: goal.id }, ...done }, focusUndo: true });
   };
 
+  const parts = [
+    projects.length ? `${plural(projects.length, 'project')}: ${projects.map((p) => p.title).join(', ')}, with ${plural(total('milestones'), 'milestone')} and ${plural(total('tasks'), 'task')}` : '',
+    practices.length ? `${plural(practices.length, 'practice')}: ${practices.map((p) => p.title).join(', ')}` : '',
+    own ? `${plural(own, 'task')} with no project` : '',
+  ].filter(Boolean);
+  const line = !data ? '' : !parts.length ? 'Nothing else is under it.' : `Everything under it goes too: ${parts.length > 1 ? `${parts.slice(0, -1).join('; ')}; and ${parts.at(-1)}` : parts[0]}.`;
+
   return (
-    <Sheet label={`Delete ${goal.title}?`} describedBy={id} onClose={props.onClose}>
-      <h2>Delete {goal.title}?</h2>
-      <div id={id}>
-        {data &&
-          (projects.length + practices.length ? (
-            <>
-              <p>Everything under it goes too:</p>
-              <ul>
-                {projects.length > 0 && (
-                  <li>
-                    {plural(projects.length, 'project')}: {projects.map((p) => p.title).join(', ')}, with {plural(total('milestones'), 'milestone')} and{' '}
-                    {plural(total('tasks'), 'task')}
-                  </li>
-                )}
-                {practices.length > 0 && (
-                  <li>
-                    {plural(practices.length, 'practice')}: {practices.map((p) => p.title).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </>
-          ) : (
-            <p>Nothing else is under it.</p>
-          ))}
-      </div>
-      <div className="row">
-        <Button {...btn} variant="primary" type="button" disabled={!data || remove.pending} onClick={confirm}>
-          Yes, delete
-        </Button>
-        <Button {...btn} type="button" onClick={props.onClose}>
-          Cancel
-        </Button>
-      </div>
+    <Sheet label={`Delete ${goal.title}?`} onClose={props.onClose}>
+      <ConfirmQuestion question={`Delete ${goal.title}?`} line={line} yes="Yes, delete" onYes={confirm} onCancel={props.onClose} />
     </Sheet>
   );
 }
 
-export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: string }) {
+/** show: a goal, practice or project to open; backlog: a goal whose No project opens, as desktop's links open them in place. */
+export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: string; backlog?: string }) {
   const { data, ctx } = props;
   const { layout, clock } = useApp();
   const nav = useNav();
@@ -155,6 +141,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const [adding, setAdding] = useState<Adding | null>(null);
   const [practiceOpen, setPracticeOpen] = useState<string | null>(null);
   const [newGoalOpen, setNewGoalOpen] = useState(false);
+  const addGoalRef = useRef<HTMLButtonElement>(null);
+  const stillId = useId();
   const [newGoal, setNewGoal] = useState('');
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -165,7 +153,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const land = useFocusLanding();
   const heads = useRef(new Map<string, HTMLElement>());
   const headRef = (key: string) => (el: HTMLElement | null) => void (el ? heads.current.set(key, el) : heads.current.delete(key));
-  const archivedRef = useRef<HTMLButtonElement>(null);
+  const archivedRef = useRef<HTMLHeadingElement>(null);
 
   // Each comes back with its reverse, for the undo history: the values it replaced, or the new goal deleted.
   const setGoal = useMutation(async (w, id: string, fields: Fields<'objective'>) =>
@@ -203,14 +191,24 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     });
   };
 
-  // A link to a practice or goal, such as from what an Inbox item became, opens it.
+  // A link to a practice, goal or project, or to a goal's No project, such as from Search or what an Inbox item became,
+  // opens it here: a project or No project in place under its goal, scrolled into view with focus on its row.
   useEffect(() => {
     const practice = practices.find((p) => p.id === props.show);
-    const section = practice ? homeOf(practice.objective_id) : goals.find((g) => g.id === props.show)?.id;
+    const plan = plans.find((p) => p.project.id === props.show);
+    const backlogGoal = props.backlog ? goals.find((g) => g.id === props.backlog) : undefined;
+    const section = practice ? homeOf(practice.objective_id) : plan ? homeOf(plan.project.objective_id) : backlogGoal ? backlogGoal.id : goals.find((g) => g.id === props.show)?.id;
     if (!section) return;
-    setOpen((o) => ({ ...o, [section]: true }));
+    const row = plan ? `project:${plan.project.id}` : backlogGoal ? `backlog:${backlogGoal.id}` : null;
+    setOpen((o) => ({ ...o, [section]: true, ...(row ? { [row]: true } : {}) }));
     if (practice) setPracticeOpen(practice.id);
-  }, [props.show]);
+    if (row)
+      land(() => {
+        const head = heads.current.get(row);
+        head?.scrollIntoView?.({ block: 'start' });
+        return head;
+      });
+  }, [props.show, props.backlog]);
   const change = (goal: Objective, fields: Fields<'objective'>, name: string, message: string, then: () => HTMLElement | null | undefined) => async () => {
     land(then);
     const done = await setGoal.run(goal.id, fields);
@@ -225,79 +223,67 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (added) {
       setNewGoal('');
       setNewGoalOpen(false);
+      land(() => addGoalRef.current);
       const { id, ...done } = added;
       toast.show(`Added ${title}.`, { step: { name: 'Add', subject: of(id), ...done } });
     }
   };
 
+  // One row under a goal, the same words on both layouts: its kind's mark, its title, one meta line, and a chevron where
+  // it opens a place: down or up for a project that opens in place on desktop, right for its page on phone. A practice
+  // opens its popup, so it has none.
   const practiceRow = (p: Practice) => {
     const week = data.practiceWeek[p.id];
-    const time = week ? `${formatMinutes(week.spent_min)} of ${formatMinutes(week.target_min)} this week` : '';
-    const paused = p.state === 'paused' && <Pill tone="grey">Paused</Pill>;
-    if (phone) {
-      return (
-        <div key={p.id}>
-          <button ref={headRef(`practice:${p.id}`)} className="projbtn" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
-            <span className="grow">
-              <span className="lineblock">
-                {p.title} {paused}
-              </span>
-              <span className="small quiet lineblock">{time}</span>
-            </span>
-            <Icon name="chevron-right" className="chev" />
-          </button>
-        </div>
-      );
-    }
+    const time = week ? `, ${formatMinutes(week.spent_min)} worked of ${formatMinutes(week.target_min)} a week` : '';
     return (
-      <div key={p.id} className="prow">
-        <div className="prowhead">
-          <button ref={headRef(`practice:${p.id}`)} className="pmain" type="button" aria-haspopup="dialog" onClick={() => setPracticeOpen(p.id)}>
-            <span className="grow">
-              <span className="strong">{p.title}</span> {paused}
-              <span className="small quiet lineblock">Practice{p.state === 'active' && time ? `, ${time}` : ''}</span>
-            </span>
-          </button>
-        </div>
-      </div>
+      <ListRow
+        key={p.id}
+        className="goalrow"
+        leading={<KindMark kind="practice" />}
+        title={p.title}
+        {...(p.state === 'paused' ? { pill: <Pill>Paused</Pill>, states: ['paused'] } : {})}
+        buttonRef={headRef(`practice:${p.id}`)}
+        onOpen={() => setPracticeOpen(p.id)}
+        popup
+        meta={`Practice${p.state === 'active' ? time : ''}`}
+      />
     );
   };
+
+  /** A row that opens a place: in place on desktop, with its chevron down or up, or its page on phone. */
+  const placeRow = (key: string, title: string, meta: ReactNode, lead: ReactNode, goPage: () => void) => (
+    <ListRow
+      className="goalrow"
+      leading={lead}
+      title={title}
+      buttonRef={headRef(key)}
+      onOpen={phone ? goPage : () => toggle(key)}
+      expanded={phone ? undefined : !!open[key]}
+      meta={meta}
+      trailing={<Icon name={phone ? 'chevron-right' : open[key] ? 'chevron-up' : 'chevron-down'} size={16} />}
+    />
+  );
 
   const projectRow = (plan: ProjectPlan) => {
     const st = status(plan, ctx);
     const { project } = plan;
-    if (phone) {
-      return (
-        <button key={project.id} className="projbtn" type="button" onClick={() => nav.go('goals', { project: project.id })}>
-          <span className="grow">
-            <span className="lineblock">{project.title}</span>
-            <span className="pillrow">
-              <Pill tone={st.tone}>{st.pill}</Pill>
-              <span className="small quiet">{shortWord(st)}</span>
-            </span>
-          </span>
-          <Icon name="chevron-right" className="chev" />
-        </button>
-      );
-    }
     const key = `project:${project.id}`;
-    const count = plan.milestones.filter((m) => !m.dropped_at).length;
+    const meta = (
+      <span className="pillrow">
+        <Pill tone={st.tone}>{st.pill}</Pill>
+        {st.word && (
+          <span>
+            <KeepDates>{st.word}</KeepDates>
+          </span>
+        )}
+      </span>
+    );
     return (
-      <div key={project.id} className="prow" data-project={project.id}>
-        <div className="prowhead">
-          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} onClick={() => toggle(key)}>
-            <span className="qcaret" aria-hidden="true">
-              <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
-            </span>
-            <span className="row grow">
-              <span className="strong">{project.title}</span>
-              <Pill tone={st.tone}>{st.pill}</Pill>
-              <span className="small quiet">{count ? plural(count, 'milestone') : 'No milestones'}</span>
-            </span>
-          </button>
-        </div>
-        {open[key] && (
-          <div className="detail">
+      <div key={project.id} data-project={project.id}>
+        {placeRow(key, project.title, meta, <KindMark kind="project" />, () => nav.go('goals', { project: project.id }))}
+        {/* Open, it sits under its row behind a hairline: no panel, and no card inside the goal's card. */}
+        {!phone && open[key] && (
+          <div className="inproject">
             <ProjectBody
               plan={plan}
               ctx={ctx}
@@ -315,20 +301,21 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     );
   };
 
-  const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective) => (
-    <div className="row goaladds">
-      {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps Add task. */}
-      {phone && backlogGoal && (
+  const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective, backlogShown = false) => (
+    <div className="row addrow">
+      {/* On desktop Add task lives inside No project while it has tasks; on phone No project is a page away, so the card
+          keeps Add task. */}
+      {backlogGoal && (phone || !backlogShown) && (
         <Button variant="quiet" icon="plus" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>
           Add task
         </Button>
       )}
       {withProject && (
-        <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
+        <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
           Add project
         </Button>
       )}
-      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
+      <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
         Add practice
       </Button>
     </div>
@@ -342,39 +329,16 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       <PracticeAdd goals={data.objectives} objectiveId={goal} onClose={() => setAdding(null)} />
     ));
 
-  // The goal's last row: its backlog, opening in place on desktop and pushing its page on phone.
-  const backlogRow = (goal: Objective) => {
-    const plan = data.backlogs.find((b) => b.project.id === backlogId(goal.id));
-    const summary = backlogSummary(plan);
+  // The goal's last row: its own tasks with no project, opening in place on desktop and pushing its page on phone. Not a
+  // project, so it carries no kind mark, and it's left out while it has no tasks: Add task adds the first.
+  const backlogRow = (goal: Objective, plan: ProjectPlan | undefined) => {
     const key = `backlog:${goal.id}`;
-    if (phone) {
-      return (
-        <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
-          <span className="kring" aria-hidden="true" />
-          <span className="grow">
-            <span className="lineblock">No project</span>
-            <span className="small quiet lineblock">{summary}</span>
-          </span>
-          <Icon name="chevron-right" className="chev" />
-        </button>
-      );
-    }
     return (
-      <div className="prow backlogrow">
-        <div className="prowhead">
-          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} aria-label={`No project, ${summary}`} onClick={() => toggle(key)}>
-            <span className="qcaret" aria-hidden="true">
-              <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
-            </span>
-            <span className="kring" aria-hidden="true" />
-            <span className="row grow">
-              <span className="strong">No project</span>
-              <span className="small quiet">{summary}</span>
-            </span>
-          </button>
-        </div>
-        {open[key] && (
-          <div className="detail">
+      <div className="backlogrow">
+        {/* Open, its list's own head says how many. */}
+        {placeRow(key, 'No project', !phone && open[key] ? undefined : backlogSummary(plan), <span className="nomark" aria-hidden="true" />, () => nav.go('goals', { backlog: goal.id }))}
+        {!phone && open[key] && (
+          <div className="inproject">
             <BacklogBody goal={goal} plan={plan} touches={data.touches} colourOf={(tag) => colourOf(tag, data.settings)} />
           </div>
         )}
@@ -386,7 +350,10 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const projects = plans.filter((p) => p.project.objective_id === goal.id);
     const own = practices.filter((p) => p.objective_id === goal.id);
     // A backlog never makes a goal active: only practices and projects do.
-    const backlogTasks = data.backlogs.find((b) => b.project.id === backlogId(goal.id))?.tasks.filter((t) => !t.done_at && !t.cancelled_at).length ?? 0;
+    const backlogPlan = data.backlogs.find((b) => b.project.id === backlogId(goal.id));
+    const backlogTasks = backlogPlan?.tasks.filter((t) => !t.done_at && !t.cancelled_at).length ?? 0;
+    // Left out while it has no open tasks, unless it's open in place as it empties, such as after Make project.
+    const backlogShown = backlogTasks > 0 || !!open[`backlog:${goal.id}`];
     const has = projects.length + own.length > 0;
     const notNow = !has && goal.state === 'not_now' && !!goal.not_now_until && goal.not_now_until > on;
     // Asked once a Not now runs out, or when nothing under the goal has changed for a cadence.
@@ -403,11 +370,11 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const counts = [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog].filter(Boolean).join(', ');
     const idle = inBacklog ? `Nothing active. ${inBacklog.charAt(0).toUpperCase()}${inBacklog.slice(1)}.` : 'Nothing active.';
     const line = notNow ? `Not now. Asking again ${formatDate(goal.not_now_until!)}.` : has ? counts : asks ? `${idle} Still a goal?` : idle;
-    // Open, a goal with nothing active asks inside instead.
-    const showLine = isOpen ? notNow || (!phone && has) : !worst && (!phone || !has || notNow);
+    // The same on both layouts; open, a goal with nothing active asks as its first row instead.
+    const showLine = isOpen ? notNow || has : !worst;
     const pen = `rename:${goal.id}`;
     return (
-      <div key={goal.id} className="card goal">
+      <Card key={goal.id} className="goal">
         <div className="goalhead">
           {isOpen && renaming === goal.id ? (
             <RenameGoal
@@ -425,37 +392,56 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             />
           ) : (
             <>
-              <button ref={headRef(goal.id)} className={phone ? 'goalbtn' : 'pmain'} type="button" aria-expanded={isOpen} onClick={() => toggle(goal.id)}>
-                <span className={phone ? 'quiet' : 'qcaret'} aria-hidden="true">
-                  <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
-                </span>
-                <span className="grow">
-                  <span className="strong">{goal.title}</span>
-                  {worst && !isOpen && (
-                    <span className="pillrow">
-                      <Pill tone={worst.st.tone}>{worst.st.pill}</Pill>
-                      <span className="small">
-                        {worst.plan.project.title}
-                        {flagged.length > 1 ? `, +${flagged.length - 1} more` : ''}
+              <div className="goalheadtext">
+                <h2 className="foldheading">
+                  <FoldHeader label={goal.title} open={isOpen} onToggle={() => toggle(goal.id)} buttonRef={headRef(goal.id)} describedBy={(worst && !isOpen) || showLine ? `${stillId}-${goal.id}-line` : undefined} />
+                </h2>
+                {((worst && !isOpen) || showLine) && (
+                  <div id={`${stillId}-${goal.id}-line`}>
+                    {worst && !isOpen && (
+                      <span className="pillrow">
+                        <Pill tone={worst.st.tone}>{worst.st.pill}</Pill>
+                        <span className="small">
+                          {worst.plan.project.title}
+                          {flagged.length > 1 ? `, +${flagged.length - 1} more` : ''}
+                        </span>
                       </span>
-                    </span>
-                  )}
-                  {showLine && <span className="small quiet lineblock">{line}</span>}
-                </span>
-              </button>
+                    )}
+                    {showLine && <span className="small quiet lineblock">{line}</span>}
+                  </div>
+                )}
+              </div>
               {isOpen && (
-                <button ref={headRef(pen)} className={phone ? 'icbtn penbtn' : 'icon penbtn'} type="button" aria-label={`Rename ${goal.title}`} onClick={() => setRenaming(goal.id)}>
-                  <Icon name="pen" />
-                </button>
+                <Button ref={headRef(pen)} variant="icon" icon="pen" type="button" label={`Rename ${goal.title}`} onClick={() => setRenaming(goal.id)} />
               )}
             </>
           )}
         </div>
         {isOpen && (
           <div className="nested stack8">
+            {/* A question waiting for an answer comes first, at Body in ink: a row question, with no fill. */}
+            {asks && (
+              <div className="stillask" role="group" aria-labelledby={`${stillId}-${goal.id}`}>
+                <span id={`${stillId}-${goal.id}`} className="stillq">
+                  Still a goal?
+                </span>
+                <div className="btnrow">
+                  <Button
+                    size="compact"
+                    type="button"
+                    onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `Moved ${goal.title} to Not now.`, () => heads.current.get(goal.id))}
+                  >
+                    Yes, not now
+                  </Button>
+                  <Button variant="destructive" size="compact" type="button" onClick={change(goal, { state: 'archived' }, 'Drop', `Dropped ${goal.title}.`, () => archivedRef.current?.querySelector('button'))}>
+                    No, drop it
+                  </Button>
+                </div>
+              </div>
+            )}
             {own.map(practiceRow)}
             {projects.map(projectRow)}
-            {backlogRow(goal)}
+            {backlogShown && backlogRow(goal, backlogPlan)}
             <GoalNotes
               goal={goal}
               homes={[
@@ -463,58 +449,31 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 ...own.map((p) => ({ home: { type: 'practice' as const, id: p.id }, title: p.title })),
               ]}
             />
-            {asks && (
-              <div className="row">
-                <span className="small quiet">Still a goal?</span>
-                <Button
-                  variant={phone ? 'quiet' : 'secondary'} size="compact"
-                  type="button"
-                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `${goal.title}: not now.`, () => heads.current.get(goal.id))}
-                >
-                  Yes, not now
-                </Button>
-                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, 'Drop', `Dropped ${goal.title}.`, () => archivedRef.current)}>
-                  No, drop it
-                </Button>
-              </div>
-            )}
             {addForms(goal.id, goal.title)}
-            {addButtons(goal.id, true, goal)}
+            {addButtons(goal.id, true, goal, backlogShown)}
           </div>
         )}
-      </div>
+      </Card>
     );
   };
 
-  // A practice can stand alone, so it needs a home here without being a goal itself. Phone hides it while empty.
+  // A practice can stand alone, so it needs a home here without being a goal itself. Left out while empty.
   const noGoalSection = () => {
-    const empty = !looseProjects.length && !loosePractices.length;
-    if (phone && empty) return null;
+    if (!looseProjects.length && !loosePractices.length) return null;
     const isOpen = !!open[NO_GOAL];
     const title = looseProjects.length ? 'No goal' : 'Practices with no goal';
-    const counts = [loosePractices.length ? plural(loosePractices.length, 'practice') : '', looseProjects.length ? plural(looseProjects.length, 'project') : '']
-      .filter(Boolean)
-      .join(', ');
     return (
       <div className="stack8 nogoal">
-        <div>
-          <button className="seclabel" type="button" aria-expanded={isOpen} onClick={() => toggle(NO_GOAL)}>
-            <span aria-hidden="true">
-              <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={16} />
-            </span>
-            <span className="grow">
-              <span className="strong">{title}</span>
-              {!phone && <span className="small quiet lineblock">{counts || 'None yet'}</span>}
-            </span>
-          </button>
-        </div>
+        <h2 className="foldheading">
+          <FoldHeader label={title} count={looseProjects.length + loosePractices.length} open={isOpen} onToggle={() => toggle(NO_GOAL)} />
+        </h2>
         {isOpen && (
-          <div className="nested stack8 card">
+          <Card className="nested stack8">
             {loosePractices.map(practiceRow)}
             {looseProjects.map(projectRow)}
             {addForms(null)}
             {addButtons(null, false)}
-          </div>
+          </Card>
         )}
       </div>
     );
@@ -534,94 +493,112 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
           <Icon name="chevron-right" size={16} />
         </button>
       )}
-      {!phone && (
-        <form className="row newgoal" onSubmit={submitGoal}>
-          <label className="small quiet" htmlFor="newgoal">
-            New goal
-          </label>
-          <input maxLength={MAX_TITLE} id="newgoal" className="field grow" value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
-          <Button type="submit">
-            Add
-          </Button>
-        </form>
-      )}
       <div className="stack">
         {goals.map(goalRow)}
+        {/* One place on both layouts: after the last goal, opening its name field in place. */}
+        <div className="row addgoal">
+          {!goals.length && <p className="quiet">No goals yet.</p>}
+          <Button ref={addGoalRef} variant="quiet" icon="plus" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
+            Add goal
+          </Button>
+          {!loosePractices.length && !looseProjects.length && (
+            <Button variant="quiet" icon="plus" type="button" aria-label="Add practice with no goal" onClick={() => setAdding({ kind: 'practice', goal: null })}>
+              Add practice
+            </Button>
+          )}
+        </div>
+        {newGoalOpen && (
+          <form
+            className="row nowrap newgoal"
+            onSubmit={submitGoal}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              setNewGoalOpen(false);
+              land(() => addGoalRef.current);
+            }}
+          >
+            <input maxLength={MAX_TITLE} className="field grow" aria-label="Goal name" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
+            <Button variant="primary" type="submit">
+              Add
+            </Button>
+          </form>
+        )}
+        {!loosePractices.length && !looseProjects.length && addForms(null)}
         {noGoalSection()}
       </div>
-      {phone && (
-        <>
-          <div className="row">
-            <Button variant="quiet" icon="plus" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
-              New goal
-            </Button>
-            {!loosePractices.length && !looseProjects.length && (
-              <Button variant="quiet" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
-                Add practice
-              </Button>
-            )}
-          </div>
-          {newGoalOpen && (
-            <form className="row nowrap" onSubmit={submitGoal}>
-              <input maxLength={MAX_TITLE} className="field grow" aria-label="New goal" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
-              <Button type="submit">
-                Add
-              </Button>
-            </form>
-          )}
-          {!loosePractices.length && !looseProjects.length && addForms(null)}
-        </>
-      )}
       {sheetPractice && <PracticePopupFor id={sheetPractice.id} close={(saved) => closePractice(sheetPractice.id, saved)} />}
       {deleting && <DeleteGoal goal={deleting} onClose={() => setDeleting(null)} onDeleted={() => setRenaming(null)} />}
       {addingTo && <BacklogAdd goal={addingTo} onClose={() => setAddingTo(null)} />}
       {archivedCount > 0 && (
         <div className="stack8 archived">
-          <div>
-            <button ref={archivedRef} className="seclabel" type="button" aria-expanded={archivedOpen} onClick={() => setArchivedOpen(!archivedOpen)}>
-              Archived ({archivedCount})
-            </button>
-          </div>
+          <h2 ref={archivedRef} className="foldheading">
+            <FoldHeader label="Archived" count={archivedCount} open={archivedOpen} onToggle={() => setArchivedOpen(!archivedOpen)} />
+          </h2>
+          {/* Two groups, goals then projects, each row its state, a project its goal, and its actions on a line of their own. */}
           {archivedOpen && (
-            <div className="card">
-              {archivedGoals.map((g) => (
-                <div key={g.id} className="between archrow">
-                  <span>{g.title}</span>
-                  <span className="row">
-                    <Button
-                      size="compact"
-                      type="button"
-                      aria-label={`Restore ${g.title}`}
-                      onClick={async () => {
-                        const done = await setGoal.run(g.id, { state: 'active', not_now_until: null });
-                        if (done) toast.show(`Restored ${g.title}.`, { step: { name: 'Restore', subject: of(g.id), ...done }, focusUndo: true });
-                      }}
-                    >
-                      Restore
-                    </Button>
-                    <Button size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
-                      Delete
-                    </Button>
-                  </span>
-                </div>
-              ))}
-              {archivedProjects.map((plan) => (
-                <div key={plan.project.id} className="between archrow">
-                  <span className="row">
-                    <span>{plan.project.title}</span>
-                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
-                  </span>
-                  <Button
-                    size="compact"
-                    type="button"
-                    aria-label={`Restore ${plan.project.title}`}
-                    onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
-                  >
-                    Restore
-                  </Button>
-                </div>
-              ))}
-            </div>
+            <Card className="archcard">
+              {archivedGoals.length > 0 && (
+                <section aria-labelledby={`${stillId}-ag`}>
+                  <h3 id={`${stillId}-ag`} className="archhead">
+                    Goals
+                  </h3>
+                  {archivedGoals.map((g) => (
+                    <div key={g.id} className="archrow">
+                      <span className="pillrow">
+                        <span>{g.title}</span>
+                        <Pill>Dropped</Pill>
+                      </span>
+                      <span className="btnrow">
+                        <Button
+                          size="compact"
+                          type="button"
+                          aria-label={`Restore ${g.title}`}
+                          onClick={async () => {
+                            const done = await setGoal.run(g.id, { state: 'active', not_now_until: null });
+                            if (done) toast.show(`Restored ${g.title}.`, { step: { name: 'Restore', subject: of(g.id), ...done }, focusUndo: true });
+                          }}
+                        >
+                          Restore
+                        </Button>
+                        <Button variant="destructive" size="compact" type="button" aria-label={`Delete… ${g.title}`} onClick={() => setDeleting(g)}>
+                          Delete…
+                        </Button>
+                      </span>
+                    </div>
+                  ))}
+                </section>
+              )}
+              {archivedProjects.length > 0 && (
+                <section aria-labelledby={`${stillId}-ap`}>
+                  <h3 id={`${stillId}-ap`} className="archhead">
+                    Projects
+                  </h3>
+                  {archivedProjects.map((plan) => {
+                    const done = plan.project.state === 'finished';
+                    const goal = data.objectives.find((g) => g.id === plan.project.objective_id);
+                    return (
+                      <div key={plan.project.id} className="archrow">
+                        <span className="pillrow">
+                          <span>{plan.project.title}</span>
+                          <Pill>{done ? 'Done' : 'Dropped'}</Pill>
+                        </span>
+                        <span className="small quiet">{goal ? goal.title : 'No goal'}</span>
+                        <span className="btnrow">
+                          <Button
+                            size="compact"
+                            type="button"
+                            aria-label={`Restore ${plan.project.title}`}
+                            onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
+                          >
+                            Restore
+                          </Button>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+            </Card>
           )}
         </div>
       )}

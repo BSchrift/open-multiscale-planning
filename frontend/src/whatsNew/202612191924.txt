@@ -1,0 +1,1 @@
+A project's Update date and Resume now sit beside its status, and its settings end in Save.

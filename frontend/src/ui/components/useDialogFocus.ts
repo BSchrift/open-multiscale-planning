@@ -48,6 +48,9 @@ function settle() {
   }
 }
 
+/** What opened whatever is opening now: the last button pressed, else what has focus. */
+export const opener = (): Element | null => (pressed?.isConnected ? pressed : document.activeElement);
+
 /**
  * Joins the layer stack, unless `modal` is false, and out of it while `inert` is false or its pane is out of sight, which
  * leaves the page live. Returns what takes it out at once, for a layer whose closing puts focus back before it has gone.

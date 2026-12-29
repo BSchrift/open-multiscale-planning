@@ -44,7 +44,7 @@ test('Mark project done on Pick sends each task where it was chosen, and one Und
   await startPlanningOnToday(page);
   // With nothing in the Inbox, planning opens on Pick tasks.
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Mark project done' }).click();
+  await page.getByRole('button', { name: 'Mark project done…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Mark Kitchen renovation done?' });
   await expect(dialog.getByRole('heading', { name: 'Mark Kitchen renovation done?' })).toBeFocused();
   await expect(dialog).toContainText('4 open tasks, 5h');
@@ -85,14 +85,13 @@ test("Drop project in stretch planning's Overdue sends All 4 tasks to One offs",
   for (const id of ['k1', 'k2', 'k3', 'k4']) expect(await readRecord(page, 'task', id)).toMatchObject({ kind: 'one_off', project_id: null });
 });
 
-test("Mark done on the project's past-end panel asks where the tasks still on Choose go, then closes with them there", async ({ page }) => {
+test("Mark done beside a past-end project's status asks where the tasks still on Choose go, then closes with them there", async ({ page }) => {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Home/ }).first().click();
   await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
-  const panel = page.locator('.panel', { has: page.getByRole('button', { name: 'Drop', exact: true }) }).first();
-  await panel.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 2 tasks go)\?$/ });
   await place(page, dialog, 'Measure the walls', 'Mark done');

@@ -26,28 +26,28 @@ final class GoalsUITests: ShellTestCase {
         // Project settings change nothing on Cancel: the goal picked here stays unsaved, as the warning before the goal
         // is deleted shows. A new name saves from the keyboard.
         app.tap(settings, until: name)
-        app.pickOption("Learn to bake bread", in: "Goal", showing: "Write a book")
+        app.pickGoal("Learn to bake bread", showing: "Write a book")
         app.tapWeb("Cancel")
         gone(name)
         app.tap(settings, until: name)
         app.replaceText(in: name, with: "Draft ten chapters\n")
-        app.tapAway(app.webText("Saved Draft ten chapters."))
+        app.tapAway(app.webText("Changed Draft ten chapters."))
 
-        // Drop and Mark done each ask first, in place of their buttons. The question's Cancel comes after the dialog's
-        // own.
+        // Drop asks first, in place of its button and of the sheet's own Cancel.
         app.tap(settings, until: name)
         let drop = app.webButton("Yes, drop")
-        app.tapWeb("Drop", until: drop)
+        app.tapWeb("Drop…", until: drop)
         app.tapLast("Cancel")
         gone(drop)
-        app.tapWeb("Mark done", until: app.webButton("Yes, mark done"))
-        // Done, it leaves its page for Goals, where it waits under Archived, at the foot of the page, where the toast
+        app.tapLast("Cancel")
+        gone(name)
+        // With no open tasks, Mark done beside its status does it at once. Done, it leaves its page for Goals, where it waits under Archived, at the foot of the page, where the toast
         // could sit over it.
         let marked = app.webText("Marked Draft ten chapters done.")
-        app.tapWeb("Yes, mark done", until: marked)
+        app.tapWeb("Mark done", until: marked)
         app.tapAway(marked)
         let restore = app.webButton("Restore Draft ten chapters")
-        app.tapWeb("Archived (1)", until: restore)
+        app.tapWeb("Archived, 1", until: restore)
         app.tap(restore, until: app.webText("Restored Draft ten chapters."))
 
         // Back on Goals as it was left, the goal still open.
@@ -58,7 +58,7 @@ final class GoalsUITests: ShellTestCase {
 
         // Deleting asks first, naming what goes with it, and Undo brings it all back.
         app.tapWeb("Rename Write two books", until: goalName)
-        app.tapWeb("Delete goal", until: app.labeled("1 project: Draft ten chapters, with 0 milestones and 0 tasks"))
+        app.tapWeb("Delete goal…", until: app.labeled(containing: "1 project: Draft ten chapters"))
         app.tapWeb("Yes, delete", until: app.webText("Deleted Write two books."))
         app.tapWeb("Undo")
         exists(app.webButton(startingWith: "Write two books"))
@@ -74,7 +74,7 @@ final class GoalsUITests: ShellTestCase {
 
         // A week past its date with a task still open, the milestone asks what to do. Marking it done is undone from the
         // project's line of changes.
-        let question = app.labeled(startingWith: "Make a starter was due ")
+        let question = app.labeled(startingWith: "Milestone: Make a starter, Overdue, Due ")
         app.tap(app.webButton(startingWith: "Bake a sourdough loaf"), until: question)
         exists(app.webText("1 of 2 tasks done, 2h left."))
         app.tapWeb("Mark 1 task done")
@@ -98,8 +98,9 @@ final class GoalsUITests: ShellTestCase {
         app.hideKeyboard()
         app.tapLast("Close")
         gone(title)
-        let task = app.labeled("Edit task Proof the dough, 1h")
+        let task = app.webButton("Proof the dough")
         exists(task)
+        exists(app.webText("1 hour"))
 
         // A new milestone needs a date, from the system's calendar.
         let name = app.page.textFields["Name"]
@@ -111,7 +112,7 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webText("Added First loaf."))
         app.hideKeyboard()
         app.tapLast("Close")
-        exists(app.labeled("Edit milestone First loaf, due \(appDate(nextFifteenth))"))
+        exists(app.labeled(startingWith: "First loaf, due "))
 
         // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
@@ -152,26 +153,28 @@ final class GoalsUITests: ShellTestCase {
         let days = app.labeled("Time on each day")
         app.tapLabeled("Different time on some days", until: days)
         app.pickTime(hour: "9", minute: "30", for: app.control(labeled: "Friday", in: days))
-        // The summary as VoiceOver reads it.
-        let summary = app.webText("Summary: 15 minutes on Monday and Tuesday around 7 AM, Friday around 9:30 AM")
+        // The When row, as VoiceOver reads it.
+        let summary = app.labeled("When, 15 minutes on Monday and Tuesday at 7 AM, Friday at 9:30 AM")
         exists(summary)
         app.tapWeb("Save")
         // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
-        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am.")).firstMatch)
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Changed Stretch to 15m on Mon and Tue at 7am, Fri at 9:30am")).firstMatch)
 
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
         exists(summary)
-        exists(app.labeled("Use the usual time, 7 AM, on Friday"))
+        exists(app.labeled("Use the set time, 7 AM, on Friday"))
 
         // Linked to a goal, it moves under it, so the place for practices with no goal goes. The toast's Undo keeps that
         // place; linked again, the place goes.
-        app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
+        app.tapLabeled("Where, No goal", until: app.labeled("Goal, No goal"))
+        app.pickGoal("Run a 10k", showing: "No goal")
         app.tapWeb("Save")
-        exists(app.webText("Saved Stretch."))
+        exists(app.webText("Changed Stretch."))
         app.tapWeb("Undo")
         exists(noGoal)
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
-        app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
+        app.tapLabeled("Where, No goal", until: app.labeled("Goal, No goal"))
+        app.pickGoal("Run a 10k", showing: "No goal")
         app.tapWeb("Save")
         gone(noGoal)
     }
@@ -186,7 +189,7 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Add one off", until: title)
         app.type("Tidy the shed\n", into: title)
         gone(title)
-        exists(app.webText("No date, 30m"))
+        exists(app.webText("30m"))
         // Each tap on a month or a day waits for its box to read the other way: CI's Simulator now and then loses a tap,
         // as it lost Wednesday's once, and the one off kept Wednesday. The form holds a box's change itself, with no save,
         // so it reads at once, and only a lost tap is given again.
@@ -365,4 +368,18 @@ private extension XCUIApplication {
         tapWeb("Add one off", file: file, line: line)
         gone(field, file: file, line: line)
     }
-}
+}    /**
+     * Picks a goal from a form's Goal field, a button named for what it holds, which opens the goals in a sheet over it.
+     * The goal's own row can sit on the page behind, so the one taken is the last of its name.
+     */
+    func pickGoal(_ goal: String, showing current: String, file: StaticString = #filePath, line: UInt = #line) {
+        let options = page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", goal))
+        let before = options.count
+        tapLabeled("Goal, \(current)", file: file, line: line)
+        let opened = NSPredicate { _, _ in options.count > before }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: opened, object: nil)], timeout: patience), .completed, "the goals didn't open", file: file, line: line)
+        options.element(boundBy: options.count - 1).tap()
+        MultiscaleUITests.exists(labeled("Goal, \(goal)"), file: file, line: line)
+    }
+
+

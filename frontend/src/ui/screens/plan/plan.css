@@ -985,3 +985,18 @@
     display: none;
   }
 }
+
+/* Planning's practices: rows on one card, to its edges, a hairline between them. At large text each mark stays by its
+   name's first line, as on Goals. */
+[data-layout] .card.pracrows {
+  padding: 0;
+}
+
+:root[data-text='large'] .pracrows .lrowlead {
+  align-self: start;
+  padding-top: calc((var(--lh-body) - 1em) / 2);
+}
+
+[data-layout] .pracrows > div + div {
+  border-top: 1px solid var(--hairline);
+}

@@ -435,6 +435,20 @@ describe('ListRow', () => {
     );
     expect([...container.querySelectorAll('.lrow')].map((row) => !!row.querySelector('[data-icon="chevron-right"]'))).toEqual([true, false]);
   });
+
+  it('says whether what is under it is open, and that it opens a popup, with a state’s pill by its title said once', () => {
+    render(
+      <>
+        <ListRow title="Kitchen renovation" onOpen={() => {}} expanded={false} />
+        <ListRow title="Stretch" onOpen={() => {}} popup pill={<Pill>Paused</Pill>} states={['paused']} />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Kitchen renovation', expanded: false })).not.toHaveAttribute('aria-haspopup');
+    const popup = screen.getByRole('button', { name: 'Stretch, paused' });
+    expect(popup).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(popup).not.toHaveAttribute('aria-expanded');
+    expect(within(popup).getByText('Paused')).toHaveClass('pill');
+  });
 });
 
 describe('Meter', () => {

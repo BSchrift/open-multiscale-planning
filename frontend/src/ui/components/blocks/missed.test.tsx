@@ -111,7 +111,7 @@ describe('the missed blocks sheet', () => {
     await userEvent.click(within(await sheet()).getByRole('button', { name: 'Not done: Email the editor' }));
     expect(await screen.findByText("Email the editor: not done. It's in To schedule.")).toBeVisible();
     await userEvent.click(within(await sheet(4)).getByRole('button', { name: 'Skipped: Piano' }));
-    expect(await screen.findByText('Piano: skipped.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano with Skipped.')).toBeVisible();
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'not', logged_min: 0 });
     await userEvent.click(within(await sheet(3)).getByRole('button', { name: 'Done: Pay the water bill' }));
@@ -174,10 +174,10 @@ describe('the missed blocks sheet', () => {
     const dialog = await sheet();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Some: Piano' }));
     expect(within(dialog).getByRole('heading', { name: 'How much did you do?' })).toBeVisible();
-    expect(within(dialog).getByText('15m done')).toBeVisible();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'More time done: Piano' }));
+    expect(within(dialog).getByText('15m worked')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'More time worked: Piano' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Piano: logged 20m.')).toBeVisible();
+    expect(await screen.findByText('Answered Piano with Some, 20m worked.')).toBeVisible();
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'done', logged_min: 20 });
   });
 

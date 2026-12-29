@@ -78,6 +78,7 @@ export function Timeline(props: {
 const KEY: [DiamondState, string][] = [
   [{ on: true }, 'In this plan'],
   [{}, 'Not in this plan'],
+  [{ met: true }, 'Done'],
   [{ on: true, late: true }, 'Overdue'],
   [{ done: true }, 'Project end'],
 ];

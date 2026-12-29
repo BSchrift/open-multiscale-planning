@@ -188,7 +188,7 @@ describe('the week grid', () => {
     it.each([false, true])('is drawn over closed time but before events, blocks and suggestions, so it passes behind them, editing %s', (editing) => {
       const draft: GridBlock = { id: 'b9', date: '2026-11-04', start: 13 * 60, end: 15 * 60, title: 'Draft the summary', kind: 'project' };
       const busy = [{ date: '2026-11-04', start: 14 * 60, end: 15 * 60, id: 'e2', title: 'Team call' }];
-      const ghosts = [{ date: '2026-11-04', start: 15 * 60, end: 16 * 60, label: 'Wed Nov 4, 3pm', onAccept: vi.fn() }];
+      const ghosts = [{ kind: 'project' as const, date: '2026-11-04', start: 15 * 60, end: 16 * 60, label: 'Wed Nov 4, 3pm', onAccept: vi.fn() }];
       draw({ now, editing, ctx: ctx({ busy }), blocks: [draft], ghosts });
       const line = screen.getByRole('img', { name: /^Now, \d/ });
       const column = line.parentElement!;
@@ -312,7 +312,7 @@ describe('the week grid', () => {
   });
 
   it('snaps to a suggested time within 20 minutes', () => {
-    const t = draw({ editing: true, ghosts: [{ date: '2026-11-05', start: 19 * 60, end: 20 * 60, label: 'Thu Nov 5, 7pm', onAccept: vi.fn() }] });
+    const t = draw({ editing: true, ghosts: [{ kind: 'project', date: '2026-11-05', start: 19 * 60, end: 20 * 60, label: 'Thu Nov 5, 7pm', onAccept: vi.fn() }] });
     // 100 minutes down lands on 6:45pm, 15 minutes from the suggestion.
     drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 100 + (100 * 48) / 60 });
     expect(t.onChange).toHaveBeenCalledWith('b1', { date: '2026-11-05', start: 19 * 60, end: 20 * 60 });
@@ -396,9 +396,18 @@ describe('the week grid', () => {
 
   it('a suggested time is a button that takes the block there', async () => {
     const accept = vi.fn();
-    draw({ editing: true, ghosts: [{ date: '2026-11-07', start: 9 * 60, end: 10 * 60, label: 'Sat Nov 7, 9am', onAccept: accept }] });
+    draw({ editing: true, ghosts: [{ kind: 'project', date: '2026-11-07', start: 9 * 60, end: 10 * 60, label: 'Sat Nov 7, 9am', onAccept: accept }] });
     await userEvent.click(screen.getByRole('button', { name: 'Suggested Sat Nov 7, 9am: use this time' }));
     expect(accept).toHaveBeenCalled();
+  });
+
+  it("a suggested time takes its kind's colour, and one under two lines tall keeps its words to one line", () => {
+    const at = { date: '2026-11-07', start: 9 * 60, onAccept: vi.fn() };
+    draw({ ghosts: [{ ...at, kind: 'practice', end: 9 * 60 + 15, label: 'Sat Nov 7, 9am' }, { ...at, kind: 'one_off', start: 13 * 60, end: 15 * 60, label: 'Sat Nov 7, 1pm' }] });
+    expect(screen.getByRole('button', { name: 'Suggested Sat Nov 7, 9am: use this time' })).toHaveClass('k-practice', 's-suggested', 'short');
+    const tall = screen.getByRole('button', { name: 'Suggested Sat Nov 7, 1pm: use this time' });
+    expect(tall).toHaveClass('k-oneoff');
+    expect(tall).not.toHaveClass('short');
   });
 
   it('one offs waiting for a time sit in a row above the days they span', async () => {

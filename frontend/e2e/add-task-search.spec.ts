@@ -167,7 +167,7 @@ test("a goal backlog's Add task lists its backlog first, and a task's popup come
   await openSeeded(page, records);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Write a book/ }).click();
-  await page.getByRole('button', { name: /^No project, / }).click();
+  await page.getByRole('button', { name: 'No project', exact: true }).click();
   await page.getByRole('button', { name: 'Add task to Write a book, No project' }).click();
   const editor = page.getByRole('dialog', { name: 'Add task to Write a book, No project' });
   const title = editor.getByRole('combobox', { name: 'Title' });

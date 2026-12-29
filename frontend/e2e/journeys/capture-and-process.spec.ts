@@ -1,5 +1,6 @@
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
+import { taskRow } from '../seed';
 import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // Capture from anywhere, sort the Inbox to a project with a date, a dated one off, an undated one off, a practice made
@@ -96,7 +97,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Each landed where it was sent.
   // A project task keeps its date, shown on its row under its milestone.
   await openProject(page, phone, 'Learn to bake bread', 'Bake a sourdough loaf');
-  await expect(page.getByRole('button', { name: /^Edit task Buy a proofing basket, Nov 13, / })).toBeVisible();
+  await expect(taskRow(page, 'Buy a proofing basket')).toContainText('Nov 13');
 
   await tab(page, phone, 'One offs');
   const oneOffs = pane(page, 'One offs');
@@ -120,7 +121,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Ticking: the undated one is done today, behind Show done, and the repeating one moves to next week, both
   // until the day changes.
   await oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' }).click();
-  await expect(oneOffs.getByRole('button', { name: 'Show 1 done in One offs' })).toBeVisible();
+  await expect(oneOffs.getByRole('button', { name: 'Done today, 1' })).toBeVisible();
   await repeating.getByRole('checkbox', { name: 'Oil the bike chain done' }).click();
   await expect(repeating).toContainText('Done today, next Wed Nov 11');
 
@@ -137,7 +138,7 @@ test('capture, process each item to its place, then one offs across the week', a
   await tab(page, phone, 'One offs');
   // Wednesday's ticks have cleared from the list, and today's waits behind Show done; the repeating one waits for
   // next week.
-  await oneOffs.getByRole('button', { name: 'Show 1 done in One offs' }).click();
+  await oneOffs.getByRole('button', { name: 'Done today, 1' }).click();
   await expect(oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' })).toHaveCount(0);
   await expect(oneOffs.getByRole('checkbox', { name: 'Return the library books done' })).toBeChecked();
   await expect(repeating).toContainText('Weekly, next Wed Nov 11');

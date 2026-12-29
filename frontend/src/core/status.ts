@@ -1,6 +1,6 @@
 // Traffic lights. Status is computed, never stored, from milestones plus pace: the first rule that matches wins.
 
-import { addDays, diffDays, formatDate, formatMinutes, isDay, today } from './dates';
+import { addDays, dayWordsMid, diffDays, formatDate, formatMinutes, isDay, today } from './dates';
 import { dropTarget, effectiveDue, lateMilestone, milestoneWarnings, minutesLeft, moveMilestone, withChange } from './plan';
 import type { PlanChange, PlanContext, ProjectPlan } from './plan';
 import type { LocalDate, Milestone, SlipEntry } from './types';
@@ -50,15 +50,16 @@ export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
   if (elapsed < 0) return { ...base, tone: 'grey', pill: 'Not started', word: `Starts ${formatDate(project.start)}`, rank: 0 };
   const late = lateMilestone(plan, ctx);
   if (late) {
-    const ago = diffDays(effectiveDue(plan, late, ctx), on);
-    return { ...base, tone: 'red', pill: 'Overdue', word: `${late.title} was due ${days(ago)} ago`, rank: 3, late };
+    // The milestone and the date it was due, beside the Overdue pill.
+    return { ...base, tone: 'red', pill: 'Overdue', word: `${late.title}, due ${dayWordsMid(effectiveDue(plan, late, ctx), on).shown}`, rank: 3, late };
   }
   if (project.end < on) {
     const word = `Should have ended ${days(diffDays(project.end, on))} ago; ${left} left`;
     return { ...base, tone: 'red', pill: 'Past end date', word, rank: 3, ended: true };
   }
   if (tasks.length === 0 && elapsed >= 7) {
-    return { ...base, tone: 'amber', pill: 'No tasks', word: 'Add tasks so this can be scheduled', rank: 2 };
+    // The pill says it; Add task sits right under it.
+    return { ...base, tone: 'amber', pill: 'No tasks', word: '', rank: 2 };
   }
   if (elapsed > 14 && expected - pct > 15) return { ...base, tone: 'amber', pill: 'Behind', word: pace, rank: 2 };
   return { ...base, tone: 'green', pill: 'On track', word: pace, rank: 1 };
@@ -70,7 +71,7 @@ export function shortWord(st: ProjectStatus): string {
   return st.word
     .replace(' by now', '')
     .replace(/^Should have ended (.*) ago; /, 'Ended $1 ago, ')
-    .replace(/^.* was due (.*) ago$/, '$1 late');
+    .replace(/^.*, due (.+)$/, 'Due $1');
 }
 
 function expectedPct(start: LocalDate, end: LocalDate, on: LocalDate, ctx: PlanContext): number {
@@ -98,7 +99,8 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
   const target = dropTarget(plan, m, ctx);
   const targetDue = target && `${target.due ? 'due' : 'by'} ${formatDate(effectiveDue(plan, target, ctx))}`;
   return {
-    title: `${m.title} was due ${formatDate(effectiveDue(plan, m, ctx))}`,
+    /** The day it was due, 'Sun Oct 25'. */
+    due: dayWordsMid(effectiveDue(plan, m, ctx), today(ctx.clock)).shown,
     sub: own.length ? `${own.length - open.length} of ${taskWord(own.length)} done, ${formatMinutes(openMin)} left.` : 'No tasks under this milestone.',
     doneCount: own.length - open.length,
     target,

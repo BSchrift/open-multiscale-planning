@@ -35,7 +35,8 @@ export function ConfirmQuestion<T extends string>(props: {
       role="alertdialog"
       aria-labelledby={`${id}-q`}
       aria-describedby={props.line ? `${id}-l` : undefined}
-      onKeyDown={(event) => {
+      // In capture, so a sheet or popover around it doesn't hear Esc first and close with it.
+      onKeyDownCapture={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
         props.onCancel();

@@ -1,16 +1,17 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
-// time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
+// time left, Not done) and a practice's answer (Did it, Some with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
 // these sit in the corner over the page; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
 // The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
 // after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
 // One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
+import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
+import { minutesSaid } from '../../../core/dayWords';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import { useOverlay } from '../../app/nav';
@@ -23,6 +24,7 @@ import { BlockName } from './BlockName';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { answerFor, BlockStepper, WORDS } from './MissedSheet';
 
 function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
@@ -150,58 +152,52 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
 /** What a block that ended says when it asks by itself. */
 const ended = (block: BlockRow) => (block.title ? `Block ended: ${block.title}` : 'Block ended');
 
-/** A practice's three answers, as the missed blocks sheet and the notification give them; Partly then asks how much. */
+/**
+ * A practice's three answers in a practice's words, Did it, Some and Skipped, each after its icon, as its popup and the
+ * missed blocks sheet give them; Some then asks how much on the shared Stepper. Each answer toasts as those do.
+ */
 function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void }) {
   const { block } = props;
   const actions = useBlockActions();
   const id = useId();
-  const length = Math.max(5, workMinutes(block));
   const [minutes, setMinutes] = useState<number | null>(null);
-  const answer = (logged: number) =>
-    void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
+  const ask = useRef<HTMLDivElement>(null);
+  // Some replaces the answers with the Stepper, so focus goes where the next move is.
+  useEffect(() => {
+    if (minutes !== null) ask.current?.focus();
+  }, [minutes !== null]);
+  const answer = (choice: BlockAnswer['result'], logged = 0) => void actions.answer(block, answerFor(block, choice, logged)).then(props.onClose);
   return (
     <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes !== null && (
-        <div className="stack8">
-          <div className="between">
-            <label className="small quiet" htmlFor={id}>
-              How much did you do?
-            </label>
-            <span className="strong">{formatMinutes(minutes)}</span>
+        <div ref={ask} className="stack8" role="group" aria-labelledby={id} tabIndex={-1}>
+          <div className="small quiet" id={id}>
+            How much did you do?
           </div>
-          <input
-            id={id}
-            className="logrange"
-            type="range"
-            // Partly replaces itself with this, so focus goes where the next move is.
-            autoFocus
-            min={5}
-            max={length}
-            step={5}
-            value={minutes}
-            aria-valuetext={formatMinutes(minutes)}
-            onChange={(event) => setMinutes(Number(event.target.value))}
-          />
+          <BlockStepper block={block} value={minutes} onChange={setMinutes} />
         </div>
       )}
       <div className="row">
         {minutes === null ? (
           <>
-            <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(length)}>
-              All {formatMinutes(length)}
+            <Button variant="primary" type="button" busy={actions.pending} onClick={() => answer('done')}>
+              <Icon name="done" size={16} />
+              {WORDS.practice.done}
             </Button>
-            <Button type="button" onClick={() => setMinutes(Math.min(length, halfOfPractice(block)))}>
-              Partly
+            <Button type="button" onClick={() => setMinutes(halfOfPractice(block))}>
+              <Icon name="partly" size={16} />
+              {WORDS.practice.partly}
             </Button>
           </>
         ) : (
-          <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
-            Log {formatMinutes(minutes)}
+          <Button variant="primary" type="button" busy={actions.pending} aria-label={`Save ${minutesSaid(minutes)} worked`} onClick={() => answer('partly', minutes)}>
+            Save
           </Button>
         )}
-        <Button type="button" disabled={actions.pending} onClick={() => answer(0)}>
-          Skipped
+        <Button type="button" busy={actions.pending} onClick={() => answer('not')}>
+          <Icon name="not-done" size={16} />
+          {WORDS.practice.not}
         </Button>
       </div>
     </PromptFrame>

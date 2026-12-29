@@ -2,7 +2,7 @@
 // list row, and what a list shows when it's empty or couldn't load.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import './parts.css';
@@ -52,11 +52,24 @@ export function Card(props: { title?: string; meta?: ReactNode; action?: ReactNo
  * button with aria-expanded, named by label and count, and by the list it folds when a page has several of one name:
  * "Done, 3: Kitchen renovation".
  */
-export function FoldHeader(props: { label: string; count?: number; open: boolean; onToggle(): void; scope?: string; controls?: string; className?: string }) {
+export function FoldHeader(props: {
+  label: string;
+  count?: number;
+  open: boolean;
+  onToggle(): void;
+  scope?: string;
+  controls?: string;
+  /** The id of a line under the head that says more, such as a goal's state. */
+  describedBy?: string | undefined;
+  buttonRef?: Ref<HTMLButtonElement>;
+  className?: string;
+}) {
   const name = `${props.label}${props.count != null ? `, ${props.count}` : ''}${props.scope ? `: ${props.scope}` : ''}`;
   return (
     <button
+      ref={props.buttonRef}
       type="button"
+      aria-describedby={props.describedBy}
       className={`foldhead${props.className ? ` ${props.className}` : ''}`}
       aria-expanded={props.open}
       aria-controls={props.controls}
@@ -89,7 +102,14 @@ export function ListRow(
     time?: ReactNode;
     /** What the row's marks say, in words: 'has details', 'done', 'dropped'. */
     states?: readonly string[];
+    /** A state's pill by the title, such as Paused. `states` says it. */
+    pill?: ReactNode;
     onOpen?(): void;
+    /** Whether what's under it is open, where the row opens in place. */
+    expanded?: boolean | undefined;
+    /** It opens a popup over the page, so it has no chevron. */
+    popup?: boolean;
+    buttonRef?: Ref<HTMLButtonElement>;
     className?: string;
   } & ({ trailing?: ReactNode; goes?: never } | { goes: 'page' | 'list'; trailing?: never }),
 ) {
@@ -100,8 +120,16 @@ export function ListRow(
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">
         {props.onOpen ? (
-          <button type="button" className="lrowtitle" onClick={props.onOpen} aria-haspopup={props.goes === 'list' ? 'dialog' : undefined}>
+          <button
+            ref={props.buttonRef}
+            type="button"
+            className="lrowtitle"
+            onClick={props.onOpen}
+            aria-haspopup={props.popup || props.goes === 'list' ? 'dialog' : undefined}
+            aria-expanded={props.expanded}
+          >
             {props.title}
+            {props.pill && <span aria-hidden="true"> {props.pill}</span>}
             {said}
           </button>
         ) : (

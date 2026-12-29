@@ -15,6 +15,8 @@
      tokens.test.ts checks each pair. */
   --label: #000000d9;
   --panel: #ececec;
+  /* How much of the label colour the placeholder takes: plainly quieter than what's typed, and 4.5:1. */
+  --placeholder: 0.7;
   --fs-title: 24px;
   --lh-title: 30px;
   --fs-label: 14px;
@@ -24,6 +26,7 @@
   :root {
     --label: #ffffffd9;
     --panel: #323232;
+    --placeholder: 0.8;
   }
 }
 
@@ -31,16 +34,20 @@ html,
 body {
   height: 100%;
   margin: 0;
-  background: transparent;
   color: var(--label);
   font-family: 'Instrument Sans Variable', 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: var(--fs-title);
   line-height: var(--lh-title);
 }
 
+/* The panel's own colour over the material, which alone is too near the middle for a quieter placeholder and goes with
+   whatever is behind it. */
+html {
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  html,
-  body {
+  html {
     background: var(--panel);
   }
 }
@@ -68,8 +75,7 @@ input {
 
 input::placeholder {
   color: var(--label);
-  /* Quieter than what's typed, and still 4.5:1 with a bright window behind the material. */
-  opacity: 0.9;
+  opacity: var(--placeholder);
 }
 
 [data-problem] {

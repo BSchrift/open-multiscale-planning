@@ -246,6 +246,9 @@ test("the capture key opens the app's own Capture with its window in front, and 
   await inFront(true);
   await command(running, 'shortcuts');
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  // What each key does starts at one edge down each of the two columns, past the capture shortcut's long key.
+  const edges = await page.locator('.pxkeys dd').evaluateAll((all) => [...new Set(all.map((dd) => Math.round(dd.getBoundingClientRect().left)))]);
+  expect(edges).toHaveLength(2);
   await press();
   await expect(panelField).toBeFocused();
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();

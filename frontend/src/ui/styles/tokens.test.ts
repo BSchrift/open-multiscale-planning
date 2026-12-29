@@ -200,13 +200,18 @@ describe('the colour tokens', () => {
       const at = panel.indexOf(`${start} {`);
       return new Map([...panel.slice(at, panel.indexOf('}', at)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
     };
-    for (const [app, mine] of [[themes.light, copy(':root')], [themes.dark, copy('  :root')]] as const) {
+    const backing = Number(panel.match(/color-mix\(in srgb, var\(--panel\) (\d+)%, transparent\)/)![1]) / 100;
+    // The material alone draws as 215 in light and 98 in dark. The last of each allows for a dark window behind it in
+    // light, and a bright one in dark.
+    for (const [app, mine, through] of [[themes.light, copy(':root'), 100], [themes.dark, copy('  :root'), 160]] as const) {
       expect([mine.get('--label'), mine.get('--panel')]).toEqual([app.get('--mac-label'), app.get('--mac-sidebar')]);
       const opaque = parse(app.get('--mac-sidebar')!);
       const [r, g, b, a] = parse(app.get('--mac-label')!);
       expect(contrast(over([r, g, b, a], opaque), opaque)).toBeGreaterThanOrEqual(BODY);
-      // The panel's placeholder, at 90% of it.
-      expect(contrast(over([r, g, b, a * 0.9], opaque), opaque)).toBeGreaterThanOrEqual(BODY);
+      // The panel's placeholder is some of it, and the panel's ground its opaque colour over the material.
+      const quiet: Rgba = [r, g, b, a * Number(mine.get('--placeholder'))];
+      const ground = over([opaque[0], opaque[1], opaque[2], backing], [through, through, through, 1]);
+      for (const on of [opaque, ground]) expect(contrast(over(quiet, on), on)).toBeGreaterThanOrEqual(BODY);
     }
     expect(panel).toContain(`font-family: ${themes.light.get('--font')};`);
   });

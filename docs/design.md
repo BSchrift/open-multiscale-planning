@@ -542,7 +542,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - **A chrome layer in macOS's own materials.** No title bar: the traffic lights sit over the sidebar, which is on macOS's
   sidebar material with the page's ground only to its right, and the capture panel is on its popover material at
-  Spotlight's height, its line at Title (`styles/titlebar.css`, `electron/capture.css`). Words on a material take macOS's
+  Spotlight's height, its line at Title (`styles/titlebar.css`, `electron/capture.css`). The panel lays 70% of its opaque
+  colour over the material, so its placeholder keeps 4.5:1 with room for what shows through. Words on a material take macOS's
   label colour, `--mac-label`. Under Reduce transparency or Increase contrast the page draws the opaque `--mac-sidebar`
   itself, and `tokens.test.ts` checks the pair.
 - **Dragged from the strip over the sidebar and from a page's head** while the page is at its top. Whatever can be pressed

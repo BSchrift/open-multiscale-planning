@@ -360,7 +360,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             <h1>{props.title}</h1>
           </div>
         </div>
-        <div className="row">
+        <div className="row wkacts">
           {offset <= 0 && !placing && (
             <button className="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
               See this week's analytics

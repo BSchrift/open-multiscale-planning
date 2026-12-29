@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { context, milestone, reportPlan, task } from './plan-testing';
 import { dropMilestone, moveMilestone, withChange } from './plan';
 import type { ProjectPlan } from './plan';
-import { fixSummary, previewMove, status, withStatusLine } from './status';
+import { fixSummary, previewMove, shareDone, status, withStatusLine } from './status';
 
 /** Past its first two weeks with no milestones, and enough done to be on pace. */
 function paced(done: number, left: number, project = {}): ProjectPlan {
@@ -109,7 +109,40 @@ describe('status, where the first match wins', () => {
       task('c', null, 1, { cancelled_at: '2026-10-10T12:00:00Z' }),
       task('d', null, 0, { estimate_min: null }),
     ];
-    expect(status(p, context())).toMatchObject({ doneMin: 240, leftMin: 60, pct: 80 });
+    // The task with no estimate has no hours, and is half an hour of the share done.
+    expect(status(p, context())).toMatchObject({ doneMin: 240, leftMin: 60, pct: 73 });
+  });
+});
+
+describe('a task with no estimate is half an hour of the share done', () => {
+  const at = '2026-10-10T12:00:00Z';
+  const none = (id: string, fields = {}) => task(id, null, 0, { estimate_min: null, ...fields });
+  const many = (n: number, fields = {}) => Array.from({ length: n }, (_, i) => none(`n${i}`, fields));
+  const of = (tasks: ProjectPlan['tasks'], project = {}) => status({ ...paced(0, 0, project), tasks }, context());
+
+  it('with nothing estimated, is the share of the tasks, and says them in place of hours', () => {
+    expect(of(many(5, { done_at: at }))).toMatchObject({ pct: 100, pill: 'On track', word: '100% done, 39% expected by now', tasksDone: '5 of 5 tasks done' });
+    const some = [...many(2, { done_at: at }), none('a'), none('b'), none('c'), none('x', { cancelled_at: at })];
+    expect(of(some)).toMatchObject({ pct: 40, tasksDone: '2 of 5 tasks done' });
+    expect(of(some, { state: 'paused' }).word).toBe('2 of 5 tasks done');
+    expect(of(some, { state: 'finished' }).word).toBe('2 of 5 tasks done');
+    expect(of(some, { end: '2026-10-20' }).word).toBe('Should have ended 10 days ago; 2 of 5 tasks done');
+    expect(of([none('a', { done_at: at })]).tasksDone).toBe('1 of 1 task done');
+  });
+
+  it('with some estimated, counts beside their hours, which stay as estimated', () => {
+    expect(of([task('a', null, 8), ...many(2, { done_at: at })])).toMatchObject({ pct: 11, pill: 'Behind', doneMin: 0, leftMin: 480 });
+    expect(of([task('a', null, 1, { done_at: at }), ...many(9)])).toMatchObject({ pct: 18, pill: 'Behind', doneMin: 60, leftMin: 0 });
+    expect(of([task('a', null, 8, { done_at: at }), ...many(3)])).toMatchObject({ pct: 84, pill: 'On track' });
+    expect(of([task('a', null, 8), ...many(2, { done_at: at })]).tasksDone).toBeUndefined();
+  });
+
+  it('counts what Partly left of one, and nothing with no tasks', () => {
+    expect(shareDone([none('a', { remaining_min: 15 })])).toBe(50);
+    expect(shareDone([none('a', { remaining_min: 60 }), none('b', { done_at: at })])).toBe(33);
+    expect(shareDone([])).toBe(0);
+    expect(of([])).toMatchObject({ pct: 0, pill: 'No tasks' });
+    expect(of([]).tasksDone).toBeUndefined();
   });
 });
 
@@ -126,6 +159,12 @@ describe('an overdue milestone asks one question', () => {
       cancelLabel: 'Drop it, 2h off the project',
     });
     expect(fixSummary(reportPlan(), 'm1', ctx).target?.id).toBe('m2');
+  });
+
+  it('says no hours when nothing under it is estimated', () => {
+    const p = reportPlan();
+    p.tasks = p.tasks.map((t) => ({ ...t, estimate_min: null }));
+    expect(fixSummary(p, 'm1', ctx)).toMatchObject({ sub: '1 of 2 tasks done.', cancelLabel: 'Drop it' });
   });
 
   it('words a milestone with no tasks, or nowhere for them to go', () => {

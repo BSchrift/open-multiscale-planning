@@ -223,6 +223,18 @@ describe.each(['desktop', 'phone'] as const)('The current plan in full on %s', (
     expect(projects.querySelector('.pckeys')).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('says the tasks done, not hours, for a project past its end with nothing estimated', async () => {
+    await inFull(layout, {
+      seed: async (w) => {
+        await seed(w);
+        await w.create('project', { title: 'Sort the shed', state: 'active', start: '2026-10-01', end: '2026-10-25' }, 'p5');
+        await w.create('task', { kind: 'project', project_id: 'p5', title: 'Clear the bench', done_at: '2026-10-12T15:00:00Z' }, 't5');
+        await w.create('task', { kind: 'project', project_id: 'p5', title: 'Sell the mower' }, 't6');
+      },
+    });
+    expect(names(await section('Projects'))).toContainEqual(expect.stringMatching(/^Sort the shed, Past end date\. End date Oct 25 · 1 of 2 tasks done\./));
+  });
+
   it('shows only what needs a look, worst first with its goal, until it’s pressed again', async () => {
     await inFull(layout, {
       seed: async (w) => {

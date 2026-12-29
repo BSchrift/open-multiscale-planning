@@ -400,6 +400,24 @@ describe('A project’s page', () => {
     expect(labels.filter((l) => l?.startsWith('Milestone'))).toEqual([]);
   });
 
+  it('with nothing estimated, says the tasks done in place of hours, and counts each the same in how much is done', async () => {
+    const sort = (w: Writer, id: string, extra = {}) => w.create('task', { kind: 'project', project_id: 'p1', title: `Sort box ${id}`, ...extra }, id);
+    const done = { done_at: '2026-10-20T15:00:00Z' };
+    await project('desktop', async (w) => (await plain(w), await sort(w, 't1', done), void (await sort(w, 't2', done))));
+    expect(await screen.findByText('2 of 2 tasks done')).toBeVisible();
+    expect(screen.getByRole('img', { name: /^100% done, \d+% expected by now$/ })).toBeVisible();
+    expect(screen.queryByText(/0m/)).toBeNull();
+    cleanup();
+
+    await project('desktop', async (w) => {
+      await oneMilestone(w);
+      await sort(w, 't1', { milestone_id: 'm1', ...done });
+      await sort(w, 't2', { milestone_id: 'm1' });
+      await sort(w, 't3');
+    });
+    expect(await screen.findByRole('img', { name: /Whole project, 1 of 3 tasks done\. Milestone Make a starter, due Nov 20, in the plan, 50% done\./ })).toBeVisible();
+  });
+
   it("shows a task's date beside its estimate, and warns, blocking nothing, when it falls after its milestone or the project's end", async () => {
     const t = await project('desktop', async (w) => {
       await bread(w);

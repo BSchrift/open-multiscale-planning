@@ -380,7 +380,6 @@ test("a block's end reminder keeps Mark done off the button beside Close, and an
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
   // The end-of-block reminder as the page hands it over (core/reminders.ts: END_ACTIONS, whose order its unit test holds).
-  // The core module can't load here, as it reads rrule, which Node can't import by name.
   await page.evaluate(
     (reminderAt) => {
       const api = window.multiscaleElectron as ElectronBridge;

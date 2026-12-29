@@ -335,9 +335,9 @@ test('a heads-up shows with no buttons and a softer sound, and closes at the sta
   );
   await expect
     .poll(() => running.evaluate(() => globalThis.firedNotifications.map((n) => [n.title, n.body, n.actions.length, n.sound])))
-    .toEqual([['Write chapter one', 'Starts at 2pm', 0, 'Tink']]);
+    .toEqual([['Starts at 2pm', 'Write chapter one', 0, 'Tink']]);
   expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
-  await expect.poll(() => running.evaluate(() => globalThis.closedNotifications)).toEqual(['Write chapter one']);
+  await expect.poll(() => running.evaluate(() => globalThis.closedNotifications)).toEqual(['Starts at 2pm']);
 });
 
 test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {

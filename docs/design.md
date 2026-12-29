@@ -301,6 +301,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   inside planning names them This week and Next week where they are those and passes `dates`, so each says its dates
   after its name, "Add to next week, Nov 16 to 22";
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
+  In the task popup it's on Add day's line, for a task with a home and no day, and saves with Save.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields

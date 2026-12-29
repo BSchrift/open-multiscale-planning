@@ -184,8 +184,10 @@ function NextDates(props: {
   );
 }
 
-/** Each practice as a summary, with Edit opening its fields in place, one at a time. */
-/** onEditing: told as a practice opens and shuts in place, so the flow's own main button steps down beside its Save. */
+/**
+ * Add practice, then each practice as a summary whose fields open in place, one at a time. onEditing: told as one opens and
+ * shuts, so the flow's own main button steps down beside its Save.
+ */
 function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act: Act; onNext(): void; onEditing(open: boolean): void }) {
   const { data, phone, act } = props;
   const add = useAdd(act);
@@ -222,7 +224,18 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   const btn = { size: 'compact' as const };
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
-      <StepHead head={props.head}>Your practices</StepHead>
+      <div className="stack8">
+        <StepHead head={props.head}>Your practices</StepHead>
+        {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
+        <div>
+          <Button ref={addRef} {...btn} icon="plus" type="button" onClick={() => setAdding(true)}>
+            Add practice
+          </Button>
+        </div>
+      </div>
+      {adding && (
+        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (added.current = id)} onClose={() => setAdding(false)} />
+      )}
       {practices.length > 0 ? (
         <div className="card pracrows">
           {practices.map((p) => {
@@ -269,15 +282,6 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
       ) : (
         <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>
       )}
-      {adding && (
-        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (added.current = id)} onClose={() => setAdding(false)} />
-      )}
-      {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
-      <div>
-        <Button ref={addRef} {...btn} type="button" onClick={() => setAdding(true)}>
-          Add practice
-        </Button>
-      </div>
       <Continue phone={phone} label="Practices look right" quiet={!!editing} onClick={props.onNext} />
     </div>
   );

@@ -521,9 +521,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
 - **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
-  Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
-  ask. With no open tasks they ask in place, as in Drop Kitchen renovation? with Yes, drop and Cancel. With open tasks
-  they open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each task's row sets
+  Undo in its toast. A project is the exception, since closing it closes its open tasks too. With no open tasks,
+  Mark done, which is beside the project's status, does it at once, and Drop asks in place, as in Drop Kitchen
+  renovation? with Yes, drop and Cancel. With open tasks they open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each task's row sets
   where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2 tasks. Its
   toast says what each went to: Marked Kitchen renovation done, moved 2 tasks, marked 1 done and deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is

@@ -1,4 +1,4 @@
-// Marking a project done with tasks left, at desktop and phone sizes: the close dialog takes the
+// Marking a project done from Project settings with tasks left, at desktop and phone sizes: the close dialog takes the
 // settings dialog's place, and All 2 tasks sends both to the goal's backlog, with one Undo.
 
 import { expect, test } from './platform';
@@ -18,14 +18,14 @@ const records: Seed[] = [
   { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', title: 'Bake it', estimate_min: 30 } },
 ];
 
-test("Mark done sends All 2 tasks to the goal's backlog, in a dialog, with Undo", async ({ page }, info) => {
+test("Mark done in Project settings sends All 2 tasks to the goal's backlog, in a dialog in the settings' place, with Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   await page.getByRole('button', { name: /^Rye bread/ }).click();
-  await page.getByRole('button', { name: 'Mark done…' }).click();
+  await page.getByRole('button', { name: 'Mark done', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Mark Rye bread done?' });
   await expect(dialog).toContainText('2 open tasks, 1h 30m');
   await expect(dialog.getByRole('heading', { name: 'Mark Rye bread done?' })).toBeFocused();

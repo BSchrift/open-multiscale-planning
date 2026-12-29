@@ -126,9 +126,11 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   if (!phone) await expect(page.getByRole('button', { name: 'Add project' })).toBeFocused();
 
   await page.getByRole('button', { name: /^Draft chapters/ }).click();
-  await page.getByRole('button', { name: 'Mark done…' }).click();
-  await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
-  await page.getByRole('button', { name: 'Yes, mark done' }).click();
+  // With no open tasks it's done at once, beside its status.
+  const done = page.getByRole('button', { name: 'Mark done', exact: true });
+  await expect(done).toBeInViewport();
+  if (phone) await expectTapTarget(done);
+  await done.click();
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
 
@@ -146,22 +148,25 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
-  // What can be done to the project is on the project itself, only Drop in red.
-  await expect(dialog.getByRole('button', { name: /^(Pause|Mark done|Drop)/ })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
-  const drop = page.getByRole('button', { name: 'Drop…' });
+  const drop = dialog.getByRole('button', { name: 'Drop…' });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
-  await expect(page.getByRole('button', { name: 'Mark done…' })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
+  await expect(dialog.getByRole('button', { name: /^Mark done/ })).toHaveCount(0);
   await drop.click();
+  // Its open tasks need a place, so Drop asks in a dialog that takes the settings' place.
   const ask = page.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });
   await expect(ask).toBeVisible();
+  await expect(dialog).toBeHidden();
   // Off the button, so desktop's hover colour doesn't count.
   if (!phone) await page.mouse.move(0, 0);
   await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
+  // Dark mode takes the dark palette's red.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
+  await page.emulateMedia({ colorScheme: 'light' });
   await ask.getByRole('button', { name: 'Cancel' }).click();
+  // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.
   await expect(drop).toBeFocused();
 
-  await settings.click();
   await dialog.getByLabel('Name').fill('Bake two loaves');
   await page.keyboard.press('Escape');
   await expect(dialog.getByRole('alert')).toHaveText("Your changes aren't saved.");

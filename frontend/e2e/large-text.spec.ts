@@ -636,7 +636,7 @@ test('at the largest text, the close dialog takes the screen and scrolls as one,
   await page.getByRole('button', { name: /^Home/ }).first().click();
   await page.getByRole('button', { name: /^Kitchen renovation/ }).first().click();
   await textSize(page, 53);
-  await page.getByRole('button', { name: 'Mark done…' }).click();
+  await page.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const dialog = page.getByRole('dialog', { name: /^(Mark Kitchen renovation done|Where do these 3 tasks go)\?$/ });
   await expect(dialog).toBeVisible();

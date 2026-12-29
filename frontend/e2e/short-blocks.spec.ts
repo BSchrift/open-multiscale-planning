@@ -281,6 +281,20 @@ test('a turn of the wheel puts the cards back', async ({ page }, info) => {
   await nothingOpen(page);
 });
 
+test('on phone, the one picked opens whole at once, while the others go back', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the card a block grows into');
+  await open(page);
+  await press(page, await place(page, 'flour'), true);
+  await risen(page);
+  await page.evaluate(() => document.documentElement.style.setProperty('--dur-medium', '3000ms'));
+  await press(page, center(await box(card(page, NAMES.yeast))), true);
+  await expect(page.locator('.lift.going')).toHaveCount(1);
+  const grown = page.locator('.day .cev.raised:not(.settling)');
+  await expect(grown).toHaveCSS('opacity', '1');
+  await expect(grown.getByRole('button', { name: 'Details' })).toBeVisible();
+  await expect(page.locator('.cev.risen')).toHaveCount(2);
+});
+
 test("on phone, a card held and let go opens its block's menu", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'a computer opens it with a right click');
   await open(page);

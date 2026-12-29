@@ -1,8 +1,8 @@
 /* Blocks risen off the calendar as cards (Lift.tsx), and the unseen areas short blocks are pressed in. */
 
 /* On phone a block is pressed from 44pt round it, but never past halfway to the next one, whose presses those are
-   (press.ts, reach). So is the button on the line of the one Today selects. */
-[data-layout='phone'] .day .cev.reach::before { top: calc(-1 * var(--up)); bottom: calc(-1 * var(--down)); }
+   (press.ts, reach). So is the button on the line of the one Today selects. Measured from inside the block's border. */
+[data-layout='phone'] .day .cev.reach::before { top: calc(-1 * (var(--up) + var(--border-hairline))); bottom: calc(-1 * (var(--down) + var(--border-hairline))); }
 [data-layout='phone'] .day .cev.raised.inlane .rcmini::before { height: calc(var(--tall) + var(--up) + var(--down)); transform: translate(-50%, calc(-50% + (var(--down) - var(--up)) / 2)); }
 
 .lift { position: fixed; inset: 0; z-index: var(--z-overlay); }

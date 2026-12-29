@@ -34,7 +34,7 @@ export function useLift(host: {
   const { phone } = host;
   /** Each press's cards are their own, so one made while the last ones still go back brings up new ones. */
   const presses = useRef(0);
-  const [up, setUp] = useState<{ press: number; day: Element; near: string; at: { x: number; y: number }; ids: string[]; held?: boolean } | null>(null);
+  const [up, setUp] = useState<{ press: number; day: Element; near: string; at: { x: number; y: number }; ids: string[]; held?: boolean; picked?: string } | null>(null);
   const cards = up ? up.ids.flatMap((id) => host.card(id) ?? []) : [];
   const empty = !!up && !cards.length;
   useEffect(() => {
@@ -60,7 +60,7 @@ export function useLift(host: {
     /** The same for a click, which from the keys or a screen reader is on the one block. */
     click: (e: MouseEvent) => e.detail > 0 && press(e.currentTarget, e),
     /** The class of a block whose card is up, for the place it left. */
-    risen: (id: string) => (up && !up.held && up.ids.includes(id) ? ' risen' : ''),
+    risen: (id: string) => (up && !up.held && up.picked !== id && up.ids.includes(id) ? ' risen' : ''),
     layer: up && cards.length > 0 && (
       <Lift
         key={up.press}
@@ -74,6 +74,7 @@ export function useLift(host: {
         onPick={(id, from) => {
           // The block takes focus first, so what opens gives it back there rather than to a card that has gone.
           blockOn(up.day, id)?.focus({ preventScroll: true });
+          setUp((u) => u && { ...u, picked: id });
           host.open(id, from);
         }}
         onPress={(id, e, lifted) => {

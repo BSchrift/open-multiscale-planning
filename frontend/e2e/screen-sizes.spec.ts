@@ -6,6 +6,7 @@ import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled } from './seed';
 import type { Seed } from './seed';
+import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -27,8 +28,6 @@ const records: Seed[] = [
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
   { type: 'time_block', id: 'b1', fields: { task_id: 'pt0', start: at(3, 9), end: at(3, 11), tz: 'America/Chicago' } },
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
-  // Three quarter hours in a row, this evening.
-  ...[0, 1, 2].map((i): Seed => ({ type: 'time_block', id: `short${i}`, fields: { task_id: `o${i}`, start: at(4, 17).replace(':00:', `:${String(i * 15).padStart(2, '0')}:`), end: at(4, 17).replace(':00:', `:${(i + 1) * 15}:`), tz: 'America/Chicago' } })),
 ];
 
 // The Inbox's count is on its tab: two digits on the narrowest phone, where it has least room.
@@ -43,18 +42,22 @@ const go = async (page: Page, name: string) => {
 const noSideways = async (page: Page, where: string) =>
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => (p as HTMLElement).checkVisibility()).map((p) => p.scrollWidth - p.clientWidth)), `${where} scrolls sideways`).toEqual([0]);
 
-/** Pressed where three short blocks are in a row, the cards they rise as are whole on the screen, with Cancel. */
-async function cardsFit(page: Page, block: Locator, phone: boolean) {
+/** Pressed where short blocks are in a row, the five cards they rise as are whole on the screen, with Cancel. */
+async function cardsFit(page: Page, phone: boolean) {
+  const block = page.locator(':is([data-block="row1"], [data-id="row1"])').filter({ visible: true });
   await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const r = await box(block);
   const press = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   await (phone ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
   const cards = page.getByRole('dialog', { name: /^Which block\?/ });
-  await expect(cards.locator('.liftcard')).not.toHaveCount(0);
+  await expect(cards.locator('.liftcard')).toHaveCount(5);
   await page.evaluate(() => Promise.all([...document.querySelectorAll('.liftcard')].flatMap((c) => c.getAnimations()).map((a) => a.finished.catch(() => undefined))));
-  expect(await cards.locator('.liftcard').count()).toBeGreaterThanOrEqual(3);
   for (const b of await cards.getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
-  expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y)?.closest('.liftcard') as HTMLElement | null)?.dataset.pick, press)).toBe('short1');
+  // The nearest is under the press, unless the cards have come up to the foot of the screen.
+  const foot = await box(cards.getByRole('button', { name: 'Cancel' }));
+  if (foot.y + foot.height < page.viewportSize()!.height - 16) {
+    expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y)?.closest('.liftcard') as HTMLElement | null)?.dataset.pick, press)).toBe('row1');
+  }
   await page.keyboard.press('Escape');
   await expect(cards).toHaveCount(0);
 }
@@ -100,7 +103,6 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
           return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1).map((b) => `${a.name} and ${b.name}`));
         });
       expect(await covered(), 'today').toEqual([]);
-      await cardsFit(page, day.locator('[data-block="short1"]'), phone);
       await pressDay(page, /^Tue Nov 3/);
       await expect(pane(page, 'Today').getByRole('heading', { level: 1, name: 'Yesterday' })).toBeVisible();
       await screenStill(page);
@@ -114,7 +116,6 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       const tall = await columns.evaluateAll((all) => all.map((c) => (c.querySelector('.pasttime')?.getBoundingClientRect().height ?? 0) / c.getBoundingClientRect().height));
       expect(tall.map((t) => (t > 0.99 ? 'all' : t > 0 ? 'part' : 'none'))).toEqual(['all', 'all', 'part', 'none', 'none', 'none', 'none']);
       await noSideways(page, 'Week');
-      await cardsFit(page, columns.locator('[data-id="short1"]'), phone);
     }
 
     // Plan: each bar with a name is pressed anywhere on it, stays on the card, and clears the next.
@@ -222,5 +223,24 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       });
       expect(before).toBeCloseTo(after!, 0);
     }
+  });
+}
+
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`at ${width} by ${height}, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: BREAD_DAY });
+    await openSeeded(page, SHORT_BLOCKS);
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
+    // Friday's eight in a row, on the phone's Today or a computer's Week.
+    if (phone) await pressDay(page, /^Fri Dec 11/);
+    else await go(page, 'Week');
+    await screenStill(page);
+    await settled(page);
+    await cardsFit(page, phone);
+    await noSideways(page, 'the day');
   });
 }

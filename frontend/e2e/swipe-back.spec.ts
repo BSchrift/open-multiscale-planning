@@ -166,7 +166,7 @@ test("Today opened from a project: from the edge the swipe goes back, and furthe
   await page.getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(page.getByRole('button', { name: 'Back to Plan' })).toBeVisible();
   // Not placing it after all, so the day can be swiped.
-  await page.keyboard.press('Escape');
+  await pane(page, 'Today').getByRole('button', { name: 'Cancel', exact: true }).click();
   await screenStill(page);
   const heading = page.locator('.tdhead h1');
   await expect(heading).toHaveText('Today');

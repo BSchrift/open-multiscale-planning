@@ -518,8 +518,7 @@ describe('Pick tasks: the week beside', () => {
     expect(within(week()).queryByText(/ free/)).toBeNull();
     expect(within(week()).getByRole('img', { name: 'Weekly aim 4h, 0m planned, 4h short' })).toBeInTheDocument();
     expect(within(week()).getByText('0m of 4h')).toBeInTheDocument();
-    expect(within(week()).getByText('1h 30m, no aim')).toBeInTheDocument();
-    for (const line of within(week()).getAllByText(/, no aim$/)) expect(line.childNodes).toHaveLength(1);
+    expect(within(week()).getByRole('button', { name: 'One offs, 1h 30m planned' })).toHaveTextContent(/^One offs1h 30m$/);
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
     expect(await within(week()).findByText('Projects 2h')).toBeInTheDocument();
@@ -780,6 +779,182 @@ describe('Pick tasks: select mode', () => {
     await userEvent.click(within(bar()).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('region', { name: 'Selected tasks' })).toBeNull();
     expect(select()).toHaveFocus();
+  });
+});
+
+describe('Pick tasks: the rows in Planned', () => {
+  const card = () => screen.getByRole('region', { name: 'Planned' });
+  const row = async (name: RegExp) => within(await screen.findByRole('region', { name: 'Planned' })).findByRole('button', { name });
+  const time = (at: string, title: string) => within(screen.getByRole('dialog', { name: 'Write the report' })).getByRole('button', { name: `${at} this week: ${title}` });
+  // The report has 2h picked of its two tasks and its chapter 1h, One offs the fence, and one practice waits on five days.
+  const seedPlanned = async (w: Writer) => {
+    await seedWeek(w);
+    await setWeekPick(w, WEEK, 't1', 120);
+    await setWeekPick(w, WEEK, 't2', 60);
+    await w.create('project', { title: 'Build the shed', state: 'active', start: '2026-09-01', end: '2027-06-30' }, 'shed');
+    await w.create('task', { kind: 'project', project_id: 'shed', title: 'Draw the plans', estimate_min: 45 }, 's1');
+    await w.create('practice', { title: 'Morning stretch', target_min: 30, per: 'day', days: [2, 3, 4], state: 'active' }, 'stretch');
+  };
+
+  it('are projects, practices and One offs, each with its mark, and leave out a project with nothing planned and no aim', async () => {
+    const t = await openPlanning({ step: 1, seed: seedPlanned });
+    const report = await row(/^Write the report, /);
+    expect(report).toHaveAccessibleName('Write the report, 3h of 4h planned');
+    expect(report.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(card()).getByRole('list', { name: 'Projects' })).toContainElement(report);
+    expect((await row(/^Practices/)).querySelector('.projmark')).toHaveClass('pr');
+    expect(await row(/^Practices/)).toHaveAccessibleName('Practices, 1h 30m planned');
+    expect((await row(/^One offs/)).querySelector('.projmark')).toHaveClass('oo');
+    expect(card()).not.toHaveTextContent(/no aim/);
+    // An aim with nothing toward it still shows; a project with neither has no row until something in it is planned.
+    expect(await row(/^Learn to bake bread, 0m of 2h planned$/)).toBeInTheDocument();
+    expect(within(card()).queryByRole('button', { name: /^Build the shed/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add 45m to this week: Draw the plans' }));
+    await waitFor(async () => expect(await minutesOf(t, 's1')).toBe(45));
+    expect(await row(/^Build the shed, 45m planned$/)).toBeInTheDocument();
+  });
+
+  it("a project's opens its tasks in the week, with their times, whose names open the task's popup", async () => {
+    await openPlanning({ step: 1, seed: seedPlanned });
+    const report = await row(/^Write the report, /);
+    expect(report).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(report);
+    expect(report).toHaveAttribute('aria-expanded', 'true');
+    const popup = screen.getByRole('dialog', { name: 'Write the report' });
+    expect(popup).toHaveFocus();
+    expect(within(popup).getByText('2 tasks · 3h')).toBeInTheDocument();
+    expect(within(popup).getAllByRole('listitem').map((x) => within(x).getAllByRole('button')[0]!.textContent)).toEqual(['Collect the sources', 'Write chapter one']);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Collect the sources' }));
+    await popupOf('Collect the sources');
+    await userEvent.keyboard('{Escape}');
+    // It's still there, under the task's popup, which gives focus back to the name.
+    expect(screen.getByRole('dialog', { name: 'Write the report' })).toBe(popup);
+    await waitFor(() => expect(within(popup).getByRole('button', { name: 'Collect the sources' })).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull();
+    expect(report).toHaveFocus();
+    // Pressed again while it's open, the row closes it.
+    await userEvent.click(report);
+    await userEvent.click(report);
+    expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull();
+  });
+
+  it('a time changes there, past what is left of the task by raising its estimate, with Undo', async () => {
+    const t = await openPlanning({ step: 1, seed: seedPlanned });
+    await userEvent.click(await row(/^Write the report, /));
+    await userEvent.click(time('2h', 'Collect the sources'));
+    const slider = screen.getByRole('slider', { name: 'This week' });
+    expect(slider).toHaveFocus();
+    fireEvent.keyDown(slider, { key: 'PageDown' });
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(90));
+    expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(120);
+    expect(await screen.findByText('Collect the sources, 1h 30m this week.')).toBeInTheDocument();
+    expect(await screen.findByText('2 tasks · 2h 30m')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
+    // Undo is a press outside that leaves it open.
+    await waitFor(() => expect(time('2h', 'Collect the sources')).toBeInTheDocument());
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'This week' }), { key: 'PageUp' });
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(150));
+    expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(150);
+    expect(await screen.findByText('Collect the sources, 2h 30m this week, 2h 30m estimate.')).toBeInTheDocument();
+  });
+
+  it('removing a task goes on to the next, and with none left the popup says so and gives focus to the card', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPlanned(w);
+        await w.create('week_plan', { week_start: WEEK, aims: { report: 0 } }, weekPlanId(WEEK));
+      },
+    });
+    await userEvent.click(await row(/^Write the report, 3h planned$/));
+    const popup = screen.getByRole('dialog', { name: 'Write the report' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Remove Collect the sources from this week' }));
+    expect(await screen.findByText('Removed Collect the sources from this week.')).toBeInTheDocument();
+    const last = within(popup).getByRole('button', { name: 'Remove Write chapter one from this week' });
+    await waitFor(() => expect(last).toHaveFocus());
+    await userEvent.click(last);
+    expect(await within(popup).findByText('Nothing planned.')).toBeInTheDocument();
+    expect(await minutesOf(t, 't2')).toBeNull();
+    await waitFor(() => expect(popup).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    expect(within(card()).queryByRole('button', { name: /^Write the report/ })).toBeNull();
+    expect(within(card()).getByRole('heading', { name: 'Planned' })).toHaveFocus();
+  });
+
+  it("time on the calendar is the least a task's can be", async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPlanned(w);
+        await w.create('time_block', { task_id: 't1', start: localToInstant('2026-11-04', 9 * 60, 'America/Chicago'), end: localToInstant('2026-11-04', 10 * 60, 'America/Chicago'), tz: 'America/Chicago' }, 'k1');
+      },
+    });
+    await userEvent.click(await row(/^Write the report, /));
+    await userEvent.click(time('2h', 'Collect the sources'));
+    expect(screen.getByText('1h on your calendar')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'This week' }), { key: 'Home' });
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(60));
+    await waitFor(() => expect(time('1h', 'Collect the sources')).toBeInTheDocument());
+  });
+
+  it("One offs opens its tasks, and Practices each practice, whose name opens its popup and which can be skipped this week", async () => {
+    const t = await openPlanning({ step: 1, seed: seedPlanned });
+    await userEvent.click(await row(/^One offs, 1h 30m planned$/));
+    expect(within(screen.getByRole('dialog', { name: 'One offs' })).getByRole('button', { name: 'Paint the fence' })).toBeInTheDocument();
+    // Another row's press closes this one and opens that.
+    await userEvent.click(await row(/^Practices/));
+    expect(screen.queryByRole('dialog', { name: 'One offs' })).toBeNull();
+    const popup = screen.getByRole('dialog', { name: 'Practices' });
+    expect(within(popup).getByText('1 practice · 1h 30m')).toBeInTheDocument();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Morning stretch' }));
+    await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'practice', params: { practice: 'stretch' } }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Skip Morning stretch this week' }));
+    expect(await screen.findByText('Skipped Morning stretch this week.')).toBeInTheDocument();
+    expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.skipped_practices).toEqual(['stretch']);
+    expect(await within(popup).findByText('Nothing planned.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await within(popup).findByRole('button', { name: 'Morning stretch' })).toBeInTheDocument();
+  });
+
+  it("a goal's own tasks in the week have a row of their own, by its name", async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPlanned(w);
+        await w.create('objective', { title: 'Speak Spanish', state: 'active' }, 'spanish');
+        await w.create('project', { objective_id: 'spanish', title: 'Speak Spanish, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' }, 'backlog:spanish');
+        await w.create('task', { kind: 'project', project_id: 'backlog:spanish', title: 'Find a tutor', estimate_min: 30, order: 1 }, 'g1');
+        await setWeekPick(w, WEEK, 'g1', 30);
+      },
+    });
+    const goal = await row(/^Speak Spanish, 30m planned$/);
+    expect(within(card()).getByRole('list', { name: 'No project' })).toContainElement(goal);
+    await userEvent.click(goal);
+    expect(within(screen.getByRole('dialog', { name: 'Speak Spanish' })).getByRole('button', { name: 'Find a tutor' })).toBeInTheDocument();
+  });
+
+  it('on phone it is a sheet, which says what was done in it, with Undo, at its foot', async () => {
+    const t = await openPlanning({ step: 1, layout: 'phone', seed: seedPlanned });
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 3 tasks' }));
+    await userEvent.click(await row(/^Write the report, /));
+    const sheet = screen.getByRole('dialog', { name: 'Write the report' });
+    expect(sheet).toHaveClass('sheet');
+    // A tap, which in WebKit leaves focus on the sheet rather than the button.
+    expect(sheet).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove Write chapter one from this week' }));
+    expect(await within(sheet).findByText('Removed Write chapter one from this week.')).toBeInTheDocument();
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Remove Collect the sources from this week' })).toHaveFocus());
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await minutesOf(t, 't2')).toBe(60));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull();
+    expect(await row(/^Write the report, /)).toHaveFocus();
+    // Closed, what's done in the step is a toast again.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
+    await waitFor(() => expect(screen.getByText('Removed Paint the fence from this week.').closest('.toast')).not.toBeNull());
   });
 });
 

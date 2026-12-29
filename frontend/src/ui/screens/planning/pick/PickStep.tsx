@@ -8,7 +8,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Clock } from '../../../../core/clock';
 import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekday, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
-import { removeBlock } from '../../../../core/blocks';
+import { removeBlock, skipPractice } from '../../../../core/blocks';
 import { betweenOf, dayFields } from '../../../../core/dayList';
 import { hours } from '../../../../core/dayWords';
 import { numbersWords } from '../../../../core/weekNumbers';
@@ -39,6 +39,7 @@ import { useDrawn } from '../../../app/drawn';
 import { useApp, useMutation } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import type { ToastStep } from '../../../components/Toast';
+import { SheetSays } from '../../../components/SheetSays';
 import { addedToWeek } from '../../../components/week/ownAdd';
 import { nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import type { PlanningData, WeekModel } from '../model';
@@ -126,6 +127,11 @@ export interface PickProps {
   isDropped(row: PickTask): boolean;
   undoDrop(row: PickTask): void;
   saveAims(aims: Record<string, Minutes>, skipped: string[]): void;
+  /** The row open in Planned, by its key, and what opens one or closes it. */
+  plannedOpen: string | null;
+  openPlanned(key: string | null): void;
+  /** Leaves a practice out of this week, as Schedule's Skip this week does, with Undo. */
+  skipPractice(id: string, title: string): void;
   /** Goals a new project can go under. */
   goals: Objective[];
   /** Adding while you pick: each saves at once, with a toast whose Undo deletes it, and resolves to its id. A task or one
@@ -153,10 +159,20 @@ export interface PickProps {
   tags: { filter: Filter | null; slot: ReactNode; statusId: string | undefined; nothing: string | null; colourOf(tag: string): TagColour };
 }
 
+type StepProps = Pick<PickProps, 'week' | 'onNext' | 'onInbox' | 'onOpenDay' | 'back'> & { data: PlanningData | undefined; model: WeekModel | undefined; layout: Layout; next: string };
+
 /** data and model: the week as planning read it for every step. next: what Continue says, as it goes on to Schedule or past it. */
-export function PickStep(
-  props: Pick<PickProps, 'week' | 'onNext' | 'onInbox' | 'onOpenDay' | 'back'> & { data: PlanningData | undefined; model: WeekModel | undefined; layout: Layout; next: string },
-) {
+export function PickStep(props: StepProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    // A row of Planned's sheet, on phone, stays open as things change in it, so it says them itself.
+    <SheetSays on={!!open}>
+      <PickBody {...props} plannedOpen={open} openPlanned={setOpen} />
+    </SheetSays>
+  );
+}
+
+function PickBody(props: StepProps & Pick<PickProps, 'plannedOpen' | 'openPlanned'>) {
   const { week, data, model } = props;
   const { clock } = useApp();
   const known = useFilterTags(!!data)?.known;
@@ -465,6 +481,14 @@ export function PickStep(
     saveAims: async (aims, skippedNow) => {
       const done = await aimsWrite.run({ aims, skipped_aims: skippedNow });
       undoable(done, 'Changed the aims for this week.', { name: 'Save', subject: { type: 'week_plan', id: weekPlanId(week) } });
+    },
+    plannedOpen: props.plannedOpen,
+    openPlanned: props.openPlanned,
+    skipPractice: async (id, title) => {
+      const done = await taskWrite.run((w) => skipPractice(w, week, id, true, clock));
+      const off = done?.reverse.writes.filter((x) => x.type === 'time_block').length ?? 0;
+      const removed = off ? `, and removed its ${off === 1 ? 'session' : `${off} sessions`} from the calendar` : '';
+      undoable(done, `Skipped ${title} this week${removed}.`, { name: 'Skip', subject: { type: 'practice', id } });
     },
     skipPastEnd: (id) => void planWrite.run({ skipped_past_end: [...(weekPlan?.skipped_past_end ?? []), id] }),
     goals: data.records.objectives,

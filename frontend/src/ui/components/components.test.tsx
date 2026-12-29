@@ -1018,6 +1018,44 @@ describe('Popover', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('given a row, points at it from beside it, and leaves a press on the row to the row', async () => {
+    const onClose = vi.fn();
+    function Row() {
+      const [at, setAt] = useState<HTMLElement | null>(null);
+      return (
+        <>
+          <button ref={setAt}>the row</button>
+          <button>outside</button>
+          {at && (
+            <Popover label="Kitchen renovation" at={at} onClose={onClose}>
+              <button>inside</button>
+            </Popover>
+          )}
+          <div role="dialog" aria-label="A question asked in it">
+            <button>an answer</button>
+          </div>
+        </>
+      );
+    }
+    const box = { left: 700, right: 1000, top: 300, bottom: 336, width: 300, height: 36 };
+    const at = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ ...box, x: box.left, y: box.top, toJSON: () => box }));
+    await inApp(<Row />);
+    const popup = screen.getByRole('dialog', { name: 'Kitchen renovation' });
+    expect(popup).toHaveFocus();
+    expect(popup).toHaveAttribute('data-side', 'left');
+    for (const name of ['the row', 'an answer', 'inside']) await userEvent.click(screen.getByText(name));
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('outside'));
+    expect(onClose).toHaveBeenCalledOnce();
+    // With no room to its left it's on the other side, and in a window with none beside, under it.
+    box.left = 8;
+    box.right = 300;
+    await waitFor(() => expect(popup).toHaveAttribute('data-side', 'right'));
+    box.right = window.innerWidth;
+    await waitFor(() => expect(popup).toHaveAttribute('data-side', 'below'));
+    at.mockRestore();
+  });
+
   it("keeps Tab inside when a hidden field, such as a file picker's, comes last", async () => {
     await inApp(
       <div>

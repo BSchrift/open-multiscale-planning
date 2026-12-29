@@ -19,6 +19,7 @@ import { useDrawn } from '../../../app/drawn';
 import { useLargeText } from '../../../app/largeText';
 import { useApp, useQuery } from '../../../app/store';
 import type { PlanningData, WeekModel } from '../model';
+import { KindMark } from '../pick/Planned';
 import { GiveDay } from '../../../components/day/GiveDay';
 import { useDayRows } from '../../../components/day/useDayRows';
 import { Button } from '../../../components/ds/Button';
@@ -105,7 +106,10 @@ export function ReviewStep(props: {
           <ul className="rvaims">
             {aims.map((r) => (
               <li key={r.bucket}>
-                <span className="rvname">{name(r.bucket)}</span>
+                <span className="rvname">
+                  <KindMark {...(r.bucket === ONE_OFFS_BUCKET ? { kind: 'oo' as const } : {})} />
+                  {name(r.bucket)}
+                </span>
                 <span className="rvof">
                   {`${formatMinutes(r.got)} of ${formatMinutes(r.aim)}`}
                 </span>

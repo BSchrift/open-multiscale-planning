@@ -35,7 +35,8 @@ import { backSince, backWords, isLater } from '../../../../core/later';
 import { hereCounts, matchesFilter, tagsOf } from '../../../../core/tags';
 import type { TagFilter } from '../../../../core/tags';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
-import type { LocalDate, Milestone, Minutes, Task } from '../../../../core/types';
+import type { LocalDate, Milestone, Minutes, Practice, Task } from '../../../../core/types';
+import { practicesLeft, spansAhead } from '../../../../core/slots';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { DiamondState } from '../../../components/MilestoneDiamond';
 import type { PlanningData, WeekModel } from '../model';
@@ -62,6 +63,14 @@ export interface PickTask {
   /** In Needs a new time: where it's from, a project or One offs, and what happened: 'Missed Thu Nov 12 · 2h'. */
   where?: string;
   missed?: string;
+}
+
+/** A task in the week, for the popup its project's row in Planned opens: what it takes of the week, and how much of that
+ * is on the calendar, the least it can take. */
+export interface PlannedTask {
+  row: PickTask;
+  minutes: Minutes;
+  placed: Minutes;
 }
 
 /** One offs' groups: This week, the rest, and with Later shown, the Later group, closed at first and counted. */
@@ -115,6 +124,8 @@ export interface PickProject {
   aim?: AimRow;
   groups: PickGroup[];
   planned: Minutes;
+  /** Every task of it in the week, whatever the tag filter hides: their time is what planned counts. */
+  inPlan: PlannedTask[];
   /** In this stretch: a milestone of it is in a plan, or Done is. */
   inStretch: boolean;
   /** Stays while what's outside this stretch is hidden. */
@@ -281,10 +292,13 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
   };
 
   const aims = m.aimRows(m.planned);
-  // What a picked task adds to the week's shape: its share, or its time placed this week when that's more, as Does it
-  // fit counts it. Time placed for work not picked is in Practices and repeating work.
+  // What a task adds to the week's shape, as Does it fit counts it: picked, its share, or its time placed this week when
+  // that's more; else what's still to come of it on the calendar.
   const byTask = weekMinutesByTask(input);
-  const inWeek = (c: Candidate) => (c.picked ? (byTask.get(c.task.id) ?? c.week) : c.week);
+  const placed = weekMinutesByTask({ ...input, picks: [] });
+  const inWeek = (c: Candidate) => (c.picked ? (byTask.get(c.task.id) ?? c.week) : c.ahead);
+  const inPlan = (cands: readonly Candidate[], plan: ProjectPlan | null): PlannedTask[] =>
+    cands.filter((c) => c.picked || inWeek(c) > 0).map((c) => ({ row: task(c, plan), minutes: inWeek(c), placed: Math.min(inWeek(c), placed.get(c.task.id) ?? 0) }));
   const aimOf = (bucket: string) => aims.find((r) => r.bucket === bucket && r.aim > 0);
 
   const projects: PickProject[] = m.ranked.map((plan) => {
@@ -314,7 +328,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       });
     };
     // Tasks already on the calendar stay listed with nothing left to add, so changing an estimate never hides one.
-    for (const c of [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)]) {
+    const cands = [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)];
+    for (const c of cands) {
       if (carried(c)) {
         toNewTime(c, plan, project.title);
         carriedPlanned += inWeek(c);
@@ -350,6 +365,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       ...(aimOf(project.id) ? { aim: aimOf(project.id)! } : {}),
       groups,
       planned: groups.reduce((sum, g) => sum + g.planned, carriedPlanned),
+      inPlan: inPlan(cands, plan),
       inStretch,
       shown,
       whole,
@@ -402,6 +418,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     groups: oneOffGroups,
     aim: aimOf(ONE_OFFS_BUCKET),
     planned: oneOffCands.reduce((sum, c) => sum + inWeek(c), 0),
+    inPlan: inPlan(oneOffCands, null),
     count: oneOffRows.filter((r) => r.c.picked).length,
   };
 
@@ -425,8 +442,16 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     // Its line counts what can be picked now; with only Later tasks open, it says so.
     const line = open || !laterCounts.open ? counts : `Later, ${laterCounts.counts}`;
     return open || laterCounts.open || rows.some((r) => r.done)
-      ? [{ goalId: g.id, goal: g.title, plan, rows, later: laterRows, open, counts: line, laterCounts: laterCounts.counts, planned: cands.reduce((sum, c) => sum + inWeek(c), 0) }]
+      ? [{ goalId: g.id, goal: g.title, plan, rows, later: laterRows, open, counts: line, laterCounts: laterCounts.counts, planned: cands.reduce((sum, c) => sum + inWeek(c), 0), inPlan: inPlan(cands, null) }]
       : [];
+  });
+
+  // Each practice's time in the week, as Does it fit counts it: its sessions still to come and those still to place.
+  const waiting = new Map(practicesLeft(d.records.practices, m.slot, m.weekPlan?.skipped_practices ?? [], m.weekPlan?.skipped_sessions ?? []).map((x) => [x.practice.id, x.minutes]));
+  const sessions = spansAhead(m.slot.placed, m.slot);
+  const practices = d.records.practices.flatMap((practice): { practice: Practice; minutes: Minutes }[] => {
+    const minutes = sessions.filter((s) => s.practice_id === practice.id).reduce((sum, s) => sum + s.end - s.start, waiting.get(practice.id) ?? 0);
+    return minutes ? [{ practice, minutes }] : [];
   });
 
   const statuses = m.plans.map((plan) => ({ plan, status: status(plan, ctx) }));
@@ -483,7 +508,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       }, 0)
     : 0;
 
-  const planned = [...newTime, ...projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...oneOffRows].filter((r) => r.c.picked);
+  const planned = [...newTime, ...projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...backlogs.flatMap((b) => [...b.rows, ...b.later]), ...oneOffRows].filter((r) => r.c.picked);
   const overdue = projects.flatMap((p) => (p.status.late && p.listed ? [{ plan: p.plan, milestone: p.status.late, due: effectiveDue(p.plan, p.status.late, ctx) }] : []));
   // What Add suggested lists, under each project, and its button's figure, worked out once so the two always agree.
   // Needs a new time is answered in its own group, so it isn't offered there.
@@ -504,6 +529,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     projects,
     backlogs,
     oneOffs,
+    practices,
     pastEnd,
     others,
     planned,

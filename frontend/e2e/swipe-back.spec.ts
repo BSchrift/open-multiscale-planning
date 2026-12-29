@@ -118,6 +118,8 @@ test('the page gone back to is scrolled where it was, with focus where a tap on 
 });
 
 test('every page that slides in goes back with the swipe, to where Back says', async ({ page }) => {
+  // Thirteen seconds on a Mac, and over half a minute on a slow CI machine.
+  test.setTimeout(90_000);
   const nav = page.getByRole('navigation', { name: 'Main' });
   const more = (row: string) => async () => {
     await nav.getByRole('button', { name: 'More' }).click();

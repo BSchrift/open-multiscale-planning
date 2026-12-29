@@ -262,7 +262,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(editor.getByRole('radio', { name: 'Times a week' })).toBeChecked();
   await page.keyboard.press('ArrowLeft');
   await expect(editor.getByRole('radio', { name: 'Set days' })).toBeChecked();
-  await editor.getByRole('radio', { name: 'Set time' }).focus();
+  await editor.getByRole('radio', { name: 'Usual time' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(editor.getByRole('radio', { name: 'Any time' })).toBeChecked();
   await page.keyboard.press('ArrowLeft');

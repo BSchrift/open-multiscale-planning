@@ -41,7 +41,7 @@ async function openSchedule(page: Page, phone: boolean, seeded: readonly Seed[] 
 test('desktop: drag the task to a time, place it, then place the rest with Undo', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await openSchedule(page, false);
-  await expect(page.getByText('3 to place · 2 at their set times')).toBeVisible();
+  await expect(page.getByText('3 to place · 2 at their usual times')).toBeVisible();
   const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\./ });
   await expect(draft).toBeVisible();
   await expect(page.getByRole('group', { name: /^Morning stretch, Tue Nov 3, 7am to 7:30am, Practice\./ })).toBeVisible();
@@ -58,18 +58,18 @@ test('desktop: drag the task to a time, place it, then place the rest with Undo'
   await expect(page.getByText('Tue Nov 3, 3pm to 5pm (2h)')).toBeVisible();
 
   await page.getByRole('button', { name: 'Place here' }).click();
-  await expect(page.getByText('2 to place · 2 at their set times')).toBeVisible();
+  await expect(page.getByText('2 to place · 2 at their usual times')).toBeVisible();
   // The row in the list, rather than the same task's name under Now, which opens its popup.
   await expect(page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Write chapter one/ })).toHaveAttribute('aria-current', 'step');
   // Now moves on to the next task, and focus with it, at the top of the list rather than falling to the page.
   await expect(page.getByRole('region', { name: 'Now' }).getByRole('heading', { name: 'Write chapter one' })).toBeFocused();
 
   await page.getByRole('button', { name: 'Place the rest at suggested times' }).click();
-  await expect(page.getByText('Nothing left to place · 2 at their set times')).toBeVisible();
+  await expect(page.getByText('Nothing left to place · 2 at their usual times')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'All tasks are placed' })).toBeFocused();
   await page.screenshot({ path: info.outputPath('schedule-desktop-placed.png') });
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('2 to place · 2 at their set times')).toBeVisible();
+  await expect(page.getByText('2 to place · 2 at their usual times')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -163,7 +163,7 @@ test('phone: compare days, move the task to another day, place it, and place the
   await expect(strip.getByRole('button')).toHaveCount(7);
   await expectTapTarget(strip.getByRole('button').first());
   await expect(page.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeVisible();
-  const summary = page.getByRole('button', { name: 'All picked tasks, 3 to place · 2 at their set times' });
+  const summary = page.getByRole('button', { name: 'All picked tasks, 3 to place · 2 at their usual times' });
   await expectTapTarget(summary);
   await page.screenshot({ path: info.outputPath('schedule-phone.png') });
   // The task's name in the dock opens its popup, and is a whole tap target.
@@ -191,19 +191,19 @@ test('phone: compare days, move the task to another day, place it, and place the
   const place = page.getByRole('button', { name: 'Place here' });
   await expectTapTarget(place);
   await place.click();
-  await expect(page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their usual times' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }).click();
+  await page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their usual times' }).click();
   const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
   await expect(sheet.getByRole('list', { name: 'At their usual times · 2' }).getByText('Morning stretch')).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-phone-list.png') });
   await sheet.getByRole('button', { name: 'Place the rest at suggested times' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'All picked tasks, Nothing left to place · 2 at their set times' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All picked tasks, Nothing left to place · 2 at their usual times' })).toBeVisible();
   await expect(page.getByText('All tasks are placed')).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-phone-placed.png') });
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their usual times' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -257,7 +257,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   const now = page.getByRole('region', { name: 'Now' });
   const title = now.getByRole('heading', { level: 4 });
   // Practices are up first, in a list of their own above the tasks, and those at their set times are ticked below them.
-  await expect(page.getByText('19 to place · 2 at their set times')).toBeVisible();
+  await expect(page.getByText('19 to place · 2 at their usual times')).toBeVisible();
   await expect(title).toHaveText('Evening walk');
   const practices = page.getByRole('list', { name: 'Practices' });
   await expect(page.getByRole('list', { name: 'At their usual times · 2' }).getByText('Morning stretch')).toBeVisible();
@@ -272,7 +272,7 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   const first = (await place.boundingBox())!;
   for (let n = 3; n <= 11; n++) {
     await place.click();
-    await expect(page.getByText(`${20 - n} to place · 3 at their set times`)).toBeVisible();
+    await expect(page.getByText(`${20 - n} to place · 3 at their usual times`)).toBeVisible();
     await expect(title).toBeFocused();
     expect((await place.boundingBox())!.y).toBe(first.y);
   }
@@ -320,13 +320,13 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   await ask.getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Removed Email the team from this week.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Email the team/ })).toHaveCount(0);
-  await expect(page.getByText('8 to place · 3 at their set times')).toBeVisible();
+  await expect(page.getByText('8 to place · 3 at their usual times')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   // Pressed a moment after focus moved there: Undo ignores a second press of the key that removed it, made at once.
   await page.clock.runFor(600);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /^Email the team/ })).toBeVisible();
-  await expect(page.getByText('9 to place · 3 at their set times')).toBeVisible();
+  await expect(page.getByText('9 to place · 3 at their usual times')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -336,7 +336,7 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
   // Practices are up first, so the one being placed in the dock is Evening walk.
   await expect(page.locator('.flowdock').getByText('Evening walk', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-long-phone.png') });
-  await page.getByRole('button', { name: 'All picked tasks, 19 to place · 2 at their set times' }).click();
+  await page.getByRole('button', { name: 'All picked tasks, 19 to place · 2 at their usual times' }).click();
   const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
   await arrived(sheet);
   const practices = sheet.getByRole('list', { name: 'Practices' });
@@ -362,9 +362,9 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
   await expect(sheet).toHaveCount(0);
   const said = page.locator('.pktoast').filter({ hasText: 'Removed Read the brief from this week.' });
   await expect(said).toBeVisible();
-  await expect(page.getByRole('button', { name: 'All picked tasks, 18 to place · 2 at their set times' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All picked tasks, 18 to place · 2 at their usual times' })).toBeVisible();
   await said.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: 'All picked tasks, 19 to place · 2 at their set times' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All picked tasks, 19 to place · 2 at their usual times' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -510,7 +510,7 @@ test("Mark done on a placed task's card finishes the task and takes its block of
   const fence: Seed = { type: 'time_block', id: 'b1', fields: { task_id: 'o1', start: '2026-11-06T17:15:00Z', end: '2026-11-06T18:45:00Z', tz: 'America/Chicago' } };
   const errors = await openSchedule(page, phone, [...records, fence]);
   if (phone) {
-    await page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }).click();
+    await page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their usual times' }).click();
     await page.getByRole('dialog', { name: 'All picked tasks' }).getByRole('button', { name: /^Paint the fence/ }).click();
   } else {
     await page.getByRole('list', { name: 'Tasks' }).getByRole('button', { name: /^Paint the fence/ }).click();
@@ -526,10 +526,10 @@ test("Mark done on a placed task's card finishes the task and takes its block of
   const said = page.locator(phone ? '.pktoast' : '.toast').filter({ hasText: 'Marked Paint the fence done and removed its 11:15am block.' });
   await expectOnTop(said);
   if (!phone) await expect(said.getByRole('button', { name: 'Undo' })).toBeFocused();
-  await expect(phone ? page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }) : page.getByText('2 to place · 2 at their set times')).toBeVisible();
+  await expect(phone ? page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their usual times' }) : page.getByText('2 to place · 2 at their usual times')).toBeVisible();
   await page.screenshot({ path: info.outputPath('schedule-mark-done.png') });
   await said.getByRole('button', { name: 'Undo' }).click();
-  await expect(phone ? page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their set times' }) : page.getByText('2 to place · 2 at their set times')).toBeVisible();
+  await expect(phone ? page.getByRole('button', { name: 'All picked tasks, 2 to place · 2 at their usual times' }) : page.getByText('2 to place · 2 at their usual times')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

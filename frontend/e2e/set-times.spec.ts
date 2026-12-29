@@ -110,7 +110,7 @@ test("planning's Schedule step ticks the sessions at their usual times, and asks
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   await expect(page.getByText('7am is taken by Dentist, so 8am')).toBeVisible();
   if (phone) {
-    const list = page.getByRole('button', { name: 'All picked tasks, 2 to place · 7 at their set times' });
+    const list = page.getByRole('button', { name: 'All picked tasks, 2 to place · 7 at their usual times' });
     await expect(list).toBeVisible();
     await shoot(page, info, 'schedule');
     await list.click();
@@ -119,7 +119,7 @@ test("planning's Schedule step ticks the sessions at their usual times, and asks
     await expect(sheet.getByRole('list', { name: 'At their usual times · 7' }).getByText('Mon, Tue, Wed and Fri at 7am')).toBeVisible();
     await shoot(page, info, 'schedule-list');
   } else {
-    await expect(page.getByText('2 to place · 7 at their set times')).toBeVisible();
+    await expect(page.getByText('2 to place · 7 at their usual times')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Practices' }).getByText('Thu Dec 3 · 7am is taken')).toBeVisible();
     const group = page.getByRole('list', { name: 'At their usual times · 7' });
     await expect(group.getByText('Mon, Tue, Wed and Fri at 7am')).toBeVisible();
@@ -178,7 +178,7 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
   await form.getByRole('button', { name: 'Add day' }).click();
   await form.getByLabel('Day', { exact: true }).fill('2026-12-02');
   await form.getByRole('button', { name: 'Add time' }).click();
-  await form.getByRole('radio', { name: 'Set time' }).click();
+  await form.getByRole('radio', { name: 'Usual time' }).click();
   await form.getByLabel('Set time', { exact: true }).fill('09:00');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();

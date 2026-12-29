@@ -71,7 +71,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   await expect(check).toHaveCount(0);
   const starter = page.getByRole('group', { name: 'Milestone: Make a starter' });
-  const show = starter.getByRole('button', { name: 'Show 2 done' });
+  const show = starter.getByRole('button', { name: 'Done, 2: Make a starter' });
   await expect(show).toBeFocused();
   if (phone) await expectTapTarget(show);
   await show.click();

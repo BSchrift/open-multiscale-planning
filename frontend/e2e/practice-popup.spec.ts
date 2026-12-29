@@ -91,7 +91,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await expect(page.locator('.toast')).toContainText('Changed Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await openBlock(page, later, phone);
-  await expect(popup.getByRole('button', { name: 'Goal, Play music' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Where, Play music' })).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // The Now card's name opens it with the session under way; on phone, the block under way does.

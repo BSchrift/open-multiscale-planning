@@ -186,6 +186,15 @@
   z-index: calc(var(--z-overlay) + 2);
 }
 
+/* A sheet opened from the popup, such as a choice's list, goes over it. */
+[data-layout='phone'] .sheet.taskpop ~ .sheet {
+  z-index: calc(var(--z-overlay) + 5);
+}
+
+[data-layout='phone'] .sheet.taskpop ~ .scrim {
+  z-index: calc(var(--z-overlay) + 4);
+}
+
 [data-layout='phone'] .taskpoptop {
   padding-top: 0;
 }

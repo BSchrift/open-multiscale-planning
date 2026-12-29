@@ -18,7 +18,7 @@
   white-space: normal;
 }
 
-/* So do a session's, a project's status line's and an overdue milestone's. */
+/* A session's, a project's status line's and an overdue milestone's buttons stack full width too. */
 :root[data-text='large'] :is(.blocksecacts, .statusline, .fixacts) > .btn {
   flex: 1 1 100%;
   white-space: normal;

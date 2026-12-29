@@ -161,7 +161,7 @@ export function AddGoalTo(props: { item: Linked; goals: readonly Objective[]; ac
   };
   if (!adding) {
     return (
-      <div>
+      <div className="addgoal">
         <Button ref={add} variant="quiet" size="compact" icon="plus" type="button" aria-label={`Add goal for ${item.title}`} onClick={() => setAdding(true)}>
           Add goal
         </Button>

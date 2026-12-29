@@ -50,7 +50,9 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
       <span className="sr">, </span>
       <Pill>Overdue</Pill>
       <span className="sr">, </span>
-      <span className="small quiet nobreak">Due {f.due}</span>
+      <span className="small quiet">
+        Due <span className="nobreak">{f.due}</span>
+      </span>
     </h2>
   );
 

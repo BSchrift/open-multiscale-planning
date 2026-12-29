@@ -360,7 +360,7 @@ describe('This week on Plan', () => {
       expect(projects.querySelector('.staxis')).toHaveTextContent('This week');
       expect(projects.querySelectorAll('.sttrack .stweek')).toHaveLength(2);
       expect(within(screen.getByRole('region', { name: 'Practices' })).getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName(
-        'Stretch, 15m every day, at 7am · 15m of 1h 45m this week',
+        'Stretch, 15m every day at 7am · 15m of 1h 45m this week',
       );
     });
   });
@@ -657,10 +657,11 @@ describe('Planning ahead', () => {
       const sheet = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
       expect(within(sheet).getByRole('heading', { name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(within(sheet).getByText('Goal: Learn to bake bread. Runs Oct 1 to Jun 30.')).toBeVisible();
-      expect(within(sheet).getByText('Overdue', { selector: '.pill' })).toBeVisible();
+      // By its name, and by the milestone's on the timeline.
+      expect(within(sheet).getAllByText('Overdue', { selector: '.pill' })).toHaveLength(2);
       expect(within(sheet).getByText('Make a starter, due Sun Oct 25')).toBeVisible();
       // The project page's own timeline: progress, then each milestone.
-      expect(within(sheet).getByRole('img', { name: /Whole project, .* done, .* left\. Milestone Make a starter, overdue since Oct 25\./ })).toBeVisible();
+      expect(within(sheet).getByRole('img', { name: /Whole project, .* done, .* left\. Milestone Make a starter, Overdue, due Oct 25\./ })).toBeVisible();
 
       // Closing comes back to the same block, on the same step, with nothing left.
       await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
@@ -801,7 +802,7 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeVisible();
       const row = screen.getByRole('button', { name: 'Stretch' });
       expect(row).toHaveAttribute('aria-haspopup', 'dialog');
-      expect(screen.getByText('15m every day, at 7am')).toBeVisible();
+      expect(screen.getByText('15m every day at 7am')).toBeVisible();
       expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
 
       await userEvent.click(row);
@@ -816,10 +817,10 @@ describe('Planning ahead', () => {
       fireEvent.change(within(popup).getByLabelText('Starts at'), { target: { value: '18:30' } });
       await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
 
-      const words = 'Changed Stretch and breathe to 15m every weekday, at 6:30pm';
+      const words = 'Changed Stretch and breathe to 15m every weekday at 6:30pm';
       expect(await screen.findByText(new RegExp(`^${words}`), { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch and breathe', objective_id: 'g2', days: [0, 1, 2, 3, 4], preferred_times: [1110] });
-      expect(screen.getByText('15m every weekday, at 6:30pm · Run a 10k')).toBeVisible();
+      expect(screen.getByText('15m every weekday at 6:30pm · Run a 10k')).toBeVisible();
       await waitFor(() => expect(screen.getByRole('button', { name: 'Stretch and breathe' })).toHaveFocus());
 
       // Esc with changes keeps the popup open and says so; Cancel drops them.
@@ -836,6 +837,32 @@ describe('Planning ahead', () => {
       await userEvent.click(screen.getByRole('button', { name: new RegExp(`^Undo: ${words}`) }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.title).toBe('Stretch'));
       expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
+    });
+
+    it('adds a goal under a practice’s Goal and links it in one write, with Undo, keeping changes not saved', async () => {
+      const { t } = await flow(layout, 'practices');
+      await userEvent.click(await screen.findByRole('button', { name: 'Stretch' }));
+      const popup = await screen.findByRole('dialog', { name: 'Stretch' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Weekdays' }));
+      await userEvent.click(within(popup).getByRole('button', { name: /^Where, / }));
+      const add = within(popup).getByRole('button', { name: 'New goal for Stretch' });
+      // Esc goes back to it, and leaves the popup open.
+      await userEvent.click(add);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(within(popup).getByRole('button', { name: 'New goal for Stretch' })).toHaveFocus());
+      expect(within(popup).queryByRole('alert')).toBeNull();
+
+      await userEvent.click(within(popup).getByRole('button', { name: 'New goal for Stretch' }));
+      await userEvent.type(within(popup).getByRole('textbox', { name: 'New goal name' }), 'Keep fit{Enter}');
+      expect(await screen.findByText('Added goal Keep fit and linked Stretch.', { selector: ':not(.sr)' })).toBeVisible();
+      const goal = (await record(t, 'practice', 'pr1'))?.objective_id;
+      expect(await getRecord(t.db, 'objective', goal!)).toMatchObject({ title: 'Keep fit', state: 'active' });
+      expect(await within(popup).findByRole('button', { name: 'Goal, Keep fit' })).toBeVisible();
+      expect(within(popup).getByRole('checkbox', { name: 'Saturday' })).not.toBeChecked();
+      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(undoButton('Added goal Keep fit and linked Stretch.'));
+      await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull());
+      expect((await getRecord(t.db, 'objective', goal!))?.deleted_at).toBeTruthy();
     });
 
     it('starts with Add practice, its form opening over the first of them', async () => {
@@ -887,7 +914,7 @@ describe('Planning ahead', () => {
       await userEvent.click(addOf(form));
       await waitFor(() => expect(screen.queryByRole('form', { name: 'Add practice' })).toBeNull());
       await waitFor(() => expect(screen.getByRole('button', { name: 'Read about baking' })).toHaveFocus());
-      expect(screen.getByText('30m every day, at 7am')).toBeVisible();
+      expect(screen.getByText('30m every day at 7am')).toBeVisible();
       expect(undoButton('Added practice Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
     });
 

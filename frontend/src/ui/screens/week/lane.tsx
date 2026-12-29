@@ -134,7 +134,7 @@ export function LaneActions(props: {
   const when = datesText(item.dates);
   const s = sessionDay(item);
   const sub = s
-    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, at ${formatTimeOfDay(s.time)}`}`
+    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : ` at ${formatTimeOfDay(s.time)}`}`
     : item.practice
       ? `Practice, ${item.line.replace(' · ', ', ')}`
       : item.carried
@@ -145,7 +145,7 @@ export function LaneActions(props: {
     <>
       <div>
         {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
-        <div className="strong mhead">
+        <div className="strong">
           {item.task ? (
             <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
           ) : item.practice ? (

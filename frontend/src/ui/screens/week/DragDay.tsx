@@ -296,7 +296,7 @@ export function DragDay(props: {
             <button
               key={`g${g.start}`}
               type="button"
-              className={`cev ghost ${blockClass('project', 'suggested')}`}
+              className={`cev ghost ${blockClass(LOOK[g.kind], 'suggested')}`}
               aria-label={`Suggested ${g.label}: use this time`}
               style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)), ...(together(g) ? columnStyle(0, 2, '4px') : {}) }}
               onClick={g.onAccept}

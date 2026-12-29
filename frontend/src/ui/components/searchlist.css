@@ -190,6 +190,16 @@
   margin-right: 0;
 }
 
+/* A long name wraps beside it, never under it, and the mark stays on its first line. */
+[data-layout] .pkopt > .projmark + .grow {
+  max-width: calc(100% - 2 * var(--space-3));
+}
+
+:root[data-text='large'] .pkopt > .projmark {
+  align-self: flex-start;
+  margin-top: 0.5em;
+}
+
 /* A project's milestone, under it, its name in line with the project's. */
 [data-layout] .pkopt.ind {
   padding-left: calc(var(--space-4) + var(--space-6));

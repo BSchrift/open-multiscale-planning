@@ -13,6 +13,7 @@ import { MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDia
 import { TimelineKey } from '../../components/ds/Timeline';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import { axisMonths, axisPercent } from '../../components/TimelineBar';
+import { Pill } from '../../components/Pill';
 import { Meter } from '../../components/ds/Meter';
 
 interface Row {
@@ -20,7 +21,8 @@ interface Row {
   label: string;
   state: string;
   diamond?: DiamondState;
-  late?: boolean;
+  /** Its state's word, in the pill after its name: Overdue, or Past end date for the project's end. */
+  late?: string | undefined;
   bar?: { left: number; width: number; fill: number; cls: string };
   dot?: number;
 }
@@ -58,8 +60,8 @@ export function ProjectProgress(props: { plan: ProjectPlan; ctx: PlanContext; st
   );
 }
 
-/** '3h done · 2h left' */
-const doneLeft = (st: ProjectStatus) => `${formatMinutes(st.doneMin)} done · ${formatMinutes(st.leftMin)} left`;
+/** '3h done, 2h left', as a project's row says it. */
+const doneLeft = (st: ProjectStatus) => `${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`;
 
 export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {
   const { plan, ctx, st } = props;
@@ -82,14 +84,14 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
     const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
-    const state = met ? 'done' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
+    const state = met ? 'done' : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
       key: m.id,
       label: m.title,
       state: fill && !met ? `${state}, ${fill}% done` : state,
       diamond: diamondFor(plan, m, ctx),
-      late,
+      late: late ? 'Overdue' : undefined,
       dot: pos(due),
       ...(m.start ? { bar: { left: pos(m.start), width: Math.max(1, end - pos(m.start)), fill, cls: late ? 'late' : '' } } : {}),
     });
@@ -98,12 +100,11 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
   const fill = doneShare(plan.tasks.filter((t) => !t.milestone_id));
   const done = `due ${formatDate(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
   const doneMark = doneDiamond(plan, ctx);
-  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
+  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: doneMark.late ? 'Past end date' : undefined, dot: 100 });
 
   const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
-    // The dot the eye reads between done and left is a comma in words.
-    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state.replace(' · ', ', ')}`)
+    .map((r) => [`${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}`, r.late, r.state].filter(Boolean).join(', '))
     .join('. ')}.`;
 
   return (
@@ -122,9 +123,17 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
         {rows.map((r) => (
           <div key={r.key} className="gline" aria-hidden="true">
             <div className="glabel">
-              <span className={r.late ? 'latetext' : r.key === 'whole' ? 'strong' : undefined}>
+              <span className={r.key === 'whole' ? 'strong' : undefined}>
                 {r.diamond && <MilestoneDiamond state={r.diamond} />}
-                <span>{r.label}</span>
+                <span>
+                  {r.label}
+                  {r.late && (
+                    <>
+                      {' '}
+                      <Pill>{r.late}</Pill>
+                    </>
+                  )}
+                </span>
               </span>
               <span className="quiet gstate">{r.state}</span>
             </div>

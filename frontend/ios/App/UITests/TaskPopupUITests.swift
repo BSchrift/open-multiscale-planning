@@ -30,14 +30,14 @@ final class TaskPopupUITests: ShellTestCase {
             chip.tap()
         }
         // The When row, as VoiceOver reads it.
-        exists(app.labeled("When, 30 minutes on Monday, Tuesday and Friday, at 7 AM"))
+        exists(app.labeled("When, 30 minutes on Monday, Tuesday and Friday at 7 AM"))
         app.tapWeb("Save")
         // The sessions placed at 7am on the days now dropped come off, which the same toast goes on to say.
-        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Changed Morning run to 30m on Mon, Tue and Fri, at 7am")).firstMatch)
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Changed Morning run to 30m on Mon, Tue and Fri at 7am")).firstMatch)
         // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
         // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
         app.tapWeb("Undo", until: app.webElement(startingWith: "Practice, 0m worked of 3h 30m"))
-        app.tapWeb(anyStartingWith: "Morning run", until: app.labeled("When, 30 minutes every day, at 7 AM"))
+        app.tapWeb(anyStartingWith: "Morning run", until: app.labeled("When, 30 minutes every day at 7 AM"))
         app.tapWeb("Cancel")
     }
 

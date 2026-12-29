@@ -58,8 +58,8 @@ function sections(popup: HTMLElement): string[] {
   });
 }
 /** A task's order, each a row in its own words. Opened with no session, When starts open. */
-const FOLDED = ['When, 30m every day, at 4pm', 'Where, Play music', 'Notes'];
-const FIELDS = ['When, 30m every day, at 4pm, open', 'Where, Play music', 'Notes'];
+const FOLDED = ['When, 30m every day at 4pm', 'Where, Play music', 'Notes'];
+const FIELDS = ['When, 30m every day at 4pm, open', 'Where, Play music', 'Notes'];
 
 /** Picks a practice's goal: its Where row, then the field button's list. */
 async function chooseGoal(scope: HTMLElement, goal: string) {
@@ -114,7 +114,7 @@ describe("a practice's popup", () => {
     const t = await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     const popup = await popupOf('Piano practice');
-    const row = within(popup).getByRole('button', { name: 'When, 30 minutes every day, at 4 PM' });
+    const row = within(popup).getByRole('button', { name: 'When, 30 minutes every day at 4 PM' });
     expect(row).toHaveAttribute('aria-expanded', 'false');
     expect(within(popup).queryByRole('radiogroup')).toBeNull();
     await userEvent.click(row);
@@ -123,7 +123,7 @@ describe("a practice's popup", () => {
     expect(within(popup).queryByText('Summary')).toBeNull();
     // The row follows the draft.
     await userEvent.click(within(popup).getByRole('button', { name: 'Weekdays' }));
-    expect(row).toHaveTextContent('30m every weekday, at 4pm');
+    expect(row).toHaveTextContent('30m every weekday at 4pm');
     await userEvent.click(row);
     expect(within(popup).queryByRole('radiogroup')).toBeNull();
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
@@ -274,7 +274,7 @@ describe("a practice's popup", () => {
     await userEvent.clear(within(popup).getByLabelText('Name'));
     await userEvent.type(within(popup).getByLabelText('Name'), 'Scales');
     await chooseGoal(popup, 'Keep fit');
-    await userEvent.click(within(popup).getByRole('button', { name: 'When, 30 minutes every day, at 4 PM' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'When, 30 minutes every day at 4 PM' }));
     fireEvent.change(within(popup).getByRole('slider', { name: 'Each session' }), { target: { value: '45' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

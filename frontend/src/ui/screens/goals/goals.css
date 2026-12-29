@@ -201,6 +201,20 @@
   text-overflow: ellipsis;
 }
 
+/* An overdue one's pill goes under a name with no room beside it. */
+[data-layout='desktop'] .glabel:has(.pill) {
+  white-space: normal;
+}
+
+[data-layout='desktop'] .glabel:has(.pill) > :first-child {
+  display: flex;
+  align-items: baseline;
+}
+
+[data-layout='desktop'] .glabel:has(.pill) .msdia {
+  flex: none;
+}
+
 [data-layout='desktop'] .gtrack .gdia {
   top: 7px;
 }
@@ -264,6 +278,12 @@
 [data-layout] .statusline > .btn {
   flex: none;
   white-space: nowrap;
+}
+
+/* At the largest text its buttons, and an overdue milestone's, take its width, one under the other. */
+:root[data-text='large'] :is(.statusline, .fixacts) > .btn {
+  flex: 1 1 100%;
+  white-space: normal;
 }
 
 /* At the largest text an adder's words wrap beside its plus. */

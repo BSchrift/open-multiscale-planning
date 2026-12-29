@@ -66,7 +66,14 @@ async function loadPractice(sql: Sql, id: string) {
 type Write = NonNullable<Parameters<typeof usePracticeDraft>[1]['write']>;
 
 /** close has the fields Save wrote, for Goals, whose row moves to the practice's new goal. */
-export function PracticePopupFor(props: { id: string; close(saved?: Fields<'practice'>): void; block?: ReactNode; write?: Write }) {
+export function PracticePopupFor(props: {
+  id: string;
+  close(saved?: Fields<'practice'>): void;
+  block?: ReactNode;
+  write?: Write;
+  /** Under its goal, planning's way to add one. */
+  addGoal?(practice: Practice): ReactNode;
+}) {
   const { id, close } = props;
   const data = useQuery((sql) => loadPractice(sql, id), [id]).data;
   // Deleted, here or on another device, it has nothing left to show.
@@ -75,10 +82,10 @@ export function PracticePopupFor(props: { id: string; close(saved?: Fields<'prac
     if (gone) close();
   }, [gone, close]);
   if (!data?.practice || gone) return null;
-  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} write={props.write} />;
+  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} write={props.write} addGoal={props.addGoal?.(data.practice)} />;
 }
 
-function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode; write?: Write | undefined }) {
+function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(saved?: Fields<'practice'>): void; block?: ReactNode; write?: Write | undefined; addGoal?: ReactNode }) {
   const { practice: p, close } = props;
   const draft = usePracticeDraft(p, { onClose: close, ...(props.write ? { write: props.write } : {}) });
   const { paused, pause, end } = usePracticeActions(p, close);
@@ -128,6 +135,7 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
         where={
           <SummaryRow label="Where" value={props.goals.find((g) => g.id === draft.form.objective_id)?.title ?? 'No goal'}>
             <GoalField goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
+            {props.addGoal}
           </SummaryRow>
         }
         details={<HomeNotes home={{ type: 'practice', id: p.id }} />}

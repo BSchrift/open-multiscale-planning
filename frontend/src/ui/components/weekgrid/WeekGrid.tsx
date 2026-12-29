@@ -97,6 +97,8 @@ export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
 
 export interface GridGhost extends Slot {
+  /** What it's for, whose colour it takes. */
+  kind: BlockKind;
   /** 'Tue Nov 3, 5pm' */
   label: string;
   onAccept(): void;
@@ -549,18 +551,21 @@ export function WeekGrid(props: WeekGridProps) {
                 )}
                 {ghosts
                   .filter((g) => g.date === date)
-                  .map((g) => (
-                    <button
-                      key={`g${g.start}`}
-                      type="button"
-                      className={`ev ev-ghost ${blockClass('project', 'suggested')}`}
-                      style={{ top: y(g.start), height: y(g.end) - y(g.start) }}
-                      aria-label={`Suggested ${g.label}: use this time`}
-                      onClick={g.onAccept}
-                    >
-                      Suggested {formatTimeOfDay(g.start)}
-                    </button>
-                  ))}
+                  .map((g) => {
+                    const h = y(g.end) - y(g.start);
+                    return (
+                      <button
+                        key={`g${g.start}`}
+                        type="button"
+                        className={`ev ev-ghost ${blockClass(LOOK[g.kind], 'suggested', { short: h < 30 })}`}
+                        style={{ top: y(g.start), height: Math.max(13, h) }}
+                        aria-label={`Suggested ${g.label}: use this time`}
+                        onClick={g.onAccept}
+                      >
+                        Suggested {formatTimeOfDay(g.start)}
+                      </button>
+                    );
+                  })}
               </div>
             </div>
           );

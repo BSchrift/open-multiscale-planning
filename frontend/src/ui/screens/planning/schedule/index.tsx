@@ -467,6 +467,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const alsoText = also.length ? `Also this week: ${new Intl.ListFormat('en-GB').format(also.map((x) => `${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`))}.` : '';
   const oneOffCls = (cur?.oneOff ?? editB?.kind === 'one_off') ? 'mhead' : '';
   const curKind = cur?.practice ? 'practice' : cur?.oneOff ? 'one_off' : 'project';
+  const ghostKind = editB?.kind ?? curKind;
 
   const rowParts = (r: SchedRow, i: number) => {
     const on = r === cur;
@@ -626,7 +627,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     // A task's block opens its popup, which its name says Enter does.
     const gridBlocks: GridBlock[] = s.blocks.map((x) => ({ ...x, popup: !!x.task_id && isTaskBlock(x.kind), ...(x.id === editB?.id ? { draft: true } : { fixed: x.past }) }));
     if (cur && draftSlot) gridBlocks.push({ ...draftSlot, id: 'draft', title: cur.title, kind: curKind, draft: true });
-    const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
+    const ghosts: GridGhost[] = others.map((o) => ({ ...o, kind: ghostKind, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
       <>
         {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
@@ -855,7 +856,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               editing
               ghosts={others
                 .filter((o) => o.date === day)
-                .map((o) => ({ ...o, end: o.start + len, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }))}
+                .map((o) => ({ ...o, kind: ghostKind, end: o.start + len, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }))}
               selected={editB?.id ?? null}
               // Never while the step's task is being placed or a placed block is chosen. New task, always.
               holdToCreate={!b}

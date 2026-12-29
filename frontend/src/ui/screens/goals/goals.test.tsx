@@ -660,6 +660,10 @@ describe('Goals', () => {
     const labels = [...document.querySelectorAll('.gantt .glabel > span:first-child')].map((l) => l.textContent);
     expect(labels.at(-1)).toBe('Project end');
     expect(labels).toContain('Share a loaf');
+    // An overdue one says so in its pill, its name in ink as the rest are.
+    const late = [...document.querySelectorAll('.gantt .glabel')].find((l) => l.textContent?.startsWith('Make a starter'))!;
+    expect(within(late as HTMLElement).getByText('Overdue')).toHaveClass('pill');
+    expect(late.querySelector('.latetext')).toBeNull();
     expect(labels.filter((l) => l?.startsWith('Milestone'))).toEqual([]);
   });
 

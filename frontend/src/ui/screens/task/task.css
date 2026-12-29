@@ -79,6 +79,19 @@
   max-width: 100%;
 }
 
+/* There it stays with a state pill between it and the name. */
+[data-layout='phone'] .taskpophead:has(> .pill) {
+  position: relative;
+  padding-inline-end: calc(var(--icon-md) + var(--space-2));
+}
+
+[data-layout='phone'] .taskpophead:has(> .pill) .pen {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  align-items: center;
+}
+
 /* The pencil that says the name can be changed, as on Process's title. */
 [data-layout] .taskpopname .pen {
   flex: none;
@@ -270,6 +283,11 @@
 [data-layout] .blocksecacts {
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* At the largest text its buttons take its width, one under the other. */
+:root[data-text='large'] .blocksecacts > .btn {
+  flex: 1 1 100%;
 }
 /* Opened anywhere else: what can be done to the task, in the same place, as a row of its own. */
 [data-layout] .taskpopbody > .taskacts,

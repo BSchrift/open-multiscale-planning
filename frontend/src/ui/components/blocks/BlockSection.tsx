@@ -30,7 +30,6 @@ import { dayName, formatRange } from './describe';
 import { BlockStepper, CHOICES, WORDS } from './MissedSheet';
 import { useBlockCommands } from './useBlockCommands';
 import { Button } from '../ds/Button';
-import { Icon } from '../ds/Icon';
 
 /** Where Move…'s choices open: this far below the button. */
 const MENU_GAP = 8;
@@ -147,11 +146,11 @@ export function BlockSection(props: {
                 <Button
                   key={c}
                   variant={c === 'done' ? loud : 'secondary'} size="compact"
+                  icon={c === 'not' ? 'not-done' : c}
                   type="button"
                   disabled={actions.pending}
                   onClick={() => (c === 'partly' ? setLeft(practice ? halfOfPractice(block) : task ? partlyLeft(task, block) : workMinutes(block)) : answer(c))}
                 >
-                  <Icon name={c === 'not' ? 'not-done' : c} size={16} />
                   {words[c]}
                 </Button>
               ))}
@@ -183,8 +182,7 @@ export function BlockSection(props: {
             )
           )}
           {doable && (
-            <Button size="compact" type="button" disabled={actions.pending} onClick={done}>
-              <Icon name="done" size={16} />
+            <Button size="compact" icon="done" type="button" disabled={actions.pending} onClick={done}>
               {practice ? words.done : 'Mark done'}
             </Button>
           )}

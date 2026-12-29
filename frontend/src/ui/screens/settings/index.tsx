@@ -34,6 +34,7 @@ import type { PillTone } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
 import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
+import { LicensesPage } from './Licenses';
 import { RetentionPage } from './Retention';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
@@ -838,7 +839,9 @@ function Updates(props: { layout: Layout; updates: Updater }) {
 export default function Screen(props: ScreenProps) {
   const { layout } = props;
   const { updates, privacyUrl } = useApp();
+  const nav = useNav();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
+  if (props.params.page === 'licenses') return <LicensesPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
   if (props.params.page === 'tags') return <TagsPage layout={layout} />;
   return (
@@ -860,13 +863,16 @@ export default function Screen(props: ScreenProps) {
       <Diagnostics layout={layout} />
       {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). A target="_blank" link opens in the
           system browser on Electron and iOS too. */}
-      {privacyUrl && (
-        <div className="row links">
+      <div className="row links">
+        {privacyUrl && (
           <a className="small source" href={privacyUrl} target="_blank" rel="noreferrer">
             Privacy policy
           </a>
-        </div>
-      )}
+        )}
+        <Button variant="link" className="small source" type="button" onClick={() => nav.go('settings', { page: 'licenses' })}>
+          Open source licenses
+        </Button>
+      </div>
     </div>
   );
 }

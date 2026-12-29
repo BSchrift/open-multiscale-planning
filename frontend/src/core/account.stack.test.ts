@@ -24,7 +24,7 @@ async function setServerClock(now: string) {
   expect(res.status).toBe(204);
 }
 
-/** Signs in as `username` the way an app does, following the browser's redirect by hand. */
+/** Signs in as `username` the way an app does, following the browser's redirects by hand. */
 async function signIn(username: string) {
   let opened = '';
   const auth = createAuth({
@@ -41,8 +41,14 @@ async function signIn(username: string) {
     },
   });
   await auth.signIn({ again: true });
-  const res = await fetch(`${opened}&username=${encodeURIComponent(username)}`, { redirect: 'manual' });
-  expect(await auth.handleRedirect(res.headers.get('location') ?? '')).toBe(true);
+  // Ends the browser's last sign-in first, then goes on to the new one, which comes back to the app.
+  let at = `${opened}&username=${encodeURIComponent(username)}`;
+  while (/^https?:/.test(at)) {
+    const location = (await fetch(at, { redirect: 'manual' })).headers.get('location');
+    expect(location, at).toBeTruthy();
+    at = new URL(location!, at).href;
+  }
+  expect(await auth.handleRedirect(at)).toBe(true);
   const deps = { apiUrl: API!, auth, fetch: (url: string, init: RequestInit) => fetch(url, init) };
   const request: AccountRequest = (method, path, body) => apiRequest(deps, method, path, body);
   return { auth, send: createHttpSend(deps), request };

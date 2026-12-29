@@ -2911,6 +2911,19 @@ describe('Process for planning a stretch', () => {
     expect(await getRecord(t.db, 'week_pick', weekPickId(monday, 'i1'))).toMatchObject({ minutes: 60, deleted_at: null });
   });
 
+  it.each(['desktop', 'phone'] as const)('chooses no week by itself, even for an item with a day in one, on %s', async (layout) => {
+    const t = await open({ layout, params: stretch, seed: async (w) => (await seedStretch(w), w.set('task', 'i1', { schedule: { type: 'once', from: '2026-11-10', to: null } })) });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    for (const name of ['Add to this week', 'Add to next week']) expect(btn(name)).toHaveAttribute('aria-pressed', 'false');
+    if (layout === 'phone') {
+      await userEvent.click(btn(/^Where it goes/));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Where it goes' })).getByRole('option', { name: 'One offs' }));
+      await userEvent.click(btn('Add to One offs'));
+    } else await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await t.db.all("SELECT id FROM records WHERE type = 'week_pick'")).toEqual([]);
+  });
+
   it('adds an item to next week on phone', async () => {
     const t = await open({ seed: seedStretch, params: stretch, layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add to next week' }));

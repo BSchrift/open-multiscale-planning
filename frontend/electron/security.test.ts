@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems, undoItem } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isPoint, isSqlValues, isTitle, isWebUrl, menuItems, menuOptions, undoItem } from './security';
 
 describe('appFilePath', () => {
   it('maps paths inside the root, with / as the page', () => {
@@ -144,5 +144,22 @@ describe('contentSecurityPolicy', () => {
 
   it("shows photos from the device's own copies, and loads no image from elsewhere", () => {
     expect(csp).toContain("img-src 'self' data: blob:");
+  });
+});
+
+describe("what the page says of the menu bar and its menus", () => {
+  it('takes a point of two finite numbers, and nothing else', () => {
+    expect(isPoint({ x: 1.5, y: -2 })).toBe(true);
+    for (const bad of [null, undefined, 1, {}, { x: 1 }, { x: 1, y: '2' }, { x: NaN, y: 1 }, { x: 1, y: Infinity }, { x: 1, y: 2, window: 3 }]) expect(isPoint(bad)).toBe(false);
+  });
+
+  it("takes the menu bar's two answers, and nothing else", () => {
+    expect(menuOptions({ on: true, updates: false })).toEqual({ on: true, updates: false });
+    for (const bad of [null, undefined, true, {}, { on: true }, { on: 1, updates: true }]) expect(menuOptions(bad)).toBeNull();
+  });
+
+  it("takes a name to say in a dialog, not an empty nor an endless one", () => {
+    expect(isTitle('Return the books')).toBe(true);
+    for (const bad of [null, 1, '', '  ', 'x'.repeat(2001)]) expect(isTitle(bad)).toBe(false);
   });
 });

@@ -1,14 +1,13 @@
 // The frame around every screen: navigation for each layout, panes that keep their state, flows and overlays.
 
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { inputTime, perf } from '../../core/perf';
-import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
 import { getSettings } from '../../core/records';
-import { HowToUpdate } from '../components/HowToUpdate';
-import { ToastProvider, useToast } from '../components/Toast';
+import { topLayer } from '../components/layers';
+import { ToastProvider } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
-import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
+import { FlowFrame, goTo, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, DESKTOP_TABS, FLOW_TABS, tabLabel } from './registry';
 import { useKeyboardInset } from './keyboard';
@@ -21,10 +20,11 @@ import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
+import { useMouse } from './pointer';
 import { useApp, useQuery } from './store';
 import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
-import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
+import { ariaShortcut, DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
@@ -47,11 +47,15 @@ declare global {
   }
 }
 
+// The Mac app's own: its menu bar, and what an update brought.
+const UpdateNotice = lazy(() => import('./UpdateNotice').then((m) => ({ default: m.UpdateNotice })));
+const Mac = lazy(() => import('./Mac').then((m) => ({ default: m.Mac })));
+
 const WhatsNew = lazy(() => import('./WhatsNew').then((m) => ({ default: m.WhatsNew })));
 
 /** The phone's More tab, whose rows' lines read what their areas show. Loaded as Capture is, after the app draws. */
 export const MorePage = lazyScreen<object>(() => import('./MorePage').then((m) => ({ default: m.MorePage })));
-/** What's new shows in the iPhone app only, for now. */
+/** What's new opens by itself in the iPhone app only: the Mac offers it on the toast after an update, and in Help. */
 const showsWhatsNew = (platform: Platform) => platform.kind === 'ios' || (import.meta.env.DEV && window.multiscaleWhatsNew === true);
 
 /** An area's screen, loaded when first drawn. Search draws a task's popup over itself with it. */
@@ -177,7 +181,7 @@ type Input = { type: string; timeStamp: number; detail?: number };
 /** Starts the screen's nav KPI from the tap or click, as docs/performance.md defines it, then goes there. */
 function selectTab(nav: ReturnType<typeof useNav>, tab: TabId, event: Input) {
   perf.start(`nav.${tab}`, inputTime(event));
-  nav.selectTab(tab);
+  goTo(nav, tab);
 }
 
 function openCapture(nav: ReturnType<typeof useNav>, event: Input) {
@@ -193,116 +197,13 @@ export const SEARCH_KEY = () => (onMac() ? '⌘K' : 'Ctrl+K');
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)));
 
-const NEW_APP_TITLE = 'Install the new Mac app';
-const NEW_APP_LINE = 'One last install by hand. After this, Multiscale updates itself.';
-const READY_TITLE = 'Update ready';
-const READY_LINE = 'Installs when Multiscale quits or your Mac restarts.';
-
-/**
- * An update that needs the Mac app replaced, at the foot of the sidebar, since a login-item app is rarely quit and
- * Settings alone would hide it for weeks: on today's apps, the new app to install by hand; on an app that replaces
- * itself, a ready update to restart into. Later hides it until the app next opens. Its text goes into a status region
- * that's always there, once, as it appears.
- */
-function UpdateNotice(props: { updates: Updater }) {
-  const { updates } = props;
-  const status = useSyncExternalStore(updates.subscribe, updates.status);
-  const [later, setLater] = useState(false);
-  const [howTo, setHowTo] = useState(false);
-  const [restarting, setRestarting] = useState(false);
-  const [said, setSaid] = useState('');
-  const kind = later ? null : status.state === 'app-ready' && updates.app ? 'ready' : status.state === 'needs-app' && updates.download ? 'new-app' : null;
-  const [title, line] = kind === 'ready' ? [READY_TITLE, READY_LINE] : [NEW_APP_TITLE, NEW_APP_LINE];
-  useEffect(() => {
-    if (kind) setSaid(`${title}. ${line}`);
-  }, [kind, title, line]);
-  const download = status.state === 'needs-app' ? status.dmg ?? updates.download : undefined;
-  return (
-    <>
-      <div className="sr" role="status">
-        {said}
-      </div>
-      {kind && (
-        <div className="updnote">
-          <span className="strong">{title}</span>
-          <span className="small">{line}</span>
-          <div className="row">
-            {kind === 'ready' ? (
-              <Button variant="primary" size="compact" type="button" busy={restarting} onClick={() => {
-                setRestarting(true);
-                setSaid('Restarting to update.');
-                void updates.app?.restart();
-              }}>
-                Restart to update
-              </Button>
-            ) : (
-              <Button variant="primary" size="compact" type="button" onClick={() => setHowTo(true)}>
-                How to update
-              </Button>
-            )}
-            <Button
-              size="compact"
-              type="button"
-              aria-label="Later, hide the update notice until Multiscale next opens"
-              onClick={(event) => {
-                // The button goes with the notice, so focus goes to the page someone was on.
-                event.currentTarget.closest('nav')?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-                setLater(true);
-                setSaid('Hidden until Multiscale next opens.');
-              }}
-            >
-              Later
-            </Button>
-          </div>
-        </div>
-      )}
-      {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}
-    </>
-  );
-}
-
-/**
- * "Updated Multiscale." the first time the window shows after the app replaced itself, since it may open hidden at
- * login, on Settings when Restart to update was pressed there. And, after a move to Applications, that the disk image
- * can go.
- */
-function useUpdatedToast() {
-  const { updates } = useApp();
-  const nav = useNav();
-  const toast = useToast();
-  useEffect(() => {
-    const app = updates?.app;
-    if (!app) return;
-    let message = '';
-    let stop = false;
-    const show = () => {
-      if (stop || !message || document.visibilityState !== 'visible') return;
-      const said = message;
-      message = '';
-      toast.show(said);
-    };
-    void Promise.all([app.updated(), app.moved()]).then(([updated, moved]) => {
-      if (stop) return;
-      if (updated?.settings) nav.selectTab('settings');
-      message = updated ? 'Updated Multiscale.' : moved ? 'Moved Multiscale to Applications.' : '';
-      show();
-      document.addEventListener('visibilitychange', show);
-    });
-    return () => {
-      stop = true;
-      document.removeEventListener('visibilitychange', show);
-    };
-    // Once, at launch: nav changes as someone moves around, and the answers don't.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [updates, toast]);
-}
-
 function DesktopNav() {
   const nav = useNav();
   const { updates, platform } = useApp();
   const mac = platform.kind === 'electron';
   const count = useInboxCount();
   const { shortcut } = useCaptureShortcut();
+  const capture = shortcut?.accelerator ?? DEFAULT_SHORTCUT;
   const lit = nav.flow ? FLOW_TABS[nav.flow.area] : nav.tab;
   return (
     <nav className="side" aria-label="Main">
@@ -310,9 +211,9 @@ function DesktopNav() {
         Multiscale
       </button>
       <div className="stack8">
-        <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
+        <Button className="capture" icon="plus" type="button" aria-keyshortcuts={ariaShortcut(capture)} onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
-          <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
+          <span className="key">{shortcutLabel(capture)}</span>
         </Button>
         <Button className="capture" icon="search" type="button" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
           <span>Search</span>
@@ -338,7 +239,11 @@ function DesktopNav() {
         })}
       </div>
       {/* Only the Mac app offers a download or replaces itself. */}
-      {(updates?.download || updates?.app) && <UpdateNotice updates={updates} />}
+      {(updates?.download || updates?.app) && (
+        <Suspense fallback={null}>
+          <UpdateNotice updates={updates} />
+        </Suspense>
+      )}
     </nav>
   );
 }
@@ -380,15 +285,26 @@ function PhoneNav() {
 }
 
 function Frame() {
-  const { layout, platform } = useApp();
+  const { layout, platform, updates } = useApp();
   const nav = useNav();
+  const mouse = useMouse();
   useReminders();
   useShareImport();
   useKeyboardInset();
-  useUpdatedToast();
   useSetTimes();
 
-  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  // The Mac's capture shortcut, pressed with the window in front. Over another dialog it's left to the panel, as opening
+  // Capture there would close what's being done.
+  useEffect(
+    () =>
+      platform.hotkey?.onCapture(() => {
+        if (topLayer()) return document.documentElement.dataset.screen === 'capture';
+        perf.start('capture.open');
+        nav.openOverlay('capture');
+        return true;
+      }),
+    [platform, nav.openOverlay],
+  );
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(
@@ -402,7 +318,8 @@ function Frame() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.code === 'Space' && event.shiftKey && event.metaKey) {
+      // In the Mac app the capture shortcut is the main process's, whichever keys it is.
+      if (event.code === 'Space' && event.shiftKey && event.metaKey && !platform.captureShortcut) {
         event.preventDefault();
         perf.start('capture.open', event.timeStamp);
         nav.openOverlay('capture');
@@ -410,7 +327,7 @@ function Frame() {
       // ⌘K, or Ctrl+K off the Mac, before the browser takes it; in a field it stays the field's, as making a link. ⌘F
       // goes to the screen's own search field where it has one, as Notes and Done tasks do, and opens Search elsewhere.
       const command = onMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-      if (!command || event.altKey || event.shiftKey || layout !== 'desktop') return;
+      if (!command || event.altKey || event.shiftKey || !mouse) return;
       const key = event.key.toLowerCase();
       // The Mac app's own keys to each place, in the sidebar's order, and Settings on the platform's. A browser keeps ⌘1 to
       // ⌘9 for its tabs.
@@ -431,7 +348,7 @@ function Frame() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nav.openOverlay, nav.selectTab, layout, platform]);
+  }, [nav, mouse, platform]);
 
   return (
     <>
@@ -459,6 +376,11 @@ function Frame() {
           <WidgetSync />
         </Suspense>
       )}
+      {(platform.onMenu || platform.kind === 'electron' || updates?.app) && (
+        <Suspense fallback={null}>
+          <Mac />
+        </Suspense>
+      )}
       {showsWhatsNew(platform) && (
         <Suspense fallback={null}>
           <WhatsNew />
@@ -484,6 +406,10 @@ function OverlayScreen() {
   }, [screen]);
   // A page or flow first, then what's over it, so closing the overlay names the page again.
   const under = nav.flow?.area ?? nav.route.area;
+  // The page alone, which a toast held for a screen reader goes by.
+  useEffect(() => {
+    document.documentElement.dataset.page = under;
+  }, [under]);
   useTitle(TITLES[under] ?? tabLabel(under));
   useTitle(overlay && (TITLES[overlay.area] ?? AREAS[overlay.area].label));
   if (!overlay) return null;
@@ -532,7 +458,7 @@ export function Shell(props: { initial?: Route }) {
   // A new install starts at setup, and has seen every What's new line: they're for updates.
   const firstRun = !!settings.data && !settings.data.setup_done_at;
   useEffect(() => {
-    if (firstRun && showsWhatsNew(platform)) void import('./WhatsNew').then((m) => m.markAllSeen());
+    if (firstRun && (showsWhatsNew(platform) || platform.kind === 'electron')) void import('./WhatsNew').then((m) => m.markAllSeen());
   }, [firstRun, platform]);
   if (!settings.data) {
     return settings.error ? (

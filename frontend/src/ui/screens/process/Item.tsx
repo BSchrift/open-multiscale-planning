@@ -24,7 +24,7 @@ import type { Fields, Task } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Attachments, usePhotos } from '../../components/attachments/Attachments';
 import { LinkOffer, useLinkOffer } from '../../components/attachments/LinkOffer';
-import { Menu, nativeMenu } from '../../components/Menu';
+import { Menu } from '../../components/Menu';
 import type { MenuChoice } from '../../components/Menu';
 import { Notes } from '../../components/notes/Notes';
 import { NotesField } from '../../components/notes/NotesField';
@@ -82,7 +82,7 @@ export function Item(props: {
   onTags(tags: string[]): void;
 }) {
   const { task, phone, editing, setEditing } = props;
-  const { platform, clock } = useApp();
+  const { clock } = useApp();
   const toast = useToast();
   const rows = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data ?? [];
   const offer = useLinkOffer(task.title, task.notes, rows, task.link_offers_answered);
@@ -165,10 +165,6 @@ export function Item(props: {
     }
   };
   const openDetails = (from: HTMLElement) => {
-    if (!phone && platform.showMenu) {
-      void platform.showMenu(nativeMenu(details)).then((id) => id && choose(id));
-      return;
-    }
     const r = from.getBoundingClientRect();
     detailsAt.current = { x: r.left, y: r.bottom + 4 };
     setOpen('details');

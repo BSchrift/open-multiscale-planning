@@ -1,6 +1,6 @@
 // What a row of a day's list does besides its tick. Dragged onto the day, held first on phone and at once with a mouse,
 // it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as To
-// schedule's cards do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
+// schedule's cards do. With a mouse and keyboard, a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
 // (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup).
 
 import { useState } from 'react';
@@ -10,9 +10,10 @@ import type { DayListRow } from '../../../core/dayList';
 import type { Slot } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
+import { useMouse } from '../../app/pointer';
 import { useApp } from '../../app/store';
 import { useDayTick } from '../../components/day/useDayTick';
-import { Menu, nativeMenu } from '../../components/Menu';
+import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { useOpenTask } from '../../components/task/TaskName';
 import { dayName, dragCard } from '../../components/weekgrid';
@@ -24,7 +25,8 @@ import { useToSchedule } from './ToSchedule';
 const MENU_INSET = 24;
 
 export function useRowActions(date: LocalDate) {
-  const { clock, layout, platform } = useApp();
+  const { clock, platform } = useApp();
+  const mouse = useMouse();
   const nav = useNav();
   const open = useOpenTask();
   const act = useWeekActions();
@@ -70,10 +72,7 @@ export function useRowActions(date: LocalDate) {
       if (slot) void place(task, slot);
     } else if (id.startsWith('day:')) void act.giveDay(task, id.slice(4));
   };
-  const openMenu = (row: DayListRow, at: { x: number; y: number }, from: HTMLElement) => {
-    if (platform.showMenu) void platform.showMenu(nativeMenu(entries(row.task))).then((id) => id && choose(row, id));
-    else setMenu({ row, at, from });
-  };
+  const openMenu = (row: DayListRow, at: { x: number; y: number }, from: HTMLElement) => setMenu({ row, at, from });
   const close = () => {
     menu?.from.focus({ preventScroll: true });
     setMenu(null);
@@ -91,24 +90,24 @@ export function useRowActions(date: LocalDate) {
           dragCard(e, { length: item.length, offers: [] }, lane.model.ctx, { preview: () => undefined, drop: (slot) => void place(row.task, slot), haptic: platform.haptic, range: true });
         }
       : undefined,
-    /** A right-click, on desktop. */
+    /** A right-click, wherever there's a mouse. */
     menu:
-      layout === 'phone'
-        ? undefined
-        : (e: MouseEvent<HTMLElement>, row: DayListRow) => {
+      mouse
+        ? (e: MouseEvent<HTMLElement>, row: DayListRow) => {
             e.preventDefault();
             openMenu(row, { x: e.clientX, y: e.clientY }, e.currentTarget);
-          },
-    /** Shift-F10 or the menu key on its name, on desktop. */
+          }
+        : undefined,
+    /** Shift-F10 or the menu key on its name, wherever there's a keyboard. */
     menuKey:
-      layout === 'phone'
-        ? undefined
-        : (e: KeyboardEvent<HTMLElement>, row: DayListRow) => {
+      mouse
+        ? (e: KeyboardEvent<HTMLElement>, row: DayListRow) => {
             if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
             e.preventDefault();
             const r = e.currentTarget.getBoundingClientRect();
             openMenu(row, { x: r.left + MENU_INSET, y: r.bottom }, e.currentTarget);
-          },
+          }
+        : undefined,
     shown: (
       <>
         {asking}

@@ -17,12 +17,13 @@ import { recorded } from '../../../core/undo';
 import { useLater } from '../../app/laterSetting';
 import type { ScreenProps } from '../../app/registry';
 import { useShowCompleted } from '../../app/showCompleted';
+import { useMouse } from '../../app/pointer';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { OneOffForm, OneOffRow, useOneOffTick } from '../../components/oneoff';
 import { LaterDateForm, laterEntries, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
 import { LaterFold } from '../../components/later/LaterFold';
 import { BackLine, LaterRow } from '../../components/later/LaterRow';
-import { Menu } from '../../components/Menu';
+import { Menu, menuKeys } from '../../components/Menu';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { ShowCompleted } from '../../components/ShowCompleted';
@@ -59,6 +60,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   const [adding, setAdding] = useState(false);
   const repeatingId = useId();
   const phone = layout === 'phone';
+  const mouse = useMouse();
 
   const save = async (fields: Fields<'task'>) => {
     const done = await create.run(fields);
@@ -86,13 +88,16 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   // After Bring back, focus goes to the next row's Bring back, else the group's heading, else, with the group gone, the
   // task back among the live ones. It waits for the list to show the task back, so it never lands on a row on its way out.
   const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[]; title: string } | null>(null);
-  const contextMenu = (row: Row) =>
-    laterOn && !phone && !isRepeating(row.task) && !row.checked
-      ? (event: MouseEvent<HTMLElement>) => {
-          event.preventDefault();
-          setMenu({ row, at: { x: event.clientX, y: event.clientY }, el: event.currentTarget });
+  const rowMenu = (row: Row) =>
+    laterOn && mouse && !isRepeating(row.task) && !row.checked
+      ? {
+          onContextMenu: (event: MouseEvent<HTMLElement>) => {
+            event.preventDefault();
+            setMenu({ row, at: { x: event.clientX, y: event.clientY }, el: event.currentTarget });
+          },
+          onKeyDown: menuKeys((at, el) => setMenu({ row, at, el })),
         }
-      : undefined;
+      : {};
   const list = (group: Row[]) =>
     group.map((row) => {
       const since = laterOn ? backSince(row.task, day) : null;
@@ -104,7 +109,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
           line={since && !row.checked ? <BackLine since={since} today={day} estimate={row.task.estimate_min} /> : undefined}
           under={dateFor?.row.task.id === row.task.id && <LaterDateForm title={row.task.title} onSave={(until) => toLater(dateFor, until)} onClose={() => setDateFor(null)} />}
           onToggle={(r, box) => void ticks.toggle(r, box)}
-          onContextMenu={contextMenu(row)}
+          {...rowMenu(row)}
         />
       );
     });

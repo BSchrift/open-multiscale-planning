@@ -19,6 +19,7 @@ import { getRecord } from '../../../core/records';
 import type { Layout } from '../../app/registry';
 import { useProcessKeys } from '../../app/processKeys';
 import { requestPrompt } from '../../app/reminders';
+import { useMouse } from '../../app/pointer';
 import { useApp, useNow, useQuery } from '../../app/store';
 import { busy } from '../../components/blocks/BlockPrompts';
 import { formatRange } from '../../components/blocks/describe';
@@ -91,7 +92,8 @@ export function MiniRing(props: { block: BlockRow; now: number }) {
   );
 }
 
-export function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
+export function SpentRing(props: { block: BlockRow; now: number; onToggle(): void }) {
+  const mouse = useMouse();
   const [keysOn] = useProcessKeys();
   const { block, now } = props;
   const paused = isPaused(block);
@@ -105,7 +107,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
       type="button"
       className={`spentring${paused ? ' paused' : ''}`}
       aria-label={label}
-      aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)}
+      aria-keyshortcuts={mouse ? keyshortcuts('P', keysOn) : undefined}
       onClick={props.onToggle}
     >
       <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -121,7 +123,8 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
 }
 
 /** The label over the countdown, with the ⓘ that opens the key to the ring inside the card. */
-function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
+function ClockLabel(props: { block: BlockRow; now: number }) {
+  const mouse = useMouse();
   const { block, now } = props;
   const [open, setOpen] = useState(false);
   const [keysOn] = useProcessKeys();
@@ -154,7 +157,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
           </div>
           <div className="nowkeyrow">
             <Sign paused={false} />
-            {props.phone ? 'Tap the ring to pause the countdown' : `Tap the ring or press ${capText('P', keysOn)} to pause the countdown`}
+            {!mouse ? 'Tap the ring to pause the countdown' : `Tap the ring or press ${capText('P', keysOn)} to pause the countdown`}
           </div>
           <div className="nowkeyrow">
             <Sign paused />
@@ -189,13 +192,14 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   // The ring's tap, and P on desktop: the same action, so the same toast and take-back. P alone only once Settings turns
   // single keys on, as Process's, since speech input can type it (WCAG 2.1.4); Option or Alt with P either way.
   const [keysOn] = useProcessKeys();
+  const mouse = useMouse();
   const keysAlone = useRef(keysOn);
   keysAlone.current = keysOn;
   const toggle = cur?.started_at ? () => void (isPaused(cur) ? actions.resume(cur) : actions.pause(cur)) : null;
   const latest = useRef(toggle);
   latest.current = toggle;
   useEffect(() => {
-    if (phone) return;
+    if (!mouse) return;
     // Not while someone types or works in a dialog, nor with another modifier held, leaving the browser's and the Mac's
     // keys be. Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden. Option with
     // P types another character on a Mac, so its code says which key it was.
@@ -209,7 +213,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phone]);
+  }, [mouse]);
 
   if (cur?.task_kind === 'planning') return <PlanningNow block={cur} layout={layout} />;
   if (cur) {
@@ -253,10 +257,10 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           </ul>
         )}
         {photos > 0 && <div className="small quiet">{photos === 1 ? '1 photo' : `${photos} photos`}</div>}
-        {toggle && <SpentRing block={cur} now={now} phone={phone} onToggle={toggle} />}
+        {toggle && <SpentRing block={cur} now={now} onToggle={toggle} />}
         {started && (
           <div>
-            <ClockLabel block={cur} now={now} phone={phone} />
+            <ClockLabel block={cur} now={now} />
             <Countdown block={cur} now={now} />
             {paused && <div className="small quiet">Ends at {formatTime(cur.end, zone)} unless you resume.</div>}
           </div>

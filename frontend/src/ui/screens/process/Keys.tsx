@@ -28,10 +28,9 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
 }
 
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
-export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; later?: boolean; onClose(): void }) {
-  const { cap } = props;
+export function processKeys(cap: (k: string) => string, week: readonly (readonly [key: string, label: string])[], later: boolean): [string, [string, string][]][] {
   const undo = /Mac/.test(navigator.userAgent) ? '⌘Z' : 'Ctrl+Z';
-  const groups: [string, [string, string][]][] = [
+  return [
     [
       'The item',
       [
@@ -43,7 +42,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
       'Where it goes',
       [
         ['↩', 'Choose a place, then add it'],
-        ...props.week.map(([k, label]): [string, string] => [cap(k), label]),
+        ...week.map(([k, label]): [string, string] => [cap(k), label]),
         [cap('U'), 'Change the milestone'],
         [cap('M'), 'Add milestone'],
         [cap('B'), 'A goal, no project'],
@@ -58,7 +57,7 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
       [
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],
-        ...(props.later ? [[cap('L'), 'Later'] as [string, string]] : []),
+        ...(later ? [[cap('L'), 'Later'] as [string, string]] : []),
         [cap('D'), 'Delete'],
       ],
     ],
@@ -72,6 +71,10 @@ export function AllKeys(props: { cap(k: string): string; week: readonly [key: st
       ],
     ],
   ];
+}
+
+export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; later?: boolean; onClose(): void }) {
+  const groups = processKeys(props.cap, props.week, !!props.later);
   return (
     <Sheet label="All keys" className="pxallkeys" onClose={props.onClose}>
       <div className="between">

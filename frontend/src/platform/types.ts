@@ -17,6 +17,12 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
 export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
 
+/** The Mac app's own commands in the menu bar: whether they can run, and whether the app updates itself. */
+export interface MenuOptions {
+  on: boolean;
+  updates: boolean;
+}
+
 /** The Mac app's Edit › Undo: what it says, and whether it's on. */
 export interface UndoItem {
   label: string;
@@ -134,8 +140,11 @@ export interface Platform {
   onWake?(listener: () => void): () => void;
   /** Only where a global shortcut exists. */
   readonly hotkey?: {
-    /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */
-    onCapture(listener: () => void): () => void;
+    /**
+     * Calls listener on the global capture shortcut, pressed while the app is in front. It returns false to leave it to
+     * the Mac app's own panel. Returns an unsubscribe function.
+     */
+    onCapture(listener: () => boolean | void): () => void;
   };
   /** Only where native parts draw around the page: the window and menus on desktop, the status bar on iPhone. */
   setAppearance?(appearance: Appearance): Promise<void>;
@@ -156,10 +165,17 @@ export interface Platform {
    */
   pickDuration?(options: { minutes: Minutes; max: Minutes; anchor: { x: number; y: number; width: number; height: number } }, onChange: (minutes: Minutes) => void): Promise<void>;
   /**
-   * Only in the Mac app: a menu macOS draws at the pointer, as for a right-click. Resolves to the chosen item's id, or
-   * null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.
+   * Only in the Mac app: a menu macOS draws at a point on the page, as for a right-click. Resolves to the chosen item's
+   * id, or null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.
    */
-  showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
+  showMenu?(items: readonly NativeMenuItem[], at?: { x: number; y: number }): Promise<string | null>;
+  /**
+   * Only in the Mac app: the menu bar's own commands, such as Settings… or Go › Inbox (app/Mac.tsx), chosen or by key.
+   * Returns an unsubscribe function, which greys them out. Missing in a Mac app from before it.
+   */
+  onMenu?(options: MenuOptions, listener: (command: string, byKey: boolean) => void): () => void;
+  /** Only in the Mac app: what's open and changed, by name, for the question a quit asks. Null once nothing is. */
+  setUnsaved?(name: string | null): void;
   /**
    * Only in the Mac app: Edit › Undo, chosen, or pressed where the page left Cmd+Z alone. The listener returns false to
    * leave it to the focused text field's own undo. Returns an unsubscribe function. Missing in a Mac app from before it,

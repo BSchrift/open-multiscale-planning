@@ -72,6 +72,12 @@ export function useNav(): Nav {
   return nav;
 }
 
+/** Shows a place as its tab does. The phone layout, as in a narrow or zoomed window, has no tab for some, which open under More. */
+export function goTo(nav: Nav, place: TabId): void {
+  if (nav.tabs.includes(place) || place === 'week' || place === 'more') nav.selectTab(place);
+  else nav.go(place);
+}
+
 /** The navigation, or null outside a NavProvider, as for a component drawn on its own on the reference page. */
 export function useOptionalNav(): Nav | null {
   return useContext(NavContext);

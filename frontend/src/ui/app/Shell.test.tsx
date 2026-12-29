@@ -421,7 +421,7 @@ describe('the notice for the new Mac app', () => {
     await showsPane('Today');
     expect(within(main()).queryByText('Install the new Mac app')).toBeNull();
     // The region is there before the notice, so what goes into it is announced.
-    expect(statusIn()).toHaveTextContent('');
+    expect(await within(main()).findByRole('status')).toHaveTextContent('');
     act(() => void updates.set(NEEDS_APP));
     expect(within(main()).getByText('Install the new Mac app')).toBeVisible();
     expect(within(main()).getByText('One last install by hand. After this, Multiscale updates itself.')).toBeVisible();
@@ -500,19 +500,19 @@ describe('a ready Mac app update', () => {
     expect(tab('Today')).toHaveFocus();
   });
 
-  it('says Multiscale updated, once, the first time the window shows after an update', async () => {
+  it('says which version it updated to, once, the first time the window shows after an update', async () => {
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    const updates = fakeUpdater({ state: 'current' }, { app: { updated: { from: 100, to: 200 } } });
+    const updates = fakeUpdater({ state: 'current' }, { app: { updated: { from: 100, to: Date.UTC(2026, 11, 15) / 1000 } } });
     await renderApp({ updates });
     await showsPane('Today');
     // Opened at login, the window starts hidden: nothing until it shows.
     await act(async () => await Promise.resolve());
-    expect(screen.queryByText('Updated Multiscale.')).toBeNull();
+    expect(screen.queryByText('Updated to 2026.12.15.')).toBeNull();
     hidden.mockReturnValue('visible');
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(await screen.findByText('Updated Multiscale.')).toBeVisible();
+    expect(await screen.findByText('Updated to 2026.12.15.')).toBeVisible();
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
-    expect(screen.getAllByText('Updated Multiscale.')).toHaveLength(1);
+    expect(screen.getAllByText('Updated to 2026.12.15.')).toHaveLength(1);
   });
 
   it('reopens on Settings after Restart to update, and says a moved app can leave the disk image', async () => {

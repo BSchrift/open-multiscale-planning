@@ -472,6 +472,8 @@ function ProjectSettings(props: {
     Object.entries(edits).some(([k, v]) => v !== live[k as keyof typeof live]),
     props.onClose,
     setError,
+    undefined,
+    live.title,
   );
 
   const save = async (event: FormEvent) => {

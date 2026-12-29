@@ -44,6 +44,8 @@ const CHECK_MS = 1200;
 const FADE_MS = 200;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
+/** How soon after a toast a page showing is the change's own doing, such as a flow it finished closing. */
+const SAME_MS = 1000;
 /** How long a screen has after an Undo to read back what changed, before focus is placed for it. */
 const UNDONE_MS = 300;
 
@@ -137,6 +139,8 @@ export function useToastOr(say?: Say): ToastApi {
 }
 
 interface Current extends ToastOptions {
+  /** Held for a screen reader, until another page shows. */
+  heard?: boolean;
   message: string;
   key: number;
   /** Its step's name, when its Undo is the undo history's. */
@@ -210,7 +214,7 @@ export function ToastProvider(props: { children: ReactNode }) {
       }
       const heard = (options.undo || options.act) && platform.screenReader?.();
       if ((options.undo && fromKeys.current) || options.act || heard || message.startsWith("Couldn't")) options.stay = true;
-      setCurrent({ ...options, ...(name ? { name } : {}), ...(step ? { subject: step.subject.id } : {}), message, key: ++counter.current });
+      setCurrent({ ...options, ...(heard ? { heard } : {}), ...(name ? { name } : {}), ...(step ? { subject: step.subject.id } : {}), message, key: ++counter.current });
     };
     return {
       show,
@@ -307,6 +311,17 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (!target.closest?.('.toast button')) setCurrent(null);
     });
   }, [current, !!check]);
+
+  // One held for a screen reader goes once another page shows, as what it says is behind. Its own change can show one too,
+  // as finishing a flow does, in the same moment.
+  const heard = !!current?.heard && !check;
+  useEffect(() => {
+    if (!heard) return;
+    const from = Date.now();
+    const page = new MutationObserver(() => Date.now() - from > SAME_MS && setCurrent(null));
+    page.observe(document.documentElement, { attributes: true, attributeFilter: ['data-page'] });
+    return () => page.disconnect();
+  }, [current, heard]);
 
   // Esc puts away a toast that stays, once nothing else has taken it: an open dialog, menu or list, or a text field, keeps
   // Esc for itself, and so does anything that moves focus or changes the page as Esc goes down, such as an inline form

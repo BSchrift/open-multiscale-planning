@@ -98,7 +98,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
   const changed = Object.keys(edits).length > 0 || !!tagChange || toInbox;
-  const { saveRef, leave } = useLeave(changed, close, setError);
+  const { saveRef, leave } = useLeave(changed, close, setError, undefined, memo.title);
   const closePicking = () => {
     setPicking(false);
     requestAnimationFrame(() => belongsRef.current?.focus());

@@ -130,7 +130,7 @@ export function Keycap(props: { k: Key }) {
   );
 }
 
-const KEY_WORDS: Record<string, string> = { '⌃': 'Control', '⌥': 'Option', '⇧': 'Shift', '⌘': 'Command', [RETURN]: 'Return', esc: 'Escape', '←': 'Left arrow', '→': 'Right arrow', '↑': 'Up arrow', '↓': 'Down arrow' };
+const KEY_WORDS: Record<string, string> = { '⌃': 'Control', '⌥': 'Option', '⇧': 'Shift', '⌘': 'Command', [RETURN]: 'Return', ',': 'Comma', esc: 'Escape', '←': 'Left arrow', '→': 'Right arrow', '↑': 'Up arrow', '↓': 'Down arrow' };
 
 /** Keys in words, as a screen reader should say them: 'Shift Command Space' for ⇧⌘Space. */
 export function keysSaid(keys: string): string {

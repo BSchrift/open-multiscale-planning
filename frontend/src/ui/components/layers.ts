@@ -27,11 +27,22 @@ export function openLayer(el: HTMLElement): () => void {
     node = node.parentElement;
     if (node !== root) node.removeAttribute('inert');
   }
+  changed();
   return () => {
     for (const element of set) element.removeAttribute('inert');
     for (const element of raised) element.style.removeProperty('z-index');
     delete el.dataset.layer;
+    changed();
   };
+}
+
+const watchers = new Set<() => void>();
+const changed = () => watchers.forEach((watcher) => watcher());
+
+/** Calls back as a layer opens or closes. Returns what stops it. */
+export function watchLayers(watcher: () => void): () => void {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
 }
 
 /** Draws a layer, and its scrim under it, over every open one it isn't inside, where its own place wouldn't. */

@@ -29,6 +29,6 @@ test('the capture shortcut makes one capture.global measure in the panel', async
   await expect.poll(() => app!.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
   const panel = app.windows().find((w) => w.url().endsWith('capture.html'))!;
   await app.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
-  await expect(panel.getByRole('textbox', { name: 'Capture' })).toBeFocused();
+  await expect(panel.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
   await expect.poll(() => panel.evaluate(() => performance.getEntriesByType('measure').map((m) => m.name))).toEqual(['capture.global']);
 });

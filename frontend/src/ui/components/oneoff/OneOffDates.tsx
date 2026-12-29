@@ -58,7 +58,7 @@ export function OneOffDateForm(props: {
   const phone = layout === 'phone';
   const put = (patch: Partial<Editing>) => setEd((e) => ({ ...e, error: null, ...patch }));
   const changed = ed.from !== (s?.from ?? '') || (ed.ranged ? ed.to : '') !== (s?.to ?? '');
-  const { saveRef, leave } = useLeave(changed, onClose, (error) => put({ error }), DATE_UNSET);
+  const { saveRef, leave } = useLeave(changed, onClose, (error) => put({ error }), DATE_UNSET, task.title);
   // Without a start it's the start's error; with one, the end's.
   const tie = useFieldError(ed.error !== DATE_UNSET && ed.error);
   // A save that fails stays open, with the toast saying so, so nothing typed is lost.

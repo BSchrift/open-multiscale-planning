@@ -317,7 +317,7 @@ function NowBody(props: Parts) {
             </div>
           )}
         </div>
-        {started && <SpentRing block={block} now={now} phone onToggle={toggle} />}
+        {started && <SpentRing block={block} now={now} onToggle={toggle} />}
       </div>
       <div className="rcacts">
         {started ? (

@@ -294,7 +294,20 @@ describe('Toast', () => {
       fireEvent.click(screen.getByText('go'));
       act(() => void vi.advanceTimersByTime(60_000));
       expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+      // Its Close, and another page showing, put it away; the page its own change opens, in the same moment, doesn't.
+      const showPage = async (page: string) => {
+        document.documentElement.dataset.page = page;
+        await act(async () => undefined);
+      };
+      await showPage('week');
+      expect(screen.queryByText('Moved')).toBeNull();
+      fireEvent.click(screen.getByText('go'));
+      await showPage('today');
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Close message' }));
+      expect(screen.queryByText('Moved')).toBeNull();
     } finally {
+      delete document.documentElement.dataset.page;
       vi.useRealTimers();
     }
   });
@@ -960,7 +973,7 @@ describe('Menu', () => {
   });
 
   it("passes each key to the Mac app's own menu, in Apple's title case", () => {
-    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
+    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
     expect(nativeMenu([{ id: 'move', label: 'Move to', submenu: [{ id: 'next', label: 'Next free time, 5pm' }] }])).toEqual([
       { id: 'move', label: 'Move To', submenu: [{ id: 'next', label: 'Next Free Time, 5pm' }] },
     ]);

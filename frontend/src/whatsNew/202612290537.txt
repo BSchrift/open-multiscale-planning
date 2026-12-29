@@ -1,0 +1,1 @@
+On the Mac, the window has no title bar, and opens where you left it at the size you left it.

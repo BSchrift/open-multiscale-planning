@@ -87,7 +87,7 @@ export function TaskEditor(props: {
     // Its reverse takes the new task back, for the undo history.
     return { id, step: await recorded(w.sql, { writes: [{ type: 'task', id, fields: { deleted_at: nowInstant(clock) } }] }) };
   });
-  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, NOT_ADDED);
+  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, NOT_ADDED, title);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();

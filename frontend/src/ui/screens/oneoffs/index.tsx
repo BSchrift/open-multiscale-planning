@@ -1,8 +1,8 @@
 // One offs: things to do that don't belong to a project. One-time ones soonest first with undated last, then the
 // repeating ones in their own group, then those set to Later in a closed group of their own, then everything finished.
 // A Later one that came back on its day says Back for a week, first among the undated. One-time ones ticked today wait
-// behind Show completed until the day changes. The tag filter's slot after the title shows only the one offs with the
-// chosen tags, and Done tasks only the finished ones with them. Add one off, at the end of the title's row or of phone's
+// behind Show completed until the day changes. The tag filter's slot, after the title or on phone beside Add, shows only the one offs with the
+// chosen tags, and Done tasks only the finished ones with them. Add one off, at the end of the title's row or first in phone's
 // row of controls, opens the form that adds one in a sheet.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -148,6 +148,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
       filter={filter}
       onChange={setFilter}
       known={known}
+      always
       here={hereCounts(all.map((r) => tagsOf(r.task.tags)))}
       shown={rows.length}
       total={all.length}
@@ -164,16 +165,16 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         {/* Scrolled out of sight, the title folds into one line at the top (PageHead). */}
         <PageHead
           title="One offs"
-          describedBy={known.length > 0 || filter ? statusId : undefined}
+          describedBy={statusId}
           summary={!phone && slot}
           actions={phone ? [] : [{ id: 'add', label: 'Add one off', run: () => setAdding(true) }]}
         />
         {phone && (
           <div className="oocontrols">
-            {slot}
             <Button type="button" className="ooadd" onClick={() => setAdding(true)}>
               Add one off
             </Button>
+            {slot}
           </div>
         )}
         {filter && all.length > 0 && rows.length === 0 ? (

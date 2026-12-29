@@ -88,7 +88,7 @@ describe('the list of goals', () => {
     await renderScreen('goals', { seed });
     await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Rye bread/ }));
-    expect(screen.queryByRole('button', { name: /^Tags, showing/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Filter by tag, showing/ })).toBeNull();
     expect(tasks()).toEqual(['Feed the starter', 'Buy rye flour', 'Read about hydration']);
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
   });

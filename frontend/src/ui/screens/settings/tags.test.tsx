@@ -295,7 +295,7 @@ describe('where Settings › Tags is', () => {
   it('opens from the tag filter: Manage tags at the foot of its picker', async () => {
     localStorage.setItem('multiscale.tagFilter', JSON.stringify({ tags: ['town'], match: 'any', day: '2026-11-02' }));
     const t = await renderScreen('inbox', { layout: 'desktop', now: NOW, seed });
-    await userEvent.click(await screen.findByRole('button', { name: /^Tags, showing/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Filter by tag, showing/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Manage tags' }));
     await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'settings', params: { page: 'tags' } }));
   });

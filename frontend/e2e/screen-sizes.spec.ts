@@ -45,6 +45,8 @@ const noSideways = async (page: Page, where: string) =>
 
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}`, async ({ page }, info) => {
+    // It goes through every screen, which a slow CI machine takes over half a minute for.
+    test.setTimeout(90_000);
     const phone = info.project.name === 'phone';
     test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
     test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");

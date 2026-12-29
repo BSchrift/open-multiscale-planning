@@ -101,17 +101,34 @@ describe('the widgets’ colours', () => {
   });
 });
 
-describe('the iPhone app’s duration wheel', () => {
-  it('draws its popover with tokens.css’s values, in both themes', () => {
+describe('the iPhone app’s native parts', () => {
+  it('draw the duration wheel’s popover and the page’s ground with tokens.css’s values, in both themes', () => {
     const plugin = readFileSync(join(import.meta.dirname, '../../../ios/App/App/DurationPickerPlugin.swift'), 'utf8');
     for (const [name, values] of [
       ['light', theme(':root {')],
       ['dark', theme(":root:not([data-theme='light']) {")],
     ] as const) {
       const copy = swiftTheme(name, plugin);
-      expect([...copy.keys()], name).toEqual(['raised', 'ink', 'accent']);
+      expect([...copy.keys()], name).toEqual(['raised', 'ground', 'ink', 'accent', 'line']);
       for (const [role, value] of copy) expect(value, `${name} --${role}`).toBe(rgba(values.get(role)!));
     }
+  });
+});
+
+describe('the iPhone app’s launch', () => {
+  const app = join(import.meta.dirname, '../../../ios/App/App');
+
+  it('stands on the page’s own ground, light and dark, so the colour doesn’t step as the page draws', () => {
+    expect(readFileSync(join(app, 'Base.lproj/LaunchScreen.storyboard'), 'utf8')).toContain('<color key="backgroundColor" name="Ground"/>');
+    const asset = JSON.parse(readFileSync(join(app, 'Assets.xcassets/Ground.colorset/Contents.json'), 'utf8')) as {
+      colors: { appearances?: { value: string }[]; color: { components: Record<'red' | 'green' | 'blue', string> } }[];
+    };
+    const hex = (dark: boolean) => {
+      const { red, green, blue } = asset.colors.find((c) => (c.appearances?.[0]?.value === 'dark') === dark)!.color.components;
+      return `#${[red, green, blue].map((v) => v.slice(2)).join('')}`.toLowerCase();
+    };
+    expect(hex(false)).toBe(theme(':root {').get('ground'));
+    expect(hex(true)).toBe(theme(":root:not([data-theme='light']) {").get('ground'));
   });
 });
 

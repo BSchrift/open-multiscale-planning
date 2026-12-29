@@ -126,8 +126,8 @@ struct IconFill: Shape {
             path.closeSubpath()
         case .app:
             // The app icon's three bars.
-            for (y, width) in [(6.0, 16.0), (12.0, 12.0), (18.0, 7.0)] as [(CGFloat, CGFloat)] {
-                path.addRoundedRect(in: CGRect(x: rect.minX + 4 * s, y: rect.minY + (y - 1.75) * s, width: width * s, height: 3.5 * s), cornerSize: CGSize(width: 1.75 * s, height: 1.75 * s))
+            for (y, width) in [(5.85, 7.2), (12.0, 11.2), (18.15, 16.0)] as [(CGFloat, CGFloat)] {
+                path.addRect(CGRect(x: rect.minX + 4 * s, y: rect.minY + (y - 1.25) * s, width: width * s, height: 2.5 * s))
             }
         case .play:
             path.move(to: p(6, 3))

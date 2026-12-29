@@ -36,7 +36,7 @@ import { blocksInRange, inboxCount, taskBlocks } from './queries';
 import type { BlockRow } from './queries';
 import { isAway, missedAfterGap } from './queue';
 import type { QueueItem } from './queue';
-import { recentMissed, REMINDER_ACTION } from './reminders';
+import { CHOOSE_PLANNING_TIME, recentMissed } from './reminders';
 import { getRecord, getSettings, listRecords, SETTINGS_ID, weekPlanId } from './records';
 import type { Writer } from './records';
 import { fits, GRID, offers, slotContext, slotInstants } from './slots';
@@ -484,7 +484,7 @@ export function planningReminder(
     title: "Next week isn't planned yet",
     // Counts only: the lock screen shows it.
     body: `About ${formatMinutes(estimate)}. ${input.counts.length ? `${input.counts.join(' · ')}. ` : ''}${formatWeekdayShort(slot.date)}, ${formatTimeOfDay(slot.start)} is free.`,
-    actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
+    actions: [CHOOSE_PLANNING_TIME],
   };
 }
 

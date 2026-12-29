@@ -1,0 +1,1 @@
+A signed-out widget’s Sign in now opens the sign-in page.

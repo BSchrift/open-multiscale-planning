@@ -13,7 +13,7 @@ import { planCard, planningReminder, planningWeekOf } from '../../core/planning'
 import { blockRow, blocksInRange } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId } from '../../core/records';
-import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
+import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil, STILL_GOING_MIN } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
 import { recorded } from '../../core/undo';
 import type { Recorded } from '../../core/undo';
@@ -24,12 +24,12 @@ import { loadPlanCard } from '../screens/today/data';
 import { useHeadsUp } from './headsUp';
 import { useNav } from './nav';
 import { requestShowBlock } from './showBlock';
+import type { UndoStep } from './undoHistory';
 import { useApp, useMutation, useQuery } from './store';
 
-/** What Still going adds, from a notification or the end-of-block prompt. */
-export const STILL_GOING_MIN = 30;
+export { STILL_GOING_MIN };
 
-// "Ask again in 10 minutes", by block id. Kept on this device only: at worst one snoozed question isn't asked again.
+// "Ask again in 10 min", by block id. Kept on this device only: at worst one snoozed question isn't asked again.
 const SNOOZE_KEY = 'multiscale.snoozes';
 const snoozeListeners = new Set<() => void>();
 let snoozeCache: { raw: string; value: Readonly<Record<string, Instant>> } = { raw: '{}', value: {} };
@@ -103,22 +103,26 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
   return kind !== 'block_end' && !!block.started_at;
 }
 
-const isHeadsUp = (reminderId: string) => ['before_start', 'before_end'].includes(reminderId.split(' ')[1] ?? '');
+/** The reminder's kind, and its block's start, from the id withBlock gave it. */
+const kindOf = (reminderId: string) => reminderId.split(' ')[1] ?? '';
+const startOf = (reminderId: string) => reminderId.split(' ')[2];
 
 const STALE = 'stale';
-/** Mark done from a notification: what the toast says, and what its Undo puts back. */
-type Finished = { finished: string; task: string; done: Recorded };
+/** An answer whose toast, once the app is open, is its only trace: its words, and what Undo or Choose a time then does. */
+type Told = { told: string; name: string; subject: UndoStep['subject']; done: Recorded; place?: string };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
 
 // A notification's Partly needs the app to ask for the time left, so it asks Today to open that block's prompt. The Now
-// card's Stop for now asks the same with `stop`, whose answer also ends the block then.
-type PromptRequest = { blockId: string; stop: boolean };
+// card's Stop for now asks the same with 'stop', whose answer also ends the block then, and a tap on a notification of a
+// block's end asks with 'end', for all its answers.
+type Asking = 'partly' | 'stop' | 'end';
+type PromptRequest = { blockId: string; asking: Asking };
 let promptRequest: PromptRequest | null = null;
 const requestListeners = new Set<() => void>();
 
-export function requestPrompt(blockId: string | null, stop = false): void {
-  promptRequest = blockId ? { blockId, stop } : null;
+export function requestPrompt(blockId: string | null, asking: Asking = 'partly'): void {
+  promptRequest = blockId ? { blockId, asking } : null;
   for (const notify of requestListeners) notify();
 }
 
@@ -134,7 +138,7 @@ export function usePromptRequest(): PromptRequest | null {
 }
 
 export function useReminders(): void {
-  const { platform, clock, sync } = useApp();
+  const { platform, clock, sync, layout, history } = useApp();
   const nav = useNav();
   const toast = useToast();
   const snoozed = useSnoozes();
@@ -256,17 +260,30 @@ export function useReminders(): void {
         const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
         const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
         const later = answered.freed.length;
-        const finished: Finished = {
-          finished: `Answered ${title} with Done${later ? ` and removed ${later} later ${later === 1 ? 'block' : 'blocks'}` : ''}.`,
-          task: block.task_id,
+        const told: Told = {
+          told: `Answered ${title} with Done${later ? ` and removed ${later} later ${later === 1 ? 'block' : 'blocks'}` : ''}.`,
+          name: 'Mark done',
+          subject: { type: 'task', id: block.task_id },
           done: await recorded(w.sql, answered),
         };
-        return finished;
+        return told;
       }
-      case A.skip:
-        // Before it's over, Skip takes it off the calendar into To schedule; a practice's Skip at its end logs nothing.
-        if (instantMs(block.end) > tap.now()) return unscheduleBlock(w, id, weekStart(localDate(block.start, tap.zone())), tap);
-        return answerBlock(w, id, block.practice_id ? { result: 'not', logged_min: 0 } : { result: 'not' }, tap);
+      case A.skip: {
+        const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
+        // Before it's over, Skip takes it off the calendar into To schedule; a practice's Skipped at its end logs nothing.
+        const over = instantMs(block.end) <= tap.now();
+        const skipped = over
+          ? await answerBlock(w, id, block.practice_id ? { result: 'not', logged_min: 0 } : { result: 'not' }, tap)
+          : await unscheduleBlock(w, id, weekStart(localDate(block.start, tap.zone())), tap);
+        const told: Told = {
+          told: !over ? `Skipped ${title}.` : `Answered ${title} with ${block.practice_id ? 'Skipped' : 'Not done'}.`,
+          name: 'Skip',
+          subject: { type: 'time_block', id },
+          done: await recorded(w.sql, skipped),
+          ...(!over && block.task_id ? { place: block.task_id } : {}),
+        };
+        return told;
+      }
       case A.logAll:
         // Only a practice's notification offers it, and on a block holding a task it would finish the task.
         if (!block.practice_id) return STALE;
@@ -297,9 +314,17 @@ export function useReminders(): void {
     }
     // Done from a notification delivered before it was taken off opens the app to ask, rather than finishing the task.
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
-      nav.go('today');
-      if (response.action_id === REMINDER_ACTION.partly) requestPrompt(response.block_id);
-      if (isHeadsUp(response.reminder_id)) requestShowBlock(response.block_id);
+      const kind = kindOf(response.reminder_id);
+      // On Today already, as its tab tapped again, which comes back from another day.
+      if (nav.tab === 'today' && !nav.flow) nav.selectTab('today');
+      else nav.go('today');
+      if (response.action_id === REMINDER_ACTION.partly) return requestPrompt(response.block_id);
+      // The block comes into view with its question open: raised on the phone's day, and on desktop in the Now card, or for
+      // one that has ended, in the end's prompt. A heads-up asks nothing.
+      requestShowBlock(response.block_id, !['before_start', 'before_end'].includes(kind));
+      const start = startOf(response.reminder_id);
+      const onItself = layout === 'phone' && !!start && localDate(start, clock.zone()) === today(clock);
+      if (kind === 'block_end' && !onItself) requestPrompt(response.block_id, 'end');
       return;
     }
     const at = clock.now();
@@ -313,9 +338,14 @@ export function useReminders(): void {
     else if (result && 'planning' in result) {
       if (result.planning === 'stretch') nav.openFlow('plan');
       else nav.openFlow('planning', { week: result.planning });
-    } else if (result && 'finished' in result) {
-      // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread.
-      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: { type: 'task', id: result.task }, ...result.done } });
+    } else if (result && 'told' in result) {
+      // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread. Skipped
+      // work wants another time more than it wants its old one back, which the undo history still has.
+      const { told, name, subject, done, place } = result;
+      const step = { name, words: told, subject, ...done };
+      if (!place) return toast.show(told, { stay: true, step });
+      history?.push(step);
+      toast.show(told, { stay: true, act: { label: 'Choose a time', run: () => nav.go('week', { place }) } });
     }
   };
   const latest = useRef(respond);

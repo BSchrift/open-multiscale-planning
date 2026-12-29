@@ -13,6 +13,7 @@ import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
+import { SNOOZE_MIN } from '../../../core/reminders';
 import { useOverlay } from '../../app/nav';
 import { STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useQuery } from '../../app/store';
@@ -290,7 +291,7 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
               props.onClose();
             }}
           >
-            Ask again in 10 minutes
+            Ask again in {SNOOZE_MIN} min
           </Button>
         </div>
         <div className="row">

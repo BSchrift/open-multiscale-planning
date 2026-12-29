@@ -318,9 +318,9 @@ describe('the start check-in', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
   });
 
-  it('Ask again in 10 minutes waits, and Skip takes it off the calendar into To schedule, with Undo', async () => {
+  it('Ask again in 10 min waits, and Skip takes it off the calendar into To schedule, with Undo', async () => {
     const t = await open(late);
-    await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Ask again in 10 minutes' }));
+    await userEvent.click(within(await dialog('Have you started?')).getByRole('button', { name: 'Ask again in 10 min' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     t.clock.set(at('14:10'));
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));

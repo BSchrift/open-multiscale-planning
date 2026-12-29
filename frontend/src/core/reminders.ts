@@ -1,7 +1,7 @@
 // Which notifications to schedule. The platform fires them; a sync or opening the app replaces the whole list, so
 // answering on another device clears the prompt here at this device's next sync.
 
-import { isPaused, nextBlock, pauseWords, spentLine, timeLeftMs, workMinutes } from './blocks';
+import { isPaused, nextBlock, pauseWords, spentLine, timeLeftMs } from './blocks';
 import { formatMinutes, formatTime, instantMs, localDate, toInstant } from './dates';
 import type { UtcRange } from './dates';
 import type { Clock } from './clock';
@@ -9,7 +9,9 @@ import type { BlockRow } from './queries';
 import { isAway } from './queue';
 import type { AwayPeriod, Instant, Minutes, Reminder, ReminderAction, ReminderKind, ReminderSettings } from './types';
 
-const SNOOZE_MIN = 10;
+export const SNOOZE_MIN = 10;
+/** What Still going adds, from a notification or the end-of-block prompt. */
+export const STILL_GOING_MIN = 30;
 /** How long a pause runs before one reminder that the block is still paused. */
 export const PAUSE_REMINDER_MIN = 30;
 const MINUTE_MS = 60_000;
@@ -37,32 +39,40 @@ export const REMINDER_ACTION = {
   choosePlanningTime: 'choose_planning_time',
 } as const;
 
+/** The words Apple's title case leaves small, except first and last: articles, 'and', 'or', 'but' and short prepositions. */
+const SMALL_WORDS = new Set(['a', 'an', 'the', 'and', 'or', 'but', 'in', 'to', 'at', 'for', 'of', 'on']);
+
+/** An action's words in Apple's title case, as the buttons of an iPhone's or a Mac's notifications are written. */
+export const appleTitle = (words: string): string =>
+  words
+    .split(' ')
+    .map((word, i, all) => (i > 0 && i < all.length - 1 && SMALL_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ');
+
 const A = REMINDER_ACTION;
-const START_ACTIONS: ReminderAction[] = [
-  { id: A.start, title: 'Start' },
-  { id: A.nextBlock, title: 'Do next block instead' },
-];
-const CHECK_IN_ACTIONS: ReminderAction[] = [
-  { id: A.started, title: 'Yes, started' },
-  { id: A.snooze, title: `Ask again in ${SNOOZE_MIN} minutes` },
-  { id: A.nextBlock, title: 'Do next block instead' },
-  { id: A.skip, title: 'Skip, choose a new time later' },
-];
+/** What each action says, as the app says it in its own buttons, in the one list every notification draws from. */
+const says = (id: string, words: string, opens_app?: true): ReminderAction => ({ id, title: appleTitle(words), ...(opens_app ? { opens_app } : {}) });
+const START = says(A.start, 'Start');
+const NEXT_BLOCK = says(A.nextBlock, 'Do next block instead');
+const RESUME = says(A.resume, 'Resume');
+const START_ACTIONS: ReminderAction[] = [START, NEXT_BLOCK];
+const CHECK_IN_ACTIONS: ReminderAction[] = [says(A.started, 'Yes, started'), says(A.snooze, `Ask again in ${SNOOZE_MIN} min`), NEXT_BLOCK, says(A.skip, 'Skip')];
 // Mark done is never first. On the Mac the first action shows as a button beside Close, where a bare Done there read as
 // dismissing the notification and finished tasks unasked; the rest sit in that button's menu. A paused block's Resume
 // takes Still going's place, first.
 const END_ACTIONS: ReminderAction[] = [
-  { id: A.stillGoing, title: 'Still going' },
-  { id: A.taskFinished, title: 'Mark done' },
-  { id: A.partly, title: 'Partly', opens_app: true },
-  { id: A.notDone, title: 'Not done' },
+  says(A.stillGoing, `Still going, add ${formatMinutes(STILL_GOING_MIN)}`),
+  says(A.taskFinished, 'Mark done'),
+  says(A.partly, 'Partly', true),
+  says(A.notDone, 'Not done'),
 ];
+// A practice's answers, as the app asks them. Some asks how much, so it opens the app, as Partly does.
+const PRACTICE_ACTIONS: ReminderAction[] = [says(A.logAll, 'Did it'), says(A.partly, 'Some', true), says(A.skip, 'Skipped')];
+/** The weekly planning reminder's one action (planning.ts). */
+export const CHOOSE_PLANNING_TIME = says(A.choosePlanningTime, 'Choose a time', true);
 
 // Planning asks nothing during or after its block: the app can see whether the plan was finished.
-const PLANNING_ACTIONS: ReminderAction[] = [
-  { id: A.startPlanning, title: 'Start', opens_app: true },
-  { id: A.nextBlock, title: 'Do next block instead' },
-];
+const PLANNING_ACTIONS: ReminderAction[] = [says(A.startPlanning, 'Start', true), NEXT_BLOCK];
 const isPlanning = (b: BlockRow) => b.task_kind === 'planning';
 
 /** The block Do next block instead trades with, as of `clock`: the first still to start later that day. */
@@ -129,12 +139,14 @@ function remindersFor(
   inbox: number,
   canTrade: CanTrade,
 ): Reminder[] {
+  // The title is always the block's name, so a stack of notifications lines up by it; the body says what's asked.
   const name = block.title ?? 'Time block';
   const end = instantMs(block.end);
+  const starts = `Starts now, ${formatTime(block.start, zone)} to ${formatTime(end, zone)}`;
   const out: Reminder[] = [];
   if (isPlanning(block)) {
     if (block.started_at || !settings.block_start) return [];
-    const body = `${formatTime(block.start, zone)} to ${formatTime(end, zone)}.${inbox ? ` ${inbox} to sort in Inbox.` : ''}`;
+    const body = inbox ? `${starts}. ${inbox} to sort in Inbox.` : starts;
     const actions = offering(PLANNING_ACTIONS, canTrade(block.start));
     return [{ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body, actions }];
   }
@@ -142,13 +154,13 @@ function remindersFor(
   if (!block.started_at) {
     if (settings.block_start) {
       const actions = offering(START_ACTIONS, canTrade(block.start));
-      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, actions });
+      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body: starts, actions });
     }
     if (settings.check_in) {
       const at = checkInAt(block, settings, snoozedTo);
       if (instantMs(at) < end) {
         const actions = offering(CHECK_IN_ACTIONS, canTrade(at));
-        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: 'Have you started?', body: name, actions });
+        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: name, body: 'Have you started?', actions });
       }
     }
   }
@@ -161,9 +173,9 @@ function remindersFor(
         kind: 'still_paused',
         block_id: block.id,
         at: toInstant(at),
-        title: `${name} has been paused for ${pauseWords(PAUSE_REMINDER_MIN)}`,
-        body: `It ends at ${formatTime(end, zone)} unless you resume.`,
-        actions: [{ id: A.resume, title: 'Resume' }],
+        title: name,
+        body: `Paused ${pauseWords(PAUSE_REMINDER_MIN)}. Ends at ${formatTime(end, zone)}.`,
+        actions: [RESUME],
       });
     }
   }
@@ -171,20 +183,16 @@ function remindersFor(
     const practice = !!block.practice_id;
     // As it will stand when it fires. Pausing reschedules it, and a pause running to the end offers Resume.
     const spent = spentLine(block, zone, end);
-    const resume: ReminderAction = { id: A.resume, title: `Resume, ${formatMinutes(Math.round(timeLeftMs(block, end) / MINUTE_MS))} left` };
+    const resume = says(A.resume, `Resume, ${formatMinutes(Math.round(timeLeftMs(block, end) / MINUTE_MS))} left`);
     out.push({
       id: endId(block.id),
       kind: 'block_end',
       block_id: block.id,
       at: block.end,
-      title: 'Block ended',
-      body: practice ? name : [spent, `Is ${name} done?`].filter(Boolean).join(' '),
-      // Practice time is logged rather than judged. Tapping the notification opens the prompt, whose Partly logs a part.
+      title: name,
+      body: ['Ended.', spent, practice ? 'Did you do it?' : 'Done?'].filter(Boolean).join(' '),
       actions: practice
-        ? [
-            { id: A.logAll, title: `All ${formatMinutes(workMinutes(block))}` },
-            { id: A.skip, title: 'Skip' },
-          ]
+        ? PRACTICE_ACTIONS
         : isPaused(block)
           ? [resume, ...END_ACTIONS.slice(1)]
           : END_ACTIONS,

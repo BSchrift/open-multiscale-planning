@@ -1,11 +1,11 @@
 import Capacitor
 import UIKit
 
-/// The colours the wheel's popover draws with, light and dark, with the same names and values as tokens.css. A test in
+/// The colours the app's own native parts draw with, the wheel's popover and the page's ground, light and dark, with the same names and values as tokens.css. A test in
 /// the app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference.
 enum PickerToken {
-    static let light: [String: UInt32] = ["raised": 0xFFFFFFFF, "ink": 0x1E2126FF, "accent": 0x1F5F8BFF]
-    static let dark: [String: UInt32] = ["raised": 0x2A2C30FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF]
+    static let light: [String: UInt32] = ["raised": 0xFFFFFFFF, "ground": 0xEFEFEAFF, "ink": 0x1E2126FF, "accent": 0x1F5F8BFF, "line": 0x85877FFF]
+    static let dark: [String: UInt32] = ["raised": 0x2A2C30FF, "ground": 0x0D0E10FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF, "line": 0x787D84FF]
 
     static func color(_ role: String) -> UIColor {
         UIColor { traits in
@@ -50,15 +50,98 @@ class DurationPickerPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve()
             }
             picker.modalPresentationStyle = .popover
+            // Its size, which the popover's side of the value goes by.
+            picker.pageWidth = webView.bounds.width
+            picker.loadViewIfNeeded()
             if let popover = picker.popoverPresentationController {
                 popover.sourceView = webView
                 popover.sourceRect = rect
-                popover.permittedArrowDirections = [.up, .down]
-                popover.backgroundColor = PickerToken.color("raised")
+                // Under the value, or over it only when there's no room under it.
+                let under = webView.bounds.maxY - webView.safeAreaInsets.bottom - rect.maxY
+                popover.permittedArrowDirections = under >= picker.preferredContentSize.height + PickerPopover.arrowHeight() + 10 ? .up : .down
+                popover.popoverBackgroundViewClass = PickerPopover.self
                 popover.delegate = picker
             }
             (presenter.presentedViewController ?? presenter).present(picker, animated: true)
         }
+    }
+}
+
+/// The wheel's popover as the app draws what floats over a page: --raised with a 1px --line edge around it and its arrow,
+/// over --shadow-2. Drawn here on every iOS, since the system's own popover has no edge against a sheet of its colour.
+final class PickerPopover: UIPopoverBackgroundView {
+    private static let radius: CGFloat = 14
+    private let shape = CAShapeLayer()
+    private var offset: CGFloat = 0
+    private var direction: UIPopoverArrowDirection = .up
+
+    override static func arrowHeight() -> CGFloat { 10 }
+    override static func arrowBase() -> CGFloat { 22 }
+    override static func contentViewInsets() -> UIEdgeInsets { UIEdgeInsets(top: 1, left: 1, bottom: 1, right: 1) }
+    override class var wantsDefaultContentAppearance: Bool { false }
+    override var arrowOffset: CGFloat {
+        get { offset }
+        set { offset = newValue; setNeedsLayout() }
+    }
+    override var arrowDirection: UIPopoverArrowDirection {
+        get { direction }
+        set { direction = newValue; setNeedsLayout() }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        shape.lineWidth = 1
+        layer.addSublayer(shape)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let path = outline().cgPath
+        let dark = traitCollection.userInterfaceStyle == .dark
+        shape.path = path
+        shape.fillColor = PickerToken.color("raised").resolvedColor(with: traitCollection).cgColor
+        shape.strokeColor = PickerToken.color("line").resolvedColor(with: traitCollection).cgColor
+        // --shadow-2, whose blur is twice a layer's shadow radius.
+        layer.shadowPath = path
+        layer.shadowColor = dark ? UIColor.black.cgColor : PickerToken.color("ink").resolvedColor(with: traitCollection).cgColor
+        layer.shadowOpacity = dark ? 0.5 : 0.14
+        layer.shadowOffset = CGSize(width: 0, height: dark ? 10 : 8)
+        layer.shadowRadius = dark ? 14 : 12
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        setNeedsLayout()
+    }
+
+    /// The rounded box and its arrow as one line, half a point in so the whole line is drawn.
+    private func outline() -> UIBezierPath {
+        let height = Self.arrowHeight(), half = Self.arrowBase() / 2, r = Self.radius
+        let up = direction == .up
+        var box = bounds.insetBy(dx: 0.5, dy: 0.5)
+        box.size.height -= height
+        if up { box.origin.y += height }
+        let x = min(max(bounds.midX + offset, box.minX + r + half), box.maxX - r - half)
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: box.minX + r, y: box.minY))
+        if up {
+            path.addLine(to: CGPoint(x: x - half, y: box.minY))
+            path.addLine(to: CGPoint(x: x, y: box.minY - height))
+            path.addLine(to: CGPoint(x: x + half, y: box.minY))
+        }
+        path.addArc(withCenter: CGPoint(x: box.maxX - r, y: box.minY + r), radius: r, startAngle: -.pi / 2, endAngle: 0, clockwise: true)
+        path.addArc(withCenter: CGPoint(x: box.maxX - r, y: box.maxY - r), radius: r, startAngle: 0, endAngle: .pi / 2, clockwise: true)
+        if !up {
+            path.addLine(to: CGPoint(x: x + half, y: box.maxY))
+            path.addLine(to: CGPoint(x: x, y: box.maxY + height))
+            path.addLine(to: CGPoint(x: x - half, y: box.maxY))
+        }
+        path.addArc(withCenter: CGPoint(x: box.minX + r, y: box.maxY - r), radius: r, startAngle: .pi / 2, endAngle: .pi, clockwise: true)
+        path.addArc(withCenter: CGPoint(x: box.minX + r, y: box.minY + r), radius: r, startAngle: .pi, endAngle: -.pi / 2, clockwise: true)
+        path.close()
+        return path
     }
 }
 
@@ -70,6 +153,7 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
     private static let hours = 0, mins = 1
 
     var onClose: (() -> Void)?
+    var pageWidth: CGFloat = 375
     private let max: Int
     private let onChange: (Int) -> Void
     private var minutes: Int
@@ -90,7 +174,8 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = PickerToken.color("raised")
+        // The popover draws the colour behind it (PickerPopover).
+        view.backgroundColor = .clear
         view.tintColor = PickerToken.color("accent")
         picker.dataSource = self
         picker.delegate = self
@@ -117,7 +202,7 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
     /// The rows grow with the phone's text size, so fewer show at the largest sizes, where the popover takes the
     /// screen's width so the numbers and their units keep apart.
     private func sizeToText() {
-        let screen = presentingViewController?.view.bounds.width ?? 375
+        let screen = presentingViewController?.view.bounds.width ?? pageWidth
         let wide = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         preferredContentSize = CGSize(width: wide ? screen - 32 : Swift.min(320, screen - 32), height: Swift.max(216, rowHeight * 3 + 8))
         updateUnits()

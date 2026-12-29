@@ -138,7 +138,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const { nav, errors } = await start(page, scheme, phone);
     await nav.getByRole('button', { name: 'Plan', exact: true }).click();
     const pane = page.locator('.pane[aria-hidden="false"]');
-    for (const name of [/^Current plan, /, /^Learn to bake bread\./, /^Stay fit\./]) {
+    for (const name of [/^Current plan, /, /^Learn to bake bread(\.|$)/, /^Stay fit(\.|$)/]) {
       await pane.getByRole('button', { name }).click();
       await expect(pane.locator('.pcview')).toBeVisible();
       await screenStill(page);

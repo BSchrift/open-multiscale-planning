@@ -307,7 +307,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         };
       }),
     );
-    expect(rows).toHaveLength(NAMES.length);
+    // The one that starts later is in the next stretch's plan too.
+    expect(rows).toHaveLength(NAMES.length + 1);
     for (const r of rows) {
       expect(r).toMatchObject({ from: [0, 0, 0], inside: true, under: rows[0]!.under, chevron: rows[0]!.chevron, track: rows[0]!.track, words: rows[0]!.words });
       if (!phone) expect(r.level).toBe(0);

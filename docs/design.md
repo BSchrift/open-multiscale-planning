@@ -568,7 +568,7 @@ A notification's title is always the block's name, and its body says what's aske
 started?", "Ended. 1h 30m worked. Done?". Its buttons are the app's own words in Apple's title case, from the one list in
 `core/reminders.ts`. A tap opens Today with the block in view and its question open.
 
-What floats over the page, such as the time wheel's popover, is drawn in `--raised` with a 1px `--line` edge and
+What floats over the page, such as the time wheel's popover before iOS 27, which draws its own, is drawn in `--raised` with a 1px `--line` edge and
 `--shadow-2`, under the value it changes. The launch screen and the web view stand on `--ground`. The icon is drawn once,
 in `scripts/app-icon.ts`, for the iPhone's light, dark and tinted versions and the Mac's.
 

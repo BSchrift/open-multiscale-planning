@@ -59,7 +59,8 @@ class DurationPickerPlugin: CAPPlugin, CAPBridgedPlugin {
                 // Under the value, or over it only when there's no room under it.
                 let under = webView.bounds.maxY - webView.safeAreaInsets.bottom - rect.maxY
                 popover.permittedArrowDirections = under >= picker.preferredContentSize.height + PickerPopover.arrowHeight() + 10 ? .up : .down
-                popover.popoverBackgroundViewClass = PickerPopover.self
+                // iOS 27 draws its own popover, glass with an arrow, an edge and a shadow, unless given a background.
+                if #unavailable(iOS 27.0) { popover.popoverBackgroundViewClass = PickerPopover.self }
                 popover.delegate = picker
             }
             (presenter.presentedViewController ?? presenter).present(picker, animated: true)
@@ -68,7 +69,7 @@ class DurationPickerPlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 /// The wheel's popover as the app draws what floats over a page: --raised with a 1px --line edge around it and its arrow,
-/// over --shadow-2. Drawn here on every iOS, since the system's own popover has no edge against a sheet of its colour.
+/// over --shadow-2. Drawn here before iOS 27, whose own popover has no edge against a sheet of its colour.
 final class PickerPopover: UIPopoverBackgroundView {
     private static let radius: CGFloat = 14
     private let shape = CAShapeLayer()
@@ -174,7 +175,7 @@ final class DurationPickerController: UIViewController, UIPickerViewDataSource, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // The popover draws the colour behind it (PickerPopover).
+        // The popover draws what's behind it (PickerPopover), or iOS 27 its glass.
         view.backgroundColor = .clear
         view.tintColor = PickerToken.color("accent")
         picker.dataSource = self

@@ -147,10 +147,10 @@ public struct NowNextView: View {
             .accessibilityLabel(label)
         } else {
             LargeText(cap: TextCap.homeScreen, tries: 3) { i in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
                     accessibleName.accessibilityElement(children: .ignore).accessibilityLabel(label)
                     Spacer(minLength: 0)
-                    let layout = i < 2 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+                    let layout = i < 2 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
                     layout {
                         accessibleState(more: i == 0).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
                         accessibleButton

@@ -1,7 +1,7 @@
-// Every page on phone at the largest text, 53pt, on the usual screen and the narrowest, and every sheet and popup on the
-// narrowest: nothing scrolls sideways, nothing runs off an edge, words stay whole inside their buttons and fields, and
-// nothing lies over anything else. A page or a sheet added to the app gets a stop here. large-text.spec.ts has what one
-// screen does in particular.
+// Every page on phone at the largest text, 53pt, and the usual, 17pt, on the usual screen and the narrowest, and every
+// sheet and popup on the narrowest: nothing scrolls sideways, nothing runs off an edge, words stay whole inside their
+// buttons and fields, and nothing lies over anything else. A page or a sheet added to the app gets a stop here.
+// large-text.spec.ts has what one screen does in particular.
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
@@ -28,7 +28,7 @@ const unplanned: Seed[] = [
   { type: 'objective', id: 'goal2', fields: { title: HOUSE, state: 'active' } },
   { type: 'objective', id: 'goal3', fields: { title: 'Play more music', state: 'active' } },
   { type: 'practice', id: 'pr1', fields: { title: 'Piano', target_min: 30, per: 'day', state: 'active', objective_id: 'goal3', preferred_times: [420] } },
-  { type: 'practice', id: 'pr2', fields: { title: 'Running outside', target_min: 180, per: 'week', state: 'active', objective_id: 'goal2' } },
+  { type: 'practice', id: 'pr2', fields: { title: 'Running outside', target_min: 180, per: 'week', state: 'active', objective_id: 'goal2', preferred_times: [750] } },
   { type: 'task', id: 'bk1', fields: { kind: 'backlog', objective_id: 'goal2', title: 'Look into solar panels', estimate_min: 60 } },
   { type: 'task', id: 'i3', fields: { kind: 'inbox', title: 'Book the car service', estimate_min: 15, tags: ['errands', 'calls'] } },
   { type: 'task', id: 'o4', fields: { kind: 'one_off', title: 'Change the water filter', estimate_min: 15, tags: ['errands'], schedule: { type: 'recurring', every: 3, unit: 'month', anchor: '2026-11-18' }, next_due: '2026-11-18' } },
@@ -225,7 +225,6 @@ async function start(page: Page, records: Seed[]) {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await settled(page);
-  await atLargest(page);
 }
 
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().press('Enter');
@@ -237,7 +236,8 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
   ['Today', planned, [
     ['Today', async () => {}, ['Capture a task']],
     ["Today's week", openStrip],
-    ['a block chosen', (page) => press(page, /^Visit the showroom, 4pm to 5pm/), ['Move', 'Details']],
+    // A button in the largest text's list, and a slider on the usual size's hours.
+    ['a block chosen', (page) => page.getByLabel(/^Visit the showroom, 4pm to 5pm/).first().press('Enter'), ['Move', 'Details']],
     ['a block to answer', (page) => press(page, /^Bake a test loaf, 9am to 10am/)],
     ['tasks with no day', (page) => press(page, /^No day yet/)],
     // From another day its count opens Unscheduled rather than Plan today.
@@ -282,6 +282,7 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Pick', (page) => step(page, 'Pick')],
     ["Pick, what's planned", (page) => press(page, /^Planned, \d+ tasks/)],
     ['Schedule', (page) => step(page, 'Schedule')],
+    ['Schedule, a time suggested on many days', async (page) => (await press(page, /^All picked tasks/), await page.getByRole('dialog').getByRole('button', { name: 'Running outside' }).first().press('Enter'))],
     ['Review', (page) => step(page, 'Review')],
     ['when to plan the next', (page) => press(page, /^Change when to plan/)],
   ]],
@@ -293,12 +294,13 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
 
 // What a screen opens is checked at 320pt alone: it holds less than at 390pt, and opening it all is most of the time taken.
 // Each width has a load of its own, since WebKit can keep a row's old height when the window's width changes under it.
-for (const width of [390, 320]) {
+for (const [size, width] of [['largest', 390], ['largest', 320], ['usual', 390], ['usual', 320]] as const) {
   for (const [name, records, stops] of walks) {
-    test(`at ${width}pt wide and the largest text, ${name}${width === 320 ? ', and what it opens,' : ''} fits the screen`, async ({ page }) => {
+    test(`at ${width}pt wide and the ${size} text, ${name}${width === 320 ? ', and what it opens,' : ''} fits the screen`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height: 844 });
       await start(page, records);
+      if (size === 'largest') await atLargest(page);
       const seen = new Set<string>();
       for (const [stop, go, also] of stops) {
         await go(page);
@@ -314,10 +316,10 @@ for (const width of [390, 320]) {
     });
   }
 
-  test(`at ${width}pt wide and the largest text, each step of first-run setup fits the screen`, async ({ page }) => {
+  test(`at ${width}pt wide and the ${size} text, each step of first-run setup fits the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
-    await atLargest(page);
+    if (size === 'largest') await atLargest(page);
     for (const [title, next] of [['Welcome', 'Skip'], ['Unavailable hours', 'Next'], ['Start with one thing', null]] as const) {
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
       await fits(page, title);

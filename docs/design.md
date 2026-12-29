@@ -111,8 +111,8 @@ every screen (the end of `styles/shell.css`): the second of two on a line goes u
 it doesn't fit beside the first's longest word; a button is never wider than its line, its words wrapping inside it; and
 a word wider than its line breaks, a page's title with a hyphen, once it's a fifth of the screen's width. A field grows
 with its words, in a sheet too.
-`e2e/large-text-screens.spec.ts` looks at every page at the largest, on a 390pt and a 320pt phone, and at every sheet and
-popup on the narrower.
+`e2e/large-text-screens.spec.ts` looks at every page at the largest and at the usual size, on a 390pt and a 320pt phone,
+and at every sheet and popup on the narrower.
 
 ## Space, shape and depth
 

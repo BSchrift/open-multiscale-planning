@@ -1,7 +1,7 @@
 // A one off with its tick and what's known about it, as on the One offs page: a past day shows Overdue. Its day and how it
 // repeats are changed in its popup.
 
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
@@ -60,6 +60,18 @@ export function useOneOffTick() {
   };
 }
 
+/** A line's parts, 'Wed Oct 28,' then '15m', each kept whole on a line where it fits. */
+const inParts = (line: string): ReactNode => {
+  const parts = line.split(', ');
+  if (parts.length < 2) return line;
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span className="oopart">{i < parts.length - 1 ? `${part},` : part}</span>
+    </Fragment>
+  ));
+};
+
 /** pills: its tags, at the end of its line. line: in place of its usual one, such as Back's. under: more under that. */
 export function OneOffRow(props: {
   row: Row;
@@ -79,7 +91,7 @@ export function OneOffRow(props: {
       kind="one_off"
       data-task={row.task.id}
       checked={row.checked}
-      line={props.line ?? (words.shown && <Said shown={words.shown} said={words.said} />)}
+      line={props.line ?? (words.shown && <Said shown={inParts(words.shown)} said={words.said} />)}
       pills={
         words.overdue ? (
           <>

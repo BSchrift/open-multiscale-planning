@@ -116,6 +116,23 @@
   min-width: 0;
 }
 
+/* At the large text sizes a field's Clear goes under it when the field needs the line for its whole date, and Add end day
+   wraps from its start. */
+:root[data-text='large'] [data-layout='phone'] .oonowrap {
+  flex-wrap: wrap;
+}
+:root[data-text='large'] [data-layout='phone'] .oonowrap > .field {
+  flex-basis: 6.5em;
+}
+[data-layout] .oonowrap + div > .btn {
+  text-align: start;
+}
+
+/* A part of a row's line, such as its day. */
+.oopart {
+  display: inline-block;
+}
+
 [data-layout] .taskline .oodate {
   margin-top: var(--space-2);
 }

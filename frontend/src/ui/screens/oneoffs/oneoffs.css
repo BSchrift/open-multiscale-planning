@@ -1,23 +1,26 @@
-/* The page's controls end with Add one off: the title's row on desktop, a row of their own under it on phone. */
+/* On desktop the title's row ends with Add one off. On phone a row under it has Add one off, then the tag filter at the
+   list's right edge. With a tag chosen, Show all and the count go under the filter. */
 [data-layout='phone'] .oocontrols {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
 [data-layout] .ooadd {
   flex: none;
+}
+[data-layout='desktop'] .ooadd {
   margin-inline-start: auto;
 }
 
-/* The slot measures itself, so it says how wide it is to wrap by: its Tags button, or with tags chosen the whole line.
-   From 40pt text Tags and Add one off are wider than the phone together, and take a line each. */
+/* The slot measures itself, so it says how wide it is to wrap by. At the largest text sizes the two are wider than the
+   phone together, and take a line each. */
 [data-layout='phone'] .oocontrols > .tagslot {
-  flex: 1 1 4.2em;
+  flex: 1 1 6em;
 }
-[data-layout='phone'] .oocontrols > .tagslot:has(.tagcount) {
-  flex-basis: 100%;
+[data-layout='phone'] .oocontrols :is(.tagslot, .tagslotwrap) {
+  justify-content: flex-end;
 }
 :root[data-text='large'] [data-layout='phone'] .ooadd {
   flex: 1 1 auto;

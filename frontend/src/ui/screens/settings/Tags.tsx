@@ -15,7 +15,7 @@ import { useMutation, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagPill } from '../../components/ds/TagPill';
-import { useTagFilter } from '../../components/ds/TagFilter';
+import { NO_TAGS_YET, useTagFilter } from '../../components/ds/TagFilter';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 
@@ -115,7 +115,7 @@ function TagList(props: { phone: boolean }) {
 
   if (!data) return null;
   const { tags, settings } = data;
-  if (!tags.length) return <p className={phone ? 'small quiet' : 'quiet'}>No tags yet. Type # and a word in Capture, or add one in a task's Tags.</p>;
+  if (!tags.length) return <p className={phone ? 'small quiet' : 'quiet'}>{NO_TAGS_YET}</p>;
 
   const cancel = (tag: string) => {
     setEditing(null);

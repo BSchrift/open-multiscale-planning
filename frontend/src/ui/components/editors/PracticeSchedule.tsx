@@ -57,18 +57,23 @@ export function practiceRule(p: Rule, spoken = false): string {
   const first = days.length && !isAll(days) ? `, preferably ${isWeekdays(days) ? 'on weekdays' : onDays(days, spoken)}` : '';
   const head = p.per === 'week' ? `${n} ${n === 1 ? 'time' : 'times'} a week, ${M(length)} each${first}` : `${M(length)} ${onDays(days, spoken)}`;
   const usual = usualTime(p as Practice);
-  if (usual === null) return `${head}, any time`;
-  const groups: { t: TimeOfDay; days: Weekday[] }[] = [];
+  const groups: { t: TimeOfDay | null; days: Weekday[] }[] = [];
   for (const d of days) {
-    const t = practiceTime(p as Practice, d)!;
+    const t = practiceTime(p as Practice, d);
     const g = groups.find((x) => x.t === t);
     if (g) g.days.push(d);
     else groups.push({ t, days: [d] });
   }
-  if (groups.length <= 1) return `${head}, around ${T(groups[0]?.t ?? usual)}`;
-  const parts = groups.map((g) => `${groupWords(g.days, spoken)} around ${T(g.t)}`).join(', ');
-  if (p.per === 'week' || isAll(days) || isWeekdays(days)) return `${head}: ${parts}`;
-  return `${M(length)} on ${parts}`;
+  // With no usual time, a day without its own goes at any time, said last, and so do a count's sessions past its days.
+  if (usual === null) {
+    const any = groups.find((g) => g.t === null) ?? (p.per === 'week' && n > days.length ? { t: null, days: [] } : undefined);
+    if (any) groups.splice(0, groups.length, ...groups.filter((g) => g !== any), any);
+  }
+  const at = (t: TimeOfDay | null) => (t === null ? 'any time' : `around ${T(t)}`);
+  if (groups.length <= 1) return `${head}, ${at(groups[0]?.t ?? usual)}`;
+  const named = p.per === 'week' || isAll(days) || isWeekdays(days);
+  const parts = groups.map((g) => `${named && g.t === null ? 'other days' : groupWords(g.days, spoken)} ${at(g.t)}`).join(', ');
+  return named ? `${head}: ${parts}` : `${M(length)} on ${parts}`;
 }
 
 /** The schedule as the editor holds it. Days serve both choices: set days, or the days a count goes on first. */
@@ -79,7 +84,7 @@ export interface ScheduleDraft {
   count: number;
   /** Each session. */
   length: Minutes;
-  /** Around a time, or any time. */
+  /** Around a time, or any time, but for the days with a time of their own while perDay is on. */
   timed: boolean;
   /** The usual time. */
   time: TimeOfDay;
@@ -111,11 +116,12 @@ export function scheduleOf(p: Practice): ScheduleDraft {
 
 /**
  * The fields a schedule stores. backups are the times to try after the usual one, kept as stored though the editor
- * doesn't show them. A day's own time is kept only on one of its days, and only where it differs from the usual time.
+ * doesn't show them. A day's own time is kept only on one of its days, and only where it differs from the usual time, if
+ * there is one.
  */
 export function scheduleFields(s: ScheduleDraft, backups: readonly TimeOfDay[] = []): Fields<'practice'> {
   const days = sorted(s.days);
-  const own = s.dayTimes.map((t, d) => (s.timed && s.perDay && t !== null && t !== s.time && days.includes(d as Weekday) ? t : null));
+  const own = s.dayTimes.map((t, d) => (s.perDay && t !== null && !(s.timed && t === s.time) && days.includes(d as Weekday) ? t : null));
   return {
     per: s.mode === 'days' ? 'day' : 'week',
     target_min: s.mode === 'days' ? s.length : s.length * s.count,
@@ -183,6 +189,12 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
   const id = useId();
   const [said, setSaid] = useState('');
   const dayInputs = useRef<(HTMLInputElement | null)[]>([]);
+  // Any time leaves out the days' own times too, and Around a time brings them back if they were on.
+  const perDayWas = useRef(s.perDay);
+  const setTimed = (timed: boolean) => {
+    if (!timed) perDayWas.current = s.perDay;
+    set({ timed, perDay: timed && (s.perDay || perDayWas.current) });
+  };
   const set = (patch: Partial<ScheduleDraft>) => props.onChange({ ...s, ...patch });
   const setDay = (d: Weekday, t: TimeOfDay | null) => set({ dayTimes: s.dayTimes.map((x, i) => (i === d ? t : x)) });
   const sessions = s.mode === 'times' ? s.count : s.days.length;
@@ -262,8 +274,8 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
       <fieldset className="plainset stack8">
         <legend className="small quiet">Time</legend>
         <div className="segrow">
-          {radio('timed', s.timed, 'Around a time', () => set({ timed: true }))}
-          {radio('timed', !s.timed, 'Any time', () => set({ timed: false }))}
+          {radio('timed', s.timed, 'Around a time', () => setTimed(true))}
+          {radio('timed', !s.timed, 'Any time', () => setTimed(false))}
         </div>
         {s.timed && (
           <>

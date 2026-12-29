@@ -11,7 +11,7 @@ import type { Slot } from '../../../core/slots';
 import { dropWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { isRepeating } from '../../../core/schedule';
-import { closeTask, tickOneOff, unmarkDone } from '../../../core/tasks';
+import { closeTask, saveTask, tickOneOff, unmarkDone } from '../../../core/tasks';
 import type { LocalDate, Task } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
 import { DAY_NAMES } from '../../components/editors/PracticeSchedule';
@@ -100,7 +100,7 @@ export function useWeekActions() {
         async (w) => {
           const removed = blockId ? (await removeBlock(w, blockId)).writes : [];
           const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
-          return { writes: [...removed, { type: 'task', id: task.id, fields: await w.set('task', task.id, fields) }] };
+          return { writes: [...removed, ...(await saveTask(w, task.id, fields, clock)).writes] };
         },
         date ? `Moved ${task.title} to ${date === today(clock) ? 'today' : formatWeekdayLong(date)}, no set time` : `Removed ${task.title} from ${formatWeekdayLong(task.schedule?.type === 'once' ? task.schedule.from! : task.next_due!)}`,
         { name: date ? 'Move' : 'Remove from day', subject: { type: 'task', id: task.id }, after: undone },

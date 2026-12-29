@@ -21,7 +21,7 @@ import { withStatusLine } from '../../../../core/status';
 import { colourOf } from '../../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../../core/tags';
 import { dropWork } from '../../../../core/queue';
-import { closeTask, scheduledWork, tickOneOff } from '../../../../core/tasks';
+import { closeTask, saveTask, scheduledWork, tickOneOff } from '../../../../core/tasks';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
@@ -495,7 +495,7 @@ export function PickStep(
           : { writes: [] };
         // A new day keeps its deadline or time range, unless a time range was chosen too; no day takes them with it.
         const dated = when
-          ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: dayFields((when.day ?? (t.schedule?.type === 'once' ? t.schedule.from : null)) || null, null, { deadline: t.deadline === true, between: when.between !== undefined ? when.between : betweenOf(t) }) }] })
+          ? await saveTask(w, t.id, dayFields((when.day ?? (t.schedule?.type === 'once' ? t.schedule.from : null)) || null, null, { deadline: t.deadline === true, between: when.between !== undefined ? when.between : betweenOf(t) }), clock)
           : { writes: [] };
         const changed = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
         const picked = minutes > 0 ? await bringingBack(w, t, changed) : changed;

@@ -1,0 +1,1 @@
+On phone, a task's time opened from Planned follows an Undo while it's open.

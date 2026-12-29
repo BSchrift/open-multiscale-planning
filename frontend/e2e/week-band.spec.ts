@@ -5,7 +5,7 @@ import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { grabMouse, openSeeded, readRecord, screenStill } from './seed';
 import type { Seed } from './seed';
-import { openStrip } from './today';
+import { openStrip, pressDay } from './today';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
 
@@ -127,9 +127,9 @@ test.describe('phone', () => {
       await page.emulateMedia({ colorScheme: theme });
       await page.clock.install({ time: new Date(at(9, '13:00')) });
       await openSeeded(page, SEEDS);
-      const days = await counts(page);
+      await counts(page);
       await page.screenshot({ path: shots(`strip-phone-${theme}`) });
-      await days.getByRole('button', { name: /^Thu/ }).click();
+      await pressDay(page, /^Thu/);
       await expect(page.getByRole('region', { name: 'For tomorrow' })).toBeVisible();
       await page.locator('.pane[aria-label="Today"]').evaluate((p) => p.scrollTo({ top: 0 }));
       await openStrip(page);

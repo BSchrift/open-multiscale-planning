@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 import { signIn, standInApi } from './api';
 import { expectTapTarget, openSeeded, planCard, saved, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
-import { openStrip, todayRead } from './today';
+import { openStrip, pressDay, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the strip is the phone's"));
@@ -135,10 +135,20 @@ test("the strip's helper waits for the strip to be drawn, so a spec can open it 
   await expect(await opened).toBeVisible();
 });
 
+test("a spec's press on a day of the open strip lands with the page still where it was, as a finger's does", async ({ page }) => {
+  await open(page);
+  await openStrip(page);
+  const top = await scrollTop(page);
+  await page.evaluate(() => document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pressed-at', String(document.querySelector('.pane')!.scrollTop)), true));
+  await pressDay(page, /^Tue Nov 3/);
+  await expect(heading(page)).toHaveText('Tomorrow');
+  expect(await page.locator('html').getAttribute('data-pressed-at')).toBe(String(top));
+});
+
 test('a day tapped on the strip shows under its name, a swipe goes on to the next, and Today comes back', async ({ page }) => {
   await open(page);
   await expect(heading(page)).toHaveText('Today');
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await pressDay(page, /^Tue Nov 3/);
   await expect(heading(page)).toHaveText('Tomorrow');
   await expect(page.getByRole('slider', { name: /^Draft the summary, 6pm to 7pm/ })).toBeVisible();
 
@@ -245,14 +255,14 @@ test('Today opens scrolled to an hour before now, under the folded strip, and a 
   await expect.poll(() => scrolledTo(page, opened)).toBe(true);
 
   // From another day the strip shows, Today tapped again comes back to today, where it opened.
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await pressDay(page, /^Tue Nov 3/);
   await expect(heading(page)).toHaveText('Tomorrow');
   await todayTab(page).click();
   await expect(heading(page)).toHaveText('Today');
   await expect.poll(() => scrolledTo(page, opened)).toBe(true);
 
   // So does the title's Today button, with focus on the day, as the button goes.
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await pressDay(page, /^Tue Nov 3/);
   await expect(heading(page)).toHaveText('Tomorrow');
   await scrollTo(page, 0);
   await page.locator('.tdhead').getByRole('button', { name: 'Today' }).tap();

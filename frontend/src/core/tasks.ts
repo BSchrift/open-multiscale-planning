@@ -1,6 +1,6 @@
 // Closing a task from anywhere in the app. Deletes don't cascade in queries, so a closed task must give up its
 // future blocks and picks here, or it would keep its time and fire reminders. Also making a home for an Inbox item,
-// which can close it.
+// which can close it, and saving a task's fields, whose new day can take it out of a week.
 
 import { backlogId, fileToBacklog, isBacklog } from './backlog';
 import type { Clock } from './clock';
@@ -13,7 +13,7 @@ import { getRecord, listRecords, weekPickId } from './records';
 import { GRID } from './slots';
 import type { Writer } from './records';
 import { blocksToRelease, isRepeating, retick, tick, untick } from './schedule';
-import type { Fields, Instant, LocalDate, Minutes, Practice, SlipEntry, Task, TaskCompletion, TimeBlock, WeekPick } from './types';
+import type { Fields, Instant, LocalDate, Minutes, Practice, SlipEntry, Task, TaskCompletion, TaskSchedule, TimeBlock, WeekPick } from './types';
 
 export type TaskClose = 'done' | 'cancelled' | 'deleted';
 
@@ -49,6 +49,24 @@ export async function deleteTasks(w: Writer, ids: readonly string[], clock: Cloc
   // The last task closed is the first put back.
   for (const id of ids) reverse.unshift(...(await closeTask(w, id, 'deleted', clock)).writes);
   return { writes: reverse };
+}
+
+/**
+ * Writes a task's fields. A new day after a week it's picked for, from this week on, takes that pick off in the same
+ * change: the day says when it's for and counts it in its own week, so the pick would count it twice. A deadline leaves
+ * the picks, as the work can come before it. Returns the exact reverse, for Undo.
+ */
+export async function saveTask(w: Writer, taskId: string, fields: Fields<'task'>, clock: Clock): Promise<PlanChange> {
+  const writes: RecordWrite[] = [{ type: 'task', id: taskId, fields }];
+  const task = await getRecord(w.sql, 'task', taskId);
+  const dayOf = (s: TaskSchedule | null | undefined) => (s?.type === 'once' ? s.from : null);
+  const day = dayOf(fields.schedule);
+  if (day && day !== dayOf(task?.schedule) && !('deadline' in fields ? fields.deadline : task?.deadline)) {
+    for (const p of await futurePicks(w.sql, { task_id: taskId, week_start: thisWeek(clock) })) {
+      if (p.week_start < weekStart(day)) writes.push({ type: 'week_pick', id: p.id, fields: { deleted_at: nowInstant(clock) } });
+    }
+  }
+  return applyPlanChange(w, { writes });
 }
 
 /**

@@ -116,12 +116,29 @@ export async function openStrip(page: Page): Promise<Locator> {
       }),
   );
   if (!(await days.isVisible())) {
-    const box = (await bar.boundingBox())!;
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await tapWhereDrawn(page, bar);
     await expect(days.locator('[aria-pressed="true"]')).toBeFocused();
   }
   await expect(days).toBeVisible();
   return days;
+}
+
+/** As a finger lands: Playwright's own tap and click scroll the page first. */
+async function tapWhereDrawn(page: Page, target: Locator): Promise<void> {
+  const box = (await target.boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/**
+ * Presses a day on the strip, by its name or its place in the week, opening the strip first. The day is tapped where it's
+ * drawn, as the bar is: to clear the page's padding, Playwright's own tap scrolls the page 63px under the open strip, and
+ * a scroll folds it, at times before the tap lands.
+ */
+export async function pressDay(page: Page, day: RegExp | number): Promise<void> {
+  const days = await openStrip(page);
+  const button = typeof day === 'number' ? days.getByRole('button').nth(day) : days.getByRole('button', { name: day });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await tapWhereDrawn(page, button);
 }
 
 /**

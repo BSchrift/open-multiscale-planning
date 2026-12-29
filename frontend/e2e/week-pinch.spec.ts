@@ -7,7 +7,7 @@ import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, settled } from './seed';
 import type { Seed } from './seed';
-import { openBlock as openPopup, openStrip, todayRead } from './today';
+import { openBlock as openPopup, pressDay, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.skip(onMac, "Phone size with a finger, which only Chromium's own pages take: the Mac app draws the desktop layout, in a window at least 900 wide.");
@@ -103,7 +103,7 @@ test('pinching out draws the day taller around the time under the fingers, up to
 test('pinching in stops where the whole day fits on screen, with every block still a full tap target', async ({ page }, info) => {
   await openToday(page);
   // Tuesday, drawn whole.
-  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await pressDay(page, /^Tue Nov 3/);
   const block = page.getByRole('slider', { name: /^Draft the summary, 10am to 11am/ });
   const day = page.locator('.tdpager .day');
   await day.evaluate((el) => el.scrollIntoView({ block: 'center' }));

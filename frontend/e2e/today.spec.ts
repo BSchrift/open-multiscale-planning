@@ -1,7 +1,7 @@
-import { expect, test } from './platform';
+import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectOnTop, expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
+import { expectOnTop, expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, still, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -60,6 +60,63 @@ test('the Now card: Start counts down, Mark done now frees the time, and Undo pu
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(times('1:58pm to 3pm')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+/**
+ * Before the app loads: holds back the week Unscheduled reads, in the app's database worker (src/platform/web.ts), until
+ * letWeek(), and notes where the day is in each frame it's seen in.
+ */
+function slowWeek() {
+  const w = window as unknown as { tops: Set<number>; letWeek(): void };
+  w.tops = new Set();
+  let held: (() => void)[] | null = [];
+  w.letWeek = () => {
+    const posts = held ?? [];
+    held = null;
+    for (const post of posts) post();
+  };
+  window.Worker = class extends window.Worker {
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options);
+      const post = this.postMessage.bind(this) as (message: unknown) => void;
+      this.postMessage = ((message: { sql?: string }) => {
+        // Today's own read asks for the picks of no week.
+        if (held && message.sql?.includes("type = 'week_pick'") && JSON.stringify(message).includes('2026-11-02')) held.push(() => post(message));
+        else post(message);
+      }) as Worker['postMessage'];
+    }
+  };
+  const look = () => {
+    const day = document.querySelector('[aria-label="Today\'s timeline"]');
+    if (day?.checkVisibility({ opacityProperty: true })) w.tops.add(Math.round(day.getBoundingClientRect().top));
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+test('opened again, the day is there at once and stays put as Unscheduled and the row to plan a stretch come in over it, however long the week takes to read', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', "the phone's Today draws its day once its week is read");
+  test.skip(onMac, "the Mac app's database isn't in the page's worker");
+  await page.clock.setFixedTime(NOW);
+  const picked = ['Fix the gate', 'Return the drill', 'Order the seeds'].flatMap((title, i): Seed[] => [
+    { type: 'task', id: `o${i}`, fields: { kind: 'one_off', title, estimate_min: 30 } },
+    { type: 'week_pick', id: `pick:2026-11-02:o${i}`, fields: { week_start: '2026-11-02', task_id: `o${i}`, minutes: 30 } },
+  ]);
+  await openSeeded(page, [planned, report, block('b1', 't1', '15:00', '16:00'), ...picked]);
+  const unscheduled = page.getByRole('region', { name: 'Unscheduled' });
+  const stretch = page.getByRole('region', { name: 'Plan your first stretch' });
+  await expect(unscheduled).toContainText('Order the seeds');
+  await expect(stretch).toBeVisible();
+
+  await page.addInitScript(slowWeek);
+  await page.reload();
+  await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();
+  await expect(unscheduled).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { letWeek(): void }).letWeek());
+  await expect(unscheduled).toContainText('Order the seeds');
+  await expect(stretch).toBeVisible();
+  await still(page);
+  expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops]), 'where the day was in each frame').toHaveLength(1);
 });
 
 test('the time-spent ring pauses and resumes the block under way, each with a toast, and a tap soon after Resume takes it back', async ({ page }, info) => {

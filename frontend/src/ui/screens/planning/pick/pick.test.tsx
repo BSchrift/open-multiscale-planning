@@ -1306,6 +1306,62 @@ describe('Pick tasks: a day for a task', () => {
     await waitFor(async () => expect(await task()).toEqual(['2026-11-06', null, null, 120]));
   });
 
+  it('on phone, opened from Planned before an Undo is read back, it follows the task there too, even one the Undo takes out of the week', async () => {
+    const t = await openPlanning({ step: 1, layout: 'phone', seed: seedUnestimated });
+    const popover = () => screen.getByRole('dialog', { name: 'Paint the fence' });
+    const task = async () => {
+      const r = (await getRecord(t.db, 'task', 'o1'))!;
+      return (r.schedule?.type === 'once' && r.schedule.from) || null;
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 1 task' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Change time: Paint the fence/ }));
+    await userEvent.click(within(popover()).getByRole('radio', { name: 'Friday, November 6' }));
+    await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await task()).toBe('2026-11-06'));
+    await screen.findByText('Paint the fence, Fri.');
+    await userEvent.click(screen.getByRole('button', { name: /^Change time: Paint the fence/ }));
+    await waitFor(() => expect(within(popover()).getByRole('radio', { name: 'Friday, November 6' })).toBeChecked());
+    await t.history.undo();
+    await waitFor(() => expect(within(popover()).getByRole('radio', { name: 'Wednesday, November 4' })).toBeChecked());
+    await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+    expect(await task()).toBe('2026-11-04');
+
+    // Added to the week with its time, then opened there as the Undo of that comes back: Save would add it again.
+    await userEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to this week: Outline chapter two' }));
+    const sheet = () => screen.getByRole('dialog', { name: 'Outline chapter two' });
+    setEstimate(within(sheet()).getByRole('slider', { name: 'Estimate' }), 60);
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 2 tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Change time: Outline chapter two/ }));
+    expect(within(sheet()).getByRole('button', { name: 'Remove from this week' })).toBeInTheDocument();
+    await t.history.undo();
+    await waitFor(() => expect(within(sheet()).queryByRole('button', { name: 'Remove from this week' })).toBeNull());
+  });
+
+  it('takes a task out of this week when planning next week gives it a day there', async () => {
+    const t = await openPlanning({
+      step: 1,
+      params: { week: '2026-11-09' },
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 60);
+        await setWeekPick(w, '2026-11-09', 't1', 60);
+      },
+    });
+    const inWeek = async (week: string) => !(await getRecord(t.db, 'week_pick', weekPickId(week, 't1')))!.deleted_at;
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /^1h of 2h .*: Collect the sources$/ }));
+    const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
+    await userEvent.click(within(pop).getByRole('radio', { name: 'Wednesday, November 11' }));
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await inWeek(WEEK)).toBe(false));
+    expect(await inWeek('2026-11-09')).toBe(true);
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await inWeek(WEEK)).toBe(true));
+  });
+
   it('adds a task not yet in the week when Save gives it a day', async () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
     await openReport();

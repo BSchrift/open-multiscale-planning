@@ -2,7 +2,7 @@ import { expect, test } from './platform';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded, pane, readRecord, saved, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
-import { openBlock, openStrip, waitingSheet } from './today';
+import { openBlock, pressDay, waitingSheet } from './today';
 
 // Practices at their set times: on opening, the app places each set day at its time, this week and next once its
 // planning has appeared, and says so once with Undo. A day whose time is taken waits, saying why, on Week and in
@@ -78,7 +78,7 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   await page.getByRole('button', { name: 'Next week', exact: true }).click();
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
-    await (await openStrip(page)).getByRole('button', { name: /^Thu/ }).tap();
+    await pressDay(page, /^Thu/);
     await page.getByRole('button', { name: /^Next week: \d+ unscheduled/ }).tap();
     const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
     await expect(sheet.getByRole('button', { name: 'Morning run, Practice, 30 minutes, Thu, 7am is taken' })).toBeVisible();

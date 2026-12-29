@@ -47,7 +47,7 @@ describe('a practice schedule', () => {
       expect(f.preferred_times).toEqual(s.timed ? [s.time] : []);
       if (f.day_times) {
         expect(f.day_times).toHaveLength(7);
-        f.day_times.forEach((t, d) => t !== null && expect(f.days!.includes(d as Weekday) && t !== s.time).toBe(true));
+        f.day_times.forEach((t, d) => t !== null && expect(f.days!.includes(d as Weekday) && !(s.timed && t === s.time)).toBe(true));
       }
     });
   });

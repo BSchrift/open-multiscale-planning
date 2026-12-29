@@ -76,6 +76,8 @@ interface ToastApi {
   next(): string | null;
   /** Calls back when what Cmd+Z would undo may have changed. Returns what stops it. */
   watch(listener: () => void): () => void;
+  /** Takes the toast showing off the screen, for the sheet that what said it was over to say instead. */
+  take(): { message: string; undo?: ToastOptions['undo'] } | null;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -150,13 +152,16 @@ export function useToastOr(say?: Say): ToastApi {
 /**
  * A toast's words, keyed by their message, so each is a new element that screen readers announce even when it repeats the
  * last. As they go, whether by time, Undo, a tap, Esc, the next message or the screen they're on going, the toast that
- * holds them fades out where it was.
+ * holds them fades out where it was, unless `gone` says it's not to.
  */
-export function ToastWords(props: { id?: string; children: ReactNode }) {
+export function ToastWords(props: { id?: string; gone?: RefObject<boolean>; children: ReactNode }) {
+  const { gone } = props;
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const words = ref.current!;
-    return () => fadeAway(words.parentElement!, words);
+    return () => {
+      if (!gone?.current) fadeAway(words.parentElement!, words);
+    };
   }, []);
   return (
     <span ref={ref} id={props.id}>
@@ -189,6 +194,8 @@ export function ToastProvider(props: { children: ReactNode }) {
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
+  // Set as a sheet takes the toast, which then goes without a fade: it may never have been painted.
+  const gone = useRef(false);
   const focusedAt = useRef(0);
   const messageId = useId();
   const history = useUndoHistory();
@@ -214,6 +221,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         options.undo = undo;
         if (fromKeys.current) options.stay = true;
       }
+      gone.current = false;
       setCurrent({ ...options, ...(step && history ? { name: step.name } : {}), message, key: ++counter.current });
     };
     return {
@@ -235,6 +243,14 @@ export function ToastProvider(props: { children: ReactNode }) {
       watch: (listener) => {
         watchers.current.add(listener);
         return () => void watchers.current.delete(listener);
+      },
+      take: () => {
+        const taken = shown.current;
+        if (taken) {
+          gone.current = true;
+          setCurrent(null);
+        }
+        return taken;
       },
     };
   }, [history]);
@@ -433,7 +449,7 @@ export function ToastProvider(props: { children: ReactNode }) {
               if (!e.currentTarget.contains(e.relatedTarget)) setHeld((h) => ({ ...h, focus: false }));
             }}
           >
-            <ToastWords key={current.key} id={messageId}>
+            <ToastWords key={current.key} id={messageId} gone={gone}>
               {current.message}
               {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
             </ToastWords>

@@ -272,11 +272,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List. New choices use `ChoiceField`.
+- **`Segmented`**: two or three views of one thing, such as Calendar and List, one to a line at large text. New choices
+  use `ChoiceField`.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
   `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
   3:1. The hour slider in Settings draws its own two handles.
+- **`Said`** (`components/Said.tsx`): short words shown with their full words for a screen reader, in text that names no
+  control: "4h 30m" as 4 hours 30 minutes.
 - **`Card`**: a section card named by its heading at Heading size, with one meta line under it and one trailing action
   beside it: `<Card title="To schedule" meta="3 to place" action={<Button variant="quiet">Plan today</Button>}>`.
   Padded at `--pad-card`; a card whose rows run edge to edge pads only its head. No card inside a card.
@@ -388,7 +391,7 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   or day shows, so the arrows never move: `<TimeNav unit="week" at={week} current={thisWeek} onGo={go} label="Dec 7
   to 13" />`. It fills PageHead's `meta` line on Week, phone Today, Analytics and Done, and gives the planning flows their
   week arrows. `first` and `last` bound it; an arrow at a bound is aria-disabled. At large text the dates wrap between
-  the arrows, and This week or Today goes under them.
+  the arrows, no larger than lets "Wednesday," fit there, and This week or Today goes under them.
 - **`PageLayout`**: one main column and an aside, for Today, Week's side panels and Plan: two columns from about 1100
   CSS px, the aside under the main column below that, everywhere.
 - **`FoldHeader`**: a fold's head: label, the count as Meta, then the chevron straight after, down while shut and up
@@ -409,7 +412,8 @@ than with the page. What every screen needs from the start (buttons, tags, the s
   role=meter, valued 0 to the total (past full, the value for both, so it reads full). `bare` leaves the line out where
   words beside it say the same, and gives the track a 1px `--line`; `current` marks the one on view.
 - **`BarColumns`**: N equal fixed columns that never wrap, each named in full; their Caption caps at its 23pt size, with
-  an optional second line. The `current` one takes the current-place look and aria-current.
+  an optional second line. The `current` one takes the current-place look and aria-current. One `outside` the total
+  beside them, such as a week before the stretch, is paler, and its name says so.
 - **`Timeline`** and **`TimelineKey`**: for Plan, planning's Projects step and Goals: the weeks' axis, a track per row
   with its span in its kind, milestone diamonds (filled in this plan, hollow not, red overdue, ringed project end), the
   today line, the stretch being planned (`band`) and this week's column. Those two are different things in two looks,
@@ -537,6 +541,14 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.
+
+## What got done
+
+One line says what a day came to, on Today, Week's day headings, More, Done and the widgets: "4 done · 4h 30m worked",
+from `doneLine` in `core/counts.ts`, which counts the rows Done draws (`doneRows`): `counts.test.tsx` presses every way in
+and fails when what it said isn't what it opened. Done counts what Done's Done card lists, so a block answered Done that finishes nothing
+adds its time only. Each part is there only when there is some, and with neither there's no line. An amount against a total
+names both: "50m worked of 3h 30m a week".
 
 ## Do and don't
 

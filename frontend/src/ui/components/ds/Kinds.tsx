@@ -3,9 +3,9 @@
 
 import './parts.css';
 
-export type Kind = 'project' | 'practice' | 'oneoff' | 'inbox';
+export type Kind = 'project' | 'practice' | 'oneoff' | 'inbox' | 'planning';
 
-/** A short bar in the kind's edge: solid for a project, double for a practice, dotted for a one off, dashed for Inbox. */
+/** A short bar in the kind's edge: solid for a project, double for a practice, dotted for a one off, dashed for Inbox, and plain grey for planning. */
 export function KindMark(props: { kind: Kind }) {
   return <span className={`kindmark ${props.kind}`} aria-hidden="true" />;
 }

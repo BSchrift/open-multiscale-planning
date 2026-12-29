@@ -108,6 +108,8 @@ export interface PracticeRow {
   name: string;
   spent_min: Minutes;
   target_min: Minutes;
+  /** The weeks its target is added up over: those counted since its first session. */
+  weeks: number;
   pct: number;
 }
 
@@ -143,6 +145,8 @@ export interface WeekAnalytics {
   /** Percent of blocks started within 10 minutes, or null with none to count. */
   started_on_time: number | null;
   trend: { weeks: LocalDate[]; rows: TrendRow[] };
+  /** The first week with a block, as far back as stepping goes, or null with none. */
+  first_week: LocalDate | null;
 }
 
 export type Pattern =
@@ -257,8 +261,9 @@ function practiceRows(data: AnalyticsData, facts: readonly Fact[], scope: readon
     const weekly = p.per === 'day' ? p.target_min * (p.days?.length || 7) : p.target_min;
     // A practice has no start date, so its first session stands in: earlier weeks shouldn't count against it.
     const first = own.reduce<LocalDate | null>((min, f) => (!min || f.week < min ? f.week : min), null);
-    const target = weekly * scope.filter((w) => !first || w >= first).length;
-    rows.push({ id: p.id, name: p.title, spent_min: spent, target_min: target, pct: cappedPct(spent, target) });
+    const weeks = scope.filter((w) => !first || w >= first).length;
+    const target = weekly * weeks;
+    rows.push({ id: p.id, name: p.title, spent_min: spent, target_min: target, weeks, pct: cappedPct(spent, target) });
   }
   return rows;
 }
@@ -280,7 +285,9 @@ function buildAnalytics(data: AnalyticsData, clock: Clock, scope: LocalDate[], i
   const facts = blockFacts(data, clock.zone());
   const inScope = facts.filter((f) => scope.includes(f.week));
   const taskFacts = inScope.filter((f) => f.block.task_id && !f.away);
-  const trendWeeks = Array.from({ length: TREND_WEEKS }, (_, i) => addWeeks(week, i - TREND_WEEKS + 1));
+  // A week opened from further back than the eight keeps its place on the chart: the eight end at it instead.
+  const last = isWeekView && scope[0]! < addWeeks(week, 1 - TREND_WEEKS) ? scope[0]! : week;
+  const trendWeeks = Array.from({ length: TREND_WEEKS }, (_, i) => addWeeks(last, i - TREND_WEEKS + 1));
   const rowNames = timeRowNames(data, facts, new Set([...scope, ...trendWeeks]));
 
   const time = rowNames.map(([id, name]): TimeRow => {
@@ -299,7 +306,7 @@ function buildAnalytics(data: AnalyticsData, clock: Clock, scope: LocalDate[], i
   const barMax = Math.max(0, ...trendWeeks.map((w) => valueOf(w, ALL_TIME)));
   const prior = scope[0] ? addWeeks(scope[0], -1) : null;
   const hasPrior = isWeekView && facts.some((f) => f.week === prior);
-  const trendRows = [[ALL_TIME, 'All time'] as [string, string], ...rowNames].map(([id, name]): TrendRow => ({
+  const trendRows = [[ALL_TIME, 'Total'] as [string, string], ...rowNames].map(([id, name]): TrendRow => ({
     id,
     name,
     shown_min: scope.reduce((sum, w) => sum + valueOf(w, id), 0),
@@ -322,6 +329,7 @@ function buildAnalytics(data: AnalyticsData, clock: Clock, scope: LocalDate[], i
     unanswered: taskFacts.filter((f) => !f.result && instantMs(f.block.end) <= nowMs).length,
     started_on_time: startedOnTime(inScope),
     trend: { weeks: trendWeeks, rows: trendRows },
+    first_week: facts.reduce<LocalDate | null>((min, f) => (!min || f.week < min ? f.week : min), null),
   };
 }
 

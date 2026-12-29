@@ -339,7 +339,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             {w.day === data.date && <SelectedHeading block={selectedBlock} blocks={data.blocks} />}
           </>
         ),
-        above: evening && <DoneLine />,
+        // Under another day's name, it says which day it's for.
+        above: (date) => evening && <DoneLine named={date !== data.date} />,
         // Today's and the days after: a day gone by has Done on it instead.
         band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),

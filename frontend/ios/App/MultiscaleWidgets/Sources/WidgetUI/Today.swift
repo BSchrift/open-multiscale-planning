@@ -108,7 +108,7 @@ public struct TodayView: View {
                 if head { Eyebrow(text: "Today") { Icon(name: .today, size: 12) } }
                 Text("Nothing else planned today").font(Type.heading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if counts { CountsRow(counts: state.counts, all: true) }
+                if counts { DoneRow(state: state) }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             if side, let t = state.tomorrow {
@@ -155,7 +155,7 @@ public struct TodayView: View {
                         } else {
                             TimeColumn(text: "Earlier")
                         }
-                        CountsRow(counts: earlier, all: false)
+                        CountsRow(counts: earlier)
                     }
                     .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                 }
@@ -417,19 +417,47 @@ private struct LinkRow<Words: View>: View {
     }
 }
 
+/// What a finished day came to: the app's Done line, then any block still to answer.
 @available(iOS 17.0, macOS 14.0, *)
-/// How the day's blocks were answered, each with its badge: every count on a finished day, only what happened when
-/// folded.
+struct DoneRow: View {
+    let state: WidgetState
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // On two lines where one hasn't room, as Week's day headings, never cut.
+            if !state.doneLine.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    Text(state.doneLine.joined(separator: " · ")).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(state.doneLine, id: \.self) { Text($0).lineLimit(1) }
+                    }
+                }
+            }
+            if state.counts.toAnswer > 0 {
+                HStack(spacing: 4) {
+                    AnswerBadge(answer: .toAnswer)
+                    Text("\(state.counts.toAnswer) to answer").lineLimit(1)
+                }
+            }
+        }
+        .font(Type.caption)
+        .foregroundStyle(palette.ink2)
+        .accessibilityHidden(true)
+    }
+}
+
+/// How the blocks behind now were answered, each with its badge and only what happened, folded into one line.
+@available(iOS 17.0, macOS 14.0, *)
 struct CountsRow: View {
     let counts: WidgetState.Counts
-    let all: Bool
     @Environment(\.palette) private var palette
 
     var body: some View {
         let items: [(AnswerBadge.Answer, Int, String)] = [(.done, counts.done, "done"), (.partly, counts.partly, "partly"),
                                                           (.notDone, counts.notDone, "not done"), (.toAnswer, counts.toAnswer, "to answer")]
         Flow {
-            ForEach(items.filter { all || $0.1 > 0 }, id: \.2) { item in
+            ForEach(items.filter { $0.1 > 0 }, id: \.2) { item in
                 HStack(spacing: 4) {
                     AnswerBadge(answer: item.0)
                     Text("\(item.1) \(item.2)").lineLimit(1)

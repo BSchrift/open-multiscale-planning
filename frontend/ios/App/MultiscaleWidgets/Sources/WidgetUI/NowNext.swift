@@ -114,7 +114,7 @@ public struct NowNextView: View {
                 if detail == .full { Eyebrow(text: "Today") { Icon(name: .today, size: 12) } }
                 Text("Nothing else planned today").font(Type.heading).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if detail != .least { counts }
+                if detail != .least { DoneRow(state: state) }
             case .signedOut:
                 Message(icon: .today, head: "Sign in to see your day", sub: size == .medium && detail == .full ? "Your blocks show here after you sign in." : nil)
             case .noData:
@@ -168,23 +168,6 @@ public struct NowNextView: View {
             .foregroundStyle(block.title == nil ? palette.ink2 : palette.ink)
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var counts: some View {
-        let c = state.counts
-        let items: [(AnswerBadge.Answer, String)] = [(.done, "\(c.done) done"), (.partly, "\(c.partly) partly"), (.notDone, "\(c.notDone) not done"), (.toAnswer, "\(c.toAnswer) to answer")]
-        return Flow {
-            ForEach(items.indices, id: \.self) { item(items[$0]) }
-        }
-        .font(Type.caption)
-        .foregroundStyle(palette.ink2)
-    }
-
-    private func item(_ i: (AnswerBadge.Answer, String)) -> some View {
-        HStack(spacing: 4) {
-            AnswerBadge(answer: i.0)
-            Text(i.1).lineLimit(1)
-        }
     }
 
     // MARK: The medium widget's side column

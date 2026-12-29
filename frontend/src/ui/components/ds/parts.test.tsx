@@ -39,6 +39,7 @@ import {
   PlacingBar,
   Prompt,
   RowQuestion,
+  Segmented,
   SheetHead,
   STATES,
   Stepper,
@@ -474,12 +475,14 @@ describe('Meter', () => {
         columns={[
           { name: 'Monday, 2 hours', label: 'M', value: 120 },
           { name: 'Tuesday, 30 minutes', label: 'T', value: 30, current: true },
+          { name: 'Wednesday, 1 hour, not in the total', label: 'W', value: 60, outside: true },
         ]}
       />,
     );
     const items = screen.getAllByRole('listitem');
-    expect(items.map((li) => li.getAttribute('aria-label'))).toEqual(['Monday, 2 hours', 'Tuesday, 30 minutes']);
-    expect(items.map((li) => li.getAttribute('aria-current'))).toEqual([null, 'true']);
+    expect(items.map((li) => li.getAttribute('aria-label'))).toEqual(['Monday, 2 hours', 'Tuesday, 30 minutes', 'Wednesday, 1 hour, not in the total']);
+    expect(items.map((li) => li.getAttribute('aria-current'))).toEqual([null, 'true', null]);
+    expect(items.map((li) => li.classList.contains('outside'))).toEqual([false, false, true]);
   });
 });
 
@@ -612,6 +615,18 @@ describe('answering', () => {
     await userEvent.click(screen.getByRole('button', { name: '5 minutes more: Write the report' }));
     expect(within(group).getByRole('status')).toHaveTextContent('50 minutes left');
     expect(screen.getByRole('button', { name: '5 minutes more: Write the report' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Segmented', () => {
+  it('stacks at an accessibility text size, as ChoiceField does', () => {
+    const views = () => screen.getByRole('group', { name: 'Timeline view' });
+    const { rerender } = render(<Segmented<'calendar' | 'list'> label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value="calendar" onChange={() => {}} />);
+    expect(views()).not.toHaveClass('stacked');
+    large.on = true;
+    rerender(<Segmented<'calendar' | 'list'> label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value="list" onChange={() => {}} />);
+    expect(views()).toHaveClass('seg', 'stacked');
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

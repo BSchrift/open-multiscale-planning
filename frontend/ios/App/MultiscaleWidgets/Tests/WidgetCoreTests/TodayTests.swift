@@ -107,7 +107,7 @@ final class TodayTests: XCTestCase {
                        "Today, Wednesday, Nov 18. Free until 11am. 11am, Call the dentist, one off. 1pm, Review pull requests, project. 5:30pm, Piano, practice.")
         XCTAssertEqual(state("stale").todayLabel(limit: 1), "Today, Wednesday, Nov 18. 9am, Write widget spec, project, now. Synced at 7:58am.")
         XCTAssertEqual(state("finished").todayLabel(limit: 3),
-                       "Today. Nothing else planned today. 2 done, 1 partly, 1 not done, 1 to answer. Tomorrow at 9am: Draft release notes.")
+                       "Today. Nothing else planned today. 1 done, 3 hours 14 minutes worked, 1 to answer. Tomorrow at 9am: Draft release notes.")
         XCTAssertEqual(state("empty").todayLabel(limit: 3), "Today. Nothing planned today. This week isn't planned yet. Inbox is empty.")
         XCTAssertEqual(state("signedout").todayLabel(limit: 3), "Today. Sign in to see your day.")
         XCTAssertEqual(WidgetState(.missing, at: Date()).todayLabel(limit: 3), "Today. Open Multiscale once to show your day here.")

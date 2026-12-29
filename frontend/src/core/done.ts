@@ -7,7 +7,8 @@
 import { deliveredMinutes, metAt } from './analytics';
 import { workMinutes } from './blocks';
 import type { Clock } from './clock';
-import { dayRange, instantMs, localDate, toInstant } from './dates';
+import { dayRange, formatMinutes, instantMs, localDate, toInstant } from './dates';
+import { minutesSaid } from './dayWords';
 import type { Sql } from './db';
 import { blocksInRange, doneCompletions, doneTasks, metMilestones, tasksOfProject } from './queries';
 import type { BlockRow } from './queries';
@@ -182,6 +183,17 @@ export function doneShown(day: DoneDay, filter: TagFilter | null): DoneDay {
   for (const w of [...finished.flatMap((f) => f.work), ...worked]) by_kind[w.kind] += w.minutes;
   const worked_min = Object.values(by_kind).reduce((sum, m) => sum + m, 0);
   return { ...day, finished, worked, total: { finished: finished.length, worked_min, by_kind } };
+}
+
+/**
+ * The day's one line, '4 done · 4h 30m worked', as Today, Week's day headings, More, Done and the widgets say it, or null
+ * with neither. Done counts what Done's Done card lists: a block answered Done that finishes nothing adds its time only.
+ */
+export function doneWords({ finished, worked_min }: Pick<DoneDay['total'], 'finished' | 'worked_min'>): { shown: string; said: string } | null {
+  const done = finished ? [`${finished} done`] : [];
+  const line = (worked: string) => [...done, ...(worked_min ? [`${worked} worked`] : [])];
+  const shown = line(formatMinutes(worked_min));
+  return shown.length ? { shown: shown.join(' · '), said: line(minutesSaid(worked_min)).join(', ') } : null;
 }
 
 /** The most two zones' clocks differ by, UTC-12 to UTC+14, and so how far a record's day in its own zone can be from here. */

@@ -12,30 +12,30 @@ final class DoneUITests: ShellTestCase {
 
         // Nothing is left on the day, so what got done leads Today, above the week's strip. Shape the dough's block ended
         // with no answer, which it asks on itself on the day, and Done lists it meanwhile.
-        let line = app.labeled("Done today: 1 done, 1h worked")
+        let line = app.labeled("1 done, 1 hour worked today")
         exists(line)
         // Done is under More, so its back button says it's open, and where it goes back to.
         app.tap(line, until: app.labeled("Back to Today"))
         exists(app.labeled(todayTitle))
         // The totals' bar, by kind of work: Feed the starter's hour.
-        exists(app.labeled("1h projects"))
-        exists(app.labeled("Not marked yet"))
+        exists(app.labeled("1 hour projects"))
+        exists(app.labeled("To answer"))
 
-        // Mark how it went asks the missed blocks question, and the answer's toast has Undo.
-        let mark = app.labeled("Mark how it went: Shape the dough")
+        // Answer opens the to-answer sheet for that block alone, and the answer's toast has Undo.
+        let mark = app.labeled("Answer: Shape the dough")
         let done = app.labeled("Done: Shape the dough")
         let said = app.webText("Shape the dough: done.")
         app.tap(mark, until: done)
         app.tap(done, until: said)
         app.tapLabeled("Undo", until: mark)
-        exists(app.labeled("1h projects"))
+        exists(app.labeled("1 hour projects"))
 
-        // Answered again, it leaves Not marked yet for the list, and its hour counts.
+        // Answered again, it leaves To answer for the list, and its hour counts.
         app.tap(mark, until: done)
         app.tap(done, until: said)
         gone(mark)
-        gone(app.labeled("Not marked yet"))
-        exists(app.labeled("2h projects"))
+        gone(app.labeled("To answer"))
+        exists(app.labeled("2 hours projects"))
         exists(app.labeled("Shape the dough"))
 
         // A day back has nothing done, and Next day comes back to today, the last day there is.
@@ -45,20 +45,11 @@ final class DoneUITests: ShellTestCase {
         XCTAssertFalse(app.labeled("Next day").isEnabled, "Next day goes past today")
 
         // Back returns to Today, where Done was opened from, whose line now has both.
-        onToday(app.labeled("Done today: 2 done, 2h worked"), in: app) { app.tapLabeled("Back to Today") }
-
-        // Week has no tab on the phone: Today's strip is the week, and a day gone by there opens Done on it. Previous week
-        // shows the week before on its Monday, which has always gone by, whatever day the test runs. Opened from Today,
-        // this Done goes back to Today too.
-        let heading = app.labeled("Done on \(written(lastMonday, "EEE MMM d")): nothing done")
-        app.tapLabeled("Previous week", until: heading)
-        app.tap(heading, until: app.labeled("Back to Today"))
-        exists(app.labeled(written(lastMonday, "EEEE, MMM d")))
-        app.tapLabeled("Back to Today")
+        onToday(app.labeled("2 done, 2 hours worked today"), in: app) { app.tapLabeled("Back to Today") }
 
         // Done lives under More, whose row says the day so far. The tree can hold More as first read, before its lines
         // arrive; onTab reads it once they're drawn.
-        let row = app.labeled(containing: "2 done today, 2h worked")
+        let row = app.labeled(containing: "2 done · 2h worked")
         onTab("More", row, in: app)
         app.tap(row, until: app.labeled("Back to More"))
         exists(app.labeled(todayTitle))
@@ -77,27 +68,25 @@ final class AnalyticsUITests: ShellTestCase {
         // More's row reads this week so far: this morning's two blocks, one done. show(tab:) taps again if the first tap
         // after a launch is lost, and the tree can hold More as first read, before its lines arrive; onTab reads it once
         // they're drawn.
-        let row = app.labeled(containing: "50% reliable this week, 1h of 2h so far")
+        let row = app.labeled(containing: "50% reliable this week, 1h worked of 2h planned")
         onTab("More", row, in: app)
         app.tap(row, until: app.labeled("Back to More"))
         exists(app.labeled("Analytics"))
         exists(app.labeled(weekLabel(monday)))
-        exists(app.labeled("This week, so far"))
-        exists(app.labeled("Learn to bake bread: 1h delivered of 2h planned"))
-        exists(app.labeled("Project tasks: 1 done, 0 partly, 1 not done"))
+        exists(app.labeled("Learn to bake bread"))
+        exists(app.labeled("Project tasks: 1 done, 1 not done"))
         XCTAssertFalse(app.labeled("Next week").isEnabled, "Next week goes past this week")
 
         // Last week holds only its evening that didn't hold.
         app.tapLabeled("Previous week", until: app.labeled(weekLabel(Calendar.current.date(byAdding: .day, value: -7, to: monday)!)))
-        exists(app.labeled("Past week"))
-        exists(app.labeled("Project tasks: 0 done, 0 partly, 1 not done"))
+        exists(app.labeled("This week"))
+        exists(app.labeled("Project tasks: 1 not done"))
         app.tapLabeled("Show each week's numbers", until: app.labeled("Hide each week's numbers"))
 
         // The same evening of the week failed in each of the last five weeks, so the stretch offers to stop suggesting it.
         let day = written(today, "EEEE")
         let pattern = app.labeled("\(day) evenings rarely hold: 0 of the last 5 blocks were done.")
         app.tapLabeled("This stretch", until: pattern)
-        exists(app.labeled(startingWith: "This stretch, "))
         let avoided = app.labeled("\(day) evenings are no longer suggested.")
         app.tapLabeled("Stop suggesting them", until: app.labeled("Stopped suggesting those times."))
         exists(avoided)
@@ -128,7 +117,9 @@ private func written(_ date: Date, _ format: String) -> String {
     return formatter.string(from: date)
 }
 
-/// The line over Analytics' week: "Nov 9 to Nov 15".
+/// The line under Analytics' name: "Nov 9 to 15", or "Oct 26 to Nov 1" across months.
 private func weekLabel(_ monday: Date) -> String {
-    "\(written(monday, "MMM d")) to \(written(Calendar.current.date(byAdding: .day, value: 6, to: monday)!, "MMM d"))"
+    let sunday = Calendar.current.date(byAdding: .day, value: 6, to: monday)!
+    let within = written(monday, "MMM") == written(sunday, "MMM")
+    return "\(written(monday, "MMM d")) to \(written(sunday, within ? "d" : "MMM d"))"
 }

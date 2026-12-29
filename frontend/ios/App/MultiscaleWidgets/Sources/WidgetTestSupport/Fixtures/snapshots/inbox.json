@@ -110,6 +110,10 @@
   "inbox": {
     "count": 4
   },
+  "done": {
+    "finished": 0,
+    "workedMinutes": 45
+  },
   "week": {
     "start": "2026-11-16",
     "plannedMinutes": [

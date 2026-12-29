@@ -28,7 +28,7 @@ export interface PlaceGroup {
   places: readonly Place[];
 }
 
-const KIND_SAID: Record<Kind, string> = { project: 'project', practice: 'practice', oneoff: 'one off', inbox: '' };
+const KIND_SAID: Record<Kind, string> = { project: 'project', practice: 'practice', oneoff: 'one off', inbox: '', planning: 'planning' };
 
 type ListProps = {
   label: string;

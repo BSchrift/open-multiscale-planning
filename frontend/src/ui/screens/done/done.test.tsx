@@ -58,21 +58,33 @@ async function sample(w: Writer) {
 
 const open = (layout: Layout = 'desktop', params: Record<string, string> = {}) => renderScreen('done', { now: NOW, zone: ZONE, layout, params, seed: sample });
 const section = (name: string) => screen.getByRole('region', { name });
-const rows = (name: string) => within(section(name)).getAllByRole('listitem').map((li) => li.textContent);
+/** The words an element shows, without those only a screen reader hears. */
+const shown = (el: Element) => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('.sr').forEach((x) => x.remove());
+  return copy.textContent;
+};
+const rows = (name: string) => within(section(name)).getAllByRole('listitem').map(shown);
+/** The day on view, between the arrows under the page's name. */
+const onDay = async (day: string) => {
+  expect(await screen.findByText(day, { selector: '.donehead [role=status]' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Done');
+};
 
 describe('Done', () => {
-  it('opens on today: its totals, what was finished with its blocks under it, time worked, and what is not marked yet', async () => {
+  it('opens on today: what is waiting for an answer first, then its totals, what was finished with its blocks under it, and time worked', async () => {
     await open();
-    expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 1 })).toBeVisible();
-    // Each group one level under the page's heading, skipping none.
-    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
-    expect(screen.getByText('4 done')).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
-    expect(screen.getByRole('img', { name: '3h projects, 30m practices, 30m one offs, 30m planning' })).toBeVisible();
+    await onDay('Thursday, Nov 12');
+    // Each card named inside it, one level under the page's name, the one to act on first.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['To answer', 'Done', 'Time worked']);
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label') ?? r.querySelector('h2')!.textContent)).toEqual(['To answer', 'Totals', 'Done', 'Time worked']);
+    expect(shown(section('Totals'))).toMatch(/^4 done · 4h 30m worked/);
+    expect(within(section('Totals')).getByText('4 done, 4 hours 30 minutes worked')).toHaveClass('sr');
+    expect(screen.getByRole('img', { name: '3 hours projects, 30 minutes practices, 30 minutes one offs, 30 minutes planning' })).toBeVisible();
     expect(rows('Done')).toEqual([
-      '10:30amDraft the summaryWrite the report, Draft chapters9am to 10:30am · 1h 30m',
+      '10:30amDraft the summaryWrite the report, Draft chapters9am to 10:30am1h 30m',
       '10:30amDraft chaptersMilestone reached, Write the report',
-      '1:30pmPay the water billOne off1pm to 1:30pm · 30m',
+      '1:30pmPay the water billOne off1pm to 1:30pm30m',
       '4:52pmWater the plantsOne off',
     ]);
     expect(rows('Time worked')).toEqual([
@@ -80,49 +92,64 @@ describe('Done', () => {
       '11amOutline chapter 3Write the report, 11am to 12:30pm1h 30m1h left',
       '2pmPlan next weekPlanning, 2pm to 2:30pm30m',
     ]);
-    expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmMark how it went']);
-    expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
-    // Today is as far as it goes.
+    expect(rows('To answer')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmAnswer']);
+    expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toHaveClass('plain');
+    // Every row has its kind's edge, and none a mark that could be read as an answer.
+    const kinds = (name: string) => within(section(name)).getAllByRole('listitem').map((li) => li.querySelector('.kindmark')!.className.split(' ')[1]);
+    expect(kinds('Done')).toEqual(['project', 'project', 'oneoff', 'oneoff']);
+    expect(kinds('Time worked')).toEqual(['practice', 'project', 'planning']);
+    expect(kinds('To answer')).toEqual(['project']);
+    expect(document.querySelector('.donepage li .blk')).toBeNull();
+    // Today is as far as it goes, and the arrow keeps its place.
     expect(screen.getByRole('button', { name: 'Next day' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
   });
 
   it('on phone, keeps its lines short, as the mockups draw them', async () => {
     await open('phone');
-    expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
-    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
+    await onDay('Thursday, Nov 12');
+    for (const name of ['To answer', 'Done', 'Time worked']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
-    expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
-    // Today is as far as it goes there too: the arrow stays in the tab order, unavailable, and does nothing.
-    const next = screen.getByRole('button', { name: 'Next day' });
-    expect(next).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(next);
-    expect(screen.getByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
+    expect(rows('To answer')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmAnswer']);
   });
 
   it('steps a day at a time, with Today to come back, and opens a day with nothing done', async () => {
     await open();
-    await screen.findByRole('heading', { name: 'Thursday, Nov 12' });
+    await onDay('Thursday, Nov 12');
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
-    expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off']);
+    await onDay('Wednesday, Nov 11');
+    expect(rows('Done')).toEqual(['6:10pmEmail the landlord DeletedOne off']);
     expect(screen.getByRole('button', { name: 'Next day' })).not.toHaveAttribute('aria-disabled');
     await userEvent.click(screen.getByRole('button', { name: 'Previous day' }));
-    expect(await screen.findByRole('heading', { name: 'Tuesday, Nov 10' })).toBeVisible();
-    expect(screen.getByText('Nothing done on Tuesday')).toBeVisible();
-    expect(screen.queryByRole('region', { name: 'Done' })).toBeNull();
+    await onDay('Tuesday, Nov 10');
+    expect(within(section('Done')).getByText('Nothing done on Tuesday.')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Totals' })).toBeNull();
+    // Today goes once it's pressed, so focus goes to the arrow beside it, which stays.
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
-    expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+    await onDay('Thursday, Nov 12');
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next day' })).toHaveFocus();
+  });
+
+  it('keeps focus on Next day as it reaches today, from the keyboard', async () => {
+    await open('desktop', { day: WED });
+    await onDay('Wednesday, Nov 11');
+    screen.getByRole('button', { name: 'Next day' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await onDay('Thursday, Nov 12');
+    expect(screen.getByRole('button', { name: 'Next day' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('Thursday, Nov 12', { selector: '.donehead [role=status]' })).toBeVisible();
   });
 
   it('opens on the day it was sent to', async () => {
     await open('desktop', { day: WED });
-    expect(await screen.findByRole('heading', { name: 'Wednesday, Nov 11' })).toBeVisible();
-    expect(screen.getByText('deleted')).toBeVisible();
+    await onDay('Wednesday, Nov 11');
+    expect(screen.getByText('Deleted')).toHaveClass('pill');
     expect(screen.getByRole('button', { name: 'Today' })).toBeVisible();
   });
 
-  it('says so when nothing is finished yet today, and still shows the time worked', async () => {
+  it('with nothing finished yet today, says only the time worked', async () => {
     await renderScreen('done', {
       now: NOW,
       zone: ZONE,
@@ -132,41 +159,43 @@ describe('Done', () => {
         await answer(w, 'b', 'partly', { remaining_min: 30 });
       },
     });
-    expect(await screen.findByText('Nothing done yet today')).toBeVisible();
+    await onDay('Thursday, Nov 12');
+    expect(shown(section('Totals'))).toMatch(/^1h worked/);
+    expect(screen.queryByText(/Nothing done/)).toBeNull();
     expect(rows('Time worked')).toEqual(['11amOutline chapter 3Project, 11am to 12pm1h30m left']);
   });
 
-  it('Mark how it went asks the end-of-block question, and Done moves the block into the list, with Undo', async () => {
+  it('Answer opens the to-answer sheet for that block alone, and Done moves the block into the list, with Undo', async () => {
     const t = await open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
     const dialog = await screen.findByRole('dialog', { name: '1 missed block' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done: Fix the login redirect' }));
     expect(await screen.findByText('Fix the login redirect: done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm · 1h');
-    expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull();
+    expect(rows('Done')).toContain('4:30pmFix the login redirectWebsite refresh3:30pm to 4:30pm1h');
+    expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('5 done · 5h 30m worked');
     // Focus follows the row it moved.
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^4:30pmFix the login redirect/));
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBe(at('16:30'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBeFalsy();
   });
 
   it('Not done takes the block off the list, and Later leaves it waiting', async () => {
     await open('phone');
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Answer: Fix the login redirect' })).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Answer: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
     expect(await screen.findByText("Fix the login redirect: not done. It's in To schedule.")).toBeVisible();
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'To answer' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
   });
 
@@ -214,16 +243,16 @@ describe('Done', () => {
       });
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
       expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
-      await waitFor(() => expect(rows('Done')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
+      await waitFor(() => expect(rows('Done')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm1h 15m'));
     });
 
     it('opened before the day stepped to has drawn, stays open for that day once it has', async () => {
       await open('desktop', { day: WED });
-      await screen.findByRole('heading', { name: 'Wednesday, Nov 11' });
+      await onDay('Wednesday, Nov 11');
       // Both clicks land while Wednesday still shows, as a quick hand or a slow device does.
       fireEvent.click(screen.getByRole('button', { name: 'Today' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add something you did' }));
-      expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+      await onDay('Thursday, Nov 12');
       expect(field()).toHaveFocus();
       await userEvent.type(field(), 'Booked the dentist{Enter}');
       expect(await screen.findByText('Added Booked the dentist to Done on Thursday, Nov 12.')).toBeVisible();
@@ -238,13 +267,13 @@ describe('Done', () => {
       fireEvent.change(screen.getByRole('slider', { name: 'Time it took' }), { target: { value: String(EST_STEPS.indexOf(60)) } });
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
       expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
-      await waitFor(() => expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off', '11:59pmFixed the gateOne off10:59pm to 11:59pm · 1h']));
+      await waitFor(() => expect(rows('Done')).toEqual(['6:10pmEmail the landlord DeletedOne off', '11:59pmFixed the gateOne off10:59pm to 11:59pm1h']));
       expect(section('Totals')).toHaveTextContent('2 done · 1h worked');
       // Its hour counts in Analytics, as any block's does.
       expect(await oneOffs()).toBe(before! + 60);
 
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      await waitFor(() => expect(rows('Done')).toEqual(['6:10pmEmail the landlorddeletedOne off']));
+      await waitFor(() => expect(rows('Done')).toEqual(['6:10pmEmail the landlord DeletedOne off']));
       expect(section('Totals')).toHaveTextContent('1 done');
       expect(section('Totals')).not.toHaveTextContent('worked');
       expect(await oneOffs()).toBe(before);
@@ -252,7 +281,7 @@ describe('Done', () => {
 
     it('on a day with nothing done, adds the first, and focus comes back to the row as the list appears', async () => {
       await open('desktop', { day: '2026-11-10' });
-      expect(await screen.findByText('Nothing done on Tuesday')).toBeVisible();
+      expect(await screen.findByText('Nothing done on Tuesday.')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add something you did' }));
       await userEvent.type(field(), 'Took the car in{Enter}');
       await waitFor(() => expect(rows('Done')).toEqual(['11:59pmTook the car inOne off']));
@@ -267,7 +296,7 @@ describe('Done', () => {
       fireEvent.change(screen.getByRole('slider', { name: 'Time it took' }), { target: { value: String(EST_STEPS.indexOf(960)) } });
       t.clock.set(at('03:00'));
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-      await waitFor(() => expect(rows('Done')[0]).toBe('3amDrove to the coastOne off12am to 3am · 16h'));
+      await waitFor(() => expect(rows('Done')[0]).toBe('3amDrove to the coastOne off12am to 3am16h'));
     });
 
     it('on phone, Esc puts the field away with nothing added, an empty name adds nothing, and Enter adds', async () => {

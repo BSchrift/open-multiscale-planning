@@ -4,6 +4,7 @@
 
 import { useId } from 'react';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
+import { useLargeText } from '../../app/largeText';
 import { Icon } from './Icon';
 
 /** A toggle chip, such as a filter: a button that says whether it's on, and shows it in the chosen look. */
@@ -45,10 +46,14 @@ export function Switch(props: {
   );
 }
 
-/** Two or three views of one thing, such as Calendar and List: a group of buttons with the chosen one pressed. */
+/**
+ * Two or three views of one thing, such as Calendar and List: a group of buttons with the chosen one pressed. At an
+ * accessibility text size they stack, one 44pt button per line, as ChoiceField's do.
+ */
 export function Segmented<T extends string>(props: { label: string; options: readonly (readonly [NoInfer<T>, string])[]; value: T; onChange(value: T): void }) {
+  const large = useLargeText();
   return (
-    <div className="seg" role="group" aria-label={props.label}>
+    <div className={`seg${large ? ' stacked' : ''}`} role="group" aria-label={props.label}>
       {props.options.map(([value, text]) => (
         <button key={value} type="button" aria-pressed={props.value === value} onClick={() => props.onChange(value)}>
           {props.value === value && <Icon name="done" size={16} />}

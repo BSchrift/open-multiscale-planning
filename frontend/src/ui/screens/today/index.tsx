@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { currentBlock, nextBlock } from '../../../core/blocks';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
@@ -154,6 +155,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
 
+  // Nothing now and nothing next: what got done leads in the Now card's place, as it does on phone.
+  const over = !(unplanned && !work) && !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock);
+
   // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
   const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
@@ -178,6 +182,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
         <NextUp data={data} />
+      ) : over ? (
+        <DoneLine />
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
@@ -189,7 +195,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; putAway: PutAwa
       ) : (
         (work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />
       )}
-      <DoneLine />
+      {!over && <DoneLine />}
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
       {prompt}
     </div>

@@ -18,6 +18,7 @@ import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
+import type { DoneLines } from '../done/data';
 import { loadWeek, weekModel } from './data';
 import type { WeekData, WeekModel } from './data';
 import { DesktopWeek } from './Desktop';
@@ -60,10 +61,10 @@ export interface WeekProps {
   donePlacing(): void;
   /** Back to where Week was opened from: the planning flow, for planning taken from it. */
   close(): void;
-  /** How many things were finished each day up to today, whose headings open Done on that day. */
-  finished: Readonly<Record<LocalDate, number>>;
-  /** Whether `finished` has been read yet: until then, what shows it keeps its place. */
-  finishedRead: boolean;
+  /** Each day's Done line up to today, whose headings say it and open Done on that day. */
+  doneLines: DoneLines;
+  /** Whether `doneLines` has been read yet: until then, what shows it keeps its place. */
+  doneRead: boolean;
   openDone(date: LocalDate): void;
 }
 
@@ -120,7 +121,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
   const [carry, setCarry] = useState<Slot | undefined>(plan?.at);
   const [openDay, setOpenDay] = useState<OpenDay | null>(() => (start && !plan ? { date: start, time: null } : null));
   const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
-  const finished = useQuery((sql, c) => loadDoneWeek(sql, c, week), [week]).data;
+  const lines = useQuery((sql, c) => loadDoneWeek(sql, c, week), [week]).data;
   const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
 
   // Tapping Week again comes back to this week.
@@ -179,8 +180,8 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
       props.close();
       if (plan?.flow) nav.openFlow('planning', { week: plan.flow });
     },
-    finished: finished ?? {},
-    finishedRead: finished !== undefined,
+    doneLines: lines ?? {},
+    doneRead: lines !== undefined,
     openDone: (date) => nav.go('done', { day: date }),
   };
 }

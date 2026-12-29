@@ -556,7 +556,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               zoom={props.zoom}
               blocks={gridBlocks}
               info={model.info}
-              done={{ finished: props.finished, open: props.openDone }}
+              done={{ lines: props.doneLines, open: props.openDone }}
               // Read on each of the screen's ticks, so the line moves with the time.
               now={{ date: today(clock), minutes: localMinutes(clock.now(), clock.zone()) }}
               ghosts={ghosts}

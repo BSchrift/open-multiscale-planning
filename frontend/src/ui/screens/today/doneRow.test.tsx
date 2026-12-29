@@ -32,7 +32,10 @@ describe("a day gone by on the phone's Today", () => {
       layout: 'phone',
       zone: ZONE,
       now: localToInstant(WED, 14 * 60, ZONE),
-      seed: (w) => w.create('week_plan', { week_start: '2026-11-02', finished_at: localToInstant('2026-11-02', 8 * 60, ZONE) }, weekPlanId('2026-11-02')),
+      seed: async (w) => {
+        await w.create('week_plan', { week_start: '2026-11-02', finished_at: localToInstant('2026-11-02', 8 * 60, ZONE) }, weekPlanId('2026-11-02'));
+        await w.create('task', { kind: 'one_off', title: 'Renew passport photos', done_at: localToInstant('2026-11-02', 11 * 60, ZONE) }, 't1');
+      },
     });
     await userEvent.click(within(await screen.findByRole('group', { name: 'Choose a day' }, { timeout: 5000 })).getByRole('button', { name: /^Mon Nov 2/ }));
     await screen.findByRole('heading', { level: 1, name: 'Monday' });
@@ -43,7 +46,7 @@ describe("a day gone by on the phone's Today", () => {
     expect(held!.nextElementSibling).toHaveClass('tdpager');
     release();
     // The count in, the row takes the same place.
-    const row = await screen.findByRole('button', { name: 'Done on Mon Nov 2: nothing done' });
+    const row = await screen.findByRole('button', { name: '1 done on Mon Nov 2' });
     expect(row).toHaveClass('tdrow');
     expect(row.nextElementSibling).toHaveClass('tdpager');
     await waitFor(() => expect(document.querySelectorAll('.tdpaged > .tdrow')).toHaveLength(1));

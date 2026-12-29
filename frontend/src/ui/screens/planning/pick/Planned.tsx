@@ -4,13 +4,14 @@
 // sheet on phone: its tasks, each with a name that opens its popup, its time this week, to change, and a way out of the
 // week; or the practices, each with a way to skip it this week.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { AimRow } from '../../../../core/capacity';
 import { formatMinutes } from '../../../../core/dates';
 import { minutesLeft } from '../../../../core/plan';
 import type { Minutes } from '../../../../core/types';
 import { plural } from '../../../../core/words';
+import { useOverlay } from '../../../app/nav';
 import { useOpenPractice } from '../../../components/blocks/BlockName';
 import { Button } from '../../../components/ds/Button';
 import { Fold } from '../../../components/ds/Fold';
@@ -19,6 +20,7 @@ import { EstimateSlider } from '../../../components/EstimateSlider';
 import { Popover } from '../../../components/Popover';
 import { Said } from '../../../components/SheetSays';
 import { TaskName } from '../../../components/task/TaskName';
+import { useToast } from '../../../components/Toast';
 import { aimWords, allOnCalendar, weekText } from './model';
 import type { PickView, PlannedTask } from './model';
 import type { PickProps } from './PickStep';
@@ -147,6 +149,16 @@ function PlannedPopup(props: PickProps & { row: Row; phone: boolean; at: HTMLEle
     (outs[Math.min(left.current, outs.length - 1)] ?? popup).focus();
     left.current = -1;
   }, [n]);
+  // A popup opened over the sheet says what it did in the app's toast. As it closes the sheet says that instead, before
+  // the toast is painted: iOS reads nothing outside an open sheet (SheetSays).
+  const toast = useToast();
+  const over = useOverlay();
+  const was = useRef(over);
+  useLayoutEffect(() => {
+    const said = phone && was.current && !over ? toast.take() : null;
+    was.current = over;
+    if (said) toast.show(said.message, said.undo ? { undo: said.undo } : {});
+  }, [over, phone, toast]);
   return (
     <Popover label={row.title} at={props.at} onClose={onClose}>
       <div ref={box} className="stack8 pdpop">

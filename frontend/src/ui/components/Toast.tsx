@@ -76,6 +76,8 @@ interface ToastApi {
   next(): string | null;
   /** Calls back when what Cmd+Z would undo may have changed. Returns what stops it. */
   watch(listener: () => void): () => void;
+  /** Takes the toast showing off the screen, for the sheet that what said it was over to say instead. */
+  take(): { message: string; undo?: ToastOptions['undo'] } | null;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -235,6 +237,11 @@ export function ToastProvider(props: { children: ReactNode }) {
       watch: (listener) => {
         watchers.current.add(listener);
         return () => void watchers.current.delete(listener);
+      },
+      take: () => {
+        const taken = shown.current;
+        if (taken) setCurrent(null);
+        return taken;
       },
     };
   }, [history]);

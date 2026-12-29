@@ -968,6 +968,23 @@ describe('Pick tasks: the rows in Planned', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     await waitFor(() => expect(screen.getByText('Removed Paint the fence from this week.').closest('.toast')).not.toBeNull());
   });
+
+  it("on phone what a task's popup over it saved is said in the sheet too, with Undo, as the popup closes", async () => {
+    const t = await openPlanning({ step: 1, layout: 'phone', seed: seedPlanned });
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 3 tasks' }));
+    await userEvent.click(await row(/^Write the report, /));
+    const sheet = screen.getByRole('dialog', { name: 'Write the report' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Collect the sources' }));
+    const popup = await popupOf('Collect the sources');
+    fireEvent.keyDown(within(popup).getByRole('slider', { name: 'Time estimate' }), { key: 'PageUp' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await within(sheet).findByText(/^Saved Collect the sources\./)).toBeInTheDocument();
+    expect(document.querySelector('.toast')).toBeNull();
+    const saved = (await getRecord(t.db, 'task', 't1'))?.estimate_min;
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(120));
+    expect(saved).not.toBe(120);
+  });
 });
 
 describe('Pick tasks on phone', () => {

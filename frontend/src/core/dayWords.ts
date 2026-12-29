@@ -137,36 +137,31 @@ const setTime = (task: Task, s: TaskSchedule): Words[] =>
   task.time != null && hasOneDate(s) ? [words(formatTimeOfDay(task.time), `at ${formatTimeOfDay(task.time)}`)] : [];
 
 export interface OneOffLine extends Words {
-  /** A one-time task's day, as its control on the row shows it: 'Due Wed', 'Fri, 2pm to 4pm'; null with none or a repeat. */
-  day: Words | null;
-  /** The line after the day: a set time, the estimate. */
-  rest: Words;
   /** A one-time task's day has passed: the Overdue pill shows. */
   overdue: boolean;
 }
 
 /**
- * The line under a One offs row, in the Inbox row's words (whenWords): 'Due Wed, 30m', 'Fri, 2pm to 4pm', 'No day', or a
- * repeat's 'Weekly, next Thu, 1h'; said in full words.
+ * What's known about a one off, on its row, in the Inbox row's words (whenWords): 'Due Wed, 30m', 'Fri, 2pm to 4pm', just
+ * '30m' with no day, or a repeat's 'Weekly, next Thu, 1h'; said in full words.
  */
 export function oneOffLine({ task, checked }: { task: Task; checked: boolean }, today: LocalDate): OneOffLine {
   const s = task.schedule ?? { type: 'once' as const };
   const next = s.type === 'once' ? [] : [nextWords(s, task.next_due, today)];
   const estimate = task.estimate_min ? [words(formatMinutes(task.estimate_min), spokenMinutes(task.estimate_min))] : [];
-  const line = (parts: Words[]): OneOffLine => ({ day: null, overdue: false, rest: join(parts), ...join(parts) });
+  const line = (parts: Words[]): OneOffLine => ({ overdue: false, ...join(parts) });
   if (checked) return line([words('Done today'), ...next]);
   if (s.type !== 'once') return line([words(scheduleLabel(s), scheduleLabel(s, formatWeekdayLong)), ...next, ...setTime(task, s), ...estimate]);
   const when = whenWords(task, today);
   const rest = [...(when && !when.clock ? setTime(task, s) : []), ...estimate];
-  if (!when) return { ...line([words('No day'), ...rest]), rest: join(rest) };
-  const day = words(when.shown, when.said);
-  return { ...line([day, ...rest]), day, rest: join(rest), overdue: (isDay(s.to) && s.to > s.from! ? s.to : s.from!) < today };
+  if (!when) return line(rest);
+  return { ...line([words(when.shown, when.said), ...rest]), overdue: (isDay(s.to) && s.to > s.from! ? s.to : s.from!) < today };
 }
 
 /** When a task is for, as Search's row says it: the line One offs shows, less its estimate, or null with no day. */
 export function taskWhen(task: Task, today: LocalDate): Words | null {
   const line = oneOffLine({ task: { ...task, estimate_min: null }, checked: false }, today);
-  return line.day || (task.schedule && task.schedule.type !== 'once') ? words(line.shown, line.said) : null;
+  return line.shown ? words(line.shown, line.said) : null;
 }
 
 /** When a finish was, as its row says it: 'Done Mon Oct 26', said 'Done Monday, October 26', or 'Done today'. */

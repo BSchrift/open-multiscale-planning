@@ -35,7 +35,7 @@ describe('One offs with Later off', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Fix the fence');
     expect(screen.queryByRole('region', { name: 'Later' })).toBeNull();
-    expect(lineOf('Renew passport')).toBe('Add day 1h');
+    expect(lineOf('Renew passport')).toBe('1h');
   });
 });
 
@@ -46,8 +46,8 @@ describe('One offs with Later', () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Pay the gas bill');
     expect(checkboxes()).toEqual(['Pay the gas bill done', 'Renew passport done', 'Try the climbing gym done', 'Buy a rain jacket done', 'Water the plants done']);
-    expect(lineOf('Renew passport')).toBe('Add day Back today, 1h');
-    expect(lineOf('Try the climbing gym')).toBe('Add day Back since Thu');
+    expect(lineOf('Renew passport')).toBe('Back today, 1h');
+    expect(lineOf('Try the climbing gym')).toBe('Back since Thu');
     expect(fold()).toHaveAccessibleName('Later, 2');
     expect(fold()).toHaveAttribute('aria-expanded', 'false');
     // Under Repeating, before Done tasks.
@@ -68,7 +68,7 @@ describe('One offs with Later', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back: Try the new ramen place' })).toHaveFocus());
     expect(await getRecord(t.db, 'task', 'fence')).toMatchObject({ later_on: null, later_until: null });
     expect(checkboxes(laterGroup())).toEqual(['Try the new ramen place done']);
-    expect(lineOf('Fix the fence')).toBe('Add day 2h');
+    expect(lineOf('Fix the fence')).toBe('2h');
 
     await userEvent.click(screen.getByRole('button', { name: 'Bring back: Try the new ramen place' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Later' })).toBeNull());

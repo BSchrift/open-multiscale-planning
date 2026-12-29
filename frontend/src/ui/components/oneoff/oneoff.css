@@ -84,54 +84,13 @@
   min-width: 0;
 }
 
-/* The day on a row's meta line is its control: its words in the accent's text colour at the line's size, the rest of the
-   line in ink-3. Its target reaches into the row's padding, 44pt on phone and compact on desktop, so the row doesn't grow. */
-[data-layout] .btn.plain.ooday {
-  --reach: calc((var(--tap) - 1lh) / 2);
-  --aside: var(--space-4);
-  position: relative;
-  min-height: 0;
-  margin: calc(-1 * var(--reach)) calc(-1 * var(--aside));
-  padding: var(--reach) var(--aside);
-  font-size: inherit;
-  line-height: inherit;
-  font-weight: var(--fw-regular);
-  vertical-align: baseline;
-  white-space: normal;
-  text-align: start;
-}
-/* Its capsule hugs the words, which start where the title does; the target round it is clear. */
-[data-layout] .btn.plain.ooday,
-[data-layout] .btn.plain.ooday:is(:hover, :active) {
-  background: none;
-}
-.oodayword {
-  margin-inline: calc(-1 * var(--space-2)) var(--space-1);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--wash);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-/* At the large text sizes its ends hang past the words, so a day such as Wed Oct 28 keeps to one line. */
-:root[data-text='large'] .oodayword {
-  margin-inline-end: calc(-1 * var(--space-2));
-  border-radius: var(--radius-card);
-}
-.ooday:is(:hover, :active) > .oodayword {
-  background: var(--pressed);
-}
-[data-layout='desktop'] .btn.plain.ooday {
-  --reach: calc((var(--tap-compact) - 1lh) / 2);
-  --aside: var(--space-1);
-}
 [data-layout] .taskline .oodate {
   margin-top: var(--space-2);
 }
 [data-layout='desktop'] .oodate > .row.small {
   align-items: flex-end;
 }
-/* Add end day and Clear day, quiet beside each other under the day, then Cancel and the primary as every form ends. */
+/* Add end date and Clear date, quiet beside each other under the date, then Cancel and the primary as every form ends. */
 .ooquiet {
   display: flex;
   flex-wrap: wrap;
@@ -142,8 +101,4 @@
 }
 [data-layout='desktop'] .oodate .actionbtns:not([data-stacked]) {
   justify-content: flex-start;
-}
-/* At the large text sizes the editor takes the row's whole width, under its tick. */
-:root[data-text='large'] [data-layout='phone'] .taskline .oodate {
-  margin-inline-start: calc(-1 * (max(var(--tap), calc(1em + var(--space-2))) + var(--space-1)));
 }

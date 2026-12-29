@@ -177,7 +177,7 @@ final class GoalsUITests: ShellTestCase {
         gone(noGoal)
     }
 
-    func testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInPlaceThenTickedDoneWithUndo() {
+    func testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInItsPopupThenTickedDoneWithUndo() {
         let app = launchApp(seed: "Seed plan", toastsStay: true)
         app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
         app.tapLabeled(startingWith: "One offs", until: app.webButton("Add one off"))
@@ -187,7 +187,7 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Add one off", until: title)
         app.type("Tidy the shed\n", into: title)
         gone(title)
-        exists(app.labeled("Add day for Tidy the shed"))
+        exists(app.webButton("Tidy the shed"))
         // Each tap on a month or a day waits for its box to read the other way: CI's Simulator now and then loses a tap,
         // as it lost Wednesday's once, and the one off kept Wednesday. The form holds a box's change itself, with no save,
         // so it reads at once, and only a lost tap is given again.
@@ -216,14 +216,16 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webButton("Put the recycling out"))
         exists(app.labeled(startingWith: "Weekly on Monday and Thursday, "))
 
-        // Dated in place, from the system's calendar, which the field opens as it takes focus.
-        let day = appDate(nextFifteenth)
-        app.tapLabeled("Add day for Tidy the shed")
+        // Dated in its popup, from the system's calendar, which the field opens as it takes focus.
+        let day = appDate(nextFifteenth, "MMMM d")
+        let addDay = app.webButton("Add day")
+        app.tapWeb("Tidy the shed", until: addDay)
+        app.tap(addDay)
         app.pickFifteenthOfNextMonth(for: app.control(labeled: "Day"), focusedOnOpen: true)
-        app.tapWeb("Add day")
-        exists(app.webText("Tidy the shed, \(day)."))
-        // The day on its row is the control that changes it.
-        exists(app.labeled(containing: ", update day for Tidy the shed"))
+        app.tapWeb("Save")
+        exists(app.webText("Saved Tidy the shed."))
+        // Its row says the day.
+        exists(app.labeled(containing: day))
 
         // Ticked, it goes until the toast's Undo brings it back.
         let tick = app.labeled("Tidy the shed done")

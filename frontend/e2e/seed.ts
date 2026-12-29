@@ -277,12 +277,19 @@ export const taskRow = (page: Page, title: string, scope: Page | Locator = page)
 export const oneOffRow = (page: Page, title: string) =>
   pane(page, 'One offs').locator('.taskline, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
 
+/** Gives a one off with no day one, in its popup, from its row on One offs. */
+export async function addDay(page: Page, title: string, date: string) {
+  await oneOffRow(page, title).getByRole('button', { name: title }).first().click();
+  const popup = page.getByRole('dialog', { name: title, exact: true });
+  await popup.getByRole('button', { name: 'Add day' }).click();
+  await popup.getByLabel('Day', { exact: true }).fill(date);
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup).toHaveCount(0);
+}
+
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');
-  await oneOffRow(page, title).getByRole('button', { name: /^Add (date|day) for / }).click();
-  const form = oneOffRow(page, title).getByRole('form', { name: `Dates for ${title}` });
-  await form.getByLabel(/^(Date|Day)$/).fill(date);
-  await form.getByRole('button', { name: /^(Set date|Add day)$/ }).click();
+  await addDay(page, title, date);
   await expect(oneOffDay(page, title, date)).toBeVisible();
 }
 

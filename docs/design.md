@@ -293,9 +293,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `states` its marks show ("Collect the sources, has details"). The meta line is text beside that button, `metaSaid` its
   full words, and every control is a sibling of it, never inside it. A search field's rows are `SearchList`'s options,
   not these. Settings rows are ListRows. At large text on phone it stacks: the time above, the trailing column under the
-  title, a leading mark still beside it; a card's action goes under its title. A one off's day is a control in its meta
-  line, quiet, beside the title's button and over its press area: "Due Wed", named "Due Wed, update date for Pay the gas
-  bill". A day gone by has the Overdue pill after the line. What opens under a row, such as its day's editor, is `children`.
+  title, a leading mark still beside it; a card's action goes under its title. On One offs a past day has the
+  Overdue pill after the line. What opens under a row is `children`.
 - **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
   colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
   `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
@@ -336,7 +335,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
   offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
   edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
-  known), then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
+  known), then Overdue on a one off whose day has passed, then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
   then `has details` with the notes mark; the meta beside it is read on its own, its times in full
   words where it's `Said`. A long
   name wraps in its own column and the circle, the meta and the end stay on its first line; meta that would take more than
@@ -531,8 +530,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
-| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, a project, a one off with a deadline |
-| Give it a day, or change it | **Add day**, **Update day**, **Clear day** | | Moved {name} to {date}. Removed the day from {name}. | a one off, on its row and in its form |
+| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, a project, a one off in planning and Process |
+| Give it a day, or change it | **Add day**, **Clear day** | | Moved {name} to {date}. Removed the day from {name}. | a one off, in its popup and its form |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
 | Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |

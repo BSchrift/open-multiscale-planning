@@ -163,7 +163,7 @@ describe('Plan today', () => {
     const sheet = await plan('phone');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' }));
     let days = await dialog('Day for Buy rye flour');
-    expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a time', 'Remove from this week', 'Cancel']);
+    expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Choose a time', 'Remove from this week']);
     expect(within(days).getByRole('button', { name: 'Choose a time' })).toHaveClass('plain');
     await userEvent.click(within(days).getByRole('button', { name: 'Remove from this week' }));
     expect(await screen.findByText('Removed Buy rye flour from this week')).toBeVisible();
@@ -203,7 +203,7 @@ describe('Plan today', () => {
     expect(within(sheet).queryByRole('button', { name: /day.*: Paint the fence$/ })).toBeNull();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add time: Paint the fence' }));
     const choices = await dialog('Time for Paint the fence');
-    expect(within(choices).getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a time', 'Remove from this week', 'Cancel']);
+    expect(within(choices).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Choose a time', 'Remove from this week']);
     expect(within(choices).queryByRole('radio')).toBeNull();
     await userEvent.click(within(choices).getByRole('button', { name: 'Remove from this week' }));
     await waitFor(() => expect(rows(sheet, 'Unscheduled')).toHaveLength(2));

@@ -39,7 +39,25 @@ export function sessionWords(item: LaneItem): string {
   return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${at}`;
 }
 
-/** An opened session: its suggested times, Choose a time, Skip a set day and Remove from this week. */
+/** A session's name, which opens its practice's popup, with no block yet. */
+export function SessionName(props: { item: LaneItem }) {
+  const openPractice = useOpenPractice();
+  return (
+    <button className="taskname" type="button" onClick={() => openPractice({ practice: props.item.practice!.id })}>
+      {props.item.title}
+    </button>
+  );
+}
+
+/** What it is, under its name: 'Practice, 30m on Friday, usually 9:30am'. */
+export function sessionLine(item: LaneItem): string {
+  const s = sessionDay(item);
+  return s
+    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
+    : `Practice, ${item.line.replace(' · ', ', ')}`;
+}
+
+/** An opened session: its name and what it is, which the phone's sheet has for its heading, its suggested times, Choose a time, Skip a set day and Remove from this week. */
 export function LaneActions(props: {
   item: LaneItem;
   /** Off for weeks other than this one, which plan through Schedule. */
@@ -55,23 +73,18 @@ export function LaneActions(props: {
   const { clock, layout } = useApp();
   // Next week's time, offered when nothing fits this one, says its date.
   const lastDay = addDays(weekStart(today(clock)), 6);
-  const openPractice = useOpenPractice();
   const btn = { size: 'compact' as const };
   const s = sessionDay(item);
-  const sub = s
-    ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
-    : `Practice, ${item.line.replace(' · ', ', ')}`;
   return (
     <>
-      <div>
-        {/* Its name opens its popup, with no block yet. */}
-        <div className="strong">
-          <button className="taskname" type="button" onClick={() => openPractice({ practice: item.practice!.id })}>
-            {item.title}
-          </button>
+      {layout !== 'phone' && (
+        <div>
+          <div className="strong">
+            <SessionName item={item} />
+          </div>
+          <div className="small quiet">{sessionLine(item)}</div>
         </div>
-        <div className="small quiet">{sub}</div>
-      </div>
+      )}
       {canPlace && (
         <div className={layout === 'phone' ? 'stack8' : 'row'} role="group" aria-label={`Suggested times for ${item.title}`}>
           {item.offers.map((o, i) => (
@@ -99,9 +112,11 @@ export function LaneActions(props: {
         <Button {...btn} type="button" onClick={props.onTakeOut}>
           Remove from this week
         </Button>
-        <Button {...btn} type="button" onClick={props.onClose}>
-          Close
-        </Button>
+        {layout !== 'phone' && (
+          <Button {...btn} type="button" onClick={props.onClose}>
+            Close
+          </Button>
+        )}
       </div>
     </>
   );

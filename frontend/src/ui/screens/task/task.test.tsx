@@ -67,8 +67,8 @@ describe('the task popup', () => {
       if (layout === 'desktop') expect(within(popup).getByRole('combobox', { name: 'Belongs to' })).toHaveDisplayValue('Report, Drafts');
       else expect(within(popup).getByLabelText('Belongs to')).toHaveAccessibleName('Belongs to: Report, Drafts');
       expect(within(popup).getByText('Q3 numbers').tagName).toBe('STRONG');
-      // Desktop has a close button in its header; phone has a grab handle and closes from the scrim.
-      expect(within(popup).queryByRole('button', { name: 'Close' }) === null).toBe(layout === 'phone');
+      // Its × is in its header; phone has a grab handle too.
+      expect(within(popup).getByRole('button', { name: 'Close' })).toBeVisible();
       expect(!!popup.querySelector('.taskpopgrab')).toBe(layout === 'phone');
     });
   }
@@ -238,8 +238,9 @@ describe('the task popup', () => {
       await userEvent.keyboard('{Escape}');
       expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
       expect(within(popup).getByRole('button', { name: 'Save' })).toHaveFocus();
-      // Desktop's close icon, phone's backdrop.
-      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+      // The × and the backdrop.
+      await userEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+      await userEvent.click(document.querySelector(layout === 'phone' ? '.scrim' : '.overlay')!);
       expect(close).not.toHaveBeenCalled();
       expect((await record(t, 't1'))?.estimate_min).toBe(120);
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
@@ -1128,7 +1129,7 @@ describe("the popup's tags", () => {
       ]),
     );
     await userEvent.click(within(sheet).getByRole('option', { name: '#errands, 1 item' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(pills(popup)).toEqual(['#home', '#errands']);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Call the bank.')).toBeVisible();

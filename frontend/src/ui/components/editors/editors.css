@@ -1,9 +1,9 @@
 /* Shared editors. Shapes come from the layout styles; these only fill the gaps between them. */
 
-[data-layout] .editor h2 {
+/* A milestone's diamond before its heading. */
+.mstitle {
   display: flex;
   align-items: center;
-  font-size: var(--fs-heading);
 }
 
 [data-layout] .plainset {

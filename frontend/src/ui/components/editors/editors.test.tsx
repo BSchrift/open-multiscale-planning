@@ -211,7 +211,7 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
     await userEvent.keyboard('{Escape}');
     expect(within(editor()).getByRole('alert')).toHaveTextContent(unsaved);
     expect(within(editor()).getByRole('button', { name: 'Save' })).toHaveFocus();
-    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    if (layout === 'phone') await userEvent.click(within(editor()).getByRole('button', { name: 'Close' }));
     else fireEvent.pointerDown(document.body);
     expect(within(editor()).getByLabelText('Name')).toHaveValue('Buy the paint and brushes');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }));

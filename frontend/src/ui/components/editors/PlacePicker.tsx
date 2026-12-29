@@ -9,7 +9,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { matcher } from '../../../core/search';
 import { useApp } from '../../app/store';
-import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { count, mark, optionId, RowName, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
@@ -132,12 +131,6 @@ export function PlacePicker(props: {
   if (phone) {
     return (
       <Sheet label={props.label} tall className="pksheet plsheet" onClose={close}>
-        <div className="between">
-          <h2>{props.label}</h2>
-          <Button type="button" onClick={close}>
-            Close
-          </Button>
-        </div>
         {body}
       </Sheet>
     );

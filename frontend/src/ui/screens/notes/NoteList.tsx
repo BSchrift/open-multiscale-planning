@@ -19,6 +19,7 @@ import { TagPills } from '../../components/ds/TagPill';
 import { homeKey, useHomeNames } from './HomePicker';
 import { NotePopup } from './NotePopup';
 import './notes.css';
+import { Sheet } from '../../components/Sheet';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -230,10 +231,23 @@ export function TodaysNotes(props: { notes: readonly NoteRow[] }) {
   return (
     <section className="stack8 notestoday" aria-labelledby={id}>
       <div>
-        <h2 id={id}>Notes for today</h2>
-        <p className="small quiet">Shown today only. Tomorrow they're just in Notes.</p>
+        <h2 id={id}>{NOTES_TODAY}</h2>
+        {NOTES_TODAY_LINE}
       </div>
       <NoteList notes={props.notes} homes={names} />
     </section>
+  );
+}
+
+const NOTES_TODAY = 'Notes for today';
+const NOTES_TODAY_LINE = <p className="small quiet">Shown today only. Tomorrow they're just in Notes.</p>;
+
+/** The same on phone, in a sheet. */
+export function TodaysNotesSheet(props: { notes: readonly NoteRow[]; onClose(): void }) {
+  const names = useHomeNames();
+  return (
+    <Sheet label={NOTES_TODAY} under={NOTES_TODAY_LINE} onClose={props.onClose} tall>
+      <NoteList notes={props.notes} homes={names} />
+    </Sheet>
   );
 }

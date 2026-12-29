@@ -55,7 +55,6 @@ function UnpickQuestion(props: Question) {
   if (phone) {
     return (
       <Sheet label={label} onClose={() => props.answer('cancel')}>
-        <h2>{label}</h2>
         {body}
       </Sheet>
     );

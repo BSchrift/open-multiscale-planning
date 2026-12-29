@@ -17,7 +17,7 @@ import type { Project, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery } from '../../app/store';
-import { Sheet } from '../Sheet';
+import { Sheet, SheetHead } from '../Sheet';
 import { useToast } from '../Toast';
 import { useProjectWhens } from '../useProjectWhens';
 import { usePlanChange } from './usePlanChange';
@@ -399,10 +399,12 @@ export function CloseDialog(props: {
     <Sheet label={title} className={`cldlg${big ? ' clbig' : n > 6 ? ' clscroll' : ''}`} ownTop onClose={esc}>
       <div className="cltop">
         {phone && <div className="clgrab" aria-hidden="true" />}
-        <h2 ref={heading} tabIndex={-1}>
-          {title}
-        </h2>
-        {!follow && <div className="clsub">{`${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'}${total ? `, ${formatMinutes(total)}` : ''}`}</div>}
+        <SheetHead
+          title={title}
+          headRef={heading}
+          under={!follow && <div className="clsub">{`${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'}${total ? `, ${formatMinutes(total)}` : ''}`}</div>}
+          onClose={no}
+        />
       </div>
       <div className="clbody">
         {n > 1 && (

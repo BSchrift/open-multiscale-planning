@@ -228,7 +228,7 @@ export function watchView(): { show(): void } {
 
 /** Yes to the question every delete asks first (ds/DeleteQuestion.tsx), its focus on Cancel, so Enter alone keeps it. */
 export async function sayDelete(what: string) {
-  const ask = (await screen.findByRole('heading', { name: `Delete ${what}?` })).closest<HTMLElement>('.delq')!;
+  const ask = (await screen.findByRole('heading', { name: `Delete ${what}?` })).closest<HTMLElement>('.delq, [role="dialog"]')!;
   await waitFor(() => expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus());
   await userEvent.click(within(ask).getByRole('button', { name: 'Yes, delete' }));
 }

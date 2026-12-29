@@ -81,10 +81,6 @@ function OverdueSheet(props: ListProps & { onClose(): void }) {
   const n = chosen.length;
   return (
     <Sheet label="Overdue milestones" onClose={props.onClose}>
-      <div className="ovhead">
-        <h2>Overdue milestones</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
       <div className="row ovsteps">
         {STEPS.map(([words], i) => (
           <Chip

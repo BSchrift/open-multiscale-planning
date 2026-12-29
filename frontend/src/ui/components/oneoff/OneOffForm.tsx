@@ -21,6 +21,7 @@ import { TitleField } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
+import { useLeave } from '../editors/useLeave';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const UNITS: readonly [RepeatUnit, string][] = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']];
@@ -339,6 +340,8 @@ export function RepeatFields(props: {
   );
 }
 
+const NOT_ADDED = "This one off isn't added yet. Add it, or Cancel to drop it.";
+
 export function OneOffForm(props: {
   /** Saves the new task's fields. Resolving to false keeps what was typed, such as when the save failed. */
   onSave(fields: Fields<'task'>): unknown;
@@ -353,7 +356,9 @@ export function OneOffForm(props: {
   const today = useToday();
   const [draft, setDraft] = useState(() => emptyDraft(today));
   const [error, setError] = useState<string | null>(null);
-  const tie = useFieldError(error);
+  // In a sheet, which its × and a drag down close too.
+  const { saveRef } = useLeave(!!props.onCancel && !!draft.title.trim(), () => undefined, setError, NOT_ADDED);
+  const tie = useFieldError(error !== NOT_ADDED && error);
   // The key starts the description afresh after each add.
   const [added, setAdded] = useState(0);
   const put = (patch: Partial<OneOffDraft>) => {
@@ -377,7 +382,7 @@ export function OneOffForm(props: {
 
   return (
     <form className={phone ? 'stack oneoffform' : 'panel mform oneoffform'} aria-label="Add a one off" onSubmit={submit} noValidate>
-      <h2>Add a one off</h2>
+      {!phone && <h2>Add a one off</h2>}
       {/* In a sheet the title takes focus, so typing can start at once. */}
       <TitleField
         wrapClassName="stack8"
@@ -404,7 +409,7 @@ export function OneOffForm(props: {
       )}
       {props.extra}
       <div className="row">
-        <Button variant="primary" className={phone ? 'grow' : undefined} type="submit">
+        <Button ref={saveRef} variant="primary" className={phone ? 'grow' : undefined} type="submit">
           Add one off
         </Button>
         {props.onCancel && (

@@ -59,7 +59,7 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
     await expect(sheet.getByRole('option', { name: '#errands, 2 items' })).toHaveAttribute('aria-selected', 'true');
     await home.click();
     await expect(home).toHaveAttribute('aria-selected', 'true');
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toHaveCount(0);
   } else {
     await popup.getByRole('combobox', { name: 'Tags' }).click();
@@ -111,10 +111,10 @@ test("on phone the Tags sheet sits above the popup a Today block opened, so a ro
   await sheet.getByRole('combobox', { name: 'Search tags' }).fill('hom');
   const home = sheet.getByRole('option', { name: '#home, 2 items' });
   await expectOnTop(home);
-  await expectOnTop(sheet.getByRole('button', { name: 'Done' }));
+  await expectOnTop(sheet.getByRole('button', { name: 'Close' }));
   await home.click();
   await expect(home).toHaveAttribute('aria-selected', 'true');
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(pills(popup)).toHaveText(['#errands', '#calls', '#home']);
 });

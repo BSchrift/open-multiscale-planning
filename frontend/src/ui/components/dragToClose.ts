@@ -16,8 +16,7 @@ const CLOSE_PX = 80;
  * A sheet's top: the strip with its grabber, and its heading's row. shell.css gives the same its touch-action. A sheet
  * that draws its own top, such as Capture's, names it here.
  */
-const HEAD = 'h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)';
-const TOP = `.sheetgrab, .sheetgrab + :is(button, img, ${HEAD}), .sheetgrab + * > :is(${HEAD}):first-child, .capgrab, .cltop, .misstop, .taskpoptop`;
+const TOP = '.sheetgrab, .sheethead, .capgrab, .cltop, .misstop, .taskpoptop';
 /** What's typed in or set there keeps its own drags. */
 const FIELDS = 'input, select, textarea, [contenteditable="true"]';
 /** A finger on a button or a ticked choice there drags the sheet once it's down this far, so a tap that wobbles is still a tap. */

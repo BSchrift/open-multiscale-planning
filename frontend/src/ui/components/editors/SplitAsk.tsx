@@ -95,7 +95,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
       }}
     >
       <div id={`${id}-what`}>{what}</div>
-      <div className="strong small" id={`${id}-q`}>
+      <div className={props.sheet ? 'sr' : 'strong small'} id={`${id}-q`}>
         {question}
       </div>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>

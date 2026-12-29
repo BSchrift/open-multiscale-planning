@@ -67,7 +67,6 @@ export function PlanningTimes(props: {
 
   return (
     <Sheet label={title} onClose={onClose}>
-      <h2>{title}</h2>
       <p className="quiet">
         <About minutes={estimate.minutes} after={estimateSource(estimate)} />
       </p>
@@ -128,9 +127,6 @@ export function PlanningTimes(props: {
           Plan them at separate times
         </Button>
       )}
-      <Button type="button" onClick={onClose}>
-        Close
-      </Button>
     </Sheet>
   );
 }

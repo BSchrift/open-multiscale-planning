@@ -105,8 +105,6 @@
 /* Two or more overdue: one line over the list, and the sheet that moves them all. */
 :where([data-layout]) .planning .ovline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
 :where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--danger);font-weight:var(--fw-strong)}
-:where([data-layout]) .ovhead{display:flex;align-items:flex-start;gap:var(--space-2)}
-:where([data-layout]) .ovhead h2{flex:1 1 auto;min-width:0;margin:0}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
 :where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout]) .ovrow>input{justify-self:center;margin:var(--space-3) 0 0}
@@ -135,8 +133,6 @@
 /* Add suggested: the list under each project with each one's time, the week's grid beside it on desktop, the footer pinned. */
 :where([data-layout]) .sgsheet{display:flex;flex-direction:column}
 :where([data-layout='desktop']) .sheet.sgsheet{max-width:min(1240px, 94vw);max-height:calc(100vh - 2 * var(--space-8))}
-:where([data-layout]) .sgtitle{flex:1 1 auto;min-width:0}
-:where([data-layout]) .sgtitle :is(h2,p){margin:0}
 :where([data-layout]) .sgbody{flex:1 1 auto;min-height:0;overflow:auto}
 :where([data-layout='desktop']) .sgbody{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:var(--space-4);align-items:start}
 :where([data-layout]) .sglist{display:flex;flex-direction:column;gap:var(--space-3)}
@@ -190,9 +186,8 @@
 :where([data-layout='phone']) .planning .wsr{min-height:var(--tap);padding-block:var(--space-3)}
 :where([data-layout='phone']) .planning .wsr .mmeter{width:64px;height:6px}
 /* What a row opens: a task a line, its time, which opens its slider under it, and × to take it out of the week. */
-:where([data-layout]) .planning .pdhead{flex-wrap:nowrap;align-items:flex-start}
-:where([data-layout]) .planning .pdhead h2{display:flex;align-items:baseline;margin:0;font-size:var(--fs-heading);line-height:var(--lh-heading);overflow-wrap:anywhere}
-:where([data-layout]) .planning .pdhead h2>.ico{flex:none;align-self:center;margin-right:var(--space-2);color:var(--ink-3)}
+:where([data-layout]) .planning .pdtitle{display:flex;align-items:baseline;overflow-wrap:anywhere}
+:where([data-layout]) .planning .pdtitle>.ico{flex:none;align-self:center;margin-right:var(--space-2);color:var(--ink-3)}
 :where([data-layout]) .planning .pdrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:var(--space-2);min-height:var(--tap);border-top:1px solid var(--hairline);font-size:var(--fs-label);line-height:var(--lh-label)}
 :where([data-layout]) .planning button.pdtime{display:flex;align-items:center;min-height:var(--tap-compact);padding:0;border:0;background:transparent}
 :where([data-layout='phone']) .planning button.pdtime{min-height:var(--tap)}

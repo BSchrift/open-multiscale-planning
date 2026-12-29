@@ -19,6 +19,7 @@ import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { useLeave } from '../../components/editors/useLeave';
 
 /** What can be linked: the goal of a project or of a practice. */
 export interface Linked {
@@ -84,12 +85,16 @@ export function useLink(act: Act, goals: readonly Objective[]) {
   };
 }
 
+const NOT_ADDED = "This goal isn't added yet. Add it, or Cancel to drop it.";
+
 /** A goal's name, added with Enter or its button. Esc goes back, without closing whatever it sits in. */
 export function NewGoalForm(props: { label: string; submit: string; onAdd(title: string): Promise<boolean>; onCancel?(): void; autoFocus?: boolean }) {
   const { layout } = useApp();
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
-  const tie = useFieldError(error);
+  // In a sheet or a popover, which other presses close too.
+  const { saveRef } = useLeave(!!props.onCancel && !!title.trim(), () => undefined, setError, NOT_ADDED);
+  const tie = useFieldError(error !== NOT_ADDED && error);
   const btn = { size: 'compact' as const };
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -122,7 +127,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
             setError('');
           }}
         />
-        <Button {...btn} variant="primary" type="submit">
+        <Button ref={saveRef} {...btn} variant="primary" type="submit">
           {props.submit}
         </Button>
         {props.onCancel && (
@@ -154,7 +159,6 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
   };
   return (
     <Popover label={`Goal for ${item.title}`} onClose={props.onClose}>
-      {layout === 'phone' && <h2>{`Goal for ${item.title}`}</h2>}
       <div className="stack8 goalpick">
         {rows.map((r) => (
           <Button key={r.id ?? 'none'} {...btn} className="pickrow" type="button" aria-pressed={r.id === item.goal} onClick={() => void pick(r.id)}>

@@ -487,8 +487,16 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - In Search they end the project's meta line; in Capture's list and the add forms', the project's heading; in a menu,
     its item (`note`). A list the system draws has them after a middle dot: Garden shed · This stretch.
   - A screen reader hears them after the name.
-- **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
-  and are exported from it.
+- **`Sheet`** (`components/Sheet.tsx`), a dialog on desktop and a bottom sheet on phone: `<Sheet label="All picked tasks"
+  title="All tasks" under={<p className="small quiet">2 of 5 placed</p>} onClose={close}>`. It draws one heading, `title` or
+  else its `label`, with `under` in Meta below it, and an × named Close in the corner, so nothing in it only closes it: no
+  Close, no Done. Cancel stays where there's something to save, and in a question. The heading stays at the top as the
+  sheet scrolls, with a hairline under it then, but for the accessibility text sizes. On phone the grabber and the heading
+  drag it down. A sheet that draws its own top, as a task's popup does, draws the × there, in **`SheetHead`** where it can.
+  - Changes not saved keep it open on the ×, Esc, a press outside and a drag: it says so by the field, with focus on
+    Save. An editor inside says when it has any with `useLeave`, and the sheet asks it by itself.
+  - Capture keeps what's typed instead, for the next time it opens; its Cancel clears it.
+- **`Pill`** and **`useToast`** were built before the folder and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
   5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
   it, so a short time is easy to hit. Past 2h a quick drag goes stop to stop with the thumb under the finger, and a slow
@@ -514,7 +522,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
   focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Popover`** (`components/Popover.tsx`), also built before the folder: a small editor in place, below what it's in on
-  desktop and a sheet on phone. Given the row it's about, `<Popover label="Kitchen renovation" at={row}>`, it's beside
+  desktop, with a heading only when it's given a `title`, and a sheet on phone. Given the row it's about, `<Popover label="Kitchen renovation" at={row}>`, it's beside
   that row with an arrow at it, so the list's other rows stay in sight, and one press on another row goes on to that
   one's. It's on the row's left, or its right with no room there, or in a window with room for neither, under or over it;
   it keeps 16px from the window's edges and scrolls inside when it's taller. It's 360px wide, `--raised` edged in
@@ -588,7 +596,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Yes, still wanted | **Keep** | | Kept {name}. | an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
-| Leave a view | **Close** | | | popups, sheets and editors |
+| Leave a view | **Close**, an × in its corner | | | popups, sheets and editors |
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
 - **A question's Cancel, or Back, comes first and its Yes last,** as Delete's do.

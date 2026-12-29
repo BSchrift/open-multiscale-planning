@@ -303,6 +303,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
               )}
             </>
           )}
+          <Button variant="icon" size="compact" icon="close" label="Close" type="button" onClick={props.onClose} />
         </div>
       </div>
 

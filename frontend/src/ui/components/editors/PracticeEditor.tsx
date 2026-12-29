@@ -382,6 +382,8 @@ export function PracticeFields(props: {
 }
 
 /** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */
+const NOT_ADDED = "This practice isn't added yet. Add it, or Cancel to drop it.";
+
 export function PracticeAdd(props: {
   goals: readonly Objective[];
   objectiveId: string | null;
@@ -397,7 +399,8 @@ export function PracticeAdd(props: {
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const [schedule, setSchedule] = useState(newSchedule);
   const [error, setError] = useState('');
-  const tie = useFieldError(error);
+  const { saveRef, leave } = useLeave(!!title.trim(), props.onClose, setError, NOT_ADDED);
+  const tie = useFieldError(error !== NOT_ADDED && error);
   const [daysError, setDaysError] = useState('');
   const monday = useRef<HTMLInputElement>(null);
   const add = useMutation(async (w, fields: Fields<'practice'>) => {
@@ -432,9 +435,8 @@ export function PracticeAdd(props: {
   };
 
   return (
-    <SheetOnPhone label="Add practice" onClose={props.onClose}>
+    <SheetOnPhone label="Add practice" title="Add practice" onClose={leave}>
       <form className="stack8 editor" aria-label="Add practice" onSubmit={save}>
-        <h2>Add practice</h2>
         <label className="popfield">
           Name
           <input
@@ -465,7 +467,7 @@ export function PracticeAdd(props: {
           </div>
         )}
         <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
+          <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
             Add practice
           </Button>
           <Button size="compact" type="button" onClick={props.onClose}>

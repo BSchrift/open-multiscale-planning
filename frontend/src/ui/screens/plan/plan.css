@@ -585,11 +585,6 @@
   border-color: var(--oneoff-ink);
 }
 
-/* Later's heading: Close goes under it once there's no room beside. */
-[data-layout] .laterhead {
-  flex-wrap: wrap;
-}
-
 /* A task in planning's previews of a goal's own tasks and Later one offs, with its answers beside its name: the name keeps
    room to read, and once the buttons leave too little, as at the larger text sizes, they go under it, kept together on
    one line. */

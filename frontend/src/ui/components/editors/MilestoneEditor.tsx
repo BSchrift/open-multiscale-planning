@@ -2,7 +2,7 @@
 // Editing previews what a new date does to the project's status, and holds Mark done, Mark not done and Drop. Its fields
 // wait for Save, and Esc or a click outside keeps any changes rather than dropping them.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatDate, isDay, today } from '../../../core/dates';
 import {
@@ -34,6 +34,7 @@ import { Button } from '../ds/Button';
 import { Checkbox } from '../ds/Checkbox';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { useApp } from '../../app/store';
 
 
 /** How a milestone's diamond reads: solid in the plan, hollow not, red when overdue, grey once met. */
@@ -62,26 +63,36 @@ export function MilestoneEditor(props: { plan: ProjectPlan; ctx: PlanContext; mi
   const m = props.milestoneId ? plan.milestones.find((x) => x.id === props.milestoneId) : undefined;
   const [mode, setMode] = useState<'edit' | 'drop'>('edit');
   const label = m ? 'Edit milestone' : 'Add milestone';
-  const leave = useRef<(() => boolean) | null>(null);
   return (
-    <Popover label={label} onClose={() => (leave.current ? leave.current() : onClose())}>
+    <Popover
+      label={label}
+      title={
+        mode === 'edit' && (
+          <span className="mstitle">
+            <MilestoneDiamond state={m ? diamondFor(plan, m, ctx) : {}} />
+            {label}
+          </span>
+        )
+      }
+      onClose={onClose}
+    >
       {m && mode === 'drop' ? (
         <DropMilestone plan={plan} ctx={ctx} milestoneId={m.id} onBack={() => setMode('edit')} onDone={onClose} />
       ) : (
-        <Fields plan={plan} ctx={ctx} milestone={m} heading={label} onClose={onClose} onDrop={() => setMode('drop')} leaveRef={leave} />
+        <Fields plan={plan} ctx={ctx} milestone={m} onClose={onClose} onDrop={() => setMode('drop')} />
       )}
     </Popover>
   );
 }
 
+const NOT_ADDED = "This milestone isn't added yet. Add it, or Cancel to drop it.";
+
 function Fields(props: {
   plan: ProjectPlan;
   ctx: PlanContext;
   milestone?: Milestone;
-  heading: string;
   onClose(): void;
   onDrop(): void;
-  leaveRef: { current: (() => boolean) | null };
 }) {
   const { plan, ctx, milestone: m, onClose } = props;
   const ids = { start: useId(), due: useId() };
@@ -92,7 +103,8 @@ function Fields(props: {
   const [start, setStart] = useState(m?.start ?? '');
   const [startOpen, setStartOpen] = useState(!!m?.start);
   const [error, setError] = useState('');
-  const tie = useFieldError(error !== UNSAVED && error);
+  const phone = useApp().layout === 'phone';
+  const tie = useFieldError(error !== UNSAVED && error !== NOT_ADDED && error);
   const [last, setLast] = useState('');
 
   const add = useMutation(async (w, title: string) => {
@@ -110,13 +122,8 @@ function Fields(props: {
   const moved = m && dateChanged && dateValid ? withStatusLine(plan, moveMilestone(plan, m.id, due, ctx), ctx) : null;
   const draft: Milestone = m ?? { id: 'new', project_id: plan.project.id, title: name, due };
   const warnings = dateValid && (!m || dateChanged) ? milestoneWarnings({ ...plan, milestones: m ? plan.milestones : [...plan.milestones, draft] }, draft.id, due, ctx) : [];
-  // Adding stays as it was: Esc or a click outside closes it.
-  const { saveRef, leave } = useLeave(!!m && (name !== m.title || dateChanged || start !== (m.start ?? '')), onClose, setError);
-  const { leaveRef } = props;
-  useEffect(() => {
-    leaveRef.current = leave;
-    return () => void (leaveRef.current = null);
-  });
+  const { saveRef } = useLeave(m ? name !== m.title || dateChanged || start !== (m.start ?? '') : !!name.trim(), onClose, setError, m ? UNSAVED : NOT_ADDED);
+  const idle = !!last && !name.trim();
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -150,10 +157,6 @@ function Fields(props: {
 
   return (
     <form className="stack8 editor" onSubmit={save}>
-      <h2>
-        <MilestoneDiamond state={m ? diamondFor(plan, m, ctx) : {}} />
-        {props.heading}
-      </h2>
       <label className="popfield">
         Name
         <input
@@ -219,9 +222,12 @@ function Fields(props: {
         <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
           {m ? 'Save' : 'Add'}
         </Button>
-        <Button size="compact" type="button" onClick={onClose}>
-          {last && !name.trim() ? 'Close' : 'Cancel'}
-        </Button>
+        {/* With one just added and nothing typed there's nothing to cancel: the sheet's × closes it on phone. */}
+        {!(phone && idle) && (
+          <Button size="compact" type="button" onClick={onClose}>
+            {idle ? 'Close' : 'Cancel'}
+          </Button>
+        )}
       </div>
       {/* Act at once, each with its Undo, so they sit apart from Save and Cancel. */}
       {m && (

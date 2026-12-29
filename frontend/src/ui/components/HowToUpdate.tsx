@@ -29,7 +29,6 @@ export function HowToUpdate(props: { download: string; onClose(): void }) {
   const root = document.querySelector<HTMLElement>('[data-layout]');
   const sheet = (
     <Sheet label="Install the new Mac app" describedBy="howto-why" onClose={props.onClose}>
-      <h2>Install the new Mac app</h2>
       <p id="howto-why" className="quiet">
         This is the last time you install Multiscale by hand. Your plans stay as they are: they're saved on this Mac and synced.
       </p>
@@ -42,9 +41,6 @@ export function HowToUpdate(props: { download: string; onClose(): void }) {
       <div className="row">
         <Button variant="primary" type="button" onClick={() => void platform.openExternal(props.download)}>
           Download the app
-        </Button>
-        <Button type="button" onClick={props.onClose}>
-          Close
         </Button>
       </div>
     </Sheet>

@@ -254,28 +254,26 @@ export function Item(props: {
   const popovers = (
     <>
       {open === 'links' && (
-        <Popover label="Attachments" onClose={() => setOpen(null)}>
-          <div className="between attachhead">
-            <h2 id={ids.links} className="strong">
-              Attachments
-            </h2>
-            {close}
-          </div>
+        <Popover label="Attachments" {...(phone ? { title: <span id={ids.links}>Attachments</span> } : {})} onClose={() => setOpen(null)}>
+          {!phone && (
+            <div className="between attachhead">
+              <h2 id={ids.links} className="strong">
+                Attachments
+              </h2>
+              {close}
+            </div>
+          )}
           <Attachments taskId={task.id} onWrite={props.onAttachment} labelledBy={ids.links} start={adding} />
         </Popover>
       )}
       {open === 'details' &&
         (phone ? (
           <Sheet label="Add details" onClose={() => setOpen(null)}>
-            <h2>Add details</h2>
             {details.map((d) => (
               <Button key={d.id} icon={d.icon} type="button" onClick={() => choose(d.id)}>
                 {d.label}
               </Button>
             ))}
-            <Button type="button" onClick={() => setOpen(null)}>
-              Cancel
-            </Button>
           </Sheet>
         ) : (
           <Menu label="Add details" entries={details} at={detailsAt.current} onChoose={choose} onClose={closeDetails} />

@@ -12,7 +12,6 @@ import { still } from '../../app/motion';
 import { useApp, useQuery } from '../../app/store';
 import type { AddItem } from '../../components/AddMenu';
 import { Sheet } from '../../components/Sheet';
-import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { FitPop } from '../../components/week/FitPop';
 import type { FitAdd } from '../../components/week/FitPop';
@@ -205,10 +204,6 @@ function FitSheet(props: { numbers: WeekNumbers; onClose(): void }) {
   const kinds = weekSegments(n).filter((g) => g.cls !== 'seg-events');
   return (
     <Sheet label="Does it fit?" onClose={props.onClose}>
-      <div className="between">
-        <h2>Does it fit?</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
       <div>
         <span className="fitbig">{formatMinutes(n.planned.total)}</span> planned
       </div>

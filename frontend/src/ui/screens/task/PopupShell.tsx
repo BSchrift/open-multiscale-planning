@@ -1,8 +1,8 @@
 // The popup's frame, the same for everything that opens in it: a task, a practice, a project and a planning block. A sheet on
 // phone and a centred dialog on desktop. Top to bottom: its name, read as the heading, which a tap turns into a field to
-// rename it; then its body, what can be done to it first and then its fields; then its bar, with the record's own way to
-// go on the left, such as Delete task…, which asks in the bar's place, then Cancel and Save. With nothing to save, as for
-// planning, the bar has Close alone. Focus starts on the name, so the phone's keyboard stays down until a field is tapped.
+// rename it, and the × that closes it; then its body, what can be done to it first and then its fields; then its bar, with the record's own way to
+// go on the left, such as Delete task…, which asks in the bar's place, then Cancel and Save. With nothing to save or
+// delete, as for planning, there's no bar. Focus starts on the name, so the phone's keyboard stays down until a field is tapped.
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode, Ref } from 'react';
@@ -103,11 +103,7 @@ export function PopupShell(props: {
                 )}
               </h2>
             )}
-            {!phone && (
-              <button className="taskpopclose" type="button" aria-label="Close" onClick={props.leave}>
-                <Icon name="close" />
-              </button>
-            )}
+            <Button variant="icon" size="compact" icon="close" label="Close" type="button" onClick={props.leave} />
           </div>
           {props.top}
         </div>
@@ -121,7 +117,7 @@ export function PopupShell(props: {
             </div>
           )}
         </div>
-        <div className="taskpopbar">
+        {(props.remove || props.save) && <div className="taskpopbar">
           {props.remove && !asking && (
             <button ref={removeRef} className="link taskpopdelete" type="button" onClick={props.remove.what ? () => setAsking(true) : props.remove.run}>
               {props.remove.label}
@@ -129,21 +125,19 @@ export function PopupShell(props: {
           )}
           {props.remove?.what && asking ? (
             <DeleteQuestion what={props.remove.what} busy={props.remove.busy} onYes={props.remove.run} onCancel={keep} />
-          ) : props.save ? (
-            <>
-              <Button type="button" onClick={props.close}>
-                Cancel
-              </Button>
-              <Button ref={props.save.ref} variant="primary" type="submit" onClick={props.save.pressed}>
-                Save
-              </Button>
-            </>
           ) : (
-            <Button className="taskpopclosebar" type="button" onClick={props.close}>
-              Close
-            </Button>
+            props.save && (
+              <>
+                <Button type="button" onClick={props.close}>
+                  Cancel
+                </Button>
+                <Button ref={props.save.ref} variant="primary" type="submit" onClick={props.save.pressed}>
+                  Save
+                </Button>
+              </>
+            )
           )}
-        </div>
+        </div>}
       </form>
     </Sheet>
   );

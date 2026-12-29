@@ -49,7 +49,7 @@ describe('switching accounts', () => {
       // The dialog itself has focus, so Enter can't erase by accident, and the warning is read out with its name.
       expect(dialog).toHaveFocus();
       expect(dialog).toHaveAccessibleDescription(`${QUESTION} 2 changes haven't synced and will be lost.`);
-      expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Erase and sign in']);
+      expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Cancel', 'Erase and sign in']);
     });
 
     it('says one change in the singular, and nothing about changes when there are none', async () => {

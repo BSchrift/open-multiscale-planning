@@ -105,11 +105,7 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
   const noteId = useId();
   const btn = { className: props.phone ? 'grow' : undefined };
   return (
-    <Sheet label={project.title} onClose={props.onClose}>
-      <div>
-        <h2>{project.title}</h2>
-        <div className="small quiet">{`Goal: ${props.goal}. Runs ${formatDate(project.start)} to ${formatDate(project.end)}.`}</div>
-      </div>
+    <Sheet label={project.title} under={<div className="small quiet">{`Goal: ${props.goal}. Runs ${formatDate(project.start)} to ${formatDate(project.end)}.`}</div>} onClose={props.onClose}>
       <div className="pillrow">
         <Pill tone={st.tone}>{st.pill}</Pill> <span className="small">{st.word}</span>
       </div>
@@ -117,9 +113,6 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
       <div className="row">
         <Button {...btn} type="button" aria-describedby={noteId} onClick={props.onOpen}>
           Open project in Plan
-        </Button>
-        <Button {...btn} type="button" onClick={props.onClose}>
-          Close
         </Button>
       </div>
       <p id={noteId} className="small quiet">
@@ -200,12 +193,8 @@ function BacklogPreview(props: {
     return made;
   };
   return (
-    <Sheet label={backlogTitle(goal.title)} onClose={props.onClose}>
+    <Sheet label={backlogTitle(goal.title)} title="No project" under={<div className="small quiet">{goal.title}</div>} onClose={props.onClose}>
       <div ref={root} className="stack8">
-        <div>
-          <div className="small quiet">{goal.title}</div>
-          <h2>No project</h2>
-        </div>
         {open.length > 0 && (
           <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
             {/* One button that changes its words, so focus stays on it either way. */}
@@ -308,9 +297,6 @@ function BacklogPreview(props: {
         <div className="row">
           <Button {...btn} type="button" data-open aria-describedby={noteId} onClick={props.onOpen}>
             Open in Plan
-          </Button>
-          <Button {...btn} type="button" onClick={props.onClose}>
-            Close
           </Button>
         </div>
         <p id={noteId} className="small quiet">
@@ -509,7 +495,6 @@ export function GoalsStep(props: {
                   </Button>
                   {menu === g.id && (
                     <Popover label={g.title} onClose={() => setMenu(null)}>
-                      {phone && <h2>{g.title}</h2>}
                       <div className={phone ? 'stack8' : 'row'}>
                         <Button {...btn} type="button" onClick={() => goAway(g, notNowFields, notNowText(g))}>
                           Not now, ask again {formatDate(askAgain)}

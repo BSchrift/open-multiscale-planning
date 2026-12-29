@@ -10,7 +10,6 @@ import { Sheet } from '../../../components/Sheet';
 import { needWords } from './model';
 import type { NeedItem, PickView } from './model';
 import type { PickProps } from './PickStep';
-import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 
 export function needOf(view: PickView, next?: string) {
@@ -102,12 +101,6 @@ export function NeedDialog(props: PickProps & { phone: boolean; onClose(): void;
   ];
   return (
     <Sheet label={`Need you (${words.n})`} onClose={props.onClose}>
-      <div className="between">
-        <h2>{`Need you (${words.n})`}</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
       {words.n === 0 && <p className="small">{words.line}</p>}
       {groups.map(([head, items, kind], i) =>
         items.length ? (

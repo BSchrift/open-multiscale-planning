@@ -73,7 +73,7 @@ test('quiet buttons are centred on their words and clear of what is beside them,
   await pane(page, 'Inbox').getByRole('button', { name: 'Filter by tag, showing all' }).click();
   await page.getByRole('option', { name: /^#errands/ }).click();
   await centred(page, 'the tag picker');
-  await (phone ? page.getByRole('dialog', { name: 'Tags' }).getByRole('button', { name: 'Done' }).click() : page.keyboard.press('Escape'));
+  await (phone ? page.getByRole('dialog', { name: 'Tags' }).getByRole('button', { name: 'Close' }).click() : page.keyboard.press('Escape'));
   await centred(page, 'the Inbox with a tag chosen');
   await pane(page, 'Inbox').getByRole('button', { name: 'Show all' }).click();
 

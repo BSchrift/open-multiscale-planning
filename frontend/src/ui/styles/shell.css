@@ -481,12 +481,59 @@ p {
   background: var(--line);
 }
 
-[data-layout='phone'] .pksheet > .sheetgrab {
-  margin-bottom: calc(-1 * var(--space-3));
+[data-layout='phone'] :is(.sheetgrab, .sheethead, .taskpoptop) {
+  touch-action: none;
 }
 
-[data-layout='phone'] :is(.sheetgrab, .sheetgrab + :is(button, img, h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)), .sheetgrab + * > :is(h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)):first-child, .taskpoptop) {
-  touch-action: none;
+/* A sheet's heading and its × (Sheet.tsx), in line with each other and as near the sheet's edges as its words are: the ×
+   is as big to press as any icon button, reaching past what it draws. It stays at the top as the sheet scrolls, with a
+   line under it then. */
+.sheethead {
+  --x: var(--tap);
+  position: sticky;
+  top: calc(-1 * var(--space-2));
+  z-index: var(--z-raised);
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-4));
+  padding-inline: var(--space-4) calc(var(--space-4) + (var(--icon-md) - var(--x)) / 2);
+  border-bottom: var(--border-hairline) solid transparent;
+  background: var(--raised);
+}
+
+[data-layout='desktop'] .sheethead {
+  --x: var(--tap-compact);
+}
+
+[data-scrolled] > .sheethead {
+  border-bottom-color: var(--hairline);
+}
+
+.sheethead > div {
+  flex: 1;
+  min-width: 0;
+  padding-block: max(0px, (var(--x) - var(--lh-heading)) / 2);
+}
+
+.sheethead h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+  overflow-wrap: anywhere;
+}
+
+.sheethead > .btn {
+  flex: none;
+}
+
+/* At the accessibility text sizes a heading of several lines would hold too much of the sheet, so it scrolls with it. */
+[data-text='large'] .sheethead {
+  position: static;
 }
 
 [data-layout='phone'] .sheet {

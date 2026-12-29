@@ -5,7 +5,6 @@ import { useRef } from 'react';
 import type { DayListRow, NoDayRow } from '../../../core/dayList';
 import { dayListTitle } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
-import { Button } from '../ds/Button';
 import { Sheet } from '../Sheet';
 import { useDayRows } from './useDayRows';
 import { useNoDay } from './useNoDay';
@@ -17,18 +16,12 @@ export function DaySheet(props: { day: LocalDate; rows: readonly DayListRow[]; n
   const noDay = useNoDay({ rows: props.noDay, day: props.day, today: props.today, head });
   const title = dayListTitle(props.day, props.today);
   return (
-    <Sheet label={title} onClose={props.onClose}>
-      <h2 ref={head} tabIndex={-1}>
-        {title}
-      </h2>
+    <Sheet label={title} headRef={head} onClose={props.onClose}>
       <ul ref={list} role="list" className="dllist">
         {listed.map(draw)}
       </ul>
       {noDay.turn}
       {noDay.list}
-      <Button type="button" onClick={props.onClose}>
-        Close
-      </Button>
     </Sheet>
   );
 }

@@ -118,12 +118,6 @@ export function BacklogSheet(props: { goals: readonly BacklogGoal[]; dateOff: st
   const off = useId();
   return (
     <Sheet label="Which goal?" tall describedBy={props.dateOff ? off : undefined} onClose={onClose}>
-      <div className="between">
-        <h2>Which goal?</h2>
-        <Button type="button" onClick={onClose}>
-          Close
-        </Button>
-      </div>
       <DateOff id={off} when={props.dateOff} />
       <div className="pxbacklogpick">
         {goals.map((g) => (

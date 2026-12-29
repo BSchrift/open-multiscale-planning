@@ -3,7 +3,10 @@
 [data-layout] .sheet.missed { display: flex; flex-direction: column; gap: 0; overflow: visible; }
 [data-layout] .missed .misstop { position: relative; flex: none; }
 [data-layout] .missed .misshead { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; }
-[data-layout] .missed .misshead h2 { margin: 0; }
+[data-layout] .missed .misshead h2 { margin: 0; color: var(--ink); font-size: var(--fs-heading); line-height: var(--lh-heading); }
+/* The × is at the end, its icon in line with the rows' edge, whatever else is on the line. */
+[data-layout] .missed .misshead > .btn { flex: none; margin-inline: auto calc((var(--icon-md) - var(--tap)) / 2); }
+[data-layout='desktop'] .missed .misshead > .btn { margin-inline-end: calc((var(--icon-md) - var(--tap-compact)) / 2); }
 [data-layout] .missed .misscount { flex: 1; text-align: center; font-weight: var(--fw-strong); }
 [data-layout] .missed svg .solid { fill: currentColor; stroke: none; }
 

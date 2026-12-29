@@ -151,9 +151,6 @@ export function PickPhone(props: PickProps) {
           >
             Select
           </Button>
-          <Button type="button" onClick={closeSheet}>
-            Close
-          </Button>
         </Sheet>
       )}
     </>

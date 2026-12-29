@@ -180,7 +180,7 @@ describe("the note popup's tags", () => {
     await userEvent.click(within(popup()).getByRole('button', { name: 'Add tag' }));
     const sheet = screen.getByRole('dialog', { name: 'Tags' });
     await userEvent.click(await within(sheet).findByRole('option', { name: '#home, 1 item' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(fieldPills()).toEqual(['#home']);
     expect(await tagsOn(t, 'note:n4')).toBeNull();
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));

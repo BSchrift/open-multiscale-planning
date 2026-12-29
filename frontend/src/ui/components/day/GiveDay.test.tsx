@@ -148,12 +148,14 @@ describe('GiveDay', () => {
     expect(await screen.findByRole('button', { name: 'Wed, change day: Fix the gate' })).toHaveTextContent(/^$/);
   });
 
-  it('on phone opens as a sheet, with Cancel', async () => {
+  it('on phone opens as a sheet, with no Cancel, since a day is given at once', async () => {
     await row({}, {}, { layout: 'phone' });
     await open('Add day: Fix the gate');
     const sheet = screen.getByRole('dialog', { name: 'Day for Fix the gate' });
     expect(sheet).toHaveAttribute('aria-modal', 'true');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(within(sheet).getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
+    expect(within(sheet).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

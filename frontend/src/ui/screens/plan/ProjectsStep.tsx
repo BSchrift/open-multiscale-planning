@@ -438,7 +438,6 @@ function ProjectRow(props: RowProps) {
   );
   const menuSheet = menu && (
     <Popover label={project.title} onClose={leave}>
-      {phone && <h2>{project.title}</h2>}
       {asking && !tasksOpen ? (
         <DropQuestion name={project.title} left={stat.leftMin} onYes={() => close('dropped')} onNo={() => setAsking(null)} back={() => dropRef.current} />
       ) : (

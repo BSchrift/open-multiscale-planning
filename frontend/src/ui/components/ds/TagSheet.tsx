@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { normalTag } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import { Sheet } from '../Sheet';
-import { Button } from './Button';
 import { TagChooser, tagRows } from './TagChooser';
 import type { TagRow } from './TagChooser';
 
@@ -29,12 +28,6 @@ export function TagSheet(props: {
   if (fresh && !rows.some((r) => r.tag === fresh)) rows.push({ tag: fresh, said: `New tag #${fresh}`, count: '', checked: false, fresh: true });
   return (
     <Sheet label="Tags" tall className="tagsheet" onClose={onClose}>
-      <div className="tagsheethead">
-        <h2>Tags</h2>
-        <Button variant="quiet" type="button" onClick={onClose}>
-          Done
-        </Button>
-      </div>
       <TagChooser groups={[{ key: 'all', rows }]} q={q} onSearch={setQ} colourOf={props.colourOf} phone whole onToggle={(tag) => props.onToggle(tag) && setQ('')}>
         {props.children}
       </TagChooser>

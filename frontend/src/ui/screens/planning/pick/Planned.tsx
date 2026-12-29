@@ -160,18 +160,19 @@ function PlannedPopup(props: PickProps & { row: Row; phone: boolean; at: HTMLEle
     if (said) toast.show(said.message, said.undo ? { undo: said.undo } : {});
   }, [over, phone, toast]);
   return (
-    <Popover label={row.title} at={props.at} onClose={onClose}>
+    <Popover
+      label={row.title}
+      title={
+        <span className="pdtitle">
+          {row.mark}
+          {row.title}
+        </span>
+      }
+      under={<div className="small quiet">{`${plural(n, row.practices ? 'practice' : 'task')} · ${formatMinutes(row.minutes)}`}</div>}
+      at={props.at}
+      onClose={onClose}
+    >
       <div ref={box} className="stack8 pdpop">
-        <div className="between pdhead">
-          <div>
-            <h2>
-              {row.mark}
-              {row.title}
-            </h2>
-            <div className="small quiet">{`${plural(n, row.practices ? 'practice' : 'task')} · ${formatMinutes(row.minutes)}`}</div>
-          </div>
-          {phone && <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />}
-        </div>
         {n > 0 ? (
           <ul className="picklist pdlist">
             {row.practices?.map((x, i) => (

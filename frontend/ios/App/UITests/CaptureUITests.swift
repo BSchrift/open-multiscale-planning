@@ -137,7 +137,9 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Tag", until: home)
         home.tap()
         let remove = app.webButton("Remove tag home")
-        app.tapWeb("Done", until: remove)
+        // The tags' own Close, after the scrims and Capture's, which have the same name.
+        app.tapLast("Close")
+        exists(remove)
         // Focus goes back to + Tag, which opened the sheet, so the name is tapped for the keyboard.
         app.tapWhenInReach(field)
         app.type("Ring the bank", into: field)

@@ -12,6 +12,7 @@ import { Button } from '../ds/Button';
 import { Popover } from '../Popover';
 import { useFocusLanding } from '../useFocusLanding';
 import { WeekCalendar } from './WeekCalendar';
+import { useApp } from '../../app/store';
 
 export function GiveDay(props: {
   task: Task;
@@ -37,6 +38,7 @@ export function GiveDay(props: {
   const box = useRef<HTMLDivElement>(null);
   const land = useFocusLanding();
   const titleId = useId();
+  const phone = useApp().layout === 'phone';
   // A repeat's days come from its schedule, changed in its popup.
   if (isRepeating(task) && !props.timeOnly) return null;
   const s = task.schedule?.type === 'once' ? task.schedule : null;
@@ -73,8 +75,7 @@ export function GiveDay(props: {
         </Button>
       )}
       {open && (
-        <Popover label={`${props.timeOnly ? 'Time' : 'Day'} for ${task.title}`} onClose={() => setOpen(false)}>
-          <h2 id={titleId}>{task.title}</h2>
+        <Popover label={`${props.timeOnly ? 'Time' : 'Day'} for ${task.title}`} title={<span id={titleId}>{task.title}</span>} onClose={() => setOpen(false)}>
           {!props.timeOnly && (
             <WeekCalendar
               days={days}
@@ -102,9 +103,11 @@ export function GiveDay(props: {
                 Remove from this week
               </Button>
             )}
-            <Button {...plain} onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
+            {!phone && (
+              <Button {...plain} onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+            )}
           </div>
         </Popover>
       )}

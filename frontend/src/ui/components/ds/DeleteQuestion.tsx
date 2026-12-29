@@ -45,7 +45,7 @@ export function DeleteQuestion(props: {
   const asked = props.sheet ? {} : { role: 'alertdialog', 'aria-labelledby': id, 'aria-describedby': line };
   const body = (
     <div ref={root} className={props.sheet ? 'delq' : 'delq boxed'} {...asked}>
-      <h2 id={id}>{question}</h2>
+      {!props.sheet && <h2 id={id}>{question}</h2>}
       {line && <div id={line}>{props.children}</div>}
       <div className="delqacts">
         <Button ref={cancel} type="button" onClick={onCancel}>
@@ -58,7 +58,7 @@ export function DeleteQuestion(props: {
     </div>
   );
   return props.sheet ? (
-    <Sheet label={question} {...(line ? { describedBy: line } : {})} onClose={onCancel}>
+    <Sheet label={question} className="delsheet" {...(line ? { describedBy: line } : {})} onClose={onCancel}>
       {body}
     </Sheet>
   ) : (

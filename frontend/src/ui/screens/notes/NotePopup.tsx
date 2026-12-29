@@ -25,6 +25,7 @@ import '../task/task.css';
 import { PopupShell } from '../task/PopupShell';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
+import { SheetHead } from '../../components/Sheet';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };
 const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task', home: null, inbox: true };
@@ -158,12 +159,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
         phone &&
         homes && (
           <div className="nbelongsview stack8">
-            <div className="between">
-              <h2>Belongs to</h2>
-              <Button type="button" onClick={closePicking}>
-                Close
-              </Button>
-            </div>
+            <SheetHead title="Belongs to" onClose={closePicking} />
             <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
           </div>
         )

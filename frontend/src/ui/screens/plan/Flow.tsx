@@ -946,7 +946,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           {!big && fitBar}
         </div>
         {changing && (
-          <Sheet label="Change dates" onClose={() => (leaveDates.current ? leaveDates.current() : setChanging(false))}>
+          <Sheet label="Change dates" onClose={() => setChanging(false)}>
             {nextDates}
           </Sheet>
         )}

@@ -71,7 +71,19 @@ const BUSY_CHECK_MS = 250;
  * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
  * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
  */
-export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; ownTop?: boolean; children: ReactNode }) {
+export function PromptFrame(props: {
+  label: string;
+  said?: string;
+  asked?: boolean;
+  onClose(): void;
+  tall?: boolean;
+  sheet?: string;
+  ownTop?: boolean;
+  /** Its heading: the sheet's on phone, and at the top of the corner panel, with `under` over it there. */
+  title?: ReactNode;
+  under?: ReactNode;
+  children: ReactNode;
+}) {
   const { layout } = useApp();
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
@@ -92,26 +104,33 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
   if (!ready) return null;
   if (layout === 'phone' || props.sheet) {
     return (
-      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})} ownTop={!!props.ownTop}>
+      <Sheet
+        label={props.label}
+        title={props.title}
+        under={props.under && <div className="small quiet">{props.under}</div>}
+        onClose={props.onClose}
+        {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}
+        ownTop={!!props.ownTop}
+      >
         {props.children}
       </Sheet>
     );
   }
-  return <DesktopPrompt {...props} />;
+  return (
+    <DesktopPrompt {...props}>
+      {props.title && (
+        <div>
+          <div className="small quiet">{props.under}</div>
+          <div className="strong">{props.title}</div>
+        </div>
+      )}
+      {props.children}
+    </DesktopPrompt>
+  );
 }
 
 function useTask(block: BlockRow) {
   return useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
-}
-
-function Heading(props: { over: ReactNode; title: ReactNode }) {
-  const { layout } = useApp();
-  return (
-    <div>
-      <div className="small quiet">{props.over}</div>
-      {layout === 'phone' ? <h2>{props.title}</h2> : <div className="strong">{props.title}</div>}
-    </div>
-  );
 }
 
 /**
@@ -129,8 +148,7 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
   return (
     // Asked for: from Partly, Stop for now or a notification.
-    <PromptFrame label="How much is left?" asked onClose={props.onClose}>
-      <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
+    <PromptFrame label="How much is left?" title="How much is left?" under={<BlockName block={block} className="rowname" />} asked onClose={props.onClose}>
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
@@ -160,8 +178,7 @@ function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void 
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
-    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
-      <Heading over="Block ended" title={<BlockName block={block} />} />
+    <PromptFrame label="Block ended" said={ended(block)} title={<BlockName block={block} />} under="Block ended" asked={props.asked} onClose={props.onClose}>
       {minutes !== null && (
         <div className="stack8">
           <div className="between">
@@ -227,8 +244,7 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   // Resume would stretch an earlier day's block into today, so only the day's own block offers it.
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   return (
-    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
-      <Heading over="Block ended" title={<BlockName block={block} />} />
+    <PromptFrame label="Block ended" said={ended(block)} title={<BlockName block={block} />} under="Block ended" asked={props.asked} onClose={props.onClose}>
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">
         <div className="row">
@@ -275,8 +291,13 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
   const actions = useBlockActions();
   const ago = Math.max(1, Math.round((clock.now() - instantMs(block.start)) / 60_000));
   return (
-    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} onClose={props.onClose}>
-      <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
+    <PromptFrame
+      label="Have you started?"
+      said={block.title ? `Have you started ${block.title}?` : undefined}
+      title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'}
+      under={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`}
+      onClose={props.onClose}
+    >
       <div className="stack8">
         <div className="row">
           <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>

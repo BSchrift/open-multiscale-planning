@@ -9,7 +9,6 @@ import type { KeyboardEvent } from 'react';
 import { count, mark, optionId, RowName, SearchList, step } from './SearchList';
 import type { Choice } from './SearchList';
 import { Sheet } from './Sheet';
-import { Button } from './ds/Button';
 import { Icon } from './ds/Icon';
 
 export interface SelectOption {
@@ -164,12 +163,6 @@ export function SearchSelect(props: {
         </button>
         {open && (
           <Sheet label={label} tall className="pksheet" onClose={close}>
-            <div className="between">
-              <h2>{label}</h2>
-              <Button type="button" onClick={close}>
-                Close
-              </Button>
-            </div>
             {field(props.placeholder, true)}
             {list}
           </Sheet>

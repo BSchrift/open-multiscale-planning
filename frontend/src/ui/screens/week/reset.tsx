@@ -103,7 +103,6 @@ export function ResetWeek(props: {
       )}
       {asking && (
         <Sheet label={`${label}?`} describedBy={describedBy} onClose={() => setAsking(false)}>
-          <h2>{`${label}?`}</h2>
           <div id={describedBy} className="stack8">
             {goes.length > 0 && (
               <>

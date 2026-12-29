@@ -8,6 +8,7 @@ import { useApp } from '../../app/store';
 import { keepQuestion } from './PracticeSchedule';
 import type { KeepChoice } from './PracticeSchedule';
 import { Button } from '../ds/Button';
+import { Sheet } from '../Sheet';
 
 export function KeepAsk(props: {
   practice: Practice;
@@ -17,6 +18,8 @@ export function KeepAsk(props: {
   wasMin: Minutes;
   onKeep(choice: KeepChoice): void;
   onNo(): void;
+  /** Over the page, as on phone where the question has no room beside the day, with the question for its heading. */
+  sheet?: boolean;
 }) {
   const { layout } = useApp();
   const id = useId();
@@ -26,7 +29,7 @@ export function KeepAsk(props: {
   useEffect(() => setSaid(q ? `${q.what} ${q.question}` : ''), [q?.what, q?.question]);
   if (!q) return null;
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
-  return (
+  const asked = (
     <div
       className="panel stack8 wkask"
       role="group"
@@ -39,7 +42,7 @@ export function KeepAsk(props: {
       }}
     >
       <div id={`${id}-what`}>{q.what}</div>
-      <div className="strong small" id={`${id}-q`}>
+      <div className={props.sheet ? 'sr' : 'strong small'} id={`${id}-q`}>
         {q.question}
       </div>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>
@@ -57,5 +60,12 @@ export function KeepAsk(props: {
         {said}
       </div>
     </div>
+  );
+  return props.sheet ? (
+    <Sheet label={q.question} onClose={props.onNo}>
+      {asked}
+    </Sheet>
+  ) : (
+    asked
   );
 }

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createEvent, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -858,17 +858,70 @@ describe('Sheet', () => {
     await userEvent.click(opener);
     expect(screen.getByRole('dialog', { name: 'Edit' })).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByRole('dialog')).toHaveFocus();
+    // The × is a button of the dialog too, and the first.
+    const close = within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' });
+    await userEvent.tab();
+    expect(close).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByText('first')).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByText('last')).toHaveFocus();
     await userEvent.tab();
-    expect(screen.getByText('first')).toHaveFocus();
+    expect(close).toHaveFocus();
     await userEvent.tab({ shift: true });
     expect(screen.getByText('last')).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(opener).toHaveFocus();
+  });
+
+  it.each(['desktop', 'phone'] as const)('has one heading, its name or a title of its own with a line under it, and an × that closes it, on %s', async (layout) => {
+    const onClose = vi.fn();
+    const view = await inApp(<Sheet label="Edit" onClose={onClose}>{null}</Sheet>, layout);
+    expect(within(screen.getByRole('dialog', { name: 'Edit' })).getByRole('heading')).toHaveTextContent('Edit');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    view.unmount();
+    await inApp(<Sheet label="All picked tasks" title="All tasks" under={<p>2 of 5 placed</p>} onClose={onClose}>{null}</Sheet>, layout);
+    const dialog = screen.getByRole('dialog', { name: 'All picked tasks' });
+    expect(within(dialog).getAllByRole('heading').map((h) => h.textContent)).toEqual(['All tasks']);
+    expect(within(dialog).getByText('2 of 5 placed')).toBeVisible();
+  });
+
+  it.each(['desktop', 'phone'] as const)('with changes in it not saved, the ×, Esc and a press outside leave it open and say so, on %s', async (layout) => {
+    const onClose = vi.fn();
+    function Editor() {
+      const [name, setName] = useState('');
+      const [error, setError] = useState('');
+      const { saveRef } = useLeave(!!name, onClose, setError);
+      return (
+        <form>
+          <input aria-label="Name" value={name} onChange={(e) => (setName(e.target.value), setError(''))} />
+          <p>{error}</p>
+          <button ref={saveRef}>Save</button>
+        </form>
+      );
+    }
+    // The sheet itself hears of the form in it: nothing passes the form's way out to it.
+    await inApp(<Sheet label="Add goal" onClose={onClose}><Editor /></Sheet>, layout);
+    const ways = [
+      () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })),
+      () => userEvent.keyboard('{Escape}'),
+      () => userEvent.click(document.querySelector(layout === 'phone' ? '.scrim' : '.overlay')!),
+    ];
+    for (const leave of ways) {
+      await userEvent.type(screen.getByLabelText('Name'), 'R');
+      expect(screen.queryByText(UNSAVED)).toBeNull();
+      await leave();
+      expect(screen.getByText(UNSAVED)).toBeVisible();
+      expect(screen.getByText('Save')).toHaveFocus();
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.clear(screen.getByLabelText('Name'));
+    for (const [i, leave] of ways.entries()) {
+      await leave();
+      expect(onClose).toHaveBeenCalledTimes(i + 1);
+    }
   });
 
   it('returns focus to the opener when a field inside took focus with autoFocus', async () => {
@@ -960,21 +1013,18 @@ describe('Sheet', () => {
       fireEvent.pointerUp(window, { clientY: 200 + dy, pointerId: 1, pointerType: 'touch' });
     };
     const strip = () => document.querySelector('.sheetgrab')!;
+    const close = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' });
 
-    it('closes from its strip, its heading and a button beside that, and from nothing under them', async () => {
-      const [onClose, pressed] = [vi.fn(), vi.fn()];
+    it('closes from its strip, its heading and the × beside that, and from nothing under them', async () => {
+      const onClose = vi.fn();
       await inApp(
         <Sheet label="Edit" onClose={onClose}>
-          <div className="between">
-            <h2>Edit</h2>
-            <button onClick={pressed}>Done</button>
-          </div>
           <p>Under it</p>
           <h2>Further down</h2>
         </Sheet>,
         'phone',
       );
-      for (const [i, el] of [strip(), screen.getByRole('heading', { name: 'Edit' }), screen.getByText('Done')].entries()) {
+      for (const [i, el] of [strip(), screen.getByRole('heading', { name: 'Edit' }), close()].entries()) {
         drag(el, 12);
         expect(onClose).toHaveBeenCalledTimes(i);
         drag(el, 120);
@@ -983,8 +1033,7 @@ describe('Sheet', () => {
       for (const el of [screen.getByText('Under it'), screen.getByText('Further down')]) drag(el, 300);
       expect(onClose).toHaveBeenCalledTimes(3);
       // A tap there that wobbles is still a tap.
-      const done = screen.getByText('Done');
-      fireEvent.pointerDown(done, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerDown(close(), { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
       fireEvent.pointerMove(window, { clientY: 206, pointerId: 1, pointerType: 'touch' });
       expect(screen.getByRole('dialog').style.transform).toBe('');
       fireEvent.pointerUp(window, { clientY: 206, pointerId: 1, pointerType: 'touch' });
@@ -1000,7 +1049,6 @@ describe('Sheet', () => {
         return (
           <Sheet label="Edit" onClose={leave}>
             <form>
-              <h2>Edit</h2>
               <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
               <p>{error}</p>
               <button ref={saveRef}>Save</button>
@@ -1025,10 +1073,7 @@ describe('Sheet', () => {
       const [outer, inner] = [vi.fn(), vi.fn()];
       await inApp(
         <Sheet label="Capture" onClose={outer}>
-          <h2>Capture</h2>
-          <Sheet label="Tags" onClose={inner}>
-            <h2>Tags</h2>
-          </Sheet>
+          <Sheet label="Tags" onClose={inner}>{null}</Sheet>
         </Sheet>,
         'phone',
       );
@@ -1083,6 +1128,20 @@ describe('Popover', () => {
     expect(onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByText('outside'));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('on phone is a sheet with its heading and ×, and on desktop has a heading only with a title', async () => {
+    const onClose = vi.fn();
+    const phone = await inApp(<Popover label="Add" onClose={onClose}>{null}</Popover>, 'phone');
+    expect(screen.getByRole('heading', { name: 'Add' })).toBeVisible();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledOnce();
+    phone.unmount();
+    const bare = await inApp(<Popover label="Add" onClose={onClose}>{null}</Popover>);
+    expect(screen.queryByRole('heading')).toBeNull();
+    bare.unmount();
+    await inApp(<Popover label="Edit milestone" title="First loaf" onClose={onClose}>{null}</Popover>);
+    expect(screen.getByRole('heading', { name: 'First loaf' })).toBeVisible();
   });
 
   it('stays open for a press in a popup it opened above it, or on a toast', async () => {

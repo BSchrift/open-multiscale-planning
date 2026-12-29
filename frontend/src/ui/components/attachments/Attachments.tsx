@@ -585,9 +585,6 @@ function AttachmentRow(props: { attachment: Attachment; kept: number; onRemove()
       {viewing && (
         <Sheet label={a.name} className="attachview" onClose={() => (URL.revokeObjectURL(viewing), setViewing(null))}>
           <img src={viewing} alt={a.name} />
-          <Button type="button" onClick={() => (URL.revokeObjectURL(viewing), setViewing(null))}>
-            Close
-          </Button>
         </Sheet>
       )}
     </li>

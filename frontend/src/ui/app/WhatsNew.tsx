@@ -77,7 +77,6 @@ function WhatsNewSheet(props: { lines: readonly WhatsNewEntry[]; onClose(): void
   const date = build ? formatDate(localDate(build * 1000, clock.zone())) : null;
   return (
     <Sheet label="Multiscale has been updated!" onClose={props.onClose}>
-      <h2>Multiscale has been updated!</h2>
       <h3>What's new</h3>
       {date && <p className="quiet">{date}</p>}
       <ul className="whatsnew">

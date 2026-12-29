@@ -25,8 +25,7 @@ export function AimsPopover(props: PickProps & { phone: boolean; onClose(): void
     props.onClose();
   };
   return (
-    <Popover label="Aims for this week" onClose={leave}>
-      <h2>Aims for this week</h2>
+    <Popover label="Aims for this week" title="Aims for this week" onClose={leave}>
       <div className="stack8 aimlist">
         {aims.map((a) => {
           const off = skipped.includes(a.bucket);

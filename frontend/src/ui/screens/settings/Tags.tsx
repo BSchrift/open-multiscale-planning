@@ -404,12 +404,6 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
   if (!phone) return <div className="tagcolourpop">{body}</div>;
   return (
     <Sheet label="Colour" className="tagcoloursheet" onClose={onClose}>
-      <div className="tagsheethead">
-        <h2>Colour</h2>
-        <Button variant="quiet" type="button" onClick={onClose}>
-          Done
-        </Button>
-      </div>
       {body}
     </Sheet>
   );

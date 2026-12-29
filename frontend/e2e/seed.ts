@@ -238,7 +238,7 @@ export async function expectBelongs(popup: Locator, place: string, phone: boolea
 }
 
 /** The question every delete asks first: in place of what asked, or a sheet of its own. */
-export const deleteQuestion = (page: Page, what: string): Locator => page.locator('.delq').filter({ has: page.getByRole('heading', { name: `Delete ${what}?`, exact: true }) });
+export const deleteQuestion = (page: Page, what: string): Locator => page.locator('.delq.boxed, .delsheet').filter({ has: page.getByRole('heading', { name: `Delete ${what}?`, exact: true }) });
 
 /** Yes to it, its focus on Cancel, so Enter alone deletes nothing. */
 export async function sayDelete(page: Page, what: string): Promise<void> {

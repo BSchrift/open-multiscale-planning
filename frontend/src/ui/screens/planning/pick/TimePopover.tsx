@@ -106,8 +106,7 @@ export function TimePopover(props: {
   const text = `${formatMinutes(shown)} of ${formatMinutes(left)}`;
   const ahead = formatMinutes(row.c.ahead);
   return (
-    <Popover label={row.title} onClose={leave}>
-      <h2>{row.title}</h2>
+    <Popover label={row.title} title={row.title} onClose={leave}>
       {full ? (
         <p className="small">{`${estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.`}</p>
       ) : (

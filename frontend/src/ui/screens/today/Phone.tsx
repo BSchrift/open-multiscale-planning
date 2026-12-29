@@ -39,7 +39,7 @@ import { useCalendarTags } from '../../components/blocks/useCalendarTags';
 import type { CalendarTags } from '../../components/blocks/BlockTags';
 import { matchesFilter, tagsOf } from '../../../core/tags';
 import { DoneLine } from '../done/DoneLine';
-import { TodaysNotes } from '../notes/NoteList';
+import { TodaysNotesSheet } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
 import { sayMinutes } from '../../components/editors/PracticeSchedule';
 import type { LaneItem, WeekData } from '../week/data';
@@ -67,7 +67,7 @@ import { dayWords, weekSaid } from '../../../core/dayWords';
 import { ConnectRow } from './ConnectRow';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
-import { canSchedule } from '../week/lane';
+import { canSchedule, SessionName, sessionLine } from '../week/lane';
 import { useWeekActions } from '../week/useWeekActions';
 import { ShiftDaysSheet } from '../week/shift';
 import { usePrompts } from './usePrompts';
@@ -526,14 +526,14 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             )}
             {panel?.kind === 'shiftDays' && <ShiftDaysSheet week={week} onClose={() => setPanel(null)} />}
             {panel?.kind === 'start' && (
-              <Sheet label="Start something" onClose={() => setPanel(null)} tall className="tdsheet">
-                <div className="between">
-                  <div>
-                    <h2>{startUntil ? `Free until ${formatTime(startUntil, clock.zone())}` : 'Free for the rest of the day'}</h2>
-                    {startUntil && <div className="small quiet">{`${minutesWords(Math.max(1, Math.round((instantMs(startUntil) - clock.now()) / 60_000)))} from now`}</div>}
-                  </div>
-                  <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
-                </div>
+              <Sheet
+                label="Start something"
+                title={startUntil ? `Free until ${formatTime(startUntil, clock.zone())}` : 'Free for the rest of the day'}
+                under={startUntil && <div className="small quiet">{`${minutesWords(Math.max(1, Math.round((instantMs(startUntil) - clock.now()) / 60_000)))} from now`}</div>}
+                onClose={() => setPanel(null)}
+                tall
+                className="tdsheet"
+              >
                 <NextUp data={data} onStarted={() => setPanel(null)} />
                 <p className="small quiet">Start puts it on the calendar from now, with Undo.</p>
               </Sheet>
@@ -723,12 +723,12 @@ function WaitingList(props: WaitingProps & { dropped: ReturnType<typeof useWeekA
   if (away) return null;
   return (
     <>
-    <Sheet label={other ? `Unscheduled ${weekSaid(other, current)}` : 'Unscheduled'} onClose={onClose} tall className={`tdsheet${big ? ' dlbig' : ''}${aside ? ' aside' : ''}`}>
-      <div className="between">
-        <div>
-          <h2 ref={head} tabIndex={-1}>
-            Unscheduled
-          </h2>
+    <Sheet
+      label={other ? `Unscheduled ${weekSaid(other, current)}` : 'Unscheduled'}
+      title="Unscheduled"
+      headRef={head}
+      under={
+        <>
           {other && (
             <div className="small quiet">{`${other === addWeeks(current, 1) ? 'Next week, ' : ''}${formatDate(other)} to ${formatDate(addDays(other, 6))}`}</div>
           )}
@@ -740,9 +740,12 @@ function WaitingList(props: WaitingProps & { dropped: ReturnType<typeof useWeekA
               <span className="sr">{`${total.count} unscheduled, ${sayMinutes(total.minutes)}`}</span>
             </div>
           )}
-        </div>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
-      </div>
+        </>
+      }
+      onClose={onClose}
+      tall
+      className={`tdsheet${big ? ' dlbig' : ''}${aside ? ' aside' : ''}`}
+    >
       <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={onClose} />
       {lane && all.length > 0 && ![...times.values()].some((s) => s.date === day) && <p className="small quiet">No open time {dayWords(day, on).said}</p>}
       {lane && (
@@ -776,7 +779,7 @@ function WaitingList(props: WaitingProps & { dropped: ReturnType<typeof useWeekA
     </Sheet>
     {/* A session's own sheet opens over this one, so closing it comes back to its row, focus and all. */}
     {item && lane && (
-      <Sheet label={item.title} onClose={() => setOpenId(null)}>
+      <Sheet label={item.title} title={<SessionName item={item} />} under={<div className="small quiet">{sessionLine(item)}</div>} onClose={() => setOpenId(null)}>
         <ToScheduleActions item={item} week={lane.week} onClose={() => setOpenId(null)} />
       </Sheet>
     )}
@@ -802,11 +805,7 @@ function NotesRow() {
           {notes.length === 1 ? '1 note' : `${notes.length} notes`}
         </button>
       </div>
-      {open && (
-        <Sheet label="Notes for today" onClose={() => setOpen(false)} tall>
-          <TodaysNotes notes={notes} />
-        </Sheet>
-      )}
+      {open && <TodaysNotesSheet notes={notes} onClose={() => setOpen(false)} />}
     </div>
   );
 }

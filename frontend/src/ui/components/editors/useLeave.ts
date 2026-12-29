@@ -11,9 +11,9 @@ const changedEditors = new Map<RefObject<HTMLButtonElement | null>, () => void>(
  * Whether something in `el` has changes that leaving would throw away, as a page swiped back from or a sheet swiped down
  * may. If so, it says they aren't saved, with focus on its save button.
  */
-export function asksFirst(el: Element): boolean {
+export function asksFirst(el: Element | null): boolean {
   for (const [save, ask] of changedEditors) {
-    if (!el.contains(save.current)) continue;
+    if (!save.current || !el?.contains(save.current)) continue;
     ask();
     return true;
   }

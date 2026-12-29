@@ -156,10 +156,9 @@ function choice(o: PlaceOption, typed: string, under: boolean): Choice {
     said: [under ? (o.said ?? o.label) : o.label, when].filter(Boolean).join(', '),
     className: [o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
-      <>
-        {o.kind === 'project' && <span className="projmark" aria-hidden="true" />}
-        <RowName end={when}>{mark(under ? (o.shown ?? o.label) : o.label, typed)}</RowName>
-      </>
+      <RowName mark={o.kind === 'project' && <span className="projmark" />} end={when}>
+        {mark(under ? (o.shown ?? o.label) : o.label, typed)}
+      </RowName>
     ),
   };
 }

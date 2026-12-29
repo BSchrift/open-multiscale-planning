@@ -49,20 +49,28 @@ export function mark(text: string, q: string): ReactNode {
 }
 
 /**
- * A row's name after its mark, wrapping in its own column, with quiet words such as a project's when at the end of its
- * last line, or under it where they don't fit.
+ * A row's mark, if it has one, on the first line of its name, which wraps in its own column beside it, with quiet words
+ * such as a project's when at the end of its last line, or under it where they don't fit.
  */
-export function RowName(props: { children: ReactNode; end?: ReactNode }) {
+export function RowName(props: { mark?: ReactNode; children: ReactNode; end?: ReactNode }) {
+  const ended = props.end ? ' ended' : '';
   return (
-    <span className={props.end ? 'pkname ended' : 'pkname'}>
-      {props.children}
-      {props.end && (
-        <>
-          {' '}
-          <span className="pkend">{props.end}</span>
-        </>
+    <>
+      {props.mark && (
+        <span className={`pklead${ended}`} aria-hidden="true">
+          {props.mark}
+        </span>
       )}
-    </span>
+      <span className={`pkname${ended}`}>
+        {props.children}
+        {props.end && (
+          <>
+            {' '}
+            <span className="pkend">{props.end}</span>
+          </>
+        )}
+      </span>
+    </>
   );
 }
 

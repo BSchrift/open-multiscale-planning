@@ -14,6 +14,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   gap: var(--space-1) var(--space-3);
   min-height: 40px;
   padding: var(--space-2) var(--space-4);
@@ -191,7 +192,16 @@
   overflow-wrap: anywhere;
 }
 
-[data-layout] .pkname.ended {
+/* Its mark, in the middle of the name's first line. */
+[data-layout] .pklead {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  align-items: center;
+  height: 1lh;
+}
+
+[data-layout] :is(.pklead, .pkname).ended {
   margin-block: calc(-1 * var(--space-1));
 }
 
@@ -210,7 +220,7 @@
 }
 
 /* A project's mark: the row's gap spaces it from the name. */
-[data-layout] .pkopt > .projmark {
+[data-layout] .pklead > .projmark {
   margin-right: 0;
 }
 

@@ -251,11 +251,14 @@ export function Picker(props: {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => choose(row)}
       >
-        <span className="pkmark" aria-hidden="true">
-          {mark_}
-        </span>
+        {row.kind !== 'project' && (
+          <span className="pkmark" aria-hidden="true">
+            {mark_}
+          </span>
+        )}
         {row.kind === 'project' ? (
           <RowName
+            mark={<span className="pkmark">{mark_}</span>}
             end={
               (goal || when) && (
                 <>

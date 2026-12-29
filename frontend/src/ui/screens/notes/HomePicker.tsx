@@ -126,8 +126,7 @@ export function HomeList(props: {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => props.onChoose(o)}
       >
-        {!o.home && <Icon name={o.inbox ? 'inbox' : 'note'} size={16} />}
-        <RowName end={[o.type, o.when].filter(Boolean).join(' · ')}>{o.label}</RowName>
+        <RowName mark={!o.home && <Icon name={o.inbox ? 'inbox' : 'note'} size={16} />} end={[o.type, o.when].filter(Boolean).join(' · ')}>{o.label}</RowName>
       </div>
     );
   };

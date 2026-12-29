@@ -4,7 +4,7 @@ import { addOneOff, choose, expectTapTarget, oneOffRow, openSeeded, pane, textSi
 import type { Seed } from './seed';
 
 // One offs beyond those oneoffs.spec.ts adds: a date range, monthly, a set time after it was last done and a flexible
-// window, each moved on by its own rule when ticked; dates changed in place; Delete task from its popup; and the weekdays and a row's day editor on phone at any text size.
+// window, each moved on by its own rule when ticked; Delete task from its popup; and the weekdays on phone at any text size.
 
 test.use({ timezoneId: 'America/Chicago' });
 

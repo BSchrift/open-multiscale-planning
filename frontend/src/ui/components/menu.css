@@ -61,7 +61,11 @@
   white-space: nowrap;
 }
 
-/* Quiet words at an item's end. On phone the menu grows to hold them beside its names. */
+/* Quiet words at an item's end. The menu grows to hold them beside its names, as wide as the window lets it. */
+:is(.cmenu, .imenu):has(.mnote) {
+  width: max-content;
+}
+
 .mnote {
   flex: none;
   margin-left: auto;
@@ -91,7 +95,6 @@
 }
 
 .imenu:has(.mnote) {
-  width: max-content;
   min-width: 260px;
 }
 

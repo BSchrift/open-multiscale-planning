@@ -197,6 +197,8 @@
 
 [data-layout] .pkend {
   float: right;
+  position: relative;
+  top: 1px;
   margin: 0 0 calc(-1 * var(--space-1)) var(--space-3);
   font-size: var(--fs-meta);
   font-weight: var(--fw-regular);
@@ -212,9 +214,11 @@
   margin-right: 0;
 }
 
-/* A project's milestone, under it, its name in line with the project's. */
-[data-layout] .pkopt.ind {
-  padding-left: calc(var(--space-4) + var(--space-6));
+/* A project's milestone, under it, the room of the project's mark before its name, so the two line up. */
+[data-layout] .pkopt.ind::before {
+  content: '';
+  flex: none;
+  width: 10px;
 }
 
 [data-layout] .pkopt.del {

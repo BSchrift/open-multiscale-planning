@@ -112,6 +112,11 @@
   color: var(--ink-3);
 }
 
+/* Over a column of keycaps, which start at the edge. */
+[data-layout] .pxkeygroups .pkhead {
+  padding-inline: 0;
+}
+
 [data-layout] .pkempty {
   padding: var(--space-2) var(--space-4) var(--space-3);
   font-size: var(--fs-meta);

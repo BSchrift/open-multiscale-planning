@@ -37,6 +37,21 @@ export async function menuShown(page: Page): Promise<unknown[] | undefined> {
   return apps.get(page)?.evaluate(() => (globalThis as { menuShown?: unknown[] }).menuShown);
 }
 
+/**
+ * The capture shortcut, pressed with the app in front. On the Mac, macOS hands it to the main process, which a test can't
+ * press, so this sends what the press sends there, once the page listens for it.
+ */
+export async function pressCaptureKey(page: Page) {
+  const app = apps.get(page);
+  if (!app) return page.keyboard.press('Shift+Meta+Space');
+  await expect.poll(() => app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('capture')?.enabled)).toBe(true);
+  await app.evaluate(({ app: a, BrowserWindow }) => {
+    // In front, as macOS would say: a test can't count on taking the keyboard from whatever else is open.
+    BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!.isFocused = () => true;
+    a.emit('capture-key');
+  });
+}
+
 /** The addresses the Mac app handed to the system's browser, in order. */
 export async function openedInBrowser(page: Page): Promise<string[]> {
   return (await apps.get(page)?.evaluate(() => (globalThis as { browserUrls?: string[] }).browserUrls ?? [])) ?? [];
@@ -140,13 +155,15 @@ const mac = base.extend<{ electronApp: ElectronApplication }>({
     });
     await app.evaluate(({ Menu, Notification, shell }) => {
       const g = globalThis as { menuChoice?: string | null; menuShown?: unknown[]; browserUrls?: string[] };
-      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once,
-      // else closes with no choice.
+      // Stands in for macOS's menu: it keeps what it was asked to draw, then chooses the item chooseFromMenu named, once.
+      // With none named it draws nothing and says so, and the page draws its own menu, as it does for one macOS won't, so a
+      // spec that isn't about macOS's menus reads and clicks the same menu it does in the browser.
       Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
         const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
         g.menuShown = said(this.items);
         const label = g.menuChoice;
         g.menuChoice = null;
+        if (!label) throw new Error('No choice named for this menu');
         this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === label)?.click();
         options?.callback?.();
       };

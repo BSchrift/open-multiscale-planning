@@ -8,6 +8,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutes, MAX_TYPED_MIN, parseMinutes } from '../../core/dates';
 import type { Minutes } from '../../core/types';
+import { hasMouse } from '../app/pointer';
 import { useAppIfAny } from '../app/store';
 import { EST_STEPS } from './estimateSteps';
 
@@ -177,8 +178,8 @@ export function EstimateSlider(props: {
         }}
         onKeyDown={(event) => {
           if (event.metaKey || event.ctrlKey || event.altKey) return;
-          // On desktop, a digit typed on the slider starts the field with it.
-          if (/^\d$/.test(event.key) && !input.current?.closest("[data-layout='phone']")) {
+          // With a keyboard, a digit typed on the slider starts the field with it.
+          if (/^\d$/.test(event.key) && (hasMouse() || !input.current?.closest("[data-layout='phone']"))) {
             event.preventDefault();
             return open(event.key, false);
           }

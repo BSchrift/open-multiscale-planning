@@ -4,30 +4,34 @@ import { randomUUID } from 'node:crypto';
 import { accessSync, existsSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
+import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, screen, session, shell, Tray } from 'electron';
 import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { MenuOptions, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
+import { buildVersion } from './aboutVersion';
 import { captureHotkey } from './hotkey';
+import { menuBar } from './menuBar';
 import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems, undoItem } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isPoint, isSqlValues, isTitle, isWebUrl, menuItems, menuOptions, undoItem } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
 import { checkFile, webBundles } from './updates';
+import { opening, readWindowState, writeWindowState } from './windowState';
 
 declare const __BUILD__: { name: string; scheme: string; backendOrigins: string[]; downloadsOrigin: string | null; devUrl: string | null };
 /** Only an e2e build, which runs unpackaged, stands in for where the app is and for electron-updater (e2e/desktop.spec.ts). */
 declare const __E2E__: boolean;
 
-/** A custom event, so that the tray and tests take the same path as the key press. */
+/** Custom events, so that the tray and tests take the same paths as the key press: the panel, and the key itself. */
 const CAPTURE_EVENT = 'capture-shortcut';
+const CAPTURE_KEY_EVENT = 'capture-key';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
@@ -36,6 +40,11 @@ const CAPTURE_ROOT = join(__dirname, 'capture');
 const TRIAL_MS = 20_000;
 /** How long after a right-click's menu closes its chosen item still counts. */
 const MENU_CLOSE_MS = 100;
+/** The window's size on a first launch, and the smallest it goes. */
+const WINDOW = { width: 1360, height: 900 };
+const LEAST = { width: 900, height: 600 };
+/** How long after the window last moved or changed size its place is kept, as a drag moves it many times a second. */
+const PLACE_KEPT_MS = 500;
 
 // Before anything reads the data folder, which is named after the app, so each environment gets its own.
 app.setName(__BUILD__.name);
@@ -44,7 +53,7 @@ let mainWindow: BrowserWindow;
 let captureWindow: BrowserWindow | undefined;
 let captureDrawn: Promise<void>;
 let tray: Tray; // Module scope: a collected tray disappears from the menu bar.
-let hotkey: ReturnType<typeof captureHotkey>;
+let hotkey: ReturnType<typeof captureHotkey> | undefined;
 let quitting = false;
 
 // The web bundle the scheme serves: the one inside the app, or a newer one downloaded over the air.
@@ -136,6 +145,9 @@ function loadPage() {
   trial = undefined;
   if (bundles) {
     web = bundles.newest();
+    // About names the bundle that runs, as Settings does, so an update changes both. Without a version of its own, macOS
+    // would add the app's build number after it.
+    if (web.build) app.setAboutPanelOptions({ applicationVersion: buildVersion(web.build), version: '' });
     if (web.root !== WEB_ROOT && web.build > bundles.confirmed()) trial = setTimeout(rollBack, TRIAL_MS);
   }
   void mainWindow.loadURL(__BUILD__.devUrl ?? `${APP_SCHEME}://app/`);
@@ -164,15 +176,46 @@ function lockDown(window: BrowserWindow) {
  */
 const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#0d0e10' : '#efefea');
 
+/** Keeps where the window is as it changes, and as it goes away. */
+function keepWindowPlace(file: string) {
+  let timer: NodeJS.Timeout | undefined;
+  const keep = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    try {
+      writeWindowState(file, { bounds: mainWindow.getNormalBounds(), fullScreen: mainWindow.isFullScreen() });
+    } catch (error) {
+      console.error("The window's place wasn't kept", error);
+    }
+  };
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(keep, PLACE_KEPT_MS);
+  };
+  mainWindow.on('resize', soon);
+  mainWindow.on('move', soon);
+  mainWindow.on('enter-full-screen', keep);
+  mainWindow.on('leave-full-screen', keep);
+  // Before the window closes, which a quit does too: once it has, it has no bounds to read.
+  mainWindow.on('close', () => timer && keep());
+}
+
 function createMainWindow(rollbackOpenTransaction: () => void, startHidden: boolean) {
+  const placeFile = join(app.getPath('userData'), 'window.json');
+  const primary = screen.getPrimaryDisplay();
+  const areas = [primary, ...screen.getAllDisplays().filter((d) => d.id !== primary.id)].map((d) => d.workArea);
+  const { fullScreen, ...bounds } = opening(readWindowState(placeFile), WINDOW, LEAST, areas);
   mainWindow = new BrowserWindow({
     title: __BUILD__.name,
     backgroundColor: pageBackground(),
-    width: 1360,
-    height: 900,
-    minWidth: 900,
-    minHeight: 600,
+    ...bounds,
+    minWidth: LEAST.width,
+    minHeight: LEAST.height,
     show: false,
+    // No title bar: the traffic lights sit over the sidebar's top, and the page draws up to the window's edge and says
+    // where it's dragged from (titlebar.css), by the height the overlay gives it.
+    titleBarStyle: 'hiddenInset',
+    titleBarOverlay: true,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -183,6 +226,9 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
     },
   });
   lockDown(mainWindow);
+  keepWindowPlace(placeFile);
+  // Full screen once it's in sight: opened at login, it stays hidden until it's asked for.
+  if (fullScreen) mainWindow.once('show', () => mainWindow.setFullScreen(true));
   mainWindow.once('ready-to-show', () => {
     if (!startHidden) mainWindow.show();
   });
@@ -200,7 +246,7 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
       showMain();
       const options = {
         type: 'warning' as const,
-        message: "Your changes aren't saved",
+        message: `Quit without saving ${unsaved ? cut(unsaved) : 'your changes'}?`,
         buttons: ['Cancel', 'Quit Anyway'],
         defaultId: 0,
         cancelId: 0,
@@ -220,11 +266,12 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     pageReady = false;
-    // The next page sets Edit › Undo afresh, and one from before the app's own Undo never does.
-    if (pageUndo !== TEXT_UNDO) {
-      pageUndo = TEXT_UNDO;
-      setAppMenu();
-    }
+    unsaved = null;
+    // The next page sets Edit › Undo afresh, and one from before the app's own Undo never does. The app's commands wait
+    // for it too.
+    pageUndo = TEXT_UNDO;
+    pageMenu = null;
+    setAppMenu();
     // No rollback here: the page keeps running until the next one commits, and its statements after a rollback would
     // each save alone. The next page's first call rolls back what this one leaves open (pageCalls.ts).
   });
@@ -285,6 +332,15 @@ function createCaptureWindow() {
   void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
 }
 
+/**
+ * The capture key. With the app's window in front, its own Capture opens, as the sidebar's button does, rather than the
+ * panel over it; anywhere else, the panel.
+ */
+function pressCapture() {
+  if (pageMenu && mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.webContents.send('capture:open');
+  else app.emit(CAPTURE_EVENT);
+}
+
 function openCapture() {
   // When the shortcut reached this process, for the capture.global KPI the panel's preload measures. The wall clock,
   // which both processes share: the main process's performance clock drifts from it over a long run.
@@ -335,11 +391,12 @@ function trayMenu(hotkey: string) {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: `Open ${__BUILD__.name}`, click: showMain },
-      { label: 'Capture', accelerator: hotkey, click: () => app.emit(CAPTURE_EVENT) },
+      // It shows the key, so it does what the key does.
+      { label: 'Capture', accelerator: hotkey, click: () => app.emit(CAPTURE_KEY_EVENT) },
       { type: 'separator' },
       // A ready app update, in its own group above Quit. Quit always quits: an update installs then, and doesn't reopen.
       ...(appUpdater?.ready() ? [{ label: 'Restart to Update', click: () => appUpdater?.restart() }, { type: 'separator' as const }] : []),
-      { label: 'Quit', role: 'quit' },
+      { label: `Quit ${__BUILD__.name}`, role: 'quit' },
     ]),
   );
 }
@@ -361,55 +418,41 @@ let pageUndo = TEXT_UNDO;
 /** Whether the capture window has the keyboard, whose field has its own undo whatever the page's is. */
 let captureKey = false;
 
+/** A long name, short enough for a dialog's question. */
+const cut = (name: string) => (name.length > 80 ? `${name.slice(0, 79).trimEnd()}…` : name);
+
+/** Set while the page listens for the menu bar's commands: whether they can run, and whether it can look for updates. */
+let pageMenu: MenuOptions | null = null;
+/** What the page holds that isn't saved, by name, for the question a quit asks. */
+let unsaved: string | null = null;
+
+/** A command of the menu bar's, which the page runs as its own button would, with the window brought back to show it. */
+function command(id: string, byKey: boolean) {
+  if (!pageMenu?.on) return;
+  if (!mainWindow.isVisible() || !byKey) showMain();
+  mainWindow.webContents.send('menu:command', id, byKey);
+}
+
 /**
- * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
- * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
- * tools: only a build against the dev server keeps those.
+ * The menu bar: the app's menu, File, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for
+ * larger text and full screen, Go, Window and Help. Not Electron's default, whose View menu also reloads the page and
+ * opens developer tools: only a build against the dev server keeps those.
  */
 function setAppMenu() {
-  const develop: MenuItemConstructorOptions[] = __BUILD__.devUrl
-    ? [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }]
-    : [];
-  const template: MenuItemConstructorOptions[] = [
-    {
-      label: __BUILD__.name,
-      submenu: [
-        { role: 'about' },
-        { type: 'separator' },
-        { role: 'services' },
-        { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
-        { type: 'separator' },
-        { role: 'quit' },
-      ],
-    },
-    // Electron's own Edit menu on the Mac, but for Undo.
-    {
-      role: 'editMenu',
-      submenu: [
-        { id: 'undo', ...(captureKey ? TEXT_UNDO : pageUndo), accelerator: 'CmdOrCtrl+Z', click: undo },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'pasteAndMatchStyle' },
-        { role: 'delete' },
-        { role: 'selectAll' },
-        { type: 'separator' },
-        { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] },
-      ],
-    },
-    {
-      label: 'View',
-      submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
-    },
-    // Close hides the window, as its red button does.
-    { role: 'windowMenu', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }, { type: 'separator' }, { role: 'front' }] },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      menuBar({
+        name: __BUILD__.name,
+        develop: !!__BUILD__.devUrl,
+        on: !!pageMenu?.on,
+        updates: !!pageMenu?.updates,
+        capture: hotkey?.get().accelerator ?? null,
+        undo: captureKey ? TEXT_UNDO : pageUndo,
+        onUndo: undo,
+        send: command,
+      }),
+    ),
+  );
 }
 
 /**
@@ -443,11 +486,10 @@ async function moveToApplications(): Promise<boolean> {
 async function offerMove(): Promise<boolean> {
   const where = selfUpdating() ? readOnlyPlace(appPath(), accessSync) : null;
   if (!where) return false;
-  const from = where.kind === 'translocated' ? 'macOS is running it from a temporary copy' : "It's running from the disk image";
   const response = await ask({
     type: 'question',
     message: `Move ${__BUILD__.name} to Applications?`,
-    detail: `${from}, so it can't keep itself up to date or open when you log in. Moving it takes a moment, then it opens again.`,
+    detail: 'Updates install only from Applications.',
     buttons: ['Move to Applications', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
@@ -545,10 +587,14 @@ function start() {
   });
   nativeTheme.on('updated', () => mainWindow.setBackgroundColor(pageBackground()));
 
-  // A right-click's menu, such as a Today block's, with the items the page gives: macOS draws it at the pointer.
-  handleFrom(main, 'menu:show', (items: unknown) => {
+  // A menu of the page's, such as a block's right-click, with the items it gives: macOS draws it where the page says, else
+  // at the pointer.
+  handleFrom(main, 'menu:show', (items: unknown, at: unknown) => {
     const checked = menuItems(items);
-    if (!checked) throw new Error('Bad menu');
+    if (!checked || (at !== undefined && !isPoint(at))) throw new Error('Bad menu');
+    // The page measures in its own pixels, which zoom makes larger or smaller than the window's.
+    const zoom = mainWindow.webContents.getZoomFactor();
+    const place = isPoint(at) ? { x: Math.round(at.x * zoom), y: Math.round(at.y * zoom) } : {};
     return new Promise<string | null>((resolve) => {
       const template = (list: readonly NativeMenuItem[]): MenuItemConstructorOptions[] =>
         list.map((item) =>
@@ -561,7 +607,7 @@ function start() {
         );
       // macOS can close the menu before it sends the chosen item's click, so closing waits a moment before it means no
       // choice. shortcut: a fixed wait; resolve on the click's own event if Electron ever orders them.
-      Menu.buildFromTemplate(template(checked)).popup({ window: mainWindow, callback: () => setTimeout(() => resolve(null), MENU_CLOSE_MS) });
+      Menu.buildFromTemplate(template(checked)).popup({ window: mainWindow, ...place, callback: () => setTimeout(() => resolve(null), MENU_CLOSE_MS) });
     });
   });
 
@@ -616,7 +662,7 @@ function start() {
   handleFrom(main, 'app-updates:staged', () => appUpdates_().staged());
   handleFrom(main, 'app-updates:download', async (release: unknown) => {
     await appUpdates_().download(release as SignedRelease, (percent) => mainWindow.webContents.send('app-updates:progress', percent));
-    trayMenu(hotkey.get().accelerator);
+    if (hotkey) trayMenu(hotkey.get().accelerator);
   });
   handleFrom(main, 'app-updates:install', (release: unknown) => appUpdates_().install(release as SignedRelease));
   handleFrom(main, 'app-updates:restart', () => appUpdates_().restart());
@@ -663,12 +709,28 @@ function start() {
     setAppMenu();
   });
 
+  // The menu bar's commands work while the page takes them.
+  ipcMain.on('menu:on', (event, options: unknown) => {
+    if (event.sender !== mainWindow.webContents) return;
+    pageMenu = menuOptions(options);
+    setAppMenu();
+  });
+  ipcMain.on('unsaved', (event, name: unknown) => {
+    if (event.sender === mainWindow.webContents) unsaved = isTitle(name) ? name : null;
+  });
+
+  // The capture key over a dialog of the page's: the panel after all.
+  ipcMain.on('capture:panel', (event) => {
+    if (event.sender === mainWindow.webContents) app.emit(CAPTURE_EVENT);
+  });
+
   const saveThroughPage = savesThroughPage();
   handleFrom(capture, 'capture:save', async (text: unknown) => {
     const title = cleanCapture(text);
     if (!title) throw new Error('Nothing to save');
     await saveThroughPage(title);
-    captureWindow?.hide();
+    // The panel shows what it saved, then asks to be put away.
+    return title;
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 
@@ -677,18 +739,23 @@ function start() {
   session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   registerAppScheme();
-  setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
-  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
-  handleFrom(main, 'shortcut:get', () => hotkey.get());
+  (app as NodeJS.EventEmitter).on(CAPTURE_KEY_EVENT, pressCapture);
+  const keys = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_KEY_EVENT));
+  hotkey = keys;
+  setAppMenu();
+  handleFrom(main, 'shortcut:get', () => keys.get());
   handleFrom(main, 'shortcut:set', (accelerator: unknown) => {
-    const ok = hotkey.set(accelerator);
-    if (ok) trayMenu(hotkey.get().accelerator);
+    const ok = keys.set(accelerator);
+    if (ok) {
+      trayMenu(keys.get().accelerator);
+      setAppMenu();
+    }
     return ok;
   });
-  createTray(hotkey.get().accelerator);
+  createTray(keys.get().accelerator);
   movedHere = existsSync(join(app.getPath('userData'), MOVED_FILE));
   startAtLoginOnFirstRun();
 
@@ -729,7 +796,9 @@ if (!app.requestSingleInstanceLock()) {
       if (await offerMove()) return;
       start();
     } catch (err) {
-      dialog.showErrorBox(`${__BUILD__.name} couldn't start`, String(err));
+      console.error("The app couldn't start", err);
+      const options = { type: 'error' as const, message: `${__BUILD__.name} couldn't start`, detail: String(err).split('\n')[0]!, buttons: ['Quit'] };
+      if (testAnswer(options) === null) dialog.showMessageBoxSync(options);
       app.exit(1);
     }
   });

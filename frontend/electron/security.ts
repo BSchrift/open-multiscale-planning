@@ -3,7 +3,7 @@
 import { resolve, sep } from 'node:path';
 import { captureTitle } from '../src/core/captureTitle';
 import type { SqlValue } from '../src/core/db';
-import type { NativeMenuItem, UndoItem } from '../src/platform/types';
+import type { MenuOptions, NativeMenuItem, UndoItem } from '../src/platform/types';
 
 /** The file a request to the app's own scheme means, or null if it would leave the app's folder. */
 export function appFilePath(root: string, pathname: string): string | null {
@@ -92,6 +92,23 @@ export function menuItems(items: unknown, depth = 0): NativeMenuItem[] | null {
   }
   return out;
 }
+
+/** Where on the page a menu opens, in the page's pixels. */
+export function isPoint(x: unknown): x is { x: number; y: number } {
+  if (typeof x !== 'object' || x === null) return false;
+  const at = x as Record<string, unknown>;
+  return Object.keys(at).length === 2 && Number.isFinite(at.x) && Number.isFinite(at.y);
+}
+
+/** What the page says of the menu bar's commands, or null once it takes none. */
+export function menuOptions(x: unknown): MenuOptions | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const { on, updates } = x as Record<string, unknown>;
+  return typeof on === 'boolean' && typeof updates === 'boolean' ? { on, updates } : null;
+}
+
+/** The name of something the page holds, for a dialog to say. */
+export const isTitle = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0 && x.length <= 2000;
 
 /** Edit › Undo as the page sets it: a label and whether it's on, nothing that could carry a role or a click. */
 export function undoItem(item: unknown): UndoItem | null {

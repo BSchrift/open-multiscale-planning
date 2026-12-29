@@ -65,6 +65,9 @@ export function isAccelerator(a: unknown): a is string {
   return shortcutFromKeys({ ...e, code }) === a;
 }
 
+/** As aria-keyshortcuts names it: 'Shift+Meta+Space'. */
+export const ariaShortcut = (a: string): string => a.replace('Command', 'Meta');
+
 /** '⇧⌘Space' */
 export function shortcutLabel(a: string): string {
   const parts = a.split('+');

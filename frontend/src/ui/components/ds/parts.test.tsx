@@ -113,7 +113,15 @@ describe('Meter', () => {
     // The kinds in their one order, whatever order they came in, with a 2px gap in the surface's colour.
     expect([...meter.querySelectorAll('.meterfill')].map((f) => f.className)).toEqual(['meterfill k-project', 'meterfill k-practice', 'meterfill k-oneoff']);
     expect(css).toMatch(/\.meterfill \+ \.meterfill \{[^}]*border-left: var\(--border-emphasis\) solid var\(--meter-surface\)/);
+    // Each shows, however small: 4px of its colour besides the gap.
+    expect(css).toMatch(/\.meterfill \{[^}]*flex: 0 1 auto;[^}]*min-width: var\(--space-1\)/);
+    expect(css).toMatch(/\.meterfill \+ \.meterfill \{[^}]*min-width: calc\(var\(--space-1\) \+ var\(--border-emphasis\)\)/);
     expect(css).toMatch(/\.meter \{[^}]*height: var\(--meter-h\);[^}]*border-radius: var\(--radius-pill\);[^}]*background: var\(--wash\)/);
+  });
+
+  it('draws nothing for nothing yet', () => {
+    render(<Meter label="Bake bread" now={0} max={300} />);
+    expect(screen.getByRole('meter', { name: 'Bake bread' }).querySelector('.meterfill')).toBeNull();
   });
 });
 

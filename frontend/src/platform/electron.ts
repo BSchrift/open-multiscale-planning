@@ -8,6 +8,7 @@ import { transact } from '../core/records';
 import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle } from './memory';
 import type { Platform } from './types';
+import '../ui/styles/titlebar.css';
 
 export async function createElectronPlatform(): Promise<Platform> {
   const bridge = window.multiscaleElectron as ElectronBridge;
@@ -31,6 +32,13 @@ export async function createElectronPlatform(): Promise<Platform> {
   window.addEventListener('focus', lifecycle.foreground);
   window.addEventListener('blur', lifecycle.background);
 
+  // The page draws under the traffic lights, and says where the window is dragged from (styles/titlebar.css).
+  if (bridge.titleBar) {
+    document.documentElement.dataset.titlebar = bridge.titleBar;
+    const scrolled = (event: Event) => event.target instanceof HTMLElement && event.target.matches('.pane') && event.target.toggleAttribute('data-scrolled', event.target.scrollTop > 0);
+    document.addEventListener('scroll', scrolled, { capture: true, passive: true });
+  }
+
   bridge.ready();
 
   return {
@@ -51,12 +59,16 @@ export async function createElectronPlatform(): Promise<Platform> {
     setAppearance: bridge.setAppearance,
     // Missing in a Mac app from before it, where the page draws a block's menu itself.
     ...(bridge.showMenu ? { showMenu: bridge.showMenu } : {}),
+    ...(bridge.onMenu ? { onMenu: bridge.onMenu } : {}),
+    ...(bridge.setUnsaved ? { setUnsaved: bridge.setUnsaved } : {}),
     ...(bridge.onUndo ? { onUndo: bridge.onUndo } : {}),
     ...(bridge.setUndoItem ? { setUndoItem: bridge.setUndoItem } : {}),
     updates: bridge.updates,
     captureShortcut: bridge.captureShortcut,
     // Missing in a Mac app from before it, which a downloaded web bundle can run in: that one syncs on focus as before.
     onWake: bridge.onWake,
+    // The capture shortcut with the app's window in front opens its own Capture, the one with the details.
+    ...(bridge.onOpenCapture ? { hotkey: { onCapture: bridge.onOpenCapture } } : {}),
     ...(bridge.screenReader ? { screenReader: bridge.screenReader } : {}),
     ...(bridge.energy ? { energy: bridge.energy } : {}),
     onDeepLink: (listener) => {

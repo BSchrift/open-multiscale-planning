@@ -2,13 +2,14 @@
 // look, capped at the window less gutters and scrolling inside, and a submenu opens beside its item; on phone it's a
 // sheet of 44pt rows at the foot of the screen, named in a sheet's head, at every text size, and a submenu takes its place with Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
-// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
+// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu), in the same place, whichever
+// screen opened it and at any width. A choice with a key shows it in
 // a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { NativeMenuItem } from '../../platform/types';
+import type { NativeMenuItem, Platform } from '../../platform/types';
 import { useApp } from '../app/store';
 import { Button } from './ds/Button';
 import { Icon } from './ds/Icon';
@@ -35,25 +36,77 @@ export function appleTitle(label: string): string {
   return words.map((w, i) => (i > 0 && i < words.length - 1 && SHORT.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 }
 
-/** The same items for macOS to draw, in its title case: labels, ids and keys only. */
+/** The same items for macOS to draw, in its title case: labels, ids and keys only. One that asks for more keeps its ellipsis. */
 export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
+  const said = (label: string) => {
+    const words = appleTitle(label);
+    return words && label.endsWith('…') ? `${words}…` : words;
+  };
   return entries.map((e) =>
     e === 'separator'
       ? { type: 'separator' }
       : e.submenu
-        ? { id: e.id, label: appleTitle(e.label), submenu: nativeMenu(e.submenu) }
-        : { id: e.id, label: appleTitle(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
+        ? { id: e.id, label: said(e.label), submenu: nativeMenu(e.submenu) }
+        : { id: e.id, label: said(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
   );
 }
 
 /** A key as its cap shows it: Option as ⌥ on a Mac, Alt+ elsewhere. */
 export const keyText = (shortcut: string) => shortcut.replace('Alt+', /Mac/.test(navigator.userAgent) ? '⌥' : 'Alt+');
 
+/** Where a menu opens from the keys: this far in from the left of what has focus, and under it. */
+const KEY_INSET = 24;
+
+/** Shift-F10 and the menu key, which open a row's menu as a right-click on it does. */
+export const menuKeys = (open: (at: { x: number; y: number }, row: HTMLElement) => void) => (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+  event.preventDefault();
+  const box = (event.target as HTMLElement).getBoundingClientRect();
+  open({ x: box.left + KEY_INSET, y: box.bottom }, event.currentTarget);
+};
+
 /** Room kept between the menu and the window's edge. */
 const EDGE = 8;
 const BACK = 'menu:back';
 
-export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: { x: number; y: number }; onChoose(id: string): void; onClose(): void }) {
+interface MenuProps {
+  label: string;
+  entries: readonly MenuEntry[];
+  at: { x: number; y: number };
+  onChoose(id: string): void;
+  onClose(): void;
+}
+
+export function Menu(props: MenuProps) {
+  const { platform } = useApp();
+  // A menu macOS won't draw, such as one with too long a name in it, is the page's own rather than none.
+  const [refused, setRefused] = useState(false);
+  return platform.showMenu && !refused ? <NativeMenu {...props} show={platform.showMenu} onRefused={() => setRefused(true)} /> : <PageMenu {...props} />;
+}
+
+/** macOS's own, which it draws over the window and closes itself. */
+function NativeMenu(props: MenuProps & { show: NonNullable<Platform['showMenu']>; onRefused(): void }) {
+  const latest = useRef(props);
+  latest.current = props;
+  const asked = useRef(false);
+  useEffect(() => {
+    // Once, though development runs an effect twice.
+    if (asked.current) return;
+    asked.current = true;
+    const { show, entries, at } = props;
+    show(nativeMenu(entries), at).then(
+      (id) => (id ? latest.current.onChoose(id) : latest.current.onClose()),
+      (error: unknown) => {
+        console.error("macOS didn't draw a menu", error);
+        latest.current.onRefused();
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
+function PageMenu(props: MenuProps) {
   const { label, entries, at, onChoose, onClose } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';

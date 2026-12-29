@@ -46,7 +46,8 @@ textarea:focus-visible,
 
 .pane:focus,
 .flowpane:focus,
-.mainarea:focus {
+.mainarea:focus,
+.sheet:focus {
   outline: none;
 }
 
@@ -497,7 +498,8 @@ p {
 
 .toastwords {
   flex: 1 1 12em;
-  min-width: 0;
+  /* As wide as it's given, or a short message leaves the toast too narrow for its buttons, which then wrap. */
+  min-width: min(12em, 60vw);
   overflow-wrap: break-word;
 }
 

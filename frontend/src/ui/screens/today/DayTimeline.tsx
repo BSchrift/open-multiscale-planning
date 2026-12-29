@@ -22,6 +22,7 @@ import type { CalendarEvent } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { requestPrompt } from '../../app/reminders';
 import { requestShowBlock, useShowBlockRequest } from '../../app/showBlock';
+import { useMouse } from '../../app/pointer';
 import { useApp, useStickyState } from '../../app/store';
 import { popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
@@ -35,7 +36,7 @@ import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
-import { Menu, nativeMenu } from '../../components/Menu';
+import { Menu } from '../../components/Menu';
 import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine } from '../../components/NowLine';
@@ -138,6 +139,7 @@ const touchGap = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches
 export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay; offered?: readonly Offered[] }) {
   const { data, events } = props;
   const { clock, layout, platform } = useApp();
+  const mouse = useMouse();
   const zone = clock.zone();
   const phone = layout === 'phone';
   const pd = phone ? props.phoneDay : undefined;
@@ -498,12 +500,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     const r = el.getBoundingClientRect();
     return { x: r.left, y: r.bottom + MENU_GAP };
   };
-  /** Opens a block's menu, the Mac app's own or the page's, and says whether it has one. */
+  /** Opens a block's menu, and says whether it has one. */
   const openMenu = (i: Item, at: { x: number; y: number }, from: HTMLElement) => {
-    const entries = menuOf(i);
-    if (!entries) return false;
-    if (platform.showMenu) void platform.showMenu(nativeMenu(entries)).then((id) => id && act(i, id));
-    else setMenu({ id: i.id, at, from });
+    if (!menuOf(i)) return false;
+    setMenu({ id: i.id, at, from });
     return true;
   };
   const closeMenu = () => {
@@ -513,7 +513,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const menuItem = menu && items.find((i) => i.id === menu.id);
   const menuItemOf = (id: string) => items.find((i) => i.id === id && i.block);
   const menuKeys = (i: Item) => (e: KeyboardEvent) => {
-    if (!phone && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+    if (mouse && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
       const r = e.currentTarget.getBoundingClientRect();
       if (openMenu(i, { x: r.left + MENU_INSET, y: r.bottom }, e.currentTarget as HTMLElement)) e.preventDefault();
       return;
@@ -741,7 +741,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               onPointerDown={move ? press(i, 'move') : phone && menuOf(i) ? hold(i) : undefined}
               onKeyDown={menuKeys(i)}
               onContextMenu={(e) => {
-                if (!phone && openMenu(i, { x: e.clientX, y: e.clientY }, e.currentTarget)) e.preventDefault();
+                if (mouse && openMenu(i, { x: e.clientX, y: e.clientY }, e.currentTarget)) e.preventDefault();
               }}
               // Steps in a row undo together; once focus leaves, the next is a change of its own.
               onBlur={() => (steps.current = null)}

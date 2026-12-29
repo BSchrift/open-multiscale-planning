@@ -264,13 +264,13 @@ describe("a block's quick menu", () => {
             { id: 'move:next', label: 'Next Free Time, 5pm' },
             { id: 'move:tomorrow', label: 'Tomorrow, 4pm' },
             { type: 'separator' },
-            { id: 'move:choose', label: 'Choose a Time' },
+            { id: 'move:choose', label: 'Choose a Time…' },
           ],
         },
         { id: 'open', label: 'Open' },
         { type: 'separator' },
         { id: 'remove', label: 'Remove from Calendar' },
-        { id: 'delete', label: 'Delete Task' },
+        { id: 'delete', label: 'Delete Task…' },
       ],
     ]);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW));

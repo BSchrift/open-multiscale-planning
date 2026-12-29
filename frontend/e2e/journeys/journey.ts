@@ -171,7 +171,7 @@ export async function processTo(page: Page, phone: boolean, place: string) {
  * that follows is the caller's.
  */
 export async function deleteFromProcess(page: Page) {
-  await chooseFromMenu(page, 'Delete');
+  await chooseFromMenu(page, 'Delete…');
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
   if (onMac) return;
   await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();

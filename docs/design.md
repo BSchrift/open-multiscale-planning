@@ -172,7 +172,8 @@ line then one, and a sheet opens full height. Only the tab bar and the one bar w
 
 Three widths, in CSS pixels, so zooming in reflows the app as a narrower window does: the phone layout at 640 and under; one
 column from 641, with a second column's content under the lead card; and two columns from 1100. The main column is never
-under 400px. Nothing scrolls sideways but a calendar, a table and a strip of their own, and at the default text size what's
+under 400px. Keys, right-clicks and keycaps go by whether there's a mouse and keyboard (`useMouse`, `app/pointer.ts`), not by
+the layout, so a zoomed window keeps them all. Nothing scrolls sideways but a calendar, a table and a strip of their own, and at the default text size what's
 pinned over a phone screen takes at most 210pt and, with the bars under it, at most half of it. `e2e/fit.spec.ts` checks
 every screen at 720, 900 and 1100px, at Larger in a 1280 by 800 window and at the iPhone's largest text.
 
@@ -376,8 +377,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "Done today, 3", or "Done, 2: Make a starter" where a page holds several. The Done fold under a task list is
   `ShowCompleted`, built on it.
 - **`Meter`**: how much of an aim is planned or done: a `meter` with its value said in full words, over a bar `--meter-h`
-  tall on the wash, its parts stacked in kind order (project, practice, one off) with a 2px gap in the surface's colour, or
-  `bare` for a single fill. `apart` hides it where words beside it say the same.
+  tall on the wash, its parts stacked in kind order (project, practice, one off) with a 2px gap in the surface's colour and
+  at least 4px of each, or `bare` for a single fill. `apart` hides it where words beside it say the same.
 - **`FitBar`** (`components/week`): how full a week is, everywhere it's drawn: a `Meter` of what's planned against the week's
   open time, with a change not made yet shown pale after it. Its words come from `numbersWords`: "13h 45m planned · 53h 15m
   free", or "2h over".
@@ -455,8 +456,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
   app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
-  opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
-  (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
+  opens. On desktop it hangs at a point in the popover look; in the Mac app the part hands the same items to macOS, which
+  draws them as its own menu at that point (`nativeMenu`), so no screen draws one or the other itself. A row or block with
+  a menu opens it on a right-click, Shift-F10 and the menu key (`menuKeys`), in the phone layout too wherever there's a
+  mouse (`app/pointer.ts`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
   where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
   a point over the page, so the reference page doesn't hold it; its component test does. On phone it's a bottom sheet
@@ -513,9 +516,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   milestone.
 - **A screen-reader name starts with the button's words,** then says what it acts on: Mark project done: Kitchen
   renovation. Saying the button's words then presses it, with Voice Control too.
-- **Apple's own surfaces take Apple's title case,** with short words lower case and no ellipsis: Undo Remove from
-  Calendar, Restart to Update, Not Now. That's the Mac's menu bar, dialogs and right-click menus, the iPad's menus and
-  iOS's alerts.
+- **Apple's own surfaces take Apple's title case,** with short words lower case: Undo Remove from Calendar, Restart to
+  Update, Not Now. That's the Mac's menu bar, dialogs and right-click menus, the iPad's menus and iOS's alerts. A Mac
+  menu's item keeps the platform's ellipsis where it asks for more, or opens Settings: Choose a Time…, Settings….
 - **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.
@@ -545,6 +548,20 @@ One order, the sidebar's: Today, Inbox, Week, Plan, Goals, One offs, Notes, Anal
 Today, Inbox, Plan, Goals and More, and More lists the rest in that order. ⌘1 to ⌘9 follow it, with Settings on ⌘,. Each
 screen has one `h1` and names the window: "Inbox – Multiscale". The phone's + shows on main pages at rest, and hides while a
 bar, a sheet, a flow or a block's question is up.
+
+## The Mac app's window
+
+- **No title bar.** The traffic lights sit over the sidebar's top, the brand under them, and the page runs to the window's
+  edge (`styles/titlebar.css`). The window is dragged from the strip over the sidebar and from a page's head while the page
+  is at its top. Whatever can be pressed there takes itself out of the drag region, and so does every layer over it.
+- **The menu bar has the app's commands** (`electron/menuBar.ts`): Settings… and Check for Updates…, File's Capture and
+  Search, Go's nine places, and Help's What's New and Keyboard Shortcuts. Each does what its button does (`app/Mac.tsx`), and
+  is greyed out during setup and while a dialog is open.
+- **One version,** the day the running bundle was built: 2026.12.15 in About, in Settings and in "Updated to 2026.12.15."
+- **The capture panel** draws with copies of the app's tokens, which `tokens.test.ts` keeps the same: `--raised`, a 1px
+  `--line` edge just inside macOS's corners, and Heading. It says "Saved {name} to Inbox." with a tick, then goes. macOS's own
+  shadow lifts it.
+- **A dialog of macOS's names what it's about:** Quit without saving Return the books? One line of why, at most.
 
 ## Do and don't
 

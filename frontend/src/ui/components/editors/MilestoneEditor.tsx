@@ -110,7 +110,7 @@ function Fields(props: {
   const draft: Milestone = m ?? { id: 'new', project_id: plan.project.id, title: name, due };
   const warnings = dateValid && (!m || dateChanged) ? milestoneWarnings({ ...plan, milestones: m ? plan.milestones : [...plan.milestones, draft] }, draft.id, due, ctx) : [];
   // Adding stays as it was: Esc or a click outside closes it.
-  const { saveRef, leave } = useLeave(!!m && (name !== m.title || dateChanged || start !== (m.start ?? '')), onClose, setError);
+  const { saveRef, leave } = useLeave(!!m && (name !== m.title || dateChanged || start !== (m.start ?? '')), onClose, setError, undefined, m?.title);
   const { leaveRef } = props;
   useEffect(() => {
     leaveRef.current = leave;

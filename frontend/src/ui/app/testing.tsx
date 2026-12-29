@@ -60,6 +60,12 @@ export interface HarnessOptions {
   filesBlocked?: true;
   /** As in the Mac app, where macOS draws a block's menu. */
   showMenu?: Platform['showMenu'];
+  /** As in the Mac app, whose menu bar has the app's own commands. */
+  onMenu?: Platform['onMenu'];
+  /** As in the Mac app, which is told the capture shortcut was pressed with its window in front. */
+  hotkey?: Platform['hotkey'];
+  /** As in the Mac app, which a quit asks by name about what isn't saved. */
+  setUnsaved?: Platform['setUnsaved'];
   /** As in the Mac app, whose Edit › Undo asks the page first. */
   onUndo?: Platform['onUndo'];
   /** As in the Mac app, whose Edit › Undo names what it would undo. */
@@ -97,6 +103,9 @@ async function prepare(options: HarnessOptions) {
     options.captureShortcut ? { captureShortcut: options.captureShortcut } : {},
     options.filesBlocked ? { filesBlocked: true as const } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
+    options.onMenu ? { onMenu: options.onMenu } : {},
+    options.hotkey ? { hotkey: options.hotkey } : {},
+    options.setUnsaved ? { setUnsaved: options.setUnsaved } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},

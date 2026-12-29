@@ -182,7 +182,7 @@ function NextDates(props: {
   );
 }
 
-/** Each practice as a summary, with Edit opening its fields in place, one at a time. */
+/** Add practice, then each practice as a row that opens its popup. */
 function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act: Act; onNext(): void }) {
   const { data, phone, act } = props;
   const add = useAdd(act);
@@ -206,7 +206,18 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   const btn = { size: 'compact' as const };
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
-      <StepHead head={props.head}>Your practices</StepHead>
+      <div className="stack8">
+        <StepHead head={props.head}>Your practices</StepHead>
+        {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
+        <div>
+          <Button ref={addRef} {...btn} icon="plus" type="button" onClick={() => setAdding(true)}>
+            Add practice
+          </Button>
+        </div>
+      </div>
+      {adding && (
+        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (added.current = id)} onClose={() => setAdding(false)} />
+      )}
       {practices.length > 0 ? (
         <div ref={listRef}>
           <Card className="pracrows">
@@ -231,15 +242,6 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
       ) : (
         <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>
       )}
-      {adding && (
-        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (added.current = id)} onClose={() => setAdding(false)} />
-      )}
-      {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
-      <div>
-        <Button ref={addRef} {...btn} type="button" onClick={() => setAdding(true)}>
-          Add practice
-        </Button>
-      </div>
       {open && (
         <PracticePopupFor
           id={open}

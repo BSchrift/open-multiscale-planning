@@ -33,17 +33,18 @@ final class GoalsUITests: ShellTestCase {
         app.replaceText(in: name, with: "Draft ten chapters\n")
         app.tapAway(app.webText("Changed Draft ten chapters."))
 
-        // Drop and Mark done each ask first, in place of their buttons and of the sheet's own Cancel.
+        // Drop asks first, in place of its button and of the sheet's own Cancel.
         app.tap(settings, until: name)
         let drop = app.webButton("Yes, drop")
         app.tapWeb("Drop…", until: drop)
         app.tapLast("Cancel")
         gone(drop)
-        app.tapWeb("Mark done…", until: app.webButton("Yes, mark done"))
-        // Done, it leaves its page for Goals, where it waits under Archived, at the foot of the page, where the toast
+        app.tapLast("Cancel")
+        gone(name)
+        // With no open tasks, Mark done beside its status does it at once. Done, it leaves its page for Goals, where it waits under Archived, at the foot of the page, where the toast
         // could sit over it.
         let marked = app.webText("Marked Draft ten chapters done.")
-        app.tapWeb("Yes, mark done", until: marked)
+        app.tapWeb("Mark done", until: marked)
         app.tapAway(marked)
         let restore = app.webButton("Restore Draft ten chapters")
         app.tapWeb("Archived, 1", until: restore)

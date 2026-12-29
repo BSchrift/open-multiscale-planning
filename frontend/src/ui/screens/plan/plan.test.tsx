@@ -838,6 +838,20 @@ describe('Planning ahead', () => {
       expect((await record(t, 'practice', 'pr1'))?.objective_id ?? null).toBeNull();
     });
 
+    it('starts with Add practice, its form opening over the first of them', async () => {
+      await flow(layout, 'practices');
+      const add = await screen.findByRole('button', { name: 'Add practice' });
+      const row = screen.getByRole('button', { name: 'Stretch' });
+      const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(before(add, row)).toBe(true);
+      await userEvent.click(add);
+      const form = screen.getByRole('form', { name: 'Add practice' });
+      // On phone it's a sheet.
+      if (layout === 'desktop') expect([before(add, form), before(form, row)]).toEqual([true, true]);
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(add).toHaveFocus());
+    });
+
     it('a paused practice says so by its name, and dropping one takes it off the list, with focus on Add practice', async () => {
       const { t } = await flow(layout, 'practices');
       await userEvent.click(await screen.findByRole('button', { name: 'Stretch' }));

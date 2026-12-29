@@ -1,5 +1,5 @@
-// A project: its status with what to do about it in view (Update date for an overdue milestone, Resume for a paused one),
-// then its milestones as collapsible groups of tasks, each with its own Add task, then its pace or timeline, the overdue
+// A project: its status with what to do about it in view (Update date for an overdue milestone, Resume for a paused one,
+// and Mark done), then its milestones as collapsible groups of tasks, each with its own Add task, then its pace or timeline, the overdue
 // question and the latest change with Undo, and Project settings in a sheet. A project with no tasks shows only Add task
 // and Add milestone under its status. The same body opens in place on desktop and as a page on phone.
 
@@ -180,6 +180,7 @@ export function ProjectBody(props: {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const fixRef = useRef<HTMLDivElement>(null);
   const heldEmpty = useRef({ tasks: false, milestones: false });
+  const closing = useCloseProject(plan, ctx, { onClosed: props.onClosed });
   const showCompleted = useShowCompleted();
   const tickAway = useTickAway();
   const ticked = useRef(new Map<string, PlanChange>());
@@ -345,28 +346,29 @@ export function ProjectBody(props: {
   return (
     <div className="stack projectbody">
       <div className="stack8 projtop">
-        {/* In place, its row over it already says how it's going. */}
-        {(props.page || st.late || paused) && (
-          <div className="statusline">
-            {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
-            {/* A paused project's time is on its meter. */}
-            {props.page && st.word && !(paused && !empty) && (
-              <span className="small">
-                <KeepDates>{st.word}</KeepDates>
-              </span>
-            )}
-            {st.late && (
-              <Button variant="quiet" size="compact" type="button" aria-label={`Update date for ${st.late.title}`} onClick={toFix}>
-                Update date
-              </Button>
-            )}
-            {paused && (
-              <Button size="compact" icon="play" type="button" onClick={() => apply(() => resumeProject(plan, ctx))}>
-                Resume
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="statusline">
+          {/* In place, its row over it already says how it's going. */}
+          {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
+          {/* A paused project's time is on its meter. */}
+          {props.page && st.word && !(paused && !empty) && (
+            <span className="small">
+              <KeepDates>{st.word}</KeepDates>
+            </span>
+          )}
+          {st.late && (
+            <Button variant="quiet" size="compact" type="button" aria-label={`Update date for ${st.late.title}`} onClick={toFix}>
+              Update date
+            </Button>
+          )}
+          {paused && (
+            <Button size="compact" icon="play" type="button" onClick={() => apply(() => resumeProject(plan, ctx))}>
+              Resume
+            </Button>
+          )}
+          <Button ref={closing.finishRef} size="compact" icon="done" type="button" onClick={() => closing.ask('finished')}>
+            Mark done
+          </Button>
+        </div>
         {badge && (
           <div className="badgeline">
             <span className="badge">{badge}</span>
@@ -473,9 +475,10 @@ export function ProjectBody(props: {
 
       {st.ended && (
         <div className="panel stack8">
-          <CloseProject plan={plan} ctx={ctx} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />
+          <CloseProject plan={plan} ctx={ctx} closing={closing} finish={false} />
         </div>
       )}
+      {closing.dialog}
 
       <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 
@@ -500,9 +503,9 @@ export function ProjectBody(props: {
 
 /**
  * A sheet of the project's fields, which change nothing until Save, which writes them in one go, with Undo. Under them
- * its actions: Pause or Resume acts at once, Mark done… and Drop… ask. Cancel and Save are at its foot, Save its one
- * filled button until a question's Yes takes the fill. With open tasks, Mark done and Drop's dialog takes this one's place
- * while it's open, rather than opening over it.
+ * Pause or Resume, which acts at once, and Drop…, which asks. Cancel and Save are at its foot, Save its one filled
+ * button until Drop's Yes takes the fill. With open tasks, Drop's dialog takes this one's place while it's open, rather
+ * than opening over it.
  */
 function ProjectSettings(props: {
   plan: ProjectPlan;
@@ -616,8 +619,8 @@ function ProjectSettings(props: {
         </form>
         {(project.state === 'active' || project.state === 'paused') && (
           <div className="editacts">
-            {/* Past its end, Mark done and Drop are on the project itself. */}
-            {st.ended ? pause : <CloseProject plan={plan} ctx={ctx} changeEnd={false} lead={pause} closing={closing} />}
+            {/* Past its end, Drop is on the project itself. */}
+            {st.ended ? pause : <CloseProject plan={plan} ctx={ctx} changeEnd={false} finish={false} lead={pause} closing={closing} />}
           </div>
         )}
         {older.length > 0 && (

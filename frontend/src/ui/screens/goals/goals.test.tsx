@@ -273,7 +273,8 @@ describe('Goals', () => {
       let dialog = screen.getByRole('dialog', { name: 'Project settings' });
       // Its Ends field moves the end date, so there's no Update end date here.
       expect(within(dialog).queryByRole('button', { name: 'Update end date' })).toBeNull();
-      expect(within(dialog).getByRole('button', { name: 'Mark done…' })).toBeVisible();
+      // Mark done is beside the project's status.
+      expect(within(dialog).queryByRole('button', { name: /^Mark done/ })).toBeNull();
       expect(within(dialog).getByRole('button', { name: 'Drop…' })).toBeVisible();
 
       await userEvent.type(within(dialog).getByLabelText('Name'), ' twice');
@@ -398,11 +399,11 @@ describe('Goals', () => {
       await waitFor(async () => expect(await record(t, 'project', 'p1')).toMatchObject({ start: '2026-10-01', end: '2026-12-15' }));
     });
 
-    it('Drop in Project settings is red, Mark done is plain, and both ask first in a dialog that takes its place', async () => {
+    it('Drop in Project settings is red, Mark done beside the status is plain, and both ask first in a dialog', async () => {
       const t = await project(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
+      expect(await screen.findByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
+      await userEvent.click(screen.getByRole('button', { name: 'Project settings' }));
       const dialog = screen.getByRole('dialog', { name: 'Project settings' });
-      expect(within(dialog).getByRole('button', { name: 'Mark done…' })).not.toHaveClass('danger');
       expect(within(dialog).getByRole('button', { name: 'Drop…' })).toHaveClass('btn', 'danger');
 
       await userEvent.type(within(dialog).getByLabelText('Name'), ' twice');
@@ -431,7 +432,10 @@ describe('Goals', () => {
       fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Drop…' })).toHaveFocus());
 
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done…' }));
+      await userEvent.clear(within(dialog).getByLabelText('Name'));
+      await userEvent.type(within(dialog).getByLabelText('Name'), 'Bake a sourdough loaf');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
       ask = screen.getByRole('dialog', { name: 'Mark Bake a sourdough loaf done?' });
       expect(within(ask).getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
       await userEvent.click(within(ask).getByRole('button', { name: 'All 3 tasks, Choose' }));
@@ -1169,9 +1173,8 @@ describe('Goals', () => {
     await project();
     await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
     const settings = screen.getByRole('dialog', { name: 'Project settings' });
-    expect(within(settings).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Learn to bake bread', '4h', 'Pause', 'Mark done…', 'Drop…', 'Cancel', 'Save']);
+    expect(within(settings).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Learn to bake bread', '4h', 'Pause', 'Drop…', 'Cancel', 'Save']);
     expect([...settings.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save']);
-    expect(within(settings).getByRole('button', { name: 'Mark done…' })).not.toHaveClass('danger');
     expect(within(settings).getByRole('button', { name: 'Drop…' })).toHaveClass('danger');
   });
 
@@ -1179,13 +1182,13 @@ describe('Goals', () => {
     const t = await project('desktop', plain);
     await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
     const settings = screen.getByRole('dialog', { name: 'Project settings' });
-    await userEvent.click(within(settings).getByRole('button', { name: 'Mark done…' }));
-    const ask = within(settings).getByRole('alertdialog', { name: 'Mark Write the report done?' });
+    await userEvent.click(within(settings).getByRole('button', { name: 'Drop…' }));
+    const ask = within(settings).getByRole('alertdialog', { name: /^Drop Write the report/ });
     expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     expect(within(settings).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
-    expect([...settings.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Yes, mark done']);
+    expect([...settings.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Yes, drop']);
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(within(settings).getByRole('button', { name: 'Mark done…' })).toHaveFocus());
+    await waitFor(() => expect(within(settings).getByRole('button', { name: 'Drop…' })).toHaveFocus());
     await userEvent.click(within(settings).getByRole('button', { name: 'Drop…' }));
     expect(within(settings).getByRole('button', { name: 'Yes, drop' })).toHaveClass('danger');
     await userEvent.click(within(settings).getByRole('button', { name: 'Yes, drop' }));
@@ -1300,12 +1303,11 @@ describe('Goals', () => {
     const t = await renderScreen('goals', { seed: bread });
     await userEvent.click(await screen.findByRole('button', { name: /Learn to bake bread/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Bake a sourdough loaf/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Project settings' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Mark done…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     const ask = screen.getByRole('dialog', { name: 'Mark Bake a sourdough loaf done?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect((await record(t, 'project', 'p1'))?.state).toBe('active');
-    await userEvent.click(screen.getByRole('button', { name: 'Mark done…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, mark done' }));
     await userEvent.click(screen.getByRole('button', { name: 'Drop 3 tasks' }));
 
@@ -1330,7 +1332,7 @@ describe('Goals', () => {
       },
     });
     expect(await screen.findByText('Past end date')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Mark done…' })).not.toHaveClass('danger');
+    expect(screen.getByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
     expect(screen.getByRole('button', { name: 'Drop…' })).toHaveClass('danger');
     expect(screen.getByRole('button', { name: 'Update end date' })).not.toHaveClass('danger');
     await userEvent.click(screen.getByRole('button', { name: 'Update end date' }));

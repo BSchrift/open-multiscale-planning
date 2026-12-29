@@ -135,6 +135,8 @@ export type Action = (page: Page, phone: boolean) => Promise<void>;
 export const capture: Action = async (page, phone) => {
   const dialog = page.getByRole('dialog', { name: 'Capture' });
   if (phone) await page.getByRole('button', { name: 'Capture a task' }).click();
+  // The Mac's shortcut is its main process's, so there it's the sidebar's button.
+  else if (await page.evaluate(() => 'multiscaleElectron' in window)) await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Capture/ }).click();
   else await page.keyboard.press('Shift+Meta+Space');
   // By its label: a text field in builds from before Capture searched the tasks you have, and a combobox since.
   await expect(dialog.getByLabel(/Capture to Inbox/)).toBeFocused();

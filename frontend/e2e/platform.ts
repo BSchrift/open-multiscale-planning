@@ -24,6 +24,15 @@ const apps = new WeakMap<Page, ElectronApplication>();
 /** The Mac test's app behind a page, for a spec that checks what the main process did. Undefined in the browser. */
 export const macApp = (page: Page): ElectronApplication | undefined => apps.get(page);
 
+/**
+ * Opens the app's own Capture from the keyboard: its shortcut in the browser. In the Mac app that shortcut opens the panel,
+ * so there it's the sidebar's button.
+ */
+export async function pressCaptureKey(page: Page) {
+  if (!apps.has(page)) return page.keyboard.press('Shift+Meta+Space');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Capture' }).press('Enter');
+}
+
 /** The addresses the Mac app handed to the system's browser, in order. */
 export async function openedInBrowser(page: Page): Promise<string[]> {
   return (await apps.get(page)?.evaluate(() => (globalThis as { browserUrls?: string[] }).browserUrls ?? [])) ?? [];

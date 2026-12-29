@@ -240,7 +240,10 @@ export function ToastProvider(props: { children: ReactNode }) {
       },
       take: () => {
         const taken = shown.current;
-        if (taken) setCurrent(null);
+        if (taken) {
+          toastEl.current?.setAttribute('data-taken', '');
+          setCurrent(null);
+        }
         return taken;
       },
     };

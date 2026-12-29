@@ -910,7 +910,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // Each step's own kind comes first.
   const stepKind = STEP_KIND[step];
   const kinds = stepKind ? [stepKind, ...ADD_ORDER.filter((k) => k !== stepKind)] : ADD_ORDER;
-  const menuEl = menu && <AddMenu items={kinds.map((kind) => ({ label: ADD_LABEL[kind], onPick: () => pick(kind) }))} phone={phone} onClose={() => setMenu(false)} />;
+  const menuEl = menu && <AddMenu items={kinds.map((kind) => ({ label: ADD_LABEL[kind], onPick: () => pick(kind) }))} onClose={() => setMenu(false)} />;
   const addForm =
     adding === 'goal' ? (
       <SheetOnPhone label="Add goal" onClose={doneAdding}>

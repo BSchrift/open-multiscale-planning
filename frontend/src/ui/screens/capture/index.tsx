@@ -219,8 +219,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const today = useToday();
   const toast = useToast();
   const { platform, clock } = useApp();
-  const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
-  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
+  const allProjects = useQuery((sql) => listRecords(sql, 'project'), []).data;
+  const allGoals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
+  const projects = allProjects?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
+  const goals = allGoals?.filter((g) => g.state !== 'archived') ?? [];
   // shortcut: attachments, the estimate and the day and time aren't kept; keep them too if people miss them.
   const [kept, setKept] = useStickyState<Kept | null>('captureDraft', null);
   const [was] = useState(kept);
@@ -242,6 +244,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const whens = useProjectWhens(details);
   const [where, setWhere] = useState(was?.where ?? '');
   const [milestone, setMilestone] = useState<string | null>(was?.milestone ?? null);
+  // What was kept may name a project or a goal that has gone since: then it's the Inbox.
+  const gone = !!allProjects && !!allGoals && !!where && where !== ONE_OFFS && !projects.some((p) => p.id === where) && !goals.some((g) => BACKLOG + g.id === where);
+  useEffect(() => {
+    if (!gone) return;
+    setWhere('');
+    setMilestone(null);
+  }, [gone]);
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
   // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
   const [week, setWeek] = useState<WeekChoice>(null);

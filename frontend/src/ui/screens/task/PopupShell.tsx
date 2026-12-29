@@ -1,8 +1,9 @@
-// The popup's frame, the same for everything that opens in it: a task, a practice, a project and a planning block. A sheet on
-// phone and a centred dialog on desktop. Top to bottom: its name, read as the heading, which a tap turns into a field to
-// rename it, and the × that closes it; then its body, what can be done to it first and then its fields; then its bar, with the record's own way to
-// go on the left, such as Delete task…, which asks in the bar's place, then Cancel and Save. With nothing to save or
-// delete, as for planning, there's no bar. Focus starts on the name, so the phone's keyboard stays down until a field is tapped.
+// The popup's frame, the same for everything that opens in it: a task, a practice, a project and a planning block. A
+// sheet on phone and a centred dialog on desktop. Top to bottom: its name, read as the heading, which a tap turns into
+// a field to rename it, and the × that closes it; then its body, what can be done to it first and then its fields;
+// then its bar, with the record's own way to go on the left, such as Delete task…, which asks in the bar's place, then
+// Cancel and Save. With nothing to save or delete, as for planning, there's no bar. Focus starts on the name, so the
+// phone's keyboard stays down until a field is tapped.
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode, Ref } from 'react';

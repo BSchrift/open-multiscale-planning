@@ -109,7 +109,8 @@ export function PromptFrame(props: {
         title={props.title}
         under={props.under && <div className="small quiet">{props.under}</div>}
         onClose={props.onClose}
-        {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}
+        {...(props.tall ? { tall: true } : {})}
+        {...(props.sheet ? { className: props.sheet } : {})}
         ownTop={!!props.ownTop}
       >
         {props.children}

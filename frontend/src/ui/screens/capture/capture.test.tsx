@@ -448,6 +448,14 @@ describe('A draft kept on the device', () => {
     expect(field()).toHaveValue('');
   });
 
+  it('goes to the Inbox when the project it was for has gone since', async () => {
+    localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Buy a brush', notes: '', where: 'p2', milestone: null, links: [] }));
+    const t = await open();
+    await waitFor(() => expect(screen.getByLabelText('Send to')).toHaveDisplayValue('Inbox'));
+    await userEvent.type(field(), '{Enter}');
+    await waitFor(async () => expect((await tasks(t.db))[0]).toMatchObject({ title: 'Buy a brush', kind: 'inbox' }));
+  });
+
   it('is gone once saved', async () => {
     const t = await open();
     await userEvent.type(field(), 'Call the bank{Enter}');

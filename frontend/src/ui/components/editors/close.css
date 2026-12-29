@@ -56,7 +56,7 @@
   line-height: var(--lh-meta);
 }
 
-/* On phone: a sheet with Capture's grabber, its buttons stacked at the foot, Back last. Its top drags it down to close. */
+/* On phone: a sheet with Capture's grabber. Its top drags it down to close. */
 [data-layout='phone'] .cldlg > .cltop {
   padding: var(--space-1) var(--space-4) var(--space-4);
   touch-action: none;

@@ -381,9 +381,9 @@ export function PracticeFields(props: {
   );
 }
 
-/** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */
 const NOT_ADDED = "This practice isn't added yet. Add it, or Cancel to drop it.";
 
+/** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */
 export function PracticeAdd(props: {
   goals: readonly Objective[];
   objectiveId: string | null;

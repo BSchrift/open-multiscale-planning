@@ -10,7 +10,7 @@ export interface AddItem {
   onPick(): void;
 }
 
-export function AddMenu(props: { items: readonly AddItem[]; phone: boolean; onClose(): void }) {
+export function AddMenu(props: { items: readonly AddItem[]; onClose(): void }) {
   return (
     <Popover label="Add" onClose={props.onClose}>
       <div className="stack8 addmenu">

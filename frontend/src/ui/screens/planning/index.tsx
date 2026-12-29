@@ -248,7 +248,6 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
           item.onPick();
         },
       }))}
-      phone={layout === 'phone'}
       onClose={() => {
         setMenu(false);
         addRef.current?.focus();

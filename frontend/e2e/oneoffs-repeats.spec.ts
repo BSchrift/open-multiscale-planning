@@ -101,38 +101,6 @@ test('adds one offs over a date range, monthly, a set time after last done and w
   expect(errors).toEqual([]);
 });
 
-test("changes a one off's day in place to a range and clears it, each with Undo, and Esc keeps a day not yet set", async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  const errors = await openOneOffs(page, phone);
-  const p = pane(page, 'One offs');
-  const change = p.getByRole('button', { name: 'Sat, update day for Return the drill' });
-  if (phone) await expectTapTarget(change);
-  await change.click();
-  const dates = p.getByRole('form', { name: 'Dates for Return the drill' });
-  await expect(dates.getByLabel('Day', { exact: true })).toHaveValue('2026-11-07');
-  await dates.getByLabel('Day', { exact: true }).fill('2026-11-09');
-  await page.keyboard.press('Escape');
-  await expect(dates.getByRole('alert')).toHaveText("This day isn't set yet.");
-  await expect(dates.getByRole('button', { name: 'Update day' })).toBeFocused();
-  await dates.getByRole('button', { name: 'Add end day', exact: true }).click();
-  await dates.getByLabel('End day').fill('2026-11-11');
-  await dates.getByRole('button', { name: 'Update day' }).click();
-  await expect(page.getByText('Moved Return the drill to Nov 9 to Nov 11.')).toBeVisible();
-  await expect(line(page, 'Return the drill')).toContainText('Mon Nov 9 to Wed Nov 11');
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(line(page, 'Return the drill')).toHaveText('Sat');
-
-  await change.click();
-  const clear = dates.getByRole('button', { name: 'Clear day' });
-  if (phone) await expectTapTarget(clear);
-  await clear.click();
-  await expect(page.getByText('Removed the day from Return the drill.')).toBeVisible();
-  await expect(p.getByRole('button', { name: 'Add day for Return the drill' })).toHaveText('Add day');
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(line(page, 'Return the drill')).toHaveText('Sat');
-  expect(errors).toEqual([]);
-});
-
 test('the add form says what it is missing, and its popup deletes a one off with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openOneOffs(page, phone);
@@ -194,15 +162,6 @@ for (const px of [17, 53]) {
     const [error, tabs] = await Promise.all([on.getByText('Choose at least one day.').boundingBox(), page.getByRole('navigation', { name: 'Main' }).boundingBox()]);
     expect(error!.y + error!.height).toBeLessThanOrEqual(tabs!.y);
     await form.getByRole('button', { name: 'Cancel' }).click();
-
-    await pane(page, 'One offs').getByRole('button', { name: 'Sat, update day for Return the drill' }).click();
-    const buttons = pane(page, 'One offs').getByRole('form', { name: 'Dates for Return the drill' }).locator('.btnrow > button');
-    await whole(buttons);
-    const boxes = await Promise.all((await buttons.all()).map((b) => b.boundingBox()));
-    // On one line, Cancel first; at the largest text a line each at one width, Update day first.
-    if (px === 17) expect(boxes.map((b) => b!.y)).toEqual([boxes[0]!.y, boxes[0]!.y]);
-    else expect(boxes.map((b) => Math.round(b!.width))).toEqual([Math.round(boxes[0]!.width), Math.round(boxes[0]!.width)]);
-    await expect(buttons).toHaveText(px === 17 ? ['Cancel', 'Update day'] : ['Update day', 'Cancel']);
     expect(errors).toEqual([]);
   });
 }

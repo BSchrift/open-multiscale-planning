@@ -1,1 +1,1 @@
-Closing Capture keeps what you typed for next time. Cancel clears it.
+Closing Capture keeps what you typed for next time, and Cancel clears it.

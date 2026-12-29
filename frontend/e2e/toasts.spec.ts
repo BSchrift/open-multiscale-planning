@@ -79,6 +79,11 @@ test("phone: a toast sits above planning's bottom bar at any text size", async (
     await expect(toast(page)).toContainText('Collect the sources done.');
     await expectAbove(page, bar);
     await page.screenshot({ path: info.outputPath(`pick-toast-${body}.png`) });
+    if (body === 53) {
+      // Under its words, its action starts where they do.
+      const start = (sel: string) => toast(page).locator(sel).evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft));
+      expect(Math.abs((await start('.toastact')) - (await start('.toastwords')))).toBeLessThanOrEqual(1);
+    }
     await toast(page).getByRole('button', { name: 'Undo' }).click();
     await expect(toast(page)).toHaveCount(0);
   }

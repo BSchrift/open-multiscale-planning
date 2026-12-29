@@ -1,4 +1,5 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extendBlock, markDoneNow, moveBlock, removeBlock, startBlock, swapBlocks } from '../../core/blocks';
 import { fixedClock } from '../../core/clock';
@@ -459,6 +460,18 @@ describe('reminders', () => {
       await respond(t, null);
       await waitFor(() => expect(document.querySelector('[data-raised="b1"]:not(.inlane)')).not.toBeNull(), { timeout: 5000 });
       expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+      expect(within(document.querySelector<HTMLElement>('[data-raised="b1"]')!).getByRole('button', { name: 'Done' })).toBeVisible();
+    });
+
+    it('on phone, from another tab with Today left on another day, Today comes back to its own day for it', async () => {
+      const t = await open({ layout: 'phone' });
+      const strip = await screen.findByRole('group', { name: 'Choose a day' });
+      await userEvent.click(within(strip).getByRole('button', { name: /^Tue Nov 3/ }));
+      await screen.findByRole('heading', { name: 'Tomorrow' });
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Inbox/ }));
+      t.clock.set(at(16, 5));
+      await respond(t, null);
+      await waitFor(() => expect(document.querySelector('[data-raised="b1"]:not(.inlane)')).not.toBeNull(), { timeout: 5000 });
       expect(within(document.querySelector<HTMLElement>('[data-raised="b1"]')!).getByRole('button', { name: 'Done' })).toBeVisible();
     });
   });

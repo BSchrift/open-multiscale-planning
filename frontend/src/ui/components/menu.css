@@ -87,6 +87,11 @@
   overscroll-behavior: contain;
 }
 
+/* The menu has no padding of its own for a sheet's head to reach out over. */
+.imenu .sheethead {
+  margin-inline: 0;
+}
+
 .imenu .mi {
   display: flex;
   align-items: center;

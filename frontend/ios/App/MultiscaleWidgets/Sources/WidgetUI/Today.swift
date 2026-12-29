@@ -319,7 +319,13 @@ struct DayRowView: View {
         let shape = RoundedRectangle(cornerRadius: 6)
         switch row.status {
         case .event: EmptyView()
-        case .now, .paused: shape.strokeBorder(c.edge, lineWidth: 1).overlay(shape.inset(by: 1).strokeBorder(palette.ink, lineWidth: 2))
+        // The ink frame stands inside the kind's edge, as the app's .s-now does, so the edge keeps its 4 points and its style.
+        case .now, .paused:
+            shape.strokeBorder(c.edge, lineWidth: 1).overlay {
+                UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 2, bottomTrailingRadius: 5, topTrailingRadius: 5)
+                    .strokeBorder(palette.ink, lineWidth: 2)
+                    .padding(EdgeInsets(top: 1, leading: 4, bottom: 1, trailing: 1))
+            }
         case .done, .notDone, .partly: shape.strokeBorder(palette.hairline, lineWidth: 1)
         case .toAnswer: shape.strokeBorder(palette.ink3, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         case .planned, .notStarted: shape.strokeBorder(c.edge, lineWidth: 1)

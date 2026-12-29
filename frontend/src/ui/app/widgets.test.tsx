@@ -226,5 +226,12 @@ describe('the widgets’ links', () => {
     await waitFor(() => expect(document.documentElement.dataset.screen).toBe('inbox'), { timeout: 5000 });
     act(() => t.platform.openAppLink({ screen: 'today', block: 'later' }));
     await waitFor(() => expect(document.activeElement?.getAttribute('data-block')).toBe('later'), { timeout: 5000 });
+    // Left on another day, Today comes back to its own for it.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Choose a day' })).getByRole('button', { name: /^Tue Nov 3/ }));
+    await screen.findByRole('heading', { name: 'Tomorrow' });
+    act(() => t.platform.openAppLink({ screen: 'inbox' }));
+    await waitFor(() => expect(document.documentElement.dataset.screen).toBe('inbox'), { timeout: 5000 });
+    act(() => t.platform.openAppLink({ screen: 'today', block: 'later' }));
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-block')).toBe('later'), { timeout: 5000 });
   }, 30_000);
 });

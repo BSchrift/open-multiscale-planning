@@ -216,7 +216,11 @@ export default function WidgetSync(): null {
       // Plan the week, as Today's own button opens it.
       if (link.screen === 'plan') return nav.openFlow('planning');
       nav.selectTab(link.screen);
-      if (link.screen === 'today' && link.block) requestShowBlock(link.block);
+      if (link.screen === 'today' && link.block) {
+        // Tapped again now it's open, Today comes back from another day it was left on, to the block's own.
+        nav.selectTab('today');
+        requestShowBlock(link.block);
+      }
     },
     [nav, db, sync],
   );

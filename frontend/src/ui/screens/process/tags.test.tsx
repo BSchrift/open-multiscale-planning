@@ -53,7 +53,7 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     await open({ layout, close });
     expect(await screen.findByRole('heading', { level: 1, name: /Book the car service/ })).toBeInTheDocument();
     // The same slot as the Inbox's, in the top bar: the tag's pill, Show all, and where it is as the count.
-    expect(within(top()).getByRole('button', { name: 'Tags, showing only #errands' })).toBeInTheDocument();
+    expect(within(top()).getByRole('button', { name: 'Filter by tag, showing only #errands' })).toBeInTheDocument();
     expect(within(top()).getByRole('button', { name: 'Show all' })).toBeInTheDocument();
     expect(within(top()).getByText('1 of 3')).toBeInTheDocument();
     expect(status()).toHaveTextContent('Showing only tag errands, 1 of 3');
@@ -72,7 +72,7 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     expect(close).not.toHaveBeenCalled();
     await userEvent.click(keepGoing);
     expect(title()).toHaveTextContent('Read the article');
-    expect(within(top()).getByRole('button', { name: 'Tags, showing all' })).toBeInTheDocument();
+    expect(within(top()).getByRole('button', { name: 'Filter by tag, showing all' })).toBeInTheDocument();
     expect(within(top()).getByText('1 of 2')).toBeInTheDocument();
     await skip();
     expect(title()).toHaveTextContent('Email Dana about the offsite');
@@ -100,7 +100,7 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     await open({ layout });
     await screen.findByRole('heading', { level: 1, name: /Book the car service/ });
     await skip();
-    await userEvent.click(within(top()).getByRole('button', { name: 'Tags, showing only #errands' }));
+    await userEvent.click(within(top()).getByRole('button', { name: 'Filter by tag, showing only #errands' }));
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
     // Here is what's in the Inbox.
     expect(within(picker).getByRole('option', { name: '#errands, 3 here' })).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' })).toBeNull();
     expect(card()).toBeInTheDocument();
-    expect(within(top()).getByRole('button', { name: 'Tags, showing only #work' })).toHaveFocus();
+    expect(within(top()).getByRole('button', { name: 'Filter by tag, showing only #work' })).toHaveFocus();
   });
 
   it('closes after the last as ever when nothing else waits', async () => {
@@ -140,7 +140,7 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     filtered({ tags: ['errands'], match: 'any' });
     await open({ layout, params });
     await screen.findByRole('heading', { level: 1, name: /Book the car service/ });
-    expect(within(top()).getByRole('button', { name: 'Tags, showing only #errands' })).toBeInTheDocument();
+    expect(within(top()).getByRole('button', { name: 'Filter by tag, showing only #errands' })).toBeInTheDocument();
     expect(within(top()).getByText('1 of 3')).toBeInTheDocument();
     await skip();
     expect(title()).toHaveTextContent('Pick up the dry cleaning');

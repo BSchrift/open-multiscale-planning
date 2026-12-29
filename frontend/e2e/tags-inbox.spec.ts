@@ -25,7 +25,7 @@ const records: Seed[] = [
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const card = (page: Page) => page.getByRole('dialog', { name: 'Process Inbox' });
 const rows = (page: Page) => pane(page, 'Inbox').locator('.inboxrow');
-const slotButton = (page: Page) => page.getByRole('button', { name: /^Tags, showing/ });
+const slotButton = (page: Page) => page.getByRole('button', { name: /^Filter by tag, showing/ });
 
 async function open(page: Page, phone: boolean) {
   const errors: string[] = [];
@@ -39,7 +39,7 @@ async function open(page: Page, phone: boolean) {
 
 /** Shows only one tag from the slot's picker: a popover on desktop, the Tags sheet on phone. */
 async function showOnly(page: Page, phone: boolean, option: string, from = pane(page, 'Inbox')) {
-  await from.getByRole('button', { name: /^Tags, showing/ }).click();
+  await from.getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
   if (phone) await picker.getByRole('button', { name: 'Done' }).click();
@@ -89,7 +89,7 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
   await card(page).getByRole('button', { name: 'Exit' }).click();
   await expect(card(page)).toHaveCount(0);
   // Show all there showed all here too.
-  await expect(slotButton(page)).toHaveAccessibleName('Tags, showing all');
+  await expect(slotButton(page)).toHaveAccessibleName('Filter by tag, showing all');
   await expect(rows(page)).toHaveCount(6);
   await page.screenshot({ path: info.outputPath('inbox-after.png') });
   expect(errors).toEqual([]);

@@ -118,8 +118,19 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await popup.getByRole('button', { name: 'Cancel' }).click();
     }
 
+    // One offs: Filter is whole and pressed where it's drawn; on phone it's beside Add one off, over the list's right edge.
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
+    const oneOffs = pane(page, 'One offs');
+    const filter = oneOffs.getByRole('button', { name: /^Filter by tag, showing/ });
+    await expect(filter).toBeInViewport({ ratio: 1 });
+    await filter.click({ trial: true });
+    if (phone) {
+      const [f, add, list] = [await box(filter), await box(oneOffs.getByRole('button', { name: 'Add one off' })), await box(oneOffs.locator('.card').first())];
+      expect(f.y).toBeCloseTo(add.y, 0);
+      expect(f.x).toBeGreaterThanOrEqual(add.x + add.width);
+      expect(Math.abs(f.x + f.width - list.x - list.width)).toBeLessThanOrEqual(1);
+    }
 
     // A tag typed in a title: its list opens under the field, whole and on the screen, with the form's button in reach.
     if (phone) await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();

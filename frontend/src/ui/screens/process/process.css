@@ -1063,3 +1063,8 @@
 [data-layout='desktop'] .pxend {
   align-items: flex-start;
 }
+
+/* At the accessibility sizes Filter's icon would take it off Exit's line, pushing the card down. */
+[data-layout='phone'] .pxflow.big .tagfilterbtn:not(.pills) > .ico:first-child {
+  display: none;
+}

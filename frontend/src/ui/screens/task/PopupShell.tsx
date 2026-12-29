@@ -59,6 +59,9 @@ export function PopupShell(props: {
   const tie = props.tie ?? own;
   const head = useRef<HTMLHeadingElement>(null);
 
+  // What's wrong is said at the end of the fields, which may be out of sight, as when it's swiped down by its top.
+  const wrong = useRef<HTMLDivElement>(null);
+  useEffect(() => wrong.current?.scrollIntoView?.({ block: 'nearest' }), [props.error]);
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
 
@@ -103,7 +106,7 @@ export function PopupShell(props: {
             <PopupSaves.Provider value={!!props.save}>{props.children}</PopupSaves.Provider>
           </LeavePopup.Provider>
           {props.error && (
-            <div className="fielderr" {...tie.message} role="alert">
+            <div ref={wrong} className="fielderr" {...tie.message} role="alert">
               {props.error}
             </div>
           )}

@@ -277,6 +277,16 @@ test("a sheet's changes not saved ask before it's swiped down", async ({ page })
   await expect(sheet.getByLabel('Name')).toHaveValue('First good loaf');
 });
 
+test("a task's popup swiped down with changes not saved says so in sight, however long its fields are", async ({ page }) => {
+  await openInGoal(page, GOAL, PROJECT);
+  await pane(page, 'Plan').getByRole('button', { name: 'Bake loaf 1', exact: true }).click();
+  const popup = page.getByRole('dialog', { name: 'Bake loaf 1', exact: true });
+  await popup.getByRole('slider', { name: 'Time estimate' }).press('ArrowRight');
+  const top = (await popup.locator('.taskpopgrab').boundingBox())!;
+  await swipe(page, path({ x: top.x + top.width / 2, y: top.y + top.height / 2 }, 5, 0, 40, 60), 500);
+  await expect(popup.getByText(UNSAVED)).toBeInViewport({ ratio: 1 });
+});
+
 test('with reduced motion nothing follows the finger, and the page changes as it lifts', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openInGoal(page, GOAL, PROJECT);

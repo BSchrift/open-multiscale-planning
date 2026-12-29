@@ -186,12 +186,13 @@
   z-index: calc(var(--z-overlay) + 2);
 }
 
-/* A sheet opened from the popup, such as a choice's list, goes over it. */
-[data-layout='phone'] .sheet.taskpop ~ .sheet {
+/* A sheet opened from the popup, such as a choice's list, goes over it. The popup is inert under it, which the sheet the
+   popup itself was opened from, drawn after it at times, never makes it. */
+[data-layout='phone'] .sheet.taskpop[inert] ~ .sheet:not([inert]) {
   z-index: calc(var(--z-overlay) + 5);
 }
 
-[data-layout='phone'] .sheet.taskpop ~ .scrim {
+[data-layout='phone'] .sheet.taskpop[inert] ~ .scrim:has(+ .sheet:not([inert])) {
   z-index: calc(var(--z-overlay) + 4);
 }
 

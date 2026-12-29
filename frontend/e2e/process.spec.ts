@@ -765,7 +765,7 @@ test('a shared description that was cut to fit says so under it', async ({ page 
     const box = (await target.boundingBox())!;
     return box.x + box.width / 2;
   };
-  if (!phone) expect(Math.abs((await middle(pen)) - (await middle(pen.locator('svg'))))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await middle(pen)) - (await middle(pen.locator('svg'))))).toBeLessThanOrEqual(1);
   await all.click();
   await expect(card(page).locator('.pxdesc .pxclamp')).toHaveCount(0);
   // The same button, now Show less, which keeps focus on desktop (a phone's tap doesn't focus a button).

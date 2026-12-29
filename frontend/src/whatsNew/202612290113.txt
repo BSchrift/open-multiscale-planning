@@ -1,0 +1,1 @@
+Buttons with no outline have their highlight centred on their words.

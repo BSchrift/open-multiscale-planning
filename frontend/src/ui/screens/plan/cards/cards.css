@@ -765,9 +765,7 @@
 }
 
 [data-layout] .track .gdia.done {
-  box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 3px var(--accent);
+  box-shadow: 0 0 0 2px var(--card);
 }
 
 /* What the marks are. */
@@ -933,7 +931,7 @@
 }
 
 [data-layout] .pcadd > .btn {
-  margin-left: calc(-1 * var(--space-1));
+  margin-left: calc(-1 * var(--space-3));
 }
 
 /* A goal's notes, as a row like the others: their name, how many, and a chevron in the same column. */

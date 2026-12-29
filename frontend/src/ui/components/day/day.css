@@ -248,6 +248,7 @@
 [data-layout] .dlwaiting .dlgive {
   gap: var(--space-1);
   min-width: var(--tap);
+  margin-inline: 0;
   padding-inline: var(--space-2);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);

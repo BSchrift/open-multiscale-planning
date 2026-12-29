@@ -261,11 +261,11 @@
 /* The follow-up: its tasks are read, not chosen one by one. */
 [data-layout='desktop'] .cldlg .clfoot .clback {
   margin-right: auto;
-  padding-inline: 0 var(--space-3);
 }
 
 [data-layout='phone'] .cldlg .clfoot .clback {
   align-self: center;
+  margin-inline: 0;
   padding-inline: var(--space-3);
 }
 

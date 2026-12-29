@@ -27,6 +27,8 @@ const records: Seed[] = [
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
   { type: 'time_block', id: 'b1', fields: { task_id: 'pt0', start: at(3, 9), end: at(3, 11), tz: 'America/Chicago' } },
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
+  // Three quarter hours in a row, this evening.
+  ...[0, 1, 2].map((i): Seed => ({ type: 'time_block', id: `short${i}`, fields: { task_id: `o${i}`, start: at(4, 17).replace(':00:', `:${String(i * 15).padStart(2, '0')}:`), end: at(4, 17).replace(':00:', `:${(i + 1) * 15}:`), tz: 'America/Chicago' } })),
 ];
 
 // The Inbox's count is on its tab: two digits on the narrowest phone, where it has least room.
@@ -40,6 +42,22 @@ const go = async (page: Page, name: string) => {
 };
 const noSideways = async (page: Page, where: string) =>
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => (p as HTMLElement).checkVisibility()).map((p) => p.scrollWidth - p.clientWidth)), `${where} scrolls sideways`).toEqual([0]);
+
+/** Pressed where three short blocks are in a row, the cards they rise as are whole on the screen, with Cancel. */
+async function cardsFit(page: Page, block: Locator, phone: boolean) {
+  await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const r = await box(block);
+  const press = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  await (phone ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
+  const cards = page.getByRole('dialog', { name: /^Which block\?/ });
+  await expect(cards.locator('.liftcard')).not.toHaveCount(0);
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.liftcard')].flatMap((c) => c.getAnimations()).map((a) => a.finished.catch(() => undefined))));
+  expect(await cards.locator('.liftcard').count()).toBeGreaterThanOrEqual(3);
+  for (const b of await cards.getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y)?.closest('.liftcard') as HTMLElement | null)?.dataset.pick, press)).toBe('short1');
+  await page.keyboard.press('Escape');
+  await expect(cards).toHaveCount(0);
+}
 
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}`, async ({ page }, info) => {
@@ -82,6 +100,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
           return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1).map((b) => `${a.name} and ${b.name}`));
         });
       expect(await covered(), 'today').toEqual([]);
+      await cardsFit(page, day.locator('[data-block="short1"]'), phone);
       await pressDay(page, /^Tue Nov 3/);
       await expect(pane(page, 'Today').getByRole('heading', { level: 1, name: 'Yesterday' })).toBeVisible();
       await screenStill(page);
@@ -95,6 +114,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       const tall = await columns.evaluateAll((all) => all.map((c) => (c.querySelector('.pasttime')?.getBoundingClientRect().height ?? 0) / c.getBoundingClientRect().height));
       expect(tall.map((t) => (t > 0.99 ? 'all' : t > 0 ? 'part' : 'none'))).toEqual(['all', 'all', 'part', 'none', 'none', 'none', 'none']);
       await noSideways(page, 'Week');
+      await cardsFit(page, columns.locator('[data-id="short1"]'), phone);
     }
 
     // Plan: each bar with a name is pressed anywhere on it, stays on the card, and clears the next.

@@ -244,6 +244,25 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
 
+### Short blocks close together
+
+- **A press counts for the block it's on.** A block is drawn at least 13px tall, 24px where it's dragged on phone, but
+  never over the block after it. On phone it's pressed from 44pt round it, but never past halfway to the next block; so
+  is the button on the line of the block Today selects, such as Start early (`components/crowd/press.ts`).
+- **The cards** (`Lift`, `components/crowd`), on Today, Week and planning's Schedule step. A press within 12px of a second
+  block on phone, or 6px on a computer, where one of them is smaller than a target, could have meant either. Those blocks
+  rise as cards: the ones within a fingertip and the short ones that run on from them, five at most, round the press.
+  - A card has its block's look on the card's colour, with its whole name and its time, and is at least 44px tall. The
+    nearest lands under the press, so a second press in the same place picks it, unless the screen's edge is in the way.
+    The day stays in sight under the ground at 45%, and the places they left are faint.
+  - The one picked opens as its block does, and the others go back. Cancel, a press outside, Escape or scrolling puts them
+    all back. Holding a card moves its block, which comes to the pointer.
+  - They rise in `--dur-slow` and go back in `--dur-medium`, on `--ease`. With `prefers-reduced-motion` they're there and
+    gone at once.
+  - A press anywhere else opens its block at once. So does one from the keys or a screen reader, which are on one block
+    already.
+  - They're over the page, so the reference page doesn't hold them; `e2e/short-blocks.spec.ts` does.
+
 ## Icons
 
 One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with round caps and joins, drawn at 16, 20 or

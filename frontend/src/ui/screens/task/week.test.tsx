@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backlogId } from '../../../core/backlog';
@@ -8,6 +8,7 @@ import type { Fields } from '../../../core/types';
 import type { Layout } from '../../app/registry';
 import { pickFrom, renderScreen } from '../../app/testing';
 import type { Harness } from '../../app/testing';
+import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
 
@@ -76,11 +77,12 @@ describe('the week in the task popup', () => {
     expect(pressed(popup)).toEqual(['this']);
     await userEvent.click(pill(popup, 'next'));
     expect(pressed(popup)).toEqual(['next']);
+    fireEvent.change(within(popup).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(30)) } });
     await pickFrom(within(popup).getByLabelText('Belongs to'), 'Garden, Project end');
     await save(popup);
     expect(await screen.findByText('Moved Order the seeds to Garden, Project end. Moved to next week.')).toBeVisible();
-    expect(await picks()).toEqual([null, 45]);
-    expect(await getRecord(t.db, 'task', 't')).toMatchObject({ kind: 'project', project_id: 'p1' });
+    expect(await picks()).toEqual([null, 30]);
+    expect(await getRecord(t.db, 'task', 't')).toMatchObject({ kind: 'project', project_id: 'p1', estimate_min: 30 });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await picks()).toEqual([45, null]));
     expect(await getRecord(t.db, 'task', 't')).toMatchObject({ kind: 'one_off' });
@@ -190,7 +192,7 @@ describe('the week in the task popup', () => {
       await userEvent.click(pill(popup, 'next'));
       await save(popup);
       ask = await screen.findByRole('dialog', { name: 'Move Order the seeds to next week' });
-      expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep its block']);
+      expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep its block', 'Cancel']);
       await userEvent.click(within(ask).getByRole('button', { name: 'Take its block off too' }));
       await screen.findByText('Saved Order the seeds. Moved to next week.');
       expect(await picks()).toEqual([null, 45]);
@@ -200,6 +202,50 @@ describe('the week in the task popup', () => {
       expect((await getRecord(t.db, 'time_block', 'b1'))!.cancelled).toBeFalsy();
     });
   }
+
+  it('saves once however many times Save is pressed', async () => {
+    const { popup, picks } = await open(PROJECT);
+    await userEvent.click(pill(popup, 'this'));
+    const button = within(popup).getByRole('button', { name: 'Save' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByText('Saved Order the seeds. Added to this week.');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await picks()).toEqual([null, null]));
+  });
+
+  it('keeps a week chosen and not saved as a block is added elsewhere, but not once Later parks the task', async () => {
+    const { t, popup } = await open({});
+    await userEvent.click(pill(popup, 'next'));
+    await t.write(placed);
+    await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toBeTruthy());
+    expect(pressed(popup)).toEqual(['next']);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'No date' }));
+    await within(popup).findByRole('button', { name: 'Bring back' });
+    await waitFor(() => expect(pressed(popup)).toEqual([]));
+  });
+
+  it('turned off before a day is added, still comes out of its week', async () => {
+    const { t, popup, picks } = await open(PROJECT, { more: (w) => setWeekPick(w, THIS, 't', 45) });
+    await userEvent.click(pill(popup, 'this'));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    await userEvent.type(within(popup).getByLabelText('Day'), '2026-11-12');
+    await save(popup);
+    await screen.findByText('Saved Order the seeds. Removed from this week.');
+    expect(await picks()).toEqual([null, null]);
+    expect(await getRecord(t.db, 'task', 't')).toMatchObject({ next_due: '2026-11-12' });
+  });
+
+  it('stays away while a year is half typed', async () => {
+    const { popup } = await open(PROJECT);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    // What Chrome reports as 2026 is typed.
+    for (const date of ['0002-11-12', '0020-11-12', '0202-11-12', '2026-11-12']) {
+      fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: date } });
+      expect(weeks(popup)).toBeNull();
+    }
+  });
 
   it('with the block kept, is in the week it was moved to, or stays in the week it was only there by', async () => {
     const moved = await open({ ...PROJECT, estimate_min: 180 }, { more: placed });

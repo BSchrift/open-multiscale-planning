@@ -14,7 +14,7 @@
 // tasks does.
 // Its frame, PopupShell, is the one a practice's and a planning block's popups have too.
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
 import { formatDate, formatWeekday, localDate } from '../../../core/dates';
@@ -143,7 +143,9 @@ export default function Screen(props: ScreenProps) {
  */
 export function TaskPopupFor(props: { id: string; note?: string | undefined; here?: string | undefined; close(): void; block?: ReactNode }) {
   const { id, close } = props;
-  const data = useQuery((sql, clock) => loadTask(sql, id, clock), [id]).data;
+  // Its week is this one or the next as of today.
+  const today = useToday();
+  const data = useQuery((sql, clock) => loadTask(sql, id, clock), [id, today]).data;
   // Deleted, here or on another device, it has nothing left to show.
   const gone = !!data && (!data.task || !!data.task.deleted_at);
   useEffect(() => {
@@ -259,10 +261,19 @@ function TaskPopup(props: {
   // Its dates and repeat, as the one off form holds them; only those fields of the draft are used.
   const [opened, setOpened] = useState<OneOffDraft>(() => draftOf(task, today));
   const [draft, setDraft] = useState(opened);
-  // Later, in the actions above, takes its date off at once, so the dates start again from the task as it is.
+  // The week it's in. Changed under the popup, as when Schedule… above places it, one not changed here follows it.
+  const inWeek = weekIn(props.weeks);
+  const [openedWeek, setOpenedWeek] = useState(inWeek);
+  const [week, setWeek] = useState(inWeek);
+  if (inWeek !== openedWeek) {
+    setOpenedWeek(inWeek);
+    if (week === openedWeek) setWeek(inWeek);
+  }
+  // Later, in the actions above, takes its date and week off at once, so both start again from the task as it is.
   const [laterOn, setLaterOn] = useState(task.later_on);
   if ((task.later_on ?? null) !== (laterOn ?? null)) {
     setLaterOn(task.later_on);
+    setWeek(inWeek);
     setOpened(draftOf(task, today));
     setDraft(draftOf(task, today));
   }
@@ -271,14 +282,6 @@ function TaskPopup(props: {
   const [tags, setTagsHere] = useState(openedTags);
   const tagsReadable = task.tags == null || Array.isArray(task.tags);
   const known = useTagList();
-  // The week it's in. Changed under the popup, as Later above takes it out at once, the choice starts again from there.
-  const inWeek = weekIn(props.weeks);
-  const [openedWeek, setOpenedWeek] = useState(inWeek);
-  const [week, setWeek] = useState(inWeek);
-  if (inWeek !== openedWeek) {
-    setOpenedWeek(inWeek);
-    setWeek(inWeek);
-  }
   const unpick = useUnpickAsk();
   const [error, setError] = useState('');
   // Where the attachments go is settled as it opens, so adding the first or removing the last never moves them.
@@ -309,9 +312,13 @@ function TaskPopup(props: {
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
   const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
-  // With a home and no day on a day's list, as Unscheduled takes it. A goal's backlog has no days.
-  const weekable = isOpenTask(task) && dates !== 'inbox' && (dates === 'backlog' || !onDayList({ ...task, ...fields } as Task, clock));
-  const reweeked = weekable && week !== inWeek;
+  // With a home and no day on a day's list, as Unscheduled takes it. A goal's backlog has no days. Nor while a day is
+  // typed, which reads as one long gone until its year is whole.
+  const dayTyped = !repeats && !!draft.from && draft.from !== opened.from;
+  const weekable = isOpenTask(task) && dates !== 'inbox' && (dates === 'backlog' || (!dayTyped && !onDayList({ ...task, ...fields } as Task, clock)));
+  // The week Save leaves it in: given a day here instead, it still comes out of one it was taken out of.
+  const toWeek = weekable || week === inWeek ? week : null;
+  const reweeked = toWeek !== inWeek;
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange || reweeked, close, setError);
 
   /** Resolves to true once it has saved, closed and said so. */
@@ -323,16 +330,18 @@ function TaskPopup(props: {
     let move: WeekMove | null = null;
     if (reweeked) {
       const ahead = inWeek ? props.weeks[inWeek].blocks.length : 0;
-      const label = week ? `Move ${task.title} to ${week} week` : `Remove ${task.title} from ${inWeek} week`;
+      const label = toWeek ? `Move ${task.title} to ${toWeek} week` : `Remove ${task.title} from ${inWeek} week`;
+      // The answer is a person's time, so a Save that asks isn't timed.
+      if (ahead) perf.cancel('popup.save');
       const answer = ahead ? await unpick.ask(task.title, ahead, false, { label, keep: ahead === 1 ? 'Keep its block' : `Keep its ${ahead} blocks` }) : 'keep';
       if (answer === 'cancel') return;
       // Only its blocks have it in the week it's taken out of, and they stay.
-      const stays = !week && answer === 'keep' && props.weeks[inWeek!].minutes === null;
-      if (!stays) move = { from: inWeek, to: week, off: answer === 'take' };
+      const stays = !toWeek && answer === 'keep' && props.weeks[inWeek!].minutes === null;
+      if (!stays) move = { from: inWeek, to: toWeek, off: answer === 'take' };
       else if (Object.keys(fields).length === 0 && !tagChange) return close();
     }
-    const intoWeek = () => week && move && addedToWeek(props.weeks[week].week);
-    const weekSaid = !move ? '' : !week ? `Removed from ${inWeek} week.` : inWeek ? `Moved to ${week} week.` : `Added to ${week} week.`;
+    const intoWeek = () => move?.to && addedToWeek(props.weeks[move.to].week);
+    const weekSaid = !move ? '' : !move.to ? `Removed from ${move.from} week.` : `${move.from ? 'Moved' : 'Added'} to ${move.to} week.`;
     if (moved?.goalId) {
       const done = await file.run(moved.goalId, edits, tagChange, move);
       if (!done) return;
@@ -353,9 +362,14 @@ function TaskPopup(props: {
     close();
     return true;
   };
+  // Pressed again while it saves, or while it asks, it's the one Save.
+  const saving = useRef(false);
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (await saveEdits()) perf.stopAfterPaint('popup.save');
+    if (saving.current) return;
+    saving.current = true;
+    const saved = await saveEdits().finally(() => (saving.current = false));
+    if (saved) perf.stopAfterPaint('popup.save');
     else perf.cancel('popup.save');
   };
 

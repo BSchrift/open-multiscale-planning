@@ -90,6 +90,32 @@ describe('a task’s week', () => {
     expect((await getRecord(off.db, 'time_block', 'b'))!.cancelled).toBeFalsy();
   });
 
+  it('moved again and again, or saved twice, never plans more than the task has left', async () => {
+    const t = await setup({}, async (w) => {
+      await w.create('time_block', { task_id: 't', ...hour('2026-11-06', 15) }, 'b');
+    });
+    await t.set('this', 'next');
+    await t.set('this', 'next');
+    expect(await t.picks()).toEqual([null, 120]);
+    const twice = await setup();
+    await twice.set(null, 'this');
+    await twice.set(null, 'this');
+    expect(await twice.picks()).toEqual([180, null]);
+    // Picked whole, with only an hour of it left since.
+    const worked = await setup({ remaining_min: 60 }, (w) => setWeekPick(w, THIS, 't', 180));
+    await worked.set('this', 'next');
+    expect(await worked.picks()).toEqual([null, 60]);
+  });
+
+  it('moved to a week with a block of its own there, waits for the time on top of that block', async () => {
+    const t = await setup({}, async (w) => {
+      await w.create('time_block', { task_id: 't', ...hour('2026-11-10', 15) }, 'b');
+      await setWeekPick(w, THIS, 't', 60);
+    });
+    await t.set('this', 'next');
+    expect(await t.picks()).toEqual([null, 120]);
+  });
+
   it('is in no week by a block gone by, or one after the next week', async () => {
     const t = await setup({}, async (w) => {
       await w.create('time_block', { task_id: 't', ...hour('2026-11-03', 15) }, 'past');

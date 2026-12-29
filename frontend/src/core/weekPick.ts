@@ -52,11 +52,13 @@ export const weekIn = (weeks: Record<Which, TaskWeek>): Which | null => {
   return which.find((k) => weeks[k].minutes !== null) ?? which.find((k) => weeks[k].blocks.length > 0) ?? null;
 };
 
+const timeOn = (blocks: readonly TimeBlock[]) => blocks.reduce((sum, b) => sum + blockMinutes(b), 0);
+
 /**
  * Moves a task from the week it's in to the other, or into one, or out. It takes the minutes it had there with it, on top
- * of any in the other week, else all it has left; `off` takes its blocks still to come in the week it leaves off the
- * calendar too, and time on those that stay isn't planned twice. One set to Later comes back, as when Pick adds it.
- * Returns the exact reverse.
+ * of what the other week has, else all it has left, and never more than that, less its time on blocks that stay in the
+ * week it leaves. `off` takes those off the calendar too. One set to Later comes back, as when Pick adds it. Returns the
+ * exact reverse.
  */
 export async function setTaskWeek(w: Writer, task: Task, from: Which | null, to: Which | null, off: boolean, clock: Clock): Promise<PlanChange> {
   const weeks = await taskWeeks(w.sql, task.id, clock);
@@ -68,10 +70,12 @@ export async function setTaskWeek(w: Writer, task: Task, from: Which | null, to:
     did(await pickChange(w, left.week, task.id, null, clock));
   }
   if (to) {
-    const kept = left && !off ? left.blocks.reduce((sum, b) => sum + blockMinutes(b), 0) : 0;
+    const kept = left && !off ? timeOn(left.blocks) : 0;
     // With no estimate it counts as Process counts it: an hour in a project, half an hour in One offs.
-    const minutes = left?.minutes || minutesLeft(task) || (task.kind === 'project' ? 60 : 30);
-    did(await pickChange(w, weeks[to].week, task.id, (weeks[to].minutes ?? 0) + Math.max(GRID, minutes - kept), clock));
+    const most = (minutesLeft(task) || (task.kind === 'project' ? 60 : 30)) - kept;
+    const there = Math.max(weeks[to].minutes ?? 0, timeOn(weeks[to].blocks));
+    const minutes = left?.minutes ? Math.min(most, there + left.minutes - kept) : most;
+    did(await pickChange(w, weeks[to].week, task.id, Math.max(GRID, there, minutes), clock));
     if (task.later_on) did(await bringBack(w, [task.id]));
   }
   return { writes };

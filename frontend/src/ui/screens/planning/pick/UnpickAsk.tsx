@@ -16,7 +16,7 @@ interface Question {
   what: string;
   blocks: number;
   many: boolean;
-  /** What it's called, and what keeping the blocks is: Remove … from this week and Keep it, unless given. */
+  /** From the task popup, what it's called and what keeping the blocks is, with Cancel, as the popup is still behind it. */
   words?: { label: string; keep: string } | undefined;
   answer(a: UnpickAnswer): void;
 }
@@ -53,6 +53,11 @@ function UnpickQuestion(props: Question) {
       <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => props.answer('keep')}>
         {props.words?.keep ?? (props.blocks === 1 ? 'Keep it' : 'Keep them')}
       </Button>
+      {props.words && (
+        <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => props.answer('cancel')}>
+          Cancel
+        </Button>
+      )}
     </div>
   );
   if (phone) {

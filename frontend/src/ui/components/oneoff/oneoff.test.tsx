@@ -8,6 +8,7 @@ import type { Writer } from '../../../core/records';
 import { firstDue, scheduleLabel } from '../../../core/schedule';
 import type { Task } from '../../../core/types';
 import { createTestPlatform } from '../../../platform/testing';
+import { NavProvider } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { AppProvider } from '../../app/store';
 import { typeTime } from '../../app/testing';
@@ -27,7 +28,9 @@ async function inApp(ui: ReactNode, layout: Layout = 'desktop', seed?: (w: Write
   const view = render(
     <AppProvider platform={platform} clock={CLOCK} layout={layout}>
       <ToastProvider>
-        <div data-layout={layout}>{ui}</div>
+        <NavProvider layout={layout}>
+          <div data-layout={layout}>{ui}</div>
+        </NavProvider>
       </ToastProvider>
     </AppProvider>,
   );

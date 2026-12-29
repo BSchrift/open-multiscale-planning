@@ -348,6 +348,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
   tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
   composed. The caller says which words get a fill.
+- **`TitleField`** (`screens/capture/TaskSearch.tsx`): a task's title, wherever one is typed or changed outside Capture.
+  It takes tags as Capture's line does, with the same fills, Saves as line and list, over the fields on desktop and in
+  the form on phone; with `find` it's a search of the tasks you have as well. `useTitleTags` reads the tags for a new
+  task's title, `useTitleEdit` for one being changed, whose own #words stay text until it's typed in.
 - **`TagField`**: an item's tags in the popups, Process and Capture's Add details, as removable `TagPill`s at Label
   size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
   then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;

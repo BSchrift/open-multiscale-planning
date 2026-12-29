@@ -117,5 +117,19 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     await go(page, 'One offs');
     await noSideways(page, 'One offs');
+
+    // A tag typed in a title: its list opens under the field, whole and on the screen, with the form's button in reach.
+    if (phone) await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
+    const adding = page.getByRole('form', { name: 'Add a one off' });
+    const title = adding.getByLabel('Title');
+    await title.click();
+    await title.pressSequentially('Buy paint #err');
+    const tags = page.getByRole('listbox', { name: 'Tags' });
+    await expect(tags.getByRole('option')).toHaveCount(2);
+    await expect(tags).toBeInViewport({ ratio: 1 });
+    const [under, listed] = [await box(title), await box(tags)];
+    expect(listed.y).toBeGreaterThanOrEqual(under.y + under.height);
+    expect(listed.x >= 0 && listed.x + listed.width <= width, "the tags' list is off the screen").toBe(true);
+    if (phone) await expect(adding.getByRole('button', { name: 'Add one off' })).toBeInViewport({ ratio: 1 });
   });
 }

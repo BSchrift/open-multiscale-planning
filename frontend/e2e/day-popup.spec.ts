@@ -171,10 +171,12 @@ for (const theme of ['light', 'dark'] as const) {
     if (phone) {
       await textSize(page, 53);
       await form.getByRole('button', { name: 'Clear time' }).scrollIntoViewIfNeeded();
-      // Nothing in the add sheet reaches past its right edge.
+      // Nothing in the add sheet reaches past its right edge. The copy of the title that its tags' fills are drawn in is
+      // cut at the field's edge, as the title is, so the layer that cuts it is what's measured.
       const past = await form.evaluate((el) => {
         const right = el.getBoundingClientRect().right;
-        return [...el.querySelectorAll('*')].filter((c) => c.getBoundingClientRect().right > right + 0.5).map((c) => c.outerHTML.slice(0, 90));
+        const cut = (c: Element) => !!c.parentElement?.closest('.tagfillslayer');
+        return [...el.querySelectorAll('*')].filter((c) => !cut(c) && c.getBoundingClientRect().right > right + 0.5).map((c) => c.outerHTML.slice(0, 90));
       });
       expect(past).toEqual([]);
       const [clearDay, clearTime] = await Promise.all(['Clear day', 'Clear time'].map(async (name) => (await form.getByRole('button', { name }).boundingBox())!));

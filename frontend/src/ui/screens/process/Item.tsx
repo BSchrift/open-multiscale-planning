@@ -37,6 +37,8 @@ import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
 import { useFieldError } from '../../components/ds/Controls';
+import { useTitleEdit } from '../capture/tags';
+import { TitleField } from '../capture/TaskSearch';
 import { WentLabel } from './Went';
 import type { Went } from './Went';
 
@@ -63,8 +65,8 @@ export function Item(props: {
   dated: boolean;
   /** Whether its description came from a share that was cut to fit. */
   cut?: boolean;
-  /** Saves fields on the item. True once saved. */
-  save(fields: Fields<'task'>): Promise<boolean>;
+  /** Saves fields on the item, and any tags typed in its title with them. True once saved. */
+  save(fields: Fields<'task'>, tags?: readonly string[]): Promise<boolean>;
   /** Set to save what's typed in the open title, date or description, for the card to call as the item moves on. */
   pending: { current: (() => Promise<boolean>) | null };
   /** An attachment added or removed, by its exact reverse. */
@@ -330,7 +332,7 @@ export function Item(props: {
       )}
     </div>
   );
-  const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={(saved) => setEditing(null, saved)} /> : heading;
+  const title = editing === 'title' ? <TitleForm title={task.title} tags={readable ? tags : null} phone={phone} cap={plainCap} pending={props.pending} onSave={(title, added) => props.save({ title }, added)} onClose={(saved) => setEditing(null, saved)} /> : heading;
   const description =
     editing === 'notes' ? (
       <div className="pxnotes stack8">
@@ -414,40 +416,45 @@ function Description(props: { id: string; text: string; cut: boolean; onEdit(): 
   );
 }
 
-/** The title as a field of its own size: Enter or Save keeps it, Esc or Cancel puts the old one back. */
+/**
+ * The title as a field of its own size: Enter or Save keeps it, with the tags typed in it, Esc or Cancel puts the old one
+ * back. tags is the item's own, or null for ones this app can't read.
+ */
 function TitleForm(props: {
   title: string;
+  tags: readonly string[] | null;
   phone: boolean;
   cap(key: string): ReactNode;
   pending: { current: (() => Promise<boolean>) | null };
-  onSave(title: string): Promise<boolean>;
+  onSave(title: string, added: readonly string[]): Promise<boolean>;
   onClose(saved?: boolean): void;
 }) {
   const { phone } = props;
-  const [title, setTitle] = useState(props.title);
+  const { title, type, tags, name } = useTitleEdit(props.title, props.tags);
   const [error, setError] = useState('');
   const tie = useFieldError(error);
-  const typed = title.trim();
-  props.pending.current = typed && typed !== props.title ? () => props.onSave(typed) : null;
+  const added = tags.tags.filter((tag) => !props.tags?.includes(tag));
+  const changed = name !== props.title || added.length > 0;
+  props.pending.current = name && changed ? () => props.onSave(name, added) : null;
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const name = title.trim();
     if (!name) return setError('Give it a title.');
-    if (name === props.title || (await props.onSave(name))) props.onClose(true);
+    if (!changed || (await props.onSave(name, added))) props.onClose(true);
   };
   return (
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
-      <input
+      <TitleField
+        wrapClassName="stack8 inflow"
         className="pxtitlefield"
+        tags={tags}
         {...tie.field()}
         aria-label="Title"
-        maxLength={MAX_TITLE}
         autoFocus
         // The caret at the end, to add to it.
         onFocus={(event) => event.currentTarget.setSelectionRange(title.length, title.length)}
         value={title}
-        onChange={(event) => {
-          setTitle(event.target.value);
+        onChange={(value) => {
+          type(value);
           setError('');
         }}
       />
@@ -456,7 +463,8 @@ function TitleForm(props: {
           {error}
         </div>
       )}
-      <div className="row">
+      {/* A press keeps the field's focus, as the description's does: without it the tags' list closes and moves the button. */}
+      <div className="row" onPointerDown={(event) => event.preventDefault()}>
         <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="submit">
           Save
           {props.cap('↩')}

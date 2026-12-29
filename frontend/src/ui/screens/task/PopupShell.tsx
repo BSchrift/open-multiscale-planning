@@ -14,6 +14,8 @@ import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { useFieldError } from '../../components/ds/Controls';
 import { Sheet } from '../../components/Sheet';
+import type { TitleTags } from '../capture/tags';
+import { TitleField } from '../capture/TaskSearch';
 
 export function PopupShell(props: {
   /** The dialog's name: the title as saved. */
@@ -22,6 +24,8 @@ export function PopupShell(props: {
   name: string;
   /** Without it, the name is only the heading, as planning's is. */
   rename?(name: string): void;
+  /** The tags typed in the name, for a task's, which takes them as Capture's line does. */
+  tags?: TitleTags;
   /** Esc, the backdrop and the close button: with changes not saved, it stays open and says so. Returns whether it closed. */
   leave(): boolean;
   close(): void;
@@ -67,7 +71,11 @@ export function PopupShell(props: {
           {phone && <div className="taskpopgrab" aria-hidden="true" />}
           <div className="taskpophead">
             {renaming && props.rename ? (
-              <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
+              props.tags ? (
+                <TitleField wrapClassName="taskpopnamefield stack8" tags={props.tags} {...tie.field(!props.name.trim() || props.tags.nameless)} aria-label="Name" autoFocus value={props.name} onChange={props.rename} />
+              ) : (
+                <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
+              )
             ) : (
               <h2 ref={head} tabIndex={-1}>
                 {props.rename ? (

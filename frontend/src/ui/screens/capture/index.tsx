@@ -348,7 +348,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const phone = layout === 'phone';
   const big = useLargeText();
   // The tags typed in the line and picked besides, which the new task gets.
-  const tagged = useCaptureTags({ text, type, phone, untagged: !!props.untagged, save: () => form.current?.requestSubmit() });
+  const tagged = useCaptureTags({ text, type, phone, untagged: !!props.untagged });
 
   // The row's day and time: now, read each render, which Capture's day keeps fresh; the week of the day chosen, for what
   // it overlaps and the next free time; and what the fields place.

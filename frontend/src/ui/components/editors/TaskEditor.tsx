@@ -3,9 +3,10 @@
 // description. Each goes to Project end unless Add to milestone, or the milestone it was opened from, says otherwise. A
 // task once added is changed in its popup. The goal backlog version has no milestone, and Add saves
 // and closes, reported in a toast with Undo; leaving with a title typed keeps it open and says so. Title is a search of
-// the tasks you have, as Capture's field is, so one you already have opens in its popup rather than being added again.
+// the tasks you have, as Capture's field is, so one you already have opens in its popup rather than being added again,
+// and takes tags as it does.
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
@@ -24,9 +25,9 @@ import { Button } from '../ds/Button';
 import { WeekPills } from '../ds/WeekPills';
 import type { WeekChoice } from '../ds/WeekPills';
 import { useLeave } from './useLeave';
-import { FindTitle } from '../../screens/capture/TaskSearch';
+import { useTitleTags } from '../../screens/capture/tags';
+import { TitleField } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
-import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 /** A goal's backlog to add to, in place of a project. */
@@ -72,7 +73,11 @@ export function TaskEditor(props: {
   const tie = useFieldError(error !== NOT_ADDED && error);
   // The last one added and where it went, since the next one starts afresh.
   const [last, setLast] = useState('');
-  const titleRef = useRef<HTMLInputElement | null>(null);
+  const type = (value: string) => {
+    setTitle(value);
+    setError('');
+  };
+  const tagged = useTitleTags({ text: title, type });
   const options = plan && ctx ? sortedMilestones(plan, ctx).filter((m) => !m.dropped_at) : [];
 
   const fieldsOf = (name: string): Fields<'task'> => ({
@@ -82,11 +87,12 @@ export function TaskEditor(props: {
     title: name,
     estimate_min: estimate || null,
     ...(notes.trim() ? { notes } : {}),
+    ...tagged.fields,
   });
   const add = useMutation(async (w, name: string) => {
     if (!backlog) return { id: await w.create('task', fieldsOf(name)) };
     const { title, estimate_min, notes: details } = fieldsOf(name);
-    const id = await addToBacklog(w, backlog.goalId, { title, estimate_min, ...(details ? { notes: details } : {}) }, clock);
+    const id = await addToBacklog(w, backlog.goalId, { title, estimate_min, ...(details ? { notes: details } : {}), ...tagged.fields }, clock);
     // Its reverse takes the new task back, for the undo history.
     return { id, step: await recorded(w.sql, { writes: [{ type: 'task', id, fields: { deleted_at: nowInstant(clock) } }] }) };
   });
@@ -94,7 +100,7 @@ export function TaskEditor(props: {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const name = title.trim();
+    const name = tagged.title;
     if (!name) return setError('Give it a title.');
     const added = props.write ? { id: await props.write(fieldsOf(name), week) } : await add.run(name);
     const id = added?.id;
@@ -111,7 +117,7 @@ export function TaskEditor(props: {
     setAdded((n) => n + 1);
     setLast(`${name} to ${options.find((m) => m.id === milestone)?.title ?? 'Project end'}`);
     // Ready for the next one, however this one was added.
-    titleRef.current?.focus();
+    tagged.line.input.current?.focus();
   };
 
   const label = props.label ?? 'Add task';
@@ -122,21 +128,20 @@ export function TaskEditor(props: {
         <h2>Add task</h2>
         {backlog && <div className="small quiet">{`Goes in ${backlogTitle(backlog.goalTitle)}.`}</div>}
       </div>
-      <FindTitle
-        className="popfield"
-        inputRef={titleRef}
+      <TitleField
+        wrapClassName="popfield"
+        label="Title"
+        tags={tagged}
         autoFocus
-        maxLength={MAX_TITLE}
         value={title}
-        onChange={(value) => {
-          setTitle(value);
-          setError('');
+        onChange={type}
+        find={{
+          group: plan ? plan.project.title : backlog ? backlogTitle(backlog.goalTitle) : '',
+          place: plan ? (milestone ? `m:${milestone}` : `p:${plan.project.id}`) : backlog ? `b:${backlog.goalId}` : '',
+          newWords: 'New task',
+          chip: props.chip,
         }}
-        group={plan ? plan.project.title : backlog ? backlogTitle(backlog.goalTitle) : ''}
-        place={plan ? (milestone ? `m:${milestone}` : `p:${plan.project.id}`) : backlog ? `b:${backlog.goalId}` : ''}
-        newWords="New task"
-        chip={props.chip}
-        tie={tie.field()}
+        {...tie.field()}
       />
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       <MilestoneField milestones={options} value={milestone} onChange={setMilestone} />

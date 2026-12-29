@@ -1,6 +1,6 @@
 // The form that adds a one off, with all six ways it can repeat. On desktop it sits on the page; on phone it goes
 // inside a Sheet, with Cancel. A one off is changed in its popup, which shows the same repeat fields. Pick's, given a
-// chip for what it finds, makes Title a search of the tasks you have, as Capture's field is.
+// chip for what it finds, makes Title a search of the tasks you have, as Capture's field is. Title takes tags as it does.
 
 import { useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -16,7 +16,8 @@ import type { OneOffDraft, RepeatType, RuleDay, RuleOf, RulePos, TimeOfDayChoice
 import { Switch } from '../ds/Controls';
 import { TimeFields } from '../TimeFields';
 import './oneoff.css';
-import { FindTitle } from '../../screens/capture/TaskSearch';
+import { useTitleTags } from '../../screens/capture/tags';
+import { TitleField } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
@@ -355,18 +356,20 @@ export function OneOffForm(props: {
   const tie = useFieldError(error);
   // The key starts the description afresh after each add.
   const [added, setAdded] = useState(0);
-  const titleId = useId();
   const put = (patch: Partial<OneOffDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setError(null);
   };
   const phone = layout === 'phone';
+  const type = (title: string) => put({ title });
+  const tagged = useTitleTags({ text: draft.title, type });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const problem = draftError(draft);
+    const named = { ...draft, title: tagged.title };
+    const problem = draftError(named);
     if (problem) return setError(problem);
-    if ((await props.onSave(oneOffFields(draft, today))) === false) return;
+    if ((await props.onSave({ ...oneOffFields(named, today), ...tagged.fields })) === false) return;
     setDraft((d) => ({ ...d, title: '', from: '', to: '', ranged: false, deadline: false, betweenFrom: '', betweenTo: '', tod: 'none', time: '', notes: undefined }));
     setAdded((n) => n + 1);
   };
@@ -375,28 +378,18 @@ export function OneOffForm(props: {
   return (
     <form className={phone ? 'stack oneoffform' : 'panel mform oneoffform'} aria-label="Add a one off" onSubmit={submit} noValidate>
       <h2 className={phone ? 'mhead' : undefined}>Add a one off</h2>
-      {props.chip ? (
-        <FindTitle
-          className="stack8"
-          labelClassName="small quiet"
-          autoFocus={!!props.onCancel}
-          value={draft.title}
-          onChange={(title) => put({ title })}
-          group="One offs"
-          place="oneoffs"
-          newWords="New one off"
-          chip={props.chip}
-          tie={tie.field(!draft.title.trim())}
-        />
-      ) : (
-        <div className="stack8">
-          <label className="small quiet" htmlFor={titleId}>
-            Title
-          </label>
-          {/* In a sheet the title takes focus, so typing can start at once. */}
-          <input id={titleId} className="field" {...tie.field(!draft.title.trim())} autoFocus={!!props.onCancel} value={draft.title} onChange={(e) => put({ title: e.target.value })} />
-        </div>
-      )}
+      {/* In a sheet the title takes focus, so typing can start at once. */}
+      <TitleField
+        wrapClassName="stack8"
+        label="Title"
+        labelClassName="small quiet"
+        tags={tagged}
+        autoFocus={!!props.onCancel}
+        value={draft.title}
+        onChange={type}
+        find={props.chip && { group: 'One offs', place: 'oneoffs', newWords: 'New one off', chip: props.chip }}
+        {...tie.field(!tagged.title)}
+      />
       <RepeatFields draft={draft} put={put} added={added} />
       <div className="oospan">
         <EstimateSlider label="Time estimate" value={draft.estimate} onChange={(estimate) => put({ estimate })} />

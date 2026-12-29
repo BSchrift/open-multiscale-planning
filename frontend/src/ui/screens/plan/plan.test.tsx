@@ -840,7 +840,7 @@ describe('Planning ahead', () => {
     it('starts with Add practice, its form opening over the first of them', async () => {
       await flow(layout, 'practices');
       const add = await screen.findByRole('button', { name: 'Add practice' });
-      const row = screen.getByRole('button', { name: 'Stretch' });
+      const row = screen.getByRole('button', { name: /^Stretch/ });
       const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       expect(before(add, row)).toBe(true);
       await userEvent.click(add);

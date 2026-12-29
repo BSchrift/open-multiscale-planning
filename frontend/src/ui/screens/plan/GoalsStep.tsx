@@ -1,6 +1,7 @@
-// The Goals step, which planning starts with: how the stretch is going, then one card per goal with what it got and
-// what's under it, so each can be kept, renamed, put off or archived, and given a project or practice in place. Below
-// them, what has no goal yet, and the goals put off for now. Every change goes through act, so each has Undo.
+// The Goals step, which planning starts with: how the stretch is going, Add goal, then one card per goal with what it
+// got, so each can be kept, renamed, put off or archived. What's under a goal is a line of counts, since the next two
+// steps go through its practices and projects, and add them; it opens to them in place. Below the goals, what has no goal
+// yet, and the goals put off for now. Every change goes through act, so each has Undo.
 // Each project under a goal is a block that opens a preview over the step, since opening the project itself leaves
 // planning; the preview offers that too, saving planning first. A goal's backlog is a block after its projects, and its
 // preview is where untouched tasks get Keep or Drop, so tidying happens inside planning, and where ticked tasks can
@@ -11,7 +12,7 @@ import type { FormEvent } from 'react';
 import { addDays, formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
 import { backlogId, backlogTitle, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { bringBack, isLater } from '../../../core/later';
-import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
+import { applyPlanChange, cadenceBefore, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
 import { colourOf, tagsOf } from '../../../core/tags';
@@ -20,7 +21,7 @@ import { closeTask, isOpenTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
 import { plural } from '../../../core/words';
 import { newId } from '../../../core/records';
-import { PracticeAdd, ProjectAdd } from '../../components/editors';
+import { ProjectAdd } from '../../components/editors';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
@@ -320,6 +321,18 @@ function BacklogPreview(props: {
   );
 }
 
+/** A line that opens and closes what's under it, in place. */
+function Turn(props: { open: boolean; controls: string; words: string; name?: string; onTurn(): void }) {
+  return (
+    <div>
+      <Button variant="quiet" size="compact" className="rowend turn" type="button" aria-expanded={props.open} aria-controls={props.controls} aria-label={props.name} onClick={props.onTurn}>
+        <Icon name={props.open ? 'chevron-down' : 'chevron-right'} size={16} />
+        {props.words}
+      </Button>
+    </div>
+  );
+}
+
 export function GoalsStep(props: {
   data: PlanData;
   ctx: PlanContext;
@@ -345,7 +358,9 @@ export function GoalsStep(props: {
   const root = useRef<HTMLDivElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const [adding, setAdding] = useState<{ kind: 'project' | 'practice'; goal: string } | null>(null);
+  /** The goals opened to what's under them. */
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [looseOpen, setLooseOpen] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ item: Linked; at: number } | null>(null);
@@ -379,7 +394,7 @@ export function GoalsStep(props: {
 
   const setGoal = (g: Objective, fields: Fields<'objective'>, text: string) =>
     act(`goal-${g.id}`, text, (w) => applyPlanChange(w, { writes: [{ type: 'objective', id: g.id, fields }] }));
-  // The card goes, so focus moves on to the next card's first control, or to + New goal.
+  // The card goes, so focus moves on to the next card's first control, or to Add goal.
   const goAway = (g: Objective, fields: Fields<'objective'>, text: string) => {
     setMenu(null);
     const at = goals.indexOf(g);
@@ -450,7 +465,14 @@ export function GoalsStep(props: {
     const changed = data.changed[g.id];
     const quiet = changed !== undefined && localDate(changed, ctx.clock.zone()) <= cadenceBefore(ctx.settings, on);
     const asks = !has && (g.state === 'not_now' || quiet);
-    const late = projects.filter((p) => p.project.state === 'active' && (p.project.end < on || lateMilestone(p, ctx))).length;
+    const filed = backlogOf(g)?.tasks.filter(isOpenTask).length ?? 0;
+    const under = [
+      projects.length ? plural(projects.length, 'project') : '',
+      own.length ? plural(own.length, 'practice') : '',
+      filed ? `${plural(filed, 'task')} with no project` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
     const time = behind ? hours(g.id) : 0;
     const titleId = `goal-${g.id}`;
     return (
@@ -505,17 +527,22 @@ export function GoalsStep(props: {
             </>
           )}
         </div>
-        {own.length > 0 && <div className="small">{`Practices: ${own.map((p) => p.title).join(', ')}`}</div>}
-        {projects.length > 0 && (
-          <ul className="projblocks" aria-label={`Projects for ${g.title}`}>
-            {projects.map((p) => (
-              <li key={p.project.id}>{block(p, g)}</li>
-            ))}
-          </ul>
+        {under ? (
+          <Turn open={opened.has(g.id)} controls={`under-${g.id}`} words={under} name={`${under}, ${g.title}`} onTurn={() => setOpened((now) => toggled(now, g.id))} />
+        ) : (
+          <div className="small quiet">No practices or projects</div>
         )}
-        {backlogBlock(g, asks)}
-        {!has && <div className="small quiet">No practices or projects</div>}
-        {late > 0 && <div className="small overtext">{`${plural(late, 'project')} late`}</div>}
+        <Fold open={!!under && opened.has(g.id)} id={`under-${g.id}`} className="stack8">
+          {own.length > 0 && <div className="small">{`Practices: ${own.map((p) => p.title).join(', ')}`}</div>}
+          {projects.length > 0 && (
+            <ul className="projblocks" aria-label={`Projects for ${g.title}`}>
+              {projects.map((p) => (
+                <li key={p.project.id}>{block(p, g)}</li>
+              ))}
+            </ul>
+          )}
+          {backlogBlock(g, asks)}
+        </Fold>
         {asks && (
           <div className="row" role="group" aria-label={`Still a goal: ${g.title}?`}>
             <span className="small quiet grow">Nothing active. Still a goal?</span>
@@ -527,20 +554,6 @@ export function GoalsStep(props: {
             </Button>
           </div>
         )}
-        <div className="row">
-          <Button {...btn} icon="plus" type="button" aria-label={`Add project to ${g.title}`} onClick={() => setAdding({ kind: 'project', goal: g.id })}>
-            Add project
-          </Button>
-          <Button {...btn} icon="plus" type="button" aria-label={`Add practice to ${g.title}`} onClick={() => setAdding({ kind: 'practice', goal: g.id })}>
-            Add practice
-          </Button>
-        </div>
-        {adding?.goal === g.id &&
-          (adding.kind === 'project' ? (
-            <ProjectAdd objectiveId={g.id} goalTitle={g.title} end={st.end} write={add.project} onClose={() => setAdding(null)} />
-          ) : (
-            <PracticeAdd goals={data.objectives} objectiveId={g.id} write={add.practice} onClose={() => setAdding(null)} />
-          ))}
       </section>
     );
   };
@@ -562,37 +575,39 @@ export function GoalsStep(props: {
             {look.pace != null && <div className="small quiet">{`${paceLine(look.pace)}.`}</div>}
           </div>
         )}
+        {newOpen || goals.length === 0 ? (
+          <NewGoalForm
+            label="New goal"
+            submit="Add goal"
+            autoFocus={goals.length > 0}
+            onAdd={async (title) => !!(await add.goal(title))}
+            {...(goals.length ? { onCancel: () => (setNewOpen(false), setTimeout(() => newRef.current?.focus())) } : {})}
+          />
+        ) : (
+          <div>
+            <Button ref={newRef} {...btn} icon="plus" type="button" onClick={() => setNewOpen(true)}>
+              Add goal
+            </Button>
+          </div>
+        )}
       </div>
       {goals.map(card)}
       {later && <OneOffsLater oneOffs={data.oneOffs} touches={data.touches} on={on} act={act} clock={ctx.clock} />}
-      {newOpen || goals.length === 0 ? (
-        <NewGoalForm
-          label="New goal"
-          submit="Add goal"
-          autoFocus={goals.length > 0}
-          onAdd={async (title) => !!(await add.goal(title))}
-          {...(goals.length ? { onCancel: () => (setNewOpen(false), setTimeout(() => newRef.current?.focus())) } : {})}
-        />
-      ) : (
-        <div>
-          <Button ref={newRef} {...btn} icon="plus" type="button" onClick={() => setNewOpen(true)}>
-            New goal
-          </Button>
-        </div>
-      )}
       {loose.length > 0 && (
-        <section className="card stack8" aria-label="No goal">
-          <h3>No goal</h3>
-          {loose.map((x, at) => (
-            <div key={x.id} className="between">
-              <span>
-                {x.title} <span className="small quiet">{x.kind}</span>
-              </span>
-              <Button {...btn} type="button" data-give={x.id} aria-label={`Give it a goal: ${x.title}`} onClick={() => setPicking({ item: x, at })}>
-                Give it a goal
-              </Button>
-            </div>
-          ))}
+        <section className="stack8" aria-label="No goal">
+          <Turn open={looseOpen} controls="loose" words={`No goal (${loose.length})`} onTurn={() => setLooseOpen(!looseOpen)} />
+          <Fold open={looseOpen} id="loose" className="card stack8">
+            {loose.map((x, at) => (
+              <div key={x.id} className="between">
+                <span>
+                  {x.title} <span className="small quiet">{x.kind}</span>
+                </span>
+                <Button {...btn} type="button" data-give={x.id} aria-label={`Give it a goal: ${x.title}`} onClick={() => setPicking({ item: x, at })}>
+                  Give it a goal
+                </Button>
+              </div>
+            ))}
+          </Fold>
         </section>
       )}
       {picking && (
@@ -601,7 +616,7 @@ export function GoalsStep(props: {
           goals={data.objectives}
           act={act}
           onClose={() => {
-            // Given a goal, the row goes, so focus moves to the next one's button, or to + New goal.
+            // Given a goal, the row goes, so focus moves to the next one's button, or to Add goal.
             const others = () => [...(root.current?.querySelectorAll<HTMLElement>('[data-give]') ?? [])].filter((b) => b.dataset.give !== picking.item.id);
             land(() => others()[picking.at] ?? others()[picking.at - 1] ?? newRef.current);
             setPicking(null);
@@ -644,13 +659,8 @@ export function GoalsStep(props: {
       )}
       {notNow.length > 0 && (
         <div className="stack8">
-          <div>
-            <button className="link small" type="button" aria-expanded={notNowOpen} onClick={() => setNotNowOpen(!notNowOpen)}>
-              <Icon name={notNowOpen ? 'chevron-down' : 'chevron-right'} size={16} />{' '}
-              Not now ({notNow.length})
-            </button>
-          </div>
-          <Fold open={notNowOpen} className="stack8">
+          <Turn open={notNowOpen} controls="notnow" words={`Not now (${notNow.length})`} onTurn={() => setNotNowOpen(!notNowOpen)} />
+          <Fold open={notNowOpen} id="notnow" className="stack8">
             {notNow.map((g) => (
               <div key={g.id} className="card between">
                 <span>

@@ -975,3 +975,8 @@
 [data-layout] .pracrows .itemlead {
   min-height: var(--lh-body);
 }
+
+/* Add goal starts where the Goal field over it does. */
+[data-layout='desktop'] .addgoal > .btn {
+  margin-inline-start: calc(-1 * (var(--space-3) + var(--border-hairline)));
+}

@@ -126,10 +126,11 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   if (!phone) await expect(page.getByRole('button', { name: 'Add project' })).toBeFocused();
 
   await page.getByRole('button', { name: /^Draft chapters/ }).click();
-  await page.getByRole('button', { name: 'Project settings' }).click();
-  await page.getByRole('button', { name: 'Mark done…' }).click();
-  await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
-  await page.getByRole('button', { name: 'Yes, mark done' }).click();
+  // With no open tasks it's done at once, beside its status.
+  const done = page.getByRole('button', { name: 'Mark done', exact: true });
+  await expect(done).toBeInViewport();
+  if (phone) await expectTapTarget(done);
+  await done.click();
   await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
 
@@ -149,7 +150,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
   const drop = dialog.getByRole('button', { name: 'Drop…' });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
-  await expect(dialog.getByRole('button', { name: 'Mark done…' })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
+  await expect(dialog.getByRole('button', { name: /^Mark done/ })).toHaveCount(0);
   await drop.click();
   // Its open tasks need a place, so Drop asks in a dialog that takes the settings' place.
   const ask = page.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });

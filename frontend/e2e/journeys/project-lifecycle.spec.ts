@@ -55,12 +55,9 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await goals(page, phone);
   await expect(page.getByRole('button', { name: new RegExp(`^${goal}`) }).first()).not.toContainText('Overdue');
 
-  // Mark done asks where its open task goes, in a dialog that takes the settings' place; Drop task cancels it.
+  // Mark done, beside its status, asks where its open task goes; Drop task cancels it.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await project.getByRole('button', { name: 'Project settings' }).click();
-  // The sheet draws from the layout's root, outside the project that opened it.
-  const settings = page.getByRole('dialog', { name: 'Project settings' });
-  await settings.getByRole('button', { name: 'Mark done…' }).click();
+  await project.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Named by its heading, which the follow-up changes.
   const ask = page.getByRole('dialog', { name: /^(Mark Paint the garden fence done|Where does this task go)\?$/ });
   await expect(ask.getByRole('button', { name: 'Buy the paint, 1 hour, Choose' })).toBeVisible();
@@ -72,6 +69,8 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
   await project.getByRole('button', { name: 'Project settings' }).click();
+  // The sheet draws from the layout's root, outside the project that opened it.
+  const settings = page.getByRole('dialog', { name: 'Project settings' });
   await settings.getByRole('button', { name: 'Drop…' }).click();
   await expect(settings.getByText('Drop Clear out the shed?')).toBeVisible();
   await settings.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();

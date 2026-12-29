@@ -92,15 +92,16 @@ struct Eyebrow<Mark: View>: View {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-/// The live dot of a block in progress, which a tinted Home Screen draws in its accent.
+/// The live dot of a block in progress, which a tinted Home Screen draws in its accent. Its halo is 3 points
+/// round the dot, as the app's is, and inside its width, so it starts at the column's edge rather than past it.
 struct LiveDot: View {
     @Environment(\.palette) private var palette
     @ScaledMetric(relativeTo: .caption) private var unit: CGFloat = 1
 
     var body: some View {
         Circle().fill(palette.ink).frame(width: 8 * unit, height: 8 * unit)
-            .overlay(Circle().stroke(palette.hairline, lineWidth: 3 * unit).frame(width: 14 * unit, height: 14 * unit))
-            .frame(width: 12 * unit, height: 12 * unit)
+            .overlay(Circle().stroke(palette.hairline, lineWidth: 3 * unit).frame(width: 11 * unit, height: 11 * unit))
+            .frame(width: 14 * unit, height: 12 * unit)
             .widgetAccentable()
     }
 }

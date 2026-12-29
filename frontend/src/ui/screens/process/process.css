@@ -821,26 +821,53 @@
   gap: var(--space-4) var(--space-8);
 }
 
+/* The keys' column is as wide as its widest, so what they do lines up beside a long one. */
 [data-layout] .pxkeys {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: minmax(var(--space-12), max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
   margin: 0;
 }
 
 [data-layout] .pxkeys > div {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-[data-layout] .pxkeys dt {
-  flex: none;
-  min-width: var(--space-12);
+  display: contents;
 }
 
 [data-layout] .pxkeys dd {
   margin: 0;
+  text-wrap: pretty;
+}
+
+/* And down every group in the column. iOS 15 has no subgrid, so there each group goes by its own. */
+@supports (grid-template-columns: subgrid) {
+  [data-layout] .pxkeygroups {
+    grid-template-columns: minmax(var(--space-12), max-content) minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+
+  [data-layout='desktop'] .pxkeygroups {
+    grid-template-columns: repeat(2, minmax(var(--space-12), max-content) minmax(0, 1fr));
+  }
+
+  [data-layout] .pxkeygroups > section {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    align-content: start;
+  }
+
+  [data-layout='desktop'] .pxkeygroups > section:nth-child(even) {
+    margin-inline-start: var(--space-3);
+  }
+
+  [data-layout] .pxkeygroups > section > * {
+    grid-column: 1 / -1;
+  }
+
+  [data-layout] .pxkeys {
+    grid-template-columns: subgrid;
+  }
 }
 
 [data-layout='desktop'] .pxallkeys {

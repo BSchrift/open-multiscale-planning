@@ -581,6 +581,24 @@ test("phone: blocks at the same time sit side by side on Today's day, and each o
   expect(errors).toEqual([]);
 });
 
+test('desktop: in the narrowest window the actions stay at the right edge, and every kind shows in the bar', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the head and the bar are the desktop layout');
+  // Five minutes of a one off in a week of a hundred hours free: under a pixel of the bar at its share.
+  const errors = await openWeek(page, [...records, { type: 'time_block', id: 'b3', fields: { task_id: 't2', start: at(5, '18:00'), end: at(5, '18:05'), tz: 'America/Chicago' } }]);
+  await page.setViewportSize({ width: 720, height: 600 });
+  const head = page.locator('.pane[aria-hidden="false"] .week > .between').first();
+  const more = head.getByRole('button', { name: 'More' });
+  await expect(more).toBeVisible();
+  const right = async (what: Locator) => (await what.boundingBox())!.x + (await what.boundingBox())!.width;
+  expect(Math.abs((await right(more)) - (await right(head)))).toBeLessThan(1);
+  const parts = await page.locator('.pane[aria-hidden="false"] .week .meterfill').evaluateAll((all) => all.map((el) => el.clientWidth));
+  expect(parts).toHaveLength(3);
+  expect(Math.min(...parts)).toBeGreaterThanOrEqual(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('week-720.png') });
+  expect(errors).toEqual([]);
+});
+
 test("phone: blocks at the same time past what Today's day has room for go behind +N more, which lists them all", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Today's day is the phone layout");
   const errors = await openWeek(page, [

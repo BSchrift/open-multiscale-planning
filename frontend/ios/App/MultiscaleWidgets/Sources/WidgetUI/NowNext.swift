@@ -103,9 +103,9 @@ public struct NowNextView: View {
             case .empty:
                 Message(icon: .today, head: "Nothing planned today", sub: state.weekPlanned || detail == .least ? nil : "This week isn't planned yet")
             case .finished:
-                Message(icon: .today, head: "Nothing else planned today")
+                Message(icon: detail == .full ? .today : nil, head: "Nothing else planned today")
                 Spacer(minLength: 0)
-                // At larger text what the day came to goes first.
+                // At larger text the sun goes first, then what the day came to.
                 if detail != .least { DoneRow(state: state) }
             case .signedOut:
                 Message(head: "Sign in to see your day")

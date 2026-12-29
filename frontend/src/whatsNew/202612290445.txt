@@ -1,0 +1,1 @@
+A task you move to a day next week no longer counts in this week's planned time.

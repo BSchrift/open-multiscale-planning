@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getRecord, getSettings, transact, updateSettings } from '../../../core/records';
+import { getRecord, getSettings, setWeekPick, transact, updateSettings, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp, renderScreen, timesReached, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
@@ -700,6 +700,9 @@ describe('Planning ahead', () => {
       expect(screen.queryByRole('form', { name: 'Dates for Clean the windows' })).toBeNull();
       await waitFor(() => expect(date).toHaveFocus());
 
+      // Picked for this week, which its new date takes it out of.
+      await t.write((w) => setWeekPick(w, '2026-11-02', 'o1', 30));
+      const inWeek = async () => !(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'o1')))!.deleted_at;
       await userEvent.click(date);
       const form = screen.getByRole('form', { name: 'Dates for Clean the windows' });
       fireEvent.change(within(form).getByLabelText('Date'), { target: { value: '2027-01-12' } });
@@ -711,8 +714,10 @@ describe('Planning ahead', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
       expect(await screen.findByText('Clean the windows, Jan 12 to Jan 14.', { selector: ':not(.sr)' })).toBeVisible();
       expect((await record(t, 'task', 'o1'))?.schedule).toEqual({ type: 'once', from: '2027-01-12', to: '2027-01-14' });
+      expect(await inWeek()).toBe(false);
       await userEvent.click(undoButton('Clean the windows, Jan 12 to Jan 14.'));
       await waitFor(async () => expect((await record(t, 'task', 'o1'))?.schedule).toMatchObject({ type: 'once', from: '2027-01-10' }));
+      expect(await inWeek()).toBe(true);
     });
 
     it('a one off given its first date leaves focus on the next with no date, then on the One offs heading', async () => {

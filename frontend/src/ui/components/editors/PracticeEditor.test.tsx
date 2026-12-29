@@ -13,6 +13,7 @@ afterEach(() => {
 });
 
 const FRI_930 = [null, null, null, null, 570, null, null];
+const MON_8PM = [1200, null, null, null, null, null, null];
 
 describe('practiceRule', () => {
   const p = (over: Partial<Practice>): Practice => ({ id: 'p', title: 'Run', target_min: 30, per: 'day', state: 'active', preferred_times: [420], ...over });
@@ -26,6 +27,11 @@ describe('practiceRule', () => {
     ['3 times a week, 1h each, preferably on Mon, Wed and Fri, around 6pm', { per: 'week', target_min: 180, sessions: 3, days: [0, 2, 4], preferred_times: [1080] }],
     ['45m on weekends, any time', { target_min: 45, days: [5, 6], preferred_times: [] }],
     ['3 times a week, 45m each, around 7am', { per: 'week', target_min: 130 }],
+    ['30m every day: Mon around 8pm, other days any time', { preferred_times: [], day_times: MON_8PM }],
+    ['30m on Mon around 8pm, Wed and Fri any time', { days: [0, 2, 4], preferred_times: [], day_times: MON_8PM }],
+    ['30m on Mon, around 8pm', { days: [0], preferred_times: [], day_times: MON_8PM }],
+    ['3 times a week, 30m each: Mon around 8pm, other days any time', { per: 'week', target_min: 90, sessions: 3, preferred_times: [], day_times: MON_8PM }],
+    ['3 times a week, 30m each, preferably on Mon: Mon around 8pm, other days any time', { per: 'week', target_min: 90, sessions: 3, days: [0], preferred_times: [], day_times: MON_8PM }],
   ])('%s', (text, over) => expect(practiceRule(p(over))).toBe(text));
 
   it('has a spoken form', () => {
@@ -120,6 +126,24 @@ describe('the practice editor', () => {
     expect(within(e.editor).getByText('3 sessions, 1h 30m a week').childNodes).toHaveLength(1);
     await e.save();
     expect(await e.read()).toMatchObject({ per: 'week', target_min: 90, sessions: 3, days: [0, 1, 2, 3, 4, 5, 6] });
+  });
+
+  it('at any time but for Mondays, says so and keeps it through another change, until Any time is chosen afresh', async () => {
+    const e = await open({ preferred_times: [], day_times: MON_8PM });
+    const pick = (name: string) => userEvent.click(within(e.editor).getByRole('radio', { name }));
+    expect(within(e.editor).getByRole('radio', { name: 'Any time' })).toBeChecked();
+    expect(within(e.editor).getByText('30m every day: Mon around 8pm, other days any time')).toBeVisible();
+    await userEvent.click(e.day('Sunday'));
+    expect(within(e.editor).getByText('30m on Mon around 8pm, Tue, Wed, Thu, Fri and Sat any time')).toBeVisible();
+    await pick('Around a time');
+    expect(within(within(e.editor).getByRole('group', { name: 'Time on each day' })).getByLabelText('Monday')).toHaveValue('20:00');
+    await pick('Any time');
+    expect(within(e.editor).getByText('30m on Mon, Tue, Wed, Thu, Fri and Sat, any time')).toBeVisible();
+    await pick('Around a time');
+    expect(within(e.editor).getByRole('switch', { name: 'Different time on some days' })).toBeChecked();
+    await pick('Any time');
+    await e.save();
+    await waitFor(async () => expect(await e.read()).toMatchObject({ days: [0, 1, 2, 3, 4, 5], day_times: null, preferred_times: [] }));
   });
 
   it('a count can prefer some days, which planning tries first', async () => {

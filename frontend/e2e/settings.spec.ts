@@ -184,8 +184,8 @@ test("Open source licenses lists each app's and the server's packages, and a pac
   for (const name of [/^SQLite Public domain/, /^react MIT/, /^@fontsource-variable\/instrument-sans SIL Open Font License/, /^@sqlite\.org\/sqlite-wasm/, /^@capacitor\/core/, /^@opentelemetry\/sdk-logs/]) {
     await expect(apps.getByRole('button', { name })).toBeVisible();
   }
-  // Packages the ones above bring with them, which only a build knows.
-  if (onMac) for (const name of [/^scheduler/, /^tslib/]) await expect(apps.getByRole('button', { name })).toBeVisible();
+  // A package React brings with it, which only a build knows.
+  if (onMac) await expect(apps.getByRole('button', { name: /^scheduler/ })).toBeVisible();
   const react = apps.getByRole('button', { name: /^react MIT/ });
   if (phone) await expectTapTarget(react);
   await react.click();

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { MAX_NOTES } from '../../../core/notes';
-import { getRecord, listRecords, outcomeId } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId } from '../../../core/records';
 import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
 import type { Fields } from '../../../core/types';
@@ -664,6 +664,18 @@ describe("the popup's day, deadline and time of day", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(close).toHaveBeenCalled();
     expect((await record(t, 'i1'))?.schedule ?? null).toBeNull();
+  });
+
+  it('takes it out of this week when Save gives it a day next week, with Undo', async () => {
+    const { t } = await open('o1');
+    await t.write((w) => setWeekPick(w, '2026-11-02', 'o1', 30));
+    const inWeek = async () => !(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'o1')))!.deleted_at;
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-11' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await inWeek()).toBe(false));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await inWeek()).toBe(true));
   });
 
   it("gives a one off's day a deadline, then a time range in its place, saved with Undo", async () => {

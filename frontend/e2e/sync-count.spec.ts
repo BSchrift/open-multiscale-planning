@@ -33,9 +33,11 @@ async function signedInAndStill(page: Page, baseURL: string) {
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   // Today drawn: it saves any planning task due, which goes 2 seconds later. Past that, the clock stops.
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-  await page.clock.pauseAt(NOW.getTime() + 60_000);
   const syncsAsked = () => requests.filter((request) => request.url().endsWith('/sync')).length;
   const answered = () => expect.poll(() => syncsAsked() > 0 && api.syncs === syncsAsked()).toBe(true);
+  // Answered first: the clock's jump would run out the app's 30 seconds for a request still on its way.
+  await answered();
+  await page.clock.pauseAt(NOW.getTime() + 60_000);
   await answered();
   // A save that came as the clock stopped goes once it moves: on until two steps in a row start no sync.
   for (let quiet = 0; quiet < 2; ) {
@@ -48,6 +50,8 @@ async function signedInAndStill(page: Page, baseURL: string) {
   return {
     launch,
     syncs: () => api.syncs - launch.syncs,
+    /** Those started, answered yet or not. */
+    asked: () => syncsAsked() - launch.syncs,
     requests: () => requests.length - launch.requests,
     /** What each sync since the launch sent: the number of changes it pushed. */
     pushed: () => requests.slice(launch.requests).map((request) => (JSON.parse(request.postData() ?? '{}') as { changes?: unknown[] }).changes?.length ?? 0),
@@ -78,11 +82,19 @@ test('a launch makes one sync, and an idle hour one every 5 minutes, with no oth
   // The first sync, then the planning tasks the launch made, pushed 2 seconds later: never more.
   expect(count.launch.syncs).toBeLessThanOrEqual(2);
   expect(count.launch.requests).toBe(count.launch.syncs);
-  // Each step crosses one of the timer's syncs, and the count after it is exact, so a sync that starts another shows.
-  for (let step = 1; step <= 12; step++) {
+  // On to the timer's first sync, a second at a time, so each step after it ends as one starts and waits for its answer.
+  // Run on for the minute left over, the clock reached the app's 30 second limit for a request in a tenth of a second,
+  // and on a busy machine the app gave the sync up before its answer came.
+  await page.clock.runFor('03:50');
+  for (let second = 0; count.asked() === 0 && second < 90; second++) await page.clock.runFor('00:01');
+  await expect.poll(count.syncs).toBe(1);
+  // The count after each is exact, so a sync that starts another shows, the last one's too.
+  for (let step = 2; step <= 12; step++) {
     await page.clock.runFor('05:00');
     await expect.poll(count.syncs).toBe(step);
   }
+  await page.clock.runFor('00:20');
+  await expect.poll(count.asked).toBe(12);
   expect(count.requests()).toBe(12);
   expect(count.pushed()).toEqual(Array(12).fill(0));
 });

@@ -1,0 +1,1 @@
+On phone, Process's list of places stays open when the screen's height changes.

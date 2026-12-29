@@ -67,6 +67,13 @@ that list Later tasks take their data through `laterData` in `src/core/queries.t
 rest. Setting the mark writes `next_due` even when it's already empty, so a released app's edit that leaves it empty
 sends nothing for it and the mark stands. `src/core/later.test.ts` and `src/core/sync.stack.test.ts` pin both orders.
 
+## A day after a week it's picked for
+
+Giving a task a day after a week it's picked for takes that pick off in the same change (`saveTask` in
+`src/core/tasks.ts`), as the day counts it in its own week. The pick's `deleted_at` is its own field, so another device
+that changed the pick's minutes offline doesn't bring it back, and both end the same. A pick made on a device that
+didn't have the day yet stays, on both. `src/core/tasks.test.ts` pins it.
+
 ## When the API says to slow down
 
 The edge in front of the API limits each sign-in token's requests, and answers one over the limit with a 429 and a

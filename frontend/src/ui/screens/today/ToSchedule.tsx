@@ -2,7 +2,7 @@
 // (Unscheduled.tsx). One dragged onto the day is placed where it's let go; its calendar has another day, and Choose a time,
 // which opens Week to place it by hand. Missed blocks to check in on wait at its top, as they do in the phone's sheet.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
@@ -19,6 +19,7 @@ import type { Slot } from '../../../core/slots';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
+import { useHeldPlace } from '../../components/useHeldPlace';
 import { dragCard } from '../../components/weekgrid';
 import { Unscheduled, useDayTimes } from './Unscheduled';
 
@@ -85,13 +86,13 @@ export function ToSchedule(props: {
   const [openId, setOpenId] = useState<string | null>(null);
   // A row let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
-  const card = useRef<HTMLElement>(null);
+  const { ref: card, place } = useHeldPlace('today.unscheduled', 'tosched');
   const times = useDayTimes(lane?.items ?? [], lane?.model.ctx, props.date);
   const drawn = !!lane;
   useEffect(() => {
     if (props.landing && drawn) card.current?.focus();
   }, [props.landing, drawn]);
-  if (!lane) return null;
+  if (!lane) return place;
   const { model, week } = lane;
   const items = laneShown(lane.items, props.tags);
   const filter = props.tags?.filter;

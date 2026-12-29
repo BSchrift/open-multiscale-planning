@@ -8,10 +8,11 @@ import { ensureBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import { dayFields } from '../../../core/dayList';
 import { instantMs, toInstant } from '../../../core/dates';
-import { gatherPlans } from '../../../core/plan';
+import { applyPlanChange, gatherPlans } from '../../../core/plan';
 import { inboxIds } from '../../../core/queries';
 import { outcomeId, setWeekPick, transact } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { saveTask } from '../../../core/tasks';
 import { openTestDb } from '../../../platform/node-sqlite';
 import { loadPlanning, weekModel as planningModel } from '../planning/model';
 import { pickModel } from '../planning/pick/model';
@@ -124,6 +125,30 @@ describe('the tasks a day\'s list offers under No day yet', () => {
   it("are the week shown's", async () => {
     expect((await read(seed, '2026-11-09')).rows.map((r) => r.task.id)).toEqual(['next']);
   });
+});
+
+it("counts a task picked for this week in the week of the day it's then given", async () => {
+  const [WEEK, NEXT] = ['2026-11-02', '2026-11-09'];
+  const clock = fixedClock('2026-11-02T20:00:00Z', 'America/Chicago');
+  const db = await openTestDb();
+  await transact(db, clock, async (w) => {
+    await w.create('task', { kind: 'one_off', title: 'Fix the gate', estimate_min: 60 }, 'gate');
+    await setWeekPick(w, WEEK, 'gate', 60);
+  });
+  const planned = async () => {
+    const [here, next] = [weekModel(await loadWeek(db, clock, WEEK), clock), weekModel(await loadWeek(db, clock, NEXT), clock)];
+    return { here: here.numbers.planned.total, unscheduled: here.toSchedule.count, next: next.numbers.planned.total };
+  };
+  const give = (day: string) => transact(db, clock, (w) => saveTask(w, 'gate', dayFields(day), clock));
+  expect(await planned()).toEqual({ here: 60, unscheduled: 1, next: 0 });
+  const undo = await give('2026-11-11');
+  expect(await planned()).toEqual({ here: 0, unscheduled: 0, next: 60 });
+  await transact(db, clock, (w) => applyPlanChange(w, undo));
+  expect(await planned()).toEqual({ here: 60, unscheduled: 1, next: 0 });
+  // Next week and back: the day alone puts it in this week.
+  await give('2026-11-11');
+  await give('2026-11-05');
+  expect(await planned()).toEqual({ here: 60, unscheduled: 0, next: 0 });
 });
 
 // Thursday, Nov 19, 2026, in the week of Mon Nov 16, planned on Sunday evening.

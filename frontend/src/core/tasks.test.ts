@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { backlogId } from './backlog';
-import { fixedClock } from './clock';
+import { fixedClock, formatClock } from './clock';
+import { dayFields } from './dayList';
 import { applyPlanChange, gatherPlans, markMilestoneDone } from './plan';
 import type { PlanChange } from './plan';
 import { finishedTasks } from './queries';
-import { getRecord, listRecords, transact } from './records';
+import { applyRemote, getRecord, listRecords, transact } from './records';
 import {
   closeProject,
   closeTask,
@@ -13,6 +14,7 @@ import {
   goalContents,
   makeHome,
   retickOneOff,
+  saveTask,
   scheduledWork,
   shortenEstimate,
   tickOneOff,
@@ -641,6 +643,68 @@ describe('makeHome', () => {
     expect(await live('project')).toEqual(['Japan trip']);
     expect((await live('objective')).sort()).toEqual(['See Asia', 'Travel more']);
     expect((await getRecord(db, 'task', 'i'))?.kind).toBe('inbox');
+  });
+});
+
+describe('saveTask', () => {
+  const picked = async (db: Awaited<ReturnType<typeof setup>>['db']) => (await listRecords(db, 'week_pick')).map((p) => p.week_start).sort();
+
+  it('takes a task out of the weeks before the day it is given, from this week on, and Undo puts them back', async () => {
+    const { clock, db } = await setup();
+    const undo = await transact(db, clock, (w) => saveTask(w, 't', dayFields('2026-11-11'), clock));
+    // Last week's stays as history, and next week's is the day's own.
+    expect(await picked(db)).toEqual(['2026-10-26', '2026-11-09']);
+
+    await transact(db, clock, (w) => applyPlanChange(w, undo));
+    expect(await picked(db)).toEqual(['2026-10-26', '2026-11-02', '2026-11-09']);
+    expect((await getRecord(db, 'week_pick', 'pick:2026-11-02:t'))?.minutes).toBe(60);
+    expect((await getRecord(db, 'task', 't'))?.schedule).toBeNull();
+  });
+
+  it('leaves this week be for a day in it, days that start in it, a deadline, a repeat, no day or another field', async () => {
+    for (const fields of [
+      dayFields('2026-11-08'),
+      dayFields('2026-11-08', '2026-11-10'),
+      dayFields('2026-11-11', null, { deadline: true }),
+      { schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-09' }, next_due: '2026-11-09' } as const,
+      dayFields(null),
+      { title: 'Write the short report' },
+    ]) {
+      const { clock, db } = await setup();
+      await transact(db, clock, (w) => saveTask(w, 't', fields, clock));
+      expect(await picked(db), JSON.stringify(fields)).toEqual(['2026-10-26', '2026-11-02', '2026-11-09']);
+    }
+  });
+
+  it('leaves a week picked for a task that already has a later day when something else is saved', async () => {
+    const { clock, db } = await setup();
+    await transact(db, clock, (w) => w.set('task', 't', dayFields('2026-11-11')));
+    await transact(db, clock, (w) => saveTask(w, 't', { estimate_min: 90 }, clock));
+    // Its time range changes and its day is written again as it was.
+    await transact(db, clock, (w) => saveTask(w, 't', dayFields('2026-11-11', null, { between: { from: 540, to: 720 } }), clock));
+    expect(await picked(db)).toContain('2026-11-02');
+    // Its deadline stays with it, so a new day is still only when it's due.
+    await transact(db, clock, (w) => w.set('task', 't', { deadline: true }));
+    await transact(db, clock, (w) => saveTask(w, 't', { schedule: { type: 'once', from: '2026-11-12', to: null }, next_due: '2026-11-12' }, clock));
+    expect(await picked(db)).toContain('2026-11-02');
+  });
+
+  it("ends the same on two devices that changed the task's week and its day offline, whichever syncs first", async () => {
+    // One gives it a day next week; the other, a minute before or after, changes this week's minutes.
+    for (const wall of [Date.parse(NOW) - 60_000, Date.parse(NOW) + 60_000]) {
+      const ends = [];
+      const minutes = [{ type: 'week_pick' as const, id: 'pick:2026-11-02:t', fields: { minutes: { v: 90, c: formatClock({ wall, counter: 0, device: 'other' }) } } }];
+      for (const first of [true, false]) {
+        const { clock, db } = await setup();
+        if (first) await applyRemote(db, minutes);
+        await transact(db, clock, (w) => saveTask(w, 't', dayFields('2026-11-11'), clock));
+        if (!first) await applyRemote(db, minutes);
+        const pick = await getRecord(db, 'week_pick', 'pick:2026-11-02:t');
+        ends.push({ deleted_at: pick?.deleted_at, from: (await getRecord(db, 'task', 't'))?.next_due });
+      }
+      expect(ends).toEqual([ends[0], ends[0]]);
+      expect(ends[0]).toEqual({ deleted_at: NOW, from: '2026-11-11' });
+    }
   });
 });
 

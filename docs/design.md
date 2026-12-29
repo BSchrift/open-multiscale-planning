@@ -557,7 +557,12 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   **Don't** let what's under it show through.
 - **Do** let a list's second column, or a row's buttons, go underneath when a window is too narrow for both. **Don't**
   squeeze a row's name into what's left.
+- **Do** let a choice wrap in its select on phone when it's longer than the field, and selects that share a line go
+  under one another when they don't fit it. **Don't** cut it off.
 - **Do** keep a line still as something shows in it for a moment, by giving that a place that's already there.
+- **Do** hold the place of what's still being read, so what's under it stays put as it comes in: a row by one drawn
+  unseen at its height, and a card whose height follows what it lists, such as Today's Unscheduled and its row to plan a
+  stretch, at the height it had last time on this device (`useHeldPlace`). **Don't** hold back what's already read.
 - **Do** add a new component to this page and the reference page in the same change. **Don't** add a token for one
   screen: change the design, here, or use what's there.
 

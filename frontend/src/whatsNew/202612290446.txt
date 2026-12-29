@@ -1,0 +1,1 @@
+At the iPhone's larger text sizes, how a task repeats is no longer cut off in its field.

@@ -26,7 +26,7 @@ import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
-import { closeTask, taskHomes } from '../../../core/tasks';
+import { closeTask, saveTask, taskHomes } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
@@ -219,7 +219,7 @@ function TaskPopup(props: {
   const write = useMutation(async (w, fields: Fields<'task'>, change: TagChange | null) => {
     const tagged = await retag(w, change);
     if (!Object.keys(fields).length) return { said: '', ...(await recorded(w.sql, { writes: tagged })) };
-    const back = await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields }] });
+    const back = await saveTask(w, task.id, fields, clock);
     // Loaded as it saves, since the popup is part of the first load and this isn't.
     const { followOneOff } = await import('../../../core/setTimes');
     const follow = await followOneOff(w, task, { ...task, ...fields } as Task, clock);

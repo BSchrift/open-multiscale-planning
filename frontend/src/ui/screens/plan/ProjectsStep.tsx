@@ -6,6 +6,7 @@
 
 import { useRef, useState } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref, RefObject } from 'react';
+import type { Clock } from '../../../core/clock';
 import { addDays, dayNumber, diffDays, formatDate, formatMinutes, fromDayNumber, isDay, nowInstant, today } from '../../../core/dates';
 import {
   applyPlanChange,
@@ -32,7 +33,7 @@ import type { PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../cor
 import { newId } from '../../../core/records';
 import { moveOnce, onceWhen, setOnceDates } from '../../../core/schedule';
 import { status, withStatusLine } from '../../../core/status';
-import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
+import { closeProject, isOpenTask, saveTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { CloseDialog, DateForm, DropQuestion, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
@@ -805,14 +806,13 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
 const onceOf = (t: Task) => (t.schedule?.type === 'once' ? t.schedule : { type: 'once' as const });
 
 /** A one off's new dates, as a change on the Undo line. */
-const setDates = (act: Act, task: Task, fields: Fields<'task'>) =>
-  act(`oo-${task.id}`, `${task.title}, ${onceWhen(onceOf({ ...task, ...fields } as Task)) || 'no date'}.`, (w) =>
-    applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields }] }),
-  );
+const setDates = (act: Act, clock: Clock, task: Task, fields: Fields<'task'>) =>
+  act(`oo-${task.id}`, `${task.title}, ${onceWhen(onceOf({ ...task, ...fields } as Task)) || 'no date'}.`, (w) => saveTask(w, task.id, fields, clock));
 
 /** The one off date form under its row, or in a sheet on phone. Closing puts focus back on the row's date. */
 function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener: RefObject<HTMLButtonElement | null>; onSave?(): void; onClose(): void }) {
   const { task, phone } = props;
+  const { clock } = useApp();
   // The sheet puts focus back itself.
   const close = () => {
     props.onClose();
@@ -821,7 +821,7 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
   const form = (
     <OneOffDateForm
       task={task}
-      commit={(from, to) => setDates(props.act, task, setOnceDates(from, to))}
+      commit={(from, to) => setDates(props.act, clock, task, setOnceDates(from, to))}
       {...(props.onSave ? { onSave: props.onSave } : {})}
       onClose={close}
     />
@@ -838,6 +838,7 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
 /** A one off follows its dates. Dragging its mark moves them, and a range keeps its length. It's never a project. */
 function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; phone: boolean; act: Act }) {
   const { task, axis, st, on, phone, act } = props;
+  const { clock } = useApp();
   const s = onceOf(task);
   const { drag, dragged, grab } = useDrag(axis);
   const [editing, setEditing] = useState(false);
@@ -848,7 +849,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
   const when = onceWhen({ type: 'once', from, to });
   const tip = `One off: ${task.title}, ${when}`;
   const commit = (d: LocalDate) => {
-    if (d !== s.from) void setDates(act, task, moveOnce(s, d));
+    if (d !== s.from) void setDates(act, clock, task, moveOnce(s, d));
   };
   const half = Math.floor(length / 2);
   const dateButton = (

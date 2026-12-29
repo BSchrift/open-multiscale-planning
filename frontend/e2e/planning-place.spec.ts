@@ -2,7 +2,7 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, pane, planCard, screenStill } from './seed';
 import type { Seed } from './seed';
-import { openStrip, todayRead } from './today';
+import { pressDay, todayRead } from './today';
 
 // When will you plan next week, opened from the card to plan's Choose a time, on Week or on phone on Today: the sheet
 // shows whole, over the tab bar and the + button, and Choose another time places the planning block on the calendar,
@@ -94,7 +94,7 @@ test('Choose another time: the block waits on the calendar to drag beside what i
     const handle = page.getByRole('slider', { name: /^Time for Plan the week of Nov 9/ });
     await expect(handle).toBeFocused();
     // Saturday, beside Quiz night, then a quarter hour later by key.
-    await (await openStrip(page)).getByRole('button').nth(5).tap();
+    await pressDay(page, 5);
     await expect(page.getByRole('heading', { name: 'Sat Nov 7' })).toBeVisible();
     await expect(week(page, phone).getByText('Quiz night')).toBeVisible();
     await handle.focus();

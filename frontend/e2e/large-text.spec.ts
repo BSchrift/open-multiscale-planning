@@ -5,7 +5,7 @@
 // the keyboard begins. At the largest, weekly and stretch planning scroll whole, bars and all, so each step keeps most of the screen, as does Process, its card first;
 // Pick's project names stay put rather than spill over the tasks under them, and its time popover's week pills wrap
 // inside it, above Save; and the task popup's bottom bar wraps
-// rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
+// rather than overlap. A one off's Repeats wraps in its field, whole. A size changed with Today open, as from Control Center, applies at once, so the day row
 // grows with its words. The day's menu at 200% text fits the screen, each item's words inside it. In Settings, a reminder
 // slider's value stays inside its card.
 
@@ -463,6 +463,54 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await expectBarApart(note, 'the note popup');
   await page.screenshot({ path: info.outputPath('note-popup-bar-53.png') });
 });
+
+/** How much of a select's chosen words its field hasn't room for, down and across: they're drawn apart, as it draws them. */
+const cutOff = (select: Locator) =>
+  select.evaluate((el) => {
+    const field = el as HTMLSelectElement;
+    const css = getComputedStyle(field);
+    const words = document.createElement('div');
+    words.textContent = field.selectedOptions[0]!.textContent;
+    const side = (a: string, b: string) => parseFloat(a) + parseFloat(b);
+    // Each part of its font by itself, as the shorthand reads as nothing here.
+    Object.assign(words.style, { position: 'absolute', visibility: 'hidden', fontFamily: css.fontFamily, fontSize: css.fontSize, fontWeight: css.fontWeight, lineHeight: css.lineHeight, overflowWrap: css.overflowWrap, width: `${field.clientWidth - side(css.paddingLeft, css.paddingRight)}px` });
+    document.body.append(words);
+    const room = field.getBoundingClientRect().height - side(css.paddingTop, css.paddingBottom) - side(css.borderTopWidth, css.borderBottomWidth);
+    const down = words.getBoundingClientRect().height - room;
+    const across = words.scrollWidth - words.clientWidth;
+    words.remove();
+    return { down: Math.max(0, Math.round(down)), across: Math.max(0, across) };
+  });
+
+for (const width of [390, 320]) {
+  test(`at ${width}pt wide, each way a one off repeats is whole in its field at the usual and the larger text sizes, in its popup and in One offs' form`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.clock.install({ time: new Date(at(2, '14:10')) });
+    await openSeeded(page, [...week, { type: 'task', id: 'o', fields: { kind: 'one_off', title: 'Fix the gate' } }]);
+    await todayRead(page, true);
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
+    const list = pane(page, 'One offs');
+    for (const body of [17, 28, 53]) {
+      await textSize(page, body);
+      for (const opener of ['Fix the gate', 'Add one off']) {
+        await list.getByRole('button', { name: opener, exact: true }).click();
+        const repeats = page.getByRole('dialog').getByLabel('Repeats');
+        for (const type of ['once', 'recurring', 'float', 'window', 'seasonal', 'rule']) {
+          await repeats.selectOption(type);
+          expect(await cutOff(repeats), `${opener}, ${type} at ${body}pt`).toEqual({ down: 0, across: 0 });
+        }
+        // A calendar rule's three choices share a line while they fit one, the longest day whole.
+        const rule = page.getByRole('dialog').locator('.oorule select');
+        await rule.nth(1).selectOption('WE');
+        for (const [i, which] of ['Which', 'Day', 'Of each'].entries()) expect(await cutOff(rule.nth(i)), `${opener}, ${which} at ${body}pt`).toEqual({ down: 0, across: 0 });
+        await page.screenshot({ path: info.outputPath(`rule-${opener.replaceAll(' ', '-')}-${width}-${body}.png`) });
+        await repeats.selectOption('once');
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+    }
+  });
+}
 
 /** The share of a popup's height that shows what scrolls, sampled down its middle, as `scrollingShare` does the screen's. */
 const scrollingShareIn = (popup: Locator) =>

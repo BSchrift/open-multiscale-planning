@@ -6,7 +6,7 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, openSeeded, readRecord, screenStill, seed, touchDrag } from './seed';
 import type { Seed } from './seed';
-import { openStrip } from './today';
+import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
 
@@ -173,8 +173,7 @@ test.describe('phone', () => {
 
   test('on a coming day with nothing on it, it gives that day', async ({ page }) => {
     await open(page, [...DAY, ...WAITING]);
-    const days = await openStrip(page);
-    await days.getByRole('button', { name: /^Fri/ }).click();
+    await pressDay(page, /^Fri/);
     const fri = list(page, 'For Fri');
     await openNoDay(fri);
     await button(fri, 'Friday, add day: Fix the gate').tap();
@@ -192,8 +191,7 @@ test.describe('phone', () => {
   test('kept open, on a coming day whose list appears once the week has tasks for it, it is held to a third of the screen as any list first drawn is', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('multiscale.today.noDayOpen', 'true'));
     await open(page, DAY);
-    const days = await openStrip(page);
-    await days.getByRole('button', { name: /^Fri/ }).click();
+    await pressDay(page, /^Fri/);
     await expect(page.getByRole('region', { name: /^For / })).toHaveCount(0);
     // One, then none, then three.
     await seed(page, picked('n-kettle', 'Descale the kettle', 15));

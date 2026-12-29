@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getRecord } from '../../../core/records';
+import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Fields } from '../../../core/types';
 import { useQuery } from '../../app/store';
 import { renderInApp } from '../../app/testing';
@@ -58,6 +58,16 @@ describe('GiveDay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     const back = await screen.findByRole('button', { name: 'Add day: Fix the gate' });
     await waitFor(() => expect(back).toHaveFocus());
+  });
+
+  it('takes it out of this week when the day is next week, with Undo', async () => {
+    const t = await row({}, { week: '2026-11-09' });
+    await t.write((w) => setWeekPick(w, '2026-11-02', 't1', 60));
+    const inWeek = async () => !(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 't1')))!.deleted_at;
+    await userEvent.click(within(await open('Add day: Fix the gate')).getByRole('radio', { name: 'Wednesday, November 11' }));
+    await waitFor(async () => expect(await inWeek()).toBe(false));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await inWeek()).toBe(true));
   });
 
   it("doesn't offer the days gone by, and the arrows move over the rest without choosing", async () => {

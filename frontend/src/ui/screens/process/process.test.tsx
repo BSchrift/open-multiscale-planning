@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { formatClock } from '../../../core/clock';
 import { doneOn, loadDone } from '../../../core/done';
 import { useState } from 'react';
-import { applyRemote, getRecord, listRecords, weekPickId } from '../../../core/records';
+import { applyRemote, getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderInApp, renderScreen, timesReached, typeTime } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
@@ -2522,12 +2522,16 @@ describe('Dates on the card', () => {
   it('sets a date before the item moves: Add date opens the date form in place, Set date shows it, Esc goes back to it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
+    // In this week, for a day it had there.
+    await t.write((w) => setWeekPick(w, '2026-11-02', 'i1', 30));
     await addDetail('Date');
     expect(within(card()).getByRole('form', { name: 'Dates for Call the bank' })).toBeInTheDocument();
     expect(dateField()).toHaveFocus();
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.schedule).toEqual({ type: 'once', from: '2026-11-13', to: null }));
+    // Its new day is next week, so it's out of this one.
+    expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1')))?.deleted_at).toBeTruthy();
     expect(await within(card()).findByRole('button', { name: 'Update date, Nov 13' })).toHaveFocus();
     // A chip like the others, with its calendar icon; Add details no longer offers a date.
     expect(btn('Update date, Nov 13')).toHaveTextContent(/^Nov 13$/);
@@ -3016,6 +3020,58 @@ describe('Process on phone', () => {
     const scroll = card().querySelector<HTMLElement>('.pxscroll')!;
     expect(within(scroll).getByRole('button', { name: 'Where it goes: Search projects or One offs' })).toBeInTheDocument();
     expect(order().indexOf('Where it goes: Search projects or One offs')).toBeGreaterThan(order().indexOf('Time'));
+  });
+
+  it('keeps the list of places open with what was typed as the screen crosses the height the decision is pinned at, and moves the decision once it closes, with focus', async () => {
+    screenSize(390, 844);
+    await open({ layout: 'phone' });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const resize = (height: number) => {
+      screenSize(390, height);
+      act(() => void fireEvent(window, new Event('resize')));
+    };
+    const list = () => screen.getByRole('dialog', { name: 'Where it goes' });
+    await userEvent.click(btn(/^Where it goes/));
+    await userEvent.type(within(list()).getByRole('combobox', { name: 'Where it goes' }), 'one');
+    resize(600);
+    expect(within(list()).getByRole('combobox', { name: 'Where it goes' })).toHaveValue('one');
+    expect(within(list()).getByRole('combobox', { name: 'Where it goes' })).toHaveFocus();
+    await userEvent.click(within(list()).getByRole('option', { name: 'One offs' }));
+    expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
+    await waitFor(() => expect(within(thumb()).queryByRole('button', { name: /^Where it goes/ })).toBeNull());
+    await waitFor(() => expect(btn('Where it goes: One offs')).toHaveFocus());
+    // And back, taller.
+    await userEvent.click(btn('Where it goes: One offs'));
+    resize(844);
+    expect(list()).toBeInTheDocument();
+    await userEvent.click(within(list()).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(within(thumb()).getByRole('button', { name: 'Where it goes: One offs' })).toHaveFocus());
+  });
+
+  it("keeps the decision pinned while iOS's keyboard is up, which takes the window's height down but not the page's", async () => {
+    screenSize(390, 844);
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 844, configurable: true });
+    onTestFinished(() => void Reflect.deleteProperty(document.documentElement, 'clientHeight'));
+    await open({ layout: 'phone' });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    screenSize(390, 508);
+    act(() => void fireEvent(window, new Event('resize')));
+    expect(within(thumb()).getByRole('button', { name: /^Where it goes/ })).toBeInTheDocument();
+  });
+
+  it("keeps a new milestone's name as it's typed when the screen crosses that height", async () => {
+    screenSize(390, 844);
+    await open({ layout: 'phone' });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn(/^Where it goes/));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Where it goes' })).getByRole('option', { name: /^Learn to bake bread/ }));
+    await userEvent.click(btn(/^Change milestone/));
+    await userEvent.click(await screen.findByRole('option', { name: 'New milestone…' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'New milestone name' }), 'Bake a first loaf');
+    screenSize(390, 600);
+    act(() => void fireEvent(window, new Event('resize')));
+    expect(screen.getByRole('textbox', { name: 'New milestone name' })).toHaveValue('Bake a first loaf');
+    expect(screen.getByRole('textbox', { name: 'New milestone name' })).toHaveFocus();
   });
 
   it('keeps Delete in More, a sheet of its own, and asks in place of the bottom row', async () => {

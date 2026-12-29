@@ -137,7 +137,7 @@ test('on phone the quiet Tags button sits before the title’s menu, and once a 
   const menu = head.getByRole('button', { name: 'View and week' });
   const [b, m] = await Promise.all([button.boundingBox(), menu.boundingBox()]);
   expect(Math.abs(b!.y + b!.height / 2 - (m!.y + m!.height / 2))).toBeLessThan(4);
-  expect(b!.x).toBeLessThan(m!.x);
+  expect(b!.x + b!.width).toBeLessThanOrEqual(m!.x);
   await showOnly(page, true, today(page), '#work, 2 here');
   const chosen = head.getByRole('button', { name: 'Filter by tag, showing only #work' });
   expect((await chosen.boundingBox())!.y).toBeGreaterThan((await menu.boundingBox())!.y + (await menu.boundingBox())!.height - 1);

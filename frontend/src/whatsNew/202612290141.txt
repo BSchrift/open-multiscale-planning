@@ -1,0 +1,1 @@
+A practice with a set time on only some of its days now says which, instead of any time.

@@ -95,7 +95,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
   const untouched = parked.filter(since);
   const undated = parked.filter((t) => !since(t) && !t.later_until);
   const oldest = untouched.map((t) => since(t)!).sort()[0];
-  const line = (t: Task) => [untilWords(t.later_until), minutesLeft(t) ? formatMinutes(minutesLeft(t)) : ''].filter(Boolean).join(', ');
+  const line = (t: Task) => [untilWords(t.later_until, on).text, minutesLeft(t) ? formatMinutes(minutesLeft(t)) : ''].filter(Boolean).join(', ');
 
   const answer = (t: Task, how: Answer, group: 'untouched' | 'undated') => {
     const at = (group === 'untouched' ? untouched : undated).indexOf(t);
@@ -176,12 +176,12 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         {undated.length > 0 && (
           <div className="stack8" role="group" aria-labelledby={undatedId}>
             <h3 id={undatedId} className="small strong" tabIndex={-1}>
-              No date
+              No day
             </h3>
             {undated.map((t) => row(t, 'back', 'undated'))}
           </div>
         )}
-        {!untouched.length && !undated.length && <p className="small quiet">None without a date.</p>}
+        {!untouched.length && !undated.length && <p className="small quiet">None without a day.</p>}
       </div>
     </Sheet>
   );

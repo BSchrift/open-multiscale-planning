@@ -137,7 +137,7 @@ describe.each(['desktop', 'phone'] as const)('Schedule, on %s', (layout) => {
     filtered({ tags: ['errands'], match: 'any' });
     await openPlanning({ step: 2, seed: picked, layout, zone: 'America/Chicago' });
     expect(await screen.findByText('0 of 1 placed')).toBeInTheDocument();
-    expect(slotButton()).toHaveAccessibleName('Tags, showing only #errands');
+    expect(slotButton()).toHaveAccessibleName('Filter by tag, showing only #errands');
     expect(screen.getByText('1 of 4')).toBeInTheDocument();
     if (layout === 'desktop') {
       expect(within(screen.getByRole('region', { name: 'Now' })).getByRole('heading', { name: 'Paint the fence' })).toBeInTheDocument();

@@ -8,6 +8,7 @@ import type { Instant, LocalDate, Minutes, TimeOfDay, Weekday } from './types';
 export const DAY_MS = 86_400_000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 const WEEKDAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
@@ -207,6 +208,11 @@ export function formatDate(date: LocalDate): string {
   return `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
 }
 
+/** 'November' */
+export function formatMonthLong(date: LocalDate): string {
+  return MONTHS_LONG[Number(date.slice(5, 7)) - 1]!;
+}
+
 /** 'Nov' */
 export function formatMonth(date: LocalDate): string {
   return MONTHS[Number(date.slice(5, 7)) - 1]!;
@@ -225,6 +231,29 @@ export function formatWeekdayLong(date: LocalDate): string {
 /** 'Monday, Nov 2' */
 export function formatDayLong(date: LocalDate): string {
   return `${WEEKDAYS_LONG[weekday(date)]}, ${formatDate(date)}`;
+}
+
+/** 'Sat Nov 7' */
+export function formatDay(date: LocalDate): string {
+  return `${formatWeekday(date)} ${formatDate(date)}`;
+}
+
+/**
+ * A day as a row, a field or a toast says it: 'Today', 'Tomorrow', the weekday within six days, else 'Fri Dec 18', with
+ * the year only when it's another one. Said in full words: 'Friday, December 18'.
+ */
+export function dayWords(date: LocalDate, today: LocalDate): { shown: string; said: string } {
+  if (date === today) return { shown: 'Today', said: 'today' };
+  if (date === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
+  if (date > today && date < addDays(today, 7)) return { shown: formatWeekday(date), said: formatWeekdayLong(date) };
+  const year = date.slice(0, 4) === today.slice(0, 4) ? '' : `, ${date.slice(0, 4)}`;
+  return { shown: `${formatDay(date)}${year}`, said: `${formatWeekdayLong(date)}, ${formatMonthLong(date)} ${Number(date.slice(8, 10))}${year}` };
+}
+
+/** dayWords inside a sentence: 'today' and 'tomorrow' in lower case. */
+export function dayWordsMid(date: LocalDate, today: LocalDate): { shown: string; said: string } {
+  const day = dayWords(date, today);
+  return date === today || date === addDays(today, 1) ? { shown: day.said, said: day.said } : day;
 }
 
 /** 'Nov 2 to 8', or 'Oct 26 to Nov 1' across months. */
@@ -249,6 +278,14 @@ export function formatTimeOfDay(minutes: TimeOfDay): string {
 /** An instant as a local time, such as '8:30pm'. */
 export function formatTime(at: number | Instant, zone: string): string {
   return formatTimeOfDay(localMinutes(at, zone));
+}
+
+/** '30 minutes', '1 hour 15 minutes': a length in full words, for names and status lines, since '45m' is read as metres. */
+export function spokenMinutes(minutes: Minutes): string {
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
 }
 
 /** '45m', '2h', '1h 30m'. */

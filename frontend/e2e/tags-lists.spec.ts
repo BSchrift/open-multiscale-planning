@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 
@@ -58,7 +58,7 @@ async function go(page: Page, phone: boolean, label: 'One offs' | 'Done') {
 async function showOnly(page: Page, phone: boolean, label: string, option: string) {
   const showAll = slot(page, label).getByRole('button', { name: 'Show all' });
   if (await showAll.isVisible()) await showAll.click();
-  await slot(page, label).getByRole('button', { name: /^Tags, showing/ }).click();
+  await slot(page, label).getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
   if (phone) await picker.getByRole('button', { name: 'Done' }).click();
@@ -71,7 +71,7 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   const errors = await open(page);
   await go(page, phone, 'One offs');
   const oneOffs = pane(page, 'One offs');
-  const rows = oneOffs.locator('.oneoffs > section > .card .maintrow');
+  const rows = oneOffs.locator('.oneoffs > section > .card .taskline');
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: 'Mend the gate' }).locator('.tagpill')).toHaveText(['#home', '#weekend']);
 
@@ -80,10 +80,9 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Return the drill');
   await expect(slot(page, 'One offs').getByText('2 of 4', { exact: true })).toBeVisible();
-  await oneOffs.getByRole('button', { name: 'Done tasks' }).click();
+  await oneOffs.getByRole('button', { name: 'Done tasks, 2' }).click();
   const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
-  await expect(finished.getByText('2 done')).toBeVisible();
-  await expect(finished.locator('.maintrow').filter({ hasText: 'Return the library books' }).locator('.tagpill')).toHaveText(['#town']);
+  await expect(finished.locator('.taskline').filter({ hasText: 'Return the library books' }).locator('.tagpill')).toHaveText(['#town']);
 
   // Done keeps the filter: only the one off with #errands, and its totals.
   await go(page, phone, 'Done');
@@ -101,6 +100,23 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveCount(2);
   await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^2 done/);
   expect(errors).toEqual([]);
+});
+
+test('on phone, One offs has Filter on Add one off’s line, its right edge on the list’s, with a tag chosen too', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'a computer has it beside the title');
+  await open(page);
+  await go(page, true, 'One offs');
+  const oneOffs = pane(page, 'One offs');
+  const add = oneOffs.getByRole('button', { name: 'Add one off' });
+  const lined = async () => {
+    const box = async (l: Locator) => (await l.boundingBox())!;
+    const [a, f, list] = [await box(add), await box(oneOffs.getByRole('button', { name: /^Filter by tag, showing/ })), await box(oneOffs.locator('.card').first())];
+    expect(Math.round(f.y)).toBe(Math.round(a.y));
+    expect(Math.round(f.x + f.width)).toBe(Math.round(list.x + list.width));
+  };
+  await lined();
+  await showOnly(page, true, 'One offs', '#errands');
+  await lined();
 });
 
 test('a project shows its tasks’ tags; on phone its page has the slot, and the list of goals never does', async ({ page }, info) => {
@@ -129,7 +145,7 @@ test('at the largest text size, the slots, the rows and their tags keep to the p
   await textSize(page, 53);
   const past = (label: string) =>
     pane(page, label).evaluate((root) =>
-      [...root.querySelectorAll<HTMLElement>('.tagslot, .tagpill, .maintrow, .donerow')].filter((el) => el.getBoundingClientRect().right > innerWidth).map((el) => el.textContent),
+      [...root.querySelectorAll<HTMLElement>('.tagslot, .tagpill, .taskline, .donerow')].filter((el) => el.getBoundingClientRect().right > innerWidth).map((el) => el.textContent),
     );
   await go(page, true, 'One offs');
   await showOnly(page, true, 'One offs', '#home, 2 here');

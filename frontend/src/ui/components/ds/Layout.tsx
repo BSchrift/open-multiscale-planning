@@ -2,7 +2,7 @@
 // list row, and what a list shows when it's empty or couldn't load.
 
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import './parts.css';
@@ -91,11 +91,15 @@ export function ListRow(
     states?: readonly string[];
     onOpen?(): void;
     className?: string;
+    /** A right-click's menu, on desktop. */
+    onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
+    /** What opens under its lines, such as its day's editor. */
+    children?: ReactNode;
   } & ({ trailing?: ReactNode; goes?: never } | { goes: 'page' | 'list'; trailing?: never }),
 ) {
   const said = props.states?.length ? <span className="sr">{`, ${props.states.join(', ')}`}</span> : null;
   return (
-    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`}>
+    <div className={`lrow${props.leading || props.time ? ' lead' : ''}${props.time ? ' timed' : ''}${props.onOpen ? ' opens' : ''}${props.className ? ` ${props.className}` : ''}`} onContextMenu={props.onContextMenu}>
       {props.time && <span className="lrowtime">{props.time}</span>}
       {props.leading && <span className="lrowlead">{props.leading}</span>}
       <div className="lrowmain">
@@ -122,6 +126,7 @@ export function ListRow(
             )}
           </span>
         )}
+        {props.children}
       </div>
       {(props.trailing || props.goes) && <div className="lrowtrail">{props.trailing ?? <Icon name="chevron-right" size={16} />}</div>}
     </div>

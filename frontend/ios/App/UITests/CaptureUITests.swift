@@ -44,7 +44,7 @@ final class CaptureUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
-        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Buy a proofing basket"))
         onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }

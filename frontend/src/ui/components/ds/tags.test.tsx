@@ -341,12 +341,12 @@ function Slot(props: { initial?: Filter | null; phone?: boolean; unit?: string; 
 }
 
 describe('TagFilter', () => {
-  const button = () => screen.getByRole('button', { name: /^Tags, showing/ });
+  const button = () => screen.getByRole('button', { name: /^Filter by tag, showing/ });
   const status = () => document.getElementById('slot-status')!.textContent;
 
   it('is a quiet menu button at rest, named for what it shows, and nothing at all with no tags', () => {
     const { unmount } = render(<Slot />);
-    expect(button().getAttribute('aria-label')).toBe('Tags, showing all');
+    expect(button().getAttribute('aria-label')).toBe('Filter by tag, showing all');
     expect(button().getAttribute('aria-haspopup')).toBe('dialog');
     expect(button().getAttribute('aria-expanded')).toBe('false');
     expect(button().getAttribute('aria-keyshortcuts')).toBe('Alt+T');
@@ -399,7 +399,7 @@ describe('TagFilter', () => {
 
   it('with a tag on, holds its pill, then Show all and the count, and says so in the status the title points at', async () => {
     render(<Slot initial={{ tags: ['errands'], match: 'any' }} />);
-    expect(button().getAttribute('aria-label')).toBe('Tags, showing only #errands');
+    expect(button().getAttribute('aria-label')).toBe('Filter by tag, showing only #errands');
     expect(button().className).toBe('btn plain sm pills tagfilterbtn');
     expect([...button().querySelectorAll('.tagpill')].map((p) => p.textContent)).toEqual(['#errands']);
     expect(screen.getByText('3 of 7')).toBeTruthy();
@@ -407,7 +407,7 @@ describe('TagFilter', () => {
     expect(document.getElementById('slot-status')!.getAttribute('aria-live')).toBe('polite');
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(button()).toHaveFocus();
-    expect(button().getAttribute('aria-label')).toBe('Tags, showing all');
+    expect(button().getAttribute('aria-label')).toBe('Filter by tag, showing all');
     expect(status()).toBe('Showing all 7');
     expect(screen.queryByText('3 of 7')).toBeNull();
   });
@@ -423,16 +423,16 @@ describe('TagFilter', () => {
     await userEvent.click(button());
     expect(screen.queryByRole('group', { name: 'Match' })).toBeNull();
     await userEvent.click(screen.getByRole('option', { name: '#work, 1 here' }));
-    expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands or #work');
+    expect(button().getAttribute('aria-label')).toBe('Filter by tag, showing #errands or #work');
     expect(button().textContent).toBe('#errandsor#work');
     expect(status()).toBe('Showing tags errands or work, 3 of 7');
     const match = screen.getByRole('group', { name: 'Match' });
     expect(within(match).getByRole('button', { name: 'Any' }).getAttribute('aria-pressed')).toBe('true');
     await userEvent.click(within(match).getByRole('button', { name: 'All' }));
-    expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands and #work');
+    expect(button().getAttribute('aria-label')).toBe('Filter by tag, showing #errands and #work');
     expect(status()).toBe('Showing tags errands and work, 3 of 7');
     await userEvent.click(screen.getByRole('option', { name: '#town, 2 here' }));
-    expect(button().getAttribute('aria-label')).toBe('Tags, showing #errands and #work and #town');
+    expect(button().getAttribute('aria-label')).toBe('Filter by tag, showing #errands and #work and #town');
     expect(button().textContent).toBe('#errandsand 2 more');
   });
 

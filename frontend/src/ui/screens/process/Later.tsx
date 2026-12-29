@@ -1,12 +1,12 @@
 // Later from Process (core/later.ts): the item goes to One offs set to Later, back on the day chosen or with no date. On
 // desktop, L or Later swaps the picker for the choices, numbered for their keys, as B does for a goal's backlog; the
-// first, No date, has focus, so Enter takes it, and Back or Esc puts the picker back. On phone they're a sheet whose rows
-// each add the item. Until a date asks for the day it comes back.
+// first, No day, has focus, so Enter takes it, and Back or Esc puts the picker back. On phone they're a sheet whose rows
+// each add the item. Until a day asks for the day it comes back.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { addDays } from '../../../core/dates';
-import { laterChoices, untilWords } from '../../../core/later';
+import { addDays, formatDate } from '../../../core/dates';
+import { laterChoices } from '../../../core/later';
 import type { CadenceSettings } from '../../../core/plan';
 import type { LocalDate } from '../../../core/types';
 import { Sheet } from '../../components/Sheet';
@@ -25,16 +25,16 @@ function choicesOf(settings: CadenceSettings, today: LocalDate): Choice[] {
   return [
     { until: null, title: none!.label },
     { until: week!.until, title: week!.label, sub: 'Next week' },
-    ...(stretch
+    ...(stretch?.until
       ? [
           {
             until: stretch.until,
-            title: untilWords(stretch.until),
+            title: `Until ${formatDate(stretch.until)}`,
             sub: 'Next stretch',
           },
         ]
       : []),
-    { until: 'date', title: 'Until a date…' },
+    { until: 'date', title: 'Until a day…' },
   ];
 }
 
@@ -49,7 +49,7 @@ interface Props {
   onLater(until: LocalDate | null): void;
 }
 
-/** Until a date: the day it comes back, from tomorrow on, then Add to Later. */
+/** Until a day: the day it comes back, from tomorrow on, then Add to Later. */
 function UntilDate(props: { today: LocalDate; onLater(until: LocalDate): void }) {
   const id = useId();
   const [day, setDay] = useState('');

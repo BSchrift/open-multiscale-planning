@@ -31,7 +31,7 @@ async function seed(w: Writer) {
 }
 
 const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>('.taskline')!;
-const tasks = () => [...document.querySelectorAll('.taskline .rowbtn > .grow')].map((n) => n.textContent);
+const tasks = () => [...document.querySelectorAll('.taskline .dlname')].map((n) => n.textContent);
 const notes = () => [...document.querySelectorAll('.homenotes .ntitle')].map((n) => n.textContent);
 
 describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) => {
@@ -40,7 +40,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) =>
     const heading = await screen.findByRole('heading', { name: 'Rye bread', level: 1 });
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
     expect(rowOf('Buy rye flour').querySelector('.tagmore')).toHaveTextContent('+1');
-    expect(within(rowOf('Buy rye flour')).getByRole('button', { name: /^Edit task Buy rye flour, 30m, tags: errands, kitchen, town$/ })).toBeInTheDocument();
+    expect(within(rowOf('Buy rye flour')).getByText('tags: errands, kitchen, town')).toBeInTheDocument();
     expect(pills(rowOf('Read about hydration'))).toEqual([]);
     expect(pills(screen.getByText('Starter notes').closest('li')!)).toEqual(['#kitchen', '#recipes']);
     // On phone, under the title and its goal.
@@ -88,7 +88,7 @@ describe('the list of goals', () => {
     await renderScreen('goals', { seed });
     await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Rye bread/ }));
-    expect(screen.queryByRole('button', { name: /^Tags, showing/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Filter by tag, showing/ })).toBeNull();
     expect(tasks()).toEqual(['Feed the starter', 'Buy rye flour', 'Read about hydration']);
     expect(pills(rowOf('Buy rye flour'))).toEqual(['#errands', '#kitchen']);
   });

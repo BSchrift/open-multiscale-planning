@@ -30,6 +30,7 @@ import { MorePage, Shell } from './Shell';
 import { AppProvider } from './store';
 import { createUndoHistory } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
+import { spokenMinutes } from '../../core/dates';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
 import { noFiles } from '../../core/sync-testing';
@@ -347,4 +348,49 @@ export async function renderApp(options: HarnessOptions & { initial?: Route } = 
   return harness(<Shell {...(options.initial ? { initial: options.initial } : {})} />, options, prepared, () => {
     throw new Error('Use the rendered navigation in renderApp tests');
   });
+}
+
+const inWords = (text: string) => text.toLowerCase().replace(/(\d+)h(?: (\d+)m)?/g, (_, h, m) => spokenMinutes(Number(h) * 60 + Number(m ?? 0))).replace(/(\d+)m\b/g, (_, m) => spokenMinutes(Number(m)));
+
+/**
+ * Every row that opens (docs/design.md, ListRow): its title is a button of its own with no control inside, and what its meta line
+ * shows is in the accessibility tree as text beside that button. Throws, naming the row.
+ */
+export function expectItemRows(view: ParentNode = document.body): void {
+  for (const row of view.querySelectorAll<HTMLElement>('.lrow.opens')) {
+    const title = row.querySelector<HTMLElement>('.lrowtitle');
+    const name = title?.textContent ?? row.textContent;
+    if (!title) throw new Error(`An item row has no title button: ${name}`);
+    if (title.querySelector('button, a, input, [role="button"], [tabindex]')) throw new Error(`A control is nested in the title of "${name}"`);
+    if (title.querySelector('.lrowmeta')) throw new Error(`The meta line of "${name}" is inside its title button`);
+    const meta = row.querySelector<HTMLElement>('.lrowmeta');
+    if (!meta) continue;
+    const heard = [...meta.childNodes].filter((n) => !(n instanceof HTMLElement && n.closest('[aria-hidden="true"]'))).map((n) => n.textContent).join(' ').trim();
+    if (!heard) throw new Error(`The meta line of "${name}" is hidden from screen readers`);
+  }
+}
+
+/** What an element shows, without the words only a screen reader hears. */
+export function shownText(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('.sr')) hidden.remove();
+  return copy.textContent ?? '';
+}
+
+/** Takes an option of a ChoiceField, by its label and the option's words: its button opens the list. */
+export async function chooseOption(label: string, option: string, view: HTMLElement = document.body): Promise<void> {
+  await userEvent.click(within(view).getByRole('button', { name: new RegExp(`^${label}, `) }));
+  await userEvent.click(within(await screen.findByRole('dialog', { name: label })).getByRole('radio', { name: option }));
+}
+
+/** Every option or cell of a search field's list says, in its name, each fact its row shows, durations in full words. */
+export function expectOptionsSaid(view: ParentNode = document.body): void {
+  for (const option of view.querySelectorAll<HTMLElement>('[role="option"][aria-label], [role="gridcell"][aria-label]')) {
+    const said = inWords(option.getAttribute('aria-label')!);
+    // Each of a row's lines is a span of its own, so its words don't run into the next line's.
+    const row = option.cloneNode(true) as HTMLElement;
+    for (const span of row.querySelectorAll('span')) span.append(' ');
+    const missing = inWords(row.textContent ?? '').split(/[^\p{L}\d]+/u).filter((word) => word.length > 2 && !said.includes(word));
+    if (missing.length) throw new Error(`"${option.getAttribute('aria-label')}" leaves out ${missing.join(', ')}`);
+  }
 }

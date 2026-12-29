@@ -98,8 +98,9 @@ final class GoalsUITests: ShellTestCase {
         app.hideKeyboard()
         app.tapLast("Close")
         gone(title)
-        let task = app.labeled("Edit task Proof the dough, 1h")
+        let task = app.webButton("Proof the dough")
         exists(task)
+        exists(app.webText("1 hour"))
 
         // A new milestone needs a date, from the system's calendar.
         let name = app.page.textFields["Name"]
@@ -111,7 +112,7 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webText("Added First loaf."))
         app.hideKeyboard()
         app.tapLast("Close")
-        exists(app.labeled("Edit milestone First loaf, due \(appDate(nextFifteenth))"))
+        exists(app.labeled("Milestone: First loaf, due \(appDate(nextFifteenth))"))
 
         // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
@@ -176,7 +177,7 @@ final class GoalsUITests: ShellTestCase {
         gone(noGoal)
     }
 
-    func testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInPlaceThenTickedDoneWithUndo() {
+    func testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInItsPopupThenTickedDoneWithUndo() {
         let app = launchApp(seed: "Seed plan", toastsStay: true)
         app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
         app.tapLabeled(startingWith: "One offs", until: app.webButton("Add one off"))
@@ -186,22 +187,22 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Add one off", until: title)
         app.type("Tidy the shed\n", into: title)
         gone(title)
-        exists(app.webText("No date, 30m"))
+        exists(app.webButton("Tidy the shed"))
         // Each tap on a month or a day waits for its box to read the other way: CI's Simulator now and then loses a tap,
         // as it lost Wednesday's once, and the one off kept Wednesday. The form holds a box's change itself, with no save,
         // so it reads at once, and only a lost tap is given again.
-        app.addOneOff("Wash the car", repeats: "In certain months") {
+        app.addOneOff("Wash the car", repeats: "Some months") {
             for month in ["April", "October"] { app.tap(app.labeled(month), until: app.box(month, ticked: true)) }
         }
         exists(app.labeled(startingWith: "In April and October, next in "))
-        app.addOneOff("Put the bins out", repeats: "On a regular schedule") {
+        app.addOneOff("Put the bins out", repeats: "Weekly") {
             // Weekdays ticks Monday to Friday, one of which is ticked already as the day it starts, so the wait is for one
             // that wasn't.
             let unticked = ["Monday", "Friday"].first { !app.box($0, ticked: true).exists } ?? "Monday"
             app.tapWeb("Weekdays", until: app.box(unticked, ticked: true))
             for day in ["Tuesday", "Wednesday", "Friday"] { app.tap(app.labeled(day), until: app.box(day, ticked: false)) }
         }
-        exists(app.labeled(startingWith: "Weekly on Mon and Thu, next "))
+        exists(app.labeled(startingWith: "Weekly on Monday and Thursday, "))
 
         // Its popup opens on its days, ticked, and a change saved from it keeps them: here a new name, which Return
         // saves.
@@ -213,16 +214,18 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Rename Put the bins out", until: name)
         app.replaceText(in: name, with: "Put the recycling out\n")
         exists(app.webButton("Put the recycling out"))
-        exists(app.labeled(startingWith: "Weekly on Mon and Thu, next "))
+        exists(app.labeled(startingWith: "Weekly on Monday and Thursday, "))
 
-        // Dated in place, from the system's calendar, which the field opens as it takes focus.
-        let day = appDate(nextFifteenth)
-        app.tapLabeled("Add date for Tidy the shed")
-        app.pickFifteenthOfNextMonth(for: app.control(labeled: "Date"), focusedOnOpen: true)
-        app.tapWeb("Set date")
-        exists(app.webText("Tidy the shed, \(day)."))
-        exists(app.labeled("Update date for Tidy the shed"))
-        exists(app.webText("\(day), 30m"))
+        // Dated in its popup, from the system's calendar, which the field opens as it takes focus.
+        let day = appDate(nextFifteenth, "MMMM d")
+        let addDay = app.webButton("Add day")
+        app.tapWeb("Tidy the shed", until: addDay)
+        app.tap(addDay)
+        app.pickFifteenthOfNextMonth(for: app.control(labeled: "Day"), focusedOnOpen: true)
+        app.tapWeb("Save")
+        exists(app.webText("Saved Tidy the shed."))
+        // Its row says the day.
+        exists(app.labeled(containing: day))
 
         // Ticked, it goes until the toast's Undo brings it back.
         let tick = app.labeled("Tidy the shed done")
@@ -360,7 +363,9 @@ private extension XCUIApplication {
         let field = page.textFields["Title"]
         tapWeb("Add one off", until: field, file: file, line: line)
         type(title, into: field, file: file, line: line)
-        pickOption(repeats, in: "Repeats", showing: "Does not repeat", file: file, line: line)
+        // A field button that opens a list, whose choice closes it.
+        tapWeb("Repeats, Doesn't repeat", until: labeled(repeats), file: file, line: line)
+        tap(labeled(repeats), until: webButton("Repeats, \(repeats)"), file: file, line: line)
         fill()
         tapWeb("Add one off", file: file, line: line)
         gone(field, file: file, line: line)

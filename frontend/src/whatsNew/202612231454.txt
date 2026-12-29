@@ -1,0 +1,1 @@
+Search results say when each task is due, repeats next or comes back from Later.

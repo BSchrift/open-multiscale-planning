@@ -464,9 +464,10 @@ p {
   padding-right: var(--space-1);
 }
 
+/* Short words take the 12em too, so the toast is wide enough for its action beside them. */
 .toast.withaction > span:first-child {
   flex: 1 1 12em;
-  min-width: 0;
+  min-width: min(12em, calc(100vw - var(--space-16)));
   overflow-wrap: anywhere;
 }
 
@@ -685,14 +686,6 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-control);
   background: var(--wash);
-}
-
-[data-layout='phone'] .maintrow {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--hairline);
 }
 
 .checktarget {

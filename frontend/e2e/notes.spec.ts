@@ -30,7 +30,7 @@ async function openProject(page: Page, phone: boolean) {
 }
 
 async function editTask(page: Page, details = false) {
-  await page.getByRole('button', { name: `Edit task Draft the summary, 2h${details ? ', has details' : ''}` }).click();
+  await page.getByRole('button', { name: `Draft the summary${details ? ', has details' : ''}`, exact: true }).click();
   return page.getByRole('dialog', { name: 'Draft the summary' });
 }
 

@@ -314,7 +314,7 @@ describe('Plan page', () => {
     await userEvent.click(row);
     expect(row).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Edit task Feed the starter, 1h' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Feed the starter' })).toBeVisible();
     await userEvent.click(row);
     expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
   });
@@ -1007,7 +1007,7 @@ describe('Planning ahead', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
       fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2027-01-11' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
-      expect(within(form).getByRole('alert')).toHaveTextContent('The end date is before the start date.');
+      expect(within(form).getByText('The end is before the start.')).toHaveAttribute('role', 'alert');
       fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2027-01-14' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
       expect(await screen.findByText('Clean the windows, Jan 12 to Jan 14.', { selector: ':not(.sr)' })).toBeVisible();

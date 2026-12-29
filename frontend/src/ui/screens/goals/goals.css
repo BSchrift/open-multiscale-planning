@@ -51,7 +51,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  padding: var(--space-1);
 }
 
 [data-layout] .mshead .rowbtn {
@@ -72,8 +72,10 @@
   color: var(--ink-3);
 }
 
-[data-layout] .msfold:hover {
-  background: var(--wash);
+@media (hover: hover) {
+  [data-layout] .msfold:hover {
+    background: var(--wash);
+  }
 }
 
 [data-layout='phone'] .msfold {
@@ -82,22 +84,38 @@
 }
 
 [data-layout='phone'] .mshead {
-  padding: 0 var(--space-4) 0 0;
+  padding: 0 var(--space-3) 0 0;
 }
 
-/* A wrapped milestone name stays beside its diamond, and Edit reads apart from the status. */
+[data-layout] .mshead .grow.strong {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* A wrapped milestone name stays beside its diamond. */
 [data-layout='phone'] .mshead .grow.strong {
   display: flex;
   align-items: flex-start;
 }
 
+/* Half its height above the middle of the name's first line, at any text size. */
 [data-layout='phone'] .mshead .grow.strong > .msdia {
   flex: none;
-  margin-top: var(--space-1);
+  margin-top: calc(var(--lh-body) / 2 - var(--space-1) - var(--border-hairline));
 }
 
-[data-layout='phone'] .mshead .editcue {
-  margin-left: var(--space-1);
+/* Its status sits at the end of the name's line, or under the name, whole, where the two don't fit. */
+[data-layout='phone'] .mshead :is(.rowbtn, .rowstatic) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+[data-layout='phone'] .mshead .grow.strong {
+  flex: 1 1 60%;
+}
+
+[data-layout='phone'] .mshead .grow.strong + .small {
+  margin-left: calc(var(--space-4) + var(--space-1) + 2 * var(--border-hairline));
 }
 
 /* A wrapped timeline label stays beside its diamond, and its status stays right-aligned. */
@@ -123,17 +141,38 @@
 [data-layout] .mstasks {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2) var(--space-3) calc(var(--space-4) + var(--space-1));
+  padding: 0 var(--space-3) var(--space-1);
   border-top: 1px solid var(--hairline);
-}
-
-[data-layout='phone'] .mstasks {
-  padding: 0 var(--space-4) var(--space-1) var(--space-3);
 }
 
 [data-layout] .addrow {
   align-self: flex-start;
+}
+
+/* On desktop a goal's own tasks open on the goal's card, with no panel or card of their own. */
+[data-layout='desktop'] .backlogrow > .foldbox > .detail {
+  margin-top: calc(-1 * var(--space-2));
+  padding: 0;
+  background: none;
+}
+
+[data-layout='desktop'] .detail .tasklist {
+  gap: 0;
+}
+
+/* The goal's card has more room at its right than a list's own does, and a picked row's tint fills it. */
+[data-layout='desktop'] .backlogrow .taskline.picked {
+  margin-inline-end: calc(-1 * var(--space-4));
+  padding-inline-end: var(--space-4);
+}
+
+[data-layout='desktop'] .backlogrow .kring {
+  align-self: center;
+  margin-top: 0;
+}
+
+[data-layout] .tasklist > .emptylist {
+  padding-block: var(--space-3) var(--space-1);
 }
 
 [data-layout] .rowstatic.taskstatic {
@@ -142,29 +181,12 @@
   gap: var(--space-2);
 }
 
-/*
- * A task's row: a long name, or a pasted link with nowhere to break, wraps inside its own column. The estimate and Edit
- * stay on its first line, at the row's right edge, by the line's baseline at any text size; a short row stays centred in
- * its height. A late warning still takes a line of its own. The check box sits at the top, beside the first line.
- */
-[data-layout] .taskline .rowbtn,
-[data-layout] .taskline .rowstatic {
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-content: center;
+/* Project end's head, which opens nothing, is as tall as a milestone's, which does. */
+[data-layout='desktop'] .mshead .taskstatic {
+  padding-block: calc(var(--space-1) + var(--border-hairline));
 }
 
-[data-layout] .taskline .rowbtn > .grow,
-[data-layout] .taskline .rowstatic > .grow {
-  flex: 1 1 0;
-  overflow-wrap: anywhere;
-}
-
-[data-layout] .taskline {
-  align-items: flex-start;
-}
-
-/* A milestone's own row: a long name wraps beside its status and Edit, which keep their place, as on phone. */
+/* A milestone's own row: a long name wraps beside its status, which keeps its place, as on phone. */
 [data-layout='desktop'] .mshead .rowbtn {
   flex-wrap: nowrap;
 }
@@ -397,37 +419,27 @@
   gap: var(--space-3);
 }
 
-/* Phone: holding a task lifts it to drop on another group. */
-[data-layout='phone'] .taskline .rowbtn {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-[data-layout] .taskline.lifted {
-  opacity: 0.4;
-}
-
 [data-layout] .msgroup.dropon {
   background: var(--accent-tint);
   outline: 2px solid var(--focus);
 }
 
+/* The copy of a row that follows the pointer as it moves, raised a little past the row on each side. */
 [data-layout] .taskghost {
   position: fixed;
-  left: var(--space-4);
-  right: var(--space-4);
   z-index: var(--z-dialog);
   transform: translateY(-50%);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
+  box-sizing: content-box;
+  margin-left: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-block);
   background: var(--card);
   box-shadow: var(--shadow-2);
   pointer-events: none;
 }
 
-/* A goal's backlog: a hollow ring where a project has its filled square, and rows that drag to a new place. */
+/* A goal's backlog: a hollow ring where a project has its filled square. */
 [data-layout] .kring {
   flex: none;
   width: 10px;
@@ -442,6 +454,15 @@
   margin-top: 0;
 }
 
+/* The head's line, as tall as a row; on desktop its words start and end where the rows do. */
+[data-layout] .backlogbar {
+  min-height: var(--tap);
+}
+
+[data-layout='desktop'] .backlogbar > .link {
+  padding-inline: 0;
+}
+
 /* Select's bar wraps at large text sizes rather than pushing Cancel off the screen, each control kept on one line. */
 [data-layout] .backlogbar {
   flex-wrap: wrap;
@@ -451,7 +472,11 @@
   white-space: nowrap;
 }
 
-/* But for the stretch preview's Make a project from these, which wraps rather than run off the screen. */
+/* But for the count, and the stretch preview's Make a project from these, which wrap rather than run off the screen. */
+[data-layout] .backlogbar > .small {
+  white-space: normal;
+}
+
 [data-layout] .backlogbar > .inboxtoggle {
   white-space: normal;
   text-align: end;
@@ -462,25 +487,61 @@
   flex-basis: 100%;
 }
 
-[data-layout] .backlogline.dropon {
+[data-layout] .backlogbody .inboxacts {
+  margin-bottom: var(--space-2);
+}
+
+[data-layout] .taskline.dropon {
+  outline: 0;
+  border-radius: 0;
   background: var(--accent-tint);
   box-shadow: inset 0 2px 0 var(--accent);
 }
 
+/* The tint and the line go with forced colours; an outline stays. */
+@media (forced-colors: active) {
+  [data-layout] .taskline.dropon {
+    outline: 2px solid;
+  }
+}
+
+[data-layout] .taskline.dropon.under {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* A row with no grip, as a done one, keeps its meta in line with those that have one. */
+[data-layout] .dllist:has(.draghandle) > .taskline:not(:has(.draghandle)) > .dlrt {
+  margin-right: calc(var(--tap) - var(--space-3));
+}
+
+[data-layout='desktop'] .dllist:has(.draghandle) > .taskline:not(:has(.draghandle)) > .dlrt {
+  margin-right: calc(var(--tap-compact) - var(--space-2));
+}
+
+/* The grip at a row's end: an icon with no box, on the name's first line, in a target as tall as the row. */
 [data-layout] .draghandle {
   flex: none;
-  cursor: grab;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  align-self: stretch;
+  width: var(--tap);
+  min-height: var(--tap);
+  margin-right: calc(-1 * var(--space-4));
+  padding: calc((max(var(--tap), var(--lh-body)) - var(--icon-md)) / 2) 0 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
   color: var(--ink-3);
+  cursor: grab;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 [data-layout='desktop'] .draghandle {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
+  width: var(--tap-compact);
+  margin-right: calc(-1 * var(--space-3));
 }
 
 [data-layout='desktop'] .draghandle:hover {

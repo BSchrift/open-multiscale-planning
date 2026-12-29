@@ -1,8 +1,9 @@
 // One offs: things to do that don't belong to a project. One-time ones soonest first with undated last, then the
 // repeating ones in their own group, then those set to Later in a closed group of their own, then everything finished.
 // A Later one that came back on its day says Back for a week, first among the undated. One-time ones ticked today wait
-// behind Show completed until the day changes. The tag filter's slot after the title shows only the one offs with the
-// chosen tags, and Finished tasks only the finished ones with them.
+// behind Show completed until the day changes. The tag filter's slot, after the title or on phone beside Add, shows only the one offs with the
+// chosen tags, and Done tasks only the finished ones with them. Add one off, at the end of the title's row or first in phone's
+// row of controls, opens the form that adds one in a sheet.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -23,13 +24,12 @@ import { LaterDateForm, laterEntries, UNTIL_A_DATE, useLaterActions, useLaterCho
 import { LaterFold } from '../../components/later/LaterFold';
 import { BackLine, LaterRow } from '../../components/later/LaterRow';
 import { Menu } from '../../components/Menu';
-import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { ShowCompleted } from '../../components/ShowCompleted';
 import { FinishedTasks } from './FinishedTasks';
 import { oneOffList } from './rows';
 import './oneoffs.css';
-import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
+import { Button, Empty, nothingTagged, PageHead, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 export default function OneOffsScreen({ layout }: ScreenProps) {
@@ -78,14 +78,14 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   const later = useLaterActions();
   const laterId = useId();
   const [laterOpen, setLaterOpen] = useState(false);
-  // A right-click's Later on a row, at the pointer; and Until a date…'s field under the row it's for. el is the row.
+  // A right-click's Later on a row, at the pointer; and Until a day…'s field under the row it's for. el is the row.
   const [menu, setMenu] = useState<{ row: Row; at: { x: number; y: number }; el: HTMLElement } | null>(null);
   const [dateFor, setDateFor] = useState<{ row: Row; el: HTMLElement } | null>(null);
   const foldRef = useRef<HTMLElement>(null);
   const bringBacks = useRef(new Map<string, HTMLButtonElement>());
   // After Bring back, focus goes to the next row's Bring back, else the group's heading, else, with the group gone, the
   // task back among the live ones. It waits for the list to show the task back, so it never lands on a row on its way out.
-  const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[]; title: string } | null>(null);
+  const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[] } | null>(null);
   const contextMenu = (row: Row) =>
     laterOn && !phone && !isRepeating(row.task) && !row.checked
       ? (event: MouseEvent<HTMLElement>) => {
@@ -116,22 +116,21 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     oneTime.filter((r) => !laterRows.includes(r)),
     (r) => laterOn && !r.checked && !!backSince(r.task, day),
   );
-  const laterMinutes = laterRows.reduce((sum, r) => sum + (r.task.estimate_min ?? 0), 0);
   const bringBack = async (row: Row) => {
     const after = laterRows.slice(laterRows.indexOf(row) + 1).map((r) => r.task.id);
-    if (await later.bringBack(row.task)) setFocusAfter({ id: row.task.id, after, title: row.task.title });
+    if (await later.bringBack(row.task)) setFocusAfter({ id: row.task.id, after });
   };
   const goingBack = !!focusAfter && laterRows.some((r) => r.task.id === focusAfter.id);
   useEffect(() => {
     if (!focusAfter || goingBack) return;
     setFocusAfter(null);
     const next = focusAfter.after.map((id) => bringBacks.current.get(id)).find((b) => b?.isConnected);
-    const back = document.querySelector(`.oneoffs [aria-label="${CSS.escape(`${focusAfter.title} done`)}"]`)?.closest('.maintrow')?.querySelector<HTMLElement>('.taskname');
+    const back = document.querySelector<HTMLElement>(`.oneoffs [data-task="${CSS.escape(focusAfter.id)}"] .dlname`);
     (next ?? foldRef.current?.querySelector<HTMLElement>('.laterfold') ?? back)?.focus();
   }, [focusAfter, goingBack]);
   // A row set to Later leaves the list: focus goes to the next row's name, or the Later group's heading.
   const toLater = async ({ row, el }: { row: Row; el: HTMLElement }, until: string | null) => {
-    const next = el.nextElementSibling?.querySelector<HTMLElement>('.taskname');
+    const next = el.nextElementSibling?.querySelector<HTMLElement>('.dlname');
     const saved = await later.later(row.task, until);
     if (saved) requestAnimationFrame(() => (next?.isConnected ? next : foldRef.current?.querySelector<HTMLElement>('.laterfold'))?.focus());
     return saved;
@@ -144,16 +143,12 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     if (choice) void toLater(menu, choice.until);
   };
 
-  const title = (
-    <h1 className="mhead" aria-describedby={known.length > 0 || filter ? statusId : undefined}>
-      One offs
-    </h1>
-  );
   const slot = (
     <TagFilter
       filter={filter}
       onChange={setFilter}
       known={known}
+      always
       here={hereCounts(all.map((r) => tagsOf(r.task.tags)))}
       shown={rows.length}
       total={all.length}
@@ -167,49 +162,50 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   return (
     <div className={phone ? 'stack oneoffs' : 'wrap stack32 oneoffs'}>
       <section className="stack8">
-        {phone ? (
-          <>
-            {title}
-            {slot}
-          </>
-        ) : (
-          <div className="tagtitle">
-            {title}
-            {slot}
-          </div>
-        )}
-        <p className={phone ? 'small quiet' : 'quiet'}>Not part of a project or goal.</p>
-        {phone ? (
-          <div>
-            <Button type="button" onClick={() => setAdding(true)}>
+        {/* Scrolled out of sight, the title folds into one line at the top (PageHead). */}
+        <PageHead
+          title="One offs"
+          describedBy={statusId}
+          summary={!phone && slot}
+          actions={phone ? [] : [{ id: 'add', label: 'Add one off', run: () => setAdding(true) }]}
+        />
+        {phone && (
+          <div className="oocontrols">
+            <Button type="button" className="ooadd" onClick={() => setAdding(true)}>
               Add one off
             </Button>
+            {slot}
           </div>
-        ) : (
-          <OneOffForm onSave={save} />
         )}
         {filter && all.length > 0 && rows.length === 0 ? (
-          <p className="quiet">{nothingTagged('One offs', filter)}</p>
+          <Empty>{nothingTagged('One offs', filter)}</Empty>
+        ) : data && !all.length ? (
+          <Empty>No one offs yet.</Empty>
         ) : (
-          <div className="card">
+          <div className="card tasklist dllist">
             {list(once.filter((r) => showCompleted || !r.checked))}
-            <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" />
+            <div className="taskfoot">
+              <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" label="Done today" />
+            </div>
           </div>
         )}
         {repeating.length > 0 && (
           <section className="oogroup" aria-labelledby={repeatingId}>
-            <h2 id={repeatingId}>Repeating</h2>
-            <div className="card">{list(repeating)}</div>
+            <h2 className="foldhead">
+              <span id={repeatingId}>Repeating</span> <span className="foldcount">{repeating.length}</span>
+            </h2>
+            <div className="card tasklist dllist">{list(repeating)}</div>
           </section>
         )}
         {laterRows.length > 0 && (
           <section ref={foldRef} className="oogroup" aria-label="Later">
-            <LaterFold count={laterRows.length} minutes={laterMinutes} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
+            <LaterFold count={laterRows.length} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
             {laterOpen && (
-              <div className="card" id={laterId}>
+              <div className="card tasklist dllist" id={laterId}>
                 {laterRows.map((row) => (
                   <LaterRow
                     key={row.task.id}
+                    kind="one_off"
                     task={row.task}
                     bringBackRef={(b) => {
                       if (b) bringBacks.current.set(row.task.id, b);
@@ -235,16 +231,12 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
           at={menu.at}
           onChoose={chooseLater}
           onClose={() => {
-            menu.el.querySelector<HTMLElement>('.taskname')?.focus();
+            menu.el.querySelector<HTMLElement>('.dlname')?.focus();
             setMenu(null);
           }}
         />
       )}
-      {adding && (
-        <Sheet label="Add a one off" tall onClose={() => setAdding(false)}>
-          <OneOffForm onSave={save} onCancel={() => setAdding(false)} />
-        </Sheet>
-      )}
+      {adding && <OneOffForm sheet onSave={save} onCancel={() => setAdding(false)} tags={filter?.tags} />}
     </div>
   );
 }

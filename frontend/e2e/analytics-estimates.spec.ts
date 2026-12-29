@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane } from './seed';
+import { openSeeded, pane, taskRow } from './seed';
 import type { Seed } from './seed';
 
 // Analytics' estimate pattern: a project whose finished tasks ran well over their estimates offers to raise the
@@ -65,7 +65,7 @@ test("Raise estimates lengthens a project's open tasks by how far its work ran o
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
   await page.getByRole('button', { name: /^Sourdough/ }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Bake for friends, 1h 30m' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit task Try a rye loaf, 3h' })).toBeVisible();
+  await expect(taskRow(page, 'Bake for friends')).toContainText('1h 30m');
+  await expect(taskRow(page, 'Try a rye loaf')).toContainText('3h');
   expect(errors).toEqual([]);
 });

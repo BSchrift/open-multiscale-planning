@@ -29,6 +29,8 @@ const PATHS = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  // Three lines, each shorter than the one above, for a list narrowed down.
+  filter: <path d="M4.5 7h15M7.5 12h9M10.5 17h3" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   calendar: (
     <>

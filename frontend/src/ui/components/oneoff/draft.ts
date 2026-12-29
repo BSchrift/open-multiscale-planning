@@ -8,14 +8,34 @@ import type { Fields, LocalDate, Minutes, RepeatUnit, Task, TaskSchedule, Weekda
 
 export type RepeatType = TaskSchedule['type'];
 
-export const REPEAT_TYPES: readonly { value: RepeatType; label: string }[] = [
-  { value: 'once', label: 'Does not repeat' },
-  { value: 'recurring', label: 'On a regular schedule' },
-  { value: 'float', label: 'A set time after I last did it' },
-  { value: 'window', label: 'Within a flexible window' },
-  { value: 'seasonal', label: 'In certain months' },
-  { value: 'rule', label: 'By a calendar rule' },
+/** Repeats' choices, in the rows' words: a regular schedule is its unit, Daily to Yearly, so one field says it all. */
+export type RepeatChoice = Exclude<RepeatType, 'recurring'> | RepeatUnit;
+
+export const REPEATS: readonly (readonly [RepeatChoice, string])[] = [
+  ['once', "Doesn't repeat"],
+  ['day', 'Daily'],
+  ['week', 'Weekly'],
+  ['month', 'Monthly'],
+  ['year', 'Yearly'],
+  ['float', 'After last done'],
+  ['window', 'Within a window'],
+  ['seasonal', 'Some months'],
+  ['rule', 'Calendar rule'],
 ];
+
+export const repeatOf = (d: Pick<OneOffDraft, 'type' | 'unit'>): RepeatChoice => (d.type === 'recurring' ? d.unit : d.type);
+
+export function repeatPatch(choice: RepeatChoice): Partial<OneOffDraft> {
+  switch (choice) {
+    case 'day':
+    case 'week':
+    case 'month':
+    case 'year':
+      return { type: 'recurring', unit: choice };
+    default:
+      return { type: choice };
+  }
+}
 
 /** Which one of the days in a rule: 1st to 4th, or -1 for the last. */
 export type RulePos = 1 | 2 | 3 | 4 | -1;
@@ -187,21 +207,28 @@ export function draftSchedule(d: OneOffDraft): TaskSchedule {
   }
 }
 
-/** Why the draft can't be saved yet, or null. */
-export function draftError(d: OneOffDraft): string | null {
-  return d.title.trim() ? scheduleError(d) : 'Give it a title.';
+/** Why the draft can't be saved yet, and the field it's about, which shows it. */
+export interface DraftProblem {
+  field: 'title' | 'from' | 'to' | 'days' | 'starts' | 'months' | 'between' | 'repeat';
+  text: string;
 }
 
-/** Why the draft's dates and repeat can't be saved yet, or null, for a form whose title is its own. */
-export function scheduleError(d: OneOffDraft): string | null {
-  if (d.type === 'once' && d.ranged && d.to && !d.from) return 'Pick a date.';
-  if (d.type === 'recurring' && d.unit === 'week' && d.days?.length === 0) return 'Choose at least one day.';
+export function draftProblem(d: OneOffDraft): DraftProblem | null {
+  return d.title.trim() ? scheduleProblem(d) : { field: 'title', text: 'Give it a title.' };
+}
+
+/** The first problem with the draft's dates and repeat, for a form whose title is its own. */
+export function scheduleProblem(d: OneOffDraft): DraftProblem | null {
+  if (d.type === 'once' && d.ranged && d.to && !d.from) return { field: 'from', text: 'Pick a day.' };
+  if (d.type === 'recurring' && d.unit === 'week' && d.days?.length === 0) return { field: 'days', text: 'Choose at least one day.' };
   const between = whenFields(d, draftSchedule(d));
   if (between.between_from != null && between.between_to != null) {
     const wrong = validateBetween({ from: between.between_from, to: between.between_to });
-    if (wrong) return wrong;
+    if (wrong) return { field: 'between', text: wrong };
   }
-  return validateSchedule(draftSchedule(d));
+  const wrong = validateSchedule(draftSchedule(d));
+  if (!wrong) return null;
+  return { field: { once: 'to', recurring: 'starts', seasonal: 'months', float: 'repeat', window: 'repeat', rule: 'repeat' }[d.type] as DraftProblem['field'], text: wrong };
 }
 
 /** Whether the draft's dates are one day, with no end date, the only day a time range goes on. */

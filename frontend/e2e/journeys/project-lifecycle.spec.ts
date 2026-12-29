@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { startPlanningOnToday } from '../seed';
+import { startPlanningOnToday, taskRow } from '../seed';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, start, tab, TZ } from './journey';
 
 // A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is marked done
@@ -92,7 +92,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
 
   // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
-  await expect(project.getByRole('button', { name: 'Edit task Buy the paint, 1h' })).toBeVisible();
+  await expect(taskRow(page, 'Buy the paint', project)).toContainText('1h');
   await project.getByRole('button', { name: 'Show 1 done' }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 

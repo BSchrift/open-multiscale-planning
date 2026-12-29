@@ -34,7 +34,7 @@ never by how it looks, and never add a colour for one screen.
 | `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
 | `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
 | `--ink-3` | `#5e646e` | `#a7acb3` | Meta text, hour labels and chevrons. |
-| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, outlined buttons, the slider's track. |
+| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
 | `--accent` | `#1e2126` | `#e4e5e1` | The one filled button, and the edge of what's chosen. Ink, never a kind's colour. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent: the card's colour. |
 | `--accent-text` | `#1e2126` | `#e4e5e1` | Links, quiet buttons and chosen labels. |
@@ -254,6 +254,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`DoneCheck`**: the clear check, a ring and a tick at `--mark`, larger than the icon sizes. Green on the Inbox clear
   card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, which the
   card lands on and fades onto. Hidden from screen readers; the words beside it say it.
+- **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
+  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
+  once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on
+  `--radius-block`, 20px and growing with the text to the circle's 28px, filled the same way, with its label or its row as the target:
+  `<Checkbox checked={on} onChange={...} />`. The system's own square is neither, and never shows, except with forced
+  colours, where the system draws both. A tick that's off for good, as a dropped task's is, is faint.
 - **`Chip`** and **`Toggle`**: a toggle that grows with its words, such as a filter, a month or one of Search's chips: a
   capsule, with the 3:1 line off and the chosen look with a leading done icon on: `<Toggle pressed={on} onChange={setOn}>
   Errands</Toggle>`. Chip is the one the screens have; new ones use Toggle.
@@ -287,7 +293,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `states` its marks show ("Collect the sources, has details"). The meta line is text beside that button, `metaSaid` its
   full words, and every control is a sibling of it, never inside it. A search field's rows are `SearchList`'s options,
   not these. Settings rows are ListRows. At large text on phone it stacks: the time above, the trailing column under the
-  title, a leading mark still beside it; a card's action goes under its title.
+  title, a leading mark still beside it; a card's action goes under its title. On One offs a past day has the
+  Overdue pill after the line. What opens under a row is `children`.
 - **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
   colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
   `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
@@ -309,9 +316,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change
   politely, as "Added tag home, 3 tags".
 - **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
-  phone. At rest a quiet Tags button, shown once there's a tag; with tags chosen the button holds their pills (two joined
+  phone. On One offs on phone it's on Add one off's line instead, at the list's right edge, drawn as Add is. At rest a
+  quiet Filter button, shown once there's a tag, and on One offs (`always`) before that, where it says how to add one; with tags chosen the button holds their pills (two joined
   by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of
-  7" or "5 of 22 blocks". The button is one menu button, named "Tags, showing only #errands", with Alt+T. Its picker, a
+  7" or "5 of 22 blocks". The button is one menu button, named "Filter by tag, showing only #errands", with Alt+T. Its picker, a
   popover on desktop and the Tags sheet on phone, lists Search tags, Match (Any or All, once two are ticked), Show all,
   the tags here by count and then Elsewhere A to Z; a tick changes the screen at once. The count is also polite status
   text, which the screen's title points at with `aria-describedby`. `useTagFilter(tagList)` keeps the chosen tags on
@@ -325,6 +333,21 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
+- **A task's row in a list of its own** (`TaskRow`, in `components`): Goals, a project's milestones, a goal's own tasks, One
+  offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
+  edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
+  known), then Overdue on a one off whose day has passed, then its tags. The name is the button that opens the task's popup, so no row says Edit. It's named by the title,
+  then `has details` with the notes mark; the meta beside it is read on its own, its times in full
+  words where it's `Said`. A long
+  name wraps in its own column and the circle, the meta and the end stay on its first line; meta that would take more than
+  two fifths of the row goes under the name. `children` go under those, such as One offs' Update date, and `end` ends the
+  row. **`SelectRow`** is the same row while selecting, with a `Checkbox` in the circle's place and the whole row its
+  label, tinted when picked.
+  - The handle that reorders, a goal's own tasks' `end`, is the `drag` icon in `--ink-3` with no box, 44pt to press on
+    phone. Moving it lifts the row, whose copy follows the pointer. A press on it opens Move up and Move down, which a
+    right-click on the row has too, and the arrow keys move the row.
+  - The list's head is the card's first line: its count and hours on the left, Select at its end. Add task is its last
+    line, on phone with the plus under the circles and its words under the names, with Show N done at that line's end.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
@@ -508,7 +531,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
-| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
+| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, a project, a one off in planning and Process |
+| Give it a day, or change it | **Add day**, **Clear day** | | Moved {name} to {date}. Removed the day from {name}. | a one off, in its popup and its form |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
 | Yes to Still want this? | **Keep** | | Kept {name}. | work that didn't get done in To schedule or Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
@@ -542,8 +566,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - **Do** take every colour, size, space, radius, shadow, layer and duration from a token. **Don't** type a raw value
   outside `tokens.css`.
-- **Do** use the shared components for buttons, icons and blocks. **Don't** build a button from the `btn` class or
-  draw an icon with a character.
+- **Do** use the shared components for buttons, icons, ticks and blocks. **Don't** build a button from the `btn` class,
+  draw an icon with a character, or show the system's checkbox.
 - **Do** give each view one filled button. **Don't** fill a second one to make it stand out; make it secondary.
 - **Do** say a state with a shape, an icon and a word. **Don't** say it with colour alone, and don't strike anything
   but Done.
@@ -560,7 +584,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
   no tag colour read outside `components/ds/tags.css`;
-  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`. A failure names
+  no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no plain
+  `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one). A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;

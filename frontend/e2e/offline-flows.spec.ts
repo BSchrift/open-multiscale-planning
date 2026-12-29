@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { addDay, addOneOff, choose, grabMouse, oneOffRow, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -365,26 +365,26 @@ test("saves a task's popup offline, and Undo takes it back", async ({ page, cont
     await page.getByRole('button', { name: /^Report/ }).click();
   };
   const rename = async (from: string, to: string) => {
-    await page.getByRole('button', { name: new RegExp(`^Edit task ${from}`) }).click();
+    await page.getByRole('button', { name: from, exact: true }).click();
     const popup = page.getByRole('dialog', { name: from });
     await popup.getByRole('button', { name: `Rename ${from}` }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill(to);
     await popup.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(`Saved ${to}.`)).toBeVisible();
-    await expect(page.getByRole('button', { name: new RegExp(`^Edit task ${to}`) })).toBeVisible();
+    await expect(page.getByRole('button', { name: to, exact: true })).toBeVisible();
   };
   await openProject();
   await rename('Draft the summary', 'Draft the executive summary');
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ title: 'Draft the executive summary' });
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the summary', exact: true })).toBeVisible();
   expect(await readRecord(page, 'task', 't1')).toMatchObject({ title: 'Draft the summary' });
   await rename('Draft the summary', 'Draft the short summary');
   await expectSaved(page, 'task', 't1', { title: 'Draft the short summary' });
 
   await reloadOnline(page, offline);
   await openProject();
-  await expect(page.getByRole('button', { name: /^Edit task Draft the short summary/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft the short summary', exact: true })).toBeVisible();
   expectOffline(offline);
 });
 
@@ -397,22 +397,16 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   await tab(page, phone, 'One offs');
   const p = pane(page, 'One offs');
 
-  let form = p.getByRole('form', { name: 'Add a one off' });
-  if (phone) {
-    await p.getByRole('button', { name: 'Add one off' }).click();
-    form = page.getByRole('dialog', { name: 'Add a one off' });
-  }
+  const form = await addOneOff(page);
   await form.getByLabel('Title').fill('Wash the car');
-  await form.getByLabel('Repeats').selectOption('seasonal');
+  await choose(form, 'Repeats', 'Some months');
   await form.getByRole('button', { name: 'April' }).click();
   await form.getByRole('button', { name: 'October' }).click();
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(p.getByText('In April and October, next in April, 30m')).toBeVisible();
 
-  await p.getByRole('button', { name: 'Add date for Tidy the shed' }).click();
-  await p.getByLabel('Date', { exact: true }).fill('2026-11-04');
-  await p.getByRole('button', { name: 'Set date' }).click();
-  await expect(p.getByText('Nov 4', { exact: true })).toBeVisible();
+  await addDay(page, 'Tidy the shed', '2026-11-04');
+  await expect(oneOffRow(page, 'Tidy the shed').getByText('Wed', { exact: true })).toBeVisible();
   expect(await readRecord(page, 'task', 'undated')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' } });
 
   await p.getByRole('checkbox', { name: 'Return the drill done' }).click();
@@ -423,7 +417,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   await reloadOnline(page, offline);
   await tab(page, phone, 'One offs');
   await expect(p.getByText('In April and October, next in April, 30m')).toBeVisible();
-  await expect(p.getByText('Nov 4', { exact: true })).toBeVisible();
+  await expect(oneOffRow(page, 'Tidy the shed').getByText('Wed', { exact: true })).toBeVisible();
   await expect(p.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
   expectOffline(offline);
 });
@@ -461,7 +455,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
   await editor.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough', exact: true })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Feed the starter done' }).click();
   await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   expect(await readRecord(page, 'task', 't2')).toMatchObject({ done_at: expect.any(String) });
@@ -472,7 +466,7 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await page.getByRole('button', { name: /^Write a book/ }).click();
   await expect(page.getByRole('button', { name: /^Draft chapters/ })).toBeVisible();
   await openProject();
-  await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Proof the dough', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
   expectOffline(offline);
 });

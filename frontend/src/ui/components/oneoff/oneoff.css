@@ -1,26 +1,52 @@
 /* The one off form and date editor. Shared tokens and classes come from the app styles. */
-[data-layout] .oneoffform .oospan {
+/* The months are capsules that grow with their done icon, so they flow and wrap rather than sit in columns. */
+[data-layout] .oomonths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The form's estimate as its other sliders are: the label and the value on one line, over the track at full width. */
+[data-layout] .oneoffform > .estslider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: none;
+}
+[data-layout] .oneoffform > .estslider > label {
+  grid-area: 1 / 1;
+}
+/* Every field's label, in one ink and size. */
+[data-layout] .fieldlabel,
+[data-layout] .oneoffform :is(.estslider > label, .notesname, .tagfieldsec > :is(label, span)) {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+}
+[data-layout] .oneoffform > .estslider > .estval {
+  grid-area: 1 / 2;
+  min-width: 0;
+  text-align: end;
+}
+[data-layout] .oneoffform > .estslider > input {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+/* A calendar rule: which day, then of each what under them. */
+[data-layout] .oorule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-2);
+}
+
+[data-layout] .oorule > .oospan {
   grid-column: 1 / -1;
 }
 
-[data-layout] .oomonths {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-[data-layout='phone'] .oomonths {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-[data-layout] .oorule {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-[data-layout] .oorule select.field {
-  width: 100%;
+:root[data-text='large'] [data-layout] .oorule {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 [data-layout] .ooslider {
@@ -56,4 +82,47 @@
 [data-layout] .oonowrap > .grow {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* At the large text sizes a field's Clear goes under it when the field needs the line for its whole date, and Add end day
+   wraps from its start. */
+:root[data-text='large'] [data-layout='phone'] .oonowrap {
+  flex-wrap: wrap;
+}
+:root[data-text='large'] [data-layout='phone'] .oonowrap > .field {
+  flex-basis: 6.5em;
+}
+:root[data-text='large'] [data-layout='phone'] .oonowrap > .btn {
+  margin-inline-start: auto;
+}
+[data-layout] .oonowrap + div > .btn {
+  text-align: start;
+}
+
+/* At the large text sizes each part of a row's line, such as its day, keeps to one line where it fits, reaching into the
+   row's end padding for it. */
+:root[data-text='large'] [data-layout='phone'] .oopart {
+  display: inline-block;
+}
+:root[data-text='large'] [data-layout='phone'] .oneoffs .dlmeta {
+  margin-inline-end: calc(-1 * var(--space-3));
+}
+
+[data-layout] .taskline .oodate {
+  margin-top: var(--space-2);
+}
+[data-layout='desktop'] .oodate > .row.small {
+  align-items: flex-end;
+}
+/* Add end date and Clear date, quiet beside each other under the date, then Cancel and the primary as every form ends. */
+.ooquiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+[data-layout] .ooquiet > .btn {
+  text-align: start;
+}
+[data-layout='desktop'] .oodate .actionbtns:not([data-stacked]) {
+  justify-content: flex-start;
 }

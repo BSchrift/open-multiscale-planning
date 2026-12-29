@@ -101,6 +101,13 @@ describe('the component rules', () => {
     expect(tsxViolations('components/ds/Button.tsx', tsx)).toEqual([]);
   });
 
+  // design.md: done is the check circle, a choice the shared Checkbox. The system's own square is neither.
+  it("report a checkbox the system draws, outside the parts that draw the app's, and pass a switch", () => {
+    const tsx = `export const A = () => <><input type="checkbox" checked={on} /><input className="x" type={'checkbox'} /><Checkbox checked={on} /><input type="checkbox" role="switch" /><input type="text" /></>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['checkbox: <input type="checkbox">', 'checkbox: <input type="checkbox">']);
+    for (const part of ['components/TaskRow.tsx', 'components/DayChips.tsx', 'components/ds/Checkbox.tsx']) expect(tsxViolations(part, tsx)).toEqual([]);
+  });
+
   it("report a field's error with no id for its field to name", () => {
     const tsx = `export const A = () => <><div className="fielderr" role="alert">No</div><p className="fielderr" id={id}>Ok</p><p className="fielderr" {...err.message}>Ok</p></>;`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['fielderr: className="fielderr"']);
@@ -150,7 +157,7 @@ describe('the parts', () => {
   });
 });
 
-// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
+// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button, a system checkbox or an untied field error fails here,
 // saying where it is.
 describe('the app', () => {
   const ui = join(import.meta.dirname, '..');

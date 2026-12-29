@@ -224,6 +224,15 @@ gh workflow run ios-by-hand.yml --ref <branch>
   CI runs when their code changes.
 - **Starting it again** on a branch cancels the run before it.
 
+**Run some browser tests on GitHub** for a branch that's pushed and has no pull request yet, when they'd take too long
+on the Mac. A push alone starts nothing. The tests are what `playwright test` takes, and the run's check,
+`browser-by-hand`, is no required one:
+
+```sh
+gh workflow run browser-by-hand.yml -f ref=<branch> -f tests="e2e/today.spec.ts e2e/plan.spec.ts --project=phone"
+gh run list --workflow browser-by-hand.yml
+```
+
 **Check a pull request** the way CI will:
 
 ```sh

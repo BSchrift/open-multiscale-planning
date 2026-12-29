@@ -53,15 +53,14 @@ export function mark(text: string, q: string): ReactNode {
  * such as a project's when at the end of its last line, or under it where they don't fit.
  */
 export function RowName(props: { mark?: ReactNode; children: ReactNode; end?: ReactNode }) {
-  const ended = props.end ? ' ended' : '';
   return (
     <>
       {props.mark && (
-        <span className={`pklead${ended}`} aria-hidden="true">
+        <span className="pklead" aria-hidden="true">
           {props.mark}
         </span>
       )}
-      <span className={`pkname${ended}`}>
+      <span className="pkname">
         {props.children}
         {props.end && (
           <>

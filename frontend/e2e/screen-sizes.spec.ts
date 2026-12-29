@@ -231,10 +231,19 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         const words = document.createRange();
         words.selectNodeContents(e.querySelector('.pkend')!);
         const [row, when] = [e.getBoundingClientRect(), words.getBoundingClientRect()];
-        return { inside: when.left >= row.left && when.right <= row.right && when.bottom <= row.bottom, whole: e.scrollWidth <= e.clientWidth };
+        // From the row's top to its first words, and from its last to its foot.
+        words.selectNodeContents(e);
+        const lines = [...words.getClientRects()].filter((r) => r.width > 0);
+        const room = [Math.min(...lines.map((r) => r.top)) - row.top, row.bottom - Math.max(...lines.map((r) => r.bottom))];
+        return { inside: when.left >= row.left && when.right <= row.right && when.bottom <= row.bottom, whole: e.scrollWidth <= e.clientWidth, room, tall: row.height };
       }),
     );
-    for (const [i, d] of drawn.entries()) expect(d, `place ${i + 1}`).toEqual({ inside: true, whole: true });
+    // However many lines a row takes, it has the room above and below that a row of one line has.
+    const one = drawn.reduce((a, b) => (b.tall < a.tall ? b : a));
+    for (const [i, d] of drawn.entries()) {
+      expect(d, `place ${i + 1}`).toMatchObject({ inside: true, whole: true });
+      for (const n of [0, 1]) expect(Math.abs(d.room[n]! - one.room[n]!), `place ${i + 1}'s room ${n ? 'below' : 'above'}`).toBeLessThanOrEqual(2);
+    }
     await page.keyboard.press('Escape');
     await expect(places).toHaveCount(0);
     await page.keyboard.press('Escape');

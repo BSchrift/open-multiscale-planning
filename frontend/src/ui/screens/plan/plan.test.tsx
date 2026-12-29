@@ -253,24 +253,27 @@ describe('Planning ahead', () => {
       expect(screen.getByText('2h a week of project time marked done, last week.')).toBeVisible();
       expect(screen.getByText('2h a week of project time marked done, last week.').childNodes).toHaveLength(1);
       const bread = screen.getByRole('region', { name: 'Learn to bake bread' });
-      // The goal is the card's heading, under the step's; its projects are buttons beneath it.
+      // The goal is the card's heading, under the step's. What's under it waits in a line of counts, since the next steps
+      // go through it, and so does adding to it.
       expect(within(bread).getByRole('heading', { level: 3, name: 'Learn to bake bread' })).toBeVisible();
       expect(within(bread).getByText('2h this stretch')).toBeVisible();
       expect(within(bread).getByText('2h this stretch').childNodes).toHaveLength(1);
-      expect(within(bread).getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
-      expect(within(bread).getByText('1 project late')).toBeVisible();
-      expect(within(bread).getByText('1 project late').childNodes).toHaveLength(1);
-      expect(within(bread).getByRole('button', { name: 'Add project to Learn to bake bread' })).toBeVisible();
-      expect(within(bread).getByRole('button', { name: 'Add practice to Learn to bake bread' })).toBeVisible();
+      expect(within(bread).queryByRole('button', { name: /^(Open|Add) / })).toBeNull();
+      expect(within(bread).getByRole('button', { name: '1 project, Learn to bake bread' })).toHaveAttribute('aria-expanded', 'false');
+      expect(within(screen.getByRole('region', { name: 'Run a 10k' })).getByRole('button', { name: '2 projects, Run a 10k' })).toHaveTextContent(/^2 projects$/);
       expect(within(screen.getByRole('region', { name: 'Paint the house' })).getByText('No practices or projects')).toBeVisible();
-      const loose = screen.getByRole('region', { name: 'No goal' });
-      expect(within(loose).getByText('Stretch')).toBeVisible();
+      // What has no goal waits in one too.
+      expect(screen.queryByText('Stretch')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'No goal (1)' }));
+      expect(within(screen.getByRole('region', { name: 'No goal' })).getByText('Stretch')).toBeVisible();
       expect(next(layout, 'Goals look right')).toBeVisible();
     });
 
-    it('shows each project under a goal as a block with its status, which opens a preview over the step', async () => {
+    it("opens a goal's counts to each project as a block with its status, which opens a preview over the step", async () => {
       const { close } = await flow(layout);
       const run = await screen.findByRole('region', { name: 'Run a 10k' });
+      await userEvent.click(within(run).getByRole('button', { name: '2 projects, Run a 10k' }));
+      await userEvent.click(screen.getByRole('button', { name: '1 project, Learn to bake bread' }));
       // Phone's narrower block has the Goals page's shorter words.
       expect(within(run).getByRole('button', { name: 'Open project Train for the race' })).toHaveAccessibleDescription(
         layout === 'phone' ? 'Past end date Ended 13 days ago, 3h left' : 'Past end date Should have ended 13 days ago; 3h left',
@@ -308,7 +311,8 @@ describe('Planning ahead', () => {
       goToStep('goals');
       const t = await renderApp({ layout, seed, initial: { area: 'plan', params: {} } });
       await userEvent.click(await screen.findByRole('button', { name: 'Keep planning the stretch' }));
-      await userEvent.click(await screen.findByRole('button', { name: 'Open project Bake a sourdough loaf' }));
+      await userEvent.click(await screen.findByRole('button', { name: '1 project, Learn to bake bread' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Open project Bake a sourdough loaf' }));
       // Four minutes in planning, which leaving for the project counts, as Save and exit does.
       t.clock.set('2026-11-02T20:04:00.000Z');
       const sheet = screen.getByRole('dialog', { name: 'Bake a sourdough loaf' });
@@ -337,7 +341,7 @@ describe('Planning ahead', () => {
 
     it('adds and renames goals, puts one off until after this plan and archives another, each with Undo', async () => {
       const { t } = await flow(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'New goal' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Bake for friends{Enter}');
       expect(await screen.findByRole('region', { name: 'Bake for friends' })).toBeVisible();
       expect(undoButton('Added goal Bake for friends.')).toBeVisible();
@@ -409,24 +413,27 @@ describe('Planning ahead', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
       expect(await screen.findByRole('region', { name: 'Keep fit' })).toBeVisible();
       // Linking the loose practice is one change, with Undo.
+      await userEvent.click(screen.getByRole('button', { name: 'No goal (1)' }));
       await userEvent.click(screen.getByRole('button', { name: 'Give it a goal: Stretch' }));
       await userEvent.click(within(screen.getByRole('dialog', { name: 'Goal for Stretch' })).getByRole('button', { name: 'Keep fit' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.objective_id).toBeTruthy());
       expect(undoButton('Stretch now under Keep fit.')).toBeVisible();
+      // The row has gone, and focus with it, so focus moves on to Add goal.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Add goal' })).toHaveFocus());
+      await userEvent.click(screen.getByRole('button', { name: '1 practice, Keep fit' }));
       expect(within(screen.getByRole('region', { name: 'Keep fit' })).getByText('Practices: Stretch').childNodes).toHaveLength(1);
-      // Its row has gone, and focus with it, so focus moves on to + New goal.
-      await waitFor(() => expect(screen.getByRole('button', { name: 'New goal' })).toHaveFocus());
       cleanup();
       await flow(layout, 'goals', { seed: (w) => updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } }) });
       expect(await screen.findByRole('textbox', { name: 'New goal' })).toBeVisible();
       expect(next(layout, 'Continue without goals')).toBeVisible();
     });
 
-    it('adds a project under a goal from its card, ending with the stretch being planned, with Undo', async () => {
-      const { t } = await flow(layout);
-      await userEvent.click(await screen.findByRole('button', { name: 'Add project to Run a 10k' }));
+    it('adds a project under a goal, ending with the stretch being planned, with Undo', async () => {
+      const { t } = await flow(layout, 'projects');
+      await userEvent.click(await screen.findByRole('button', { name: 'Add project' }));
       const form = screen.getByRole('form', { name: 'Add project' });
       expect(within(form).getByLabelText('Ends')).toHaveValue('2027-03-31');
+      await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Goal' }), 'Run a 10k');
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Run a trail');
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
       const undo = await screen.findByRole('button', { name: 'Undo: Added project Run a trail, Nov 2 to Mar 31.' });
@@ -576,6 +583,7 @@ describe('Planning ahead', () => {
     });
 
     it.each([
+      ['goals', 'Add goal', 'Rename Learn to bake bread'],
       ['practices', 'Add practice', 'Edit Stretch'],
       // Over Overdue too, which comes first in the list.
       ['projects', 'Add project', 'Mark done: Make a starter'],
@@ -588,11 +596,11 @@ describe('Planning ahead', () => {
       expect(before(add, row)).toBe(true);
       await userEvent.click(add);
       const form = screen.getByRole('form', { name });
-      expect(within(form).getByRole('textbox', { name: 'Name' })).toHaveFocus();
-      // On phone it's a sheet.
-      if (layout === 'desktop') expect([before(add, form), before(form, row)]).toEqual([true, true]);
+      expect(within(form).getByRole('textbox', { name: step === 'goals' ? 'New goal' : 'Name' })).toHaveFocus();
+      // On phone a project's or practice's is a sheet. A goal's is only its name, in place of the button.
+      if (layout === 'desktop' || step === 'goals') expect(before(form, row)).toBe(true);
       await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(add).toHaveFocus());
+      await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
     });
 
     it('Add practice closes the form and shows the new practice as a summary, with focus on its Edit', async () => {
@@ -649,7 +657,7 @@ describe('Planning ahead', () => {
       expect(within(picker).getByRole('button', { name: 'Learn to bake bread' })).toHaveAttribute('aria-pressed', 'true');
       await userEvent.click(within(picker).getByRole('button', { name: 'No goal' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBeNull());
-      expect(await screen.findByRole('button', { name: 'Goal for Bake a sourdough loaf: No goal. Change' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Goal for Bake a sourdough loaf: None. Change' })).toBeVisible();
       await userEvent.click(undoButton('Bake a sourdough loaf has no goal now.'));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBe('g1'));
 
@@ -671,7 +679,7 @@ describe('Planning ahead', () => {
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Bake rye');
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
       expect(await screen.findByRole('button', { name: 'Bake rye: Pause, Mark done, Drop' })).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Goal for Bake rye: No goal. Change' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Goal for Bake rye: None. Change' })).toBeVisible();
       expect(undoButton('Added project Bake rye, Nov 2 to Mar 31.')).toBeVisible();
       const rows = await t.db.all<{ id: string }>("SELECT id FROM records WHERE type = 'project' AND json_extract(data, '$.title') = 'Bake rye'");
       expect(await record(t, 'project', rows[0]!.id)).toMatchObject({ start: '2026-11-02', end: '2027-03-31', objective_id: null });

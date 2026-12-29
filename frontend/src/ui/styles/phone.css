@@ -159,7 +159,6 @@
 :where([data-layout='phone']) .prow.muted{color:var(--ink-3)}
 :where([data-layout='phone']) .prow.muted .pspan{background:var(--line)}
 :where([data-layout='phone']) .qbtn{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:44px;padding:0;border:0;background:transparent;text-align:left}
-:where([data-layout='phone']) .pline{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-height:24px}
 :where([data-layout='phone']) .ptrack{position:relative;height:18px;border-radius:var(--radius-block);background:var(--wash)}
 :where([data-layout='phone']) .pspan{position:absolute;top:6px;height:6px;border-radius:var(--radius-block);background:var(--line)}
 :where([data-layout='phone']) .pkhead{display:flex;align-items:center;gap:var(--space-2);margin-top:calc(-1 * var(--space-3))}
@@ -227,5 +226,5 @@
 :where([data-layout='phone']) .plitem.off .plname{color:var(--ink-3)}
 :where([data-layout='phone']) .plname{display:flex;align-items:center;flex:1;min-width:0;min-height:44px;padding:0;border:0;background:transparent;font-size:var(--fs-meta);text-align:left}
 :where([data-layout='phone']) .plname .msdia{flex:none}
-:where([data-layout='phone']) .pldate{flex:none;min-width:44px;min-height:44px;padding:0 0 0 var(--space-2);border:0;background:transparent;color:var(--ink-3);font-size:var(--fs-caption);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
+:where([data-layout='phone']) .pldate{flex:none;min-width:44px;min-height:44px;padding:0 0 0 var(--space-2);border:0;background:transparent;color:var(--ink-3);font-size:var(--fs-meta);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
 :where([data-layout='phone']) .pldate.late{color:var(--danger)}

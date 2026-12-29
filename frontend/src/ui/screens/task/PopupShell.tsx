@@ -61,7 +61,10 @@ export function PopupShell(props: {
 
   // What's wrong is said at the end of the fields, which may be out of sight, as when it's swiped down by its top.
   const wrong = useRef<HTMLDivElement>(null);
-  useEffect(() => wrong.current?.scrollIntoView?.({ block: 'nearest' }), [props.error]);
+  useEffect(() => {
+    // Returns nothing: in Chromium this scroll returns a promise, which React would take for the effect's clean-up.
+    wrong.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [props.error]);
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
 

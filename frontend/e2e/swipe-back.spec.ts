@@ -281,10 +281,14 @@ test("a task's popup swiped down with changes not saved says so in sight, howeve
   await openInGoal(page, GOAL, PROJECT);
   await pane(page, 'Plan').getByRole('button', { name: 'Bake loaf 1', exact: true }).click();
   const popup = page.getByRole('dialog', { name: 'Bake loaf 1', exact: true });
+  await popup.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   await popup.getByRole('slider', { name: 'Time estimate' }).press('ArrowRight');
   const top = (await popup.locator('.taskpopgrab').boundingBox())!;
   await swipe(page, path({ x: top.x + top.width / 2, y: top.y + top.height / 2 }, 5, 0, 40, 60), 500);
   await expect(popup.getByText(UNSAVED)).toBeInViewport({ ratio: 1 });
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toHaveCount(0);
+  await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: PROJECT })).toBeVisible();
 });
 
 test('with reduced motion nothing follows the finger, and the page changes as it lifts', async ({ page }) => {

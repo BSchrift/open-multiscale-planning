@@ -49,7 +49,7 @@ test('Mark project done on Pick sends each task where it was chosen, and one Und
   await expect(dialog.getByRole('heading', { name: 'Mark Kitchen renovation done?' })).toBeFocused();
   await expect(dialog).toContainText('4 open tasks, 5h');
   await place(page, dialog, 'Measure the walls', 'Mark done');
-  await place(page, dialog, 'Get three quotes', 'Home, No project');
+  await place(page, dialog, 'Get three quotes', 'Home: Tasks');
   await place(page, dialog, 'Visit the showroom', 'Lay the base, in Build the garden shed');
   await place(page, dialog, 'Ask neighbours for fitter recommendations', 'Delete');
   await expect(dialog.getByRole('button', { name: 'All 4 tasks, Mixed' })).toBeVisible();
@@ -102,7 +102,7 @@ test("Mark done beside a past-end project's status asks where the tasks still on
   await expect(yes).toHaveAttribute('aria-disabled', 'true');
   expect((await readRecord(page, 'project', 'kitchen'))?.state).toBe('active');
   await dialog.getByRole('button', { name: 'Both tasks, Choose' }).click();
-  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'Home, No project' }).click();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: 'Home: Tasks' }).click();
   await expect(yes).not.toHaveAttribute('aria-disabled');
   await yes.click();
   await expect(page.getByText('Marked Kitchen renovation done, moved 3 tasks and marked 1 done.')).toBeVisible();

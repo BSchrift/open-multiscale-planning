@@ -789,7 +789,7 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   await page.clock.install({ time: new Date('2026-11-04T14:00:00Z') });
   await openSeeded(page, [planned, run]);
   // Friday's own 9:30 is its set time, so the app places it there; Undo takes it off, to wait for a time.
-  await expect(page.getByText('Placed Morning run at its set time, Fri, 9:30am.')).toBeVisible();
+  await expect(page.getByText('Placed Morning run at its usual time, Fri, 9:30am.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   // On phone, To schedule is in the sheet behind the strip's count, which is the week's: Friday's session waits under
   // Friday, with nothing under today.

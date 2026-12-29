@@ -225,16 +225,18 @@ export async function placeSetTimes(w: Writer, clock: Clock, only?: Practice | T
 const sessions = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
 
 /**
- * "Placed 7 practice sessions at their set times next week.", or with one offs, "Placed 7 blocks at their set times next
- * week.", or for one, "Placed Morning run at its set time, Thu 7am."
+ * "Placed 7 practice sessions at their usual times next week.", or with one offs, "Placed 7 blocks at their set times next
+ * week.", or for one, "Placed Morning run at its usual time, Thu 7am."
  */
 export function placedMessage(placed: readonly PlacedSession[], clock: Clock): string {
-  if (placed.length === 1) return `Placed ${placed[0]!.title} at its set time, ${formatWeekday(placed[0]!.date)}, ${formatTimeOfDay(placed[0]!.start)}.`;
+  // A practice's own time is its usual time; a one off's is set.
+  const time = placed.every((s) => s.practice_id) ? 'usual' : 'set';
+  if (placed.length === 1) return `Placed ${placed[0]!.title} at its ${time} time, ${formatWeekday(placed[0]!.date)}, ${formatTimeOfDay(placed[0]!.start)}.`;
   const current = thisWeek(clock);
   const thisOne = placed.some((s) => weekStart(s.date) === current);
   const next = placed.some((s) => weekStart(s.date) !== current);
   const when = thisOne && next ? 'this week and next' : next ? 'next week' : 'this week';
-  return `Placed ${placed.length} ${placed.every((s) => s.practice_id) ? 'practice sessions' : 'blocks'} at their set times ${when}.`;
+  return `Placed ${placed.length} ${placed.every((s) => s.practice_id) ? 'practice sessions' : 'blocks'} at their ${time} times ${when}.`;
 }
 
 /** What following an edited schedule did, with its exact reverse. */
@@ -326,7 +328,7 @@ export function followed(r: Omit<FollowChange, 'writes'>): string[] {
   const said: string[] = [];
   if (r.moved) said.push(`Moved ${sessions(r.moved)} to ${r.to.length === 1 ? formatTimeOfDay(r.to[0]!) : 'their new times'}.`);
   if (r.resized) said.push(`${r.resized === 1 ? 'Made 1 session' : `Made ${r.resized} sessions`} ${formatMinutes(r.length!)}.`);
-  if (r.placed.length) said.push(`Placed ${sessions(r.placed.length)} at ${r.placed.length === 1 ? 'its set time' : 'their set times'}.`);
+  if (r.placed.length) said.push(`Placed ${sessions(r.placed.length)} at ${r.placed.length === 1 ? 'its usual time' : 'their usual times'}.`);
   if (r.dropped) said.push(`Removed ${sessions(r.dropped)} from the calendar.`);
   if (r.waiting) said.push(`Left ${said.length ? r.waiting : sessions(r.waiting)} in To schedule.`);
   return said;

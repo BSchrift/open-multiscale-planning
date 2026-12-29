@@ -125,7 +125,7 @@ test('Skip a practice this week takes its sessions out of the week, and Include 
     await more.click();
   }
   // Both its sessions landed at their set time on opening; skipped and included again, it waits to be placed.
-  await expect(list.getByText('1 to place · 2 at their set times')).toBeAttached();
+  await expect(list.getByText('1 to place · 2 at their usual times')).toBeAttached();
   const skip = list.getByRole('button', { name: 'Skip this week, Morning stretch' });
   if (phone) await expectTapTarget(skip);
   await skip.click();

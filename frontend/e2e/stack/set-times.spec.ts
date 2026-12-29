@@ -52,7 +52,7 @@ test('two devices placing the same practice offline make one session a day, and 
   for (const d of [a, b]) {
     await d.context.setOffline(true);
     await foreground(d.page);
-    await expect(d.page.getByText(/^Placed (\d+ practice sessions at their set times|.* at its set time)/)).toBeVisible();
+    await expect(d.page.getByText(/^Placed (\d+ practice sessions at their usual times|.* at its set time)/)).toBeVisible();
   }
   const placed = await sessions(a.page, practice);
   expect(Object.keys(placed).length).toBeGreaterThan(0);

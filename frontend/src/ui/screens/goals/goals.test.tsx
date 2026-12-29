@@ -320,9 +320,7 @@ describe('Goals', () => {
       );
       // The end date's move is logged, with Undo, as moving it anywhere else is.
       expect(await screen.findByText('Nov 2: Ends Jan 15.')).toBeVisible();
-      // On desktop the project moved under its new goal in place, so focus follows its row there.
-      if (layout === 'phone') await waitFor(() => expect(open).toHaveFocus());
-      else await waitFor(() => expect(screen.getByRole('button', { name: /^Bake two loaves/ })).toHaveFocus());
+      await waitFor(() => expect(open).toHaveFocus());
       const saved = screen.getByText('Changed Bake two loaves.').closest('.toast') as HTMLElement;
       expect(saved).toBeVisible();
       await userEvent.click(within(saved).getByRole('button', { name: 'Undo' }));
@@ -620,15 +618,10 @@ describe('Goals', () => {
     expect(all[all.indexOf(title) + 1]?.closest('.msgroup')).toHaveAttribute('aria-label', 'Milestone: Buy flour');
   });
 
-  it('on desktop, a link to a project opens Goals with it open in place under its goal, scrolled to, and its row focused', async () => {
+  it('on desktop, a link to a project opens its page, starting with its tasks', async () => {
     await project('desktop');
-    expect(screen.queryByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeNull();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Learn to bake bread/ })).toHaveAttribute('aria-expanded', 'true');
-    const row = screen.getByRole('button', { name: /^Bake a sourdough loaf/ });
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() => expect(row).toHaveFocus());
-    startsWithTasks(document.querySelector<HTMLElement>('.inproject')!);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+    startsWithTasks(document.body);
   });
 
   it('on desktop, a project opened in place in Goals starts with its tasks', async () => {
@@ -1414,7 +1407,7 @@ describe('Goals', () => {
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
       await userEvent.type(within(form).getByLabelText('Name'), 'Juggling');
       await userEvent.click(addOf(form));
-      expect(await screen.findByText('Added Juggling and placed 6 sessions at their set times.')).toBeVisible();
+      expect(await screen.findByText('Added Juggling and placed 6 sessions at their usual times.')).toBeVisible();
       const rows = await t.db.all<{ objective_id: string | null; target_min: number }>("SELECT objective_id, target_min FROM practice WHERE title = 'Juggling'");
       expect(rows).toEqual([{ objective_id: null, target_min: 30 }]);
     });

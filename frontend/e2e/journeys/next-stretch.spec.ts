@@ -45,7 +45,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // On phone its buttons are the sheet's foot.
   await (phone ? page.getByRole('dialog', { name: 'Add practice' }) : add).getByRole('button', { name: 'Add practice' }).click();
   // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
-  await expect(page.getByText('Added Read about baking and placed 6 sessions at their set times.')).toBeVisible();
+  await expect(page.getByText('Added Read about baking and placed 6 sessions at their usual times.')).toBeVisible();
 
   // Do the starter's one task now, from Today's Next up, and answer the block. Started on the hour: the clock has run on
   // since 9am while the steps above took real time, and a block starts on the minute but counts from the second it was
@@ -95,17 +95,16 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('tab', { name: /Goals, done$/ })).toBeVisible();
-  await expect(flow.locator('.itemmeta').getByText(/^15m every day at 7:30am/)).toBeVisible();
-  await flow.getByRole('button', { name: 'Read about baking' }).click();
-  const editor = page.getByRole('dialog', { name: 'Read about baking' });
-  await editor.getByRole('button', { name: 'Rename Read about baking' }).click();
+  await expect(flow.getByText(/^15m every day at 7:30am/)).toBeVisible();
+  await flow.getByRole('button', { name: /^Read about baking, / }).click();
+  const editor = flow.getByRole('group', { name: 'Read about baking' });
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');
   const target = editor.getByRole('slider', { name: 'Each session' });
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(flow.locator('.itemmeta').getByText(/^20m every day at 7:30am/)).toBeVisible();
-  await expect(flow.getByRole('button', { name: 'Read about bread', exact: true })).toBeFocused();
+  await expect(flow.getByText(/^20m every day at 7:30am/)).toBeVisible();
+  await expect(flow.getByRole('button', { name: /^Read about bread, / })).toBeFocused();
   await next('Practices look right');
 
   // Projects: the timeline, with one milestone added by name and one dated by typing, each with Undo.
@@ -219,7 +218,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
     // the week is at the edited time.
     await page.getByRole('button', { name: /^Read about bread/ }).click();
     await expect(page.getByRole('group', { name: /^Read about bread, Mon Jan 4, 9am to 9:20am, Practice\./ })).toBeVisible();
-    await expect(page.getByRole('list', { name: /^At their set times/ }).getByText('Tue, Wed, Thu, Fri, Sat and Sun at 7:30am')).toBeVisible();
+    await expect(page.getByRole('list', { name: /^At their usual times/ }).getByText('Tue, Wed, Thu, Fri, Sat and Sun at 7:30am')).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

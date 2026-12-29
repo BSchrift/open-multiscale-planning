@@ -963,17 +963,53 @@
   }
 }
 
-/* The Practices step's rows run to the card's edges, each mark on its name's line. */
+/* A practice in the Practices step: its row, then its fields under it in place. */
 [data-layout] .card.pracrows {
-  padding: 0;
+  padding-block: 0;
 }
 
-[data-layout] .pracrows .itemrow {
-  align-items: start;
+[data-layout] .prac + .prac {
+  border-top: 1px solid var(--hairline);
 }
 
-[data-layout] .pracrows .itemlead {
-  min-height: var(--lh-body);
+[data-layout] .pracbtn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-3) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+[data-layout] .pracbtn > .grow {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Its mark stays on its name's line. */
+[data-layout] .pracbtn > .kindmark {
+  align-self: flex-start;
+  height: 1.25em;
+  margin: 0.1em 0 0;
+}
+
+[data-layout] .pracbtn .lineblock {
+  display: block;
+}
+
+[data-layout] .pracbtn > .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .pracopen {
+  padding: var(--space-3) 0 var(--space-4);
+  border-top: 1px solid var(--hairline);
 }
 
 /* Add goal starts where the Goal field over it does. */

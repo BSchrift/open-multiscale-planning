@@ -20,7 +20,7 @@ async function freshDb(now: number, z: string) {
 const LA = 'America/Los_Angeles';
 
 describe('placeSetTimes', () => {
-  it('S7: places each session at its set time on its day, as placing would', async () => {
+  it('S7: places each session at its usual time on its day, as placing would', async () => {
     const id = fc.constantFrom('p1', 'p2', 'p3');
     // Half are set to times, so most runs place something; the rest come as sync may hand them over.
     const setToTimes = fc

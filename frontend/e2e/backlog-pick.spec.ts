@@ -12,7 +12,7 @@ const SHOTS = process.env.E2E_SHOTS;
 const records: Seed[] = [
   ...SAMPLE,
   { type: 'objective', id: 'gb', fields: { title: 'Learn to bake bread', state: 'active' } },
-  { type: 'project', id: 'backlog:gb', fields: { objective_id: 'gb', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
+  { type: 'project', id: 'backlog:gb', fields: { objective_id: 'gb', title: 'Learn to bake bread: Tasks', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
   { type: 'task', id: 'kb1', fields: { kind: 'project', project_id: 'backlog:gb', milestone_id: null, title: 'Watch a shaping video', estimate_min: 60, order: 1 } },
   { type: 'task', id: 'kb2', fields: { kind: 'project', project_id: 'backlog:gb', milestone_id: null, title: 'Read the book', estimate_min: 90, order: 2 } },
 ];
@@ -25,9 +25,9 @@ test('picks a backlog task for the week from its closed group, and takes it off 
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
 
-  const band = page.getByRole('region', { name: 'No project', exact: true });
+  const band = page.getByRole('region', { name: 'Tasks', exact: true });
   const sections = await page.locator('.plist > section').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  expect(sections.indexOf('No project')).toBeLessThan(sections.indexOf('One offs'));
+  expect(sections.indexOf('Tasks')).toBeLessThan(sections.indexOf('One offs'));
   const group = band.getByRole('button', { name: /^Learn to bake bread/ });
   await expect(group).toHaveAttribute('aria-expanded', 'false');
   if (phone) await expectTapTarget(group);

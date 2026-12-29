@@ -77,8 +77,8 @@ describe.each(['desktop', 'phone'] as const)('planning ahead, on %s', (layout) =
   it("shows a backlog task's tags in the goal's backlog preview", async () => {
     await open(layout, 'goals', 0);
     const card = await screen.findByRole('region', { name: 'Learn to bake bread' }, { timeout: 5000 });
-    await userEvent.click(within(card).getByRole('button', { name: 'Open Learn to bake bread, No project' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Learn to bake bread, No project' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Open Learn to bake bread: Tasks' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Learn to bake bread: Tasks' });
     const item = within(sheet).getByText('Watch a shaping video').closest('li')!;
     expect(pills(item)).toEqual(['#kitchen', '#weekend']);
     expect(within(item).getByText('tags: kitchen, weekend')).toHaveClass('sr');

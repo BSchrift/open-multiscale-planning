@@ -248,7 +248,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
         <Segmented
           label="Time"
           options={[
-            ['set', 'Set time'],
+            ['set', 'Usual time'],
             ['any', 'Any time'],
           ]}
           value={s.timed ? 'set' : 'any'}
@@ -286,13 +286,13 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
                         />
                         {own === null ? (
                           <span className="small quiet usual" id={`${id}-usual${d}`}>
-                            Set time
+                            Usual time
                           </span>
                         ) : (
                           <Button
                             type="button"
                             {...btn} className="usebtn"
-                            aria-label={`Use the set time, ${sayTime(s.time)}, on ${DAY_NAMES[d]}`}
+                            aria-label={`Use the usual time, ${sayTime(s.time)}, on ${DAY_NAMES[d]}`}
                             onClick={() => {
                               setDay(d, null);
                               dayInputs.current[d]?.focus();

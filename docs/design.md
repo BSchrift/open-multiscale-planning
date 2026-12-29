@@ -540,8 +540,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 - **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
 - **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
   practice.
-- **A practice's time is its set time:** Set time or Any time, its field Starts at, and said as at 7am. Usual time,
-  usually and around never name it; your usual time is planning's own, when you usually plan.
+- **A practice's time is its usual time:** Usual time or Any time, its field Starts at, and said as at 7am. Usually and
+  around never name it. A one off's time is set.
 
 ## Toasts
 

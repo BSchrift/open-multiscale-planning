@@ -4,7 +4,7 @@
 // when one needs you, and an open one asks "Still a goal?" as its first row when nothing is active and nothing under it
 // has changed for a cadence. Add goal follows the last goal. Dropped goals, then done and dropped projects, wait under
 // Archived, each with Restore. A practice's row opens the practice's popup, the one its sessions open everywhere, with no
-// block. A link to a project or a goal's No project opens it here in place, scrolled to and focused.
+// block.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -115,7 +115,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
   const parts = [
     projects.length ? `${plural(projects.length, 'project')}: ${projects.map((p) => p.title).join(', ')}, with ${plural(total('milestones'), 'milestone')} and ${plural(total('tasks'), 'task')}` : '',
     practices.length ? `${plural(practices.length, 'practice')}: ${practices.map((p) => p.title).join(', ')}` : '',
-    own ? `${plural(own, 'task')} with no project` : '',
+    own ? `${plural(own, 'task')} of its own` : '',
   ].filter(Boolean);
   const line = !data ? '' : !parts.length ? 'Nothing else is under it.' : `Everything under it goes too: ${parts.length > 1 ? `${parts.slice(0, -1).join('; ')}; and ${parts.at(-1)}` : parts[0]}.`;
 
@@ -126,8 +126,8 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
   );
 }
 
-/** show: a goal, practice or project to open; backlog: a goal whose No project opens, as desktop's links open them in place. */
-export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: string; backlog?: string }) {
+/** show: a goal or practice to open. */
+export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: string }) {
   const { data, ctx } = props;
   const { layout, clock } = useApp();
   const nav = useNav();
@@ -189,24 +189,14 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     });
   };
 
-  // A link to a practice, goal or project, or to a goal's No project, such as from Search or what an Inbox item became,
-  // opens it here: a project or No project in place under its goal, scrolled into view with focus on its row.
+  // A link to a practice or a goal, such as from Search or what an Inbox item became, opens it here.
   useEffect(() => {
     const practice = practices.find((p) => p.id === props.show);
-    const plan = plans.find((p) => p.project.id === props.show);
-    const backlogGoal = props.backlog ? goals.find((g) => g.id === props.backlog) : undefined;
-    const section = practice ? homeOf(practice.objective_id) : plan ? homeOf(plan.project.objective_id) : backlogGoal ? backlogGoal.id : goals.find((g) => g.id === props.show)?.id;
+    const section = practice ? homeOf(practice.objective_id) : goals.find((g) => g.id === props.show)?.id;
     if (!section) return;
-    const row = plan ? `project:${plan.project.id}` : backlogGoal ? `backlog:${backlogGoal.id}` : null;
-    setOpen((o) => ({ ...o, [section]: true, ...(row ? { [row]: true } : {}) }));
+    setOpen((o) => ({ ...o, [section]: true }));
     if (practice) setPracticeOpen(practice.id);
-    if (row)
-      land(() => {
-        const head = heads.current.get(row);
-        head?.scrollIntoView?.({ block: 'start' });
-        return head;
-      });
-  }, [props.show, props.backlog]);
+  }, [props.show]);
   const change = (goal: Objective, fields: Fields<'objective'>, name: string, message: string, then: () => HTMLElement | null | undefined) => async () => {
     land(then);
     const done = await setGoal.run(goal.id, fields);
@@ -314,7 +304,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
 
   const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective, backlogShown = false) => (
     <div className="row addrow">
-      {/* On desktop Add task lives inside No project while it has tasks; on phone No project is a page away, so the card
+      {/* On desktop Add task lives inside Tasks while it has tasks; on phone Tasks is a page away, so the card
           keeps Add task. */}
       {backlogGoal && (phone || !backlogShown) && (
         <Button variant="quiet" icon="plus" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>
@@ -348,9 +338,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     if (phone) {
       return (
         <div className="prow">
-          <button ref={headRef(key)} className="prowbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
+          <button ref={headRef(key)} className="prowbtn backlogbtn" type="button" aria-label={`Tasks, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
             <span className="grow">
-              <span className="lineblock">No project</span>
+              <span className="lineblock">Tasks</span>
               <span className="small quiet lineblock">{summary}</span>
             </span>
             <Icon name="chevron-right" size="text" className="rowchev" />
@@ -360,9 +350,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     }
     return (
       <div className="prow backlogrow">
-        <button ref={headRef(key)} className="prowbtn pmain" type="button" aria-expanded={!!open[key]} aria-label={`No project, ${summary}`} onClick={() => toggle(key)}>
+        <button ref={headRef(key)} className="prowbtn pmain" type="button" aria-expanded={!!open[key]} aria-label={`Tasks, ${summary}`} onClick={() => toggle(key)}>
           <span className="grow">
-            <span className="lineblock">No project</span>
+            <span className="lineblock">Tasks</span>
             {/* Open, its list's own head says how many. */}
             {!open[key] && <span className="small quiet lineblock">{summary}</span>}
           </span>
@@ -397,7 +387,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       .sort((a, b) => b.st.rank - a.st.rank);
     const worst = flagged[0];
     const isOpen = !!open[goal.id];
-    const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} with no project` : '';
+    const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} of its own` : '';
     const counts = [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog].filter(Boolean).join(', ');
     const idle = inBacklog ? `Nothing active. ${inBacklog.charAt(0).toUpperCase()}${inBacklog.slice(1)}.` : 'Nothing active.';
     const line = notNow ? `Not now. Asking again ${formatDate(goal.not_now_until!)}.` : has ? counts : asks ? `${idle} Still a goal?` : idle;

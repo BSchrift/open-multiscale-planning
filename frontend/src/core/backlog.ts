@@ -21,13 +21,13 @@ export const backlogId = (goalId: string) => `${PREFIX}${goalId}`;
 export const isBacklog = (p: { id: string }) => p.id.startsWith(PREFIX);
 export const backlogGoal = (p: { id: string }) => p.id.slice(PREFIX.length);
 /** How lists and selects name it, as Belongs to names "{Project}, Project end". */
-export const backlogTitle = (goalTitle: string) => `${goalTitle}, No project`;
+export const backlogTitle = (goalTitle: string) => `${goalTitle}: Tasks`;
 
 /** A project's name as this app shows it: a backlog's from its goal's current title, so a stale stored one never shows. */
 export function projectLabel(p: Project, goals: readonly Pick<Objective, 'id' | 'title'>[]): string {
   if (!isBacklog(p)) return p.title;
   const goal = goals.find((g) => g.id === backlogGoal(p));
-  return goal ? backlogTitle(goal.title) : 'Removed goal, No project';
+  return goal ? backlogTitle(goal.title) : 'Removed goal: Tasks';
 }
 
 /** This stretch's start and the next stretch's end, or with no cadence today and the end of the window after next. */

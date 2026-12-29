@@ -591,7 +591,7 @@ test.describe('one device', () => {
     // An evening run on Wednesday, Thursday and Saturday at 6pm: today's is still ahead.
     const run: Seed = { type: 'practice', id: 'run', fields: { title: 'Evening run', target_min: 30, per: 'day', days: [2, 3, 5], preferred_times: [1080], state: 'active' } };
     await openSeeded(page, [...week, run]);
-    await expect(page.getByText('Placed 3 practice sessions at their set times this week.')).toBeVisible();
+    await expect(page.getByText('Placed 3 practice sessions at their usual times this week.')).toBeVisible();
     const session = (date: string) => readRecord(page, 'time_block', `session:run:${date}`);
     expect(await session('2026-11-04')).toMatchObject({ start: at(4, '18:00'), end: at(4, '18:30') });
 

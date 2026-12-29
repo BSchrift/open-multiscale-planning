@@ -19,7 +19,7 @@ import type { Fields, PlanProgress } from '../../../core/types';
 import { useNav, useOverlay } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { PracticeAdd, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
+import { PracticeAdd, PracticeFields, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
 import type { SaidChange } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
 import { processWords } from '../../components/inbox/InboxList';
@@ -63,10 +63,8 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
-import { ItemRow } from '../../components/ds/Layout';
 import { KindMark } from '../../components/ds/Parts';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { PracticePopupFor } from '../practice';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 import { StepTabs } from '../../components/ds/StepTabs';
@@ -85,11 +83,12 @@ const STEP_KIND: Partial<Record<StepKey, AddKind>> = { goals: 'goal', practices:
 /** 'Goals', 'Goals and Practices', 'Goals, Practices and Inbox'. */
 const andList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-function Continue(props: { phone: boolean; label?: string; onClick(): void }) {
+/** quiet: an open editor's Save is the view's filled button, so this one is outlined beside it. */
+function Continue(props: { phone: boolean; label?: string; quiet?: boolean; onClick(): void }) {
   if (props.phone) return null;
   return (
     <div>
-      <Button variant="primary" type="button" onClick={props.onClick}>
+      <Button variant={props.quiet ? 'secondary' : 'primary'} type="button" onClick={props.onClick}>
         {props.label ?? 'Continue'}
       </Button>
     </div>
@@ -185,25 +184,41 @@ function NextDates(props: {
   );
 }
 
-/** Add practice, then each practice as a row that opens its popup. */
-function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act: Act; onNext(): void }) {
+/**
+ * Add practice, then each practice as a summary whose fields open in place, one at a time. onEditing: told as one opens and
+ * shuts, so the flow's own main button steps down beside its Save.
+ */
+function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act: Act; onNext(): void; onEditing(open: boolean): void }) {
   const { data, phone, act } = props;
   const add = useAdd(act);
   const [adding, setAdding] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const { onEditing } = props;
+  useEffect(() => {
+    onEditing(!!editing);
+    return () => onEditing(false);
+  }, [editing, onEditing]);
   const addRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const land = useFocusLanding();
-  const rowOf = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-task="${CSS.escape(id)}"]`);
+  const rows = useRef(new Map<string, HTMLButtonElement>());
+  // The open editor's way out other than Save or Cancel, so opening another keeps its unsaved changes.
+  const leave = useRef<(() => boolean) | null>(null);
   // The new practice's row takes focus once it arrives, from Add practice, which has it as the form closes.
   const added = useRef<string | null>(null);
   useEffect(() => {
-    const row = added.current && rowOf(added.current);
+    const row = added.current && rows.current.get(added.current);
     if (!row) return;
     added.current = null;
     row.focus();
   });
-  // Its popup's changes are planning's, in What changed with their Undo.
+  const land = useFocusLanding();
+  const toggle = (id: string) => {
+    if (leave.current && !leave.current()) return;
+    setEditing(editing === id ? null : id);
+  };
+  const close = (id: string) => {
+    land(() => rows.current.get(id));
+    setEditing(null);
+  };
   const write = (id: string) => (build: (w: Writer) => Promise<SaidChange>) => act(`edit-${id}`, (done) => (done as SaidChange).said, build);
   const practices = data.practices.filter((p) => p.state !== 'ended');
   const btn = { size: 'compact' as const };
@@ -222,40 +237,53 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
         <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (added.current = id)} onClose={() => setAdding(false)} />
       )}
       {practices.length > 0 ? (
-        <div ref={listRef} className="card pracrows">
+        <div className="card pracrows">
           {practices.map((p) => {
             const goal = data.objectives.find((g) => g.id === p.objective_id)?.title;
+            const open = editing === p.id;
             return (
-              <ItemRow
-                key={p.id}
-                id={p.id}
-                title={p.title}
-                lead={<KindMark kind="practice" />}
-                meta={`${practiceRule(p)}${goal ? ` · ${goal}` : ''}`}
-                metaSaid={`${practiceRule(p, true)}${goal ? `, ${goal}` : ''}`}
-                states={[p.state === 'paused' && 'paused']}
-                marks={p.state === 'paused' && <Pill>Paused</Pill>}
-                onOpen={() => setOpen(p.id)}
-              />
+              <div key={p.id} className="prac" onKeyDown={(event) => open && event.key === 'Escape' && !event.defaultPrevented && leave.current?.()}>
+                <button
+                  ref={(el) => void (el ? rows.current.set(p.id, el) : rows.current.delete(p.id))}
+                  className="pracbtn"
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={[p.title, p.state === 'paused' && 'paused', practiceRule(p, true), goal].filter(Boolean).join(', ')}
+                  onClick={() => toggle(p.id)}
+                >
+                  <KindMark kind="practice" />
+                  <span className="grow">
+                    <span className="lineblock">
+                      {p.title} {p.state === 'paused' && <Pill>Paused</Pill>}
+                    </span>
+                    <span className="small quiet lineblock">{`${practiceRule(p)}${goal ? ` · ${goal}` : ''}`}</span>
+                  </span>
+                  <Icon name={open ? 'chevron-up' : 'chevron-down'} size="text" />
+                </button>
+                {open && (
+                  <div className="pracopen" role="group" aria-label={p.title}>
+                    <PracticeFields
+                      practice={p}
+                      goals={data.objectives}
+                      write={write(p.id)}
+                      addGoal={<AddGoalTo item={{ type: 'practice', id: p.id, title: p.title, goal: p.objective_id ?? null }} goals={data.objectives} act={act} />}
+                      leaveRef={leave}
+                      onClose={() => close(p.id)}
+                      onEnded={() => {
+                        land(() => addRef.current);
+                        setEditing(null);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
       ) : (
         <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>
       )}
-      {open && (
-        <PracticePopupFor
-          id={open}
-          write={write(open)}
-          addGoal={(p) => <AddGoalTo item={{ type: 'practice', id: p.id, title: p.title, goal: p.objective_id ?? null }} goals={data.objectives} act={act} />}
-          close={() => {
-            // Dropped, its row goes, so focus goes to Add practice.
-            land(() => rowOf(open) ?? addRef.current);
-            setOpen(null);
-          }}
-        />
-      )}
-      <Continue phone={phone} label="Practices look right" onClick={props.onNext} />
+      <Continue phone={phone} label="Practices look right" quiet={!!editing} onClick={props.onNext} />
     </div>
   );
 }
@@ -501,8 +529,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => stop.run())
       .then(() => {
         close();
-        // The goal's No project, where its preview's tasks are: in place on desktop, its page on phone.
-        nav.go('goals', { backlog: id });
+        nav.go('goals', { show: id });
         toast.show('Saved your planning.');
       });
   const openProject = (id: string) =>
@@ -565,6 +592,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // The Inbox as Process opened on it, so the step can say what it sorted once Process closes.
   const [ran, setRan] = useState<string[] | null>(null);
   const processing = useRef(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
   // Opened again after an earlier visit: say where planning was.
   const [welcome, setWelcome] = useState(() => {
     const was = withProgress(readFlow(), props.data.settings, on);
@@ -751,7 +779,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         onOpenGoal={openGoal}
       />
     ),
-    practices: <PracticesStep key="practices" data={data} phone={phone} head={stepHead} act={act} onNext={next} />,
+    practices: <PracticesStep key="practices" data={data} phone={phone} head={stepHead} act={act} onNext={next} onEditing={setPracticeOpen} />,
     projects: <ProjectsStep key="projects" data={data} ctx={ctx} st={st} phone={phone} act={act} continueLabel={continueLabel} onNext={next} head={stepHead} />,
     inbox: (
       <InboxStep
@@ -948,7 +976,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         )}
         <div className="flowbot" data-dock>
           <Button variant="icon" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
-          <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
+          <Button variant={practiceOpen ? 'secondary' : 'primary'} className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
           <Button ref={addRef} icon="plus" label="Add a goal, practice, project or Inbox task" type="button" aria-haspopup="dialog" onClick={() => setMenu(true)} />

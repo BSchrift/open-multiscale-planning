@@ -24,11 +24,11 @@ describe('the retired verbs', () => {
     }
   });
 
-  it("give a practice's time one name, Set time, while planning keeps your usual time", () => {
-    for (const text of ['Around a time', 'Usual time', '30m every day, around 7am', '30m · usually 7am', 'Use the usual time, 7 AM, on Monday']) {
+  it("give a practice's time one name, Usual time", () => {
+    for (const text of ['Around a time', '30m every day, around 7am', '30m · usually 7am']) {
       expect(retired('ui/components/editors/PracticeSchedule.tsx', text), text).toBe(true);
     }
-    for (const text of ['Set time', 'Starts at', '30m every day at 7am', 'Use the set time, 7 AM, on Monday']) {
+    for (const text of ['Usual time', 'Starts at', '30m every day at 7am', 'Use the usual time, 7 AM, on Monday']) {
       expect(retired('ui/components/editors/PracticeSchedule.tsx', text), text).toBe(false);
     }
     expect(retired('ui/components/planning/PlanningTimes.tsx', ', your usual time')).toBe(false);

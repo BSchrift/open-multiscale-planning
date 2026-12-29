@@ -92,7 +92,7 @@ describe('placing practices at their set times', () => {
     ]);
     expect((await t.sessions())[1]).toEqual(['session:run:2026-11-30', at('2026-11-30', '07:00'), at('2026-11-30', '07:30')]);
     for (const clock of Object.values(await fieldClocks(t.db, 'session:run:2026-11-30'))) expect(parseClock(clock)).toMatchObject({ wall: 0, counter: 0 });
-    expect(placedMessage(done.placed, t.clock)).toBe('Placed 6 practice sessions at their set times this week and next.');
+    expect(placedMessage(done.placed, t.clock)).toBe('Placed 6 practice sessions at their usual times this week and next.');
   });
 
   it('leaves next week alone until its planning appears', async () => {
@@ -351,7 +351,7 @@ describe('a practice made or edited', () => {
       await w.set('practice', 'run', { days: after.days });
       return followSetTimes(w, before, after, t.clock);
     });
-    expect(followMessage(done)).toBe('Placed 2 sessions at their set times and removed 2 sessions from the calendar.');
+    expect(followMessage(done)).toBe('Placed 2 sessions at their usual times and removed 2 sessions from the calendar.');
     expect((await t.sessions()).map((s) => s[0])).toEqual([
       'session:run:2026-11-28',
       'session:run:2026-11-30',

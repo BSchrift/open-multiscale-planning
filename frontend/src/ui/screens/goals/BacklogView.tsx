@@ -84,7 +84,7 @@ export function SelectToggleBar(props: { selecting: boolean; count: number; onAl
   );
 }
 
-/** "Learn to bake bread, No project", for sentences and accessible names. */
+/** "Learn to bake bread: Tasks", for sentences and accessible names. */
 export const backlogFor = (goal: Pick<Objective, 'title'>) => backlogTitle(goal.title);
 
 /** "5 tasks, 4h 30m", or "No tasks" while it has none open. */
@@ -536,7 +536,7 @@ export function BacklogPage(props: { goal: Objective | undefined; plan: ProjectP
       tabIndex={-1}
       aria-describedby={known.length > 0 || filter ? statusId : undefined}
     >
-      <span className="small quiet lineblock">{props.goal.title}</span> No project
+      <span className="small quiet lineblock">{props.goal.title}</span> Tasks
     </h1>
   );
   const slot = (

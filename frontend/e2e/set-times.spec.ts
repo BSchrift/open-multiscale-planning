@@ -50,7 +50,7 @@ const session = (page: Page, practice: string, date: string) => readRecord(page,
 
 test('on opening, next week lands at its set times, said once with Undo, and Undo takes them off for good', async ({ page }) => {
   const errors = await open(page);
-  const toast = page.getByText('Placed 7 practice sessions at their set times next week.');
+  const toast = page.getByText('Placed 7 practice sessions at their usual times next week.');
   await expect(toast).toBeVisible();
   expect(await session(page, 'run', NEXT)).toMatchObject({ start: '2026-11-30T13:00:00Z', end: '2026-11-30T13:30:00Z' });
   expect(await session(page, 'piano', '2026-12-04')).toMatchObject({ start: '2026-12-05T00:00:00Z', end: '2026-12-05T00:45:00Z' });
@@ -72,7 +72,7 @@ test('on opening, next week lands at its set times, said once with Undo, and Und
 test('Week shows them as planned, and the day whose time is taken waits above it, with the warning', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
-  await expect(page.getByText('Placed 7 practice sessions at their set times next week.')).toBeVisible();
+  await expect(page.getByText('Placed 7 practice sessions at their usual times next week.')).toBeVisible();
   // On phone, Week is Today's: its strip goes to next week, and Thursday's card waits in the footer's sheet.
   if (!phone) await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
   await page.getByRole('button', { name: 'Next week', exact: true }).click();
@@ -99,10 +99,10 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   await shoot(page, info, 'week');
 });
 
-test("planning's Schedule step ticks the sessions at their set times, and asks first about the one whose time is taken", async ({ page }, info) => {
+test("planning's Schedule step ticks the sessions at their usual times, and asks first about the one whose time is taken", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
-  await expect(page.getByText('Placed 7 practice sessions at their set times next week.')).toBeVisible();
+  await expect(page.getByText('Placed 7 practice sessions at their usual times next week.')).toBeVisible();
   // On phone, Today's prompt to plan offers it.
   await startPlanningOnToday(page);
   await expect(page.getByRole('tablist', { name: 'Planning steps' })).toBeVisible();
@@ -110,29 +110,29 @@ test("planning's Schedule step ticks the sessions at their set times, and asks f
   await page.getByRole('tablist', { name: 'Planning steps' }).getByRole('tab', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   await expect(page.getByText('7am is taken by Dentist, so 8am')).toBeVisible();
   if (phone) {
-    const list = page.getByRole('button', { name: 'All picked tasks, 2 to place · 7 at their set times' });
+    const list = page.getByRole('button', { name: 'All picked tasks, 2 to place · 7 at their usual times' });
     await expect(list).toBeVisible();
     await shoot(page, info, 'schedule');
     await list.click();
     const sheet = page.getByRole('dialog', { name: 'All picked tasks' });
     await expect(sheet.getByText('Thu Dec 3 · 7am is taken')).toBeVisible();
-    await expect(sheet.getByRole('list', { name: 'At their set times · 7' }).getByText('Mon, Tue, Wed and Fri at 7am')).toBeVisible();
+    await expect(sheet.getByRole('list', { name: 'At their usual times · 7' }).getByText('Mon, Tue, Wed and Fri at 7am')).toBeVisible();
     await shoot(page, info, 'schedule-list');
   } else {
-    await expect(page.getByText('2 to place · 7 at their set times')).toBeVisible();
+    await expect(page.getByText('2 to place · 7 at their usual times')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Practices' }).getByText('Thu Dec 3 · 7am is taken')).toBeVisible();
-    const group = page.getByRole('list', { name: 'At their set times · 7' });
+    const group = page.getByRole('list', { name: 'At their usual times · 7' });
     await expect(group.getByText('Mon, Tue, Wed and Fri at 7am')).toBeVisible();
     await expect(group.getByText('Mon, Wed and Fri at 6pm')).toBeVisible();
     await shoot(page, info, 'schedule');
   }
 });
 
-test('Today shows the session at its set time, and Remove from calendar puts it in To schedule with its time first', async ({ page }, info) => {
+test('Today shows the session at its usual time, and Remove from calendar puts it in To schedule with its time first', async ({ page }, info) => {
   // Tuesday Dec 1, 6:40am, with the week planned.
   await page.clock.install({ time: new Date('2026-12-01T12:40:00Z') });
   await openSeeded(page, [...records, { type: 'week_plan', id: 'week:2026-11-30', fields: { week_start: NEXT, finished_at: '2026-11-30T14:00:00Z' } }]);
-  await expect(page.getByText('Placed 5 practice sessions at their set times this week.')).toBeVisible();
+  await expect(page.getByText('Placed 5 practice sessions at their usual times this week.')).toBeVisible();
   const today = pane(page, 'Today');
   // Phone draws the day's blocks as handles to drag.
   const block = today.getByRole(info.project.name === 'phone' ? 'slider' : 'button', { name: /^Morning run, 7am to 7:30am/ });
@@ -165,7 +165,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
 test('a one off added with a date and a time of day lands then, said with Undo, and its row says when', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
-  await expect(page.getByText('Placed 7 practice sessions at their set times next week.')).toBeVisible();
+  await expect(page.getByText('Placed 7 practice sessions at their usual times next week.')).toBeVisible();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: phone ? 'More' : 'One offs' }).click();
   if (phone) await page.getByRole('button', { name: /^One offs/ }).click();
   const list = pane(page, 'One offs');

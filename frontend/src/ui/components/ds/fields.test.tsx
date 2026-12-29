@@ -114,7 +114,7 @@ describe('DateField', () => {
 describe('PlaceField', () => {
   const groups = [
     { key: 'top', options: [{ key: 'inbox', label: 'Inbox', kind: 'inbox' as const }, { key: 'oo', label: 'One offs', kind: 'oneoffs' as const }] },
-    { key: 'g1', label: 'Keep the house', options: [{ key: 'p:1', label: 'Paint the fence', kind: 'project' as const }, { key: 'b:1', label: 'Keep the house, No project' }] },
+    { key: 'g1', label: 'Keep the house', options: [{ key: 'p:1', label: 'Paint the fence', kind: 'project' as const }, { key: 'b:1', label: 'Keep the house: Tasks' }] },
   ];
   it("holds the whole place led by its kind's mark, and opens the one list of places", async () => {
     const onChange = vi.fn();

@@ -5,7 +5,7 @@
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, Ref } from 'react';
+import type { FormEvent, ReactNode, Ref } from 'react';
 import type { Clock } from '../../../core/clock';
 import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -20,10 +20,11 @@ import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
+import { HomeNotes } from '../../screens/notes/NoteList';
 import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, scheduleOf } from './PracticeSchedule';
 import type { ScheduleDraft } from './PracticeSchedule';
 import { SheetOnPhone } from './SheetOnPhone';
-import { useLeave } from './useLeave';
+import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { ActionBar } from '../ds/ActionBar';
@@ -306,6 +307,78 @@ export function usePracticeActions(p: Practice, onEnded?: () => void) {
       if (done) toast.show(`Dropped ${p.title}.`, { step: { name: 'Drop practice', subject: { type: 'practice', id: p.id }, ...done } });
     },
   };
+}
+
+/**
+ * A practice edited in place, in its popup's order: Pause or Resume, its fields and notes, then Drop practice, Cancel and
+ * Save. Its draft and what its actions do are the popup's.
+ */
+export function PracticeFields(props: {
+  practice: Practice;
+  goals: readonly Objective[];
+  /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
+  write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
+  /** After Save, with the fields it wrote, or Cancel. */
+  onClose(saved?: Fields<'practice'>): void;
+  onEnded?(): void;
+  /** Under its goal, planning's way to add one. */
+  addGoal?: ReactNode;
+  /** Set to the editor's other way out, for the caller's Esc or toggle. It resolves to whether it closed. */
+  leaveRef?: { current: (() => boolean) | null };
+}) {
+  const p = props.practice;
+  const { form, edit, save, leave, saveRef, error, daysError, monday } = usePracticeDraft(p, { ...(props.write ? { write: props.write } : {}), onClose: props.onClose });
+  const tie = useFieldError(error !== UNSAVED && error);
+  const { paused, pause, end } = usePracticeActions(p, props.onEnded);
+  const { leaveRef } = props;
+  useEffect(() => {
+    if (!leaveRef) return;
+    leaveRef.current = leave;
+    return () => void (leaveRef.current = null);
+  });
+  return (
+    <div className="fields">
+      <div>
+        <Button size="compact" type="button" onClick={() => void pause()}>
+          {paused ? 'Resume practice' : 'Pause practice'}
+        </Button>
+      </div>
+      <label className="popfield">
+        Name
+        <input
+          maxLength={MAX_TITLE}
+          {...tie.field()}
+          className="field"
+          value={form.title}
+          onChange={(event) => edit({ title: event.target.value })}
+          onKeyDown={(event) => event.key === 'Enter' && void save()}
+        />
+      </label>
+      <GoalField goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
+      {props.addGoal}
+      <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
+      <HomeNotes home={{ type: 'practice', id: p.id }} />
+      {error && (
+        <div role="alert">
+          <FieldError {...tie.message}>{error}</FieldError>
+        </div>
+      )}
+      <ActionBar
+        primary={
+          <Button ref={saveRef} variant="primary" type="button" onClick={() => void save()}>
+            Save
+          </Button>
+        }
+      >
+        <Button variant="destructive" className="startbtn" type="button" onClick={() => void end()}>
+          Drop practice
+        </Button>
+        <Button type="button" onClick={() => props.onClose()}>
+          Cancel
+        </Button>
+      </ActionBar>
+    </div>
+  );
 }
 
 /** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */

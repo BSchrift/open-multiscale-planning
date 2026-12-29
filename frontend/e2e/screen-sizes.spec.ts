@@ -6,6 +6,7 @@ import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled } from './seed';
 import type { Seed } from './seed';
+import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
 
@@ -74,6 +75,18 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         }),
       );
       expect(tabs).toEqual([true, true, true, true, true]);
+      // Today's title, its date, Filter and the buttons after it keep clear of each other, on today and on a day gone by.
+      const covered = () =>
+        pane(page, 'Today').locator('.tdhead').evaluate((head) => {
+          const parts = [...head.querySelectorAll('h1, .tddate, button')].map((e) => ({ name: e.getAttribute('aria-label') ?? e.textContent, r: e.getBoundingClientRect() }));
+          return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1).map((b) => `${a.name} and ${b.name}`));
+        });
+      expect(await covered(), 'today').toEqual([]);
+      await pressDay(page, /^Tue Nov 3/);
+      await expect(pane(page, 'Today').getByRole('heading', { level: 1, name: 'Yesterday' })).toBeVisible();
+      await screenStill(page);
+      expect(await covered(), 'yesterday').toEqual([]);
+      await noSideways(page, 'yesterday');
     } else {
       // Week: days gone by are darker whole, today down to now, and nothing after.
       await go(page, 'Week');

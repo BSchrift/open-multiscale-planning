@@ -247,10 +247,13 @@
 [data-layout='desktop'] .tdtitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 /* The slot takes the room it's given and asks for none, so the title's side takes all that Plan today leaves. */
 [data-layout='desktop'] .tdhead > :first-child { flex: 1 1 0; min-width: 0; }
-[data-layout='phone'] .tdslot { display: flex; min-width: 0; margin-left: auto; align-self: center; }
-[data-layout='phone'] .tdslot + .tdacts { margin-left: 0; }
-[data-layout='phone'] .tdslot.on { order: 1; flex-basis: 100%; margin-left: 0; }
-[data-layout='phone'] .tdslot.on + .tdacts { margin-left: auto; }
+/* At rest it takes the line's spare room, its button at the end of it, so ⋯ follows it there, and keeps to the end of a
+   line of its own when it has to wrap. The slot inside measures itself, so it takes no width from what's in it and the
+   button would lie over ⋯: at rest it's as wide as its button instead. */
+[data-layout='phone'] .tdslot { display: flex; flex: 1 1 auto; justify-content: flex-end; min-width: 0; align-self: center; }
+[data-layout='phone'] .tdslot:not(.on) .tagslot { container-type: normal; flex: none; }
+[data-layout='phone'] .tdslot:not(.on) .tagslotwrap { flex: none; }
+[data-layout='phone'] .tdslot.on { order: 1; flex-basis: 100%; }
 
 /* The day's list under the strip's day row (DayListBand.tsx), stuck there while the two fit in a third of the screen,
    which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear

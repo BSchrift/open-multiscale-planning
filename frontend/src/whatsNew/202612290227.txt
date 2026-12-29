@@ -1,0 +1,1 @@
+On phone, Today's Filter button no longer covers the buttons beside it.

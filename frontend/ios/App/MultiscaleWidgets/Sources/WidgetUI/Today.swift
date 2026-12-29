@@ -382,13 +382,25 @@ struct CountsRow: View {
     var body: some View {
         let items: [(AnswerBadge.Answer, Int, String)] = [(.done, counts.done, "done"), (.partly, counts.partly, "partly"),
                                                           (.notDone, counts.notDone, "not done"), (.toAnswer, counts.toAnswer, "to answer")]
-        Flow {
+        let row = Flow {
             if named { Text("Blocks:").lineLimit(1) }
             ForEach(items.filter { $0.1 > 0 }, id: \.2) { item in
                 HStack(spacing: 4) {
                     AnswerBadge(answer: item.0)
                     Text("\(item.1) \(item.2)").lineLimit(1)
                 }
+            }
+        }
+        Group {
+            if named {
+                // Words alone where the badges would take a second line, which would cost Today its heading.
+                ViewThatFits(in: .horizontal) {
+                    row
+                    Text("Blocks: \(counts.earlierSaid)").lineLimit(1)
+                    row
+                }
+            } else {
+                row
             }
         }
         .font(Type.caption)

@@ -29,10 +29,7 @@ struct AccessibleCard<Action: View>: View {
                     // On a widget of one link, its label already says them.
                     if let link = row.link { AppLinkView(url: link, said: row.text.text) { words(row) } } else { words(row).accessibilityHidden(true) }
                 }
-                if Action.self != EmptyView.self {
-                    Spacer(minLength: 0)
-                    action
-                }
+                if Action.self != EmptyView.self { action.frame(maxHeight: .infinity, alignment: .bottom) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -42,7 +39,7 @@ struct AccessibleCard<Action: View>: View {
     private var nameFont: Font { compact ? Type.font(15, .subheadline, weight: .semibold) : Type.heading }
 
     private var main: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: compact ? 1 : 3) {
             CardStateLine(state: state)
             Name(text: name)
                 .font(nameFont)

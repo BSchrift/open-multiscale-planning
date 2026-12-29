@@ -34,10 +34,17 @@ public struct NowNextView: View {
 
     public var body: some View {
         Group {
-            if large { accessible } else { columns }
+            if large { accessible } else if size == .medium, state.mode == .signedOut { signedOut } else { columns }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(palette.ink)
+    }
+
+    /// Signed out, the medium widget is its line over its button, centred, as Today and This week are.
+    private var signedOut: some View {
+        LargeText(cap: TextCap.homeScreen, tries: 1) { _ in Placeholder(head: "Sign in to see your day", button: ("Sign in", WidgetLink.signIn)) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(label)
     }
 
     private var columns: some View {
@@ -148,23 +155,22 @@ public struct NowNextView: View {
         switch sideKind {
         case .button: if let button = state.button { ActionButton(button: button, name: buttonName(button)) }
         case .wide: LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
-        case .signIn: LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true)
         // The rest of the widget already opens Today.
-        case .tomorrow, nil: EmptyView()
+        case .tomorrow: EmptyView()
+        case nil: if state.mode == .signedOut { LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true) }
         }
     }
 
     // MARK: The medium widget's side column
 
-    enum Side { case button, tomorrow, wide, signIn }
+    enum Side { case button, tomorrow, wide }
 
     private var sideKind: Side? {
         switch state.mode {
         case .now, .start, .paused, .free: .button
         case .finished: state.tomorrow == nil ? nil : .tomorrow
         case .empty: state.weekPlanned ? (state.tomorrow == nil ? nil : .tomorrow) : .wide
-        case .signedOut: .signIn
-        case .noData, .tooNew: nil
+        case .signedOut, .noData, .tooNew: nil
         }
     }
 
@@ -198,9 +204,6 @@ public struct NowNextView: View {
             case .wide:
                 Spacer(minLength: 0)
                 LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
-            case .signIn:
-                Spacer(minLength: 0)
-                LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true)
             }
         }
     }

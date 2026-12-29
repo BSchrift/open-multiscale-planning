@@ -48,7 +48,7 @@ public struct CaptureView: View {
             .accessibilityLabel("Capture")
             AppLinkView(url: state.mode == .signedOut ? WidgetLink.signIn : WidgetLink.inbox) {
                 HStack(spacing: 6) {
-                    Icon(name: .inbox, size: 20, with: .subheadline).foregroundStyle(palette.ink2)
+                    if state.mode != .signedOut { Icon(name: .inbox, size: 20, with: .subheadline).foregroundStyle(palette.ink2) }
                     Text(state.inboxLine).font(Type.meta).foregroundStyle(palette.ink).lineLimit(1)
                     Spacer(minLength: 0)
                     Icon(name: .chevron, size: 16, with: .subheadline).foregroundStyle(palette.ink3)

@@ -161,23 +161,26 @@ public struct WeekView: View {
         }
     }
 
+    /// Each day's bar, under what they measure.
+    private func plannedBars(figures: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Planned").font(Type.eyebrow).foregroundStyle(palette.ink2)
+            DayBars(state: state, figures: figures)
+        }
+    }
+
     @ViewBuilder
     private func medium(_ layout: Layout) -> some View {
         // The bars stand on the bottom edge, and the aims hang from the heading.
         HStack(alignment: .top, spacing: 14) {
-            if layout.bars { DayBars(state: state).frame(width: 130).frame(maxHeight: .infinity, alignment: .bottom) }
+            if layout.bars { plannedBars(figures: false).frame(width: 130).frame(maxHeight: .infinity, alignment: .bottom) }
             aims(layout).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     @ViewBuilder
     private func large(_ layout: Layout) -> some View {
-        if layout.bars {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Planned").font(Type.eyebrow).foregroundStyle(palette.ink2)
-                DayBars(state: state, figures: true)
-            }
-        }
+        if layout.bars { plannedBars(figures: true) }
         aims(layout).padding(.top, layout.bars ? 4 : 0)
         if layout.practices > 0 {
             VStack(alignment: .leading, spacing: 6) {

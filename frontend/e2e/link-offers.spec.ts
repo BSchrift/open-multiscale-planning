@@ -4,7 +4,7 @@ import { expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed'
 import type { Seed } from './seed';
 
 // A web address in a task's name or description, offered as one of its links, one at a time: in Capture and on
-// Process's card under the name, and first in the popup's Attachments. The two-device half, a dismissal that holds after sync, is in
+// Process's card and in the popup under the name. The two-device half, a dismissal that holds after sync, is in
 // stack/attachments.spec.ts.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -74,9 +74,10 @@ test('Process dismisses an address, and the popup then never offers it', async (
   await expect(card(page)).toHaveCount(0);
 
   await row(page).click();
-  const section = page.locator(`.sheet.taskpop`).getByRole('region', { name: 'Attachments' });
-  await expect(section.getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
-  await expect(section.getByRole('button', { name: /^Add this link/ })).toHaveCount(1);
+  // In view under the name as the popup opens.
+  const top = page.locator('.sheet.taskpop .taskpoptop');
+  await expect(top.getByRole('button', { name: 'Add this link: cdc.gov' })).toBeInViewport();
+  await expect(top.getByRole('button', { name: /^Add this link/ })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -88,7 +89,7 @@ test('the popup takes an address: the link at once, and the site’s name with S
   await row(page).click();
   const popup = page.locator('.sheet.taskpop');
   const section = popup.getByRole('region', { name: 'Attachments' });
-  await section.getByRole('button', { name: 'Add this link: sleepfoundation.org' }).click();
+  await popup.getByRole('button', { name: 'Add this link: sleepfoundation.org' }).click();
   await expect(section.getByRole('link', { name: 'sleepfoundation.org' })).toBeFocused();
   await expect(section.getByRole('link', { name: 'sleepfoundation.org' })).toHaveAttribute('href', SLEEP);
   await expect(popup.getByRole('button', { name: 'Rename Read sleepfoundation.org before bed' })).toBeVisible();

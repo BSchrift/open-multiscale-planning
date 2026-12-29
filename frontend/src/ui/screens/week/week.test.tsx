@@ -457,7 +457,8 @@ describe('Week on desktop', () => {
     await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
     const section = within(popup).getByRole('region', { name: 'Time block' });
     expect(within(section).getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
-    expect(await within(section).findByText('Write the report')).toBeVisible();
+    // Belongs to, below, says where it belongs, once.
+    expect(within(section).queryByText('Write the report')).toBeNull();
     expect(within(section).getByRole('button', { name: 'Move to…' })).toBeVisible();
     expect(within(section).getByRole('button', { name: 'Remove from calendar' })).toBeVisible();
     // Still to come and not today, so nothing to start or answer yet.

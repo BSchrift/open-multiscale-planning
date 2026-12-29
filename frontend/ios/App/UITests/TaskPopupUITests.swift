@@ -88,7 +88,7 @@ final class TaskPopupUITests: ShellTestCase {
         let other = XCUIElement.ElementType.other.rawValue
         let field = NSPredicate(format: "label == 'Day' AND elementType == %d AND value != nil AND value != ''", other)
         let date = app.page.descendants(matching: .any).matching(field).firstMatch
-        let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Belongs to: '")).firstMatch
+        let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Belongs to, '")).firstMatch
         let start = app.webButton("Start now")
         for element in [date, belongs, start] { exists(element) }
         let screen = app.windows.firstMatch.frame

@@ -28,10 +28,10 @@ describe('the timeline', () => {
     await userEvent.click(el);
     const popup = await taskPopup('Write the report');
     expect(screen.queryByRole('region', { name: 'Write the report' })).toBeNull();
-    // The block's own time, what it belongs to and what can be done to it, above the task's fields.
+    // The block's own time and what can be done to it, above the task's fields; Belongs to says where it belongs.
     const section = within(popup).getByRole('region', { name: 'Time block' });
     expect(within(section).getByText('Mon Nov 2, 4pm to 5pm')).toBeVisible();
-    expect(await within(section).findByText('Write more > Finish the essay')).toBeVisible();
+    expect(within(section).queryByText(/Finish the essay/)).toBeNull();
     expect(within(section).getByRole('button', { name: 'Start now' })).toBeVisible();
     expect(within(section).getByRole('button', { name: 'Remove from calendar' })).toBeVisible();
     // Esc closes it, and focus goes back to the block.
@@ -286,7 +286,7 @@ describe('the timeline', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }));
     const section = within(await taskPopup('Write the report')).getByRole('region', { name: 'Time block' });
     // Beside Start now, Move… and Remove from calendar, in the order they're read.
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mon Nov 2, 4pm to 5pm', 'Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
     await userEvent.click(within(section).getByRole('button', { name: 'Mark done' }));
     expect(await screen.findByText('Marked Write the report done and removed its 2 blocks.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW));
@@ -340,7 +340,7 @@ describe('the timeline', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mark done', 'Pause']);
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mon Nov 2, 1:30pm to 3pm', 'Mark done', 'Pause']);
     await userEvent.click(within(section).getByRole('button', { name: 'Pause' }));
     expect(await screen.findByText('Paused Read the brief.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b0'))?.paused_at).toBe(NOW));
@@ -366,7 +366,7 @@ describe('the timeline', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start', 'Mark done', 'Move to…', 'Remove from calendar']);
+    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mon Nov 2, 1:30pm to 3pm', 'Start', 'Mark done', 'Move to…', 'Remove from calendar']);
   });
 
   it("a practice's session and a planning block open their popups, as a task's block does", async () => {

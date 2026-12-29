@@ -176,7 +176,7 @@ final class InboxUITests: ShellTestCase {
 
         // The row's name opens the item's popup, which knows it's in the Inbox.
         app.tapLabeled("Fix the gate", until: app.labeled("Delete task"))
-        exists(app.labeled("Belongs to: Inbox"))
+        exists(app.labeled("Belongs to, Inbox"))
         app.tapLabeled("Cancel")
         gone(app.labeled("Delete task"))
 

@@ -399,10 +399,15 @@ test("at the largest text, Add suggested's sheet scrolls whole, its list with it
   await page.screenshot({ path: info.outputPath('add-suggested-53.png') });
 });
 
-/** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */
+/**
+ * The popup's bottom bar, the task popup's and the note popup's: Save over Cancel, in view as it opens, each whole and
+ * over none of the others, and its Delete at the body's end.
+ */
 async function expectBarApart(popup: Locator, what: string) {
   const buttons = popup.locator('.taskpopbar').getByRole('button');
-  await expect(buttons).toHaveCount(3);
+  await expect(buttons).toHaveText(['Save', 'Cancel']);
+  for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
+  await inReach(popup.locator('.taskpopbody').getByRole('button', { name: /^Delete/ }));
   // Read in one go, so a sheet still sliding up moves them all alike.
   const boxes = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
   for (const [i, a] of boxes.entries()) {
@@ -459,7 +464,7 @@ const scrollingShareIn = (popup: Locator) =>
     return all ? rows / all : 0;
   });
 
-test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
+test("at the largest text, the task popup and a block's popup take the screen's height, the name scrolling with the rest, and keep Save in view", async ({ page }, info) => {
   await open(page);
   await textSize(page, 53);
   await openBlock(page, page.getByRole('button', { name: /^(Now, )?Write chapter two, 1:30pm to 4:45pm/ }), true);

@@ -56,16 +56,17 @@ describe('the task popup', () => {
       expect(popup).toHaveClass('taskpop');
       // Read as the heading, so the phone's keyboard stays down until a field is tapped.
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
-      const order = Array.from(popup.querySelectorAll('h2, input[type="range"], .ssfield, .tagfieldsec, .notesname, .taskpopbar button')).map((e) =>
-        e.matches('.ssfield') ? 'Belongs to' : e.matches('.tagfieldsec') ? 'Tags' : e.matches('input') ? 'Time estimate' : e.textContent,
+      const order = Array.from(popup.querySelectorAll('h2, input[type="range"], .placefield, .tagfieldsec, .notesname, .taskpopbar button')).map((e) =>
+        e.matches('.placefield') ? 'Belongs to' : e.matches('.tagfieldsec') ? 'Tags' : e.matches('input') ? 'Time estimate' : e.textContent,
       );
       expect(order).toEqual(['Draft the summary', 'Time estimate', 'Belongs to', 'Tags', 'Description', 'Delete task', 'Cancel', 'Save']);
       // With no tags, Tags is one Add tag line.
       expect(within(popup).getByRole('button', { name: 'Add tag' })).toBeVisible();
       expect(within(popup).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '2h');
-      // A search on desktop, showing where it is; on phone a button saying so, which opens a sheet of places.
-      if (layout === 'desktop') expect(within(popup).getByRole('combobox', { name: 'Belongs to' })).toHaveDisplayValue('Report, Drafts');
-      else expect(within(popup).getByLabelText('Belongs to')).toHaveAccessibleName('Belongs to: Report, Drafts');
+      // One field on both, named label then value, led by its kind's mark, which opens the list of places.
+      const place = within(popup).getByRole('button', { name: 'Belongs to, Report, Drafts' });
+      expect(place).toHaveAttribute('aria-expanded', 'false');
+      expect(place.querySelector('.kindmark')).not.toBeNull();
       expect(within(popup).getByText('Q3 numbers').tagName).toBe('STRONG');
       // Desktop has a close button in its header; phone has a grab handle and closes from the scrim.
       expect(within(popup).queryByRole('button', { name: 'Close' }) === null).toBe(layout === 'phone');
@@ -76,26 +77,26 @@ describe('the task popup', () => {
   it('offers every open milestone of active projects, Done, One offs and Inbox, but not met milestones or finished projects', async () => {
     await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await userEvent.click(within(popup).getByLabelText('Belongs to'));
-    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts', 'Report, Final', 'Report, Project end']);
+    await userEvent.click(within(popup).getByRole('button', { name: /^Belongs to/ }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report', 'Drafts', 'Final']);
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-label')).slice(2)).toEqual(['Report', 'Drafts, in Report', 'Final, in Report']);
   });
 
-  it('on desktop, Belongs to is a search: typing narrows the places to those with the letters, and Enter takes the lit one', async () => {
+  it('on desktop, Belongs to opens its places under the field, ready to search: typing narrows them, and Enter takes the lit one', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    const field = within(popup).getByRole('combobox', { name: 'Belongs to' });
-    await userEvent.click(field);
-    expect(field).toHaveAttribute('aria-expanded', 'true');
-    // It opens on the place the task is in.
-    expect(within(popup).getByRole('option', { name: 'Report, Drafts' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Belongs to, Report, Drafts' }));
+    const list = await screen.findByRole('dialog', { name: 'Belongs to' });
+    expect(within(list).getByRole('combobox', { name: 'Search places' })).toHaveFocus();
+    // It ticks the place the task is in.
+    expect(within(list).getByRole('option', { name: 'Drafts, in Report' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.keyboard('fin');
-    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Report, Final']);
-    expect(within(popup).getByRole('option', { name: 'Report, Final' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(popup).getByText('Fin').tagName).toBe('B');
-    expect(within(popup).getByText('1 match')).toHaveAttribute('aria-live', 'polite');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['Report, Final']);
+    expect(within(list).getByText('1 match')).toHaveAttribute('aria-live', 'polite');
     // Enter takes the place, rather than saving the popup.
     await userEvent.keyboard('{Enter}');
-    expect(field).toHaveDisplayValue('Report, Final');
+    const field = within(popup).getByRole('button', { name: 'Belongs to, Report, Final' });
+    expect(field).toHaveFocus();
     expect(field).toHaveAttribute('aria-expanded', 'false');
     expect(close).not.toHaveBeenCalled();
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
@@ -103,49 +104,113 @@ describe('the task popup', () => {
     expect(await record(t, 't1')).toMatchObject({ milestone_id: 'm2' });
   });
 
-  it('on desktop, the arrows move over the places, Esc closes the list and then clears what was typed, and only then closes the popup', async () => {
+  it('on desktop, the arrows move over the places, and Esc closes the list and only then the popup', async () => {
     const { close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    const field = within(popup).getByRole('combobox', { name: 'Belongs to' });
-    field.focus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(field).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.keyboard('{ArrowDown}');
-    expect(field).toHaveAttribute('aria-activedescendant', within(popup).getByRole('option', { name: 'Report, Final' }).id);
-    await userEvent.keyboard('{ArrowUp}{ArrowUp}{Enter}');
-    expect(field).toHaveDisplayValue('One offs');
-    // The place taken stays selected, so typing replaces it.
+    await userEvent.click(within(popup).getByRole('button', { name: /^Belongs to/ }));
+    await screen.findByRole('dialog', { name: 'Belongs to' });
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(within(popup).getByRole('button', { name: 'Belongs to, One offs' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Belongs to' });
     await userEvent.keyboard('zz');
-    expect(within(popup).getByText('Nothing matches “zz”.')).toBeVisible();
-    // None in the list; One offs' Repeats has options of its own below.
-    expect(popup.querySelectorAll('[role="listbox"] [role="option"]')).toHaveLength(0);
+    expect(screen.getByText('Nothing matches “zz”.')).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    expect(field).toHaveAttribute('aria-expanded', 'false');
-    expect(field).toHaveDisplayValue('zz');
-    await userEvent.keyboard('{Escape}');
-    expect(field).toHaveDisplayValue('One offs');
+    expect(screen.queryByRole('dialog', { name: 'Belongs to' })).toBeNull();
+    expect(within(popup).getByRole('button', { name: 'Belongs to, One offs' })).toHaveFocus();
     expect(close).not.toHaveBeenCalled();
-    // The popup now has a change, so its own Esc asks first.
+    // The popup now has a change, so its own Esc says so.
     await userEvent.keyboard('{Escape}');
     expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
   });
 
-  it('on phone, Belongs to is a button that opens the places in a sheet, ready to search, and a tap takes one', async () => {
+  it('on phone, Belongs to opens its places in a sheet with a search, and a tap takes one', async () => {
     const { t } = await open('t1', { layout: 'phone' });
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await userEvent.click(within(popup).getByRole('button', { name: 'Belongs to: Report, Drafts' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Belongs to, Report, Drafts' }));
     const sheet = await screen.findByRole('dialog', { name: 'Belongs to' });
-    const search = within(sheet).getByRole('combobox', { name: 'Search places' });
-    expect(search).toHaveFocus();
     expect(within(sheet).getAllByRole('option')).toHaveLength(5);
-    await userEvent.keyboard('offs');
+    await userEvent.type(within(sheet).getByRole('combobox', { name: 'Search places' }), 'offs');
     expect(within(sheet).getAllByRole('option').map((o) => o.textContent)).toEqual(['One offs']);
     await userEvent.click(within(sheet).getByRole('option', { name: 'One offs' }));
     expect(screen.queryByRole('dialog', { name: 'Belongs to' })).toBeNull();
-    expect(within(popup).getByRole('button', { name: 'Belongs to: One offs' })).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Belongs to, One offs' })).toBeVisible();
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Moved Draft the summary to One offs.')).toBeVisible();
     expect(await record(t, 't1')).toMatchObject({ kind: 'one_off' });
+  });
+
+  it('a blank name says so under the name, which Save goes back to, and changes not saved are said over the buttons', async () => {
+    const { t, close } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Rename Draft the summary' }));
+    const name = within(popup).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    const wrong = within(popup).getByRole('alert');
+    expect(wrong).toHaveTextContent('Give it a title.');
+    expect(wrong.closest('.taskpoptop')).not.toBeNull();
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Give it a title.');
+    await userEvent.type(name, 'Draft it');
+    expect(within(popup).queryByRole('alert')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    const said = within(popup).getByRole('alert');
+    expect(said).toHaveTextContent("Your changes aren't saved.");
+    expect(said.closest('.taskpopbar')).not.toBeNull();
+    const save = within(popup).getByRole('button', { name: 'Save' });
+    expect(save).toHaveFocus();
+    expect(save).toHaveAccessibleDescription("Your changes aren't saved.");
+    // Put back as it was, there's nothing left to save, so the line goes.
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Draft the summary');
+    expect(within(popup).queryByRole('alert')).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+    expect((await record(t, 't1'))?.title).toBe('Draft the summary');
+  });
+
+  it("dates that can't be saved say why under the dates", async () => {
+    await open('o1');
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end date' }));
+    fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-01' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(within(popup).getByRole('alert').closest('.taskpopdates')).not.toBeNull();
+  });
+
+  it('on desktop, Esc in the Tags list and the link form closes that part, and the next Esc the popup', async () => {
+    const { close } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add tag' }));
+    await userEvent.keyboard('w');
+    expect(within(popup).getByRole('listbox', { name: 'Tags' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(within(popup).queryByRole('listbox', { name: 'Tags' })).toBeNull();
+    expect(within(popup).getByRole('combobox', { name: 'Tags' })).toHaveValue('');
+    expect(close).not.toHaveBeenCalled();
+    const save = within(popup).getByRole('button', { name: 'Save' });
+    expect(save).toHaveClass('pri');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add link' }));
+    await userEvent.keyboard('https://example.com');
+    // While its fields are open, Add link is the one filled button, after Cancel as Save is.
+    const form = within(popup).getByRole('group', { name: 'Paste a link' });
+    expect(within(form).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Add link']);
+    expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Add link']);
+    await userEvent.keyboard('{Escape}');
+    expect(within(popup).queryByRole('group', { name: 'Paste a link' })).toBeNull();
+    expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus();
+    expect(save).toHaveClass('pri');
+    expect(close).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('a dropped task says so, and when, under its name', async () => {
+    await open('t1', { seed: async (w) => (await report(w), void (await w.set('task', 't1', { cancelled_at: '2026-11-01T18:00:00Z' }))) });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(popup.querySelector('.taskpopstate')).toHaveTextContent('DroppedSun Nov 1');
+    expect(within(popup).queryByRole('region', { name: 'Actions' })).toBeNull();
   });
 
   it('saves the name, estimate and description together, with Undo', async () => {
@@ -274,7 +339,7 @@ describe('the task popup', () => {
   it('moves a task between milestones, projects, One offs and the Inbox, each with Undo', async () => {
     const { t } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'One offs');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'One offs');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Moved Draft the summary to One offs.')).toBeVisible();
     expect(await record(t, 't1')).toMatchObject({ kind: 'one_off', project_id: null, milestone_id: null, schedule: { type: 'once' }, notes: 'Use the **Q3 numbers** first.' });
@@ -285,7 +350,7 @@ describe('the task popup', () => {
   it('gives an Inbox item a home, and a one off a project', async () => {
     const first = await open('i1');
     let popup = await screen.findByRole('dialog', { name: 'Call the bank' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Final');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'Final, in Report');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Moved Call the bank to Report, Final.')).toBeVisible();
     expect(await record(first.t, 'i1')).toMatchObject({ kind: 'project', project_id: 'p1', milestone_id: 'm2' });
@@ -293,8 +358,8 @@ describe('the task popup', () => {
 
     const second = await open('o1');
     popup = await screen.findByRole('dialog', { name: 'Return the drill' });
-    expect(within(popup).getByLabelText('Belongs to')).toHaveDisplayValue('One offs');
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
+    expect(within(popup).getByRole('button', { name: 'Belongs to, One offs' })).toBeVisible();
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'Inbox');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Moved Return the drill to Inbox.');
     // An Inbox item can have a day, so it keeps its own.
@@ -304,7 +369,7 @@ describe('the task popup', () => {
   it('keeps a one off’s date as it moves to a project, but not a repeat, and says so', async () => {
     const dated = await open('o1');
     let popup = await screen.findByRole('dialog', { name: 'Return the drill' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Drafts');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'Drafts, in Report');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Moved Return the drill to Report, Drafts.')).toBeVisible();
     expect(await record(dated.t, 'o1')).toMatchObject({ kind: 'project', milestone_id: 'm1', schedule: { type: 'once', from: '2026-11-07', to: null }, next_due: '2026-11-07' });
@@ -312,16 +377,16 @@ describe('the task popup', () => {
 
     const repeating = await open('o2');
     popup = await screen.findByRole('dialog', { name: 'Water the plants' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Project end');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'Report');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Moved Water the plants to Report, Project end and stopped it repeating.')).toBeVisible();
+    expect(await screen.findByText('Moved Water the plants to Report and stopped it repeating.')).toBeVisible();
     expect(await record(repeating.t, 'o2')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
   });
 
   it('keeps the date an Inbox item has as it becomes a one off', async () => {
     const { t } = await open('i2');
     const popup = await screen.findByRole('dialog', { name: 'Renew the passport' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'One offs');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'One offs');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Moved Renew the passport to One offs.');
     expect(await record(t, 'i2')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-16', to: '2026-11-20' }, next_due: '2026-11-16' });
@@ -355,11 +420,11 @@ describe('the task popup', () => {
 
 /** The popup's sections top to bottom, as its body lays them out. */
 function sections(popup: HTMLElement): string[] {
-  return [...popup.querySelector('.taskpopbody')!.children].flatMap((el) => {
-    if (el.matches('.blocksec')) return ['Time block'];
+  return [...popup.querySelectorAll('.taskpopbody > .poprun > *')].flatMap((el) => {
+    if (el.matches('.blocksec')) return [el.getAttribute('aria-label') ?? el.querySelector('h3')!.textContent!];
     if (el.matches('.taskacts')) return ['Actions'];
     if (el.matches('.estslider')) return ['Time estimate'];
-    if (el.querySelector('.ssfield')) return ['Belongs to'];
+    if (el.matches('.placefield')) return ['Belongs to'];
     if (el.matches('.taskpopdates')) return ['Dates'];
     if (el.querySelector('.tagfieldsec')) return ['Tags'];
     if (el.matches('.notesfield')) return ['Description'];
@@ -416,7 +481,7 @@ describe('the same popup wherever a task opens', () => {
     popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     // The block's own section takes the actions' place, with the block's Start now, Mark done and Move….
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-    expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
+    expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Mon Nov 2, 4pm to 5pm', 'Start now', 'Mark done', 'Move to…', 'Remove from calendar']);
     expect(filled(popup)).toEqual(['Save']);
   });
 });
@@ -796,7 +861,7 @@ describe("the popup's dates", () => {
     const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
     fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-05' } });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'One offs');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'One offs');
     expect(within(popup).getByLabelText('Day')).toHaveValue('2026-11-05');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Moved Call the bank to One offs.');
@@ -814,12 +879,12 @@ describe('the task popup after a failed save', () => {
   it('stays open as it was when Save fails', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Project end');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'Report');
     failNextSave(t);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Couldn't save your change.")).toBeVisible();
     expect(close).not.toHaveBeenCalled();
-    expect(within(popup).getByLabelText('Belongs to')).toHaveDisplayValue('Report, Project end');
+    expect(within(popup).getByRole('button', { name: 'Belongs to, Report' })).toBeVisible();
     expect((await record(t, 't1'))?.milestone_id).toBe('m1');
   });
 
@@ -881,20 +946,20 @@ describe('a web address in the task', () => {
   const attachmentsIn = (popup: HTMLElement) => within(popup).getByRole('region', { name: 'Attachments' });
 
   for (const layout of ['desktop', 'phone'] as const) {
-    it(`offers it first in Attachments; Add this link saves the link at once and puts the site's name in the name for Save (${layout})`, async () => {
+    it(`offers it under the name; Add this link saves the link at once and puts the site's name in the name for Save (${layout})`, async () => {
       const t = await openWith({ title: `Read ${SLEEP} before bed` }, layout);
       const popup = await screen.findByRole('dialog', { name: `Read ${SLEEP} before bed` });
       const add = await within(popup).findByRole('button', { name: 'Add this link: sleepfoundation.org' });
       const section = attachmentsIn(popup);
-      expect(section.querySelector('.attachname + .linkoffer')).toHaveTextContent('sleepfoundation.org? Add this link');
-      expect(buttonsIn(section)).toEqual(['Add this link', '', 'Add link']);
+      expect(popup.querySelector('.taskpoptop .linkoffer')).toHaveTextContent('sleepfoundation.org? Add this link');
+      expect(buttonsIn(section)).toEqual(['Add link']);
 
       await userEvent.click(add);
-      // The new link takes the line's place, with focus.
+      // The new link takes focus in Attachments, and the line goes.
       const link = await within(section).findByRole('link', { name: 'sleepfoundation.org' });
       await waitFor(() => expect(link).toHaveFocus());
       expect(link).toHaveAttribute('href', SLEEP);
-      expect(within(section).queryByRole('button', { name: /^Add this link/ })).toBeNull();
+      await waitFor(() => expect(within(popup).queryByRole('button', { name: /^Add this link/ })).toBeNull());
       expect(within(popup).getByRole('button', { name: 'Rename Read sleepfoundation.org before bed' })).toBeVisible();
       const [saved] = await listRecords(t.db, 'attachment');
       expect(saved).toMatchObject({ task_id: 't1', kind: 'link', name: 'sleepfoundation.org', url: SLEEP });
@@ -923,8 +988,8 @@ describe('a web address in the task', () => {
     await within(popup).findByRole('button', { name: 'Add this link: sleepfoundation.org' });
     expect(within(popup).queryByRole('button', { name: 'Add this link: cdc.example' })).toBeNull();
     await userEvent.click(within(popup).getByRole('button', { name: "Don't offer sleepfoundation.org again" }));
-    // Focus goes on to Add link, and the next address shows.
-    expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus();
+    // Focus goes to the name over it, and the next address shows.
+    expect(within(popup).getByRole('heading', { level: 2 })).toHaveFocus();
     await userEvent.click(await within(popup).findByRole('button', { name: 'Add this link: cdc.example' }));
     expect(await within(attachmentsIn(popup)).findByRole('link', { name: 'Sleep facts' })).toHaveAttribute('href', 'https://cdc.example/sleep');
     await waitFor(async () => expect((await record(t, 't1'))?.link_offers_answered).toHaveLength(2));
@@ -1022,7 +1087,7 @@ describe("the popup's tags", () => {
     });
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Remove tag calls' }));
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Run a marathon, No project');
+    await pickFrom(within(popup).getByRole('button', { name: /^Belongs to/ }), 'Run a marathon, No project');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Moved Draft the summary to Run a marathon, No project.');
     expect(await tagsOn(t, 't1')).toEqual(['errands']);

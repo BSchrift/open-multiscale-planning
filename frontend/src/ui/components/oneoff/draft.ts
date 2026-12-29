@@ -61,8 +61,9 @@ export interface OneOffDraft {
 
 export type TimeOfDayChoice = 'none' | 'between' | 'at';
 
-const asTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const asMinutes = (t: string): number | null => {
+/** Minutes into the day as an <input type="time"> value, and back; null for none or half a time. */
+export const asTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const asMinutes = (t: string): number | null => {
   const clock = /^([01]\d|2[0-3]):([0-5]\d)/.exec(t);
   return clock ? Number(clock[1]) * 60 + Number(clock[2]) : null;
 };

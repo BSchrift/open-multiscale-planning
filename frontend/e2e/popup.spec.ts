@@ -78,6 +78,8 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await page.keyboard.press('Escape');
   const unsaved = popup.getByRole('alert');
   await expect(unsaved).toHaveText("Your changes aren't saved.");
+  // Over the buttons, in view wherever the body is scrolled.
+  await expect(unsaved).toBeInViewport({ ratio: 1 });
   await expect(popup.getByRole('button', { name: 'Save' })).toBeFocused();
   // A tap outside keeps them too, as does the close button on desktop.
   await page.mouse.click(10, 10);
@@ -101,6 +103,8 @@ test('Cancel drops the popup’s changes, and Esc, the close button or a tap out
   await popup.getByRole('textbox', { name: 'Name' }).fill('  ');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(unsaved).toHaveText('Give it a title.');
+  await expect(unsaved).toBeInViewport({ ratio: 1 });
+  await expect(popup.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await popup.getByRole('textbox', { name: 'Name' }).fill('Draft the executive summary');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Changed Draft the executive summary.')).toBeVisible();

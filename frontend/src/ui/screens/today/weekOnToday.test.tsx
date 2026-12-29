@@ -189,16 +189,19 @@ describe("a task's block made shorter from its popup on Today", () => {
     await setWeekPick(w, MON, 't2', 60);
     await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('18:00'), tz: ZONE }, 'b4');
   };
-  /** The popup's Length slider, in 5-minute steps, set to `minutes`; then the popup is put away. */
-  const lengthOf = async (block: RegExp, title: string, minutes: number) => {
+  /** The end of the block's time in its popup set to `end`; then the popup is put away. */
+  const endAt = async (block: RegExp, title: string, end: string) => {
     await openFromDay(await screen.findByRole('slider', { name: block }, FIRST));
     const popup = await screen.findByRole('dialog', { name: title });
-    fireEvent.change(within(popup).getByRole('slider', { name: 'Length' }), { target: { value: String(minutes) } });
+    await userEvent.click(within(popup).getByRole('button', { name: /^Time, / }));
+    fireEvent.change(within(popup).getByLabelText('Ends at'), { target: { value: end } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save time' }));
+    await waitFor(() => expect(within(popup).queryByLabelText('Ends at')).toBeNull());
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   };
   const shorten = async () => {
-    await lengthOf(/^Paint the fence, 5pm to 6pm/, 'Paint the fence', 30);
+    await endAt(/^Paint the fence, 5pm to 6pm/, 'Paint the fence', '17:30');
     return screen.findByRole('group', { name: 'What about the other 30m?' });
   };
 
@@ -226,13 +229,13 @@ describe("a task's block made shorter from its popup on Today", () => {
 
   it("doesn't ask when a block gets longer, or for a practice's session", async () => {
     const t = await open({ seed: fence });
-    await lengthOf(/^Paint the fence, 5pm to 6pm/, 'Paint the fence', 75);
+    await endAt(/^Paint the fence, 5pm to 6pm/, 'Paint the fence', '18:15');
     await waitFor(async () => expect((await block('b4')(t))?.end).toBe(at('18:15')));
     expect(screen.queryByRole('group', { name: /^What about the other/ })).toBeNull();
 
     // Wednesday's session a quarter hour shorter: a practice has no rest to schedule.
     await userEvent.click((await strip())[2]!);
-    await lengthOf(/^Piano practice, 7am to 7:30am/, 'Piano practice', 15);
+    await endAt(/^Piano practice, 7am to 7:30am/, 'Piano practice', '07:15');
     await waitFor(async () => expect((await block('b2')(t))?.end).toBe(at('07:15', WED)));
     expect(screen.queryByRole('group', { name: /^What about the other/ })).toBeNull();
   });
@@ -624,11 +627,16 @@ describe("the week's blocks on Today's day", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:00', '2026-11-07')));
 
-    // Its Length slider, in 5-minute steps, as Week's popup had it: the way to change it without a drag.
+    // Its time is a field, whose end changes its length without a drag, with Undo.
     await openFromDay(await screen.findByRole('slider', { name: /^Draft the summary, 6pm to 7pm/ }));
-    const length = within(await screen.findByRole('dialog', { name: 'Draft the summary' })).getByRole('slider', { name: 'Length' });
-    expect(length).toHaveAttribute('step', '5');
-    fireEvent.change(length, { target: { value: '45' } });
+    const again = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(again).getByRole('button', { name: 'Time, Sat Nov 7, 6pm to 7pm' }));
+    expect(within(again).getByLabelText('Starts at')).toHaveFocus();
+    fireEvent.change(within(again).getByLabelText('Ends at'), { target: { value: '17:00' } });
+    await userEvent.keyboard('{Enter}');
+    expect(within(again).getByRole('alert')).toHaveTextContent('The end time must be after the start time.');
+    fireEvent.change(within(again).getByLabelText('Ends at'), { target: { value: '18:45' } });
+    await userEvent.click(within(again).getByRole('button', { name: 'Save time' }));
     await waitFor(async () => expect((await block('b1')(t))?.end).toBe(at('18:45', '2026-11-07')));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Draft the summary' })).getByRole('button', { name: 'Remove from calendar' }));
     expect(await screen.findByText("Removed Draft the summary from the calendar and moved it to To schedule.")).toBeVisible();

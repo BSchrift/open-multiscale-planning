@@ -33,6 +33,7 @@ export function PlaceField(props: {
         <PlacePicker
           label={label}
           anchor={field.current}
+          start
           groups={groups}
           value={value}
           onChoose={(key) => {

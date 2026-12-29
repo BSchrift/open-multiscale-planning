@@ -17,6 +17,7 @@ import { useApp } from '../../app/store';
 import { optionId, SearchList } from '../SearchList';
 import type { Choice } from '../SearchList';
 import { Sheet } from '../Sheet';
+import { useEscape } from '../useEscape';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { AS_TYPED, TagChooser, tagRows } from './TagChooser';
@@ -187,13 +188,19 @@ export function TagField(props: {
     } else if (key === ',' || key === ' ') {
       event.preventDefault();
       if (typed && put(typed)) setQ('');
-    } else if (key === 'Escape' && open) {
-      // The list closes; what holds the field stays open.
-      event.stopPropagation();
-      event.nativeEvent.stopImmediatePropagation();
-      setQ('');
     }
   };
+
+  // The list closes and what was typed goes; what holds the field stays open.
+  useEscape(
+    input,
+    !phone && q
+      ? () => {
+          setQ('');
+          setAt(0);
+        }
+      : null,
+  );
 
   const live = (
     <span className="sr tagfieldsaid" aria-live="polite">

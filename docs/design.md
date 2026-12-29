@@ -417,8 +417,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
   tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
   composed. The caller says which words get a fill.
+- **`PopupShell`**: the popup a task, a practice, a note and a planning block open in. Its body is groups
+  (`className="poprun"`) with a hairline between: what to do with it, with its block's section or **Unscheduled** first;
+  where and when it is; then what's in it. A blank name is said under the name, which Save goes back to, and anything else
+  over the buttons. A step open inside it, such as Add link's fields or a block's start and end, takes the one filled
+  button with `HoldPopupSave` until it closes, and closes on Esc with `useEscape`. On desktop it's up to 88% of the window
+  and 820px; at the accessibility sizes on phone it takes the screen's height, Save over Cancel at its foot.
 - **`TagField`**: an item's tags in the popups, Process and Capture's Add details, as removable `TagPill`s at Label
-  size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
+  size. With none, one Add tag line. On desktop, a combobox over a list under it: matching tags with their counts,
   then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;
   in the empty field Backspace or ← chooses the last pill and a second Backspace removes it. On phone, Add tag opens
   the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change

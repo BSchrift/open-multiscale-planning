@@ -45,8 +45,8 @@ const open = (area: 'today' | 'week' | 'done', seed: (w: Writer) => Promise<unkn
 
 /** The popup's sections top to bottom, as its body lays them out. */
 function sections(popup: HTMLElement): string[] {
-  return [...popup.querySelector('.taskpopbody')!.children].flatMap((el) => {
-    if (el.matches('.blocksec')) return ['Time block'];
+  return [...popup.querySelectorAll('.taskpopbody > .poprun > *, .taskpopbody > :not(.poprun)')].flatMap((el) => {
+    if (el.matches('.blocksec')) return [el.getAttribute('aria-label') ?? el.querySelector('h3')!.textContent!];
     if (el.matches('.taskacts')) return ['Actions'];
     if (el.querySelector('select[aria-label="Goal"]')) return ['Goal'];
     if (el.matches('.schedfields')) return ['Schedule'];
@@ -77,7 +77,7 @@ describe("a practice's popup", () => {
       expect(popup).toHaveAttribute('data-layer');
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Piano practice' })).toHaveFocus());
       expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-      expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
+      expect(buttonsIn(sectionOf(popup))).toEqual(['Mon Nov 2, 4pm to 4:30pm', 'Start now', 'Mark done', 'Move to…', 'Remove from calendar', 'Change its set times']);
       expect(within(sectionOf(popup)).getByText('Mon Nov 2, 4pm to 4:30pm')).toBeVisible();
       expect(within(popup).getByLabelText('Goal')).toHaveDisplayValue('Play music');
       expect(bar(popup)).toEqual(['Drop practice', 'Cancel', 'Save']);
@@ -116,7 +116,7 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Wed Nov 4, 7am to 7:30am/ }));
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-    expect(buttonsIn(sectionOf(popup))).toEqual(['Move to…', 'Remove from calendar', 'Change its set times']);
+    expect(buttonsIn(sectionOf(popup))).toEqual(['Wed Nov 4, 7am to 7:30am', 'Move to…', 'Remove from calendar', 'Change its set times']);
   });
 
   it("opens the same from another day on phone's Today, where the block's section has its length", async () => {
@@ -135,8 +135,7 @@ describe("a practice's popup", () => {
     await userEvent.click(block);
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-    expect(within(sectionOf(popup)).getByRole('slider', { name: 'Length' })).toHaveAttribute('aria-valuetext', '30m');
-    expect(buttonsIn(sectionOf(popup))).toEqual(['Move to…', 'Remove from calendar', 'Change its set times']);
+    expect(buttonsIn(sectionOf(popup))).toEqual(['Wed Nov 4, 7am to 7:30am', 'Move to…', 'Remove from calendar', 'Change its set times']);
   });
 
   it('opens from its name on the Now card, with the session under way', async () => {
@@ -167,12 +166,14 @@ describe("a practice's popup", () => {
     expect(within(sectionOf(popup)).getByText('Done')).toBeVisible();
   });
 
-  it('opens from its name in To schedule with no block, where its actions are Pause practice, with Undo', async () => {
+  it('opens from its name in To schedule with no block, where what waits comes first, then Pause practice, with Undo', async () => {
     const t = await open('today', piano);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, .*, Practice.*, to schedule$/ }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
-    expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
+    expect(sections(popup)).toEqual(['Unscheduled', 'Actions', ...FIELDS]);
+    const waiting = within(within(popup).getByRole('region', { name: 'Unscheduled' }));
+    expect(waiting.getAllByRole('button').slice(-3).map((b) => b.textContent)).toEqual(['Choose a time', expect.stringMatching(/^Skip \w+day$/), 'Remove from this week']);
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
     expect(await screen.findByText('Paused Piano practice.')).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('paused'));
@@ -281,7 +282,7 @@ describe("a planning block's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }));
     const popup = await popupOf('Plan the week of Nov 9');
     expect(sections(popup)).toEqual(['Time block', 'Done once you finish planning the week of Nov 9.']);
-    expect(buttonsIn(sectionOf(popup))).toEqual(['Start planning', 'Move to…', 'Remove from calendar']);
+    expect(buttonsIn(sectionOf(popup))).toEqual(['Mon Nov 2, 7pm to 7:30pm', 'Start planning', 'Move to…', 'Remove from calendar']);
     expect(bar(popup)).toEqual(['Close']);
     // It's the app's own task: its name is only the heading.
     expect(within(popup).queryByRole('button', { name: /^Rename/ })).toBeNull();

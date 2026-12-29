@@ -130,7 +130,7 @@ test("Pick's Add task and Add one off take a tag typed in the title", async ({ p
   const task = page.getByRole('form', { name: 'New task in Rye bread' });
   await tagAndSave(page, phone, task, task.getByLabel('Title'), TITLE, 'Add', 'pick-task');
   await expect(task.getByLabel('Title')).toHaveValue('');
-  await task.getByRole('button', { name: 'Close' }).click();
+  await (phone ? page.getByRole('dialog', { name: 'New task in Rye bread' }) : task).getByRole('button', { name: 'Close' }).click();
   await expect(row(TITLE)).toHaveText(['#errands']);
 
   await add(page.getByRole('button', { name: 'Add one off' }), 'One off');

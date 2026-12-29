@@ -892,8 +892,8 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   await field.fill('Return the books');
   // The grabber and the heading are one strip across the top, a tap target tall.
   await expectTapTarget(sheet.locator('.capgrab'));
-  // Cancel closes it too, for a screen reader or switch, which can't drag or reach the page behind.
-  await expectTapTarget(sheet.getByRole('button', { name: 'Cancel' }));
+  // The × closes it too, for a screen reader or switch, which can't drag or reach the page behind.
+  for (const name of ['Close', 'Cancel']) await expectTapTarget(sheet.getByRole('button', { name }));
   const rest = (await sheet.boundingBox())!.y;
   const scrim = () => sheet.evaluate((e) => Number(getComputedStyle(e.previousElementSibling!).opacity));
 
@@ -916,13 +916,13 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Far enough down, it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes
-  // back to the button that opened it, and Capture opens empty again.
+  // back to the button that opened it, and Capture opens with what was typed.
   expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
   await page.getByRole('button', { name: 'Capture a task' }).click();
-  await expect(field).toHaveValue('');
+  await expect(field).toHaveValue('Return the books');
 });
 
 // A real finger, which only Chromium's CDP can move: Playwright's WebKit can't, and the iPhone Simulator test drags the

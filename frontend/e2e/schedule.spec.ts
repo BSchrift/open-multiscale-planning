@@ -422,7 +422,8 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   const remove = page.getByRole('button', { name: 'Remove Email the team from this week' });
   await remove.click();
   const ask = page.getByRole('dialog', { name: 'Remove Email the team from this week' });
-  await expect(ask).toContainText("Remove Email the team from this week's plan? It stays in its project.");
+  await expect(ask.getByRole('heading', { name: 'Remove Email the team from this week?' })).toBeVisible();
+  await expect(ask).toContainText('It stays in its project.');
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
   // Scrolled up to Now, it's still drawn over it.
   for (const button of await ask.getByRole('button').all()) await expectOnTop(button);
@@ -462,7 +463,8 @@ test('phone: All tasks lists practices first, and a task comes out of this week 
   await expectTapTarget(remove);
   await remove.click();
   const ask = page.getByRole('dialog', { name: 'Remove Read the brief from this week' });
-  await expect(ask).toContainText("Remove Read the brief from this week's plan? It stays in its project.");
+  await expect(ask.getByRole('heading', { name: 'Remove Read the brief from this week?' })).toBeVisible();
+  await expect(ask).toContainText('It stays in its project.');
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expectTapTarget(ask.getByRole('button', { name: 'Cancel' }));
   await expectTapTarget(ask.getByRole('button', { name: 'Remove' }));

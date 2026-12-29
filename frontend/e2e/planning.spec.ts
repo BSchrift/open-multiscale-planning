@@ -387,7 +387,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   await page.keyboard.press('Enter');
   // With no milestone chosen, the next one goes to Project end.
   await expect(page.getByText('Added Outline chapter four to Write the report, 1h in this week.')).toBeVisible();
-  await form.getByRole('button', { name: 'Close' }).click();
+  await (phone ? page.getByRole('dialog', { name: 'New task in Write the report' }) : form).getByRole('button', { name: 'Close' }).click();
   await expect(report.getByRole('button', { name: '1h this week: Outline chapter four' })).toBeVisible();
   await expect(report.getByRole('button', { name: /Outline chapter three$/ })).toHaveCount(0);
 });

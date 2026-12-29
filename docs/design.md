@@ -554,8 +554,10 @@ The widgets (`frontend/ios/App/MultiscaleWidgets`) draw with the app's tokens, w
   7:58am", "Free until 11am", "Starts in 12 min", "Ends at 10:42am", "Inbox clear", "4 to sort". No line explains another.
 - **One look for a state.** The pause bars mean Paused and a clock means waiting. The sun stands only before a day with
   nothing left on it, and the app's mark before one with nothing to show. A state's icon and word come after the name.
+  Signed out, a widget with room for Sign in has its line over the button, centred, and no Inbox icon stands by Sign in.
 - **A name stands behind its kind's edge**, as on the calendars: solid for a project or planning, double for a practice,
-  dotted for a one off and dashed only for an Inbox item. The bar under the countdown takes the kind's colour.
+  dotted for a one off and dashed only for an Inbox item. The block under way keeps its whole edge, outside its ink frame.
+  The bar under the countdown takes the kind's colour.
 - **One filled button where one fits:** Start, Resume, Capture, Sign in, or the planning button, Start planning until
   planning the week has begun and Keep going after.
 - **At the accessibility sizes a widget keeps the name whole and its state in words,** in one column, with icons that grow

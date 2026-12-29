@@ -510,8 +510,11 @@ p {
   text-align: left;
 }
 
-/* WebKit ignores min-height on a native select, which would leave it under 44pt on iPhone. */
+/* WebKit ignores min-height on a native select, which would leave it under 44pt on iPhone. A choice longer than the field,
+   as at the larger text sizes, wraps rather than being cut off. */
 [data-layout='phone'] select.field {
+  white-space: normal;
+  overflow-wrap: anywhere;
   -webkit-appearance: none;
   appearance: none;
   padding-right: calc(var(--space-8) + var(--space-1));

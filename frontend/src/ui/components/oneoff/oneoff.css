@@ -23,6 +23,16 @@
   width: 100%;
 }
 
+/* On phone each is as wide as its longest choice, and goes to a line of its own once they don't all fit one. */
+[data-layout='phone'] .oorule {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+[data-layout='phone'] .oorule > * {
+  flex: 1 1 auto;
+}
+
 [data-layout] .ooslider {
   width: 100%;
   accent-color: var(--accent);

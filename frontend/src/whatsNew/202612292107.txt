@@ -1,0 +1,1 @@
+Closing Capture keeps what you typed for next time. Cancel clears it.

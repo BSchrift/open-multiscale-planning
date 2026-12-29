@@ -183,6 +183,16 @@
   z-index: calc(var(--z-overlay) + 2);
 }
 
+/* And a sheet it opens, such as Tags, Belongs to or Later, above it: a page's are all drawn at the layout's root, in the
+   order they open. */
+[data-layout='phone'] .sheet.taskpop ~ .scrim {
+  z-index: calc(var(--z-overlay) + 4);
+}
+
+[data-layout='phone'] .sheet.taskpop ~ .sheet {
+  z-index: calc(var(--z-overlay) + 5);
+}
+
 [data-layout='phone'] .taskpoptop {
   padding-top: 0;
 }
@@ -190,7 +200,7 @@
 [data-layout='phone'] .taskpopgrab {
   width: 36px;
   height: 5px;
-  margin: var(--space-2) auto var(--space-3);
+  margin: var(--space-1) auto 0;
   border-radius: var(--radius-block);
   background: var(--line);
 }

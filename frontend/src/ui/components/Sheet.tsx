@@ -82,7 +82,7 @@ export function Sheet(props: Partial<Heading> & {
       onScroll={(event) => event.target === event.currentTarget && event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
     >
       {phone && !props.ownTop && <div className="sheetgrab" aria-hidden="true" />}
-      {!props.ownTop && <SheetHead title={props.title ?? props.label} under={props.under} headRef={props.headRef} onClose={leave} />}
+      {!props.ownTop && <SheetHead title={props.title || props.label} under={props.under} headRef={props.headRef} onClose={leave} />}
       {props.children}
     </div>
   );

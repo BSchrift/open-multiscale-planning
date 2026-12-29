@@ -58,7 +58,7 @@
 
 /* On phone: a sheet with Capture's grabber, its buttons stacked at the foot, Back last. Its top drags it down to close. */
 [data-layout='phone'] .cldlg > .cltop {
-  padding: var(--space-4) var(--space-4) var(--space-4);
+  padding: var(--space-1) var(--space-4) var(--space-4);
   touch-action: none;
 }
 
@@ -76,7 +76,7 @@
 [data-layout='phone'] .clgrab {
   width: 36px;
   height: 5px;
-  margin: calc(-1 * var(--space-2)) auto var(--space-3);
+  margin: 0 auto var(--space-2);
   border-radius: var(--radius-block);
   background: var(--line);
 }

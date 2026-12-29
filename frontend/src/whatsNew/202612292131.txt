@@ -1,0 +1,1 @@
+On phone, Belongs to's list opens over a task's popup from Today's calendar, not under it.

@@ -498,7 +498,7 @@ p {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
-  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-4));
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-4)) calc(-1 * var(--space-1));
   padding-inline: var(--space-4) calc(var(--space-4) + (var(--icon-md) - var(--x)) / 2);
   border-bottom: var(--border-hairline) solid transparent;
   background: var(--raised);

@@ -50,7 +50,7 @@
   animation: missed-up var(--dur-slow) var(--ease);
 }
 [data-layout='phone'] .missed .misstop { touch-action: none; }
-[data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }
+[data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-1) auto 0; border-radius: var(--radius-block); background: var(--line); }
 [data-layout='phone'] .missed .missans { width: 44px; height: 44px; }
 [data-layout='phone'] .missstepper button { height: 44px; }
 /* Three answers with their words across a phone's width, each on one line. */

@@ -1,8 +1,8 @@
 // Planned, beside the list on desktop and as a tab on phone, named apart from This week, which goes back to the current
-// week: how what's planned splits between projects, practices and One offs (core/weekNumbers.ts), and each project
-// against its aim. How full the week is is Does it fit's ring. On desktop it holds Add suggested, Change aims, what
-// still needs you, and Continue, named with it; on phone, the week's tasks follow it, each with its time and a way out
-// of the week, and its name opens the task's popup.
+// week: how what's planned splits between projects, practices and One offs (core/weekNumbers.ts), then a row for each
+// project, Practices and One offs (Planned.tsx). How full the week is is Does it fit's ring. On desktop it holds Add
+// suggested, Change aims, what still needs you, and Continue, named with it; on phone, the week's tasks follow it, each
+// with its time and a way out of the week, and its name opens the task's popup.
 
 import { useId, useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
@@ -15,6 +15,7 @@ import { AimsPopover } from './Aims';
 import { aimWords, weekText } from './model';
 import { needOf, NeedYou } from './NeedYou';
 import type { PickProps } from './PickStep';
+import { AimBar, KindMark, PlannedRows } from './Planned';
 import { SuggestPreview } from './Suggest';
 import { TimePopover } from './TimePopover';
 import { Button } from '../../../components/ds/Button';
@@ -22,16 +23,12 @@ import { Icon } from '../../../components/ds/Icon';
 
 const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
 
+/** A project's aim on its heading in the list: its meter, then its figures. */
 export function AimMeter(props: { aim: AimRow }) {
-  const w = aimWords(props.aim);
   return (
     <>
-      <span className="mmeter" role="img" aria-label={w.alt}>
-        {/* Short of its aim, or past it, is calm blue, never amber or red, which say how full the week is. Green is met. */}
-        <span className={`mfill ${props.aim.got > props.aim.aim && !props.aim.skipped ? 'calm' : w.cls || 'calm'}`} style={{ width: `${props.aim.pct}%` }} />
-        <span className="mtick" style={{ left: `${props.aim.tickPct}%` }} />
-      </span>
-      <span>{w.value}</span>
+      <AimBar aim={props.aim} />
+      <span>{aimWords(props.aim).value}</span>
     </>
   );
 }
@@ -42,8 +39,8 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const suggestRef = useRef<HTMLButtonElement>(null);
   const aimsRef = useRef<HTMLButtonElement>(null);
   const namesId = useId();
+  const head = useRef<HTMLHeadingElement>(null);
   const need = needOf(view, props.next);
-  const oo = view.oneOffs.planned;
   const { preview } = props;
   const planned = model.numbers.planned;
   const scale = Math.max(planned.total + preview.project + preview.oneOff, 1);
@@ -54,7 +51,9 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const segs = KIND_LABELS.map(({ kind, label }) => ({ cls: KIND_SEG[kind], label, min: planned[kind], adds: kind === 'project' ? preview.project : kind === 'one_off' ? preview.oneOff : 0 }));
   return (
     <section className="card wkshape" aria-label="Planned">
-      <h3 className="ct">Planned</h3>
+      <h3 ref={head} className="ct" tabIndex={-1}>
+        Planned
+      </h3>
       <div className="shapebar">
         <div className="capbar" role="img" aria-label={segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}>
           {/* What a selection would add shows pale after its kind, before it's added. */}
@@ -72,19 +71,7 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
           </span>
         ))}
       </div>
-      <div className="wsrows">
-        {/* A project hidden outside this stretch, with nothing in the week or to aim for, has nothing to show here. */}
-        {view.projects.filter((p) => p.shown || p.planned > 0 || p.aim).map((p) => (
-          <div key={p.plan.project.id} className="wsr">
-            <span className="wn">{p.plan.project.title}</span>
-            {p.aim ? <AimMeter aim={p.aim} /> : <><span /><span className="wv">{`${formatMinutes(p.planned)}, no aim`}</span></>}
-          </div>
-        ))}
-        <div className="wsr oo">
-          <span className="wn">One offs</span>
-          {view.oneOffs.aim ? <AimMeter aim={view.oneOffs.aim} /> : <><span /><span className="wv">{`${formatMinutes(oo)}, no aim`}</span></>}
-        </div>
-      </div>
+      <PlannedRows {...props} head={head} />
       {!phone && (
         <>
           {view.hintMin > 0 && (
@@ -123,8 +110,9 @@ export function WeekList(props: PickProps) {
   // A task that needed a new time, once added, is listed under its project here.
   const asked = (project: string | null) => view.newTime.rows.filter((r) => (r.c.task.project_id ?? null) === project && (project !== null || r.oneOff));
   const all = [
-    ...view.projects.map((p) => ({ key: p.plan.project.id, name: p.plan.project.title, rows: [...asked(p.plan.project.id), ...p.groups.flatMap((g) => g.rows)] })),
-    { key: 'oneoffs', name: 'One offs', rows: [...asked(null), ...view.oneOffs.rows] },
+    ...view.projects.map((p) => ({ key: p.plan.project.id, mark: <KindMark />, name: p.plan.project.title, rows: [...asked(p.plan.project.id), ...p.groups.flatMap((g) => g.rows)] })),
+    ...view.backlogs.map((b) => ({ key: b.goalId, mark: <Icon name="goals" size={16} />, name: b.goal, rows: [...asked(b.plan.project.id), ...b.rows, ...b.later] })),
+    { key: 'oneoffs', mark: <KindMark kind="oo" />, name: 'One offs', rows: [...asked(null), ...view.oneOffs.rows] },
   ].map((g) => ({ ...g, rows: g.rows.filter((r) => !props.isDone(r)) }));
   // The task as it is now, so an open time popover follows it as an Undo is read back, even one that takes it out of the week.
   const timeFor = all.flatMap((g) => g.rows).find((r) => r.c.task.id === timeId);
@@ -136,7 +124,10 @@ export function WeekList(props: PickProps) {
         <section className="card wklist" aria-label="In this week">
           {groups.map((g) => (
             <div key={g.key}>
-              <h3 className="pig">{g.name}</h3>
+              <h3 className="pig">
+                {g.mark}
+                {g.name}
+              </h3>
               <ul className="picklist">
                 {g.rows.map((r) => (
                   <li key={r.c.task.id} className={`pi${r.oneOff ? ' oo' : ''}`}>

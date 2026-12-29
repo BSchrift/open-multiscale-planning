@@ -18,6 +18,55 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
 }
 
+test('a row in Planned opens its tasks, beside it with an arrow or in a sheet, to change their time or take them out', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openPick(page);
+  if (phone) await page.getByRole('button', { name: /^Planned, / }).click();
+  const card = page.getByRole('region', { name: 'Planned', exact: true });
+  const report = card.getByRole('button', { name: 'Write the quarterly report, 4h of 4h planned' });
+  // Nothing in the week and no aim, so no row.
+  await expect(card.getByRole('button', { name: /^Kitchen renovation/ })).toHaveCount(0);
+  if (phone) await expectTapTarget(report);
+  await report.click();
+  const popup = page.getByRole('dialog', { name: 'Write the quarterly report' });
+  await expect(popup).toContainText('2 tasks · 4h');
+  if (!phone) {
+    // The arrow's point is on the row, and the popup covers none of it.
+    const [tip, row, box] = [await popup.locator('.pointarrow').boundingBox(), await report.boundingBox(), await popup.boundingBox()];
+    expect(tip!.y + tip!.height / 2).toBeGreaterThan(row!.y);
+    expect(tip!.y + tip!.height / 2).toBeLessThan(row!.y + row!.height);
+    expect(Math.abs(tip!.x + tip!.width - row!.x)).toBeLessThanOrEqual(2);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(row!.x);
+  }
+  const time = (words: string) => popup.getByRole('button', { name: `${words} this week: Collect the sources` });
+  if (phone) await expectTapTarget(time('2h'));
+  await time('2h').click();
+  const slider = popup.getByRole('slider', { name: 'This week' });
+  await expect(slider).toBeFocused();
+  await slider.press('PageDown');
+  await expect(time('1h 30m')).toBeVisible();
+  await expect(popup).toContainText('2 tasks · 3h 30m');
+  await expect.poll(async () => (await readRecord(page, 'week_pick', 'pick:2026-11-16:r1'))?.minutes).toBe(90);
+  // On phone the sheet says it, with Undo; on desktop the toast does, and a press on it leaves the popup open.
+  await (phone ? popup : page).getByRole('button', { name: 'Undo' }).click();
+  await expect(time('2h')).toBeVisible();
+
+  await popup.getByRole('button', { name: 'Remove Write chapter one from this week' }).click();
+  await expect(popup).toContainText('1 task · 2h');
+  await expect(popup.getByRole('button', { name: 'Remove Collect the sources from this week' })).toBeFocused();
+
+  // The task's own popup is over this one, which is still there when it closes.
+  await popup.getByRole('button', { name: 'Collect the sources', exact: true }).click();
+  const task = page.getByRole('dialog', { name: 'Collect the sources' });
+  await expect(task.getByRole('button', { name: 'Mark done', exact: true }).first()).toBeVisible();
+  await expectOnTop(task.getByRole('heading', { name: 'Collect the sources' }));
+  await page.keyboard.press('Escape');
+  await expect(task).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Write the quarterly report, 2h of 4h planned' })).toBeFocused();
+});
+
 const project = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const row = (page: Page, title: string) => page.locator('li', { has: page.getByRole('button', { name: `Edit task ${title}`, exact: true }) });
 

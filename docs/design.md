@@ -252,7 +252,9 @@ tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, 
 named in full for screen readers.
 
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
-inline before the name, wherever a project's own row sits among tasks and milestones, as in planning.
+inline before the name, wherever a project's own row sits among tasks and milestones, as in planning. Where practices and
+One offs sit among projects, as in planning's Planned and Review's Aims, theirs is the same mark in their own colour,
+`projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon.
 
 ## Components
 
@@ -404,7 +406,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the end, six before Show N more, and a mouse drags one onto the calendar. Week's times say their day, Tue 5pm.
 - **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
   Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
-  toast over one goes unheard. Around the sheet and what changes things in it; on desktop the toast says it.
+  toast over one goes unheard. Around the sheet and what changes things in it, or around a whole screen with `on` while
+  its sheet is open; on desktop the toast says it.
 - **A task's row in a list of its own** (`TaskRow`, in `components`): a project's milestones, a goal's own tasks, One
   offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
   edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
@@ -446,7 +449,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   column of fixed width: on desktop it looks like text, with a wash and a text cursor on hover; on phone it sits in a
   quiet capsule. It opens a field in its place, the same size, that takes "5h 20m", "5:20", "320m" or "1.5h"; a number
   on its own is hours under 10 and minutes from 10, or always hours with `kind="aim"`. Enter, Tab or a click away sets
-  it, rounded to 5 minutes and up to 99h 55m (`max`), with the thumb at the end past 16h; Esc puts the old value back.
+  it, rounded to 5 minutes, up to 99h 55m (`max`) and no less than `min`, such as what's on the calendar already, where
+  the thumb stops too, with the thumb at the end past 16h; Esc puts the old value back.
   Esc and Enter stop at the field, and focus goes back to the slider. Text that isn't a time gets a red edge and "Not a
   time" laid over the space below, so nothing moves. In the iPhone app the value opens the system's hours and minutes
   wheel instead, in a popover at the value (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99
@@ -460,6 +464,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
   section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
   focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+- **`Popover`** (`components/Popover.tsx`), also built before the folder: a small editor in place, below what it's in on
+  desktop and a sheet on phone. Given the row it's about, `<Popover label="Kitchen renovation" at={row}>`, it's beside
+  that row with an arrow at it, so the list's other rows stay in sight, and one press on another row goes on to that
+  one's. It's on the row's left, or its right with no room there, or in a window with room for neither, under or over it;
+  it keeps 16px from the window's edges and scrolls inside when it's taller. It's 360px wide, `--raised` edged in
+  `--line`, since its arrow is over a card, with `--shadow-2`, and the arrow is a square on its corner, 8px out. It takes
+  focus, and Esc, a press outside or the row closes it and gives focus back. What it says on phone is in the sheet
+  (`SheetSays`). The rows in planning's Planned open one: a task a line, its name, its time in Pick's pill, which opens
+  its slider under it, and × to take it out of the week.
 - **`InfoTip`**: the ⓘ, for what something on the screen means or does, never opened in place, which would push what's
   below it down: `<InfoTip label="What pausing does">One or two short sentences.</InfoTip>`. The label names the button
   and its popover. The button is the `info` icon in `--ink-2`, 36px on desktop and 44pt on phone. The popover is

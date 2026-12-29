@@ -305,6 +305,21 @@ describe('typing an exact time', () => {
     expect(screen.getByRole('button', { name: '20h, edit time estimate' })).toBeInTheDocument();
   });
 
+  it('goes no lower than its least, dragged, by keys or typed, and passes nothing on for a move that ends there', async () => {
+    const { onChange, user, slider } = setup({ value: 90, min: 60 });
+    move(slider, [75, 60, 45, 30]);
+    expect(slider).toHaveAttribute('aria-valuetext', '1h');
+    fireEvent.change(slider);
+    expect(onChange.mock.calls).toEqual([[60]]);
+    move(slider, [45, 30]);
+    fireEvent.change(slider);
+    fireEvent.keyDown(slider, { key: 'Home' });
+    await user.click(screen.getByRole('button', { name: /edit time estimate/ }));
+    await user.keyboard('20m{Enter}');
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(slider).toHaveValue(String(placeOf(60)));
+  });
+
   it('sets none from an empty field or 0', async () => {
     const { onChange, user } = setup();
     await user.click(screen.getByRole('button', { name: /edit time estimate/ }));

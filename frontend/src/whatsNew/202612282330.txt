@@ -1,0 +1,1 @@
+In weekly planning's Planned, a project opens its tasks, to change their time or remove them.

@@ -125,7 +125,10 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await expect(places).toHaveCount(NAMES.length);
     const drawn = await places.evaluateAll((all) =>
       all.map((e) => {
-        const [row, when] = [e.getBoundingClientRect(), e.querySelector('.pkend')!.getBoundingClientRect()];
+        // The words themselves, since under a long name their line's own spacing reaches a hair past the row.
+        const words = document.createRange();
+        words.selectNodeContents(e.querySelector('.pkend')!);
+        const [row, when] = [e.getBoundingClientRect(), words.getBoundingClientRect()];
         return { inside: when.left >= row.left && when.right <= row.right && when.bottom <= row.bottom, whole: e.scrollWidth <= e.clientWidth };
       }),
     );

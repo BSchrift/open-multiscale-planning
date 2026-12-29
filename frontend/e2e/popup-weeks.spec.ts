@@ -163,11 +163,11 @@ test('asks about a block still to come as Save takes its task out of the week, o
   await expect(take).toBeFocused();
   await expect(take).toBeInViewport({ ratio: 1 });
   expect(await take.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'over the popup').toBe(true);
-  // On desktop it stands on Save, inside the popup's sides.
+  // On desktop it hangs from Save, or stands on it with no room below, inside the popup's sides.
   if (!phone) {
     const [q, p, s] = [(await ask.boundingBox())!, (await popup.boundingBox())!, (await popup.getByRole('button', { name: 'Save' }).boundingBox())!];
     expect(q.x >= p.x && q.x + q.width <= p.x + p.width, 'inside the popup').toBe(true);
-    expect(s.y - (q.y + q.height)).toBeCloseTo(4, 0);
+    expect(q.y > s.y ? q.y - (s.y + s.height) : s.y - (q.y + q.height)).toBeCloseTo(4, 0);
   }
   await page.screenshot({ path: info.outputPath('ask.png') });
   await page.keyboard.press('Escape');

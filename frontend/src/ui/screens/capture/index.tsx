@@ -53,7 +53,6 @@ import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
-import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -896,10 +895,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   if (phone) {
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
-      <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+      <Sheet label="Capture" ownTop onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}${big ? ' big' : ''}`} onSubmit={submit}>
           {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
-          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
+          <div className="capgrab">
             <div className="capgrabber" aria-hidden="true" />
             <label className="strong" htmlFor={ids.field}>
               {`Capture to ${place}`}

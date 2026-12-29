@@ -248,6 +248,7 @@
   .foldbox,
   .foldin,
   [data-arrive],
+  .pane[data-hand],
   .pane[data-enter],
   .pane[data-enter='back'],
   .pane[data-leave='next'],

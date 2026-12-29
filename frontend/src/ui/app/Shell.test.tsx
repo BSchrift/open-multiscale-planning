@@ -442,6 +442,53 @@ describe('navigation', () => {
   });
 });
 
+describe('swiping back on phone', () => {
+  const goal = async (w: Writer) => {
+    await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'g1');
+  };
+  /** A finger from the left edge to past halfway of a 390px page, let go at rest. */
+  const swipe = () => {
+    Object.defineProperty(document.getElementById('main')!, 'clientWidth', { value: 390, configurable: true });
+    const at = (x: number) => ({ clientX: x, clientY: 400, button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true });
+    fireEvent.pointerDown(document.querySelector('.pane[aria-hidden="false"]')!, at(8));
+    for (const x of [30, 120, 300, 300]) fireEvent.pointerMove(window, at(x));
+    fireEvent.pointerUp(window, at(300));
+  };
+  const open = async () => {
+    const t = await renderApp({ layout: 'phone', seed: goal });
+    await userEvent.click(await screen.findByRole('button', { name: 'Plan' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread\. / }));
+    await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread' });
+    return t;
+  };
+
+  it('goes where Back goes, with focus where Back puts it, and nowhere from a tab', async () => {
+    await open();
+    swipe();
+    const card = await screen.findByRole('button', { name: /^Learn to bake bread\. / });
+    expect(screen.queryByRole('button', { name: /^Back to / })).toBeNull();
+    expect(card).toHaveFocus();
+    swipe();
+    expect(screen.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  });
+
+  it.each(['a swipe', 'Back'])("asks before %s drops a goal's new name", async (way) => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'More for Learn to bake bread' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    const name = screen.getByLabelText('Goal name');
+    const leave = () => (way === 'Back' ? fireEvent.click(screen.getByRole('button', { name: 'Back to Plan' })) : swipe());
+    await userEvent.type(name, ' daily');
+    leave();
+    expect(await screen.findByText("Your changes aren't saved. Save them, or Cancel to drop them.")).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    expect(name).toHaveValue('Learn to bake bread daily');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    leave();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+  });
+});
+
 describe('appearance', () => {
   it("tells the native window and status bar this device's appearance at launch, and each change", async () => {
     localStorage.setItem('multiscale.appearance', 'dark');

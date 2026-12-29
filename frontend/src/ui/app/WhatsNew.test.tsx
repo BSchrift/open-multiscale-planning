@@ -124,20 +124,21 @@ describe("what's new on the iPhone", () => {
     expect(seen()).toBe(String(NEWEST));
   });
 
-  it('puts the lines away on a swipe down, but not on a short or sideways one', async () => {
+  it('puts the lines away on a swipe down from its top, as every sheet on phone, but not on a short one', async () => {
     sawUpTo(NEWEST - 1);
     await renderApp(IPHONE);
     await settle();
-    const sheet = await screen.findByRole('dialog', { name: TITLE });
-    const swipe = (dx: number, dy: number) => {
-      fireEvent.touchStart(sheet, { touches: [{ clientX: 200, clientY: 500 }] });
-      fireEvent.touchEnd(sheet, { changedTouches: [{ clientX: 200 + dx, clientY: 500 + dy }] });
+    const heading = await screen.findByRole('heading', { name: TITLE });
+    const swipe = (dy: number) => {
+      fireEvent.pointerDown(heading, { clientY: 500, button: 0, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerMove(window, { clientY: 500 + dy, pointerId: 1 });
+      fireEvent.pointerMove(window, { clientY: 500 + dy, pointerId: 1 });
+      fireEvent.pointerUp(window, { clientY: 500 + dy, pointerId: 1 });
     };
-    swipe(0, 20);
-    swipe(120, 60);
+    swipe(10);
     expect(whatsNew()).toBeVisible();
     expect(seen()).toBe(String(NEWEST - 1));
-    swipe(10, 120);
+    swipe(120);
     expect(whatsNew()).toBeNull();
     expect(seen()).toBe(String(NEWEST));
   });

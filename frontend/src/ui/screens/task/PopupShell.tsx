@@ -60,7 +60,7 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} onClose={props.onClose ?? props.leave}>
+    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} ownTop onClose={props.onClose ?? props.leave}>
       {props.before}
       <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">

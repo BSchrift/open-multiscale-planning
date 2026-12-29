@@ -10,6 +10,7 @@ import { getRecord, transact } from '../../core/records';
 import { recorded } from '../../core/undo';
 import { createTestPlatform } from '../../platform/testing';
 import { PaneShown } from '../app/nav';
+import { UNSAVED, useLeave } from './editors/useLeave';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, EstimateSlider } from './EstimateSlider';
@@ -999,6 +1000,85 @@ describe('Sheet', () => {
     expect(sheet).toBeInTheDocument();
     expect(sheet).not.toBeVisible();
     if (layout === 'phone') expect(document.querySelector('.scrim')).not.toBeVisible();
+  });
+
+  describe('on phone, dragged down by its top', () => {
+    /** A finger down on `el`, moved `dy` down and let go. jsdom runs no animation, so it closes or settles at once. */
+    const drag = (el: Element, dy: number) => {
+      fireEvent.pointerDown(el, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      for (let i = 1; i <= 4; i++) fireEvent.pointerMove(window, { clientY: 200 + (dy * i) / 4, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerUp(window, { clientY: 200 + dy, pointerId: 1, pointerType: 'touch' });
+    };
+    const strip = () => document.querySelector('.sheetgrab')!;
+
+    it('closes from its strip, its heading and a button beside that, and from nothing under them', async () => {
+      const [onClose, pressed] = [vi.fn(), vi.fn()];
+      await inApp(
+        <Sheet label="Edit" onClose={onClose}>
+          <div className="between">
+            <h2>Edit</h2>
+            <button onClick={pressed}>Done</button>
+          </div>
+          <p>Under it</p>
+          <h2>Further down</h2>
+        </Sheet>,
+        'phone',
+      );
+      for (const [i, el] of [strip(), screen.getByRole('heading', { name: 'Edit' }), screen.getByText('Done')].entries()) {
+        drag(el, 12);
+        expect(onClose).toHaveBeenCalledTimes(i);
+        drag(el, 120);
+        expect(onClose).toHaveBeenCalledTimes(i + 1);
+      }
+      for (const el of [screen.getByText('Under it'), screen.getByText('Further down')]) drag(el, 300);
+      expect(onClose).toHaveBeenCalledTimes(3);
+      // A tap there that wobbles is still a tap.
+      const done = screen.getByText('Done');
+      fireEvent.pointerDown(done, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerMove(window, { clientY: 206, pointerId: 1, pointerType: 'touch' });
+      expect(screen.getByRole('dialog').style.transform).toBe('');
+      fireEvent.pointerUp(window, { clientY: 206, pointerId: 1, pointerType: 'touch' });
+      expect(onClose).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks before it drops changes not saved, and stays', async () => {
+      const onClose = vi.fn();
+      function Editor() {
+        const [name, setName] = useState('First loaf');
+        const [error, setError] = useState('');
+        const { saveRef, leave } = useLeave(name !== 'First loaf', onClose, setError);
+        return (
+          <Sheet label="Edit" onClose={leave}>
+            <form>
+              <h2>Edit</h2>
+              <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <p>{error}</p>
+              <button ref={saveRef}>Save</button>
+            </form>
+          </Sheet>
+        );
+      }
+      await inApp(<Editor />, 'phone');
+      const top = screen.getByRole('heading', { name: 'Edit' });
+      await userEvent.type(screen.getByLabelText('Name'), '!');
+      drag(top, 200);
+      expect(screen.getByText(UNSAVED)).toBeVisible();
+      expect(screen.getByText('Save')).toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog').style.transform).toBe('');
+      await userEvent.type(screen.getByLabelText('Name'), '{Backspace}');
+      drag(top, 200);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("a sheet that draws its own top has no second strip, and desktop's dialog has none", async () => {
+      const view = await inApp(<Sheet label="Edit" ownTop onClose={() => undefined}><div className="capgrab">Edit</div></Sheet>, 'phone');
+      expect(document.querySelector('.sheetgrab')).toBeNull();
+      view.unmount();
+      await inApp(<Host layout="desktop" />);
+      await userEvent.click(screen.getByText('open'));
+      expect(document.querySelector('.sheetgrab')).toBeNull();
+    });
   });
 
   it('closes from the backdrop but not from inside', async () => {

@@ -71,7 +71,7 @@ const BUSY_CHECK_MS = 250;
  * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
  * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
  */
-export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
+export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; ownTop?: boolean; children: ReactNode }) {
   const { layout } = useApp();
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
@@ -92,7 +92,7 @@ export function PromptFrame(props: { label: string; said?: string; asked?: boole
   if (!ready) return null;
   if (layout === 'phone' || props.sheet) {
     return (
-      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})}>
+      <Sheet label={props.label} onClose={props.onClose} {...(props.tall ? { tall: true } : {})} {...(props.sheet ? { className: props.sheet } : {})} ownTop={!!props.ownTop}>
         {props.children}
       </Sheet>
     );

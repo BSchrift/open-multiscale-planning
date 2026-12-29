@@ -6,7 +6,7 @@ import type { Writer } from '../../core/records';
 import type { WidgetSnapshot } from '../../core/widgetSnapshot';
 import { memoryWidgets } from '../../platform/memory';
 import type { AppSync } from '../../core/syncRunner';
-import { renderApp } from './testing';
+import { fakeSync, renderApp } from './testing';
 
 // The harness's Monday Nov 2, 2pm in Chicago. One block began at 1:30pm and hasn't been started; one is at 4pm.
 const at = (time: string) => `2026-11-02T${time}:00Z`;
@@ -193,6 +193,24 @@ describe('the widgets’ links', () => {
     await waitFor(() => expect(document.documentElement.dataset.screen).toBe('capture'), { timeout: 5000 });
     act(() => t.platform.openAppLink({ screen: 'inbox' }));
     await waitFor(() => expect(document.documentElement.dataset.screen).toBe('inbox'), { timeout: 5000 });
+  }, 30_000);
+
+  it('open Settings at Account to sign in, and the sign-in page over it once signed out', async () => {
+    const sync = fakeSync();
+    const t = await renderApp({ seed, kind: 'ios', layout: 'phone', sync });
+    await waitFor(() => expect(document.documentElement.dataset.screen).toBe('today'), { timeout: 5000 });
+    const signIn = async () => {
+      act(() => t.platform.openAppLink({ screen: 'settings', section: 'account' }));
+      await waitFor(() => expect(document.documentElement.dataset.screen).toBe('settings'), { timeout: 5000 });
+      expect(await screen.findByRole('heading', { name: 'Account' }, { timeout: 5000 })).toBeVisible();
+    };
+    await signIn();
+    // Signed in again since the widget was drawn, there's nothing to start.
+    expect(sync.signIn).not.toHaveBeenCalled();
+    act(() => t.platform.openAppLink({ screen: 'inbox' }));
+    await setMeta(t.db, META.lastSyncError, 'sign_in_expired');
+    await signIn();
+    await waitFor(() => expect(sync.signIn).toHaveBeenCalledOnce(), { timeout: 5000 });
   }, 30_000);
 
   it('open Today with the linked block in view and focused', async () => {

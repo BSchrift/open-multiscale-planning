@@ -25,7 +25,7 @@ final class WeekTests: XCTestCase {
         XCTAssertEqual(w.days.map(\.isToday), [false, false, true, false, false, false, false])
         XCTAssertEqual(w.mostMinutes, 255)
         XCTAssertEqual(w.aims.map(\.name.text), ["Garden", "Multiscale", "One offs"])
-        XCTAssertEqual(w.aims.map(\.line), ["1h of 2h", "7h 30m of 8h", "1h of 2h"])
+        XCTAssertEqual(w.aims.map(\.line), ["1h planned of 2h", "7h 30m planned of 8h", "1h planned of 2h"])
         XCTAssertEqual(w.aims.map(\.fraction), [0.5, 0.9375, 0.5])
         XCTAssertEqual(w.aims.map(\.status?.pill), ["Behind", "On track", nil])
         XCTAssertEqual(w.practices.map(\.name.text), ["Piano", "Run"])
@@ -88,7 +88,7 @@ final class WeekTests: XCTestCase {
         let w = week("encrypted")
         XCTAssertEqual(w.aims.map(\.name), [WidgetText("Garden", sensitive: true), WidgetText("Acme work"), WidgetText("One offs")])
         XCTAssertEqual(w.aims[1].said, "a project in Acme work")
-        XCTAssertEqual(w.aims[1].line, "7h 30m of 8h")
+        XCTAssertEqual(w.aims[1].line, "7h 30m planned of 8h")
         XCTAssertEqual(w.practices.map(\.name), [WidgetText("Piano", sensitive: true), WidgetText("Acme work")])
         XCTAssertEqual(w.practices[1].said, "a practice in Acme work")
     }
@@ -99,28 +99,28 @@ final class WeekTests: XCTestCase {
                             .init(name: "None", kind: .project, plannedMinutes: 60, aimMinutes: 0, status: nil)]
         }
         XCTAssertEqual(w.aims.map(\.fraction), [1, 0])
-        XCTAssertEqual(w.aims[0].line, "10h of 8h")
+        XCTAssertEqual(w.aims[0].line, "10h planned of 8h")
     }
 
     func testVoiceOverReadsTheWeekInOrderOfImportance() {
-        let days = "Planned: Monday 4 hours 15 minutes, Tuesday 1 hour 45 minutes, Wednesday, today, 4 hours, Thursday 1 hour, Friday none, Saturday 1 hour, Sunday none."
-        let aims = "Aims: Garden 1 hour of 2 hours planned, Behind. Multiscale 7 hours 30 minutes of 8 hours planned, On track. One offs 1 hour of 2 hours planned."
+        let days = "Monday, 4 hours 15 minutes planned. Tuesday, 1 hour 45 minutes planned. Wednesday, today, 4 hours planned. Thursday, 1 hour planned. Friday, nothing planned. Saturday, 1 hour planned. Sunday, nothing planned."
+        let aims = "Aims: Garden 1 hour planned of 2 hours, Behind. Multiscale 7 hours 30 minutes planned of 8 hours, On track. One offs 1 hour planned of 2 hours."
         XCTAssertEqual(week("now").label(large: false), "This week, Nov 16 to 22. \(days) \(aims)")
         XCTAssertEqual(week("now").label(large: true), "This week, Nov 16 to 22. \(days) \(aims) Practices: Piano 1 of 2 sessions, Run 2 of 3 sessions.")
         // Only what's drawn is read, when there's room for fewer.
         XCTAssertEqual(week("now").label(large: true, aimsShown: 1, practicesShown: 1),
-                       "This week, Nov 16 to 22. \(days) Aims: Garden 1 hour of 2 hours planned, Behind. Practices: Piano 1 of 2 sessions.")
-        XCTAssertEqual(week("stale").label(large: false), "This week, Nov 16 to 22. \(days) \(aims) Synced at 7:58am.")
+                       "This week, Nov 16 to 22. \(days) Aims: Garden 1 hour planned of 2 hours, Behind. Practices: Piano 1 of 2 sessions.")
+        XCTAssertEqual(week("stale").label(large: false), "This week, Nov 16 to 22. \(days) \(aims) Synced 7:58am.")
         XCTAssertEqual(week("encrypted").label(large: true),
-                       "This week, Nov 16 to 22. \(days) Aims: Garden 1 hour of 2 hours planned, Behind. a project in Acme work 7 hours 30 minutes of 8 hours planned, On track. One offs 1 hour of 2 hours planned. Practices: Piano 1 of 2 sessions, a practice in Acme work 2 of 3 sessions.")
+                       "This week, Nov 16 to 22. \(days) Aims: Garden 1 hour planned of 2 hours, Behind. a project in Acme work 7 hours 30 minutes planned of 8 hours, On track. One offs 1 hour planned of 2 hours. Practices: Piano 1 of 2 sessions, a practice in Acme work 2 of 3 sessions.")
         XCTAssertEqual(week("now").label(large: true, redacted: true),
-                       "This week, Nov 16 to 22. \(days) Aims: a project 1 hour of 2 hours planned, Behind. a project 7 hours 30 minutes of 8 hours planned, On track. One offs 1 hour of 2 hours planned. Practices: a practice 1 of 2 sessions, a practice 2 of 3 sessions.")
+                       "This week, Nov 16 to 22. \(days) Aims: a project 1 hour planned of 2 hours, Behind. a project 7 hours 30 minutes planned of 8 hours, On track. One offs 1 hour planned of 2 hours. Practices: a practice 1 of 2 sessions, a practice 2 of 3 sessions.")
         XCTAssertEqual(week("now", at: "2026-11-18T18:04:00Z") { $0.week!.aims = [] }.label(large: false), "This week, Nov 16 to 22. \(days) No weekly aims.")
         XCTAssertEqual(week("empty").label(large: false), "This week, Nov 16 to 22, isn't planned yet.")
         XCTAssertEqual(week("signedout").label(large: true), "This week. Sign in to see your week.")
-        XCTAssertEqual(WeekState(.missing, at: Date()).label(large: true), "This week. Open Multiscale once to show your week here.")
-        XCTAssertEqual(WeekState(.tooNew, at: Date()).label(large: true), "This week. Open Multiscale to update this widget.")
-        XCTAssertEqual(week("now", at: "2026-11-23T17:00:00Z").label(large: true), "This week, Nov 23 to 29. Open Multiscale to show this week here.")
+        XCTAssertEqual(WeekState(.missing, at: Date()).label(large: true), "This week. Open Multiscale.")
+        XCTAssertEqual(WeekState(.tooNew, at: Date()).label(large: true), "This week. Open Multiscale.")
+        XCTAssertEqual(week("now", at: "2026-11-23T17:00:00Z").label(large: true), "This week, Nov 23 to 29. Open Multiscale.")
     }
 
     func testLengthsAreSpokenInFull() {
@@ -154,7 +154,7 @@ final class WeekTests: XCTestCase {
         XCTAssertEqual(w.mode, .planned)
         XCTAssertEqual(w.range, "Nov 16 to 22")
         XCTAssertEqual(w.days.first { $0.isToday }?.name, "Friday")
-        XCTAssertEqual(w.aims.map(\.line), ["6h 30m of 8h", "1h of 2h"])
+        XCTAssertEqual(w.aims.map(\.line), ["6h 30m planned of 8h", "1h planned of 2h"])
         XCTAssertEqual(w.practices.map(\.line), ["2 of 3", "1 of 2"])
     }
 }

@@ -15,18 +15,18 @@ final class WordsTests: XCTestCase {
         XCTAssertEqual(state("start").nowNextLabel(medium: true),
                        "Now and next. Write widget spec, 9am to 10:30am, not started. Next at 11am: Call the dentist.")
         XCTAssertEqual(state("paused").nowNextLabel(medium: true),
-                       "Now and next. Paused for 12 minutes: Write widget spec. Ends at 10:42am unless you resume. Next at 11am: Call the dentist.")
+                       "Now and next. Paused 12 minutes: Write widget spec. Ends at 10:42am. Next at 11am: Call the dentist.")
         XCTAssertEqual(state("next").nowNextLabel(medium: true),
                        "Now and next. Free until 11am. Next: Call the dentist, starts at 11am. After that at 1pm: Review pull requests.")
         XCTAssertEqual(state("next").nowNextLabel(medium: false), "Now and next. Free until 11am. Next: Call the dentist, starts at 11am.")
         XCTAssertEqual(state("empty").nowNextLabel(medium: true), "Now and next. Nothing planned today. This week isn't planned yet.")
         XCTAssertEqual(state("finished").nowNextLabel(medium: true),
-                       "Now and next. Nothing else planned today. 2 done, 1 partly, 1 not done, 1 to answer. Tomorrow at 9am: Draft release notes.")
+                       "Now and next. Nothing else planned today. 1 done, 3 hours 14 minutes worked, 1 to answer. Tomorrow at 9am: Draft release notes.")
         XCTAssertEqual(state("signedout").nowNextLabel(medium: true), "Now and next. Sign in to see your day.")
-        XCTAssertEqual(WidgetState(.missing, at: Date()).nowNextLabel(medium: true), "Now and next. Open Multiscale once to show your day here.")
-        XCTAssertEqual(WidgetState(.tooNew, at: Date()).nowNextLabel(medium: true), "Now and next. Open Multiscale to update this widget.")
+        XCTAssertEqual(WidgetState(.missing, at: Date()).nowNextLabel(medium: true), "Now and next. Open Multiscale.")
+        XCTAssertEqual(WidgetState(.tooNew, at: Date()).nowNextLabel(medium: true), "Now and next. Open Multiscale.")
         XCTAssertEqual(state("stale").nowNextLabel(medium: false),
-                       "Now and next. Now: Write widget spec, 9am to 10:30am, ends at 10:30am. Synced at 7:58am.")
+                       "Now and next. Now: Write widget spec, 9am to 10:30am, ends at 10:30am. Synced 7:58am.")
     }
 
     /// An hour or more of pause is read in words, not as "1h 10m", which VoiceOver reads letter by letter.
@@ -35,7 +35,7 @@ final class WordsTests: XCTestCase {
         let i = s.blocks.firstIndex { $0.id == "spec" }!
         s.blocks[i].pausedAt = Fixtures.instant("2026-11-18T16:54:00Z")
         XCTAssertTrue(WidgetState(.ok(s), at: Fixtures.moment("paused")).nowNextLabel(medium: false)
-            .hasPrefix("Now and next. Paused for 1 hour 10 minutes: Write widget spec."))
+            .hasPrefix("Now and next. Paused 1 hour 10 minutes: Write widget spec."))
     }
 
     func testAnEncryptedSpacesBlockIsReadByItsSpace() {
@@ -45,7 +45,7 @@ final class WordsTests: XCTestCase {
 
     func testALockedPhoneHidingNamesReadsThePlaceholdersInstead() {
         XCTAssertEqual(state("now").nowNextLabel(medium: true, redacted: true),
-                       "Now and next. Now: block in progress, 9am to 10:30am, ends at 10:30am. Next at 11am: next block.")
+                       "Now and next. Now: current block, 9am to 10:30am, ends at 10:30am. Next at 11am: next block.")
         // The space's name stays, as the spaces spec keeps it on the Lock Screen.
         XCTAssertEqual(state("encrypted").nowNextLabel(medium: false, redacted: true),
                        "Now and next. Now: a block in Acme work, 9am to 10:30am, ends at 10:30am.")
@@ -73,11 +73,11 @@ final class WordsTests: XCTestCase {
     }
 
     func testCaptureSaysHowFullTheInboxIs() {
-        XCTAssertEqual(state("inbox").captureLabel, "Capture. 4 in Inbox.")
-        XCTAssertEqual(state("inbox").inboxLine, "4 in Inbox")
-        XCTAssertEqual(state("now").inboxLine, "Inbox is empty")
-        XCTAssertEqual(state("signedout").captureLabel, "Capture. Sign in to Multiscale first.")
-        XCTAssertEqual(state("signedout").inboxLine, "Sign in first")
+        XCTAssertEqual(state("inbox").captureLabel, "Capture. Inbox, 4 to sort.")
+        XCTAssertEqual(state("inbox").inboxLine, "4 to sort")
+        XCTAssertEqual(state("now").inboxLine, "Inbox clear")
+        XCTAssertEqual(state("signedout").captureLabel, "Capture. Sign in.")
+        XCTAssertEqual(state("signedout").inboxLine, "Sign in")
         XCTAssertEqual(WidgetState(.missing, at: Date()).inboxLine, "Inbox")
         XCTAssertEqual(WidgetState(.missing, at: Date()).captureLabel, "Capture. Inbox.")
     }
@@ -86,10 +86,41 @@ final class WordsTests: XCTestCase {
         XCTAssertEqual(Format.minutes(45), "45m")
         XCTAssertEqual(Format.minutes(120), "2h")
         XCTAssertEqual(Format.minutes(90), "1h 30m")
-        XCTAssertEqual(Format.pause(1), "1 minute")
-        XCTAssertEqual(Format.pause(12), "12 minutes")
-        XCTAssertEqual(Format.pause(70), "1h 10m")
-        XCTAssertEqual(Format.pause(12, short: true), "12 min")
-        XCTAssertEqual(Format.pause(70, short: true), "1h 10m")
+        XCTAssertEqual(Format.running(12), "12 min")
+        XCTAssertEqual(Format.running(70), "1h 10m")
+    }
+
+    /// One phrase for each fact, on every widget.
+    func testEachFactHasOnePhrase() {
+        XCTAssertEqual(state("now").leftLine, "26 min left")
+        XCTAssertEqual(state("now", at: "2026-11-18T18:04:30Z").leftLine, "26 min left")
+        XCTAssertEqual(state("now", at: "2026-11-18T17:15:00Z").leftLine, "1h 15m left")
+        XCTAssertEqual(state("paused").pausedLine, "Paused 12 min")
+        XCTAssertEqual(state("paused").leftLine, "38 min left")
+        XCTAssertEqual(state("paused").endsLine, "Ends at 10:42am")
+        XCTAssertEqual(state("stale").syncedLine, "Synced 7:58am")
+        XCTAssertNil(state("now").syncedLine)
+        XCTAssertEqual(state("next").freeLine, "Free until 11am")
+        XCTAssertEqual(state("next").startsLine, "Starts in 12 min")
+        XCTAssertEqual(state("next", at: "2026-11-18T19:16:00Z").startsLine, "Starts at 1pm")
+    }
+
+    /// The planning button says Keep going once planning the week has begun, and Start planning before, or from an app that
+    /// doesn't write it.
+    func testThePlanningButtonFollowsThePlan() {
+        XCTAssertEqual(state("empty").planTitle, "Start planning")
+        XCTAssertEqual(state("begun").planTitle, "Keep going")
+        XCTAssertEqual(WeekState(Fixtures.loaded("begun"), at: Fixtures.moment("begun")).planTitle, "Keep going")
+        var old = Fixtures.snapshot("begun")
+        old.days = old.days.map { Snapshot.Day(date: $0.date, weekPlanned: $0.weekPlanned) }
+        XCTAssertEqual(WidgetState(.ok(old), at: Fixtures.moment("begun")).planTitle, "Start planning")
+    }
+
+    /// Today has no sign-in, so every signed-out widget opens Settings, Account.
+    func testSignedOutWidgetsOpenSignIn() {
+        XCTAssertEqual(state("signedout").home.absoluteString, "multiscale://settings?section=account")
+        XCTAssertEqual(WeekState(Fixtures.loaded("signedout"), at: Fixtures.moment("signedout")).link, WidgetLink.signIn)
+        XCTAssertEqual(state("now").home, WidgetLink.today)
+        XCTAssertEqual(WidgetState(.missing, at: Date()).home, WidgetLink.today)
     }
 }

@@ -88,4 +88,21 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(WidgetTimeline.relevance(WidgetState(Fixtures.loaded("finished"), at: Fixtures.moment("finished"))).score, 0.1)
         XCTAssertEqual(WidgetTimeline.relevance(WidgetState(Fixtures.loaded("empty"), at: Fixtures.moment("empty"))).score, 0.1)
     }
+
+    /// "26 min left" needs an entry a minute, which only the accessibility text sizes ask for.
+    func testMinutesLeftHaveAnEntryAMinute() {
+        let loaded = Fixtures.loaded("now")
+        let now = Fixtures.moment("now")
+        let end = Fixtures.instant("2026-11-18T18:30:00Z")
+        let plain = WidgetTimeline.entryDates(loaded, from: now).filter { $0 < end }
+        XCTAssertEqual(plain, [now])
+        let counted = WidgetTimeline.entryDates(loaded, from: now, minutesLeft: true).filter { $0 < end }
+        XCTAssertEqual(counted.count, 26)
+        XCTAssertEqual(counted.map { WidgetState(loaded, at: $0).minutesLeft }, Array((1...26).reversed()))
+        // Nothing to count while paused, or before a start.
+        for name in ["paused", "start"] {
+            let at = Fixtures.moment(name)
+            XCTAssertEqual(WidgetTimeline.entryDates(Fixtures.loaded(name), from: at, minutesLeft: true), WidgetTimeline.entryDates(Fixtures.loaded(name), from: at))
+        }
+    }
 }

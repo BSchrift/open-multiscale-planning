@@ -93,6 +93,9 @@ export async function widgetScenario(name: WidgetScenario, driver: SqlDriver): P
     if (name === 'finished') {
       await done(w, 'dentist', 'not', pst('11:16'));
       await done(w, 'prs', 'partly', pst('14:01'));
+      // Ticked with no block, the day's one finish: a block answered Done finishes nothing by itself here.
+      await w.create('task', { kind: 'one_off', title: 'Water the plants', done_at: pst('15:20') }, 'plants-task');
+      await w.create('task_completion', { task_id: 'plants-task', done_at: pst('15:20') }, 'plants-done');
     }
   });
   await setMeta(db, META.lastSyncAt, name === 'stale' ? pst('7:58') : SCENARIO_AT[name]);

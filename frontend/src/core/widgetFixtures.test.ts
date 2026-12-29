@@ -10,14 +10,15 @@
 //   overlays.json          a snapshot and the actions queued on it, and the blocks as the app leaves them once applied:
 //                          what the widget shows straight after a tap, before the app has opened
 //   times.json             times of day as the app writes them, which the widgets must write the same way
-//   weeks.json             weeks and lengths of time as the app writes them: "Nov 16 to 22", its days, and "1h 30m"
+//   weeks.json             weeks, lengths of time and days as the app writes them: "Nov 16 to 22", its days, "1h 30m" and
+//                          "Wednesday Nov 18"
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { currentBlock, nextBlock } from './blocks';
 import { fixedClock } from './clock';
-import { formatMinutes, formatTime, formatWeekRange, localDate, today, weekDates } from './dates';
+import { dayRange, formatDayLong, formatMinutes, formatTime, formatWeekRange, localDate, spokenMinutes, today, weekDates } from './dates';
 import type { BlockRow } from './queries';
 import { transact } from './records';
 import { nodeSqliteDriver } from '../platform/node-sqlite';
@@ -129,6 +130,16 @@ describe('the widget contract fixtures', () => {
     // Call the dentist with half of a pair in its title, as pasted text can have: the widget reads the replacement character.
     const titles = await scenario('now', (d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === 'dentist' ? { ...b, title: 'Call the dentist \uD83D' } : b)) }));
     all.push(['titles', titles.snapshot, SCENARIO_AT.now]);
+    // Planning in progress with an Inbox item after it, for the two edges with no kind's colour.
+    const plain = await scenario('now', (d) => ({
+      ...d,
+      blocks: d.blocks.map((b) =>
+        b.id === 'spec' ? { ...b, title: 'Plan the week', task_kind: 'planning' } : b.id === 'dentist' ? { ...b, title: 'Look up train times', task_kind: 'inbox' } : b,
+      ),
+    }));
+    all.push(['planning', plain.snapshot, SCENARIO_AT.now]);
+    const begun = await scenario('empty', (d) => ({ ...d, days: d.days.map((day) => ({ ...day, planningBegun: true })) }));
+    all.push(['begun', begun.snapshot, SCENARIO_AT.empty]);
     for (const [name, snapshot, at] of all) {
       fixture(`snapshots/${name}.json`, snapshot);
       states[name] = moments(snapshot, at).map((m) => stateAt(snapshot, m));
@@ -149,6 +160,8 @@ describe('the widget contract fixtures', () => {
       encrypted: 'now',
       inbox: 'now',
       titles: 'now',
+      planning: 'now',
+      begun: 'empty',
     });
   });
 
@@ -222,7 +235,8 @@ describe('the widget contract fixtures', () => {
     const starts = ['2026-11-16', '2026-11-30', '2026-12-28', '2027-03-08', '2026-10-26', '2028-02-28'];
     fixture('weeks.json', {
       weeks: starts.map((start) => ({ start, range: formatWeekRange(start), days: weekDates(start) })),
-      minutes: [0, 5, 45, 60, 90, 390, 480, 600, 1439].map((minutes) => ({ minutes, text: formatMinutes(minutes) })),
+      minutes: [0, 1, 5, 45, 60, 90, 390, 480, 600, 1439].map((minutes) => ({ minutes, text: formatMinutes(minutes), said: spokenMinutes(minutes) })),
+      dates: ['2026-11-18', '2026-12-31', '2027-01-01', '2027-03-14'].map((date) => ({ instant: dayRange(date, ZONE).from_utc, zone: ZONE, text: formatDayLong(date) })),
     });
   });
 });

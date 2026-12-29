@@ -78,7 +78,8 @@ enum Render {
         let result = draw(view, size: size, look: look, text: text.size, redacted: redacted)
         let label = (name + [look.rawValue, text.name]).joined(separator: " ")
         XCTAssertTrue(fits(result), "\(label) needs \(result.needed) in \(result.room)", file: file, line: line)
-        XCTAssertGreaterThan(inked(result.image, look: look), 0.01, "\(label) is empty", file: file, line: line)
+        // A large widget that only asks for the app is one short line in the middle.
+        XCTAssertGreaterThan(inked(result.image, look: look), 0.005, "\(label) is empty", file: file, line: line)
         save(result.image, name + [look.rawValue, text.name])
     }
 }

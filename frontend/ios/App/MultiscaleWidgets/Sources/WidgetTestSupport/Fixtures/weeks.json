@@ -82,39 +82,75 @@
   "minutes": [
     {
       "minutes": 0,
-      "text": "0m"
+      "text": "0m",
+      "said": "0 minutes"
+    },
+    {
+      "minutes": 1,
+      "text": "1m",
+      "said": "1 minute"
     },
     {
       "minutes": 5,
-      "text": "5m"
+      "text": "5m",
+      "said": "5 minutes"
     },
     {
       "minutes": 45,
-      "text": "45m"
+      "text": "45m",
+      "said": "45 minutes"
     },
     {
       "minutes": 60,
-      "text": "1h"
+      "text": "1h",
+      "said": "1 hour"
     },
     {
       "minutes": 90,
-      "text": "1h 30m"
+      "text": "1h 30m",
+      "said": "1 hour 30 minutes"
     },
     {
       "minutes": 390,
-      "text": "6h 30m"
+      "text": "6h 30m",
+      "said": "6 hours 30 minutes"
     },
     {
       "minutes": 480,
-      "text": "8h"
+      "text": "8h",
+      "said": "8 hours"
     },
     {
       "minutes": 600,
-      "text": "10h"
+      "text": "10h",
+      "said": "10 hours"
     },
     {
       "minutes": 1439,
-      "text": "23h 59m"
+      "text": "23h 59m",
+      "said": "23 hours 59 minutes"
+    }
+  ],
+  "dates": [
+    {
+      "instant": "2026-11-18T08:00:00Z",
+      "zone": "America/Los_Angeles",
+      "text": "Wednesday Nov 18"
+    },
+    {
+      "instant": "2026-12-31T08:00:00Z",
+      "zone": "America/Los_Angeles",
+      "text": "Thursday Dec 31"
+    },
+    {
+      "instant": "2027-01-01T08:00:00Z",
+      "zone": "America/Los_Angeles",
+      "text": "Friday Jan 1"
+    },
+    {
+      "instant": "2027-03-14T08:00:00Z",
+      "zone": "America/Los_Angeles",
+      "text": "Sunday Mar 14"
     }
   ]
 }

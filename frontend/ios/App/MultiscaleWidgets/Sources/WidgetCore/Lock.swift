@@ -5,8 +5,9 @@ import Foundation
 /// for iOS to hide on a locked phone with Lock Screen widget access off; `redacted` is that phone, which reads the
 /// placeholders instead. An encrypted space's block shows its space's name, which is never hidden.
 extension WidgetState {
-    /// The mark before the inline line: the live dot while a block runs, a clock while something waits.
-    public enum InlineMark: Equatable, Sendable { case live, clock, today }
+    /// The mark before a line: the live dot while a block runs, the pause bars while it's paused, a clock while something
+    /// waits, the sun for a day with nothing left on it, and the app's own mark when there's no day to show.
+    public enum Mark: Equatable, Sendable { case live, pause, clock, today, app }
 
     /// What the rectangular card shows under its name.
     public enum LockFoot: Equatable, Sendable {
@@ -18,22 +19,33 @@ extension WidgetState {
     }
 
     public struct LockCard: Equatable, Sendable {
-        public let eyebrow: String
+        /// None for a message, whose title says it all.
+        public let eyebrow: String?
+        /// Before the eyebrow, only where its state has one.
+        public let mark: Mark?
         public let title: WidgetText
         public let foot: LockFoot
         /// What VoiceOver reads, without the widget's name.
         let said: String
+
+        init(eyebrow: String? = nil, mark: Mark? = nil, title: WidgetText, foot: LockFoot = .none, said: String) {
+            (self.eyebrow, self.mark, self.title, self.foot, self.said) = (eyebrow, mark, title, foot, said)
+        }
     }
 
     /// The countdown circle: a ring of time spent, and what sits inside it.
     public struct LockRing: Equatable, Sendable {
         public enum Middle: Equatable, Sendable {
-            case countdown, paused, notStarted
+            case countdown, paused
+            /// A block not started yet, by its start, under a clock.
+            case notStarted(String)
             /// Whole minutes to the next block, in the hour before it.
             case minutes(Int)
             /// The next block's time, further off.
             case at(String)
             case today
+            /// No day to show: signed out, or nothing to read yet.
+            case app
         }
 
         public let middle: Middle
@@ -58,14 +70,14 @@ extension WidgetState {
     // MARK: Inline
 
     /// One short line beside the date, "Until 10:30am · Write widget spec", and what VoiceOver reads of it.
-    public func inline(redacted: Bool = false) -> (mark: InlineMark, text: WidgetText, said: String) {
+    public func inline(redacted: Bool = false) -> (mark: Mark, text: WidgetText, said: String) {
         switch mode {
         case .now, .paused, .start:
             let c = current!
             let n = lockName(c, current: true, redacted: redacted)
             switch mode {
             case .now: return (.live, line("Until \(time(c.end)) · \(n.shown.text)", n), "Now: \(n.said), until \(time(c.end))")
-            case .paused: return (.clock, line("Paused · \(n.shown.text)", n), "Paused: \(n.said)")
+            case .paused: return (.pause, line("Paused · \(n.shown.text)", n), "Paused: \(n.said)")
             default: return (.clock, line("Not started · \(n.shown.text)", n), "\(n.said), not started")
             }
         case .free:
@@ -77,13 +89,11 @@ extension WidgetState {
         case .finished:
             guard let t = tomorrow else { return (.today, WidgetText("Nothing else planned today"), "Nothing else planned today") }
             let n = lockName(t, current: false, redacted: redacted)
-            return (.today, line("Tomorrow \(time(t.start)) · \(n.shown.text)", n), "Tomorrow at \(time(t.start)): \(n.said)")
+            return (.today, line("Tomorrow, \(time(t.start)) · \(n.shown.text)", n), "Tomorrow at \(time(t.start)): \(n.said)")
         case .signedOut:
-            return (.today, WidgetText("Sign in to Multiscale"), "Sign in to Multiscale")
-        case .noData:
-            return (.today, WidgetText("Open Multiscale"), "Open Multiscale once to show your day")
-        case .tooNew:
-            return (.today, WidgetText("Open Multiscale"), "Open Multiscale to update this widget")
+            return (.app, WidgetText("Sign in to Multiscale"), "Sign in to Multiscale")
+        case .noData, .tooNew:
+            return (.app, WidgetText("Open Multiscale"), "Open Multiscale")
         }
     }
 
@@ -104,28 +114,24 @@ extension WidgetState {
         case .now:
             let c = current!
             let n = lockName(c, current: true, redacted: redacted)
-            let synced = staleSince.map { " Synced at \(time($0))." } ?? ""
+            let synced = syncedLine.map { " \($0)." } ?? ""
             return LockCard(eyebrow: "Now, until \(time(c.end))", title: n.shown, foot: .countdown, said: "Now: \(n.said), ends at \(time(c.end)).\(synced)")
         case .start:
             let c = current!
             let n = lockName(c, current: true, redacted: redacted)
-            return LockCard(eyebrow: "Now, \(time(c.start)) to \(time(c.end))", title: n.shown, foot: .words(["Not started"]),
+            return LockCard(eyebrow: "\(time(c.start)) to \(time(c.end))", title: n.shown, foot: .words(["Not started"]),
                             said: "\(n.said), \(time(c.start)) to \(time(c.end)), not started.")
         case .paused:
             let c = current!
             let n = lockName(c, current: true, redacted: redacted)
-            let ends = time(endsIfResumed ?? c.end)
-            return LockCard(eyebrow: "Paused for \(Format.pause(pausedMinutes))", title: n.shown,
-                            foot: .words(["Ends at \(ends) unless you resume", "Ends at \(ends)"]),
-                            said: "Paused: \(n.said). Ends at \(ends) unless you resume.")
+            return LockCard(eyebrow: pausedLine, mark: .pause, title: n.shown, foot: .words([endsLine!]), said: "Paused: \(n.said). \(endsLine!).")
         case .free:
             let next = nextToday!
             let n = lockName(next, current: false, redacted: redacted)
-            let starts = minutesToNext.map { "Starts in \($0) min" } ?? "Starts at \(time(next.start))"
-            return LockCard(eyebrow: "Free until \(time(next.start)). Next:", title: n.shown, foot: .words([starts]),
-                            said: "Free until \(time(next.start)). Next: \(n.said).")
+            return LockCard(eyebrow: "Next, \(time(next.start))", title: n.shown, foot: .words([minutesToNext == nil ? freeLine! : startsLine!]),
+                            said: "\(freeLine!). Next: \(n.said).")
         case .empty:
-            return LockCard(eyebrow: "Today", title: WidgetText("Nothing planned"), foot: .none, said: "Nothing planned today.")
+            return LockCard(eyebrow: "Today", title: WidgetText("Nothing planned"), said: "Nothing planned today.")
         case .finished:
             let answer: String = {
                 guard case let .words(w) = toAnswerFoot else { return "" }
@@ -138,11 +144,9 @@ extension WidgetState {
             return LockCard(eyebrow: "Tomorrow, \(time(t.start))", title: n.shown, foot: toAnswerFoot,
                             said: "Tomorrow at \(time(t.start)): \(n.said).\(answer)")
         case .signedOut:
-            return LockCard(eyebrow: "Multiscale", title: WidgetText("Sign in to see your day"), foot: .none, said: "Sign in to see your day.")
-        case .noData:
-            return LockCard(eyebrow: "Multiscale", title: WidgetText("Open the app once"), foot: .none, said: "Open Multiscale once to show your day.")
-        case .tooNew:
-            return LockCard(eyebrow: "Multiscale", title: WidgetText("Open the app to update"), foot: .none, said: "Open Multiscale to update this widget.")
+            return LockCard(title: WidgetText("Sign in to see your day"), said: "Sign in to see your day.")
+        case .noData, .tooNew:
+            return LockCard(title: WidgetText("Open Multiscale"), said: "Open Multiscale.")
         }
     }
 
@@ -155,9 +159,10 @@ extension WidgetState {
         switch mode {
         case .now: LockRing(middle: .countdown, fill: spentFraction)
         case .paused: LockRing(middle: .paused, fill: spentFraction)
-        case .start: LockRing(middle: .notStarted, fill: 0)
+        case .start: LockRing(middle: .notStarted(time(current!.start)), fill: 0)
         case .free: LockRing(middle: minutesToNext.map { .minutes($0) } ?? .at(time(nextToday!.start)), fill: 0)
-        case .empty, .finished, .signedOut, .noData, .tooNew: LockRing(middle: .today, fill: 0)
+        case .empty, .finished: LockRing(middle: .today, fill: 0)
+        case .signedOut, .noData, .tooNew: LockRing(middle: .app, fill: 0)
         }
     }
 
@@ -167,7 +172,7 @@ extension WidgetState {
         func name(_ b: Snapshot.Block, current: Bool) -> String { lockName(b, current: current, redacted: redacted).said }
         switch mode {
         case .now: return "Countdown for \(name(current!, current: true)), ends at \(time(current!.end))."
-        case .paused: return "Countdown for \(name(current!, current: true)), paused. Ends at \(time(endsIfResumed ?? current!.end)) unless you resume."
+        case .paused: return "Countdown for \(name(current!, current: true)), paused. \(endsLine!)."
         case .start: return "Countdown for \(name(current!, current: true)), not started."
         case .free: return "Next: \(name(nextToday!, current: false)), starts at \(time(nextToday!.start))."
         case .empty: return "Nothing planned today."
@@ -180,12 +185,6 @@ extension WidgetState {
     /// The Inbox circle: the count, with shares still waiting, up to three figures; none before the first snapshot or
     /// once signed out.
     public var inboxCircle: (count: String?, said: String) {
-        guard let inbox else { return (nil, "Inbox.") }
-        let count = inbox > 999 ? "999+" : "\(inbox)"
-        switch inbox {
-        case 0: return (count, "Inbox is empty.")
-        case 1: return (count, "Inbox, 1 item.")
-        default: return (count, "Inbox, \(inbox) items.")
-        }
+        (inbox.map { $0 > 999 ? "999+" : "\($0)" }, "\(inboxSaid).")
     }
 }

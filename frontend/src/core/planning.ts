@@ -269,13 +269,16 @@ export function blockAhead(p: Pick<WeekPlanning, 'task' | 'blocks'>, clock: Cloc
   return p.blocks.find((b) => !b.ended_at && instantMs(b.end) > clock.now());
 }
 
+/** Whether planning a week has begun: opened for it, or time spent on it. */
+export const planningBegun = (plan: WeekPlan | null | undefined): boolean => !!(plan?.planning_started_at || plan?.planning_min);
+
 /**
  * What the row says once something has happened: 'stopped' once planning began and wasn't finished, 'passed' when its
  * block went by unopened, else 'ask'. Null while a planning block is under way or still to come.
  */
 export function rowState(p: WeekPlanning, clock: Clock): 'ask' | 'passed' | 'stopped' | null {
   if (blockAhead(p, clock)) return null;
-  if (p.plan?.planning_started_at || p.plan?.planning_min) return 'stopped';
+  if (planningBegun(p.plan)) return 'stopped';
   return p.blocks.some((b) => !b.started_at && instantMs(b.end) <= clock.now()) ? 'passed' : 'ask';
 }
 

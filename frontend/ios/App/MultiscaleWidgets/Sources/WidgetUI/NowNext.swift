@@ -19,7 +19,7 @@ public struct NowNextView: View {
         self.size = size
     }
 
-    /// The accessibility text sizes, where a widget keeps only its title and the one thing about it that matters now.
+    /// The accessibility text sizes, where a widget keeps only its title, its state in words and its one button.
     private var large: Bool { textSize.isAccessibilitySize }
 
     /// A locked phone with Lock Screen widget access off hides names, and VoiceOver then reads the placeholders.
@@ -30,32 +30,30 @@ public struct NowNextView: View {
         return redacted ? name.redacted(current: current) : name
     }
 
+    private var label: String { state.nowNextLabel(medium: size == .medium, redacted: redacted) }
+
     public var body: some View {
+        Group {
+            if large { accessible } else { columns }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(palette.ink)
+    }
+
+    private var columns: some View {
         HStack(alignment: .top, spacing: 14) {
-            Group {
-                if large {
-                    accessibleMain
-                } else {
-                    ViewThatFits(in: .vertical) {
-                        main(detail: .full)
-                        main(detail: .noBar)
-                        main(detail: .least)
-                    }
-                }
+            ViewThatFits(in: .vertical) {
+                main(detail: .full)
+                main(detail: .noBar)
+                main(detail: .least)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(state.nowNextLabel(medium: size == .medium, redacted: redacted))
+            .accessibilityLabel(label)
             if size == .medium, let side = sideKind {
-                Group {
-                    if large {
-                        self.side(side, withNext: false, compact: true)
-                    } else {
-                        ViewThatFits(in: .vertical) {
-                            self.side(side, withNext: true)
-                            self.side(side, withNext: false)
-                        }
-                    }
+                ViewThatFits(in: .vertical) {
+                    self.side(side, withNext: true)
+                    self.side(side, withNext: false)
                 }
                 .frame(width: side == .wide ? 150 : 128)
                 .frame(maxHeight: .infinity, alignment: .top)
@@ -63,7 +61,6 @@ public struct NowNextView: View {
                 .overlay(alignment: .leading) { palette.hairline.frame(width: 1) }
             }
         }
-        .foregroundStyle(palette.ink)
     }
 
     // MARK: The main column
@@ -74,116 +71,139 @@ public struct NowNextView: View {
     @ViewBuilder
     private func main(detail: Detail) -> some View {
         let eyebrow = detail != .least
+        let lines = detail == .least ? 1 : 2
         VStack(alignment: .leading, spacing: 6) {
             switch state.mode {
             case .now:
                 let c = state.current!
                 if eyebrow { Eyebrow(text: "Now, until \(time(c.end))") { LiveDot() } }
-                title(c, lines: detail == .least ? 1 : 2)
+                title(c, lines: lines)
                 Spacer(minLength: 0)
                 Countdown(state: state)
-                if let since = state.staleSince { SyncedLine(since: since, state: state) } else if detail == .full { SpentBar(state: state) }
+                if let synced = state.syncedLine { SyncedLine(words: synced) } else if detail == .full { SpentBar(state: state) }
             case .start:
                 let c = state.current!
-                if eyebrow { Eyebrow(text: size == .small ? "\(time(c.start)) to \(time(c.end))" : "Now, \(time(c.start)) to \(time(c.end))") { Icon(name: .clock, size: 12) } }
-                title(c, lines: detail == .least ? 1 : 2)
+                if eyebrow { Eyebrow(text: "\(time(c.start)) to \(time(c.end))") { mark(.clock) } }
+                title(c, lines: lines)
                 Spacer(minLength: 0)
-                Text("Not started").font(Type.meta).foregroundStyle(palette.ink2).lineLimit(1)
-                if let since = state.staleSince, detail == .full { SyncedLine(since: since, state: state) }
+                line("Not started")
+                if let synced = state.syncedLine, detail == .full { SyncedLine(words: synced) }
             case .paused:
-                let c = state.current!
-                if eyebrow { Eyebrow(text: "Paused for \(Format.pause(state.pausedMinutes, short: size == .small))") { Icon(name: .pause, size: 12) } }
-                title(c, lines: size == .small || detail == .least ? 1 : 2)
+                if eyebrow { Eyebrow(text: state.pausedLine) { mark(.pause) } }
+                title(state.current!, lines: lines)
                 Spacer(minLength: 0)
                 Countdown(state: state)
-                if detail != .least, let ends = state.endsIfResumed {
-                    Text("Ends at \(time(ends)) unless you resume").font(Type.caption).foregroundStyle(palette.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                if detail == .full { Text(state.endsLine!).font(Type.caption).foregroundStyle(palette.ink2).lineLimit(1) }
             case .free:
-                let n = state.nextToday!
-                if eyebrow { Eyebrow(text: size == .small ? "Free until \(time(n.start))" : "Free until \(time(n.start)). Next:") { Icon(name: .clock, size: 12) } }
-                title(n, current: false, lines: detail == .least ? 1 : 2)
+                if eyebrow { Eyebrow(text: state.freeLine!) { mark(.clock) } }
+                if detail == .full { Eyebrow(text: "Next") { EmptyView() } }
+                title(state.nextToday!, current: false, lines: lines)
                 Spacer(minLength: 0)
-                Text(state.minutesToNext.map { "Starts in \($0) min" } ?? "Starts at \(time(n.start))")
-                    .font(Type.meta).foregroundStyle(palette.ink2).lineLimit(1)
+                line(state.startsLine!)
             case .empty:
                 Message(icon: .today, head: "Nothing planned today", sub: state.weekPlanned || detail == .least ? nil : "This week isn't planned yet")
             case .finished:
-                // At larger text the eyebrow goes first, then the tallies.
-                if detail == .full { Eyebrow(text: "Today") { Icon(name: .today, size: 12) } }
-                Text("Nothing else planned today").font(Type.heading).fixedSize(horizontal: false, vertical: true)
+                Message(icon: .today, head: "Nothing else planned today")
                 Spacer(minLength: 0)
-                if detail != .least { counts }
+                // At larger text what the day came to goes first.
+                if detail != .least { DoneRow(state: state) }
             case .signedOut:
-                Message(icon: .today, head: "Sign in to see your day", sub: size == .medium && detail == .full ? "Your blocks show here after you sign in." : nil)
-            case .noData:
-                Message(icon: .today, head: "Open Multiscale once to show your day here")
-            case .tooNew:
-                Message(icon: .today, head: "Open Multiscale to update this widget")
+                Message(head: "Sign in to see your day")
+            case .noData, .tooNew:
+                Message(head: "Open Multiscale")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// At the accessibility sizes: the title on up to two lines, then the countdown or what's next, and nothing else. The
-    /// text stops growing at AX1, the largest at which a title and a countdown both fit a small widget whole.
-    @ViewBuilder
-    private var accessibleMain: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            switch state.mode {
-            case .now, .paused:
-                title(state.current!, lines: 2).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Countdown(state: state, compact: true)
-            case .start:
-                title(state.current!, lines: 2).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Text("Not started").font(Type.meta).foregroundStyle(palette.ink2).lineLimit(1).minimumScaleFactor(0.7)
-            case .free:
-                let n = state.nextToday!
-                title(n, current: false, lines: 2).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Text(state.minutesToNext.map { "Starts in \($0) min" } ?? "Starts at \(time(n.start))")
-                    .font(Type.meta).foregroundStyle(palette.ink2).lineLimit(1).minimumScaleFactor(0.6)
-            case .empty:
-                Message(icon: nil, head: "Nothing planned today")
-            case .finished:
-                Message(icon: nil, head: "Nothing else planned today")
-            case .signedOut:
-                Message(icon: nil, head: "Sign in to see your day")
-            case .noData:
-                Message(icon: nil, head: "Open Multiscale once to show your day here")
-            case .tooNew:
-                Message(icon: nil, head: "Open Multiscale to update this widget")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
+    private func mark(_ name: IconName) -> some View { Icon(name: name, size: 12, with: .caption) }
+    private func line(_ text: String) -> some View { Text(text).font(Type.meta).foregroundStyle(palette.ink2).lineLimit(1) }
 
+    /// The block's name behind its kind's edge, as the calendars draw it, so its kind shows without colour too.
     private func title(_ block: Snapshot.Block, current: Bool = true, lines: Int) -> some View {
-        Words(text: name(block, current: current).shown)
+        Name(text: name(block, current: current).shown, lines: lines)
             .font(Type.heading)
             .foregroundStyle(block.title == nil ? palette.ink2 : palette.ink)
-            .lineLimit(lines)
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 10)
+            .overlay(alignment: .leading) { MiniBlock.Edge(kind: block.kind, color: palette.kind(block.kind).edge) }
     }
 
-    private var counts: some View {
-        let c = state.counts
-        let items: [(AnswerBadge.Answer, String)] = [(.done, "\(c.done) done"), (.partly, "\(c.partly) partly"), (.notDone, "\(c.notDone) not done"), (.toAnswer, "\(c.toAnswer) to answer")]
-        return Flow {
-            ForEach(items.indices, id: \.self) { item(items[$0]) }
+    // MARK: The accessibility sizes
+
+    /// One column at every size: the name whole, its state in words, and on the medium widget its one button at the foot,
+    /// or beside the state when the name takes two lines.
+    @ViewBuilder
+    private var accessible: some View {
+        if size == .small {
+            LargeText(cap: TextCap.homeScreen, tries: 2) { i in
+                VStack(alignment: .leading, spacing: 4) {
+                    accessibleName
+                    Spacer(minLength: 0)
+                    accessibleState(more: i == 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+        } else {
+            LargeText(cap: TextCap.homeScreen, tries: 3) { i in
+                VStack(alignment: .leading, spacing: 6) {
+                    accessibleName.accessibilityElement(children: .ignore).accessibilityLabel(label)
+                    Spacer(minLength: 0)
+                    let layout = i < 2 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
+                        accessibleState(more: i == 0).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(true)
+                        accessibleButton
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        .font(Type.caption)
+    }
+
+    @ViewBuilder
+    private var accessibleName: some View {
+        switch state.mode {
+        case .now, .start, .paused: title(state.current!, lines: 2)
+        case .free: title(state.nextToday!, current: false, lines: 2)
+        case .empty: Message(head: "Nothing planned today")
+        case .finished: Message(head: "Nothing else planned today")
+        case .signedOut: Message(head: "Sign in to see your day")
+        case .noData, .tooNew: Message(head: "Open Multiscale")
+        }
+    }
+
+    /// The state in a word, with its icon, and what else there is to say while it fits.
+    @ViewBuilder
+    private func accessibleState(more: Bool) -> some View {
+        switch state.mode {
+        case .now: if let synced = state.syncedLine { stateLine(synced) { EmptyView() } } else { MinutesLeft(state: state) }
+        case .start: stateLine("Not started") { mark(.clock) }
+        case .paused: stateLine(more ? "Paused, \(state.leftLine)" : "Paused") { mark(.pause) }
+        case .free: stateLine(state.startsLine!) { mark(.clock) }
+        case .empty: if more, !state.weekPlanned { stateLine("This week isn't planned yet") { EmptyView() } }
+        case .finished: if more { DoneRow(state: state) }
+        case .signedOut, .noData, .tooNew: EmptyView()
+        }
+    }
+
+    private func stateLine<Mark: View>(_ text: String, @ViewBuilder _ mark: () -> Mark) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            mark().alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+            Name(text: WidgetText(text))
+        }
+        .font(Type.eyebrow)
         .foregroundStyle(palette.ink2)
     }
 
-    private func item(_ i: (AnswerBadge.Answer, String)) -> some View {
-        HStack(spacing: 4) {
-            AnswerBadge(answer: i.0)
-            Text(i.1).lineLimit(1)
+    @ViewBuilder
+    private var accessibleButton: some View {
+        switch sideKind {
+        case .button: if let button = state.button { ActionButton(button: button, name: buttonName(button)) }
+        case .wide: LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
+        case .signIn: LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true)
+        // The rest of the widget already opens Today.
+        case .tomorrow, nil: EmptyView()
         }
     }
 
@@ -202,34 +222,12 @@ public struct NowNextView: View {
     }
 
     @ViewBuilder
-    private func side(_ side: Side, withNext: Bool, compact: Bool = false) -> some View {
-        if compact {
-            // At the accessibility sizes, only the button or the link, at the most AX1.
-            VStack {
-                Spacer(minLength: 0)
-                switch side {
-                case .button: if let button = state.button { ActionButton(button: button, name: buttonName(button)) }
-                case .tomorrow: LinkButton(title: "Open Today", url: WidgetLink.today, filled: false)
-                case .wide: LinkButton(title: "Start planning", url: WidgetLink.plan, filled: true)
-                case .signIn: LinkButton(title: "Sign in", url: WidgetLink.today, filled: true)
-                }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        } else {
-            fullSide(side, withNext: withNext)
-        }
-    }
-
-    @ViewBuilder
-    private func fullSide(_ side: Side, withNext: Bool) -> some View {
+    private func side(_ side: Side, withNext: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             switch side {
             case .button:
                 if let r = state.justStarted {
                     Eyebrow(text: "Started at \(time(r.at))") { EmptyView() }
-                    if withNext {
-                        Text("You can undo this for 5 minutes.").font(Type.caption).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
-                    }
                 } else if withNext, let up = upcoming {
                     // The widget's label already reads what's next, so VoiceOver doesn't read it twice.
                     Group {
@@ -251,12 +249,11 @@ public struct NowNextView: View {
                 Spacer(minLength: 0)
                 LinkButton(title: "Open Today", url: WidgetLink.today, filled: false)
             case .wide:
-                if withNext { Text("Plan the week, and today fills in.").font(Type.caption).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 0)
-                LinkButton(title: "Start planning", url: WidgetLink.plan, filled: true)
+                LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
             case .signIn:
                 Spacer(minLength: 0)
-                LinkButton(title: "Sign in", url: WidgetLink.today, filled: true)
+                LinkButton(title: "Sign in", url: WidgetLink.signIn, filled: true)
             }
         }
     }
@@ -278,6 +275,6 @@ public struct NowNextView: View {
 
 @available(iOS 17.0, macOS 14.0, *)
 extension NowNextView {
-    /// Where a tap anywhere but the button goes: Today, with the Now card in view.
-    public static var link: URL { WidgetLink.today }
+    /// Where a tap anywhere but the button goes: Today, with the Now card in view, or sign-in once signed out.
+    public var link: URL { state.home }
 }

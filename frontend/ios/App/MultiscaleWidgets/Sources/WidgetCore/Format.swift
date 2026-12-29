@@ -20,12 +20,15 @@ public enum Format {
         return h > 0 ? "\(h)h" : "\(m)m"
     }
 
-    /// How long a pause has run, in words: "1 minute", "12 minutes", "1h 10m", or where room is short, "12 min".
-    public static func pause(_ minutes: Int, short: Bool = false) -> String {
-        if minutes >= 60 { return Format.minutes(minutes) }
-        if short { return "\(minutes) min" }
-        return minutes == 1 ? "1 minute" : "\(minutes) minutes"
+    /// "4 hours 30 minutes", for VoiceOver, which reads 30m as 30 metres.
+    public static func spokenMinutes(_ minutes: Int) -> String {
+        func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        let (h, m) = (minutes / 60, minutes % 60)
+        return [h > 0 ? unit(h, "hour") : nil, m > 0 || h == 0 ? unit(m, "minute") : nil].compactMap { $0 }.joined(separator: " ")
     }
+
+    /// A length that runs on, as pauseWords in frontend/src/core/blocks.ts: "12 min", or "1h 10m" from an hour on.
+    public static func running(_ minutes: Int) -> String { minutes < 60 ? "\(minutes) min" : Format.minutes(minutes) }
 
     /// The local day, "2026-11-18".
     public static func day(_ date: Date, in zone: TimeZone) -> String {
@@ -35,13 +38,13 @@ public enum Format {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    /// "Wednesday, Nov 18", as formatDayLong, in the given zone.
+    /// "Wednesday Nov 18", as formatDayLong, in the given zone.
     public static func dayLong(_ date: Date, in zone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let parts = calendar.dateComponents([.weekday, .month, .day], from: date)
         let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-        return "\(weekdays[(parts.weekday ?? 1) - 1]), \(months[(parts.month ?? 1) - 1]) \(parts.day ?? 1)"
+        return "\(weekdays[(parts.weekday ?? 1) - 1]) \(months[(parts.month ?? 1) - 1]) \(parts.day ?? 1)"
     }
 
     /// The days of a week from its Monday, "2026-11-16" to "2026-11-22", as weekDates.

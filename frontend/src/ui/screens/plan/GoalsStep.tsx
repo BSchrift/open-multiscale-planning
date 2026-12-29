@@ -47,14 +47,15 @@ import { TagPills } from '../../components/ds/TagPill';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
-const resting = (g: Objective, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on;
+/** Put off past the stretch being planned. One put off until that stretch isn't, though planning opens before it starts. */
+const resting = (g: Objective, st: Stretch, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on && g.not_now_until > st.start;
 const kept = (objectives: readonly Objective[]) =>
   objectives
     .filter((g) => g.state !== 'archived' && !g.deleted_at)
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
 
-/** The goals the step asks about: any not dropped, and not put off until later. */
-export const shownGoals = (objectives: readonly Objective[], on: string) => kept(objectives).filter((g) => !resting(g, on));
+/** The goals the step asks about: any not dropped, and not put off until after the stretch being planned starts. */
+export const shownGoals = (objectives: readonly Objective[], st: Stretch, on: string) => kept(objectives).filter((g) => !resting(g, st, on));
 const live = (plan: ProjectPlan) => plan.project.state === 'active' || plan.project.state === 'paused';
 
 /** Milestones due so far and how many were done, plus any done before their date came. */
@@ -362,8 +363,8 @@ export function GoalsStep(props: {
     block.focus();
   });
 
-  const goals = shownGoals(data.objectives, on);
-  const notNow = kept(data.objectives).filter((g) => resting(g, on));
+  const goals = shownGoals(data.objectives, st, on);
+  const notNow = kept(data.objectives).filter((g) => resting(g, st, on));
   const goalIds = new Set(kept(data.objectives).map((g) => g.id));
   const plans = data.plans.filter(live);
   const practices = data.practices.filter((p) => p.state !== 'ended');

@@ -768,6 +768,15 @@
   color: var(--ink-3);
 }
 
+/* At the accessibility text sizes it goes under the choice, which it squeezed to a letter a line. */
+[data-text='large'] .pxlaterrow {
+  flex-wrap: wrap;
+}
+
+[data-text='large'] .pxlaterrow .quiet {
+  margin-left: auto;
+}
+
 /* The card's slots, top to bottom: the question, the place field, the place line with the week at its end, the one filled
    button, then Skip, Mark done and More over the line of keys. */
 [data-layout] .pxask {

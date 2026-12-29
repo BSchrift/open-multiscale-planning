@@ -1,6 +1,7 @@
-// Every page, sheet and popup on phone at the largest text, 53pt, on the narrowest screen and the usual one: nothing
-// scrolls sideways, nothing runs off an edge, words stay inside their buttons and fields, and nothing lies over anything
-// else. A page or a sheet added to the app gets a stop here. large-text.spec.ts has what one screen does in particular.
+// Every page on phone at the largest text, 53pt, on the usual screen and the narrowest, and every sheet and popup on the
+// narrowest: nothing scrolls sideways, nothing runs off an edge, words stay whole inside their buttons and fields, and
+// nothing lies over anything else. A page or a sheet added to the app gets a stop here. large-text.spec.ts has what one
+// screen does in particular.
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
@@ -69,19 +70,30 @@ const misfits = (page: Page) =>
     const over = (a: DOMRect, b: DOMRect, x: number, y: number) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > x && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > y;
 
     const controls = all.filter((e) => e.matches('button, a, input, select, textarea, [role=option], [role=slider]') && !e.closest('.dragday'));
-    const words: { text: string; of: HTMLElement; lines: DOMRect[] }[] = [];
+    const words: { node: Node; text: string; of: HTMLElement; lines: DOMRect[] }[] = [];
     const texts = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
     for (let n = texts.nextNode(); n; n = texts.nextNode()) {
       const of = n.parentElement!;
       if (!n.textContent!.trim() || !drawn(of) || of.closest('select, svg, .tagfillslayer, .dragday')) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      words.push({ text: n.textContent!.trim().slice(0, 40), of, lines: [...range.getClientRects()].filter((r) => r.width > 1) });
+      words.push({ node: n, text: n.textContent!.trim().slice(0, 40), of, lines: [...range.getClientRects()].filter((r) => r.width > 1) });
     }
 
     for (const e of [document.documentElement, ...all]) {
       const sideways = e.scrollWidth - e.clientWidth;
       if (sideways > 1 && (e === document.documentElement || (/auto|scroll/.test(style(e).overflowX) && !strip(e)))) found.add(`${name(e)} scrolls sideways by ${sideways}px`);
+    }
+    // A short word, such as Filter or Until, split over two lines: what it's in is squeezed. A word longer than half the
+    // screen may have no line it fits.
+    for (const w of words) {
+      for (const m of w.node.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(w.node, m.index);
+        range.setEnd(w.node, m.index + m[0].length);
+        const parts = [...range.getClientRects()].filter((r) => r.width > 1);
+        if (new Set(parts.map((r) => Math.round(r.top))).size > 1 && parts.reduce((sum, r) => sum + r.width, 0) < innerWidth / 2) found.add(`“${m[0]}” is split in ${name(w.of)}`);
+      }
     }
     const past = (r: DOMRect) => r.left < -1 || r.right > innerWidth + 1;
     for (const e of controls) if (past(e.getBoundingClientRect()) && !loose(e)) found.add(`${name(e)} is past the screen's edge`);
@@ -132,13 +144,33 @@ const more = async (page: Page, row: string) => {
 const step = (page: Page, name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 
 /** Checks what's on the screen, polled, since a sheet slides in and a page lays itself out again a frame or two after. */
-const fits = (page: Page, what: string) => expect.configure({ soft: true }).poll(() => misfits(page), { message: what, timeout: 2000 }).toEqual([]);
+const fits = (page: Page, what: string) => expect.configure({ soft: true }).poll(() => misfits(page), { message: what }).toEqual([]);
+
+/**
+ * Waits until nothing has scrolled for this many frames. Each is one the browser has drawn, which a resize observer's
+ * first call comes after: the test's clock fakes animation frames, which on a slow machine run ahead of it, and a menu
+ * opened between a scroll and the browser's report of it closes at once.
+ */
+const atRest = (page: Page, frames: number) =>
+  page.evaluate(async (n) => {
+    let still = 0;
+    const moved = () => (still = 0);
+    document.addEventListener('scroll', moved, true);
+    while (++still <= n) {
+      await new Promise<void>((drawn) => {
+        const seen = new ResizeObserver(() => (seen.disconnect(), drawn()));
+        seen.observe(document.documentElement);
+      });
+    }
+    document.removeEventListener('scroll', moved, true);
+  }, frames);
 
 /**
  * Checks each sheet, popup and menu the screen's buttons say they open (aria-haspopup), and those `also` names, one of
- * each kind, then what those open in turn, and closes each with Esc.
+ * each kind, then what those open in turn, and closes each with Esc. A kind already `seen` on the way here isn't opened
+ * again.
  */
-async function opens(page: Page, what: string, also: (string | RegExp)[] = [], depth = 0) {
+async function opens(page: Page, what: string, seen: Set<string>, also: (string | RegExp)[] = [], depth = 0) {
   const top = page.locator(':is([role=dialog], [role=menu]):visible').last();
   const nested = await top.isVisible();
   // What's opened from a popup is told from it by a mark, since the popup may step aside for it.
@@ -146,49 +178,46 @@ async function opens(page: Page, what: string, also: (string | RegExp)[] = [], d
   const scope = nested ? page.locator(`[data-from="${depth}"]`) : page.locator('.planning, .planflow, .pane[aria-hidden=false]').last();
   const marked = scope.locator(':is([aria-haspopup=dialog], [aria-haspopup=menu]):visible');
   // One of a kind: rows of a list open the same popup, on another task.
-  const kinds = await marked.evaluateAll((all) => {
-    const seen = new Set<string>();
-    return all.flatMap((e, i) => {
+  const kinds = await marked.evaluateAll((all) =>
+    all.flatMap((e, i) => {
       const said = (e.getAttribute('aria-label') ?? e.textContent ?? '').trim();
-      const kind = `${e.className} ${said.split(/[\s:]/)[0]}`;
       // Not Today's list, where a block's buttons go as it's let go, nor a note's Belongs to, which opens in the same
       // sheet: each has a stop of its own.
-      if ((e as HTMLButtonElement).disabled || seen.has(kind) || e.matches('.tdday *, .notepop .pkfield')) return [];
-      seen.add(kind);
-      return [{ i, said }];
-    });
-  });
-  const openers = [...kinds.map(({ i, said }) => ({ said, at: marked.nth(i) })), ...also.map((name) => ({ said: String(name), at: page.getByRole('button', { name, exact: typeof name === 'string' }).first() }))];
+      return (e as HTMLButtonElement).disabled || e.matches('.tdday *, .notepop .pkfield') ? [] : [{ i, said, kind: `${e.className} ${said.split(/[\s:]/)[0]}` }];
+    }),
+  );
+  const openers = [
+    ...kinds.filter(({ kind }) => !seen.has(kind) && seen.add(kind)).map(({ i, said }) => ({ said, at: marked.nth(i) })),
+    ...also.map((name) => ({ said: String(name), at: page.getByRole('button', { name, exact: typeof name === 'string' }).first() })),
+  ];
   const opened = page.locator(':is([role=dialog], [role=menu]):not([data-from]):visible');
+  const over = page.locator(`[data-from="${depth + 1}"]`).or(opened);
   const scrolled = await scope.evaluate((e) => e.scrollTop);
+  // Today's week folds on a spring, which waits 140ms before it starts.
+  const frames = (await page.locator('.tdphone:visible').count()) ? 15 : 2;
   for (const { said, at } of openers) {
-    // Where it was, since Today folds its week away as focus scrolls it, and at rest there, since that's on a spring, and a
-    // menu closes on a scroll.
-    await scope.evaluate((e, y) => {
-      e.scrollTo(0, y);
-      if (!e.querySelector('.tdphone')) return;
-      return new Promise<void>((done) => {
-        let [last, still] = [-1, 0];
-        const tick = () => {
-          still = e.scrollTop === last ? still + 1 : 0;
-          last = e.scrollTop;
-          if (still >= 15) done();
-          else requestAnimationFrame(tick);
-        };
-        tick();
-      });
-    }, scrolled);
+    // Where it was, since focus going back to a button can scroll to it.
+    await scope.evaluate((e, y) => e.scrollTo(0, y), scrolled);
+    await atRest(page, frames);
     // Pressed from the keyboard with the page left where it is: a tap scrolls to it first, and a menu closes on a scroll.
     await at.evaluate((e) => (e as HTMLElement).focus({ preventScroll: true }));
     await page.keyboard.press('Enter');
     await expect(opened, said).toHaveCount(1);
+    const menu = (await opened.getAttribute('role')) === 'menu';
     await fits(page, `${what}, ${said}`);
-    if (depth === 0 && (await opened.getAttribute('role')) === 'dialog') await opens(page, `${what}, ${said}`, [], 1);
+    await expect(opened, `${said} still open, and so what was checked`).toHaveCount(1);
+    if (depth === 0 && !menu) await opens(page, `${what}, ${said}`, seen, [], 1);
     // A popup that made way for a question about its project went with it, so there's nothing left to close.
-    if (await page.locator(`[data-from="${depth + 1}"]`).or(opened).first().isVisible()) await page.keyboard.press('Escape');
-    await expect(page.locator(`[data-from="${depth + 1}"]`).or(opened), `${said} closed`).toHaveCount(0);
+    if (await over.first().isVisible()) await page.keyboard.press('Escape');
+    await expect(over, `${said} closed`).toHaveCount(0);
     if (depth && !(await scope.isVisible())) return;
   }
+}
+
+async function atLargest(page: Page) {
+  await textSize(page, 53);
+  // The app draws itself again at a new size, which on a slow machine takes a second or more.
+  await expect(page.locator('[data-layout]')).toHaveAttribute('data-text', 'large', { timeout: 20_000 });
 }
 
 async function start(page: Page, records: Seed[]) {
@@ -196,66 +225,99 @@ async function start(page: Page, records: Seed[]) {
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
   await settled(page);
-  await textSize(page, 53);
+  await atLargest(page);
 }
 
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().press('Enter');
 
-const walk: [name: string, records: Seed[], open: (page: Page) => Promise<unknown>, also?: (string | RegExp)[]][] = [
-  ['Today', planned, async () => {}, ['Capture a task']],
-  ["Today's week", planned, openStrip],
-  ['Today, on another day', planned, (page) => pressDay(page, /^Wed Nov 18/)],
-  ['Today, a block chosen', planned, (page) => press(page, /^Visit the showroom, 4pm to 5pm/), ['Move', 'Details']],
-  ['Today, a block to answer', planned, (page) => press(page, /^Bake a test loaf, 9am to 10am/)],
-  ['Today, tasks with no day', planned, (page) => press(page, /^No day yet/)],
-  ['Today, the week not planned', unplanned, async () => {}],
-  ['Capture, its details open', planned, async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'))],
-  ['Plan', planned, (page) => tab(page, 'Plan')],
-  ['the current plan', planned, openCurrentPlan],
-  ['a goal', planned, (page) => openGoal(page, HOUSE)],
-  ...['Add project', 'Add practice'].map((what): (typeof walk)[number] => [`a goal's ${what}`, planned, async (page) => (await openGoal(page, HOUSE), await addTo(page, HOUSE, what as 'Add project'))]),
-  ['a project', planned, (page) => openInGoal(page, HOUSE, 'Kitchen renovation'), ['Mark done', /^Milestone: Pick the cabinets/, 'Visit the showroom', 'Add task to Pick the cabinets', 'Add milestone']],
-  ['a project with an overdue milestone', planned, (page) => openInGoal(page, HOUSE, 'Sort the photo albums')],
-  ['a project, its overdue milestone’s date', planned, async (page) => (await openInGoal(page, HOUSE, 'Sort the photo albums'), await press(page, 'Update date'))],
-  ['the Inbox', planned, (page) => tab(page, 'Inbox'), ['Book the car service']],
-  ['the Inbox, choosing some', planned, async (page) => (await tab(page, 'Inbox'), await press(page, 'Select'), await press(page, 'Select all'))],
-  ['Process', planned, async (page) => (await tab(page, 'Inbox'), await press(page, /^Process \d+ items/)), ['Later']],
-  ['One offs', planned, (page) => tab(page, 'One offs'), ['Add one off', 'Change the water filter']],
-  ["a one off's popup, a day added", planned, async (page) => (await tab(page, 'One offs'), await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))],
-  ["a task's Delete, asked first", planned, async (page) => (await tab(page, 'Inbox'), await press(page, 'Book the car service'), await press(page, 'Delete task'))],
-  ['More', planned, (page) => tab(page, 'More')],
-  ['Notes', planned, (page) => more(page, 'Notes'), [/^Shops on the high street/]],
-  ["a note's Belongs to", planned, async (page) => (await more(page, 'Notes'), await press(page, /^Shops on the high street/), await press(page, /^Belongs to/))],
-  ['Analytics', planned, (page) => more(page, 'Analytics')],
-  ['Analytics, this stretch', planned, async (page) => (await more(page, 'Analytics'), await press(page, 'This stretch'))],
-  ['Done', planned, (page) => more(page, 'Done')],
-  ['Done, All', planned, async (page) => (await more(page, 'Done'), await press(page, 'All'))],
-  ['Settings', planned, (page) => more(page, 'Settings')],
-  ['Settings, the planning cadence', planned, async (page) => (await more(page, 'Settings'), await press(page, 'Change planning cadence'))],
-  ['Search', planned, async (page) => (await press(page, 'Search'), await page.getByRole('combobox', { name: 'Search' }).fill('the'))],
-  ...['Inbox', 'Pick', 'Schedule', 'Review'].map((name): (typeof walk)[number] => [`planning a week, ${name}`, unplanned, async (page) => (await startPlanningOnToday(page), await step(page, name))]),
-  ['planning a week, when to plan the next', unplanned, async (page) => (await startPlanningOnToday(page), await step(page, 'Review'), await press(page, /^Change when to plan/))],
-  ['planning a week, Pick, what’s planned', unplanned, async (page) => (await startPlanningOnToday(page), await step(page, 'Pick'), await press(page, /^Planned, \d+ tasks/))],
-  ...['Goals', 'Practices', 'Projects', 'Inbox', 'Finish'].map((name): (typeof walk)[number] => [`planning a stretch, ${name}`, planned, async (page) => (await tab(page, 'Plan'), await planStretch(page), await step(page, name))]),
+type Stop = [name: string, go: (page: Page) => Promise<unknown>, also?: (string | RegExp)[]];
+
+// Each walk loads the app once and stops at one screen after another, going on from the last.
+const walks: [name: string, records: Seed[], stops: Stop[]][] = [
+  ['Today', planned, [
+    ['Today', async () => {}, ['Capture a task']],
+    ["Today's week", openStrip],
+    ['a block chosen', (page) => press(page, /^Visit the showroom, 4pm to 5pm/), ['Move', 'Details']],
+    ['a block to answer', (page) => press(page, /^Bake a test loaf, 9am to 10am/)],
+    ['tasks with no day', (page) => press(page, /^No day yet/)],
+    // From another day its count opens Unscheduled rather than Plan today.
+    ['another day', (page) => pressDay(page, /^Wed Nov 18/), [/^This week: \d+ unscheduled/]],
+    ['Capture, its details open', async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'))],
+  ]],
+  ['Plan', planned, [
+    ['Plan', (page) => tab(page, 'Plan')],
+    ['the current plan', openCurrentPlan],
+    ['a goal', (page) => openGoal(page, HOUSE)],
+    ['Add project', (page) => addTo(page, HOUSE, 'Add project')],
+    ['Add practice', (page) => addTo(page, HOUSE, 'Add practice')],
+  ]],
+  ['projects', planned, [
+    ['a project', (page) => openInGoal(page, HOUSE, 'Kitchen renovation'), ['Mark done', /^Milestone: Pick the cabinets/, 'Visit the showroom', 'Add task to Pick the cabinets', 'Add milestone']],
+    ['a project with an overdue milestone', (page) => openInGoal(page, HOUSE, 'Sort the photo albums')],
+    ['its new date', (page) => press(page, 'Update date')],
+  ]],
+  ['lists', planned, [
+    ['the Inbox', (page) => tab(page, 'Inbox'), ['Book the car service']],
+    ['some chosen', async (page) => (await press(page, 'Select'), await press(page, 'Select all'))],
+    ['One offs', (page) => tab(page, 'One offs'), ['Add one off', 'Change the water filter']],
+    ["a one off's popup, a day added", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))],
+    ["a task's Delete, asked first", async (page) => (await tab(page, 'Inbox'), await press(page, 'Cancel'), await press(page, 'Book the car service'), await press(page, 'Delete task'))],
+    ['Process', (page) => press(page, /^Process \d+ items/), ['Later']],
+  ]],
+  ['More', planned, [
+    ['More', (page) => tab(page, 'More')],
+    ['Notes', (page) => more(page, 'Notes'), [/^Shops on the high street/]],
+    ["a note's Belongs to", async (page) => (await press(page, /^Shops on the high street/), await press(page, /^Belongs to/))],
+    ['Analytics', (page) => more(page, 'Analytics')],
+    ['this stretch', (page) => press(page, 'This stretch')],
+    ['Done', (page) => more(page, 'Done')],
+    ['Done, All', (page) => press(page, 'All')],
+    ['Settings', (page) => more(page, 'Settings')],
+    ['the planning cadence', (page) => press(page, 'Change planning cadence')],
+    ['Search', async (page) => (await press(page, 'Search'), await page.getByRole('combobox', { name: 'Search' }).fill('the'))],
+  ]],
+  ['planning a week', unplanned, [
+    ['Today, the week not planned', async () => {}],
+    ['Inbox', async (page) => (await startPlanningOnToday(page), await step(page, 'Inbox'))],
+    ['Pick', (page) => step(page, 'Pick')],
+    ["Pick, what's planned", (page) => press(page, /^Planned, \d+ tasks/)],
+    ['Schedule', (page) => step(page, 'Schedule')],
+    ['Review', (page) => step(page, 'Review')],
+    ['when to plan the next', (page) => press(page, /^Change when to plan/)],
+  ]],
+  ['planning a stretch', planned, [
+    ['Goals', async (page) => (await tab(page, 'Plan'), await planStretch(page), await step(page, 'Goals'))],
+    ...['Practices', 'Projects', 'Inbox', 'Finish'].map((name): Stop => [name, (page) => step(page, name)]),
+  ]],
 ];
 
+// What a screen opens is checked at 320pt alone: it holds less than at 390pt, and opening it all is most of the time taken.
+// Each width has a load of its own, since WebKit can keep a row's old height when the window's width changes under it.
 for (const width of [390, 320]) {
-  for (const [name, records, open, also] of walk) {
-    test(`at ${width}pt wide and the largest text, ${name} and what it opens fit the screen`, async ({ page }) => {
+  for (const [name, records, stops] of walks) {
+    test(`at ${width}pt wide and the largest text, ${name}${width === 320 ? ', and what it opens,' : ''} fits the screen`, async ({ page }) => {
+      test.setTimeout(120_000);
       await page.setViewportSize({ width, height: 844 });
       await start(page, records);
-      await open(page);
-      await fits(page, name);
-      await opens(page, name, also);
+      const seen = new Set<string>();
+      for (const [stop, go, also] of stops) {
+        await go(page);
+        await fits(page, `${name}, ${stop}`);
+        if (width === 320) await opens(page, `${name}, ${stop}`, seen, also);
+        // A stop that is a popup is put away for the next: a question or a list in it first, then a change not saved.
+        const popup = page.locator('[role=dialog]:visible');
+        await expect(async () => {
+          if (await popup.count()) await page.keyboard.press('Escape');
+          await expect(popup).toHaveCount(0, { timeout: 500 });
+        }).toPass();
+      }
     });
   }
-}
 
-for (const width of [390, 320]) {
   test(`at ${width}pt wide and the largest text, each step of first-run setup fits the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
-    await textSize(page, 53);
+    await atLargest(page);
     for (const [title, next] of [['Welcome', 'Skip'], ['Unavailable hours', 'Next'], ['Start with one thing', null]] as const) {
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
       await fits(page, title);

@@ -6,19 +6,18 @@ import { inputTime, perf } from '../../core/perf';
 import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
 import { getSettings } from '../../core/records';
-import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
 import type { Nav, Route } from './nav';
+import type { SwipeBack } from './swipeBack';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
 import { typing, useKeyboardInset } from './keyboard';
 import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
-import { swipeBack } from './swipeBack';
 import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
@@ -32,6 +31,9 @@ import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+
+// Shown only in the Mac app, which carries its code.
+const HowToUpdate = lazy(() => import('../components/HowToUpdate').then((m) => ({ default: m.HowToUpdate })));
 
 // The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
 const WidgetSync = lazy(() => import('./widgets'));
@@ -176,8 +178,8 @@ const Pane = memo(function Pane(props: { route: Route; visible: boolean; isTop: 
 });
 
 /**
- * On phone, a swipe from the left edge goes back from a page that slid in (swipeBack.ts). Gives the page it's showing
- * under the one it moves, while it does.
+ * On phone, a swipe from the left edge goes back from a page that slid in (swipeBack.ts), loaded once the app has drawn.
+ * Gives the page it's showing under the one it moves, while it does.
  */
 function useSwipeBack(): Nav['behind'] {
   const { layout } = useApp();
@@ -188,7 +190,7 @@ function useSwipeBack(): Nav['behind'] {
   useEffect(() => {
     const area = document.getElementById('main');
     if (layout !== 'phone' || !area) return;
-    return swipeBack(area, {
+    const on: SwipeBack = {
       page: () => (latest.current.behind && !latest.current.flow ? paneNow('shown') : null),
       peek() {
         const page = paneNow('shown');
@@ -210,7 +212,15 @@ function useSwipeBack(): Nav['behind'] {
           if (back) latest.current.swipedBack();
         });
       },
-    });
+    };
+    let stop: (() => void) | undefined;
+    let gone = false;
+    // Where its code can't be fetched, there's still the Back button.
+    void import('./swipeBack').then((m) => gone || (stop = m.swipeBack(area, on)), () => undefined);
+    return () => {
+      gone = true;
+      stop?.();
+    };
   }, [layout]);
   return peek;
 }
@@ -355,7 +365,11 @@ function UpdateNotice(props: { updates: Updater }) {
           </div>
         </div>
       )}
-      {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}
+      {howTo && download && (
+        <Suspense fallback={null}>
+          <HowToUpdate download={download} onClose={() => setHowTo(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

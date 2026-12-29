@@ -555,7 +555,7 @@ describe('the notice for the new Mac app', () => {
     await showsPane('Today');
     const how = within(main()).getByRole('button', { name: 'How to update' });
     await userEvent.click(how);
-    const dialog = screen.getByRole('dialog', { name: 'Install the new Mac app' });
+    const dialog = await screen.findByRole('dialog', { name: 'Install the new Mac app' });
     expect(main()).toHaveAttribute('inert');
     expect(document.querySelector('.mainarea')).toHaveAttribute('inert');
     expect(dialog.closest('[inert]')).toBeNull();

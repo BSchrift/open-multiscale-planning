@@ -57,7 +57,7 @@ export function InboxStep(props: {
         ) : tags.filter && total ? (
           <p className={phone ? 'small quiet' : 'quiet'}>{nothingTagged('the Inbox', tags.filter)}</p>
         ) : (
-          <InboxClear inline />
+          <InboxClear />
         )}
         {summary && (
           <p ref={props.summaryRef} className={phone ? 'small' : undefined} tabIndex={-1}>

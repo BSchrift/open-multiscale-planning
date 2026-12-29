@@ -192,13 +192,15 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         )}
         {filter && all.length > 0 && rows.length === 0 ? (
           <p className="quiet">{nothingTagged('One offs', filter)}</p>
-        ) : (
+        ) : once.length > 0 ? (
           <div className="card tasklist dllist">
             {list(once.filter((r) => showCompleted || !r.checked))}
             <div className="taskfoot">
               <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" />
             </div>
           </div>
+        ) : (
+          data && all.length === 0 && <p className={phone ? 'small' : undefined}>No one offs yet.</p>
         )}
         {repeating.length > 0 && (
           <section className="oogroup" aria-labelledby={repeatingId}>

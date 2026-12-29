@@ -75,7 +75,7 @@ export default function Screen(props: ScreenProps) {
 
   if (phone) {
     return (
-      <div className={rows.length ? 'stack inboxdocked' : 'stack inboxempty'} style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
+      <div className={rows.length ? 'stack inboxdocked' : 'stack'} style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
         {title}
         {slot}
         {rows.length === 0 && <InboxClear />}
@@ -91,7 +91,7 @@ export default function Screen(props: ScreenProps) {
   }
 
   return (
-    <div className={rows.length ? 'wrap stack8' : 'wrap stack8 inboxempty'}>
+    <div className="wrap stack8">
       <div className="inboxtitle">
         {title}
         {slot}

@@ -108,7 +108,7 @@ test('from Today’s line to Done, where a block waiting for an answer is answer
     await expectTapTarget(done(page).getByRole('button', { name: 'Next day' }));
   }
   // The answer sits on the line of the name it answers.
-  expect(Math.abs((await baseline(mark)) - (await baseline(group(page, 'To answer').locator('.donename'))))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await baseline(mark)) - (await baseline(group(page, 'To answer').locator('.lrowtitle'))))).toBeLessThanOrEqual(1);
   await mark.click();
   const sheet = page.getByRole('dialog', { name: '1 missed block' });
   await sheet.getByRole('button', { name: 'Done: Fix the login redirect', exact: true }).click();

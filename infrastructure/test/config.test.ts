@@ -16,7 +16,7 @@ const good = {
   dns: { zone: 'staging.example.net' },
   integration: { testUser: 'test@example.net', capabilities: ['googleClient'] },
 };
-const goodControl = { aws: { account: '210987654321', region: 'us-west-2', profile: 'multiscale-control' }, dns: { domain: 'example.net', hostedZoneId: 'Z0123456789ABCDEFGHIJ' } };
+const goodControl = { aws: { account: '210987654321', region: 'us-west-2', profile: 'multiscale-control' }, dns: { domain: 'example.net', hostedZoneId: 'Z0123456789ABCDEFGHIJ' }, site: { name: 'Alex Rivera', contact: 'hello@example.net', law: 'Oregon' } };
 
 /** A config folder holding these files, each a YAML string or an object to write as YAML. */
 function dirWith(files: Record<string, unknown>) {
@@ -33,7 +33,7 @@ function withField<T>(base: T, path: string, value: unknown): T {
   const copy = structuredClone(base) as any;
   const keys = path.split('.');
   let at = copy;
-  for (const key of keys.slice(0, -1)) at = at[key];
+  for (const key of keys.slice(0, -1)) at = at[key] ??= {};
   at[keys.at(-1)!] = value;
   return copy;
 }
@@ -223,6 +223,9 @@ describe('loadControl', () => {
     ['dns.hostedZoneId', '/hostedzone/Z0123456789'],
     ['dns.txt', 'google-site-verification=abc'],
     ['dns.txt', ['']],
+    ['site.name', ''],
+    ['site.contact', 'hello at example.net'],
+    ['site.law', 7],
   ] as const) {
     it(`rejects ${path} = ${JSON.stringify(bad)}`, () => {
       assert.throws(() => loadControl(dirWith({ control: withField(goodControl, path, bad) }), false), new RegExp(path.replace('.', '\\.')));
@@ -373,6 +376,12 @@ describe('bin/app.ts', () => {
     assert.equal(r.status, 0, r.stderr);
     assert.ok(r.template('Multiscale-control').includes('staging.example.net'));
     assert.ok(!existsSync(join(r.out, 'Multiscale-staging.template.json')));
+  });
+
+  it("won't deploy control, and with it the site, while the site's pages don't say who runs it", () => {
+    const r = run(dirWith({ ...real, control: { ...real.control, site: undefined } }), 'deploy=control');
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /needs site\.\w+ in control\.yaml/);
   });
 
   it('needs the real staging and prod files to deploy control, since its role trusts their accounts', () => {

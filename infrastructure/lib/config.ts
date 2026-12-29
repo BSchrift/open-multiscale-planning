@@ -16,6 +16,11 @@ export interface ControlConfig {
   aws: Aws;
   /** hostedZoneId is the zone Route 53 made when the domain was registered. txt is the domain's own TXT values, such as a site verification. */
   dns?: { domain: string; hostedZoneId: string; txt?: string[] };
+  /**
+   * Who runs the public site, and so the app, for the pages in site/ that name them: their name, the address people write
+   * to, and the place whose law the terms are under.
+   */
+  site?: { name: string; contact: string; law: string };
   /** The release pipeline, which runs in this account: the GitHub repository and branch it releases, and who it emails. */
   pipeline?: PipelineConfig;
 }
@@ -166,6 +171,10 @@ function controlAt(path: string, deploying: boolean): ControlConfig {
   if (c.dns != null && !matches(/^Z[0-9A-Z]{1,32}$/, c.dns.hostedZoneId)) problems.push('dns.hostedZoneId must be a Route 53 zone id like Z0123456789ABCDEFGHIJ');
   if (c.dns?.txt != null && !(Array.isArray(c.dns.txt) && c.dns.txt.every((v: unknown) => typeof v === 'string' && v !== ''))) {
     problems.push('dns.txt must be a list of TXT values');
+  }
+  if (c.site != null) {
+    for (const key of ['name', 'law']) if (typeof c.site[key] !== 'string' || c.site[key].trim() === '') problems.push(`site.${key} must be some text`);
+    if (!matches(email, c.site.contact)) problems.push('site.contact must be an email address');
   }
   if (c.pipeline != null) {
     if (!matches(/^[\w.-]+\/[\w.-]+$/, c.pipeline.repository)) problems.push('pipeline.repository must be a GitHub owner/name');

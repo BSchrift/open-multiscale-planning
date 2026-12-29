@@ -474,10 +474,10 @@ describe('the build config for GitHub Actions', () => {
     expect(() => unpackConfig(Buffer.from('{}').toString('base64'), out)).toThrow('MAC_BUILD_CONFIG lacks control.yaml');
   });
 
-  // The privacy link's domain, from control.yaml, as the pipeline's build reads it. Before MAC_BUILD_CONFIG carried it,
-  // every Mac app GitHub Actions built lacked the link the pipeline's build has, so all its assets differed.
-  it('gives the same privacy link as the folder it was made from, or none without a domain', async () => {
-    const { loadPrivacyUrl } = await import('../src/core/appConfig');
+  // The site's domain, from control.yaml, as the pipeline's build reads it. Before MAC_BUILD_CONFIG carried it,
+  // every Mac app GitHub Actions built lacked the privacy link the pipeline's build has, so all its assets differed.
+  it('gives the same site as the folder it was made from, or none without a domain', async () => {
+    const { loadSiteUrl } = await import('../src/core/appConfig');
     const read = (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return null; } };
     for (const control of ['dns:\n  domain: example.net\n', 'aws:\n  region: us-west-2\n', null]) {
       const dir = mkdtempSync(join(tmpdir(), 'mac-config-'));
@@ -489,9 +489,9 @@ describe('the build config for GitHub Actions', () => {
       if (control !== null) writeFileSync(join(dir, 'control.yaml'), control);
       const out = mkdtempSync(join(tmpdir(), 'mac-unpacked-'));
       unpackConfig(Buffer.from(JSON.stringify(await buildConfig(dir))).toString('base64'), out);
-      expect(loadPrivacyUrl(read, out)).toBe(loadPrivacyUrl(read, dir));
+      expect(loadSiteUrl(read, out)).toBe(loadSiteUrl(read, dir));
     }
-    expect(loadPrivacyUrl(read, '/nonexistent')).toBeUndefined();
+    expect(loadSiteUrl(read, '/nonexistent')).toBeUndefined();
   });
 
   // Otherwise the Mac app GitHub Actions builds differs from the pipeline's, as it did once attachments added FilesUrl.

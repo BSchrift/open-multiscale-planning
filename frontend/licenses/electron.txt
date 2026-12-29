@@ -1,0 +1,1 @@
+Electron holds Chromium and Node.js. Their licenses are inside the Mac app, in Contents/Resources/LICENSES.chromium.html.

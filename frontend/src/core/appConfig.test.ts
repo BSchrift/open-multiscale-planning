@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadAppConfig, loadBundleId, loadPrivacyUrl, readEnvYaml } from './appConfig';
+import { loadAppConfig, loadBundleId, loadSiteUrl, readEnvYaml } from './appConfig';
 
 const dir = '/config-dir';
 const outputs = { ApiUrl: 'https://api.example.test/', CognitoDomain: 'https://auth.example.test', AppClientId: 'client-1', TestClientId: 'test-client' };
@@ -128,17 +128,17 @@ describe('loadBundleId', () => {
   });
 });
 
-describe('loadPrivacyUrl', () => {
-  it("is the public site's privacy page, on www. of control.yaml's domain, where the site stack serves it", () => {
-    expect(loadPrivacyUrl(files({ '/config-dir/control.yaml': 'dns:\n  domain: example.com\n  hostedZoneId: Z1\n' }), dir)).toBe('https://www.example.com/privacy.html');
+describe('loadSiteUrl', () => {
+  it("is www. of control.yaml's domain, where the site stack serves the site", () => {
+    expect(loadSiteUrl(files({ '/config-dir/control.yaml': 'dns:\n  domain: example.com\n  hostedZoneId: Z1\n' }), dir)).toBe('https://www.example.com');
   });
 
   it('is unset with no domain, so no site: a local build, or a deployment without DNS', () => {
-    expect(loadPrivacyUrl(files({}), dir)).toBeUndefined();
-    expect(loadPrivacyUrl(files({ '/config-dir/control.yaml': 'aws: {}\n' }), dir)).toBeUndefined();
+    expect(loadSiteUrl(files({}), dir)).toBeUndefined();
+    expect(loadSiteUrl(files({ '/config-dir/control.yaml': 'aws: {}\n' }), dir)).toBeUndefined();
   });
 
   it.each(['', 'has spaces', 'example.com/path', 42])('refuses the domain %j', (domain) => {
-    expect(() => loadPrivacyUrl(files({ '/config-dir/control.yaml': `dns:\n  domain: ${JSON.stringify(domain)}\n` }), dir)).toThrow(/dns\.domain/);
+    expect(() => loadSiteUrl(files({ '/config-dir/control.yaml': `dns:\n  domain: ${JSON.stringify(domain)}\n` }), dir)).toThrow(/dns\.domain/);
   });
 });

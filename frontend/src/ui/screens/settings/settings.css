@@ -197,6 +197,46 @@
   background: var(--accent);
 }
 
+/* Open source licenses: a row per package, its license's text opening under it. */
+[data-layout] .settings .card.licenses {
+  gap: 0;
+  padding-block: 0;
+}
+.licenseitem + .licenseitem {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+.licenserow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* A Go module's name is a web address, with nowhere of its own to wrap. */
+.licenserow .lrowtitle,
+.licensetext {
+  overflow-wrap: anywhere;
+}
+.licenserow .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+.licensetext {
+  padding-bottom: var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  white-space: pre-wrap;
+}
+
 /* Settings › Tags: a row per tag, its pill and count, then its colour button, pen and bin. When the text is large for
    the list's width, as at the accessibility sizes, the buttons go on a line under the pill and count. The list
    measures itself in its own text's size. */

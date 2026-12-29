@@ -67,7 +67,10 @@ const inParts = (line: string): ReactNode => {
   return parts.map((part, i) => (
     <Fragment key={i}>
       {i > 0 && ' '}
-      <span className="oopart">{i < parts.length - 1 ? `${part},` : part}</span>
+      <span className="oopart">
+        {part}
+        {i < parts.length - 1 && <span className="oocomma">,</span>}
+      </span>
     </Fragment>
   ));
 };

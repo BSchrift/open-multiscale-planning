@@ -10,14 +10,14 @@ final class LockTests: XCTestCase {
     }
 
     func testInlineSaysTheBlockAndItsTimeInOneLine() {
-        let cases: [(String, WidgetState.InlineMark, String, String)] = [
+        let cases: [(String, WidgetState.Mark, String, String)] = [
             ("now", .live, "Until 10:30am · Write widget spec", "Now and next. Now: Write widget spec, until 10:30am."),
             ("start", .clock, "Not started · Write widget spec", "Now and next. Write widget spec, not started."),
-            ("paused", .clock, "Paused · Write widget spec", "Now and next. Paused: Write widget spec."),
+            ("paused", .pause, "Paused · Write widget spec", "Now and next. Paused: Write widget spec."),
             ("next", .clock, "11am · Call the dentist", "Now and next. Next at 11am: Call the dentist."),
             ("empty", .today, "Nothing planned today", "Now and next. Nothing planned today."),
-            ("finished", .today, "Tomorrow 9am · Draft release notes", "Now and next. Tomorrow at 9am: Draft release notes."),
-            ("signedout", .today, "Sign in to Multiscale", "Now and next. Sign in to Multiscale."),
+            ("finished", .today, "Tomorrow, 9am · Draft release notes", "Now and next. Tomorrow at 9am: Draft release notes."),
+            ("signedout", .app, "Sign in to Multiscale", "Now and next. Sign in to Multiscale."),
             ("stale", .live, "Until 10:30am · Write widget spec", "Now and next. Now: Write widget spec, until 10:30am."),
         ]
         for (name, mark, text, label) in cases {
@@ -27,26 +27,26 @@ final class LockTests: XCTestCase {
             XCTAssertEqual(state(name).inlineLabel(), label, name)
         }
         XCTAssertEqual(WidgetState(.missing, at: Date()).inline().text.text, "Open Multiscale")
-        XCTAssertEqual(WidgetState(.missing, at: Date()).inlineLabel(), "Now and next. Open Multiscale once to show your day.")
-        XCTAssertEqual(WidgetState(.tooNew, at: Date()).inlineLabel(), "Now and next. Open Multiscale to update this widget.")
+        XCTAssertEqual(WidgetState(.missing, at: Date()).inlineLabel(), "Now and next. Open Multiscale.")
+        XCTAssertEqual(WidgetState(.tooNew, at: Date()).inlineLabel(), "Now and next. Open Multiscale.")
     }
 
     func testRectangularHasAnEyebrowANameAndAFoot() {
-        let cases: [(String, String, String, WidgetState.LockFoot, String)] = [
+        let cases: [(String, String?, String, WidgetState.LockFoot, String)] = [
             ("now", "Now, until 10:30am", "Write widget spec", .countdown,
              "Now and next. Now: Write widget spec, ends at 10:30am."),
-            ("start", "Now, 9am to 10:30am", "Write widget spec", .words(["Not started"]),
+            ("start", "9am to 10:30am", "Write widget spec", .words(["Not started"]),
              "Now and next. Write widget spec, 9am to 10:30am, not started."),
-            ("paused", "Paused for 12 minutes", "Write widget spec", .words(["Ends at 10:42am unless you resume", "Ends at 10:42am"]),
-             "Now and next. Paused: Write widget spec. Ends at 10:42am unless you resume."),
-            ("next", "Free until 11am. Next:", "Call the dentist", .words(["Starts in 12 min"]),
+            ("paused", "Paused 12 min", "Write widget spec", .words(["Ends at 10:42am"]),
+             "Now and next. Paused: Write widget spec. Ends at 10:42am."),
+            ("next", "Next, 11am", "Call the dentist", .words(["Starts in 12 min"]),
              "Now and next. Free until 11am. Next: Call the dentist."),
             ("empty", "Today", "Nothing planned", .none, "Now and next. Nothing planned today."),
             ("finished", "Tomorrow, 9am", "Draft release notes", .words(["1 block to answer today", "1 to answer"]),
              "Now and next. Tomorrow at 9am: Draft release notes. 1 block to answer today."),
-            ("signedout", "Multiscale", "Sign in to see your day", .none, "Now and next. Sign in to see your day."),
+            ("signedout", nil, "Sign in to see your day", .none, "Now and next. Sign in to see your day."),
             ("stale", "Now, until 10:30am", "Write widget spec", .countdown,
-             "Now and next. Now: Write widget spec, ends at 10:30am. Synced at 7:58am."),
+             "Now and next. Now: Write widget spec, ends at 10:30am. Synced 7:58am."),
         ]
         for (name, eyebrow, title, foot, label) in cases {
             let card = state(name).rectangular()
@@ -55,15 +55,19 @@ final class LockTests: XCTestCase {
             XCTAssertEqual(card.foot, foot, name)
             XCTAssertEqual(state(name).rectangularLabel(), label, name)
         }
-        XCTAssertEqual(WidgetState(.missing, at: Date()).rectangular().title.text, "Open the app once")
-        XCTAssertEqual(WidgetState(.tooNew, at: Date()).rectangular().title.text, "Open the app to update")
+        for loaded in [LoadedSnapshot.missing, .tooNew] {
+            XCTAssertEqual(WidgetState(loaded, at: Date()).rectangular().title.text, "Open Multiscale")
+            XCTAssertNil(WidgetState(loaded, at: Date()).rectangular().eyebrow)
+        }
+        // The pause bars mean Paused, here as everywhere.
+        XCTAssertEqual(state("paused").rectangular().mark, .pause)
     }
 
     /// More than an hour before the next block, it gives the time rather than a count that would need an entry a minute.
     func testFarOffNextBlocksGiveTheirTime() {
         let early = state("next", at: "2026-11-18T17:30:00Z") // 9:30am, with the dentist at 11am
         XCTAssertEqual(early.mode, .free)
-        XCTAssertEqual(early.rectangular().foot, .words(["Starts at 11am"]))
+        XCTAssertEqual(early.rectangular().foot, .words(["Free until 11am"]))
         XCTAssertEqual(early.ring.middle, .at("11am"))
     }
 
@@ -97,19 +101,22 @@ final class LockTests: XCTestCase {
         XCTAssertEqual(now.ring.fill, now.spentFraction)
         XCTAssertGreaterThan(now.ring.fill, 0.5)
         XCTAssertEqual(now.ringLabel(), "Countdown for Write widget spec, ends at 10:30am.")
-        XCTAssertEqual(now.ringLabel(redacted: true), "Countdown for block in progress, ends at 10:30am.")
+        XCTAssertEqual(now.ringLabel(redacted: true), "Countdown for current block, ends at 10:30am.")
 
         let paused = state("paused")
         XCTAssertEqual(paused.ring.middle, .paused)
         XCTAssertEqual(paused.ring.fill, paused.spentFraction)
-        XCTAssertEqual(paused.ringLabel(), "Countdown for Write widget spec, paused. Ends at 10:42am unless you resume.")
+        XCTAssertEqual(paused.ringLabel(), "Countdown for Write widget spec, paused. Ends at 10:42am.")
 
-        XCTAssertEqual(state("start").ring, WidgetState.LockRing(middle: .notStarted, fill: 0))
+        XCTAssertEqual(state("start").ring, WidgetState.LockRing(middle: .notStarted("9am"), fill: 0))
         XCTAssertEqual(state("start").ringLabel(), "Countdown for Write widget spec, not started.")
         XCTAssertEqual(state("next").ring, WidgetState.LockRing(middle: .minutes(12), fill: 0))
         XCTAssertEqual(state("next").ringLabel(), "Next: Call the dentist, starts at 11am.")
         XCTAssertEqual(state("next").ringLabel(redacted: true), "Next: next block, starts at 11am.")
-        for name in ["empty", "finished", "signedout"] { XCTAssertEqual(state(name).ring.middle, .today, name) }
+        for name in ["empty", "finished"] { XCTAssertEqual(state(name).ring.middle, .today, name) }
+        // The sun is a day's: with no day to show, the app's own mark.
+        XCTAssertEqual(state("signedout").ring.middle, .app)
+        XCTAssertEqual(WidgetState(.missing, at: Date()).ring.middle, .app)
         XCTAssertEqual(state("empty").ringLabel(), "Nothing planned today.")
         XCTAssertEqual(state("signedout").ringLabel(), "Sign in to Multiscale.")
         XCTAssertEqual(WidgetState(.missing, at: Date()).ringLabel(), "Open Multiscale.")
@@ -117,17 +124,17 @@ final class LockTests: XCTestCase {
 
     func testTheInboxCircleCountsTheInboxAndWaitingShares() {
         XCTAssertEqual(state("inbox").inboxCircle.count, "4")
-        XCTAssertEqual(state("inbox").inboxCircle.said, "Inbox, 4 items.")
-        XCTAssertEqual(WidgetState(Fixtures.loaded("now"), shares: 1, at: Fixtures.moment("now")).inboxCircle.said, "Inbox, 1 item.")
+        XCTAssertEqual(state("inbox").inboxCircle.said, "Inbox, 4 to sort.")
+        XCTAssertEqual(WidgetState(Fixtures.loaded("now"), shares: 1, at: Fixtures.moment("now")).inboxCircle.said, "Inbox, 1 to sort.")
         XCTAssertEqual(state("now").inboxCircle.count, "0")
-        XCTAssertEqual(state("now").inboxCircle.said, "Inbox is empty.")
+        XCTAssertEqual(state("now").inboxCircle.said, "Inbox clear.")
         XCTAssertNil(state("signedout").inboxCircle.count)
-        XCTAssertEqual(state("signedout").inboxCircle.said, "Inbox.")
+        XCTAssertEqual(state("signedout").inboxCircle.said, "Sign in.")
         XCTAssertNil(WidgetState(.missing, at: Date()).inboxCircle.count)
         // A circle has room for three figures.
         let many = WidgetState(Fixtures.loaded("inbox"), shares: 2000, at: Fixtures.moment("inbox"))
         XCTAssertEqual(many.inboxCircle.count, "999+")
-        XCTAssertEqual(many.inboxCircle.said, "Inbox, 2004 items.")
+        XCTAssertEqual(many.inboxCircle.said, "Inbox, 2004 to sort.")
     }
 
     /// The Lock Screen marks names, and only names, for iOS to hide, and reads the placeholders when it does.
@@ -135,10 +142,10 @@ final class LockTests: XCTestCase {
         let now = state("now")
         XCTAssertTrue(now.inline().text.sensitive)
         XCTAssertTrue(now.rectangular().title.sensitive)
-        XCTAssertEqual(now.inline(redacted: true).text, WidgetText("Until 10:30am · Block in progress"))
-        XCTAssertEqual(now.rectangular(redacted: true).title, WidgetText("Block in progress"))
-        XCTAssertEqual(now.inlineLabel(redacted: true), "Now and next. Now: block in progress, until 10:30am.")
-        XCTAssertEqual(now.rectangularLabel(redacted: true), "Now and next. Now: block in progress, ends at 10:30am.")
+        XCTAssertEqual(now.inline(redacted: true).text, WidgetText("Until 10:30am · Current block"))
+        XCTAssertEqual(now.rectangular(redacted: true).title, WidgetText("Current block"))
+        XCTAssertEqual(now.inlineLabel(redacted: true), "Now and next. Now: current block, until 10:30am.")
+        XCTAssertEqual(now.rectangularLabel(redacted: true), "Now and next. Now: current block, ends at 10:30am.")
         XCTAssertEqual(state("next").inline(redacted: true).text.text, "11am · Next block")
         XCTAssertEqual(state("finished").rectangular(redacted: true).title.text, "Next block")
         // Words with no name in them aren't hidden.

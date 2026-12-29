@@ -39,8 +39,9 @@ public struct WeekState: Equatable, Sendable {
 
         /// How full its bar is: planned time against the aim, full once it's met.
         public var fraction: Double { aim > 0 ? min(1, Double(planned) / Double(aim)) : 0 }
-        /// "7h 30m of 8h", as planning's aim meter writes it.
-        public var line: String { "\(Format.minutes(planned)) of \(Format.minutes(aim))" }
+        /// "7h 30m planned of 8h".
+        public var line: String { "\(Format.minutes(planned)) planned of \(Format.minutes(aim))" }
+        var lineSaid: String { "\(WeekState.spoken(planned)) planned of \(WeekState.spoken(aim))" }
     }
 
     public struct PracticeRow: Equatable, Sendable {
@@ -68,8 +69,14 @@ public struct WeekState: Equatable, Sendable {
     /// Set only when the last sync is over an hour old.
     public let staleSince: Date?
 
-    /// Where a tap goes: Week, or Plan while the week isn't planned.
-    public var link: URL { mode == .unplanned ? WidgetLink.plan : WidgetLink.week }
+    /// Planning the week has begun, so its button says Keep going.
+    public let planningBegun: Bool
+
+    /// Where a tap goes: Week, weekly planning while the week isn't planned, or sign-in once signed out.
+    public var link: URL { mode == .unplanned ? WidgetLink.plan : mode == .signedOut ? WidgetLink.signIn : WidgetLink.week }
+
+    /// The planning button's words, as the card to plan's.
+    public var planTitle: String { WidgetState.planTitle(begun: planningBegun) }
 
     /// The most planned on any one day, which the tallest bar stands for.
     public var mostMinutes: Int { days.map(\.minutes).max() ?? 0 }
@@ -86,12 +93,14 @@ public struct WeekState: Equatable, Sendable {
             case .ok: mode = .signedOut
             case .missing, .unreadable: mode = .noData
             }
-            (days, aims, practices, staleSince) = ([], [], [], nil)
+            (days, aims, practices, staleSince, planningBegun) = ([], [], [], nil, false)
             return
         }
         let thisWeek = Format.weekDays(from: monday)
         // Whether a week is planned doesn't change from day to day, so either day the snapshot holds will do.
-        let planned = s.days.first { thisWeek.contains($0.date) }?.weekPlanned
+        let planning = s.days.first { thisWeek.contains($0.date) }
+        let planned = planning?.weekPlanned
+        planningBegun = planning?.planningBegun ?? false
         let stale = s.syncedAt.flatMap { date.timeIntervalSince($0) > WidgetState.staleAfter ? $0 : nil }
         guard planned != false else {
             (mode, days, aims, practices, staleSince) = (.unplanned, [], [], [], stale)
@@ -133,12 +142,7 @@ public struct WeekState: Equatable, Sendable {
 
     /// A length as VoiceOver should say it: "7 hours 30 minutes", "1 hour", "45 minutes", "none".
     public static func spoken(_ minutes: Int) -> String {
-        let h = minutes / 60, m = minutes % 60
-        let hours = h == 1 ? "1 hour" : "\(h) hours"
-        let mins = m == 1 ? "1 minute" : "\(m) minutes"
-        if h > 0 && m > 0 { return "\(hours) \(mins)" }
-        if h > 0 { return hours }
-        return m > 0 ? mins : "none"
+        minutes > 0 ? Format.spokenMinutes(minutes) : "none"
     }
 
     /// One VoiceOver element for the widget, read in order of importance: the week, each day's planned time, the aims
@@ -146,22 +150,22 @@ public struct WeekState: Equatable, Sendable {
     public func label(large: Bool, aimsShown: Int? = nil, practicesShown: Int? = nil, redacted: Bool = false) -> String {
         switch mode {
         case .signedOut: return "This week. Sign in to see your week."
-        case .noData: return "This week. Open Multiscale once to show your week here."
-        case .newWeek: return "This week, \(range). Open Multiscale to show this week here."
-        case .tooNew: return "This week. Open Multiscale to update this widget."
-        case .unplanned: return "This week, \(range), isn't planned yet. Plan your week."
+        case .noData: return "This week. Open Multiscale."
+        case .newWeek: return "This week, \(range). Open Multiscale."
+        case .tooNew: return "This week. Open Multiscale."
+        case .unplanned: return "This week, \(range), isn't planned yet."
         case .planned: break
         }
         func said(_ text: WidgetText, _ said: String, placeholder: String) -> String { redacted && text.sensitive ? placeholder : said }
-        let planned = days.map { "\($0.name)\($0.isToday ? ", today," : "") \(WeekState.spoken($0.minutes))" }.joined(separator: ", ")
-        var parts = ["This week, \(range). Planned: \(planned)."]
+        let planned = days.map { "\($0.name), \($0.isToday ? "today, " : "")\($0.minutes > 0 ? "\(WeekState.spoken($0.minutes)) planned" : "nothing planned")." }
+        var parts = ["This week, \(range)."] + planned
         let aimsRead = aims.prefix(aimsShown ?? aims.count)
         if aimsRead.isEmpty {
             parts.append("No weekly aims.")
         } else {
             let read = aimsRead.map { a in
                 let pill = a.status.map { ", \($0.pill)" } ?? ""
-                return "\(said(a.name, a.said, placeholder: "a project")) \(WeekState.spoken(a.planned)) of \(WeekState.spoken(a.aim)) planned\(pill)"
+                return "\(said(a.name, a.said, placeholder: "a project")) \(a.lineSaid)\(pill)"
             }
             parts.append("Aims: \(read.joined(separator: ". ")).")
         }
@@ -172,7 +176,7 @@ public struct WeekState: Equatable, Sendable {
                 parts.append("Practices: \(read.joined(separator: ", ")).")
             }
         }
-        if let since = staleSince { parts.append("Synced at \(Format.time(since, in: zone)).") }
+        if let since = staleSince { parts.append("Synced \(Format.time(since, in: zone)).") }
         return parts.joined(separator: " ")
     }
 }

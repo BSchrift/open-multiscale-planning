@@ -18,7 +18,7 @@ struct Looked<Content: View>: View {
 }
 
 /// Now and next: the two-second glance, from the Home Screen, StandBy and a Smart Stack. A tap anywhere but the medium
-/// widget's button opens Today with the Now card in view.
+/// widget's button opens Today with the Now card in view, or sign-in once signed out.
 struct NowNextWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "now-next", provider: DayProvider()) { entry in
@@ -35,14 +35,13 @@ private struct NowNextEntry: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Looked {
-            NowNextView(state: entry.state, size: family == .systemMedium ? .medium : .small)
-        }
+        let view = NowNextView(state: entry.state, size: family == .systemMedium ? .medium : .small)
+        Looked { view.countsMinutes(entry.countsMinutes) }
         // Buttons run in place on iOS 17 and later, which this extension needs anyway, inactive until a locked phone unlocks.
         .widgetButtons(WidgetButtonMaker { button, label in
             AnyView(Button(intent: WidgetButtonIntent(button)) { label }.buttonStyle(.plain))
         })
-        .widgetURL(NowNextView.link)
+        .widgetURL(view.link)
     }
 }
 

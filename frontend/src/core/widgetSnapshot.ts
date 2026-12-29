@@ -5,11 +5,13 @@
 
 import { plannedByKind, weeklyAims } from './capacity';
 import type { Clock } from './clock';
+import { doneOn, loadDone } from './done';
 import { addDays, dayRange, instantMs, toInstant, today, weekDates, weekRange, weekStart } from './dates';
 import { getMeta, META } from './db';
 import type { Sql } from './db';
 import { gatherPlans, plannable } from './plan';
 import type { PlanContext } from './plan';
+import { planningBegun } from './planning';
 import { activeMilestones, blocksInRange, completionsSince, doneTasks, inboxCount, shownTasks } from './queries';
 import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
@@ -97,6 +99,20 @@ export interface WidgetWeek {
   practices: WidgetPractice[];
 }
 
+/** What today adds up to, as Today's Done line counts it (core/done.ts): the finishes on Done, and the time worked. */
+export interface WidgetDone {
+  finished: number;
+  workedMinutes: Minutes;
+}
+
+/** A day, and how far planning its week has come. */
+export interface WidgetDay {
+  date: LocalDate;
+  weekPlanned: boolean;
+  /** Begun, so the planning button says Keep going, as the card to plan's does. Added later, so an older app writes none. */
+  planningBegun?: boolean;
+}
+
 /** A start made from the widget in the last few minutes, which the widget still offers to undo. */
 export interface WidgetRecent {
   id: string;
@@ -114,7 +130,7 @@ export interface WidgetSnapshot {
   zone: string;
   signedIn: boolean;
   /** Today, then tomorrow. */
-  days: { date: LocalDate; weekPlanned: boolean }[];
+  days: WidgetDay[];
   /** Today's and tomorrow's blocks by start. */
   blocks: WidgetBlock[];
   events: WidgetEvent[];
@@ -122,17 +138,20 @@ export interface WidgetSnapshot {
   fromWidget: WidgetRecent[];
   /** Added after the first widgets, which ignore it, so the version stays 1. None once signed out. */
   week?: WidgetWeek;
+  /** Today's, for a day with nothing left on it. Added after the first widgets too, and none once signed out. */
+  done?: WidgetDone;
 }
 
 /** Everything the snapshot is built from, read by loadWidgetData. */
 export interface WidgetData {
   signedIn: boolean;
   syncedAt: Instant | null;
-  days: { date: LocalDate; weekPlanned: boolean }[];
+  days: WidgetDay[];
   /** Each with its space, once spaces exist. */
   blocks: (BlockRow & { space?: WidgetSpace | null })[];
   events: (CalendarEvent & { space?: WidgetSpace | null })[];
   inbox: number;
+  done: WidgetDone;
   /** Names in full, each aim and practice with its space once spaces exist; the builder cuts and hides them. */
   week: Omit<WidgetWeek, 'aims' | 'practices'> & {
     aims: (Omit<WidgetAim, 'name' | 'space'> & { name: string; space?: WidgetSpace | null })[];
@@ -147,18 +166,23 @@ export async function loadWidgetData(sql: Sql, clock: Clock): Promise<WidgetData
   const range = { from_utc: dayRange(date, clock.zone()).from_utc, to_utc: dayRange(tomorrow, clock.zone()).to_utc };
   const [from, to] = [instantMs(range.from_utc), instantMs(range.to_utc)];
   const plans = await listRecords(sql, 'week_plan');
-  const planned = (day: LocalDate) => plans.some((p) => p.week_start === weekStart(day) && !!p.finished_at);
+  const planDay = (day: LocalDate): WidgetDay => {
+    const plan = plans.find((p) => p.week_start === weekStart(day));
+    return { date: day, weekPlanned: !!plan?.finished_at, planningBegun: planningBegun(plan) };
+  };
   const status = await syncStatus(sql);
   const calendar = await getRecord(sql, 'calendar', CALENDAR_ID);
+  const done = doneOn(date, await loadDone(sql, clock, date), clock).total;
   return {
     // Only a device that was signed in and no longer is, or whose account was deleted, shows the sign-in message. One
     // that never signed in still shows its own plan, though its syncs, finding no sign-in, record it as signed out.
     signedIn: !isSignedOut(status) || (!(await getMeta(sql, META.account)) && status.lastError !== 'account_deleted'),
     syncedAt: status.lastSyncAt,
-    days: [date, tomorrow].map((d) => ({ date: d, weekPlanned: planned(d) })),
+    days: [date, tomorrow].map(planDay),
     blocks: await blocksInRange(sql, range),
     events: busyEvents(calendar, await listRecords(sql, 'calendar_source')).filter((e) => instantMs(e.start) < to && from < instantMs(e.end)),
     inbox: await inboxCount(sql),
+    done: { finished: done.finished, workedMinutes: done.worked_min },
     week: await loadWeek(sql, clock, plans),
   };
 }
@@ -314,6 +338,7 @@ export function buildWidgetSnapshot(data: WidgetData, options: { clock: Clock; f
       .slice(0, WIDGET_MAX_EVENTS)
       .map((e) => ({ start: e.start, end: e.end, title: shownTitle(e.title, e.space) })),
     inbox: { count: data.inbox },
+    done: data.done,
     week: {
       ...data.week,
       aims: data.week.aims.slice(0, WIDGET_MAX_AIMS).map(({ space, ...a }) => ({ ...a, name: shownTitle(a.name, space), space: shownSpace(space) })),

@@ -146,6 +146,10 @@ final class FixtureTests: XCTestCase {
         }
         for m in fixture.minutes {
             XCTAssertEqual(Format.minutes(m.minutes), m.text, "\(m.minutes)")
+            XCTAssertEqual(Format.spokenMinutes(m.minutes), m.said, "\(m.minutes)")
+        }
+        for d in fixture.dates {
+            XCTAssertEqual(Format.dayLong(d.instant, in: TimeZone(identifier: d.zone)!), d.text)
         }
     }
 

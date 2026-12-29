@@ -8,7 +8,7 @@ import WidgetUI
 struct LockNowWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lock-now-next", provider: DayProvider()) { entry in
-            LockEntry(state: entry.state, family: nil)
+            LockEntry(entry: entry, family: nil)
         }
         .configurationDisplayName("Now and next")
         .description("The block in progress and its countdown, or what's next, without unlocking.")
@@ -21,7 +21,7 @@ struct LockNowWidget: Widget {
 struct LockInboxWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "lock-inbox", provider: DayProvider()) { entry in
-            LockEntry(state: entry.state, family: .inbox)
+            LockEntry(entry: entry, family: .inbox)
         }
         .configurationDisplayName("Inbox")
         .description("How many items are waiting in your Inbox.")
@@ -32,7 +32,7 @@ struct LockInboxWidget: Widget {
 /// iOS draws Lock Screen widgets in one vibrant colour on the wallpaper, from the content's own brightness, so they
 /// take the one-colour look, with no background but the circles' own.
 private struct LockEntry: View {
-    let state: WidgetState
+    let entry: DayEntry
     let family: LockView.Family?
     @Environment(\.widgetFamily) private var widgetFamily
 
@@ -46,10 +46,11 @@ private struct LockEntry: View {
     }
 
     var body: some View {
-        LockView(state: state, family: shown)
+        LockView(state: entry.state, family: shown)
+            .countsMinutes(entry.countsMinutes)
             .widgetLook(.tinted)
             .containerBackground(for: .widget) { Color.clear }
-            .widgetURL(LockView.link(shown, state))
+            .widgetURL(LockView.link(shown, entry.state))
     }
 }
 
@@ -71,7 +72,8 @@ private struct TodayEntry: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Looked { TodayView(state: state, size: family == .systemLarge ? .large : .medium) }
-            .widgetURL(TodayView.link)
+        let view = TodayView(state: state, size: family == .systemLarge ? .large : .medium)
+        Looked { view }
+            .widgetURL(view.link)
     }
 }

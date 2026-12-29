@@ -3,7 +3,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator } from '@playwright/test';
-import { addOneOff, openSeeded, pane } from './seed';
+import { addOneOff, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -42,10 +42,21 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     }
     const form = await addOneOff(page);
     // Its fields and its buttons are whole on the screen.
-    for (const part of [form.getByLabel('Title'), form.getByRole('button', { name: 'Add one off' })]) {
-      const b = await box(part);
-      expect(b.x >= 0 && b.x + b.width <= width && b.y >= 0 && b.y + b.height <= height).toBe(true);
-    }
+    for (const part of [form.getByLabel('Title'), form.getByRole('button', { name: 'Add one off' })]) await expect(part).toBeInViewport({ ratio: 1 });
     expect(await sideways()).toBe(0);
   });
 }
+
+test('on phone at the largest text, a row keeps its day on one line, inside its card', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the text sizes a phone has');
+  await page.clock.install({ time: new Date('2026-11-02T20:00:00Z') });
+  await openSeeded(page, records);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: /^One offs/ }).click();
+  await textSize(page, 53);
+  const day = pane(page, 'One offs').locator('.oopart').first();
+  await expect(day).toHaveText('Wed Oct 28,');
+  expect(await day.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(2);
+  const [d, card] = [await box(day), await box(pane(page, 'One offs').locator('.card.tasklist').first())];
+  expect(d.x + d.width).toBeLessThanOrEqual(card.x + card.width);
+});

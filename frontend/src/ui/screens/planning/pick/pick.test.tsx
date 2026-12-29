@@ -1306,6 +1306,39 @@ describe('Pick tasks: a day for a task', () => {
     await waitFor(async () => expect(await task()).toEqual(['2026-11-06', null, null, 120]));
   });
 
+  it('on phone, opened from Planned before an Undo is read back, it follows the task there too, even one the Undo takes out of the week', async () => {
+    const t = await openPlanning({ step: 1, layout: 'phone', seed: seedUnestimated });
+    const popover = () => screen.getByRole('dialog', { name: 'Paint the fence' });
+    const task = async () => {
+      const r = (await getRecord(t.db, 'task', 'o1'))!;
+      return (r.schedule?.type === 'once' && r.schedule.from) || null;
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 1 task' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Change time: Paint the fence/ }));
+    await userEvent.click(within(popover()).getByRole('radio', { name: 'Friday, November 6' }));
+    await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await task()).toBe('2026-11-06'));
+    await screen.findByText('Paint the fence, Fri.');
+    await userEvent.click(screen.getByRole('button', { name: /^Change time: Paint the fence/ }));
+    await waitFor(() => expect(within(popover()).getByRole('radio', { name: 'Friday, November 6' })).toBeChecked());
+    await t.history.undo();
+    await waitFor(() => expect(within(popover()).getByRole('radio', { name: 'Wednesday, November 4' })).toBeChecked());
+    await userEvent.click(within(popover()).getByRole('button', { name: 'Save' }));
+    expect(await task()).toBe('2026-11-04');
+
+    // Added to the week with its time, then opened there as the Undo of that comes back: Save would add it again.
+    await userEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to this week: Outline chapter two' }));
+    const sheet = () => screen.getByRole('dialog', { name: 'Outline chapter two' });
+    setEstimate(within(sheet()).getByRole('slider', { name: 'Estimate' }), 60);
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 2 tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Change time: Outline chapter two/ }));
+    expect(within(sheet()).getByRole('button', { name: 'Remove from this week' })).toBeInTheDocument();
+    await t.history.undo();
+    await waitFor(() => expect(within(sheet()).queryByRole('button', { name: 'Remove from this week' })).toBeNull());
+  });
+
   it('adds a task not yet in the week when Save gives it a day', async () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
     await openReport();

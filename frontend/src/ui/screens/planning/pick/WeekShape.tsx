@@ -13,7 +13,6 @@ import { KIND_SEG } from '../../../components/week/TimeUse';
 import { TaskName } from '../../../components/task/TaskName';
 import { AimsPopover } from './Aims';
 import { aimWords, weekText } from './model';
-import type { PickTask } from './model';
 import { needOf, NeedYou } from './NeedYou';
 import type { PickProps } from './PickStep';
 import { SuggestPreview } from './Suggest';
@@ -120,38 +119,43 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
 /** The week's tasks on phone, each with its time, which opens the time popover, and a way out of the week. */
 export function WeekList(props: PickProps) {
   const { view } = props;
-  const [timeFor, setTimeFor] = useState<PickTask | null>(null);
+  const [timeId, setTimeId] = useState<string | null>(null);
   // A task that needed a new time, once added, is listed under its project here.
   const asked = (project: string | null) => view.newTime.rows.filter((r) => (r.c.task.project_id ?? null) === project && (project !== null || r.oneOff));
-  const groups = [
+  const all = [
     ...view.projects.map((p) => ({ key: p.plan.project.id, name: p.plan.project.title, rows: [...asked(p.plan.project.id), ...p.groups.flatMap((g) => g.rows)] })),
     { key: 'oneoffs', name: 'One offs', rows: [...asked(null), ...view.oneOffs.rows] },
-  ]
-    .map((g) => ({ ...g, rows: g.rows.filter((r) => r.c.picked && !props.isDone(r)) }))
-    .filter((g) => g.rows.length);
-  if (!groups.length) return <p className="small quiet">Nothing yet. Add tasks from your projects or One offs.</p>;
+  ].map((g) => ({ ...g, rows: g.rows.filter((r) => !props.isDone(r)) }));
+  // The task as it is now, so an open time popover follows it as an Undo is read back, even one that takes it out of the week.
+  const timeFor = all.flatMap((g) => g.rows).find((r) => r.c.task.id === timeId);
+  const groups = all.map((g) => ({ ...g, rows: g.rows.filter((r) => r.c.picked) })).filter((g) => g.rows.length);
   return (
-    <section className="card wklist" aria-label="In this week">
-      {groups.map((g) => (
-        <div key={g.key}>
-          <h3 className="pig">{g.name}</h3>
-          <ul className="picklist">
-            {g.rows.map((r) => (
-              <li key={r.c.task.id} className={`pi${r.oneOff ? ' oo' : ''}`}>
-                <span className="pit">
-                  <TaskName className="rowname" id={r.c.task.id} title={r.title} />
-                </span>
-                <button className="pim" type="button" aria-haspopup="dialog" aria-label={`Change time: ${r.title}, ${weekText(r.c)}`} onClick={() => setTimeFor(r)}>
-                  {weekText(r.c)}
-                </button>
-                <button className="pix" type="button" aria-label={`Remove ${r.title} from this week`} onClick={() => props.dropFromWeek(r, true)}>
-                  <Icon name="close" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <>
+      {!groups.length && <p className="small quiet">Nothing yet. Add tasks from your projects or One offs.</p>}
+      {groups.length > 0 && (
+        <section className="card wklist" aria-label="In this week">
+          {groups.map((g) => (
+            <div key={g.key}>
+              <h3 className="pig">{g.name}</h3>
+              <ul className="picklist">
+                {g.rows.map((r) => (
+                  <li key={r.c.task.id} className={`pi${r.oneOff ? ' oo' : ''}`}>
+                    <span className="pit">
+                      <TaskName className="rowname" id={r.c.task.id} title={r.title} />
+                    </span>
+                    <button className="pim" type="button" aria-haspopup="dialog" aria-label={`Change time: ${r.title}, ${weekText(r.c)}`} onClick={() => setTimeId(r.c.task.id)}>
+                      {weekText(r.c)}
+                    </button>
+                    <button className="pix" type="button" aria-label={`Remove ${r.title} from this week`} onClick={() => props.dropFromWeek(r, true)}>
+                      <Icon name="close" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
       {timeFor && (
         <TimePopover
           row={timeFor}
@@ -159,21 +163,21 @@ export function WeekList(props: PickProps) {
           phone
           onSave={(week, estimate, when) => props.saveTime(timeFor, week, estimate, when)}
           onDone={() => {
-            setTimeFor(null);
+            setTimeId(null);
             props.markDone(timeFor, true);
           }}
           onRemove={() => {
-            setTimeFor(null);
+            setTimeId(null);
             props.dropFromWeek(timeFor, true);
           }}
           names={props.weekNames}
           onMove={() => {
-            setTimeFor(null);
+            setTimeId(null);
             props.toNextWeek([timeFor]);
           }}
-          onClose={() => setTimeFor(null)}
+          onClose={() => setTimeId(null)}
         />
       )}
-    </section>
+    </>
   );
 }

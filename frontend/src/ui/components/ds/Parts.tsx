@@ -175,7 +175,7 @@ export function Meter(props: {
           {!!props.extra && <span className="meterfill extra" style={{ width: `${Math.min(100 - (100 * props.now) / whole, (100 * props.extra) / whole)}%` }} />}
         </>
       ) : (
-        <span className={`meterfill k-${props.kind ?? 'accent'}`} style={{ width: `${Math.min(100, (100 * props.now) / whole)}%` }} />
+        props.now > 0 && <span className={`meterfill k-${props.kind ?? 'accent'}`} style={{ width: `${Math.min(100, (100 * props.now) / whole)}%` }} />
       )}
     </span>
   );

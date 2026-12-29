@@ -224,6 +224,13 @@ test('the capture key opens the panel with the app in front too, over whatever i
   expect(await running.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById('capture')!.accelerator ?? null)).toBeNull();
   await command(running, 'capture');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await command(running, 'shortcuts');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  // What each key does starts at one edge down each of the two columns, past the capture shortcut's long key.
+  const edges = await page.locator('.pxkeys dd').evaluateAll((all) => [...new Set(all.map((dd) => Math.round(dd.getBoundingClientRect().left)))]);
+  expect(edges).toHaveLength(2);
 });
 
 /**

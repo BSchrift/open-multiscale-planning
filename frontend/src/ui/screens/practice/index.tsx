@@ -6,7 +6,7 @@
 // block; its goal, its schedule (how often, each session's length and its time) and its notes; then Drop practice,
 // Cancel and Save. The fields save together on Save, with Undo, as the form that adds one does; the actions save as
 // they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
-// the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
+// the app's own task, finished by finishing the plan, so its popup has its block's section alone.
 
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';

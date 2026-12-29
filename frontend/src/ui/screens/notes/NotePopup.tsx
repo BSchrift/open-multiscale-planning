@@ -153,7 +153,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       close={() => close()}
       className="notepop"
       onClose={() => (picking ? closePicking() : leave())}
-      // On phone, Belongs to searches in the sheet itself, full height, its field at the top, and Close goes back.
+      // On phone, Belongs to searches in the sheet itself, full height, its field at the top, and the × goes back.
       before={
         picking &&
         phone &&

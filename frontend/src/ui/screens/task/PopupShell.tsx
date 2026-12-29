@@ -117,27 +117,29 @@ export function PopupShell(props: {
             </div>
           )}
         </div>
-        {(props.remove || props.save) && <div className="taskpopbar">
-          {props.remove && !asking && (
-            <button ref={removeRef} className="link taskpopdelete" type="button" onClick={props.remove.what ? () => setAsking(true) : props.remove.run}>
-              {props.remove.label}
-            </button>
-          )}
-          {props.remove?.what && asking ? (
-            <DeleteQuestion what={props.remove.what} busy={props.remove.busy} onYes={props.remove.run} onCancel={keep} />
-          ) : (
-            props.save && (
-              <>
-                <Button type="button" onClick={props.close}>
-                  Cancel
-                </Button>
-                <Button ref={props.save.ref} variant="primary" type="submit" onClick={props.save.pressed}>
-                  Save
-                </Button>
-              </>
-            )
-          )}
-        </div>}
+        {(props.remove || props.save) && (
+          <div className="taskpopbar">
+            {props.remove && !asking && (
+              <button ref={removeRef} className="link taskpopdelete" type="button" onClick={props.remove.what ? () => setAsking(true) : props.remove.run}>
+                {props.remove.label}
+              </button>
+            )}
+            {props.remove?.what && asking ? (
+              <DeleteQuestion what={props.remove.what} busy={props.remove.busy} onYes={props.remove.run} onCancel={keep} />
+            ) : (
+              props.save && (
+                <>
+                  <Button type="button" onClick={props.close}>
+                    Cancel
+                  </Button>
+                  <Button ref={props.save.ref} variant="primary" type="submit" onClick={props.save.pressed}>
+                    Save
+                  </Button>
+                </>
+              )
+            )}
+          </div>
+        )}
       </form>
     </Sheet>
   );

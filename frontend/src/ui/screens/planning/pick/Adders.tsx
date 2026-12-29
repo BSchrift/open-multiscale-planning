@@ -2,7 +2,7 @@
 // foot of One offs, and "+ Add project" after the list, as the stretch flow adds while it plans. The task form is
 // TaskEditor, with the week pills named by their dates, the week planned on to start; + Milestone takes a name and an
 // optional date, then opens the task form under it; + Add project is ProjectAdd with its goal. Each add saves at
-// once with a toast whose Undo deletes it, so the forms close with Close, not Cancel. In the task and one off forms,
+// once with a toast whose Undo deletes it, so Cancel only drops what's typed. In the task and one off forms,
 // Title finds the tasks you have, and one that can go in the week has its row's time button beside it as a chip, since
 // its popup has no week control.
 

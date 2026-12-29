@@ -58,6 +58,9 @@ test('adds a task to this week from One offs, where Unscheduled has it, then mov
     await expectTapTarget(pill(popup, 'next'));
     await expectNoSideways(popup);
   }
+  // Add to is a label as Repeats is.
+  const colour = (label: Locator) => label.evaluate((e) => getComputedStyle(e).color);
+  expect(await colour(popup.locator('.weeklbl'))).toBe(await colour(popup.getByText('Repeats', { exact: true })));
   await pill(popup, 'this').click();
   await expect(pill(popup, 'this')).toHaveAttribute('aria-pressed', 'true');
   await popup.getByRole('button', { name: 'Save' }).click();
@@ -160,6 +163,12 @@ test('asks about a block still to come as Save takes its task out of the week, o
   await expect(take).toBeFocused();
   await expect(take).toBeInViewport({ ratio: 1 });
   expect(await take.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'over the popup').toBe(true);
+  // On desktop it stands on Save, inside the popup's sides.
+  if (!phone) {
+    const [q, p, s] = [(await ask.boundingBox())!, (await popup.boundingBox())!, (await popup.getByRole('button', { name: 'Save' }).boundingBox())!];
+    expect(q.x >= p.x && q.x + q.width <= p.x + p.width, 'inside the popup').toBe(true);
+    expect(s.y - (q.y + q.height)).toBeCloseTo(4, 0);
+  }
   await page.screenshot({ path: info.outputPath('ask.png') });
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);

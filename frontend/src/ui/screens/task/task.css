@@ -294,7 +294,7 @@
 }
 /* Its week: Add to is one more of its labels, and stands clear of Repeats' field, over it. Add day is on the pills' line,
    under them at the larger text sizes. */
-[data-layout] .taskpopdates .weeklbl {
+[data-layout] .taskpopdates .weekpills > .weeklbl {
   color: var(--ink-3);
 }
 [data-layout] .taskpopdates > .stack8 + :is(.weekpills, .whenadd:has(> .weekpills)) {

@@ -95,7 +95,7 @@ export function Hanging(props: { label: string; onClose(): void; children: React
   // Placed as it opens from roughly its size, rather than hidden while it's measured, when it couldn't take focus.
   const [style] = useState<CSSProperties>(() => {
     const at = document.activeElement && document.activeElement !== document.body ? document.activeElement.getBoundingClientRect() : null;
-    const [width, height] = [320, 160];
+    const [width, height] = [340, 160];
     const edge = (at && document.activeElement!.closest('.sheet')?.getBoundingClientRect().right) || innerWidth;
     const left = Math.max(8, Math.min(edge - width - 8, at ? at.left : (innerWidth - width) / 2));
     const below = at ? at.bottom + 4 : (innerHeight - height) / 2;

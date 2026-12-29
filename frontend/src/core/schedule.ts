@@ -2,21 +2,18 @@
 // the caller to apply through records.ts: tick's completion goes to Writer.create with its id, so that two devices
 // finishing one occurrence, or a re-tick after an untick, land on the same record.
 
-import { RRule } from 'rrule';
-import type { Options } from 'rrule';
+import * as calendar from './calendarRule';
+import type { CalendarRule } from './calendarRule';
 import type { Clock } from './clock';
-import { addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isWeekday, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
+import { DAY_MS, addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, instantMs, isDay, isWeekday, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
 import { occurrenceId } from './records';
 import type { Fields, Instant, LocalDate, RepeatUnit, Task, TaskCompletion, TaskSchedule, TimeBlock } from './types';
 
-const FREQ: Record<RepeatUnit, Options['freq']> = { day: RRule.DAILY, week: RRule.WEEKLY, month: RRule.MONTHLY, year: RRule.YEARLY };
 const ADJECTIVE: Record<RepeatUnit, string> = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
 /** A repeat's count: the form offers at most 52 weeks or 24 months, and more would run past year 9999. */
 const isRepeatCount = (n: unknown): n is number => isCount(n) && n <= 1000;
-/** A whole, non-zero number up to max either way, or a list of them, or nothing. */
-const within = (v: unknown, max: number) => v == null || [v].flat().every((n) => Number.isInteger(n) && n !== 0 && Math.abs(n as number) <= max);
 const later = (a: LocalDate | null | undefined, b: LocalDate): LocalDate => (a && a > b ? a : b);
 
 function addUnits(date: LocalDate, n: number, unit: RepeatUnit): LocalDate {
@@ -27,60 +24,34 @@ function addUnits(date: LocalDate, n: number, unit: RepeatUnit): LocalDate {
 
 type RuleSchedule = Extract<TaskSchedule, { type: 'recurring' | 'rule' }>;
 
-/** rrule works on UTC dates throughout, so no zone can shift a day here. */
-function toRRule(s: RuleSchedule): RRule {
-  const dtstart = new Date(`${s.anchor}T00:00:00Z`);
-  if (s.type === 'rule') {
-    const parsed = RRule.parseString(s.rrule);
-    // Each part once, as RFC 5545 has it: rrule reads the last of two and the form the first.
-    const parts = s.rrule.split(';').map((part) => part.split('=')[0]!.trim().toUpperCase());
-    if (new Set(parts).size !== parts.length) throw new Error('A rule names each part once');
-    if (parsed.freq === undefined || parsed.freq > RRule.DAILY) throw new Error('A rule repeats by the day or longer');
-    if (parsed.interval !== undefined && !isCount(parsed.interval)) throw new Error('A rule needs a positive interval');
-    // A number out of range, or one rrule kept as text, never matches, and rrule would search to year 9999 for it.
-    const nth = parsed.freq === RRule.MONTHLY ? 5 : 53;
-    const ok =
-      within(parsed.bymonthday, 31) &&
-      within(parsed.bysetpos, 366) &&
-      within(parsed.byyearday, 366) &&
-      within(parsed.byweekno, 53) &&
-      [parsed.bymonth ?? []].flat().every((m) => isCount(m) && m <= 12) &&
-      (parsed.count == null || isCount(parsed.count)) &&
-      [parsed.byweekday ?? []].flat().every((d) => typeof d !== 'object' || d.n === undefined || within(d.n, nth));
-    if (!ok) throw new Error('A rule needs whole numbers in range');
-    return new RRule({ ...parsed, dtstart, tzid: null });
-  }
-  const options: Partial<Options> = { freq: FREQ[s.unit], interval: s.every, dtstart };
+function toRule(s: RuleSchedule): CalendarRule {
+  if (s.type === 'rule') return calendar.parseRule(s.rrule);
+  const rule: CalendarRule = { unit: s.unit, every: s.every, months: [], monthDays: [], weekdays: s.days ?? [], nthWeekdays: [], positions: [] };
   const day = Number(s.anchor.slice(8));
-  if (s.days?.length) options.byweekday = s.days;
-  else if (day > 28 && (s.unit === 'month' || s.unit === 'year')) {
-    // Takes the month's last day when the anchor day doesn't exist there. rrule alone would skip that month.
-    options.bymonthday = Array.from({ length: day - 27 }, (_, i) => 28 + i);
-    options.bysetpos = -1;
-    if (s.unit === 'year') options.bymonth = Number(s.anchor.slice(5, 7));
+  if (!rule.weekdays.length && day > 28 && (s.unit === 'month' || s.unit === 'year')) {
+    // Takes the month's last day when the anchor day doesn't exist there. The anchor day alone would skip that month.
+    rule.monthDays = Array.from({ length: day - 27 }, (_, i) => 28 + i);
+    rule.positions = [-1];
+    if (s.unit === 'year') rule.months = [Number(s.anchor.slice(5, 7))];
   }
-  return new RRule(options);
+  return rule;
 }
 
-function ruleAfter(s: RuleSchedule, after: LocalDate): LocalDate | null {
-  // shortcut: a rule that never matches, like Feb 30, blocks for seconds while rrule searches to year 9999, offer only rules that match if free text is ever allowed.
-  const next = toRRule(s).after(new Date(`${after}T23:59:59Z`));
-  return next ? next.toISOString().slice(0, 10) : null;
-}
+const ruleAfter = (s: RuleSchedule, after: LocalDate) => calendar.ruleAfter(toRule(s), s.anchor, after);
 
-// A rule's last date by a day, kept by rule and day. rrule counts it from the anchor every time, and Week's bands ask it
-// for each of the week's days, for every repeat, again after every change: on a five-year history that was most of
-// Week's work after one. It depends on nothing else, so a kept answer is always right.
-const rulesBefore = new Map<string, LocalDate | undefined>();
+// A rule's last date by a day, kept by rule and day. Week's bands ask it for each of the week's days, for every repeat,
+// again after every change: on a five-year history that was most of Week's work after one. It depends on nothing else, so
+// a kept answer is always right.
+const rulesBefore = new Map<string, LocalDate | null>();
 const RULES_KEPT = 5000;
 
-function ruleBefore(s: RuleSchedule, day: LocalDate): LocalDate | undefined {
+function ruleBefore(s: RuleSchedule, day: LocalDate): LocalDate | null {
   const key = `${JSON.stringify(s)} ${day}`;
   if (!rulesBefore.has(key)) {
     if (rulesBefore.size >= RULES_KEPT) rulesBefore.clear();
-    rulesBefore.set(key, toRRule(s).before(new Date(`${day}T23:59:59Z`), true)?.toISOString().slice(0, 10));
+    rulesBefore.set(key, calendar.ruleBefore(toRule(s), s.anchor, day));
   }
-  return rulesBefore.get(key);
+  return rulesBefore.get(key)!;
 }
 
 function seasonAfter(months: number[], after: LocalDate): LocalDate {
@@ -94,7 +65,7 @@ function seasonAfter(months: number[], after: LocalDate): LocalDate {
 /** Why a schedule can't be used, or null. Schedules also arrive through sync, so bad ones just have no next date. */
 export function validateSchedule(s: TaskSchedule): string | null {
   const repeatError = 'Choose how often it repeats.';
-  const unitOk = (unit: RepeatUnit) => typeof unit === 'string' && Object.hasOwn(FREQ, unit);
+  const unitOk = (unit: RepeatUnit) => typeof unit === 'string' && Object.hasOwn(ADJECTIVE, unit);
   switch (s.type) {
     case 'once':
       if (!s.from && !s.to) return null;
@@ -111,7 +82,7 @@ export function validateSchedule(s: TaskSchedule): string | null {
     case 'rule':
       try {
         if (!isDay(s.anchor)) throw new Error('No anchor');
-        toRRule(s);
+        toRule(s);
         return null;
       } catch {
         return 'That calendar rule does not work.';
@@ -362,7 +333,35 @@ function ordinal(n: number): string {
   return `${n}${suffix}`;
 }
 
+const listed = (items: string[]) => new Intl.ListFormat('en-GB').format(items);
+
 const monthName = (month: number) => new Date(Date.UTC(2000, month - 1)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+
+/** The nth, counting from the end below zero: '2nd', 'last', '2nd last'. */
+const nth = (n: number) => (n === -1 ? 'last' : n < 0 ? `${ordinal(-n)} last` : ordinal(n));
+
+const weekdayName = (day: number) => formatWeekdayLong(addDays('2001-01-01', day));
+
+/** A calendar rule in words: 'Every month on the 2nd Tuesday'. */
+function ruleLabel({ unit, every, count, until, months, monthDays, weekdays, nthWeekdays, positions }: CalendarRule): string {
+  const often = every === 1 ? unit : units(every, unit);
+  const words = ['Every', !months.length ? often : `${every === 1 ? '' : `${often} in `}${listed(months.map(monthName))}`];
+  const days = [...new Set(weekdays)].sort((a, b) => a - b);
+  if (monthDays.length) {
+    // The 1st up to the 31st, then the last and those before it.
+    const dates = monthDays.map((d) => (d < 0 ? 31 - d : d)).sort((a, b) => a - b).map((d) => nth(d > 31 ? 31 - d : d));
+    if (days.length) words.push('on', days.map(weekdayName).join(' or '), 'the', dates.join(' or '));
+    else words.push('on the', dates.join() === 'last' ? 'last day' : listed(dates));
+  } else if (days.join() === '0,1,2,3,4' && !nthWeekdays.length) {
+    words.push('on', positions.length === 1 ? `the ${nth(positions[0]!)} weekday` : 'weekdays');
+  } else {
+    if (days.length) words.push('on', days.map(weekdayName).join(', '));
+    if (nthWeekdays.length) words.push(days.length ? 'and on the' : 'on the', listed([...nthWeekdays].sort(([a], [b]) => a - b).map(([day, n]) => `${nth(n)} ${weekdayName(day)}`)));
+  }
+  if (until !== undefined) words.push('until', new Date(until * DAY_MS).toLocaleString('en-US', { dateStyle: 'long', timeZone: 'UTC' }));
+  else if (count) words.push('for', `${count} time${count === 1 ? '' : 's'}`);
+  return words.join(' ');
+}
 
 /** How a repeating schedule reads on its row. */
 export function scheduleLabel(s: TaskSchedule): string {
@@ -375,7 +374,7 @@ export function scheduleLabel(s: TaskSchedule): string {
         const days = [...new Set(s.days)].sort((a, b) => a - b);
         if (s.every === 1 && s.unit === 'week' && days.length === 7) return 'Daily';
         if (s.every === 1 && s.unit === 'week' && days.join() === '0,1,2,3,4') return 'Every weekday';
-        return `${every} on ${new Intl.ListFormat('en-GB').format(days.map((d) => formatWeekday(addDays(weekStart(s.anchor), d))))}`;
+        return `${every} on ${listed(days.map((d) => formatWeekday(addDays(weekStart(s.anchor), d))))}`;
       }
       return s.unit === 'month' ? `${every} on the ${ordinal(Number(s.anchor.slice(8)))}` : every;
     }
@@ -385,16 +384,11 @@ export function scheduleLabel(s: TaskSchedule): string {
       return s.min === s.max ? `Every ${units(s.min, s.unit)}` : `Every ${s.min} to ${units(s.max, s.unit)}`;
     case 'seasonal': {
       const sorted = [...s.months].sort((a, b) => a - b);
-      return `In ${new Intl.ListFormat('en-GB').format(sorted.map(monthName))}`;
+      return `In ${listed(sorted.map(monthName))}`;
     }
     case 'rule': {
       if (validateSchedule(s)) return 'Calendar rule';
-      const rule = toRRule(s);
-      const pos = [rule.origOptions.bysetpos ?? []].flat();
-      // rrule's text leaves out a set position, so the last weekday would read as every weekday.
-      const which = pos.length === 1 ? `the ${pos[0] === -1 ? 'last' : ordinal(pos[0]!)} weekday` : 'weekdays';
-      const text = rule.toText().replace(/on weekdays$/, `on ${which}`).replace(/on the last$/, 'on the last day');
-      return text.charAt(0).toUpperCase() + text.slice(1);
+      return ruleLabel(toRule(s));
     }
   }
 }

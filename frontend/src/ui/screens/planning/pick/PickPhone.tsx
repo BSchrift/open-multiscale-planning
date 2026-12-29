@@ -86,7 +86,7 @@ export function PickPhone(props: PickProps) {
           </button>
         </div>
         {props.tags.slot}
-        <div className="seg" role="group" aria-label="Show">
+        <div className="seg segwide" role="group" aria-label="Show">
           <button type="button" aria-pressed={tab === 'projects'} onClick={() => setTab('projects')}>
             Tasks
           </button>

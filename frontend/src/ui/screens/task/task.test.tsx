@@ -598,7 +598,9 @@ describe("the popup's actions", () => {
 
   it("Schedule… offers Unscheduled's times for it this week, placing one with Undo, and Choose a time… opens Week to place it", async () => {
     const { t, close } = await open('t1');
-    await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Schedule…' }));
+    const schedule = within(await actions('Draft the summary')).getByRole('button', { name: 'Schedule…' });
+    expect(schedule).toHaveClass('plain');
+    await userEvent.click(schedule);
     const menu = await screen.findByRole('menu', { name: 'Schedule' });
     const items = within(menu).getAllByRole('menuitem').map((i) => i.textContent);
     expect(items.at(-1)).toBe('Choose a time…');

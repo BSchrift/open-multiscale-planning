@@ -125,10 +125,12 @@
   padding-inline: var(--space-2);
 }
 
-/* Only an icon: square, named in full by its label. */
+/* Only an icon: square, named in full by its label, with no outline, so a row's outlined buttons are the ones with words. */
 .btn.btn-icon {
   min-width: var(--tap);
   padding: 0;
+  border-color: transparent;
+  background: transparent;
   color: var(--ink-2);
 }
 
@@ -168,7 +170,7 @@
   cursor: default;
 }
 
-/* A toggle chip: a day or a filter. On, it takes the accent's tint and a 3:1 boundary. */
+/* A toggle chip: a day or a filter. On, it has the chosen look: the accent's tint, a 2px edge and strong text. */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -190,6 +192,7 @@
 .chip[aria-pressed='true'] {
   border-color: var(--accent-text);
   background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
   color: var(--accent-text);
   font-weight: var(--fw-strong);
 }
@@ -254,7 +257,7 @@
   }
 }
 
-/* A segmented control: Calendar | List. The chosen view is filled with the accent's tint. */
+/* A segmented control: Calendar | List. The chosen view has the chosen look, and the others are plain text on the track. */
 .seg {
   display: inline-flex;
   gap: var(--space-1);
@@ -271,7 +274,7 @@
   background: transparent;
   color: var(--ink-2);
   font-size: var(--fs-label);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-regular);
 }
 
 [data-layout='phone'] .seg > button {
@@ -288,9 +291,10 @@
 }
 
 .seg > button[aria-pressed='true'] {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
 }
 
 /* A text field with its label above. */

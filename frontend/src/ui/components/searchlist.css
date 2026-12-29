@@ -24,9 +24,9 @@
   background: var(--wash);
 }
 
-/* The row Enter adds to: the finder's own tint, with names in ink. */
+/* The row Enter adds to. */
 [data-layout] .pkopt[aria-selected='true'] {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
 }
 

@@ -283,7 +283,7 @@ describe('the colour tokens', () => {
       }
     });
 
-    // An icon button with no fill, such as a planning row's Delete, is only its icon, so the icon is what has to show.
+    // An icon button has no fill and no outline, so its icon is what has to show.
     it('draw every icon button at 3:1 on its card', () => {
       const ui = join(import.meta.dirname, '..');
       const sheets = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.css'));
@@ -291,7 +291,7 @@ describe('the colour tokens', () => {
         readFileSync(join(ui, file), 'utf8')
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .split('}')
-          .filter((rule) => /\.icbtn(?![\w-])(?![^{]*:(disabled|hover))[^{]*\{/.test(rule))
+          .filter((rule) => /\.btn-icon(?![\w-])(?![^{]*:(disabled|hover))[^{]*\{/.test(rule))
           .flatMap((rule) => [...rule.matchAll(/(?:^|[;{\s])color:\s*var\(--([\w-]+)\)/g)].map((m) => `${file}: ${m[1]}`)),
       );
       expect(colours.length).toBeGreaterThan(0);

@@ -36,7 +36,6 @@ import { FinishMark, finishRows, useFinishMark, useSeenFinishes } from './finish
 import '../week/week.css';
 import './done.css';
 import { Button, nothingTagged, Segmented, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
-import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 
 const NO_TAGS: string[] = [];
@@ -255,15 +254,11 @@ export default function DoneScreen(props: ScreenProps) {
       {views}
       {byDay ? (
         <div className="between donehead donewhich">
-          <button className="icbtn" type="button" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
-            <Icon name="chevron-left" />
-          </button>
+          <Button variant="icon" icon="chevron-left" label="Previous day" type="button" onClick={() => setDay(addDays(day, -1))} />
           <h2 className="wktitle" tabIndex={-1} aria-describedby={describedBy}>
             {title}
           </h2>
-          <button className="icbtn" type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
-            <Icon name="chevron-right" />
-          </button>
+          <Button variant="icon" icon="chevron-right" label="Next day" type="button" disabled={day >= today} onClick={() => setDay(addDays(day, 1))} />
         </div>
       ) : (
         <div className="donewhich">{search}</div>

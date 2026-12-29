@@ -257,8 +257,6 @@
 
 .dlwaiting .giveday > .btn-icon {
   margin-inline-end: calc((var(--icon-md) - var(--tap)) / 2);
-  border-color: transparent;
-  background: transparent;
 }
 
 [data-layout='desktop'] .dlwaiting .giveday > .btn-icon {
@@ -492,8 +490,9 @@
 }
 
 .daycal > [aria-checked='true'] .daycalnum {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
+  color: var(--accent-text);
   font-weight: var(--fw-strong);
 }
 

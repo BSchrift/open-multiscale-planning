@@ -79,6 +79,18 @@ const REDUCED = /prefers-reduced-motion:\s*reduce/;
 const SHARED_MOTION = /(^|\/)styles\/motion\.css$/;
 const selectorsOf = (head: string) => head.split(',').map((s) => s.trim().replace(/\s+/g, ' '));
 
+// A value picked, the one thing the accent's tint marks.
+const CHOSEN = /\[aria-(?:pressed|checked)='true'\]|\.(?:on|chk|picked)(?![\w-])/;
+// The lists of places, where the wash says which you're in.
+const PLACE = /\.(?:nav button|tabs button|tabsearch|steptab|flowstep|schedrow|schedbtn)(?![\w-])/;
+
+/** The rule about states (docs/design.md, States) a declaration breaks, if any. */
+function stateRule(selectors: string[], prop: string, value: string): string | null {
+  if (/var\(--accent-tint\)/.test(value) && selectors.some((s) => !CHOSEN.test(s) || PLACE.test(s))) return 'tint';
+  const fill = /^background(-color)?$/.test(prop) && !/^(none|transparent)$/.test(value);
+  return fill && selectors.some((s) => /:hover/.test(s) && PLACE.test(s)) ? 'place' : null;
+}
+
 /**
  * Each declaration outside tokens.css that takes a raw value instead of a token; a fold's or a screen's motion outside
  * the shared motion stylesheet; and in it, a motion with no reduced-motion form or a slide not multiplied by
@@ -108,6 +120,8 @@ export function cssViolations(file: string, css: string): Violation[] {
     if (rule) found.push({ file, line, rule, text: `${m[1]}: ${value}` });
     const heads = around(m.index).map((b) => b.head);
     const selector = heads.at(-1) ?? '';
+    const state = stateRule(selectorsOf(selector), prop, value);
+    if (state) found.push({ file, line, rule: state, text: `${selectorsOf(selector).join(', ')} { ${m[1]}: ${value} }` });
     const moves = MOTION.test(prop) && value !== 'none';
     if (!shared && moves && (/grid-template-rows/.test(value) || /\[data-(enter|leave|arrive)\b/.test(selector))) {
       found.push({ file, line, rule: 'shared', text: `${m[1]}: ${value}` });

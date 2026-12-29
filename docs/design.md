@@ -37,7 +37,7 @@ never by how it looks, and never add a colour for one screen.
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
 | `--accent-text` | `#1f5f8b` | `#72b3e3` | Links, quiet buttons and selected labels. |
-| `--accent-tint` | `#e8f0f6` | `#1b2d3c` | A selected pill, a toggle that's on, the chosen answer. |
+| `--accent-tint` | `#e8f0f6` | `#1b2d3c` | A value picked, and nothing else (States, below). |
 | `--focus` | `#1f5f8b` | `#72b3e3` | The focus ring. |
 | `--project`, `--practice`, `--oneoff` | | | A kind's edge, dot and solid fill. |
 | `--project-tint`, `--practice-tint`, `--oneoff-tint` | | | A kind's block fill. |
@@ -72,7 +72,7 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 | Token | Recipe | For |
 | --- | --- | --- |
 | `--hairline` | ink at 11% | Dividers, card outlines, grid lines. |
-| `--wash` | ink at 7% | Quiet fills and hover; done blocks; tracks. |
+| `--wash` | ink at 7% | Quiet fills and hover; done blocks; tracks; where you are; what a drag would drop on. |
 | `--pressed` | ink at 13% | A pressed control; the second stripe of another calendar's event. |
 | `--accent-hover` | the accent with 18% ink | A hovered primary. |
 | `--danger-tint`, `--warn-tint`, `--ok-tint` | the tone at 14% | Status pills. |
@@ -82,6 +82,23 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 **Contrast** is computed from the tokens in both themes by `tokens.test.ts`: text at 4.5:1 on what it sits on, and
 icons that carry meaning, focus rings, control boundaries, kind edges, bars and meters at 3:1. A new pairing goes into
 its list in the same change.
+
+## States
+
+One look each, on every screen, and never by colour alone.
+
+| State | Looks like | Such as |
+| --- | --- | --- |
+| Chosen, a value being picked | `--accent-tint` with a 2px `--accent-text` edge, its words strong in `--accent-text` | A chip, a segment, a week pill, a day of the week, the goal an item goes to, a time picked in planning |
+| Where you are | `--wash`, its words strong in `--ink`; the others regular, and under the pointer only their words darken | A tab, a place in the sidebar, a planning step, the task Schedule is placing |
+| Now | A plain card, first on Today; on a list, the title strong | The Now card |
+
+- **The tint means one thing: you picked this.** The Now card, a card to plan, a drop target, the row the arrow keys are
+  on and a form opened in place have none.
+- **A ticked row** in a list being selected from takes the tint alone, since its box is ticked.
+- **A kind's colour marks only work:** a block, a row's edge, a bar, a project's mark. A page's title, a heading, a row
+  in Settings and a frame, such as Capture's, have none.
+- **The days on phone** keep marks of their own: the day shown takes the tint without its edge, and a ring marks today.
 
 ## Type
 
@@ -229,7 +246,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
 | Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. While a new task is drafted in planning's Schedule step, the block waiting there takes a suggestion's dashed outline, in `--placing`, and its suggested times go, so the draft stands alone. |
 | Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
-| Drop target | A 2px dashed accent outline over a faint accent wash. |
+| Drop target | A 2px dashed outline in `--line` over the wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
 | Inbox, not yet sorted | Planning's wash with a dashed ink-3 edge, the inbox icon and the word Inbox. Once Process files it, it takes its kind's look. |
@@ -267,12 +284,16 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
   `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size, its
   hover and focus ring reaching as far before its words as after), `destructive` (outlined, or `filled` when it's the confirming
-  choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line of text).
+  choice), `icon` (only an icon, named in full by `label`, with no outline) and `link` (an underlined action inside a
+  line of text).
   `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
   submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
   is when on: the look only, so it says nothing to a screen reader. A list row's equal choices on phone, as on Pick and
   Plan today, take Meta text with sides at `--space-2`, so three fit to a line.
+  - A button that acts is outlined, or filled when it's the view's one primary. One that opens something to choose from
+    first is quiet, such as Choose a time and Schedule….
+  - A page's own buttons, such as Week's Shift days, are outlined and sit together at the end of the title's row.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
@@ -293,7 +314,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
-  one on takes Chip's chosen look, the accent's tint, an accent edge and strong text, and each keeps the width of its
+  one on takes the chosen look, and each keeps the width of its
   strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
   full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
   area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
@@ -303,7 +324,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List. `wide` makes it as wide as the fields
+- **`Segmented`**: two or three views of one thing, such as Calendar and List, on a `--wash` track: the one shown takes the
+  chosen look, and the others are plain text. `wide` makes it as wide as the fields
   around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
@@ -379,7 +401,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
 - **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
   a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
-  day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
+  day's letter over its date, today ringed, the chosen day in the chosen look, days gone by dimmed. A day is given at once, with
   Undo, and the chosen day pressed again, or Remove from Thursday, takes it off. The calendar is `WeekCalendar`, which
   Pick's time popover draws too, where it waits for Save and the arrows choose; here they only move, for Enter to
   choose. Neither is on the reference page, since they read the task; their component tests hold
@@ -575,7 +597,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   (seven text styles at two weights, eight spacing steps, four radii plus the pill and circle, three shadows, six
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
-  no tag colour read outside `components/ds/tags.css`;
+  no tag colour read outside `components/ds/tags.css`; the accent's tint only on a value picked, and no fill under the
+  pointer in a list of places (States);
   no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,

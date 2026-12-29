@@ -13,7 +13,6 @@ import { PlanningTimes } from './PlanningTimes';
 import { shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
 import './planning.css';
 import { Button } from '../ds/Button';
-import { Icon } from '../ds/Icon';
 
 const SOON_MS = 15 * 60_000;
 
@@ -47,15 +46,14 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
             <About minutes={minutes} before={when} />
           </div>
         </div>
-        <button
-          className="icbtn planbin"
+        <Button
+          variant="icon"
+          icon="bin"
+          label={`Delete planning task: ${stretchPlanningTitle(stretch)}`}
           type="button"
-          aria-label={`Delete planning task: ${stretchPlanningTitle(stretch)}`}
           disabled={act.pending}
           onClick={() => void act.remove(p).then(gone())}
-        >
-          <Icon name="bin" />
-        </button>
+        />
       </div>
       <div className={phone ? 'stack8' : 'row'}>
         {best &&
@@ -74,7 +72,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
               Schedule for {shortTime(best)}
             </Button>
           ))}
-        <Button variant={best ? 'secondary' : 'primary'} className={btn} type="button" aria-label={`Choose a time to plan ${name}`} onClick={() => setChoosing(true)}>
+        <Button variant="quiet" className={btn} type="button" aria-label={`Choose a time to plan ${name}`} onClick={() => setChoosing(true)}>
           Choose a time
         </Button>
       </div>

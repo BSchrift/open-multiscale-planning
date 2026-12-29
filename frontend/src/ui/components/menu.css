@@ -45,12 +45,12 @@
   color: var(--ink-3);
 }
 
-/* The item under the pointer or the keys, and the one whose submenu is open. The tint is all but the menu's own colour
-   in dark, so an accent edge at its start says which it is, as the search list's lit row does (searchlist.css). */
+/* The item under the pointer or the keys, and the one whose submenu is open, with an accent edge at its start, as the
+   search list's lit row has (searchlist.css). */
 .cmenu .mi:hover,
 .cmenu .mi:focus,
 .cmenu .mi[aria-expanded='true'] {
-  background: var(--accent-tint);
+  background: var(--wash);
   box-shadow: inset 4px 0 0 var(--accent);
   outline: none;
 }

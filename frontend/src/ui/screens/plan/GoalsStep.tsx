@@ -470,9 +470,7 @@ export function GoalsStep(props: {
             <>
               <div className="row grow">
                 <h3 id={titleId}>{g.title}</h3>
-                <button className={phone ? 'icbtn penbtn' : 'icon penbtn'} type="button" data-rename={g.id} aria-label={`Rename ${g.title}`} onClick={() => setRenaming(g.id)}>
-                  <Icon name="pen" />
-                </button>
+                <Button variant="icon" size="compact" icon="pen" label={`Rename ${g.title}`} type="button" data-rename={g.id} onClick={() => setRenaming(g.id)} />
               </div>
               {time > 0 && <span className="small quiet">{`${formatMinutes(time)} this stretch`}</span>}
               {!has && !asks && (

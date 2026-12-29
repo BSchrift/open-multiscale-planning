@@ -18,7 +18,6 @@ import { useToast } from '../../components/Toast';
 import './analytics.css';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
-import { Icon } from '../../components/ds/Icon';
 import type { IconName } from '../../components/ds/Icon';
 
 type View = 'week' | 'stretch';
@@ -165,9 +164,7 @@ function WeekNav(props: { layout: Layout; label: string; sub: string; prev: (() 
   );
   const button = (label: string, icon: IconName, onClick: (() => void) | null) =>
     phone ? (
-      <button type="button" className="icbtn" aria-label={label} disabled={!onClick} onClick={onClick ?? undefined}>
-        <Icon name={icon} />
-      </button>
+      <Button variant="icon" icon={icon} label={label} type="button" disabled={!onClick} onClick={onClick ?? undefined} />
     ) : (
       <Button type="button" size="compact" disabled={!onClick} onClick={onClick ?? undefined}>
         {label}

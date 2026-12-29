@@ -117,7 +117,12 @@ describe('this week before it is planned, on desktop', () => {
   it("once planned, offers Change this week's plan, which opens planning on Schedule, and no prompt", async () => {
     const t = await open({ seed: planned });
     const change = await screen.findByRole('button', { name: "Change this week's plan" });
-    expect(change).not.toHaveClass('pri');
+    // Every page button beside the title is outlined.
+    for (const name of ["See this week's analytics", "Change this week's plan", 'Shift days', 'Plan next week']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.parentElement).toBe(change.parentElement);
+      expect(button.className.trim()).toBe('btn');
+    }
     expect(screen.queryByText(/This week isn't planned yet/)).toBeNull();
     expect(screen.queryByRole('button', { name: "Edit this week's plan" })).toBeNull();
     await userEvent.click(change);
@@ -1074,6 +1079,7 @@ describe('Unscheduled on Week', () => {
     const t = await open({ seed: picks });
     await userEvent.click(await screen.findByRole('button', { name: 'Piano practice, Practice, 30 minutes on Monday, unscheduled' }));
     const panel = screen.getByRole('group', { name: 'Piano practice' });
+    expect(within(panel).getByRole('button', { name: 'Choose a time' })).toHaveClass('plain');
     await userEvent.click(within(panel).getByRole('button', { name: 'Choose a time' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Place here' }));
     await waitFor(async () => expect((await block('session:pr:2026-11-02')(t))?.deleted_at).toBeFalsy());

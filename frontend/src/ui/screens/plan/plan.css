@@ -351,20 +351,6 @@
   margin-left: var(--space-1);
 }
 
-/* A goal's pen. */
-[data-layout] .planflow .penbtn {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  color: var(--ink);
-}
-
-[data-layout] .planflow .penbtn svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-}
-
 /* The goal sits on a line of its own under the project's name. */
 [data-layout='desktop'] .planflow .qname .editrow {
   flex: 1 0 100%;
@@ -408,8 +394,10 @@
 }
 
 [data-layout] .planflow .goalpick .pickrow[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
+  color: var(--accent-text);
 }
 
 [data-layout] .planflow .changed {
@@ -471,7 +459,7 @@
 [data-layout] .planflow .projblock.ev-backlog,
 [data-layout] .planflow .projblock.c-backlog {
   border: 1px solid var(--project);
-  background: var(--accent-tint);
+  background: var(--card);
   color: var(--project-ink);
 }
 

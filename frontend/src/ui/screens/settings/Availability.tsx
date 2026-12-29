@@ -87,7 +87,7 @@ function BlockRow(props: { block: AvailabilityBlock; layout: Layout; onChange(pa
         <Checkbox checked={b.projects} onChange={() => onChange({ projects: !b.projects })} />
         <span>Projects</span>
       </label>
-      <label className="taskrow mhead">
+      <label className="taskrow">
         <Checkbox checked={b.one_offs} onChange={() => onChange({ one_offs: !b.one_offs })} />
         <span>One offs</span>
       </label>

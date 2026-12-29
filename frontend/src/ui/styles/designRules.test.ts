@@ -84,6 +84,20 @@ describe('the stylesheet rules', () => {
     expect(cssViolations('components/ds/tags.css', '.tag-red { --pill-ink: var(--tag-red); --pill-fill: var(--tag-red-fill); }')).toEqual([]);
   });
 
+  // design.md, States: the tint marks a value picked, so it means one thing; where you are is the wash, and a hover there
+  // would look like it.
+  it("report the accent's tint on anything but a chosen value, and a fill under the pointer in a list of places", () => {
+    const css = `.now { background: var(--accent-tint); } .nav button.on { background: var(--accent-tint); } .menu .mi:hover { background: var(--accent-tint); }
+      .chip[aria-pressed='true'] { background: var(--accent-tint); } .dchip.on, .day[aria-checked='true'] .num { background: var(--accent-tint); }
+      .nav button:hover { background: var(--wash); } .steptab:hover { color: var(--ink); } .btn:hover { background: var(--wash); }`;
+    expect(rules(cssViolations('a.css', css))).toEqual([
+      'tint: .now { background: var(--accent-tint) }',
+      'tint: .nav button.on { background: var(--accent-tint) }',
+      'tint: .menu .mi:hover { background: var(--accent-tint) }',
+      'place: .nav button:hover { background: var(--wash) }',
+    ]);
+  });
+
   // design.md: a fold and a screen change move one way everywhere, so their motion lives in styles/motion.css alone.
   it("report a fold's or a screen's motion outside the shared motion stylesheet", () => {
     const css = `.a { transition: grid-template-rows var(--dur-medium) var(--ease); }

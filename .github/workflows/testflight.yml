@@ -147,7 +147,7 @@ jobs:
         run: ENV=prod MULTISCALE_CONFIG_DIR="$RUNNER_TEMP/config" npm run ios:sync
         working-directory: frontend
 
-      # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then, so they're
+      # Capacitor's frameworks come from GitHub's release downloads, which fail now and then, so they're
       # resolved with retries first, where the archive looks for them. Only at the versions Package.resolved records, so
       # the checkout stays as committed for testflight.sh.
       - name: Resolve Swift packages

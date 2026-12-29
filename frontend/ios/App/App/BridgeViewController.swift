@@ -131,19 +131,26 @@ class BridgeViewController: CAPBridgeViewController {
         startTrial()
         let center = NotificationCenter.default
         // How tall the page is above the keyboard and its bar, which WebKit now and then leaves out of what it tells the
-        // page (app/keyboard.ts): once the keyboard is where it's going, and none as it starts to go.
-        center.addObserver(forName: UIResponder.keyboardDidChangeFrameNotification, object: nil, queue: .main) { [weak self] note in
-            guard let web = self?.webView, let window = web.window, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            let covered = web.bounds.intersection(web.convert(end, from: window.screen.coordinateSpace))
-            // One floating over an iPad's page, or gone off its foot, leaves the page its height.
-            let shown = covered.isEmpty || covered.maxY < web.bounds.maxY ? "null" : String(Int(covered.minY.rounded()))
-            web.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: \(shown) }))")
-            #if DEBUG
-            // For the UI tests, which compare it with where the bar is.
-            postMeasured("keyboard.\(shown)")
-            #endif
+        // page (app/keyboard.ts): once the keyboard is where it's going, and none as it starts to go. And again a moment
+        // after, since iOS now and then leaves the bar out too, or brings it once the keyboard is up, and says no more.
+        for shown in [UIResponder.keyboardDidShowNotification, UIResponder.keyboardDidChangeFrameNotification] {
+            center.addObserver(forName: shown, object: nil, queue: .main) { [weak self] note in
+                guard let self, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                keyboardEnd = end
+                tellKeyboard()
+                for later in [0.4, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + later) { [weak self] in self?.tellKeyboard() } }
+            }
+        }
+        // iOS moves the whole page up to the field being typed in, and what's past its foot, under the keyboard's
+        // see-through bar, is the web view's own background: black in dark, whatever is above it. So it's the sheet's
+        // colour while one is open, and otherwise the page's.
+        center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript("!!document.querySelector('.sheet')") { sheet, _ in
+                self?.webView?.scrollView.backgroundColor = PickerToken.color(sheet as? Bool == true ? "raised" : "ground")
+            }
         }
         center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.keyboardEnd = nil
             self?.webView?.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: null }))")
         }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.backgroundAt = Date() }
@@ -153,6 +160,31 @@ class BridgeViewController: CAPBridgeViewController {
         }
         markTransparency()
         center.addObserver(forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.markTransparency() }
+    }
+
+    /// Where the keyboard last said it stops, on the screen, or nil once it goes.
+    private var keyboardEnd: CGRect?
+
+    /// Tells the page how tall it is above the keyboard and its bar, the bar taken from where it's drawn.
+    private func tellKeyboard() {
+        guard let web = webView, let window = web.window, let end = keyboardEnd else { return }
+        let covered = web.bounds.intersection(web.convert(end, from: window.screen.coordinateSpace))
+        var shown = "null"
+        // One floating over an iPad's page, or gone off its foot, leaves the page its height.
+        if !covered.isEmpty, covered.maxY >= web.bounds.maxY {
+            var top = covered.minY
+            if let bar = web.scrollView.subviews.first(where: \.isFirstResponder)?.inputAccessoryView, bar.window != nil {
+                let drawn = web.convert(bar.bounds, from: bar as UICoordinateSpace)
+                // Standing on the keyboard, not on its way up or down.
+                if drawn.maxY >= top - 1, drawn.minY > 0 { top = min(top, drawn.minY) }
+            }
+            shown = String(Int(top.rounded()))
+        }
+        web.evaluateJavaScript("dispatchEvent(new CustomEvent('multiscale-keyboard', { detail: \(shown) }))")
+        #if DEBUG
+        // For the UI tests, which compare it with where the bar is.
+        postMeasured("keyboard.\(shown)")
+        #endif
     }
 
     /// Marks the page's root with data-solid while the phone's Reduce Transparency is on, now and on each page loaded

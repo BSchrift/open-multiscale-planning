@@ -1,0 +1,1 @@
+On iPhone in dark, there's no black strip between a sheet and the keyboard.

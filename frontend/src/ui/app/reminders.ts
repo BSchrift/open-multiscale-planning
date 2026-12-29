@@ -315,9 +315,10 @@ export function useReminders(): void {
     // Done from a notification delivered before it was taken off opens the app to ask, rather than finishing the task.
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
       const kind = kindOf(response.reminder_id);
-      // Today opens, then as its tab tapped again, which comes back from another day it was left on.
+      // The phone's Today, as its tab tapped again once it's open, comes back from another day it was left on. Desktop's is
+      // always today, and a tab tapped again there would scroll away from the block.
       nav.go('today');
-      nav.selectTab('today');
+      if (layout === 'phone') nav.selectTab('today');
       if (response.action_id === REMINDER_ACTION.partly) return requestPrompt(response.block_id);
       // The block comes into view with its question open: raised on the phone's day, and on desktop in the Now card, or for
       // one that has ended, in the end's prompt. A heads-up asks nothing.

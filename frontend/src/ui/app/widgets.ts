@@ -69,7 +69,7 @@ function batchMessage(outcomes: readonly WidgetActionOutcome[]): string {
 
 /** Mounted only where widgets or their links exist, and loaded then: the browser and the Mac app never fetch it. */
 export default function WidgetSync(): null {
-  const { platform, clock, db, sync } = useApp();
+  const { platform, clock, db, sync, layout } = useApp();
   const widgets = platform.widgets;
   const nav = useNav();
   const toast = useToast();
@@ -217,12 +217,12 @@ export default function WidgetSync(): null {
       if (link.screen === 'plan') return nav.openFlow('planning');
       nav.selectTab(link.screen);
       if (link.screen === 'today' && link.block) {
-        // Tapped again now it's open, Today comes back from another day it was left on, to the block's own.
-        nav.selectTab('today');
+        // As for its notification (reminders.ts), the phone's Today comes back from another day it was left on.
+        if (layout === 'phone') nav.selectTab('today');
         requestShowBlock(link.block);
       }
     },
-    [nav, db, sync],
+    [nav, db, sync, layout],
   );
   const latestOpen = useRef(open);
   latestOpen.current = open;

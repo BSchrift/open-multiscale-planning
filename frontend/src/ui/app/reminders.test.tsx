@@ -445,12 +445,19 @@ describe('reminders', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('on desktop, an end opens all its answers', async () => {
-      const t = await open({ initial: { area: 'week', params: {} } });
+    it('on desktop, an end opens all its answers, and the page stays where its block came into view', async () => {
+      const t = await open();
+      // Today drawn once, then left.
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Inbox/ }));
       t.clock.set(at(16, 5));
+      // jsdom has no scrolling. A tab tapped again would send its page to the top.
+      const scrollTo = vi.fn();
+      Object.defineProperty(Element.prototype, 'scrollTo', { value: scrollTo, configurable: true });
       await respond(t, null);
       const prompt = await screen.findByRole('dialog', { name: 'Block ended' }, { timeout: 5000 });
       for (const name of ['Done', 'Partly', 'Not done']) expect(within(prompt).getByRole('button', { name })).toBeVisible();
+      expect(scrollTo).not.toHaveBeenCalledWith({ top: 0 });
+      Reflect.deleteProperty(Element.prototype, 'scrollTo');
     });
 
     it('on phone, the block is raised with its question, and no sheet opens over it', async () => {

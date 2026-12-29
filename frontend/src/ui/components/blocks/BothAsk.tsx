@@ -89,17 +89,18 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
   return <Hanging label={label} onClose={() => props.answer('cancel')}>{body}</Hanging>;
 }
 
-/** Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges. */
+/** Fixed under whatever had focus as it opened, or over it near the bottom of the screen, and never off its edges, nor its dialog's. */
 export function Hanging(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   // Placed as it opens from roughly its size, rather than hidden while it's measured, when it couldn't take focus.
   const [style] = useState<CSSProperties>(() => {
     const at = document.activeElement && document.activeElement !== document.body ? document.activeElement.getBoundingClientRect() : null;
     const [width, height] = [320, 160];
-    const left = Math.max(8, Math.min(innerWidth - width - 8, at ? at.left : (innerWidth - width) / 2));
+    const edge = (at && document.activeElement!.closest('.sheet')?.getBoundingClientRect().right) || innerWidth;
+    const left = Math.max(8, Math.min(edge - width - 8, at ? at.left : (innerWidth - width) / 2));
     const below = at ? at.bottom + 4 : (innerHeight - height) / 2;
-    const top = at && below + height > innerHeight - 8 ? Math.max(8, at.top - height - 4) : below;
-    return { position: 'fixed', top, left };
+    // Over it, it stands on it, however tall it turns out.
+    return at && below + height > innerHeight - 8 ? { position: 'fixed', bottom: innerHeight - at.top + 4, left } : { position: 'fixed', top: below, left };
   });
   return (
     <div ref={ref} className="panel stack8 popover bothask" role="dialog" aria-label={props.label} tabIndex={-1} style={style}>

@@ -52,7 +52,7 @@ describe('the week in the task popup', () => {
   for (const layout of ['desktop', 'phone'] as const) {
     it(`adds a task to this week on Save, as Add day saves, with Undo (${layout})`, async () => {
       const { t, close, popup, picks } = await open(PROJECT, { layout });
-      const order = [...popup.querySelectorAll('.ssfield, .weekpills, .whenadd button, .tagfieldsec')].map((e) => (e.matches('.ssfield') ? 'Belongs to' : e.matches('.weekpills') ? 'Week' : e.matches('.tagfieldsec') ? 'Tags' : e.textContent));
+      const order = [...popup.querySelectorAll('.ssfield, .weekpills, .whenadd > .btn, .tagfieldsec')].map((e) => (e.matches('.ssfield') ? 'Belongs to' : e.matches('.weekpills') ? 'Week' : e.matches('.tagfieldsec') ? 'Tags' : e.textContent));
       expect(order).toEqual(['Belongs to', 'Week', 'Add day', 'Tags']);
       expect(pressed(popup)).toEqual([]);
       await userEvent.click(pill(popup, 'this'));
@@ -62,7 +62,7 @@ describe('the week in the task popup', () => {
       await userEvent.keyboard('{Escape}');
       expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
       await save(popup);
-      expect(await screen.findByText('Saved Order the seeds.')).toBeVisible();
+      expect(await screen.findByText('Saved Order the seeds. Added to this week.')).toBeVisible();
       expect(close).toHaveBeenCalled();
       expect(await picks()).toEqual([45, null]);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -78,7 +78,7 @@ describe('the week in the task popup', () => {
     expect(pressed(popup)).toEqual(['next']);
     await pickFrom(within(popup).getByLabelText('Belongs to'), 'Garden, Project end');
     await save(popup);
-    expect(await screen.findByText('Moved Order the seeds to Garden, Project end.')).toBeVisible();
+    expect(await screen.findByText('Moved Order the seeds to Garden, Project end. Moved to next week.')).toBeVisible();
     expect(await picks()).toEqual([null, 45]);
     expect(await getRecord(t.db, 'task', 't')).toMatchObject({ kind: 'project', project_id: 'p1' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -96,7 +96,7 @@ describe('the week in the task popup', () => {
     await userEvent.click(pill(first.popup, 'next'));
     expect(pressed(first.popup)).toEqual([]);
     await save(first.popup);
-    await screen.findByText('Saved Order the seeds.');
+    await screen.findByText('Saved Order the seeds. Removed from next week.');
     expect(await first.picks()).toEqual([null, null]);
   });
 
@@ -106,7 +106,7 @@ describe('the week in the task popup', () => {
     await pickFrom(within(popup).getByLabelText('Belongs to'), 'One offs');
     await userEvent.click(pill(popup, 'this'));
     await save(popup);
-    await screen.findByText('Moved Order the seeds to One offs.');
+    await screen.findByText('Moved Order the seeds to One offs. Added to this week.');
     expect(await picks()).toEqual([45, null]);
   });
 
@@ -139,7 +139,7 @@ describe('the week in the task popup', () => {
     const late = await open({ schedule: { type: 'once', from: '2026-10-29' }, next_due: '2026-10-29' });
     await userEvent.click(pill(late.popup, 'this'));
     await save(late.popup);
-    await screen.findByText('Saved Order the seeds.');
+    await screen.findByText('Saved Order the seeds. Added to this week.');
     expect(await late.picks()).toEqual([45, null]);
   });
 
@@ -148,14 +148,14 @@ describe('the week in the task popup', () => {
     const there = await open({ kind: 'project', project_id: backlogId('g1') }, { more });
     await userEvent.click(pill(there.popup, 'next'));
     await save(there.popup);
-    await screen.findByText('Saved Order the seeds.');
+    await screen.findByText('Saved Order the seeds. Added to next week.');
     expect(await there.picks()).toEqual([null, 45]);
     cleanup();
     const moved = await open({}, { more });
     await pickFrom(within(moved.popup).getByLabelText('Belongs to'), 'Home, No project');
     await userEvent.click(pill(moved.popup, 'this'));
     await save(moved.popup);
-    await screen.findByText('Moved Order the seeds to Home, No project.');
+    await screen.findByText('Moved Order the seeds to Home, No project. Added to this week.');
     expect(await moved.picks()).toEqual([45, null]);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await moved.picks()).toEqual([null, null]));
@@ -170,7 +170,7 @@ describe('the week in the task popup', () => {
     await waitFor(() => expect(pressed(popup)).toEqual([]));
     await userEvent.click(pill(popup, 'next'));
     await save(popup);
-    await screen.findByText('Saved Order the seeds.');
+    await screen.findByText('Saved Order the seeds. Added to next week.');
     expect(await picks()).toEqual([null, 45]);
     expect((await getRecord(t.db, 'task', 't'))!.later_on ?? null).toBeNull();
   });
@@ -189,9 +189,10 @@ describe('the week in the task popup', () => {
       expect((await getRecord(t.db, 'time_block', 'b1'))!.cancelled).toBeFalsy();
       await userEvent.click(pill(popup, 'next'));
       await save(popup);
-      ask = await screen.findByRole('dialog', { name: 'Remove Order the seeds from this week' });
+      ask = await screen.findByRole('dialog', { name: 'Move Order the seeds to next week' });
+      expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep its block']);
       await userEvent.click(within(ask).getByRole('button', { name: 'Take its block off too' }));
-      await screen.findByText('Saved Order the seeds.');
+      await screen.findByText('Saved Order the seeds. Moved to next week.');
       expect(await picks()).toEqual([null, 45]);
       expect((await getRecord(t.db, 'time_block', 'b1'))!.cancelled).toBe(true);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -199,4 +200,25 @@ describe('the week in the task popup', () => {
       expect((await getRecord(t.db, 'time_block', 'b1'))!.cancelled).toBeFalsy();
     });
   }
+
+  it('with the block kept, is in the week it was moved to, or stays in the week it was only there by', async () => {
+    const moved = await open({ ...PROJECT, estimate_min: 180 }, { more: placed });
+    await userEvent.click(pill(moved.popup, 'next'));
+    await save(moved.popup);
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep its block' }));
+    await screen.findByText('Saved Order the seeds. Moved to next week.');
+    expect(await moved.picks()).toEqual([null, 135]);
+    await waitFor(() => expect(pressed(moved.popup)).toEqual(['next']));
+    cleanup();
+
+    const kept = await open(PROJECT, { more: placed });
+    const before = await kept.t.db.all('SELECT * FROM outbox');
+    await userEvent.click(pill(kept.popup, 'this'));
+    await save(kept.popup);
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep its block' }));
+    await waitFor(() => expect(kept.close).toHaveBeenCalled());
+    // Nothing changed, so it says nothing.
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+    expect(await kept.t.db.all('SELECT * FROM outbox')).toEqual(before);
+  });
 });

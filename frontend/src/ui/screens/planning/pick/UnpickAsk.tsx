@@ -16,21 +16,21 @@ interface Question {
   what: string;
   blocks: number;
   many: boolean;
-  /** The week it leaves: "this week" unless given. */
-  from: string;
+  /** What it's called, and what keeping the blocks is: Remove … from this week and Keep it, unless given. */
+  words?: { label: string; keep: string } | undefined;
   answer(a: UnpickAnswer): void;
 }
 
 /** Asks, and resolves to the answer. `asking` is the question while it's open, to draw anywhere in the step. */
-export function useUnpickAsk(): { ask(what: string, blocks: number, many: boolean, from?: string): Promise<UnpickAnswer>; asking: ReactNode } {
+export function useUnpickAsk(): { ask(what: string, blocks: number, many: boolean, words?: Question['words']): Promise<UnpickAnswer>; asking: ReactNode } {
   const [open, setOpen] = useState<Question | null>(null);
-  const ask = (what: string, blocks: number, many: boolean, from = 'this week') =>
+  const ask = (what: string, blocks: number, many: boolean, words?: Question['words']) =>
     new Promise<UnpickAnswer>((resolve) =>
       setOpen({
         what,
         blocks,
         many,
-        from,
+        words,
         answer: (a) => {
           setOpen(null);
           resolve(a);
@@ -43,7 +43,7 @@ export function useUnpickAsk(): { ask(what: string, blocks: number, many: boolea
 function UnpickQuestion(props: Question) {
   const { layout } = useApp();
   const phone = layout === 'phone';
-  const label = `Remove ${props.what} from ${props.from}`;
+  const label = props.words?.label ?? `Remove ${props.what} from this week`;
   const whose = props.many ? 'their' : 'its';
   const body = (
     <div className={phone ? 'stack8' : 'row'}>
@@ -51,7 +51,7 @@ function UnpickQuestion(props: Question) {
         {props.blocks === 1 ? `Take ${whose} block off too` : `Take ${whose} ${props.blocks} blocks off too`}
       </Button>
       <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => props.answer('keep')}>
-        {props.blocks === 1 ? 'Keep it' : 'Keep them'}
+        {props.words?.keep ?? (props.blocks === 1 ? 'Keep it' : 'Keep them')}
       </Button>
     </div>
   );

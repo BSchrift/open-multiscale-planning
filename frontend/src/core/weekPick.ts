@@ -46,8 +46,11 @@ export async function taskWeeks(sql: Sql, taskId: string, clock: Clock): Promise
   return { this: of(thisWeek(clock)), next: of(addWeeks(thisWeek(clock), 1)) };
 }
 
-/** The week a task is in, the sooner when it's in both. */
-export const weekIn = (weeks: Record<Which, TaskWeek>): Which | null => (['this', 'next'] as const).find((k) => weeks[k].minutes !== null || weeks[k].blocks.length > 0) ?? null;
+/** The week a task is in, the sooner when it's in both: one it's added to, else one with a block still to come. */
+export const weekIn = (weeks: Record<Which, TaskWeek>): Which | null => {
+  const which = ['this', 'next'] as const;
+  return which.find((k) => weeks[k].minutes !== null) ?? which.find((k) => weeks[k].blocks.length > 0) ?? null;
+};
 
 /**
  * Moves a task from the week it's in to the other, or into one, or out. It takes the minutes it had there with it, on top

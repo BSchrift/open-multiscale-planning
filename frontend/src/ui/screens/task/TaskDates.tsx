@@ -67,23 +67,18 @@ export function TaskDates(props: {
   draft: OneOffDraft;
   put(patch: Partial<OneOffDraft>): void;
   said?: boolean;
-  /** Its week, which goes before Add day. */
+  /** Its week, beside Add day. */
   week?: ReactNode;
   /** The popup's Time estimate, which a set time's end shows and sets. */
   estimate: Minutes;
   onEstimate(minutes: Minutes): void;
 }) {
   const { kind, draft, put } = props;
-  const none = !props.said && NONE[kind];
-  if (kind === 'backlog' && !none && !props.week) return null;
+  const none = NONE[kind];
+  if (none && props.said && !props.week) return null;
   return (
     <div className="stack8 taskpopdates">
-      {kind === 'backlog' ? (
-        <>
-          {props.week}
-          {none && <p className="small quiet">{none}</p>}
-        </>
-      ) : (
+      {none ? (props.week || <p className="small quiet">{none}</p>) : (
         <RepeatFields week={props.week} draft={kind === 'one_off' ? draft : onceOf(draft)} put={put} onceOnly={kind !== 'one_off'} estimate={props.estimate} onEstimate={props.onEstimate} />
       )}
     </div>

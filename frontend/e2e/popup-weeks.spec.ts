@@ -61,7 +61,7 @@ test('adds a task to this week from One offs, where Unscheduled has it, then mov
   await pill(popup, 'this').click();
   await expect(pill(popup, 'this')).toHaveAttribute('aria-pressed', 'true');
   await popup.getByRole('button', { name: 'Save' }).click();
-  await expect(page.locator('.toast')).toContainText('Saved Order the seeds.');
+  await expect(page.locator('.toast')).toContainText('Saved Order the seeds. Added to this week.');
   await expect(popup).toHaveCount(0);
 
   await area(page, 'Today', phone);
@@ -155,7 +155,7 @@ test('asks about a block still to come as Save takes its task out of the week, o
   const popup = popupOf(page, 'Build the raised beds');
   await pill(popup, 'next').click();
   await popup.getByRole('button', { name: 'Save' }).click();
-  const ask = page.getByRole('dialog', { name: 'Remove Build the raised beds from this week' });
+  const ask = page.getByRole('dialog', { name: 'Move Build the raised beds to next week' });
   const take = ask.getByRole('button', { name: 'Take its block off too' });
   await expect(take).toBeFocused();
   await expect(take).toBeInViewport({ ratio: 1 });

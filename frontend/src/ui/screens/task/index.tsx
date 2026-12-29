@@ -323,17 +323,23 @@ function TaskPopup(props: {
     let move: WeekMove | null = null;
     if (reweeked) {
       const ahead = inWeek ? props.weeks[inWeek].blocks.length : 0;
-      const answer = ahead ? await unpick.ask(task.title, ahead, false, `${inWeek} week`) : 'keep';
+      const label = week ? `Move ${task.title} to ${week} week` : `Remove ${task.title} from ${inWeek} week`;
+      const answer = ahead ? await unpick.ask(task.title, ahead, false, { label, keep: ahead === 1 ? 'Keep its block' : `Keep its ${ahead} blocks` }) : 'keep';
       if (answer === 'cancel') return;
-      move = { from: inWeek, to: week, off: answer === 'take' };
+      // Only its blocks have it in the week it's taken out of, and they stay.
+      const stays = !week && answer === 'keep' && props.weeks[inWeek!].minutes === null;
+      if (!stays) move = { from: inWeek, to: week, off: answer === 'take' };
+      else if (Object.keys(fields).length === 0 && !tagChange) return close();
     }
     const intoWeek = () => week && move && addedToWeek(props.weeks[week].week);
+    const weekSaid = !move ? '' : !week ? `Removed from ${inWeek} week.` : inWeek ? `Moved to ${week} week.` : `Added to ${week} week.`;
     if (moved?.goalId) {
       const done = await file.run(moved.goalId, edits, tagChange, move);
       if (!done) return;
       intoWeek();
       close();
-      toast.show(`Moved ${name} to ${backlogTitle(moved.goalTitle!)}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
+      const words = `Moved ${name} to ${backlogTitle(moved.goalTitle!)}.`;
+      toast.show([words, weekSaid].filter(Boolean).join(' '), { step: { name: 'Move', words, subject: { type: 'task', id: task.id }, ...done } });
       return true;
     }
     // A failed save keeps the popup open as it was, and has said so.
@@ -343,7 +349,7 @@ function TaskPopup(props: {
     const first = moved ? `Moved ${name} to ${moved.label}.` : `Saved ${name}.`;
     const message = `${first}${moved && moved.value !== ONE_OFFS && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}`;
     const { said, ...done } = saved;
-    toast.show([message, said].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
+    toast.show([message, said, weekSaid].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
     close();
     return true;
   };

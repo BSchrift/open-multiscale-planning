@@ -74,6 +74,7 @@ describe('a task’s week', () => {
     await kept.set('this', 'next');
     // The hour kept on Friday isn't planned twice.
     expect(await kept.picks()).toEqual([null, 120]);
+    expect(await kept.shown()).toBe('next');
     expect((await getRecord(kept.db, 'time_block', 'b'))!.cancelled).toBeFalsy();
 
     const off = await setup({}, async (w) => {

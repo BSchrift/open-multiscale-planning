@@ -278,7 +278,7 @@ struct ButtonLook: View {
         let solid = filled && palette.look != .tinted
         HStack(spacing: 6) {
             if let icon { Icon(name: icon, size: 14, with: .callout) }
-            Text(title).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Name(text: WidgetText(title)).multilineTextAlignment(.center)
         }
         .font(Type.label)
         .foregroundStyle(solid ? palette.onAccent : palette.ink)

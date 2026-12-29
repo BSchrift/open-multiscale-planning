@@ -28,6 +28,7 @@ enum States {
             ("nodata", WidgetState(.missing, at: Fixtures.moment("now"))), ("toonew", WidgetState(.tooNew, at: Fixtures.moment("now"))),
             ("stale", state("stale")), ("encrypted", state("encrypted")),
             ("started", justStarted(early: false)), ("startedearly", justStarted(early: true)),
+            ("planning", state("planning")), ("begun", state("begun")),
             // A long title in each mode that shows one.
             ("longtitle", long()),
         ]

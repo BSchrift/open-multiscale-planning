@@ -6,6 +6,8 @@ public enum WidgetLink {
     public static let inbox = URL(string: "multiscale://inbox")!
     public static let week = URL(string: "multiscale://week")!
     public static let plan = URL(string: "multiscale://plan")!
+    /// Settings, Account, which starts sign-in: every widget's Sign in.
+    public static let signIn = URL(string: "multiscale://settings?section=account")!
     /// The link the Capture control already opens.
     public static let capture = URL(string: "multiscale://capture")!
 
@@ -14,6 +16,11 @@ public enum WidgetLink {
         parts.queryItems = [URLQueryItem(name: "block", value: block)]
         return parts.url!
     }
+}
+
+extension WidgetState {
+    /// Where a tap on a widget goes when nothing in it goes elsewhere: Today, or sign-in once signed out.
+    public var home: URL { mode == .signedOut ? WidgetLink.signIn : WidgetLink.today }
 }
 
 /// What a widget button's App Intent does when tapped, kept here so it's tested without WidgetKit: check the button

@@ -118,13 +118,13 @@ extension WidgetState {
 
     /// The line on top: "Today" or "Free until 11am", then the date, or when the last sync was once it's over an hour old.
     public var todayHead: (left: String, right: String) {
-        let left = mode == .free ? nextToday.map { "Free until \(time($0.start))" } ?? "Today" : "Today"
-        return (left, staleSince.map { "Synced at \(time($0))" } ?? Format.dayLong(date, in: zone))
+        let left = mode == .free ? freeLine ?? "Today" : "Today"
+        return (left, syncedLine ?? Format.dayLong(date, in: zone))
     }
 
     public var todayHeadSaid: String {
-        let free = mode == .free ? nextToday.map { " Free until \(time($0.start))." } ?? "" : ""
-        let synced = staleSince.map { " Synced at \(time($0))." } ?? ""
+        let free = mode == .free ? freeLine.map { " \($0)." } ?? "" : ""
+        let synced = syncedLine.map { " \($0)." } ?? ""
         return "Today, \(Format.dayLong(date, in: zone)).\(free)\(synced)"
     }
 
@@ -137,18 +137,17 @@ extension WidgetState {
     public func todayLabel(limit: Int) -> String {
         switch mode {
         case .signedOut: return "Today. Sign in to see your day."
-        case .noData: return "Today. Open Multiscale once to show your day here."
-        case .tooNew: return "Today. Open Multiscale to update this widget."
+        case .noData: return "Today. Open Multiscale."
+        case .tooNew: return "Today. Open Multiscale."
         case .empty:
             let week = weekPlanned ? "" : " This week isn't planned yet."
-            let inbox = inbox.map { $0 == 0 ? " Inbox is empty." : " \($0) in Inbox." } ?? ""
-            return "Today. Nothing planned today.\(week)\(inbox)"
+            return "Today. Nothing planned today.\(week)"
         case .finished:
-            return "Today. Nothing else planned today. \(countsSaid).\(tomorrowSaid.map { " \($0)." } ?? "")"
+            return "Today. Nothing else planned today.\(finishedSaid)\(tomorrowSaid.map { " \($0)." } ?? "")"
         case .now, .start, .paused, .free:
-            let free = mode == .free ? nextToday.map { " Free until \(time($0.start))." } ?? "" : ""
+            let free = mode == .free ? freeLine.map { " \($0)." } ?? "" : ""
             let rows = day(limit: limit).rows.map { " \($0.said)." }.joined()
-            let synced = staleSince.map { " Synced at \(time($0))." } ?? ""
+            let synced = syncedLine.map { " \($0)." } ?? ""
             return "Today, \(Format.dayLong(date, in: zone)).\(free)\(rows)\(synced)"
         }
     }

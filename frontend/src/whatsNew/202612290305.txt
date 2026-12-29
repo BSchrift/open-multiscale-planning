@@ -1,0 +1,1 @@
+Notifications start with the block’s name, and tapping one opens its question.

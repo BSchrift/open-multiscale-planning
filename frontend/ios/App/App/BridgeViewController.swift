@@ -120,11 +120,24 @@ class BridgeViewController: CAPBridgeViewController {
         #endif
         startTrial()
         let center = NotificationCenter.default
-        // Whether VoiceOver runs, kept on the page, whose toasts with an action then stay until they're answered (Toast.tsx).
-        let voiceOver = { "window.multiscaleScreenReader = \(UIAccessibility.isVoiceOverRunning);" }
-        webView?.configuration.userContentController.addUserScript(WKUserScript(source: voiceOver(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.webView?.evaluateJavaScript(voiceOver())
+        // The page's own ground behind it, from the launch screen's (Ground) to the page's first drawing.
+        webView?.isOpaque = false
+        webView?.backgroundColor = PickerToken.color("ground")
+        webView?.scrollView.backgroundColor = PickerToken.color("ground")
+        // Whether VoiceOver runs, kept on the page, whose toasts with an action then stay until they're answered (Toast.tsx),
+        // and whether Button Shapes is on, which no CSS can ask, for the outlines its quiet buttons then draw (ds.css). Both
+        // before the page starts and as either changes, which a page loaded after then starts with too.
+        let settings = {
+            "window.multiscaleScreenReader = \(UIAccessibility.isVoiceOverRunning);"
+                + "document.documentElement.toggleAttribute('data-button-shapes', \(UIAccessibility.buttonShapesEnabled));"
+        }
+        let atStart = { WKUserScript(source: settings(), injectionTime: .atDocumentStart, forMainFrameOnly: true) }
+        webView?.configuration.userContentController.addUserScript(atStart())
+        for changed in [UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification] {
+            center.addObserver(forName: changed, object: nil, queue: .main) { [weak self] _ in
+                self?.webView?.evaluateJavaScript(settings())
+                self?.webView?.configuration.userContentController.addUserScript(atStart())
+            }
         }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.backgroundAt = Date() }
         // Back after half an hour away, nobody is mid-task: the moment to switch to a downloaded update.

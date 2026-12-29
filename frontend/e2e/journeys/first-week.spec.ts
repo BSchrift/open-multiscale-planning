@@ -129,7 +129,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   // The next block's check-in can wait ten minutes, and then asks again.
   await jumpTo(page, chicago('2026-11-02', '18:06'));
   await expect(check.getByText('Have you started Write the opening scene?')).toBeVisible();
-  await check.getByRole('button', { name: 'Ask again in 10 minutes' }).click();
+  await check.getByRole('button', { name: 'Ask again in 10 min' }).click();
   await expect(check).toHaveCount(0);
   await jumpTo(page, chicago('2026-11-02', '18:17'));
   await check.getByRole('button', { name: 'Yes, started' }).click();

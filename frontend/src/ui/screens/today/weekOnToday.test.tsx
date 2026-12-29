@@ -415,7 +415,7 @@ describe("the week's strip and figures on Today", () => {
     // Only what's still ahead: today's block and four piano sessions still to place.
     expect(screen.getByText('6h 30m planned')).toBeVisible();
     expect(screen.getByText('42h 30m free')).toBeVisible();
-    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitmeter')).toHaveClass('calm');
+    expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitring')).toHaveClass('calm');
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
     expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 5h planned, 30m free, packed');
@@ -526,7 +526,7 @@ describe("the week's blocks on Today's day", () => {
     expect(within(popup).getByRole('button', { name: 'Start' })).toBeVisible();
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
     // Half an hour in and not started, Today asks once the popup is closed; asked again later, it goes.
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Have you started?' })).getByRole('button', { name: 'Ask again in 10 minutes' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Have you started?' })).getByRole('button', { name: 'Ask again in 10 min' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // This morning's block is drawn above where the day opens, an hour before the one under way.
     expect((await screen.findByRole('button', { name: /^Paint the fence, 7:30am to 8:30am/ })).className).toMatch(/\bs-(done|partly|notdone|goneby)\b/);

@@ -89,10 +89,10 @@ final class WeekRenderTests: XCTestCase {
         }
     }
 
-    /// A tap opens Week, or Plan while the week isn't planned.
+    /// A tap opens Week, Plan while the week isn't planned, or sign-in once signed out.
     func testATapOpensWeekOrPlan() {
         XCTAssertEqual(WeekView(state: Weeks.week("now"), size: .medium).link, WidgetLink.week)
         XCTAssertEqual(WeekView(state: Weeks.week("empty"), size: .large).link, WidgetLink.plan)
-        XCTAssertEqual(WeekView(state: Weeks.week("signedout"), size: .large).link, WidgetLink.week)
+        XCTAssertEqual(WeekView(state: Weeks.week("signedout"), size: .large).link, WidgetLink.signIn)
     }
 }

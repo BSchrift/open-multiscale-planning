@@ -3,6 +3,7 @@ import { fixedClock } from './clock';
 import type { BlockRow } from './queries';
 import { DEFAULT_SETTINGS } from './records';
 import {
+  appleTitle,
   checkInDue,
   missedBlocks,
   practicesToLog,
@@ -57,14 +58,15 @@ describe('which reminders a block gets', () => {
   it('asks the right questions', () => {
     const later = block('b', day('13:00'), day('14:00'));
     const [start, check, end] = remindersToSchedule([a, later], settings, [], clock);
-    expect(start).toMatchObject({ title: 'Paint the fence' });
-    expect(titles(start)).toEqual(['Start', 'Do next block instead']);
-    expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
-    expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
-    expect(end).toMatchObject({ title: 'Block ended', body: 'Is Paint the fence done?' });
+    // The title is always the block's name, and the body what's asked.
+    expect(start).toMatchObject({ title: 'Paint the fence', body: 'Starts now, 10am to 11am' });
+    expect(titles(start)).toEqual(['Start', 'Do Next Block Instead']);
+    expect(check).toMatchObject({ title: 'Paint the fence', body: 'Have you started?' });
+    expect(titles(check)).toEqual(['Yes, Started', 'Ask Again in 10 Min', 'Do Next Block Instead', 'Skip']);
+    expect(end).toMatchObject({ title: 'Paint the fence', body: 'Ended. Done?' });
     // Never first: on the Mac the first action is the button beside Close, where a finishing answer read as dismissing
     // the notification. The rest sit in its menu.
-    expect(titles(end)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+    expect(titles(end)).toEqual(['Still Going, Add 30m', 'Mark Done', 'Partly', 'Not Done']);
     expect(end!.actions[0]!.id).toBe(REMINDER_ACTION.stillGoing);
   });
 
@@ -78,20 +80,25 @@ describe('which reminders a block gets', () => {
     const rs = remindersToSchedule([practice], settings, [], clock);
     expect(rs.map((r) => r.kind)).toEqual(['block_start', 'check_in', 'block_end']);
     expect(rs[1]!.at < rs[2]!.at).toBe(true);
-    expect(titles(rs[2])).toEqual(['All 4m', 'Skip']);
-    expect(rs[2]!.body).toBe('Piano practice');
+    expect(rs[2]).toMatchObject({ title: 'Piano practice', body: 'Ended. Did you do it?' });
+    // Some asks how much, so it needs the app in front, as Partly does.
+    expect(rs[2]!.actions).toEqual([
+      { id: REMINDER_ACTION.logAll, title: 'Did It' },
+      { id: REMINDER_ACTION.partly, title: 'Some', opens_app: true },
+      { id: REMINDER_ACTION.skip, title: 'Skipped' },
+    ]);
   });
 
   it('a started block says its time spent and pauses, and a pause running to the end offers Resume in place of Still going', () => {
     const started = { started_at: day('10:00') };
     const end = (over: Partial<BlockRow>) => remindersToSchedule([block('a', day('10:00'), day('11:00'), over)], settings, [], clock).at(-1)!;
-    expect(end(started).body).toBe('1h worked. Is Paint the fence done?');
+    expect(end(started).body).toBe('Ended. 1h worked. Done?');
     const resumed = end({ ...started, end: day('11:09'), paused_min: 9 });
-    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h worked, 9 min paused. Is Paint the fence done?' });
-    expect(titles(resumed)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+    expect(resumed).toMatchObject({ at: day('11:09'), body: 'Ended. 1h worked, 9 min paused. Done?' });
+    expect(titles(resumed)).toEqual(['Still Going, Add 30m', 'Mark Done', 'Partly', 'Not Done']);
     const paused = end({ ...started, paused_at: day('10:22') });
-    expect(paused).toMatchObject({ at: day('11:00'), body: '22m worked. Paused at 10:22am. Is Paint the fence done?' });
-    expect(titles(paused)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
+    expect(paused).toMatchObject({ at: day('11:00'), body: 'Ended. 22m worked. Paused at 10:22am. Done?' });
+    expect(titles(paused)).toEqual(['Resume, 38m Left', 'Mark Done', 'Partly', 'Not Done']);
     expect(paused.actions[0]!.id).toBe(REMINDER_ACTION.resume);
   });
 
@@ -99,7 +106,7 @@ describe('which reminders a block gets', () => {
     const paused = (at: string, over: Partial<BlockRow> = {}) => block('a', day('10:00'), day('11:00'), { started_at: day('10:00'), paused_at: day(at), ...over });
     const still = (b: BlockRow, s = settings) => remindersToSchedule([b], s, [], clock).filter((r) => r.kind === 'still_paused');
     const [reminder] = still(paused('10:22'));
-    expect(reminder).toMatchObject({ at: day('10:52'), title: 'Paint the fence has been paused for 30 min', body: 'It ends at 11am unless you resume.' });
+    expect(reminder).toMatchObject({ at: day('10:52'), title: 'Paint the fence', body: 'Paused 30 min. Ends at 11am.' });
     expect(reminder!.actions).toEqual([{ id: REMINDER_ACTION.resume, title: 'Resume' }]);
     // Thirty minutes would reach the end, whose own notification asks then.
     expect(still(paused('10:30'))).toEqual([]);
@@ -108,9 +115,9 @@ describe('which reminders a block gets', () => {
     expect(still(block('a', day('10:00'), day('11:09'), { started_at: day('10:00'), paused_min: 9 }))).toEqual([]);
   });
 
-  it('a practice logs its time less its pauses', () => {
+  it('a practice says its time less its pauses', () => {
     const practice = block('p', day('10:00'), day('10:39'), { task_id: null, practice_id: 'pr1', task_kind: null, title: 'Piano practice', started_at: day('10:00'), paused_min: 9 });
-    expect(titles(remindersToSchedule([practice], settings, [], clock).at(-1))).toEqual(['All 30m', 'Skip']);
+    expect(remindersToSchedule([practice], settings, [], clock).at(-1)!.body).toBe('Ended. 30m worked, 9 min paused. Did you do it?');
   });
 
   it('still names a block whose title is gone', () => {
@@ -122,13 +129,13 @@ describe('which reminders a block gets', () => {
 // The answer trades with the first block still to start that day (ui/app/reminders.ts), so a notification offers
 // Do next block instead only when there will be one as it shows.
 describe('Do next block instead', () => {
-  const offers = (r: Reminder | undefined) => titles(r).includes('Do next block instead');
+  const offers = (r: Reminder | undefined) => titles(r).includes('Do Next Block Instead');
   const forA = (others: BlockRow[]) => remindersToSchedule([a, ...others], settings, [], clock).filter((r) => r.block_id === 'a');
 
   it("isn't offered by a block with nothing after it", () => {
     const [start, check] = forA([]);
     expect(titles(start)).toEqual(['Start']);
-    expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
+    expect(titles(check)).toEqual(['Yes, Started', 'Ask Again in 10 Min', 'Skip']);
   });
 
   it('is offered by the start and the check-in while a later block that day is still to answer', () => {
@@ -165,7 +172,7 @@ describe('a planning block', () => {
   it('gets only its start, whose Start opens planning, and no question during or after it', () => {
     const rs = remindersToSchedule([plan], settings, [], clock, {}, 8);
     expect(kindsAt(rs)).toEqual([['block_start', day('10:00')]]);
-    expect(rs[0]).toMatchObject({ title: 'Plan the week of Nov 9', body: '10am to 10:30am. 8 to sort in Inbox.' });
+    expect(rs[0]).toMatchObject({ title: 'Plan the week of Nov 9', body: 'Starts now, 10am to 10:30am. 8 to sort in Inbox.' });
     expect(rs[0]!.actions).toEqual([{ id: REMINDER_ACTION.startPlanning, title: 'Start', opens_app: true }]);
   });
 
@@ -173,7 +180,7 @@ describe('a planning block', () => {
     const rs = remindersToSchedule([plan, block('b', day('13:00'), day('14:00'))], settings, [], clock);
     expect(rs[0]!.actions).toEqual([
       { id: REMINDER_ACTION.startPlanning, title: 'Start', opens_app: true },
-      { id: REMINDER_ACTION.nextBlock, title: 'Do next block instead' },
+      { id: REMINDER_ACTION.nextBlock, title: 'Do Next Block Instead' },
     ]);
   });
 
@@ -315,7 +322,7 @@ describe('a heads-up before a block starts or ends', () => {
   });
 });
 
-describe('Ask again in 10 minutes', () => {
+describe('Ask Again in 10 Min', () => {
   it('moves the check-in, and survives a reschedule after the first one fired', () => {
     const at = fixedClock(day('10:05'));
     const snoozed = { a: snoozeUntil(at) };
@@ -447,5 +454,19 @@ describe('practices to log', () => {
     ];
     expect(practicesToLog(blocks, [], at).map((b) => b.id)).toEqual(['early', 'late']);
     expect(practicesToLog(blocks, [{ id: 'x', start: '2026-11-02', end: '2026-11-02' }], at)).toEqual([]);
+  });
+});
+
+describe("an action's words", () => {
+  it('are in Apple’s title case, with the small words small but for the first and last', () => {
+    for (const [words, title] of [
+      ['Yes, started', 'Yes, Started'],
+      ['Ask again in 10 min', 'Ask Again in 10 Min'],
+      ['Resume, 1h 5m left', 'Resume, 1h 5m Left'],
+      ['Choose a time', 'Choose a Time'],
+      ['Did it', 'Did It'],
+    ]) {
+      expect(appleTitle(words!)).toBe(title);
+    }
   });
 });

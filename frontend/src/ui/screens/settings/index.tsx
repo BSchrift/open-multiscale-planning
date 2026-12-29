@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObje
 import { availableHours } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
+import { getMeta, META } from '../../../core/db';
 import type { Sql } from '../../../core/db';
 import { diagnosticLog, diagnosticReport, MAX_LOG_AGE_DAYS } from '../../../core/diagnosticLog';
 import { applyPlanChange, cadenceLabel } from '../../../core/plan';
@@ -75,12 +76,15 @@ const noSyncs = () => () => {};
 function Account(props: { layout: Layout }) {
   const { sync, clock, history } = useApp();
   const nav = useNav();
-  const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
+  const { data } = useQuery(async (sql) => ({ status: await syncStatus(sql), signingIn: !!(await getMeta(sql, META.signingIn)) }), [], { status: true });
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
-  if (!status) return null;
+  if (!data) return null;
+  const { status, signingIn } = data;
   // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
-  const state = status.lastError
+  const state = signingIn
+    ? { pill: 'Signing in', tone: 'grey' as const, line: null }
+    : status.lastError
     ? // Never signed in on this device, a sign-in that failed left it not signed in rather than signed out.
       status.lastError === 'sign_in_failed' && !status.lastSyncAt
       ? { ...SYNC_STATE.sign_in_failed, pill: 'Not signed in' }

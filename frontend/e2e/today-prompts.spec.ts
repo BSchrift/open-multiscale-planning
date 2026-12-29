@@ -200,7 +200,7 @@ test('a block not started a few minutes in asks whether it has; Do next block in
   await expect(check.getByText('Started 10 minutes ago')).toBeVisible();
   await expect(check.getByText('Have you started Write the report?')).toBeVisible();
   if (phone) {
-    for (const name of ['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']) await expectTapTarget(check.getByRole('button', { name }));
+    for (const name of ['Yes, started', 'Ask again in 10 min', 'Do next block instead', 'Skip, choose a new time later']) await expectTapTarget(check.getByRole('button', { name }));
   }
   await page.screenshot({ path: info.outputPath(`start-check-${info.project.name}.png`) });
 

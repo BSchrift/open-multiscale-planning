@@ -77,13 +77,17 @@ final class LockTodayRenderTests: XCTestCase {
         }
     }
 
-    /// Each Lock Screen widget opens what it shows: Today, or the Inbox for its circle, and Today to sign in.
+    /// Each widget opens what it shows, Today, or the Inbox for its circle, and signed out, every one opens sign-in.
     func testLockScreenLinks() {
         let now = States.state("now")
         for family in [LockView.Family.inline, .rectangular, .countdown] { XCTAssertEqual(LockView.link(family, now), WidgetLink.today) }
         XCTAssertEqual(LockView.link(.inbox, now), WidgetLink.inbox)
-        XCTAssertEqual(LockView.link(.inbox, States.state("signedout")), WidgetLink.today)
-        XCTAssertEqual(TodayView.link, WidgetLink.today)
+        XCTAssertEqual(TodayView(state: now, size: .large).link, WidgetLink.today)
+        XCTAssertEqual(NowNextView(state: now, size: .small).link, WidgetLink.today)
+        let out = States.state("signedout")
+        for family in LockView.Family.allCases { XCTAssertEqual(LockView.link(family, out), WidgetLink.signIn) }
+        XCTAssertEqual(TodayView(state: out, size: .large).link, WidgetLink.signIn)
+        XCTAssertEqual(NowNextView(state: out, size: .small).link, WidgetLink.signIn)
     }
 
     // MARK: States only these widgets show
@@ -114,6 +118,8 @@ final class LockTodayRenderTests: XCTestCase {
             b.startedAt = i == 6 && !finished ? b.start : nil
             return b
         }
+        // Longer than a small widget's line.
+        s.done = .init(finished: 12, workedMinutes: 645)
         return WidgetState(.ok(s), at: Fixtures.instant(finished ? "2026-11-19T02:20:00Z" : "2026-11-18T19:10:00Z"))
     }
 

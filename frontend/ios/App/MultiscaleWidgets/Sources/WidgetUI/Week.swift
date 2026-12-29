@@ -13,6 +13,7 @@ public struct WeekView: View {
     let size: Size
     @Environment(\.palette) private var palette
     @Environment(\.redactionReasons) private var redaction
+    @Environment(\.dynamicTypeSize) private var textSize
 
     public init(state: WeekState, size: Size) {
         self.state = state
@@ -26,22 +27,30 @@ public struct WeekView: View {
     private var redacted: Bool { redaction.contains(.privacy) }
 
     public var body: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach(layouts, id: \.self) { layout in
-                content(layout)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(state.label(large: size == .large, aimsShown: layout.aims, practicesShown: layout.practices, redacted: redacted))
+        Group {
+            switch state.mode {
+            case .signedOut: placeholder("Sign in to see your week", button: ("Sign in", WidgetLink.signIn))
+            case .newWeek, .noData, .tooNew: placeholder("Open Multiscale")
+            case .planned, .unplanned:
+                if textSize.isAccessibilitySize {
+                    LargeText(cap: TextCap.homeScreen, tries: layouts.count) { labelled(layouts[$0]) }
+                } else {
+                    ViewThatFits(in: .vertical) { ForEach(layouts, id: \.self) { labelled($0) } }
+                }
             }
-            // Only when even the least won't fit, at the very largest sizes, does the text stop growing.
-            content(layouts.last!).dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(state.label(large: size == .large, aimsShown: layouts.last!.aims, practicesShown: 0, redacted: redacted))
-            content(layouts.last!).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(state.label(large: size == .large, aimsShown: layouts.last!.aims, practicesShown: 0, redacted: redacted))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(palette.ink)
+    }
+
+    private func labelled(_ layout: Layout) -> some View {
+        content(layout)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(state.label(large: size == .large, aimsShown: layout.aims, practicesShown: layout.practices, redacted: redacted))
+    }
+
+    private func placeholder(_ words: String, button: (title: String, url: URL)? = nil) -> some View {
+        LargeText(cap: TextCap.homeScreen, tries: 1) { _ in Placeholder(head: words, button: button) }
     }
 
     // MARK: Layouts
@@ -58,7 +67,11 @@ public struct WeekView: View {
         var lines = false
     }
 
-    private var layouts: [Layout] { WeekView.layouts(state, size) }
+    private var layouts: [Layout] {
+        let all = WeekView.layouts(state, size)
+        // One column at the accessibility sizes: the medium widget's day bars take the room its aims' names need.
+        return size == .medium && textSize.isAccessibilitySize && state.mode == .planned ? all.filter { !$0.bars } : all
+    }
 
     /// Each layout to try, fullest first.
     static func layouts(_ state: WeekState, _ size: Size) -> [Layout] {
@@ -93,39 +106,24 @@ public struct WeekView: View {
                 }
             case .unplanned:
                 if layout.header { header }
-                if layout.bars {
-                    Message(icon: .week, head: "This week isn't planned yet")
+                let icon = layout.bars ? IconName.week : nil
+                if size == .medium {
+                    Message(icon: icon, head: "This week isn't planned yet", beside: true)
+                    Spacer(minLength: 0)
+                    LinkButton(title: state.planTitle, url: WidgetLink.plan, filled: true)
                 } else {
-                    Text("This week isn't planned yet").font(Type.heading).fixedSize(horizontal: false, vertical: true)
+                    Placeholder(icon: icon, head: "This week isn't planned yet", button: (state.planTitle, WidgetLink.plan))
                 }
-                Spacer(minLength: 0)
-                LinkButton(title: "Start planning", url: WidgetLink.plan, filled: true)
-            case .newWeek:
-                if layout.header { header }
-                message("Open Multiscale to show this week here", layout)
-            case .signedOut:
-                message("Sign in to see your week", layout, sub: size == .large ? "Your week shows here after you sign in." : nil)
-            case .noData:
-                message("Open Multiscale once to show your week here", layout)
-            case .tooNew:
-                message("Open Multiscale to update this widget", layout)
+            case .newWeek, .signedOut, .noData, .tooNew:
+                EmptyView()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func message(_ head: String, _ layout: Layout, sub: String? = nil) -> some View {
-        if layout.bars {
-            Message(icon: .week, head: head, sub: layout.header ? sub : nil)
-        } else {
-            Text(head).font(Type.heading).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
     /// "This week", then the dates, with when it last synced once that's over an hour ago.
     private var header: some View {
-        let dates = state.staleSince.map { "\(state.range) · synced \(Format.time($0, in: state.zone))" } ?? state.range
+        let dates = state.staleSince.map { "\(state.range) · Synced \(Format.time($0, in: state.zone))" } ?? state.range
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("This week").font(Type.eyebrow).foregroundStyle(palette.ink).lineLimit(1)
@@ -139,19 +137,27 @@ public struct WeekView: View {
         }
     }
 
+    /// Each day's bar, under what they measure.
+    private func plannedBars(figures: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Planned").font(Type.eyebrow).foregroundStyle(palette.ink2)
+            DayBars(state: state, figures: figures)
+        }
+    }
+
     @ViewBuilder
     private func medium(_ layout: Layout) -> some View {
         // The bars stand on the bottom edge, and the aims hang from the heading.
         HStack(alignment: .top, spacing: 14) {
-            if layout.bars { DayBars(state: state).frame(width: 130).frame(maxHeight: .infinity, alignment: .bottom) }
+            if layout.bars { plannedBars(figures: false).frame(width: 130).frame(maxHeight: .infinity, alignment: .bottom) }
             aims(layout).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     @ViewBuilder
     private func large(_ layout: Layout) -> some View {
-        if layout.bars { DayBars(state: state) }
-        aims(layout).padding(.top, layout.bars ? 6 : 0)
+        if layout.bars { plannedBars(figures: true) }
+        aims(layout).padding(.top, layout.bars ? 4 : 0)
         if layout.practices > 0 {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Practices").font(Type.eyebrow).foregroundStyle(palette.ink2)
@@ -169,7 +175,7 @@ public struct WeekView: View {
         if state.aims.isEmpty {
             Text("No weekly aims this week").font(Type.caption).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
         } else if layout.aims > 0 {
-            VStack(alignment: .leading, spacing: layout.lines ? 10 : 6) {
+            VStack(alignment: .leading, spacing: layout.lines ? 8 : 6) {
                 ForEach(state.aims.prefix(layout.aims).indices, id: \.self) { AimLine(aim: state.aims[$0], withLine: layout.lines) }
             }
         }
@@ -182,32 +188,55 @@ public struct WeekView: View {
 /// chart's whole message. A day of 6 hours or more fills its bar, so a light week looks light.
 struct DayBars: View {
     let state: WeekState
+    /// Each day's planned time over its letter, on the large widget.
+    var figures = false
     @Environment(\.palette) private var palette
 
-    static let height: CGFloat = 52
+    /// Shorter with the figures under them, so the large widget keeps its practices.
+    private var height: CGFloat { figures ? 44 : 52 }
     /// The tallest bar stands for this much, or for the week's busiest day if that's more.
     static let fullMinutes = 360
 
     var body: some View {
         let full = CGFloat(max(state.mostMinutes, DayBars.fullMinutes))
-        HStack(alignment: .bottom, spacing: 6) {
-            ForEach(state.days, id: \.date) { day in
-                VStack(spacing: 4) {
+        Grid(horizontalSpacing: 2, verticalSpacing: 4) {
+            GridRow {
+                ForEach(state.days, id: \.date) { day in
                     UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 4)
                         .fill(day.isToday ? palette.ink2 : palette.line)
-                        .frame(height: max(2, CGFloat(day.minutes) / full * DayBars.height))
-                        .frame(height: DayBars.height, alignment: .bottom)
+                        .frame(height: max(2, CGFloat(day.minutes) / full * height))
+                        .frame(height: height, alignment: .bottom)
                         .widgetAccentable(day.isToday)
+                        // The bars keep their gaps, and the figures under them the column's whole width.
+                        .padding(.horizontal, 2)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            if figures { GridRow(alignment: .top) { ForEach(state.days, id: \.date) { figure($0.minutes) } } }
+            GridRow {
+                ForEach(state.days, id: \.date) { day in
                     Text(day.letter)
                         .font(day.isToday ? Type.eyebrow : Type.caption)
                         .underline(day.isToday)
                         .foregroundStyle(day.isToday ? palette.ink : palette.ink3)
                         .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity)
             }
         }
+        // Seven columns can't grow with the text, so it stops where the week's strips in the app stop.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityHidden(true)
+    }
+
+    /// "4h", or "7h" over "30m" where the day's column is too narrow for both. Nothing for a day with nothing planned.
+    private func figure(_ minutes: Int) -> some View {
+        let words = minutes > 0 ? Format.minutes(minutes) : ""
+        return ViewThatFits(in: .horizontal) {
+            Text(words).lineLimit(1)
+            VStack(spacing: 0) { ForEach(words.split(separator: " "), id: \.self) { Text($0).lineLimit(1) } }
+        }
+        .font(Type.caption)
+        .foregroundStyle(palette.ink3)
     }
 }
 
@@ -218,18 +247,19 @@ struct AimLine: View {
     let aim: WeekState.AimRow
     let withLine: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             // The name whole beside its pill when both fit, else the pill under it: never a pill with no name.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
-                    name.fixedSize(horizontal: true, vertical: false)
+                    name(lines: 1).environment(\.wholeNames, false).fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 0)
                     pill
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    name
+                    name(lines: textSize.isAccessibilitySize ? 2 : 1)
                     pill
                 }
             }
@@ -240,15 +270,14 @@ struct AimLine: View {
                 }
             }
             .frame(height: 4)
-            if withLine { Text(aim.line).font(Type.caption).foregroundStyle(palette.ink2).lineLimit(1) }
+            if withLine { Text(aim.line).font(Type.caption).foregroundStyle(palette.ink2).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
-    private var name: some View {
-        Words(text: aim.name)
-            .font(Type.meta.weight(.semibold))
+    private func name(lines: Int) -> some View {
+        Name(text: aim.name, lines: lines)
+            .font(Type.font(15, .subheadline, weight: .semibold))
             .foregroundStyle(aim.name.sensitive || aim.kind == .oneoff ? palette.ink : palette.ink2)
-            .lineLimit(1)
     }
 
     @ViewBuilder

@@ -178,16 +178,22 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // lands stays lifted, as on Week: its own drop, cancel or tap puts it down.
   const positions = data.blocks.map((b) => `${b.id} ${b.start} ${b.end}`).join();
   useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
-  // A widget's link to a block: once it's drawn, it comes into view with focus on it.
+  // A widget's link to a block, or its notification: once it's drawn, it comes into view with focus on it. For its
+  // question, the phone's day raises it, which asks it there, and on desktop the Now card, which asks about the block
+  // under way, comes into view instead, with focus on its answer.
   const show = useShowBlockRequest();
+  const selectBlock = pd?.select;
   useEffect(() => {
     if (!show) return;
-    const el = document.querySelector<HTMLElement>(`[data-block="${show}"]`);
-    if (!el) return;
+    const block = document.querySelector<HTMLElement>(`[data-block="${show.id}"]`);
+    if (!block) return;
+    if (show.ask) selectBlock?.(show.id);
+    const asks = show.ask && !selectBlock && currentBlock(data.blocks, clock)?.id === show.id;
+    const el = (asks && document.querySelector<HTMLElement>('.now .btn.pri')) || block;
     el.scrollIntoView?.({ block: 'center' });
     el.focus({ preventScroll: true });
     requestShowBlock(null);
-  }, [show, positions]);
+  }, [show, positions, selectBlock]);
   // A hold on empty time drafts an hour there, and a mouse dragged on it draws one, never while a block is open, moving
   // or just dropped. Its day and minutes come from the drawn day, which grows to fit the draft.
   const holdNew = useHoldToCreate({

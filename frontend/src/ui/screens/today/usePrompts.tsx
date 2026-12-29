@@ -1,4 +1,4 @@
-// Which question Today asks now, one at a time: a notification's Partly or the Now card's Stop for now, then missed
+// Which question Today asks now, one at a time: a notification's tap or Partly, or the Now card's Stop for now, then missed
 // blocks (one prompt, or one sheet for several, today's practices among them), then "Have you started?". Closing one
 // without answering puts it away for this session; missed blocks keep a Review row so there's always a way back. The
 // sheet, once up, stays for its last row. Today's pane stays mounted behind the other tabs, so the prompts show on
@@ -65,8 +65,9 @@ export function usePrompts(
   let prompt: ReactNode = null;
   let askingMissed = true;
   if (request && find(request.blockId)) {
-    const { blockId, stop } = request;
-    prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
+    const { blockId, asking } = request;
+    const how = asking === 'end' ? { asked: true } : { partly: true, stop: asking === 'stop' };
+    prompt = <EndPrompt key={`request:${blockId}:${asking}`} block={find(blockId)!} {...how} onClose={() => requestPrompt(null)} />;
   } else if (open?.kind === 'end') {
     // From Review.
     prompt = end(open.id, true);

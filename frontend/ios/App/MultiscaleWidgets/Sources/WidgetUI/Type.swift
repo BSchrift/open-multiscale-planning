@@ -1,5 +1,6 @@
 import CoreText
 import SwiftUI
+import WidgetCore
 import WidgetKit
 
 @available(iOS 17.0, macOS 14.0, *)
@@ -30,4 +31,87 @@ enum Type {
     static var eyebrow: Font { font(12, .caption, weight: .semibold) }
     /// The countdown, as Title 1, with figures that don't jump as they tick.
     static var countdown: Font { font(28, .title, weight: .semibold).monospacedDigit() }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+/// The largest text each family grows to: past it a widget has no room for a name and its state, so the text stops there.
+enum TextCap {
+    static let homeScreen = DynamicTypeSize.accessibility2
+    static let lockCard = DynamicTypeSize.accessibility1
+    /// A circle can't grow, so its text grows only a little, as the system's circles do.
+    static let lockCircle = DynamicTypeSize.xxxLarge
+    /// iOS keeps the line beside the date at one size.
+    static let lockLine = DynamicTypeSize.large
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+struct WholeNamesKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+extension EnvironmentValues {
+    /// Names whole, on as many lines as they take, rather than cut (Name).
+    var wholeNames: Bool {
+        get { self[WholeNamesKey.self] }
+        set { self[WholeNamesKey.self] = newValue }
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+/// A widget at the accessibility text sizes. `content` draws each of `tries` layouts, the fullest first and the last with
+/// only the name and its state: the first that fits at the family's cap, else the last at smaller text until the name is
+/// whole, and only then a name cut short.
+struct LargeText<Content: View>: View {
+    let cap: DynamicTypeSize
+    let tries: Int
+    @ViewBuilder let content: (Int) -> Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            ForEach(0..<tries, id: \.self) { content($0).dynamicTypeSize(...cap) }
+            ForEach([DynamicTypeSize.accessibility1, .xxxLarge], id: \.self) { content(tries - 1).dynamicTypeSize(...$0) }
+            content(tries - 1).dynamicTypeSize(...DynamicTypeSize.xxxLarge).environment(\.wholeNames, false)
+        }
+        .environment(\.wholeNames, true)
+    }
+}
+
+@available(iOS 17.0, macOS 14.0, *)
+/// A name or a message's line. Whole names wrap between words, and one too long for the width asks for more height than
+/// there is, so the layout around it tries smaller text. Otherwise at most `lines`, cut at the end.
+struct Name: View {
+    let text: WidgetText
+    var lines = 2
+    /// All on one line, or smaller.
+    var unbroken = false
+    @Environment(\.wholeNames) private var whole
+
+    /// What can't be broken: the longest word, or all of it.
+    private var longest: String {
+        unbroken ? text.text : text.text.components(separatedBy: " ").max { $0.count < $1.count } ?? ""
+    }
+
+    var body: some View {
+        if whole {
+            WholeWords {
+                Words(text: text).fixedSize(horizontal: false, vertical: true)
+                Text(longest).lineLimit(1).fixedSize().hidden()
+            }
+        } else {
+            Words(text: text).lineLimit(lines).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private struct WholeWords: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let size = subviews[0].sizeThatFits(proposal)
+            let word = subviews[1].sizeThatFits(.unspecified).width
+            return word <= proposal.width ?? .infinity ? size : CGSize(width: size.width, height: 10_000)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for s in subviews { s.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil)) }
+        }
+    }
 }

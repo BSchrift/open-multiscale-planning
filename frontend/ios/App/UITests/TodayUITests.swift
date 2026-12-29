@@ -405,7 +405,7 @@ final class TodayUITests: ShellTestCase {
         // A task's block opens its popup, so iOS gives it the pop-up button type rather than button: match by label alone.
         let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Not done, Proof the loaf, '")).firstMatch
         onToday(answered, in: app) {
-            answerNotification(with: "Not done", alsoOffering: ["Still going", "Mark done", "Partly"], notOffering: ["Done"])
+            answerNotification(with: "Not Done", alsoOffering: ["Still Going, Add 30m", "Mark Done", "Partly"], notOffering: ["Done"])
             app.activate()
         }
     }
@@ -416,9 +416,9 @@ final class TodayUITests: ShellTestCase {
         let app = launchApp(seed: "Seed soon", remindingOnLeave: true)
         exists(app.startedNow("Proof the loaf"))
 
-        let toast = app.webText("Marked Proof the loaf done.")
+        let toast = app.webText("Answered Proof the loaf with Done.")
         onToday(toast, in: app) {
-            answerNotification(with: "Mark done", alsoOffering: ["Still going", "Partly", "Not done"])
+            answerNotification(with: "Mark Done", alsoOffering: ["Still Going, Add 30m", "Partly", "Not Done"])
             app.activate()
         }
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Proof the loaf, ' AND label ENDSWITH '. Done.'")).firstMatch)
@@ -432,7 +432,7 @@ final class TodayUITests: ShellTestCase {
         exists(app.webElement(startingWith: "Now, Knead the dough, "))
 
         onToday(app.startedNow("Knead the dough"), in: app) {
-            answerNotification(with: "Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], notOffering: ["Do next block instead"])
+            answerNotification(with: "Yes, Started", alsoOffering: ["Ask Again in 10 Min", "Skip"], notOffering: ["Do Next Block Instead"])
             app.activate()
         }
     }
@@ -447,7 +447,7 @@ final class TodayUITests: ShellTestCase {
         let times = first.label.components(separatedBy: ", ")[2]
 
         onToday(app.webElement(startingWith: "Now, Shape the loaf, \(times), "), in: app) {
-            answerNotification(with: "Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes", "Skip, choose a new time later"])
+            answerNotification(with: "Do Next Block Instead", alsoOffering: ["Yes, Started", "Ask Again in 10 Min", "Skip"])
             app.activate()
         }
     }

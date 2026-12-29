@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppLink } from '../../core/appLinks';
 import { addDays, dayRange, instantMs, today } from '../../core/dates';
+import { isSignedOut, syncStatus } from '../../core/sync';
 import { recorded } from '../../core/undo';
 import { applyWidgetAction, parseWidgetAction, recentStarts, recordOutcome } from '../../core/widgetActions';
 import type { AppliedWidgetAction, WidgetAction, WidgetActionKind, WidgetActionOutcome } from '../../core/widgetActions';
@@ -68,7 +69,7 @@ function batchMessage(outcomes: readonly WidgetActionOutcome[]): string {
 
 /** Mounted only where widgets or their links exist, and loaded then: the browser and the Mac app never fetch it. */
 export default function WidgetSync(): null {
-  const { platform, clock, db, sync } = useApp();
+  const { platform, clock, db, sync, layout } = useApp();
   const widgets = platform.widgets;
   const nav = useNav();
   const toast = useToast();
@@ -206,12 +207,22 @@ export default function WidgetSync(): null {
   const open = useCallback(
     (link: AppLink) => {
       nav.closeOverlay();
-      // Plan your week, as Today's own button opens it.
+      // Sign in, from a signed-out widget: Settings opens at Account, its first card, and the sign-in page comes up over it.
+      if (link.screen === 'settings') {
+        nav.go('settings');
+        void syncStatus(db).then((s) => (isSignedOut(s) ? sync?.signIn() : undefined));
+        return;
+      }
+      // Plan the week, as Today's own button opens it.
       if (link.screen === 'plan') return nav.openFlow('planning');
       nav.selectTab(link.screen);
-      if (link.screen === 'today' && link.block) requestShowBlock(link.block);
+      if (link.screen === 'today' && link.block) {
+        // As for its notification (reminders.ts), the phone's Today comes back from another day it was left on.
+        if (layout === 'phone') nav.selectTab('today');
+        requestShowBlock(link.block);
+      }
     },
-    [nav],
+    [nav, db, sync, layout],
   );
   const latestOpen = useRef(open);
   latestOpen.current = open;

@@ -31,8 +31,8 @@ describe('the widget snapshot', () => {
     const s = await snapshotOf('now');
     expect(s).toMatchObject({ v: 1, writtenAt: pst('10:04'), syncedAt: pst('10:04'), zone: ZONE, signedIn: true, inbox: { count: 0 }, fromWidget: [] });
     expect(s.days).toEqual([
-      { date: '2026-11-18', weekPlanned: true },
-      { date: '2026-11-19', weekPlanned: true },
+      { date: '2026-11-18', weekPlanned: true, planningBegun: false },
+      { date: '2026-11-19', weekPlanned: true, planningBegun: false },
     ]);
     expect(s.blocks.map((b) => [b.id, b.kind, b.title])).toEqual([
       ['run', 'practice', 'Run'],
@@ -88,6 +88,18 @@ describe('the widget snapshot', () => {
     expect(s.days.map((d) => d.weekPlanned)).toEqual([false, false]);
   });
 
+  it('says when the week’s planning has begun, by the time it was opened or the time spent on it, so the button says Keep going', async () => {
+    for (const begun of [{ planning_started_at: pst('8:00') }, { planning_min: 12 }]) {
+      const { db, clock } = await widgetScenario('empty', nodeSqliteDriver());
+      await transact(db, clock, (w) => w.create('week_plan', { week_start: '2026-11-16', ...begun }, weekPlanId('2026-11-16')));
+      const s = buildWidgetSnapshot(await loadWidgetData(db, clock), { clock });
+      expect(s.days).toEqual([
+        { date: '2026-11-18', weekPlanned: false, planningBegun: true },
+        { date: '2026-11-19', weekPlanned: false, planningBegun: true },
+      ]);
+    }
+  });
+
   it('keeps nothing of the account once signed out, so the widgets ask to sign in', async () => {
     const s = await snapshotOf('signedout');
     expect(s).toEqual({ v: 1, writtenAt: pst('10:04'), syncedAt: null, zone: ZONE, signedIn: false, days: [], blocks: [], events: [], inbox: null, fromWidget: [] });
@@ -124,6 +136,13 @@ describe('the widget snapshot', () => {
     const { db, clock } = await widgetScenario('now', nodeSqliteDriver());
     const data = await loadWidgetData(db, clock);
     expect(buildWidgetSnapshot({ ...data, inbox: 4 }, { clock }).inbox).toEqual({ count: 4 });
+  });
+});
+
+describe('what today adds up to in the widget snapshot', () => {
+  it('is the finishes and time worked Done lists, not a tally of answers', async () => {
+    expect((await snapshotOf('finished')).done).toEqual({ finished: 1, workedMinutes: 194 });
+    expect((await snapshotOf('empty')).done).toEqual({ finished: 0, workedMinutes: 0 });
   });
 });
 

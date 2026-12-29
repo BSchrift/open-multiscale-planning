@@ -1,4 +1,5 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extendBlock, markDoneNow, moveBlock, removeBlock, startBlock, swapBlocks } from '../../core/blocks';
 import { fixedClock } from '../../core/clock';
@@ -10,10 +11,17 @@ import type { Writer } from '../../core/records';
 import { REMINDER_ACTION } from '../../core/reminders';
 import type { Reminder } from '../../core/types';
 import type { Route } from './nav';
+import { requestPrompt } from './reminders';
+import { requestShowBlock } from './showBlock';
 import { fakeSync, renderApp } from './testing';
 import type { HarnessOptions } from './testing';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // What a tap asked Today to open, which a test that leaves it open would hand to the next.
+  requestPrompt(null);
+  requestShowBlock(null);
+});
 
 const ZONE = 'America/Chicago';
 const at = (h: number, m = 0) => localToInstant('2026-11-02', h * 60 + m, ZONE);
@@ -319,9 +327,9 @@ describe('reminders', () => {
       let end: Reminder | undefined;
       await waitFor(async () => {
         end = (await t.scheduled()).find((r) => r.kind === 'block_end');
-        expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
+        expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m Left', 'Mark Done', 'Partly', 'Not Done']);
       });
-      expect(end!.body).toBe('22m worked. Paused at 3:22pm. Is Write the report done?');
+      expect(end!.body).toBe('Ended. 22m worked. Paused at 3:22pm. Done?');
       act(() => t.clock.set(at(16, 5)));
       await act(() => t.platform.notifications.respond({ reminder_id: end!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
       await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 43, end: at(16, 43) }));
@@ -333,7 +341,7 @@ describe('reminders', () => {
       let still: Reminder | undefined;
       await waitFor(async () => {
         still = (await t.scheduled()).find((r) => r.kind === 'still_paused');
-        expect(still?.title).toBe('Write the report has been paused for 30 min');
+        expect(still).toMatchObject({ title: 'Write the report', body: 'Paused 30 min. Ends at 4pm.' });
       });
       act(() => t.clock.set(at(15, 40)));
       await act(() => t.platform.notifications.respond({ reminder_id: still!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
@@ -414,11 +422,64 @@ describe('reminders', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.end).toBe(at(16));
   });
 
-  it('Skip from the check-in takes the block off the calendar to schedule again, not crossed off', async () => {
+  it('Skip from the check-in takes the block off the calendar to schedule again, not crossed off, and says so with Choose a time', async () => {
     const t = await open();
-    await respond(t, REMINDER_ACTION.skip);
+    await respond(t, REMINDER_ACTION.skip, 'check_in');
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
+    const toast = (await screen.findByText('Skipped Write the report.')).closest('.toast') as HTMLElement;
+    // Its action isn't Undo, which the undo history still has.
+    expect(within(toast).queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(t.history.next().undo).toBe('Skip');
+    await act(async () => within(toast).getByRole('button', { name: 'Choose a time' }).click());
+    await waitFor(() => expect(document.documentElement.dataset.screen).toBe('week'));
+  });
+
+  describe('a tap on the notification itself opens Today with the block in view and its question open', () => {
+    it('on desktop, a start brings the Now card into view, with focus on its Start', async () => {
+      const t = await open({ initial: { area: 'week', params: {} } });
+      t.clock.set(at(15));
+      await respond(t, null, 'start');
+      const card = await screen.findByRole('region', { name: 'Current block' }, { timeout: 5000 });
+      await waitFor(() => expect(within(card).getByRole('button', { name: 'Start' })).toHaveFocus(), { timeout: 5000 });
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('on desktop, an end opens all its answers, and the page stays where its block came into view', async () => {
+      const t = await open();
+      // Today drawn once, then left.
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Inbox/ }));
+      t.clock.set(at(16, 5));
+      // jsdom has no scrolling. A tab tapped again would send its page to the top.
+      const scrollTo = vi.fn();
+      Object.defineProperty(Element.prototype, 'scrollTo', { value: scrollTo, configurable: true });
+      await respond(t, null);
+      const prompt = await screen.findByRole('dialog', { name: 'Block ended' }, { timeout: 5000 });
+      for (const name of ['Done', 'Partly', 'Not done']) expect(within(prompt).getByRole('button', { name })).toBeVisible();
+      expect(scrollTo).not.toHaveBeenCalledWith({ top: 0 });
+      Reflect.deleteProperty(Element.prototype, 'scrollTo');
+    });
+
+    it('on phone, the block is raised with its question, and no sheet opens over it', async () => {
+      const t = await open({ layout: 'phone', initial: { area: 'inbox', params: {} } });
+      t.clock.set(at(16, 5));
+      await respond(t, null);
+      await waitFor(() => expect(document.querySelector('[data-raised="b1"]:not(.inlane)')).not.toBeNull(), { timeout: 5000 });
+      expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+      expect(within(document.querySelector<HTMLElement>('[data-raised="b1"]')!).getByRole('button', { name: 'Done' })).toBeVisible();
+    });
+
+    it('on phone, from another tab with Today left on another day, Today comes back to its own day for it', async () => {
+      const t = await open({ layout: 'phone' });
+      const strip = await screen.findByRole('group', { name: 'Choose a day' });
+      await userEvent.click(within(strip).getByRole('button', { name: /^Tue Nov 3/ }));
+      await screen.findByRole('heading', { name: 'Tomorrow' });
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Inbox/ }));
+      t.clock.set(at(16, 5));
+      await respond(t, null);
+      await waitFor(() => expect(document.querySelector('[data-raised="b1"]:not(.inlane)')).not.toBeNull(), { timeout: 5000 });
+      expect(within(document.querySelector<HTMLElement>('[data-raised="b1"]')!).getByRole('button', { name: 'Done' })).toBeVisible();
+    });
   });
 
   it('Ask again moves the check-in ten minutes on', async () => {
@@ -472,19 +533,22 @@ describe('reminders', () => {
       await w.create('time_block', { practice_id: 'pr', start: at(15), end: at(16), tz: ZONE }, 'b1');
     };
 
-    it('All logs the whole block', async () => {
+    it('Did it logs the whole block', async () => {
       const t = await open({ seed: practice });
       t.clock.set(at(16, 1));
       await respond(t, REMINDER_ACTION.logAll);
       await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'done', logged_min: 60 }));
     });
 
-    it('Skip logs none of it, and leaves the block where it was', async () => {
+    it('Skipped logs none of it, leaves the block where it was, and says so', async () => {
       const t = await open({ seed: practice });
       t.clock.set(at(16, 1));
       await respond(t, REMINDER_ACTION.skip);
       await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'not', logged_min: 0 }));
       expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy();
+      const toast = (await screen.findByText('Answered Piano practice with Skipped.')).closest('.toast') as HTMLElement;
+      await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
+      await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy());
     });
 
     it('Mark done, which it never offers, logs nothing and opens Today', async () => {

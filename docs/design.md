@@ -546,6 +546,34 @@ Today, Inbox, Plan, Goals and More, and More lists the rest in that order. ⌘1 
 screen has one `h1` and names the window: "Inbox – Multiscale". The phone's + shows on main pages at rest, and hides while a
 bar, a sheet, a flow or a block's question is up.
 
+## Widgets, notifications and the iPhone's own parts
+
+The widgets (`frontend/ios/App/MultiscaleWidgets`) draw with the app's tokens, words and blocks.
+
+- **One phrase for a fact,** on every widget and to VoiceOver (`Words.swift`): "26 min left", "Paused 12 min", "Synced
+  7:58am", "Free until 11am", "Starts in 12 min", "Ends at 10:42am", "Inbox clear", "4 to sort". No line explains another.
+- **One look for a state.** The pause bars mean Paused and a clock means waiting. The sun stands only before a day with
+  nothing left on it, and the app's mark before one with nothing to show. A state's icon and word come after the name.
+  Signed out, a widget with room for Sign in has its line over the button, centred, and no Inbox icon stands by Sign in.
+- **A name stands behind its kind's edge**, as on the calendars: solid for a project or planning, double for a practice,
+  dotted for a one off and dashed only for an Inbox item. The block under way keeps its whole edge, outside its ink frame.
+  The bar under the countdown takes the kind's colour.
+- **One filled button where one fits:** Start, Resume, Capture, Sign in, or the planning button, Start planning until
+  planning the week has begun and Keep going after.
+- **At the accessibility sizes a widget keeps the name whole and its state in words,** in one column, with icons that grow
+  with their line. Text stops at the family's cap in `Type.swift` (`TextCap`): AX2 on the Home Screen, AX1 on the Lock
+  Screen's card. What comes second goes first, and only a name too long at the smallest of those sizes is cut.
+- **A tinted Home Screen keeps only each colour's opacity,** so a filled button there is a faint fill with a line, and
+  the done check stands in a ring.
+
+A notification's title is always the block's name, and its body says what's asked: "Starts now, 9am to 10:30am", "Have you
+started?", "Ended. 1h 30m worked. Done?". Its buttons are the app's own words in Apple's title case, from the one list in
+`core/reminders.ts`. A tap opens Today with the block in view and its question open.
+
+What floats over the page, such as the time wheel's popover before iOS 27, which draws its own, is drawn in `--raised` with a 1px `--line` edge and
+`--shadow-2`, under the value it changes. The launch screen and the web view stand on `--ground`. The icon is drawn once,
+in `scripts/app-icon.ts`, for the iPhone's light, dark and tinted versions and the Mac's.
+
 ## Do and don't
 
 - **Do** take every colour, size, space, radius, shadow, layer and duration from a token. **Don't** type a raw value
@@ -598,4 +626,6 @@ bar, a sheet, a flow or a block's question is up.
 - `e2e/reference.spec.ts`: the reference page's screenshots, in both themes at both sizes.
 - `styles/widgetTokens.test.ts`: the iPhone widgets' copy of the roles they draw with
   (`frontend/ios/App/MultiscaleWidgets/Sources/WidgetUI/Tokens.swift`) and of the font, which a widget can't read from
-  CSS, against `tokens.css` and the web app's own font files. Change a role here and the widgets' copy in the same PR.
+  CSS, against `tokens.css` and the web app's own font files, each kind's edge against `block.css`, and the iPhone's launch
+  colour and popover. Change a role here and the widgets' copy in the same PR.
+- `scripts/app-icon.test.ts`: the committed icons are what the one drawing makes.

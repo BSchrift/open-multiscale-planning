@@ -18,14 +18,14 @@ final class RemindersUITests: ShellTestCase {
 
         // Shape the dough's start comes first. Do next block instead trades its work with the next block's, next week's
         // planning, and each block keeps its times.
-        back(after: answer("Do next block instead", alsoOffering: ["Start"], notOffering: ["Yes, started"], in: app), in: app)
+        back(after: answer("Do Next Block Instead", alsoOffering: ["Start"], notOffering: ["Yes, Started"], in: app), in: app)
         exists(planning(at: "10:10am to 10:40am", in: app))
         exists(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."))
 
         // Planning's start, now the soonest, offers the same two, and its Start opens planning on its week: the app says
         // planning has drawn, where a stretch's Start opens Plan.
         let planningDrawn = XCTDarwinNotificationExpectation(notificationName: measured + "planning:drawn")
-        answer("Start", alsoOffering: ["Do next block instead"], in: app)
+        answer("Start", alsoOffering: ["Do Next Block Instead"], in: app)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [planningDrawn], timeout: patience), .completed, "Start never opened planning")
         saveAndExitPlanning(app)
@@ -33,7 +33,7 @@ final class RemindersUITests: ShellTestCase {
 
         // Shape the dough's start, at its new time, starts it. Today can't show that before 10:50, but its end coming next,
         // rather than "Have you started?", does.
-        answer("Start", alsoOffering: ["Do next block instead"], notOffering: ["Yes, started"], in: app)
+        answer("Start", alsoOffering: ["Do Next Block Instead"], notOffering: ["Yes, Started"], in: app)
         app.activate()
         // Start reminders off, so Bake the loaf's check-in will come rather than its start. The visit to Settings is also
         // the time the app takes to hear the answer as it comes back to the front, and to set its reminders again.
@@ -42,7 +42,7 @@ final class RemindersUITests: ShellTestCase {
         onTab("Today", app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."), in: app)
 
         // Partly opens the app to ask how much is left.
-        answer("Partly", alsoOffering: ["Still going", "Not done"], notOffering: ["Done", "Yes, started"], in: app)
+        answer("Partly", alsoOffering: ["Still Going, Add 30m", "Not Done"], notOffering: ["Done", "Yes, Started"], in: app)
         app.activate()
         exists(app.labeled("How much is left?"))
         onToday(app.labeled(startingWith: "Partly, Shape the dough, 10:50am to 11:20am, Project."), in: app) { app.tapWeb("Save") }
@@ -52,7 +52,7 @@ final class RemindersUITests: ShellTestCase {
         // the link at the end of the Plan today the count opens on today. The
         // count is 2, as what's left of Shape the dough after its Partly waits there too, as a card of its own. Its name
         // says first which week it counts, as the strip above it shows.
-        back(after: answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app), in: app)
+        back(after: answer("Skip", alsoOffering: ["Yes, Started", "Ask Again in 10 Min"], notOffering: ["Start", "Do Next Block Instead"], in: app), in: app)
         gone(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."))
         scrollTodayToTop(app)
         let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
@@ -88,22 +88,22 @@ final class RemindersUITests: ShellTestCase {
         onTab("Today", shape, in: app)
 
         // So the check-in comes first. With 5 minutes it was already past, and the block's end at 10:24 would have come.
-        answer("Ask again in 10 minutes", alsoOffering: ["Yes, started", "Do next block instead", "Skip, choose a new time later"], notOffering: ["Start"], in: app)
+        answer("Ask Again in 10 Min", alsoOffering: ["Yes, Started", "Do Next Block Instead", "Skip"], notOffering: ["Start"], in: app)
         app.activate()
         exists(shape)
 
         // Asked again. Do next block instead trades the work with Bake the loaf's, and each block keeps its times.
-        back(after: answer("Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app), in: app)
+        back(after: answer("Do Next Block Instead", alsoOffering: ["Yes, Started", "Ask Again in 10 Min"], notOffering: ["Start"], in: app), in: app)
         exists(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:24am, Project."))
         exists(app.labeled(startingWith: "Shape the dough, 10:40am to 11:10am, Project."))
 
         // The block's snoozed check-in, now about Bake the loaf. Yes, started puts it under way, its time left said.
-        back(after: answer("Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], in: app), in: app)
+        back(after: answer("Yes, Started", alsoOffering: ["Ask Again in 10 Min", "Skip"], in: app), in: app)
         exists(app.startedNow("Bake the loaf"))
 
         // Started, so its end comes next, with Mark done rather than a bare Done, as the app's verbs say it. Still going
         // adds half an hour.
-        back(after: answer("Still going", alsoOffering: ["Mark done", "Partly", "Not done"], notOffering: ["Done"], in: app), in: app)
+        back(after: answer("Still Going, Add 30m", alsoOffering: ["Mark Done", "Partly", "Not Done"], notOffering: ["Done"], in: app), in: app)
         exists(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:54am, Project."))
     }
 
@@ -115,7 +115,7 @@ final class RemindersUITests: ShellTestCase {
         ring("Resume", of: "Proof the loaf", in: app, growing: true)
 
         // Paused at 9:50, Proof the loaf's one reminder comes at 10:20, before anything else, and offers only Resume.
-        back(after: answer("Resume", alsoOffering: [], notOffering: ["Partly", "Not done"], in: app), in: app)
+        back(after: answer("Resume", alsoOffering: [], notOffering: ["Partly", "Not Done"], in: app), in: app)
         exists(ring("Pause", of: "Proof the loaf", in: app))
 
         // Starts and check-ins off, so the practices' ends come next, and a pause gets no reminder of its own.
@@ -124,18 +124,18 @@ final class RemindersUITests: ShellTestCase {
         toggle("Ask if I've started, unless I already tapped Start", in: app)
         onTab("Today", app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice."), in: app)
 
-        // A practice's end logs time rather than judging it: All logs the whole session.
-        back(after: answer("All 15m", alsoOffering: ["Skip"], notOffering: ["Still going", "Partly"], in: app), in: app)
+        // A practice's end logs time rather than judging it: Did It logs the whole session.
+        back(after: answer("Did It", alsoOffering: ["Some", "Skipped"], notOffering: ["Still Going, Add 30m", "Partly"], in: app), in: app)
         exists(app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice. Done."))
 
-        // Skip, answered before the session is over, takes it off the day.
-        back(after: answer("Skip", alsoOffering: ["All 10m"], in: app), in: app)
+        // Skipped, answered before the session is over, takes it off the day.
+        back(after: answer("Skipped", alsoOffering: ["Did It", "Some"], in: app), in: app)
         gone(app.labeled(startingWith: "Walk, 10:50am to 11am, Practice."))
 
         // Paused again from its ring. With check-ins off, its end is what comes, offering Resume with the time left in place
         // of Still going.
         app.tap(ring("Pause", of: "Proof the loaf", in: app), until: ring("Resume", of: "Proof the loaf", in: app))
-        back(after: answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not done"], notOffering: ["Still going"], in: app), in: app)
+        back(after: answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not Done"], notOffering: ["Still Going, Add 30m"], in: app), in: app)
         exists(ring("Pause", of: "Proof the loaf", in: app))
     }
 

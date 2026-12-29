@@ -3,7 +3,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { formatDate } from '../src/core/dates';
+import { formatDate, formatWeekday } from '../src/core/dates';
 import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
@@ -265,17 +265,60 @@ export async function startPlanningThenUndo(page: Page) {
   await expect(page.getByText(/^Started planning until /)).toHaveCount(0);
 }
 
-/** A one off's row. */
+/** Its row's day, more than six days ahead: 'Fri Nov 20', or 'Nov 20' in the build before this one. */
+export const oneOffDay = (page: Page, title: string, date: string) =>
+  oneOffRow(page, title).getByText(new RegExp(`^(${formatWeekday(date)} )?${formatDate(date)}(,|$)`));
+
+/** Add one off, and the form it opens. */
+export async function addOneOff(page: Page): Promise<Locator> {
+  await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
+  const form = page.getByRole('dialog', { name: 'Add a one off' });
+  await expect(form.getByLabel('Title')).toBeFocused();
+  return form;
+}
+
+/** Takes an option of a field button's list, such as Repeats. */
+export async function choose(form: Locator, label: string, option: string): Promise<void> {
+  await form.getByRole('button', { name: new RegExp(`^${label}, `) }).click();
+  await form.page().getByRole('listbox', { name: label }).getByRole('option', { name: option, exact: true }).click();
+}
+/** A task's row on Goals or One offs: its circle, its name, what's known about it, and its handle. */
+export const taskRow = (page: Page, title: string, scope: Page | Locator = page) =>
+  scope.locator('.taskline').filter({ has: page.getByRole('checkbox', { name: `${title} done`, exact: true }) });
+
+/** A one off's row, in the last release's bundle too, which compat runs beside this one. */
 export const oneOffRow = (page: Page, title: string) =>
-  pane(page, 'One offs').locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+  pane(page, 'One offs').locator('.taskline, .maintrow').filter({ has: page.getByRole('checkbox', { name: `${title} done` }) });
+
+/** Opens a one off's popup from its row on One offs. */
+async function oneOffPopup(page: Page, title: string) {
+  await oneOffRow(page, title).getByRole('button', { name: title }).first().click();
+  return page.getByRole('dialog', { name: title, exact: true });
+}
+
+async function saveDay(page: Page, title: string, date: string) {
+  const popup = page.getByRole('dialog', { name: title, exact: true });
+  await popup.getByLabel('Day', { exact: true }).fill(date);
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup).toHaveCount(0);
+}
+
+/** Gives a one off with no day one, in its popup. */
+export async function addDay(page: Page, title: string, date: string) {
+  await (await oneOffPopup(page, title)).getByRole('button', { name: 'Add day' }).click();
+  await saveDay(page, title, date);
+}
+
+/** Changes the day a one off has, in its popup. */
+export async function changeDay(page: Page, title: string, date: string) {
+  await oneOffPopup(page, title);
+  await saveDay(page, title, date);
+}
 
 export async function setDate(page: Page, title: string, date: string) {
   await go(page, 'One offs');
-  await pane(page, 'One offs').getByRole('button', { name: `Add date for ${title}` }).click();
-  await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill(date);
-  await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
-  // The row's line starts with the date, then its estimate if it has one.
-  await expect(oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`))).toBeVisible();
+  await addDay(page, title, date);
+  await expect(oneOffDay(page, title, date)).toBeVisible();
 }
 
 /**

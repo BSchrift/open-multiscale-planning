@@ -179,7 +179,7 @@ test('Esc and a press outside close a task popup and a list alike, and focus goe
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
   const pane = visiblePane(page);
   const title = pane.getByRole('button', { name: 'Book the car service', exact: true }).first();
-  const tags = pane.getByRole('button', { name: /^Tags/ }).first();
+  const tags = pane.getByRole('button', { name: /^Filter by tag/ }).first();
   const esc = () => page.keyboard.press('Escape');
   for (const [opener, name] of [
     [title, 'Book the car service'],

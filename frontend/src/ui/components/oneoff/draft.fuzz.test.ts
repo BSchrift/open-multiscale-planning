@@ -4,7 +4,7 @@ import { firstDue, hasOneDate, sameSchedule, validateSchedule } from '../../../c
 import { anySchedule, dayIn, goodRule, tokenRule } from '../../../test/fuzz-time';
 import type { Task, TaskSchedule } from '../../../core/types';
 import { anyText, fc, fuzz, jsonValue } from '../../../test/fuzz';
-import { draftError, draftOf, draftSchedule, oneOffFields, REPEAT_TYPES, scheduleError } from './draft';
+import { draftOf, draftProblem, draftSchedule, oneOffFields, repeatOf, repeatPatch, REPEATS, scheduleProblem } from './draft';
 import type { OneOffDraft, RuleDay } from './draft';
 
 const TODAY = '2026-12-12';
@@ -17,7 +17,7 @@ const hhmm = fc.tuple(fc.integer({ min: 0, max: 23 }), fc.integer({ min: 0, max:
 const formDraft: fc.Arbitrary<OneOffDraft> = fc
   .record({
     title: fc.constantFrom('Renew passport', 'Pay rent'),
-    type: fc.constantFrom(...REPEAT_TYPES.map((t) => t.value)),
+    type: fc.constantFrom('once', 'recurring', 'float', 'window', 'seasonal', 'rule'),
     from: fc.option(day, { nil: '' }),
     length: fc.option(fc.integer({ min: 0, max: 30 }), { nil: null }),
     ranged: fc.boolean(),
@@ -58,16 +58,17 @@ const savedTask = fc
 
 describe('the one off form', () => {
   it('O1: fills in from any saved one off, and the form can draw it', () => {
-    const types = REPEAT_TYPES.map((t) => t.value);
+    const choices = REPEATS.map(([v]) => v);
     fuzz(
       savedTask,
       ([t]) => {
         const d = draftOf(t, TODAY);
         draftSchedule(d);
-        scheduleError(d);
-        draftError(d);
+        scheduleProblem(d);
+        draftProblem(d);
         hasOneDate(draftSchedule(d));
-        expect(types).toContain(d.type);
+        expect(choices).toContain(repeatOf(d));
+        expect({ ...d, ...repeatPatch(repeatOf(d)) }).toEqual(d);
         expect(RULE_DAYS).toContain(d.ruleDay);
         expect(Number.isInteger(d.rulePos) && (d.rulePos as number) !== 0 && Math.abs(d.rulePos) <= 366).toBe(true);
         expect(d.time).toMatch(/^(\d\d:\d\d)?$/);
@@ -78,7 +79,7 @@ describe('the one off form', () => {
 
   it('O2: a schedule from the form comes back the same', () => {
     fuzz(
-      formDraft.filter((d) => scheduleError(d) === null),
+      formDraft.filter((d) => scheduleProblem(d) === null),
       (d) => {
         const s = draftSchedule(d);
         const back = draftOf({ id: 't1', kind: 'one_off', title: d.title, schedule: s } as Task, TODAY);
@@ -91,7 +92,7 @@ describe('the one off form', () => {
     const KEYS = ['type', 'from', 'to', 'ranged', 'unit', 'starts', 'days', 'weeks', 'winMin', 'winMax', 'months', 'rulePos', 'ruleDay', 'ruleOf'] as const;
     fuzz(savedTask, formDraft, fc.subarray([...KEYS]), ([t, terminates], form, keys) => {
       const d = { ...draftOf(t, TODAY), ...Object.fromEntries(keys.map((k) => [k, form[k]])) } as OneOffDraft;
-      if (scheduleError(d) !== null) return;
+      if (scheduleProblem(d) !== null) return;
       const s = draftSchedule(d);
       if (s.type === 'rule') expect(s.rrule).not.toMatch(/NaN/);
       if (s.type === 'rule' && !terminates && !keys.includes('rulePos')) return;
@@ -109,7 +110,7 @@ describe('the one off form', () => {
       anyText({ maxLength: 8 }),
     );
     fuzz(
-      formDraft.filter((d) => scheduleError(d) === null),
+      formDraft.filter((d) => scheduleProblem(d) === null),
       timeText,
       (form, time) => {
         const d = { ...form, time };
@@ -139,7 +140,7 @@ describe('the one off form', () => {
       anyText(),
       (form, title) => {
         const d = { ...form, title };
-        if (draftError(d) !== null) return;
+        if (draftProblem(d) !== null) return;
         const saved = oneOffFields(d, TODAY).title;
         expect(saved).toBe(title.trim());
         expect(saved).not.toBe('');
@@ -175,15 +176,15 @@ describe('the one off form', () => {
     undated({ type: 'rule', rrule: 'FREQ=MONTHLY;BYMONTHDAY=0;BYMONTHDAY=1,15', anchor: TODAY });
     // Also found there: the 9th Monday of a week or year is no Monday of a month; the nearest is the 5th.
     const ninth = draftOf(task({ type: 'rule', rrule: 'FREQ=WEEKLY;BYDAY=+9MO', anchor: TODAY }), TODAY);
-    expect([ninth.rulePos, scheduleError(ninth)]).toEqual([5, null]);
+    expect([ninth.rulePos, scheduleProblem(ninth)]).toEqual([5, null]);
     // A time that isn't a time of day once read as '-1:-30' and saved as -90; '7' as NaN.
     expect(draftOf(task(null, { time: -30 }), TODAY).time).toBe('');
     expect(oneOffFields({ ...draftOf(task({ type: 'once', from: TODAY }), TODAY), time: '7' }, TODAY).time).toBeNull();
     // A list reads as its first value, as the form offers one.
     const list = draftOf(task({ type: 'rule', rrule: 'FREQ=MONTHLY;BYMONTHDAY=1,15', anchor: TODAY }), TODAY);
-    expect([list.rulePos, scheduleError(list)]).toEqual([1, null]);
+    expect([list.rulePos, scheduleProblem(list)]).toEqual([1, null]);
     expect(draftSchedule(list)).toMatchObject({ rrule: 'FREQ=MONTHLY;BYMONTHDAY=1' });
     const setpos = draftOf(task({ type: 'rule', rrule: 'FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1,-1', anchor: TODAY }), TODAY);
-    expect([setpos.rulePos, scheduleError(setpos)]).toEqual([1, null]);
+    expect([setpos.rulePos, scheduleProblem(setpos)]).toEqual([1, null]);
   });
 });

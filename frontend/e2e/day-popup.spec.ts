@@ -4,7 +4,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectNoSideways, expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
+import { addOneOff, expectNoSideways, expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -114,9 +114,8 @@ for (const theme of ['light', 'dark'] as const) {
     if (phone) {
       await nav.getByRole('button', { name: 'More' }).click();
       await page.getByRole('button', { name: /^One offs/ }).click();
-      await pane(page, 'One offs').getByRole('button', { name: 'Add one off' }).click();
     } else await nav.getByRole('button', { name: 'One offs' }).click();
-    const form = phone ? page.getByRole('dialog', { name: 'Add a one off' }) : pane(page, 'One offs').getByRole('form', { name: 'Add a one off' });
+    const form = await addOneOff(page);
     await form.getByLabel('Title').fill('Post the forms');
     await addDayAndTime(page, form, `oneoffs-form-${info.project.name}-light`, '2026-11-05');
     if (phone) {
@@ -132,7 +131,6 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await form.getByRole('button', { name: 'Add one off' }).click();
     await expect(page.getByText('Post the forms', { exact: true }).first()).toBeVisible();
-    // On desktop the form stays, ready for the next with no day again; on phone its sheet closes.
-    if (!phone) await expect(form.getByRole('button', { name: 'Add day' })).toBeVisible();
+    await expect(form).toHaveCount(0);
   });
 }

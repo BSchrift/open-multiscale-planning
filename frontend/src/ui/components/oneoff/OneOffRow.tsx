@@ -1,19 +1,21 @@
-// A one off with its tick, its line and its dates, as on the One offs page. How it repeats is changed in its popup.
+// A one off with its tick and what's known about it, as on the One offs page: a past day shows Overdue. Its day and how it
+// repeats are changed in its popup.
 
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { isRepeating, rowLine } from '../../../core/schedule';
+import { oneOffLine } from '../../../core/dayWords';
+import { isRepeating } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { tickOneOff, untickOneOff } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import { useShowCompleted } from '../../app/showCompleted';
-import { useApp, useMutation } from '../../app/store';
+import { useApp, useMutation, useToday } from '../../app/store';
+import { Pill } from '../Pill';
 import { useTickAway } from '../ShowCompleted';
 import { useOpenTask } from '../task/TaskName';
-import { TaskRow } from '../TaskRow';
-import { OneOffDates } from './OneOffDates';
+import { Said, TaskRow } from '../TaskRow';
 
 /**
  * Ticking and unticking rows. A tick keeps its exact reverse, so unticking in the same session also gives back the
@@ -58,7 +60,19 @@ export function useOneOffTick() {
   };
 }
 
-/** pills: its tags, at the end of its line. line: in place of its usual one, such as Back's. under: more under its dates. */
+/** A line's parts, 'Wed Oct 28,' then '15m', each kept whole on a line at the large text sizes, where it fits. */
+const inParts = (line: string): ReactNode => {
+  const parts = line.split(', ');
+  if (parts.length < 2) return line;
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span className="oopart">{i < parts.length - 1 ? `${part},` : part}</span>
+    </Fragment>
+  ));
+};
+
+/** pills: its tags, at the end of its line. line: in place of its usual one, such as Back's. under: more under that. */
 export function OneOffRow(props: {
   row: Row;
   pills?: ReactNode;
@@ -69,18 +83,30 @@ export function OneOffRow(props: {
 }) {
   const { row } = props;
   const openTask = useOpenTask();
+  const today = useToday();
+  const words = oneOffLine(row, today);
   return (
     <TaskRow
       title={row.task.title}
+      kind="one_off"
+      data-task={row.task.id}
       checked={row.checked}
-      line={props.line ?? rowLine(row)}
-      pills={props.pills}
+      line={props.line ?? (words.shown && <Said shown={inParts(words.shown)} said={words.said} />)}
+      pills={
+        words.overdue ? (
+          <>
+            <Pill>Overdue</Pill>
+            {props.pills}
+          </>
+        ) : (
+          props.pills
+        )
+      }
       details={!!row.task.notes}
       onOpen={() => openTask(row.task.id)}
       onToggle={(_, box) => props.onToggle(row, box)}
       onContextMenu={props.onContextMenu}
     >
-      <OneOffDates task={row.task} />
       {props.under}
     </TaskRow>
   );

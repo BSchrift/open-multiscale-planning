@@ -691,7 +691,7 @@
   white-space: nowrap;
 }
 
-/* Later: Until a date's day under the choices, and on phone the sheet's rows, each a whole row to tap. */
+/* Later: Until a day's day under the choices, and on phone the sheet's rows, each a whole row to tap. */
 [data-layout] .pxlaterdate {
   display: flex;
   flex-wrap: wrap;

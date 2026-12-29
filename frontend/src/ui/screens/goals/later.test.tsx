@@ -39,40 +39,72 @@ describe("Later in a goal's backlog", () => {
   it('folds Later tasks into a closed group under the rest, and one back today says so', async () => {
     await open();
     expect(live().getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Ask Sam for his focaccia recipe done', 'Watch a shaping video done']);
-    expect(live().getByRole('button', { name: 'Watch a shaping video, Back today, 1 hour' })).toHaveTextContent('Back today, 1h');
-    expect(fold()).toHaveAccessibleName('Later, 2 tasks');
-    expect(fold()).toHaveTextContent('Later 2 tasks, 2h 30m');
+    const rowOf = (title: string) => screen.getByRole('button', { name: title }).closest('.taskline')!;
+    expect(rowOf('Watch a shaping video')).toHaveTextContent('Back today, 1hBack today, 1 hour');
+    expect(fold()).toHaveAccessibleName('Later, 2');
+    expect(fold()).toHaveTextContent(/^Later2$/);
     await userEvent.click(fold());
     const group = within(screen.getByRole('group', { name: 'Later in Learn to bake bread, No project' }));
     expect(group.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Try a sourdough class done', 'Look at bread ovens done']);
-    expect(group.getByRole('button', { name: 'Try a sourdough class, Until Jan 4, 2 hours' })).toHaveTextContent('Until Jan 4, 2h');
+    expect(rowOf('Try a sourdough class')).toHaveTextContent('Until Mon Jan 4, 2027, 2hUntil Monday, January 4, 2027, 2 hours');
   });
 
   it('Bring back puts a task back among the rest, focus on the next Bring back', async () => {
     const t = await open();
     await userEvent.click(fold());
-    await userEvent.click(screen.getByRole('button', { name: 'Bring back, Try a sourdough class' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bring back: Try a sourdough class' }));
     expect(await screen.findByText('Brought back Try a sourdough class.')).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back, Look at bread ovens' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bring back: Look at bread ovens' })).toHaveFocus());
     expect(await getRecord(t.db, 'task', 'class')).toMatchObject({ later_on: null, later_until: null });
     expect(live().getByRole('checkbox', { name: 'Try a sourdough class done' })).toBeInTheDocument();
   });
 
   it("a row's right-click sets Later, and the popup has Later on a backlog task", async () => {
     const t = await open();
-    const row = live().getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }).closest('.backlogline')!;
+    const row = live().getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }).closest('.taskline')!;
     expect(fireEvent.contextMenu(row, { clientX: 200, clientY: 300 })).toBe(false);
-    await userEvent.click(within(await screen.findByRole('menu', { name: 'Ask Sam for his focaccia recipe' })).getByRole('menuitem', { name: 'Later' }));
-    await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'No date' }));
+    const menu = await screen.findByRole('menu', { name: 'Ask Sam for his focaccia recipe' });
+    // The first row moves only down, as its handle's menu offers.
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Move down', 'Later']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Later' }));
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'No day' }));
     expect(await screen.findByText('Moved Ask Sam for his focaccia recipe to Later.')).toBeVisible();
-    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3 tasks'));
+    await waitFor(() => expect(fold()).toHaveAccessibleName('Later, 3'));
     expect(await getRecord(t.db, 'task', 'focaccia')).toMatchObject({ later_on: '2026-11-02', later_until: null, project_id: 'backlog:g1' });
 
-    await userEvent.click(live().getByRole('button', { name: /^Watch a shaping video/ }));
+    await userEvent.click(live().getByRole('button', { name: 'Watch a shaping video' }));
     const popup = await screen.findByRole('dialog', { name: /Watch a shaping video/ });
     await userEvent.click(within(popup).getByRole('button', { name: 'Later' }));
     await userEvent.click(within(await screen.findByRole('menu', { name: 'Later' })).getByRole('menuitem', { name: 'Until Mon Nov 9' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 'shaping')).toMatchObject({ later_until: '2026-11-09' }));
+  });
+
+  it("ticking the last of the group done puts focus on the list's Show done, where it now waits", async () => {
+    await open();
+    await userEvent.click(fold());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Try a sourdough class done' }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Look at bread ovens done' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Look at bread ovens done' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done, 2: Learn to bake bread, No project' })).toHaveFocus());
+  });
+
+  it("in the Mac app, a row's menu and its handle's are macOS's own", async () => {
+    const drawn: string[][] = [];
+    const t = await renderScreen('goals', {
+      seed: bread,
+      showMenu: async (items) => {
+        drawn.push(items.map((i) => ('label' in i ? i.label : '')));
+        return 'down';
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^No project, / }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reorder Ask Sam for his focaccia recipe, 1 of 2' }));
+    expect(await screen.findByText('Moved Ask Sam for his focaccia recipe to 2 of 2.')).toBeVisible();
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Watch a shaping video' }));
+    expect(drawn).toEqual([['Move Down'], ['Move Down', '', 'Later']]);
+    expect(await getRecord(t.db, 'task', 'focaccia')).toBeTruthy();
   });
 
   it('with the setting off, lists them all as ordinary tasks', async () => {

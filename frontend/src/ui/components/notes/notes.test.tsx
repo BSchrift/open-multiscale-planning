@@ -10,7 +10,7 @@ import { fixedClock } from '../../../core/clock';
 import { createTestPlatform } from '../../../platform/testing';
 import type { Layout } from '../../app/registry';
 import { AppProvider } from '../../app/store';
-import { renderScreen } from '../../app/testing';
+import { chooseOption, renderScreen } from '../../app/testing';
 import { Notes } from './Notes';
 import { NotesField } from './NotesField';
 
@@ -162,14 +162,14 @@ describe('descriptions in the editors', () => {
   for (const layout of ['desktop', 'phone'] as const) {
     it(`a project task saves its description, and clears it (${layout})`, async () => {
       const t = await renderScreen('goals', { layout, seed: bread, params: { project: 'p1' } });
-      await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter, 2h' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter' }));
       let editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
       await userEvent.type(within(editor).getByLabelText('Description'), 'Use **rye**');
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.notes).toBe('Use **rye**'));
 
       // Its row now carries the mark for a task with details.
-      const row = await screen.findByRole('button', { name: 'Feed the starter, 2h, has details' });
+      const row = await screen.findByRole('button', { name: 'Feed the starter, has details' });
       expect(within(row).getByRole('img', { name: 'Has details' })).toBeInTheDocument();
       await userEvent.click(row);
       editor = await screen.findByRole('dialog', { name: 'Feed the starter' });
@@ -209,11 +209,11 @@ describe('descriptions in the editors', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Tidy the shed/ }));
     const form = await screen.findByRole('dialog', { name: 'Tidy the shed' });
     expect(within(form).getByText('tools').tagName).toBe('STRONG');
-    await userEvent.selectOptions(within(form).getByLabelText('Repeats'), 'In certain months');
+    await chooseOption('Repeats', 'Some months', form);
     await userEvent.click(within(form).getByRole('button', { name: 'March' }));
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule?.type).toBe('seasonal'));
-    expect(screen.getByRole('img', { name: 'Has details' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tidy the shed, has details' })).toBeInTheDocument();
     expect((await getRecord(t.db, 'task', 't1'))?.notes).toBe('Start with the **tools**');
   });
 });

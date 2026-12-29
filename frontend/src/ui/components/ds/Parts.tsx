@@ -119,12 +119,22 @@ export const Stepper = forwardRef<
  * chevron-up straight after in --ink-3, with no box. A button with aria-expanded, named by label and count, with the list
  * it belongs to after a colon where a page shows several ('Done, 3: Kitchen renovation').
  */
-export function FoldHeader(props: { label: string; count: number; open: boolean; onToggle(): void; list?: string; className?: string }) {
+export function FoldHeader(props: {
+  label: string;
+  count: number;
+  open: boolean;
+  onToggle(): void;
+  list?: string;
+  className?: string;
+  /** The id of what it opens, there while it's open. */
+  controls?: string;
+}) {
   return (
     <button
       type="button"
       className={`foldhead${props.className ? ` ${props.className}` : ''}`}
       aria-expanded={props.open}
+      aria-controls={props.open ? props.controls : undefined}
       aria-label={`${props.label}, ${props.count}${props.list ? `: ${props.list}` : ''}`}
       onClick={props.onToggle}
     >

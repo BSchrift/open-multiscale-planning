@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { formatDate } from '../../src/core/dates';
-import { account, go, oneOffRow, pane, readRecord, seed, setDate, syncNow } from '../seed';
+import { account, go, oneOffDay, pane, readRecord, seed, setDate, syncNow } from '../seed';
 import { capture, closeDevices, daysAhead, deleteFromInbox, device, NETWORK, oneOff, signIn, startSignIn } from './devices';
 import { target } from './target';
 
@@ -66,8 +65,8 @@ test('two devices sign in, sync, merge edits made offline, and sync deletes', as
   for (const d of [a, b]) {
     await expect(account(d.page).getByText('Synced', { exact: true })).toBeVisible();
     await go(d.page, 'One offs');
-    await expect(oneOffRow(d.page, paint).getByText(formatDate(later), { exact: true })).toBeVisible();
-    await expect(oneOffRow(d.page, oil).getByText(formatDate(soon), { exact: true })).toBeVisible();
+    await expect(oneOffDay(d.page, paint, later)).toBeVisible();
+    await expect(oneOffDay(d.page, oil, soon)).toBeVisible();
     await go(d.page, 'Inbox');
     await expect(pane(d.page, 'Inbox').getByText(brushes)).toBeVisible();
     await expect(pane(d.page, 'Inbox').getByText(boards)).toBeVisible();
@@ -105,7 +104,7 @@ test('two devices sign in, sync, merge edits made offline, and sync deletes', as
   await expect(account(b.page).getByText('Signed out', { exact: true })).toBeVisible();
   await expect(account(b.page).getByRole('button', { name: 'Sign in' })).toBeVisible();
   await go(b.page, 'One offs');
-  await expect(oneOffRow(b.page, paint).getByText(formatDate(later), { exact: true })).toBeVisible();
+  await expect(oneOffDay(b.page, paint, later)).toBeVisible();
 
   // The rest goes too, so a deployment's test user keeps nothing live.
   await seed(a.page, ids.map((id) => ({ type: 'task', id, fields: { deleted_at: new Date().toISOString() } })));
@@ -204,7 +203,7 @@ test('two devices offline for a week, editing the same records, converge when th
     expect(await readRecord(a.page, 'task', ids.drill)).toHaveProperty('deleted_at');
     for (const d of [a, b]) {
       await go(d.page, 'One offs');
-      await expect(oneOffRow(d.page, lease).getByText(formatDate('2031-04-20'), { exact: true })).toBeVisible();
+      await expect(oneOffDay(d.page, lease, '2031-04-20')).toBeVisible();
       await expect(pane(d.page, 'One offs').getByRole('checkbox', { name: `${drill} done` })).toHaveCount(0);
       await go(d.page, 'Inbox');
       for (const title of inbox) await expect(pane(d.page, 'Inbox').getByText(title, { exact: true })).toHaveCount(1);

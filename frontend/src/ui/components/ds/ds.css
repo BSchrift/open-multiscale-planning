@@ -34,6 +34,40 @@
   stroke: none;
 }
 
+/* A checkbox (Checkbox): a tick that chooses something, never done, which is the check circle's. Drawn here rather than by
+   the system, so it's the same box in every browser and theme. The tag chooser's rows, which are options, draw it too. */
+.checkbox,
+.tagbox {
+  flex: none;
+  box-sizing: border-box;
+  /* It grows with the text, to the check circle's size. */
+  width: clamp(var(--icon-md), 1em, 28px);
+  height: clamp(var(--icon-md), 1em, 28px);
+  margin: 0;
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--card);
+  font-size: inherit;
+}
+
+.checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.checkbox:checked,
+.tagrow[aria-selected='true'] .tagbox {
+  border-color: var(--accent);
+  background: var(--accent) var(--check) center / 100% no-repeat;
+}
+
+@media (hover: hover) {
+  .checkbox:hover {
+    border-color: var(--accent);
+  }
+}
+
 /* A button. Secondary is the default: outlined at 3:1, so it reads as a button beside the one filled primary. */
 .btn {
   display: inline-flex;
@@ -575,6 +609,14 @@
   line-height: var(--lh-meta);
 }
 
+/* Whatever a row holds beside its title's button, such as a control in its meta line or a form opened under it, sits over
+   the button's stretched press area. */
+.itemmeta :is(a, button),
+.itemmain > :not(.itemtitle, .itemmeta) {
+  position: relative;
+  z-index: var(--z-raised);
+}
+
 .itemrow.isdone .itemtitle > span:first-child {
   color: var(--ink-3);
   text-decoration: line-through;
@@ -750,6 +792,11 @@
   font-weight: var(--fw-strong);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* A fold's header, or an open section's in the same look, as the section's heading. */
+.foldheading {
+  margin: 0;
 }
 
 /* FoldHeader: label, count as Meta, then the chevron straight after in --ink-3, with no box. */

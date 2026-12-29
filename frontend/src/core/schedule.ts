@@ -5,7 +5,7 @@
 import { RRule } from 'rrule';
 import type { Options } from 'rrule';
 import type { Clock } from './clock';
-import { addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isWeekday, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
+import { addDays, addMonths, diffDays, formatDate, formatTimeOfDay, formatWeekday, instantMs, isDay, isWeekday, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
 import { occurrenceId } from './records';
 import type { Fields, Instant, LocalDate, RepeatUnit, Task, TaskCompletion, TaskSchedule, TimeBlock } from './types';
 
@@ -99,7 +99,7 @@ export function validateSchedule(s: TaskSchedule): string | null {
     case 'once':
       if (!s.from && !s.to) return null;
       if (!isDay(s.from) || (s.to && !isDay(s.to))) return 'Pick a date.';
-      return s.to && s.to < s.from ? 'The end date is before the start date.' : null;
+      return s.to && s.to < s.from ? 'The end is before the start.' : null;
     case 'recurring':
       return isRepeatCount(s.every) && unitOk(s.unit) && isDay(s.anchor) && (s.days == null || (Array.isArray(s.days) && s.days.every(isWeekday))) ? null : repeatError;
     case 'float':
@@ -364,8 +364,8 @@ function ordinal(n: number): string {
 
 const monthName = (month: number) => new Date(Date.UTC(2000, month - 1)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
 
-/** How a repeating schedule reads on its row. */
-export function scheduleLabel(s: TaskSchedule): string {
+/** How a repeating schedule reads on its row; its weekdays in full, by formatWeekdayLong, where it's only heard. */
+export function scheduleLabel(s: TaskSchedule, weekdayName: (date: LocalDate) => string = formatWeekday): string {
   switch (s.type) {
     case 'once':
       return 'Once';
@@ -375,7 +375,7 @@ export function scheduleLabel(s: TaskSchedule): string {
         const days = [...new Set(s.days)].sort((a, b) => a - b);
         if (s.every === 1 && s.unit === 'week' && days.length === 7) return 'Daily';
         if (s.every === 1 && s.unit === 'week' && days.join() === '0,1,2,3,4') return 'Every weekday';
-        return `${every} on ${new Intl.ListFormat('en-GB').format(days.map((d) => formatWeekday(addDays(weekStart(s.anchor), d))))}`;
+        return `${every} on ${new Intl.ListFormat('en-GB').format(days.map((d) => weekdayName(addDays(weekStart(s.anchor), d))))}`;
       }
       return s.unit === 'month' ? `${every} on the ${ordinal(Number(s.anchor.slice(8)))}` : every;
     }
@@ -419,33 +419,6 @@ export function dayWhen(task: Pick<Task, 'deadline' | 'between_from' | 'between_
     return `${when}, ${hours}`;
   }
   return task.deadline === true ? `${when}, deadline` : when;
-}
-
-function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
-  if (!due) return s.type === 'float' ? 'next after first done' : 'no more dates';
-  const date = formatDate(due);
-  switch (s.type) {
-    case 'recurring':
-      return `next ${s.unit === 'day' || s.unit === 'week' ? `${formatWeekday(due)} ${date}` : date}`;
-    case 'float':
-      return `next about ${date}`;
-    case 'window':
-      return `next between ${date} and ${formatDate(windowEnd(s, due)!)}`;
-    case 'seasonal':
-      return `next in ${monthName(Number(due.slice(5, 7)))}`;
-    default:
-      return `next ${date}`;
-  }
-}
-
-/** The line under a row's title. */
-export function rowLine({ task, checked }: OneOffRow): string {
-  const s = task.schedule ?? { type: 'once' as const };
-  if (checked) return s.type === 'once' ? 'Done today' : `Done today, ${nextText(s, task.next_due)}`;
-  const when = s.type === 'once' ? onceWhen(s) || 'No date' : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
-  // A time of day goes with the one date it's on.
-  const line = task.time != null && hasOneDate(s) ? `${when}, ${formatTimeOfDay(task.time)}` : when;
-  return task.estimate_min ? `${line}, ${formatMinutes(task.estimate_min)}` : line;
 }
 
 /** A schedule with one day at a time to put a time of day on: one date, or a repeat whose next is a day. */

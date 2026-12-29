@@ -379,11 +379,27 @@ export function expectItemRows(view: ParentNode = document.body): void {
   }
 }
 
+/** What an element shows, without the words only a screen reader hears. */
+export function shownText(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('.sr')) hidden.remove();
+  return copy.textContent ?? '';
+}
+
+/** Takes an option of a ChoiceField, by its label and the option's words: its button opens the list. */
+export async function chooseOption(label: string, option: string, view: HTMLElement = document.body): Promise<void> {
+  await userEvent.click(within(view).getByRole('button', { name: new RegExp(`^${label}, `) }));
+  await userEvent.click(within(await screen.findByRole('listbox', { name: label })).getByRole('option', { name: option }));
+}
+
 /** Every option or cell of a search field's list says, in its name, each fact its row shows, durations in full words. */
 export function expectOptionsSaid(view: ParentNode = document.body): void {
   for (const option of view.querySelectorAll<HTMLElement>('[role="option"][aria-label], [role="gridcell"][aria-label]')) {
     const said = inWords(option.getAttribute('aria-label')!);
-    const missing = inWords(option.textContent ?? '').split(/[^\p{L}\d]+/u).filter((word) => word.length > 2 && !said.includes(word));
+    // Each of a row's lines is a span of its own, so its words don't run into the next line's.
+    const row = option.cloneNode(true) as HTMLElement;
+    for (const span of row.querySelectorAll('span')) span.append(' ');
+    const missing = inWords(row.textContent ?? '').split(/[^\p{L}\d]+/u).filter((word) => word.length > 2 && !said.includes(word));
     if (missing.length) throw new Error(`"${option.getAttribute('aria-label')}" leaves out ${missing.join(', ')}`);
   }
 }

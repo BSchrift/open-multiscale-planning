@@ -2,7 +2,7 @@
 // nothing in it yet: Loading, Empty and a failed screen's Failed.
 
 import { useEffect, useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 /** A section card on the ground, named by its heading, with the section's actions beside the heading. */
 export function Card(props: { title?: string; actions?: ReactNode; className?: string; children: ReactNode }) {
@@ -42,11 +42,13 @@ export function ItemRow(props: {
   trailing?: ReactNode;
   done?: boolean;
   className?: string;
+  /** A right-click's menu, on desktop. */
+  onContextMenu?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   children?: ReactNode;
 }) {
   const states = (props.states ?? []).filter(Boolean);
   return (
-    <div className={`itemrow${props.done ? ' isdone' : ''}${props.className ? ` ${props.className}` : ''}`}>
+    <div className={`itemrow${props.done ? ' isdone' : ''}${props.className ? ` ${props.className}` : ''}`} onContextMenu={props.onContextMenu}>
       {props.lead && <div className="itemlead">{props.lead}</div>}
       <div className="itemmain">
         <button className="itemtitle" type="button" data-task={props.id} aria-haspopup="dialog" aria-label={[props.title, ...states].join(', ')} onClick={props.onOpen}>

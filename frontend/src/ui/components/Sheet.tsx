@@ -65,6 +65,21 @@ export function Sheet(props: {
   const [root] = useState(() =>
     shown !== null ? document.querySelector<HTMLElement>('[data-layout]') : ((flow?.current?.firstElementChild as HTMLElement | null | undefined) ?? null),
   );
+  // What's focused in the body scrolls clear of the pinned head and foot, by the heights they have at this text size.
+  useEffect(() => {
+    const sheet = ref.current;
+    if (!sheet || typeof ResizeObserver === 'undefined') return;
+    const pinned = [...sheet.querySelectorAll<HTMLElement>(':scope > :is(.sheethead, .sheetfoot)')];
+    const clear = () => {
+      for (const el of pinned) {
+        const room = `calc(${el.offsetHeight}px + var(--space-2))`;
+        sheet.style.setProperty(el.matches('.sheethead') ? 'scroll-padding-top' : 'scroll-padding-bottom', room);
+      }
+    };
+    const sized = new ResizeObserver(clear);
+    pinned.forEach((el) => sized.observe(el));
+    return () => sized.disconnect();
+  }, [!!props.title, !!props.footer || unsaved]);
   // The head's hairline shows only while the body scrolls under it.
   useEffect(() => {
     const sheet = ref.current;

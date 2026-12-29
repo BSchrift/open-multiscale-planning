@@ -5,7 +5,7 @@
 
 import { sameSchedule, scheduledDue, setOnceDates } from '../../../core/schedule';
 import type { Fields, LocalDate, Task } from '../../../core/types';
-import { draftSchedule, scheduleError, whenFields } from '../../components/oneoff/draft';
+import { draftSchedule, scheduleProblem, whenFields } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
 import { RepeatFields } from '../../components/oneoff/OneOffForm';
 
@@ -17,7 +17,7 @@ const onceOf = (d: OneOffDraft): OneOffDraft => ({ ...d, type: 'once' });
 
 /** Why the dates can't be saved yet, or null. */
 export function datesError(kind: DatesFor, d: OneOffDraft): string | null {
-  return kind === 'one_off' ? scheduleError(d) : kind === 'backlog' ? null : scheduleError(onceOf(d));
+  return kind === 'backlog' ? null : (scheduleProblem(kind === 'one_off' ? d : onceOf(d))?.text ?? null);
 }
 
 /** Of the deadline and time of day fields, those that change what the task has. */

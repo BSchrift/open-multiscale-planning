@@ -84,3 +84,69 @@ describe('the cards of short blocks on the week', () => {
     expect(t.onOpen).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A mouse pressed on a block, moved through `path` and let go over another element. Then, as a browser does where the
+ * two differ, the click on what holds both, the day.
+ */
+function slide(from: Element, over: Element, path: readonly number[], at = FLOUR(26)) {
+  const to = (dy: number) => ({ clientX: at.clientX, clientY: at.clientY + dy, button: 0, pointerType: 'mouse', pointerId: 1 });
+  fireEvent.pointerDown(from, to(0));
+  for (const dy of path) fireEvent.pointerMove(over, to(dy));
+  fireEvent.pointerUp(over, to(path.at(-1)!));
+  fireEvent.click(from === over ? from : from.closest('.colbody')!, { ...to(path.at(-1)!), detail: 1 });
+}
+const blockNamed = (name: RegExp) => screen.getByRole('button', { name });
+const alone = quarter('loaves', 'Shape the loaves', 960);
+const LOAVES = { clientX: 50, clientY: ((960 + 7.5 - 360) * 26) / 60, detail: 1 };
+
+describe('a click whose mouse slides off a short block', () => {
+  it.each([3, 4, 9])('by %ipx is a click on the block it began on', (by) => {
+    const t = draw();
+    slide(blockNamed(/^Weigh the flour/), blockNamed(/^Order the yeast/), [by]);
+    expect(within(cards()!).getByRole('button', { name: /^Weigh the flour/ })).toHaveFocus();
+    expect(t.onOpen).not.toHaveBeenCalled();
+  });
+
+  it('opens a block with nothing near it, once', () => {
+    const t = draw({ blocks: [...bread, alone] });
+    slide(blockNamed(/^Shape the loaves/), blockNamed(/^Shape the loaves/).closest('.colbody')!, [5, 8], LOAVES);
+    expect(t.onOpen).toHaveBeenCalledTimes(1);
+    expect(t.onOpen).toHaveBeenCalledWith('loaves');
+    expect(cards()).toBeNull();
+  });
+
+  it('is one click where it ends on the block it began on', () => {
+    const t = draw({ blocks: [...bread, alone] });
+    slide(blockNamed(/^Shape the loaves/), blockNamed(/^Shape the loaves/), [2], LOAVES);
+    expect(t.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['as far as a drag goes', [10]],
+    ['that far and back', [12, 4]],
+  ])('is none once it has gone %s', (_, path) => {
+    const t = draw({ blocks: [...bread, alone] });
+    slide(blockNamed(/^Shape the loaves/), blockNamed(/^Shape the loaves/).closest('.colbody')!, path, LOAVES);
+    expect(t.onOpen).not.toHaveBeenCalled();
+    expect(cards()).toBeNull();
+  });
+
+  it('is none from empty time onto a block', () => {
+    const t = draw({ blocks: [...bread, alone] });
+    const day = blockNamed(/^Shape the loaves/).closest('.colbody')!;
+    fireEvent.pointerDown(day, { ...LOAVES, button: 0, pointerType: 'mouse', pointerId: 1 });
+    fireEvent.pointerUp(blockNamed(/^Shape the loaves/), { ...LOAVES, button: 0, pointerType: 'mouse', pointerId: 1 });
+    fireEvent.click(day, LOAVES);
+    expect(t.onOpen).not.toHaveBeenCalled();
+    expect(cards()).toBeNull();
+  });
+
+  it('is one where the block can move too, as in Schedule', () => {
+    const t = draw({ blocks: [...bread, alone], editing: true });
+    const at = { ...LOAVES, clientY: ((960 + 7.5 - 360) * 40) / 60 };
+    slide(screen.getByRole('group', { name: /^Shape the loaves/ }), screen.getByRole('group', { name: /^Shape the loaves/ }).closest('.colbody')!, [6], at);
+    expect(t.onOpen).toHaveBeenCalledTimes(1);
+    expect(t.onChange).not.toHaveBeenCalled();
+  });
+});

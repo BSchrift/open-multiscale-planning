@@ -120,6 +120,61 @@ for (const where of ['Today', 'Week'] as const) {
       await expect(page.getByRole('dialog')).toHaveCount(1);
     });
 
+    test('a click whose mouse slides off a short block is still one on it', async ({ page }, info) => {
+      test.skip(info.project.name === 'phone', 'a mouse');
+      // Nothing moves, so each click is judged as soon as it's made.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const errors = await open(page);
+      await show(page, where);
+      const slide = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y);
+        await page.mouse.up();
+      };
+      const away = async () => {
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      };
+      const flour = await place(page, 'flour');
+      for (const by of [3, 4, 9, -4, -9]) {
+        await slide(flour, { x: flour.x, y: flour.y + by });
+        await expect(card(page, NAMES.flour), `slid ${by}px`).toBeFocused();
+        await expect(page.getByRole('dialog')).toHaveCount(1);
+        await away();
+      }
+      // One with nothing near it opens, once, and the time it ended on starts nothing.
+      const loaves = await place(page, 'loaves');
+      await slide(loaves, { x: loaves.x, y: loaves.top + loaves.height + 2 });
+      await expect(opened(page, false, NAMES.loaves)).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await away();
+      await expect(page.locator('.holddraft')).toHaveCount(0);
+      // From empty time onto a block, nothing, as before.
+      await slide({ x: loaves.x, y: loaves.top - 3 }, loaves);
+      await page.waitForTimeout(300);
+      await nothingOpen(page);
+      await expect(page.locator('.holddraft')).toHaveCount(0);
+      // A hand that shakes: each press begins and ends about 3px from the middle, none as far apart as a drag goes. One
+      // on the line between two blocks on Today is on empty time.
+      let seed = 7;
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const shake = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random()) * 3;
+      const spot = () => ({ x: flour.x + shake(), y: flour.y + shake() });
+      await place(page, 'flour');
+      let presses = 0;
+      while (presses < 24) {
+        const [from, to] = [spot(), spot()];
+        const on = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-block], [data-id]'), from);
+        if (!on || Math.hypot(to.x - from.x, to.y - from.y) >= 10) continue;
+        presses++;
+        await slide(from, to);
+        await expect(page.getByRole('dialog'), `press ${presses}, from ${from.y - flour.y} to ${to.y - flour.y}`).toHaveCount(1);
+        await away();
+      }
+      expect(errors).toEqual([]);
+    });
+
     test('a short block with nothing near it, and the middle of a long one, open with one press', async ({ page }, info) => {
       const phone = info.project.name === 'phone';
       await open(page);

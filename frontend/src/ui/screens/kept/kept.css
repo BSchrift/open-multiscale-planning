@@ -24,7 +24,8 @@
   flex-wrap: wrap;
 }
 
-[data-layout] .kpractice > .grow {
+/* Over .planpage .grow (plan.css), whose basis is the whole name, which would put a long one on a line of its own. */
+[data-layout] .pcproject.kpractice > .grow {
   flex-basis: 50%;
 }
 
@@ -294,6 +295,7 @@
 [data-layout] .kcard.big :is(.kname, .kpill) {
   align-self: flex-start;
   max-width: 100%;
+  text-align: left;
 }
 
 [data-layout] .kcard.big .kadvice {

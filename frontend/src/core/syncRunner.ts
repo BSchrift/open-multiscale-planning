@@ -33,7 +33,7 @@ import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
 import type { Diagnostics, Energy, NativeApp, Reports } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
-import { createSigningOut, SIGNED_OUT_KEY } from './signOut';
+import { createSigningOut } from './signOut';
 import { pruneTagColours } from './tags';
 import type { Updater } from './updates';
 
@@ -420,8 +420,6 @@ export function startAppSync(
       return true;
     });
     if (!erased) return false;
-    // Not a sign out, so whoever uses this browser next isn't signed out by an earlier one.
-    if (!may && platform.goTo) await platform.tokens.remove(SIGNED_OUT_KEY);
     db.notifyChanged({ source: 'remote' });
     files.erasing();
     await platform.files.clear();
@@ -444,6 +442,8 @@ export function startAppSync(
       await auth.expire();
       return false;
     }
+    // First, for the browser's other copy. This one goes whether or not it can be noted.
+    await signingOut.mark({ [account]: 'deleted' }).catch((error: unknown) => console.error('Noting a deleted account failed', error));
     await eraseLocal(null, 'account_deleted');
     options.forget?.();
     await auth.expire();
@@ -495,6 +495,7 @@ export function startAppSync(
       if (erased) options.forget?.();
       return erased;
     },
+    eraseFor: (account) => eraseLocal(account),
     home: new URL('/', platform.signInRedirectUri).href,
     ...(platform.goTo ? { goTo: platform.goTo, shared: platform.tokens } : {}),
     ...(platform.saveNow ? { save: platform.saveNow } : {}),
@@ -645,6 +646,9 @@ export function startAppSync(
       runner.stop();
       try {
         await runner.syncNow();
+        // Noted first, for the browser's other copy.
+        const other = await getMeta(platform.db, META.account);
+        await signingOut.mark({ ...(other ? { [other]: 'out' } : {}), [account]: undefined, '': undefined });
         // The other account's photos and files too.
         await eraseLocal(account);
       } finally {

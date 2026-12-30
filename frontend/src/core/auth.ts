@@ -224,6 +224,9 @@ export function createAuth(deps: AuthDeps) {
     /** The signed-in account's email, or null when signed out or the identity provider didn't say. */
     email: async () => (await readSession())?.email ?? null,
 
+    /** The signed-in account, without asking for a fresh token, or null when signed out. */
+    account: async () => tokenSubject((await readSession())?.access_token ?? ''),
+
     /** When the person last signed in, in epoch milliseconds, from the token's auth_time, which a refresh keeps. */
     async signedInAt(): Promise<number | null> {
       const session = await readSession();

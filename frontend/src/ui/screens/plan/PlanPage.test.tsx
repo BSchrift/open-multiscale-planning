@@ -215,6 +215,8 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
     await project('empty', 'Learn to score', '2026-10-20', '2026-12-10');
     await project('fine', 'Buy a stone', '2026-10-28', '2026-12-20');
     await task('fine');
+    await project('waiting', 'Talk at the library', '2026-10-28', '2026-12-22');
+    await task('waiting', { done_at: '2026-10-30T14:00:00Z' });
     await project('paused', 'Build an oven', '2026-10-01', '2026-12-24', { state: 'paused' });
     await project('future', 'Open a stall', '2027-01-11', '2027-03-20');
     await project('loose', 'Sort the shed', '2026-10-28', '2026-12-20', { objective_id: null });
@@ -230,6 +232,7 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
       ['Bake for the fair Behind', 'Bake for the fair, Behind'],
       ['Learn to score No tasks', 'Learn to score, No tasks'],
       ['Buy a stone', 'Buy a stone, On track'],
+      ['Talk at the library No open tasks', 'Talk at the library, No open tasks'],
       ['Build an oven Paused', 'Build an oven, Paused'],
       ['Open a stall Jan 11', 'Open a stall, Jan 11, Not started'],
     ]);
@@ -310,7 +313,7 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
     await userEvent.type(within(form).getByLabelText('Name'), 'Choose the colours');
     await userEvent.selectOptions(within(form).getByLabelText('Goal'), 'Paint the house');
     await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(named('g3').map((b) => b.getAttribute('aria-label'))).toEqual(['Choose the colours, On track']));
+    await waitFor(() => expect(named('g3').map((b) => b.getAttribute('aria-label'))).toEqual(['Choose the colours, No open tasks']));
     expect(screen.queryByRole('form', { name: 'Add project' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Undo' }).closest('.toast')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Add project' }));

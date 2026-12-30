@@ -12,7 +12,7 @@ import { Pill } from '../../../components/Pill';
 import { KeptLine, PracticeNamed, useKept } from '../../kept/Kept';
 import { range } from '../model';
 import { Months, ThinBars } from './Bars';
-import { lookOf, needALook, NO_GOAL, PLAN, saidPlan } from './model';
+import { lookOf, needALook, NO_GOAL, PLAN, saidPlan, wordClass } from './model';
 import type { GoalCard } from './model';
 import { NamedBars } from './NamedBars';
 import { AddGoalOrPractice, AddProject, Archived } from './parts';
@@ -53,7 +53,7 @@ function PlanCard({ plan, onOpen, onProject }: CardsProps) {
           <span className="pcwrong small">
             {needALook(now).map((r) => (
               <span key={r.plan.project.id}>
-                {r.plan.project.title} <span className={r.st.tone === 'red' ? 'latetext' : 'pcwarn'}>{r.st.pill}</span>
+                {r.plan.project.title} <span className={wordClass(lookOf(r))}>{r.st.pill}</span>
               </span>
             ))}
           </span>

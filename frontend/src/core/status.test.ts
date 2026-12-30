@@ -73,7 +73,19 @@ describe('status, where the first match wins', () => {
       word: 'Add tasks so this can be scheduled',
       leftMin: 0,
     });
-    expect(status(empty('2026-10-24'), context()).pill).toBe('On track');
+    expect(status(empty('2026-10-24'), context()).pill).toBe('No open tasks');
+  });
+
+  it('is No open tasks, in grey, once every task is done or dropped, and never for one paused, over or not started', () => {
+    const at = '2026-10-29T12:00:00Z';
+    const over = (project = {}) => ({ ...paced(1, 3, project), tasks: [task('a', null, 1, { done_at: at }), task('b', null, 3, { cancelled_at: at })] });
+    expect(status(over(), context())).toMatchObject({ tone: 'grey', pill: 'No open tasks', word: '', rank: 0 });
+    // Nothing is left to be behind with.
+    expect(status({ ...over(), tasks: [task('b', null, 3, { cancelled_at: at })] }, context()).pill).toBe('No open tasks');
+    expect(status(over({ state: 'paused' }), context()).pill).toBe('Paused');
+    expect(status(over({ start: '2026-11-15' }), context()).pill).toBe('Not started');
+    expect(status(over({ end: '2026-10-20' }), context()).pill).toBe('Past end date');
+    expect(status(over({ state: 'finished' }), context()).pill).toBe('Done');
   });
 
   it('is Behind when done lags time elapsed by over 15 points, after two weeks', () => {
@@ -121,7 +133,7 @@ describe('a task with no estimate is half an hour of the share done', () => {
   const of = (tasks: ProjectPlan['tasks'], project = {}) => status({ ...paced(0, 0, project), tasks }, context());
 
   it('with nothing estimated, is the share of the tasks, and says them in place of hours', () => {
-    expect(of(many(5, { done_at: at }))).toMatchObject({ pct: 100, pill: 'On track', word: '100% done, 39% expected by now', tasksDone: '5 of 5 tasks done' });
+    expect(of(many(5, { done_at: at }))).toMatchObject({ pct: 100, pill: 'No open tasks', tasksDone: '5 of 5 tasks done' });
     const some = [...many(2, { done_at: at }), none('a'), none('b'), none('c'), none('x', { cancelled_at: at })];
     expect(of(some)).toMatchObject({ pct: 40, tasksDone: '2 of 5 tasks done' });
     expect(of(some, { state: 'paused' }).word).toBe('2 of 5 tasks done');

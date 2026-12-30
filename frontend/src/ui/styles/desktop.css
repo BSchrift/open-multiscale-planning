@@ -96,7 +96,7 @@
 :where([data-layout='desktop']) .capact{display:inline-flex;align-items:center;gap:var(--space-2);min-height:36px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .capact:hover{background:var(--wash)}
 :where([data-layout='desktop']) .capact.ready{color:var(--project);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) kbd.keycap{min-width:22px;padding:0 var(--space-1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-block);font-family:inherit;font-size:var(--fs-caption);line-height:var(--lh-meta);color:var(--ink-2);text-align:center}
+:where([data-layout='desktop']) kbd.keycap{flex:none;min-width:22px;padding:0 var(--space-1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-block);font-family:inherit;font-size:var(--fs-caption);line-height:var(--lh-meta);color:var(--ink-2);text-align:center}
 :where([data-layout='desktop']) .wrap{max-width:calc(760px * var(--text))}
 :where([data-layout='desktop']) .wide{max-width:calc(1120px * var(--text))}
 :where([data-layout='desktop']) .date{color:var(--ink-3);font-size:var(--fs-label)}
@@ -145,8 +145,8 @@
 :where([data-layout='desktop']) .pickside{flex:1 1 calc(260px * var(--text));min-width:0;position:sticky;top:8px}
 /* Every row starts at one line: the name level with its timeline, then what's under each. */
 :where([data-layout='desktop']) .qline{display:grid;grid-template-columns:minmax(calc(180px * var(--text)),calc(260px * var(--text))) minmax(0,1fr);gap:var(--space-1) var(--space-4);align-items:start;padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
-/* With larger text in a small window its bar goes under its words, the width of the row. */
-:where([data-layout='desktop'][data-text='large']) .qline{grid-template-columns:minmax(0,1fr)}
+/* With larger text in a narrow window its bar goes under its words, the width of the row. */
+:where(:root[data-textsize] [data-layout='desktop'][data-room='narrow']) .qline{grid-template-columns:minmax(0,1fr)}
 :where([data-layout='desktop']) .qline.qhead{align-items:center;border-top:0;padding:0 0 var(--space-1)}
 :where([data-layout='desktop']) .qcaret{flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--line);border-radius:var(--radius-block);background:var(--card);font-size:var(--fs-body)}
 :where([data-layout='desktop']) .qpop{position:absolute;top:100%;left:0;z-index:calc(var(--z-raised) + 4);width:calc(320px * var(--text));background:var(--card);box-shadow:var(--shadow-2)}

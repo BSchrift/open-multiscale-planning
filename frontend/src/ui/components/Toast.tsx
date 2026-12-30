@@ -344,6 +344,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   // at the largest text sizes, where a flow scrolls whole, leaves the toast at the foot; and one with no room above it for
   // all of the toast gives way to the next bar down. What a bar marks inside itself, such as the four choices in Schedule's
   // dock, is never covered, wherever it's scrolled: where the toast fits nowhere, it shrinks above the first of them.
+  // A computer's prompt in the corner is one too, where the toast would reach it, as larger text or a small window has it.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
@@ -355,10 +356,16 @@ export function ToastProvider(props: { children: ReactNode }) {
         frame = 0;
         return el.removeAttribute('data-docked');
       }
+      // The prompt can be over Today, so it's first measured with the next frame, once the change is made.
+      if (!frame && docks.every((dock) => dock.matches('.prompt'))) {
+        frame = requestAnimationFrame(follow);
+        return;
+      }
+      const own = el.getBoundingClientRect();
       const kept: DOMRect[] = [];
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
-        if (!r.height) return [];
+        if (!r.height || (dock.matches('.prompt') && (r.right <= own.left || r.left >= own.right))) return [];
         const inside = !!dock.parentElement?.closest('[data-dock]');
         // One kept clear counts while any of it is in view.
         const middle = Math.max(r.top + r.height / 2, inside ? 0 : -Infinity);

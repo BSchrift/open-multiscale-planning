@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { fits, HOUSE, planned, press, start, unplanned } from './fits';
+import { atRest, fits, HOUSE, opens, planned, press, start, unplanned } from './fits';
 import { keptSample } from './kept-sample';
 import { account, addTo, dayBox, deleteQuestion, openCurrentPlan, openGoal, openInGoal, openProjectPopup, openSeeded, pane, planCard, planStretch, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
@@ -1071,6 +1071,13 @@ type Stop = [name: string, go: (page: Page) => Promise<unknown>];
 const planningStep = (page: Page, name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
 /** One that opens a popup or a menu, whose code or words can come a moment later. */
 const popup = (name: string, go: Stop[1]): Stop => [name, async (page) => (await go(page), await expect(page.locator(':is([role=dialog], [role=menu]):visible').first()).toBeVisible())];
+/** Its menu, from a right-click. It's brought into view first, since a menu closes on a scroll. */
+const menuOf = async (page: Page, at: Locator) => (await at.scrollIntoViewIfNeeded(), await atRest(page, 2), await at.click({ button: 'right' }));
+/** Today with all of it in, since what lands late moves the page under a menu. */
+const todayDrawn = async (page: Page) => {
+  const today = pane(page, 'Today');
+  for (const last of [today.getByRole('button', { name: /^Filter by tag/ }), today.getByRole('region', { name: 'Unscheduled' }).getByRole('listitem').first(), today.getByRole('button', { name: /^1 done/ })]) await expect(last).toBeVisible();
+};
 const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
   ['Today and Week', planned, [
     ['Today', (page) => expect(pane(page, 'Today').getByRole('region', { name: 'Unscheduled' }).getByRole('listitem').first()).toBeVisible()],
@@ -1111,6 +1118,27 @@ const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Settings', (page) => go(page, 'Settings')],
     ['the planning cadence', (page) => press(page, 'Change planning cadence')],
   ]],
+  // What no button says it opens, or only its own steps reach. The Mac app's menus are macOS's own.
+  ["the page's menus", planned, [
+    popup("a block's menu", async (page) => (await todayDrawn(page), await menuOf(page, pane(page, 'Today').locator('[data-block="x2"]')))),
+    popup('its days to move to', async (page) => (await menuOf(page, pane(page, 'Today').locator('[data-block="x2"]')), await page.getByRole('menuitem', { name: 'Move to' }).press('ArrowRight'), await expect(page.getByRole('menu', { name: 'Move to' })).toBeVisible())),
+    popup("a one off's menu", async (page) => (await go(page, 'One offs'), await menuOf(page, pane(page, 'One offs').getByRole('button', { name: 'Paint the fence', exact: true })))),
+    popup('until a date', async (page) => (await press(page, 'Paint the fence'), await press(page, 'Later'), await page.getByRole('menuitem', { name: /^Until a date/ }).press('Enter'))),
+    ['a time chosen by hand', async (page) => (await press(page, 'Paint the fence'), await press(page, 'Schedule…'), await page.getByRole('menuitem', { name: 'Choose a time…' }).press('Enter'), await expect(page.getByRole('group', { name: 'Placing Paint the fence' })).toBeVisible())],
+  ]],
+  ['popups', planned, [
+    popup("a row's day", (page) => press(page, /^Add day or time: Draw the plans/)),
+    ['Plan today', async (page) => (await press(page, 'Plan today'), await expect(page.locator('.ptpanel')).toBeVisible())],
+    ['a toast', async (page) => (await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', true)), await go(page, 'One offs'), await pane(page, 'One offs').getByRole('checkbox', { name: 'Pay the water bill done' }).click(), await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toBeVisible(), await expect(page.locator('.prompt')).toBeVisible())],
+    ["the tags under a title", async (page) => (await page.getByRole('form', { name: 'Add a one off' }).getByLabel('Title').click(), await page.keyboard.type('Buy paint #err'), await expect(page.getByRole('listbox', { name: 'Tags' })).toBeVisible())],
+    popup('missed blocks', async (page) => (await go(page, 'Week'), await press(page, /^Check in on /))),
+    popup("Process's keys", async (page) => (await go(page, 'Inbox'), await press(page, /^Process \d+ items/), await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('combobox').press('Alt+h'))),
+    popup("Process's Later", async (page) => (await press(page, /^Process \d+ items/), await press(page, 'Later'))),
+    popup("Process's backlogs", async (page) => (await press(page, /^Process \d+ items/), await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('combobox').press('Alt+b'))),
+  ]],
+  ['a block not started', planned.map((s) => (s.id === 'x1' ? { ...s, fields: { ...s.fields, start: '2026-11-16T19:50:00Z', started_at: null } } : s)), [
+    ['whether it has, in the corner', async (page) => (await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', true)), await expect(page.locator('.prompt')).toBeVisible())],
+  ]],
   ['planning a week', unplanned, [
     ['Today, the week not planned', (page) => expect(planCard(page)).toBeVisible()],
     ['Week, not planned', (page) => go(page, 'Week')],
@@ -1143,12 +1171,14 @@ for (const [size, width, height] of [...NARROW, ...LARGE]) {
   for (const [name, records, stops] of LARGER_TEXT) {
     test(`Text size ${size} at ${width} by ${height}: ${name}`, async ({ page }, info) => {
       test.skip(info.project.name === 'phone', "a computer's setting");
+      test.skip(onMac && name === "the page's menus", "the Mac app's menus are macOS's own");
       test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height });
       await page.addInitScript((s) => localStorage.setItem('multiscale.textsize', s), size);
       await start(page, records);
-      await page.addStyleTag({ content: ':is(.toast, .prompt) { display: none !important; }' });
+      await page.addStyleTag({ content: ':root:not([data-toasts]) :is(.toast, .prompt) { display: none !important; }' });
+      const seen = new Set<string>();
       const popup = page.locator(':is([role=dialog], [role=menu]):visible');
       for (const [stop, open] of stops) {
         await test.step(stop, async () => {
@@ -1157,9 +1187,12 @@ for (const [size, width, height] of [...NARROW, ...LARGE]) {
           await expect(page.locator(':is(.pane[aria-hidden="false"], .flowpane) :is(h1, h2, h3)').filter({ visible: true }).first()).toBeVisible();
           await screenStill(page);
           await fits(page, `${name}, ${stop}`);
+          // Each popup and menu it opens, but on the Mac, whose menus are macOS's own.
+          if (size !== 'default' && width !== 1280 && !onMac && !(await page.getByRole('menu').count())) await opens(page, `${name}, ${stop}`, seen);
           // The usual size has names and links a line tall, which these sizes draw larger.
           if (size !== 'default') expect.soft(await small(page), `${name}, ${stop}: under 24px`).toEqual([]);
           if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${`${name}-${stop}`.replace(/[^a-z]+/gi, '-')}-${size}-${width}.png` });
+          await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', false));
           await expect(async () => {
             if (await popup.count()) await page.keyboard.press('Escape');
             await expect(popup).toHaveCount(0, { timeout: 500 });

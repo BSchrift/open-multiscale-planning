@@ -81,6 +81,20 @@ export const misfits = (page: Page) =>
       words.push({ node: n, text: n.textContent!.trim().slice(0, 40), of, lines: [...range.getClientRects()].filter((r) => r.width > 1) });
     }
 
+    // A popup cut short at a side by what it's in, or pushing the page wider than its room.
+    if (top !== document.body) {
+      const [r, y] = [top.getBoundingClientRect(), (t: DOMRect) => Math.max(2, Math.min((t.top + t.bottom) / 2, innerHeight - 3))];
+      if ([r.left + 6, r.right - 6].some((x) => !top.contains(document.elementFromPoint(x, y(r))))) found.add(`${name(top)} is cut off at a side`);
+      // Above the start of what scrolls it, where no scroll reaches.
+      for (let e: Element | null = top; e && style(e).position !== 'fixed'; e = e.parentElement) {
+        if (e !== top && /auto|scroll/.test(style(e).overflowY) && r.top + e.scrollTop < e.getBoundingClientRect().top - 1) found.add(`${name(top)} is cut off at its top`);
+      }
+      for (const pane of document.querySelectorAll('.pane, .flowpane')) if (drawn(pane) && pane.scrollWidth > pane.clientWidth + 1) found.add(`${name(top)} has the page scroll sideways`);
+    }
+
+    const [toast, prompt] = ['.toast', '.prompt'].map((s) => [...document.querySelectorAll(s)].find(drawn)?.getBoundingClientRect());
+    if (toast && prompt && over(toast, prompt, 0, 0)) found.add('the toast is over the prompt in the corner');
+
     for (const e of [document.documentElement, ...all]) {
       const sideways = e.scrollWidth - e.clientWidth;
       if (sideways > 1 && (e === document.documentElement || (/auto|scroll/.test(style(e).overflowX) && !strip(e)))) found.add(`${name(e)} scrolls sideways by ${sideways}px`);
@@ -106,8 +120,12 @@ export const misfits = (page: Page) =>
     for (const w of words) {
       if (loose(w.of)) continue;
       if (w.lines.some(past)) found.add(`“${w.text}” is past the screen's edge`);
-      const box = w.of.closest('button, a, [role=option], .card, .pill')?.getBoundingClientRect();
-      if (box && w.lines.some((r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - r.height / 4 || r.bottom > box.bottom + r.height / 4)) found.add(`“${w.text}” runs out of ${name(w.of.closest('button, a, [role=option], .card, .pill')!)}`);
+      // Not the card a popup hangs from.
+      const holder = w.of.closest('button, a, [role=option], .card, .pill, kbd');
+      const box = holder && (top === document.body || top.contains(holder)) ? holder.getBoundingClientRect() : null;
+      // A card that scrolls down has words above and below it.
+      const down = !!holder && /auto|scroll/.test(style(holder).overflowY);
+      if (box && w.lines.some((r) => r.left < box.left - 1 || r.right > box.right + 1 || (!down && (r.top < box.top - r.height / 4 || r.bottom > box.bottom + r.height / 4)))) found.add(`“${w.text}” runs out of ${name(holder!)}`);
     }
     for (const e of all.filter((el) => el.matches('input:not([type=checkbox], [type=radio], [type=range]), select'))) {
       const s = style(e);
@@ -131,12 +149,14 @@ export const misfits = (page: Page) =>
         if (over(a.getBoundingClientRect(), b.getBoundingClientRect(), 1, 1)) found.add(`${name(a)} and ${name(b)} overlap`);
       }
     });
+    // An ⓘ's own room is most of the gap from the words before it (infotip.css), so only its sign counts.
+    const shown = (c: Element) => (c.matches('.infobtn') ? c.querySelector('svg')! : c).getBoundingClientRect();
     // Only the middle of a line, since the lines of a paragraph sit close.
     const middle = (r: DOMRect) => new DOMRect(r.x, r.y + r.height * 0.2, r.width, r.height * 0.6);
     const whole = words.filter((w) => !loose(w.of));
     whole.forEach((a, i) => {
       for (const b of whole.slice(i + 1)) if (a.of !== b.of && homes.get(a.of) === homes.get(b.of) && a.lines.some((r) => b.lines.some((s) => over(middle(r), middle(s), 2, 4)))) found.add(`“${a.text}” and “${b.text}” overlap`);
-      for (const c of controls) if (!c.contains(a.of) && !a.of.contains(c) && homes.get(a.of) === homes.get(c) && a.lines.some((r) => over(middle(r), c.getBoundingClientRect(), 3, 4))) found.add(`“${a.text}” is under ${name(c)}`);
+      for (const c of controls) if (!c.contains(a.of) && !a.of.contains(c) && homes.get(a.of) === homes.get(c) && a.lines.some((r) => over(middle(r), shown(c), 3, 4))) found.add(`“${a.text}” is under ${name(c)}`);
     });
     return [...found];
   });
@@ -149,7 +169,7 @@ export const fits = (page: Page, what: string) => expect.configure({ soft: true 
  * first call comes after: the test's clock fakes animation frames, which on a slow machine run ahead of it, and a menu
  * opened between a scroll and the browser's report of it closes at once.
  */
-const atRest = (page: Page, frames: number) =>
+export const atRest = (page: Page, frames: number) =>
   page.evaluate(async (n) => {
     let still = 0;
     const moved = () => (still = 0);
@@ -169,6 +189,7 @@ const atRest = (page: Page, frames: number) =>
  * again.
  */
 export async function opens(page: Page, what: string, seen: Set<string>, also: (string | RegExp)[] = [], depth = 0) {
+  if (!depth) await page.evaluate(() => document.querySelectorAll('[data-from]').forEach((e) => e.removeAttribute('data-from')));
   const top = page.locator(':is([role=dialog], [role=menu]):visible').last();
   const nested = await top.isVisible();
   // What's opened from a popup is told from it by a mark, since the popup may step aside for it.
@@ -196,6 +217,8 @@ export async function opens(page: Page, what: string, seen: Set<string>, also: (
   for (const { said, at } of openers) {
     // Where it was, since focus going back to a button can scroll to it.
     await scope.evaluate((e, y) => e.scrollTo(0, y), scrolled);
+    // A popup that points at its row is drawn by it, so on a computer the row is in the window, as one pressed there is.
+    if (await page.locator('[data-layout=desktop]').count()) await at.scrollIntoViewIfNeeded();
     await atRest(page, frames);
     // Pressed from the keyboard with the page left where it is: a tap scrolls to it first, and a menu closes on a scroll.
     await at.evaluate((e) => (e as HTMLElement).focus({ preventScroll: true }));
@@ -204,6 +227,7 @@ export async function opens(page: Page, what: string, seen: Set<string>, also: (
     const menu = (await opened.getAttribute('role')) === 'menu';
     await fits(page, `${what}, ${said}`);
     await expect(opened, `${said} still open, and so what was checked`).toHaveCount(1);
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/popup-${`${what} ${said}`.replace(/[^a-z]+/gi, '-').slice(0, 90)}-${await page.evaluate(() => `${document.documentElement.dataset.textsize ?? 'usual'}-${innerWidth}`)}.png` });
     // Not an ⓘ's words, which are over what they explain and go with a press away.
     if (await opened.evaluate((e) => e.matches('.sheet'))) await expectOneTop(opened, `${what}, ${said}`);
     if (depth === 0 && !menu) await opens(page, `${what}, ${said}`, seen, [], 1);
@@ -212,6 +236,10 @@ export async function opens(page: Page, what: string, seen: Set<string>, also: (
     await expect(over, `${said} closed`).toHaveCount(0);
     if (depth && !(await scope.isVisible())) return;
   }
+  // Back where it was and still, since a menu the next step opens would close on a scroll.
+  if (!(await scope.isVisible())) return;
+  await scope.evaluate((e, y) => e.scrollTo(0, y), scrolled);
+  await atRest(page, frames);
 }
 
 /** Every sheet has one heading at its top, an × named Close in its corner, and no other button that only closes it. */
@@ -220,10 +248,12 @@ async function expectOneTop(sheet: Locator, what: string) {
   await expect.soft(close, `${what} has one Close`).toHaveCount(1);
   if ((await close.count()) !== 1) return;
   const [s, x, head] = [await sheet.boundingBox(), await close.boundingBox(), await sheet.getByRole('heading').or(sheet.locator('.capgrab label, .taskpopname')).first().boundingBox()];
+  // A computer's × is a mouse's size, and its larger text moves the top down by as much.
+  const [least, text] = await sheet.evaluate((e) => [e.closest('[data-layout=phone]') ? 44 : 36, { large: 19 / 15, larger: 23 / 15 }[document.documentElement.dataset.textsize ?? ''] ?? 1]);
   expect.soft(x!.x + x!.width, `${what}: the × is at the end`).toBeGreaterThan(s!.x + s!.width - 24);
-  expect.soft(x!.y - s!.y, `${what}: the × is at the top`).toBeLessThan(48);
-  expect.soft(Math.min(x!.width, x!.height), `${what}: the × is big enough to press`).toBeGreaterThanOrEqual(44);
-  expect.soft(head!.y - s!.y, `${what}: its heading is at the top`).toBeLessThan(64);
+  expect.soft(x!.y - s!.y, `${what}: the × is at the top`).toBeLessThan(48 * text!);
+  expect.soft(Math.min(x!.width, x!.height), `${what}: the × is big enough to press`).toBeGreaterThanOrEqual(least!);
+  expect.soft(head!.y - s!.y, `${what}: its heading is at the top`).toBeLessThan(64 * text!);
 }
 
 export async function start(page: Page, records: Seed[]) {

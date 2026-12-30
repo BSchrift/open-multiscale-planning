@@ -524,6 +524,33 @@ describe('Toast', () => {
     }
   });
 
+  it('sits above the prompt in the corner only where it would cover it', async () => {
+    await inApp(
+      <>
+        <Host />
+        <div className="prompt" data-dock>Block ended</div>
+      </>,
+    );
+    const prompt = screen.getByText('Block ended');
+    let left = 700;
+    vi.spyOn(prompt, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: left, y: window.innerHeight - 200, width: 300, height: 176 }));
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: 350, y: window.innerHeight - 70, width: 300, height: 46 }));
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => prompt });
+    try {
+      fireEvent.click(screen.getByText('go'));
+      const toast = () => toastOf(screen.getByText('Moved'));
+      // The page isn't measured as the change that showed the toast is made, but before the next frame is drawn.
+      expect(rects).not.toHaveBeenCalled();
+      await waitFor(() => expect(rects).toHaveBeenCalled());
+      expect(toast()).not.toHaveAttribute('data-docked');
+      left = 500;
+      await waitFor(() => expect(toast()).toHaveAttribute('data-docked'));
+      expect(toast().style.getPropertyValue('--dock')).toBe('200px');
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+      vi.restoreAllMocks();
+    }
+  });
   it('never covers what a bar marks inside itself: it shrinks above the first of them where it fits nowhere, and goes on to the next bar once they have gone by', async () => {
     // A dock taller than the screen, as at the largest text, two of its buttons marked, and the flow's own bar under it.
     let scrolled = 0;
@@ -1149,6 +1176,40 @@ describe('Popover', () => {
     expect(onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByText('outside'));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stays inside a panel that scrolls: moved in from its sides, no wider than it, and above its anchor only with room there', async () => {
+    // A panel 280px wide and 100px down the window, and a popover 320px wide at the end of a row in it, 300px tall.
+    let row = { top: 340, bottom: 380 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.parentElement;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const box = (left: number, right: number, top = 0, bottom = 0) => ({ left, right, top, bottom, width: right - left, height: bottom - top }) as DOMRect;
+      if (this.id === 'panel') return box(600, 880, 100, 768);
+      if (this.id === 'row') return box(616, 864, row.top, row.bottom);
+      return this.classList.contains('popover') ? box(864 - (parseFloat((this as HTMLElement).style.maxWidth) || 320), 864) : box(0, 0);
+    });
+    vi.stubGlobal('innerHeight', 600);
+    const hung = () => (
+      <div id="panel" style={{ overflowX: 'auto' }}>
+        <div id="row" style={{ overflowX: 'visible' }}>
+          <Popover label="Day" onClose={vi.fn()}>{null}</Popover>
+        </div>
+      </div>
+    );
+    const first = await inApp(hung());
+    const day = () => screen.getByRole('dialog', { name: 'Day' });
+    expect(day()).toHaveStyle({ maxWidth: '264px', translate: '8px' });
+    // 340px down the window, but only 240px down the panel.
+    expect(day()).not.toHaveClass('up');
+    first.unmount();
+    row = { top: 440, bottom: 480 };
+    await inApp(hung());
+    expect(day()).toHaveClass('up');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('on phone is a sheet with its heading and ×, and on desktop has a heading only with a title', async () => {

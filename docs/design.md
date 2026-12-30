@@ -143,7 +143,9 @@ over the Now card, and a practice's weeks in Analytics are under its name. With 
 Mac app's smallest, it's laid out with `data-text="large"` as well, though its titles and buttons wrap as a computer's do;
 and a browser's window narrower than that takes the phone's layout. The sidebar widens with the text up to
 24% of the window, and drops a shortcut that doesn't fit beside its button's word.
-`e2e/screen-sizes.spec.ts` looks at every page at both sizes in three windows, and at the usual size in two narrower.
+What hangs from a control moves in from a side that would cut it off (`keepIn.ts`), and a message goes above the prompt
+in the corner where it would reach it. `e2e/screen-sizes.spec.ts` looks at every page at both sizes in three windows, and
+at the usual size in two narrower, and opens each menu, popup and note at both sizes in two.
 
 ## Space, shape and depth
 

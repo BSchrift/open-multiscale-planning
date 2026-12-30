@@ -54,6 +54,8 @@ export function createSigningOut(deps: {
   const { db, auth, shared } = deps;
   /** The press this page is at, which may still ask, so it goes on showing the plan. */
   let asking: object | null = null;
+  /** How many times it has been pressed in this page. */
+  let presses = 0;
   /** What the person agreed to lose, once they've gone ahead in this page. */
   let agreed: readonly string[] | null = null;
   let finishing: Promise<boolean> | null = null;
@@ -134,6 +136,7 @@ export function createSigningOut(deps: {
       // The page goes, and until then has nothing more to say.
       return new Promise(() => {});
     }
+    db.notifyChanged({ source: 'status' });
     return true;
   }
 
@@ -141,13 +144,17 @@ export function createSigningOut(deps: {
     /** Null while the plan may show. Once Sign out has gone ahead, or a page closed part way: 'pressed', then 'done'. */
     async state(sql: Sql): Promise<'pressed' | 'done' | null> {
       await opened;
-      return asking ? null : ((await getMeta(sql, META.signingOut)) as 'pressed' | 'done' | null);
+      // A press or a Cancel can come as this reads: what it finds is then this page's own press, which still shows the plan.
+      const [mine, since] = [asking, presses];
+      const noted = (await getMeta(sql, META.signingOut)) as 'pressed' | 'done' | null;
+      return mine || asking || since !== presses ? null : noted;
     },
     /** The ids of the records with changes that haven't synced, and of photos and files kept here that haven't uploaded. */
     unsynced,
     /** Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. */
     async start(): Promise<{ left: string[]; error: SyncErrorCode | null }> {
       asking = {};
+      presses++;
       await note('pressed');
       const error = await lastSync();
       return { left: await unsynced(), error };

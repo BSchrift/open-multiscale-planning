@@ -4,10 +4,10 @@
 // what's still to come and Resume puts it back, and a new one is placed as it's added, each in the same Undo. Sessions
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, Ref } from 'react';
 import type { Clock } from '../../../core/clock';
-import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
+import { instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { weekPractices } from '../../../core/queries';
@@ -31,8 +31,6 @@ import { useFieldError } from '../ds/Controls';
 import './editors.css';
 
 export { practiceRule };
-
-export const targetMax = (per: Practice['per']) => (per === 'day' ? 240 : 1200);
 
 /** A change written in its transaction, with what its toast says, which can depend on what it did. */
 export interface SaidChange extends PlanChange {
@@ -127,32 +125,6 @@ export function GoalSelect(props: {
     </div>
   );
 }
-
-export function TargetSlider(props: { per: Practice['per']; value: number; onChange(minutes: number): void }) {
-  const id = useId();
-  return (
-    <div className="stack8">
-      <div className="between">
-        <label className="small quiet" htmlFor={id}>
-          Target
-        </label>
-        <span className="strong">{formatMinutes(props.value)}</span>
-      </div>
-      <input
-        id={id}
-        type="range"
-        className="wideslider"
-        min={5}
-        max={targetMax(props.per)}
-        step={5}
-        value={props.value}
-        aria-valuetext={formatMinutes(props.value)}
-        onChange={(event) => props.onChange(Number(event.target.value))}
-      />
-    </div>
-  );
-}
-
 
 interface Draft {
   title: string;

@@ -1,16 +1,17 @@
-declare const multiscaleCapture: { save(text: string): Promise<void>; dismiss(): Promise<void> };
+declare const multiscaleCapture: { save(text: string): Promise<void>; open(text: string): Promise<void>; dismiss(): Promise<void> };
 
 const field = document.querySelector('input')!;
 const problem = document.querySelector<HTMLElement>('[data-problem]')!;
 
 let saving = false;
 
-async function save() {
-  if (saving || !field.value.trim()) return;
+/** Saves the line, or opens it in the app's own Capture, which can make something else of it, or of nothing yet. */
+async function send(to: 'save' | 'open') {
+  if (saving || (to === 'save' && !field.value.trim())) return;
   saving = true;
   problem.hidden = true;
   try {
-    await multiscaleCapture.save(field.value);
+    await multiscaleCapture[to](field.value);
     field.value = '';
   } catch {
     // The text stays in the field, so nothing is lost.
@@ -21,7 +22,7 @@ async function save() {
 }
 
 field.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') void save();
+  if (event.key === 'Enter') void send(event.altKey && !event.metaKey && !event.ctrlKey ? 'open' : 'save');
   // Esc puts the panel away and keeps what was typed for the next time it opens, as a click elsewhere does.
   if (event.key === 'Escape') {
     problem.hidden = true;

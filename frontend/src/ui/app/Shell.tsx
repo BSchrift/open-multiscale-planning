@@ -506,6 +506,10 @@ function Frame() {
 
   // From outside the app, as the Capture control opens it, so it never takes the tag filter's tags.
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture', { from: 'outside' })), [platform, nav.openOverlay]);
+  useEffect(
+    () => platform.onCaptureOpen?.((words) => nav.openOverlay('capture', { from: 'outside', list: 'open', id: `window${performance.now()}`, ...(words ? { words } : {}) })),
+    [platform, nav.openOverlay],
+  );
   useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.

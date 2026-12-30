@@ -36,6 +36,8 @@ export interface ElectronBridge {
   onFind?(listener: () => void): () => void;
   /** The capture window asks for a saved title. Reports back with done, passing the error if it failed. */
   onCapture(listener: (id: string, title: string) => void): () => void;
+  /** ⌥Enter in the capture window asks for the app's own Capture, with what was typed. Done says it opened. Apps from before it lack it. */
+  onCaptureOpen?(listener: (id: string, words: string) => void): () => void;
   captureDone(id: string, error?: string): void;
   /** The page can now take captures and deep links. */
   ready(): void;

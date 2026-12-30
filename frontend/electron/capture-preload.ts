@@ -1,4 +1,4 @@
-// The capture window can ask to save one line and to be dismissed. It has no database and no other access.
+// The capture window can ask to save one line, to open it in the app's own Capture, and to be dismissed. It has no database and no other access.
 
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -20,5 +20,6 @@ window.addEventListener('focus', measureOnceShown);
 
 contextBridge.exposeInMainWorld('multiscaleCapture', {
   save: (text: string): Promise<void> => ipcRenderer.invoke('capture:save', text),
+  open: (text: string): Promise<void> => ipcRenderer.invoke('capture:open', text),
   dismiss: (): Promise<void> => ipcRenderer.invoke('capture:dismiss'),
 });

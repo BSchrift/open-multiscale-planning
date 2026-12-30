@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Writer } from '../../../core/records';
 import { setWeekPick } from '../../../core/records';
-import { renderApp } from '../../app/testing';
+import { renderApp, sendTo } from '../../app/testing';
 import { openPlanning, seedWeek } from './testing';
 
 const WEEK = '2026-11-02';
@@ -210,7 +210,7 @@ describe('the larger ring as you add to the week', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Capture' });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await sendTo('One offs', dialog);
       await userEvent.click(within(dialog).getByRole('button', { name: week }));
       await userEvent.type(within(dialog).getByRole('combobox', { name: /Capture to/ }), `${title}{Enter}`);
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull());

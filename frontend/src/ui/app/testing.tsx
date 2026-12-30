@@ -132,6 +132,12 @@ function harness(
   return { ...result, platform, db: platform.db, clock, write, nav: getNav, history };
 }
 
+/** Chooses a place in Capture's Send to: a project's milestone by its own name, as its row in the list shows it. */
+export async function sendTo(place: string, at: HTMLElement = document.body) {
+  await userEvent.click(within(at).getByRole('button', { name: /^Send to, / }));
+  await userEvent.click(await within(screen.getByRole('dialog', { name: 'Send to' })).findByText(place));
+}
+
 /** How many times a milestone the app reports (core/reached.ts) has been reached in this file's tests. */
 export const timesReached = (milestone: Milestone) => performance.getEntriesByName(milestone, 'mark').length;
 

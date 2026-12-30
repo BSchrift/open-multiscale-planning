@@ -39,7 +39,8 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        close.current();
+        // Held down, it closes one thing, not each thing under it in turn.
+        if (!event.repeat) close.current();
       } else if (event.key === 'Tab' && modal) {
         const items = focusables();
         const first = items[0];

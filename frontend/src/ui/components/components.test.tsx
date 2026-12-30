@@ -1320,6 +1320,30 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'All keys' }).querySelector('kbd.keycap')).toHaveTextContent(/^H$/);
   });
 
+  it('gives what is typed to its opener when that takes it, choosing nothing, and a held Enter or Esc does nothing more', async () => {
+    const [chose, closed, typed] = [vi.fn(), vi.fn(), vi.fn()];
+    const rows = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+    await inApp(<Menu label="More" entries={rows} at={{ x: 0, y: 0 }} onChoose={chose} onClose={closed} onType={typed} />);
+    const one = screen.getByRole('menuitem', { name: 'One' });
+    expect(one).toHaveFocus();
+    for (const key of ['Enter', 'Escape']) expect(fireEvent.keyDown(one, { key, repeat: true })).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
+    await userEvent.keyboard('t ');
+    expect(typed.mock.calls).toEqual([['t'], [' ']]);
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Enter}');
+    expect(chose).toHaveBeenCalledWith('one');
+  });
+
+  it('lights nothing under a mouse at rest where it opens, only once the mouse moves', async () => {
+    await inApp(<Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />);
+    const keys = screen.getByRole('menuitem', { name: 'All keys' });
+    fireEvent.pointerEnter(keys);
+    expect(screen.getByRole('menuitem', { name: 'Delete…' })).toHaveFocus();
+    fireEvent.pointerMove(keys);
+    expect(keys).toHaveFocus();
+  });
+
   it("passes each key to the Mac app's own menu, in Apple's title case", () => {
     expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
     expect(nativeMenu([{ id: 'move', label: 'Move to', submenu: [{ id: 'next', label: 'Next free time, 5pm' }] }])).toEqual([

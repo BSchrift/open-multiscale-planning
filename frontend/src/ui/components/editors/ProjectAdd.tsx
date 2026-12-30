@@ -4,8 +4,8 @@
 
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
-import { addMonths, formatDate, isDay, nowInstant, today } from '../../../core/dates';
-import { currentStretch, planStretch } from '../../../core/plan';
+import { formatDate, isDay, nowInstant, today } from '../../../core/dates';
+import { newProjectEnd } from '../../../core/plan';
 import { getSettings } from '../../../core/records';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective } from '../../../core/types';
@@ -42,10 +42,9 @@ export function ProjectAdd(props: {
   const [title, setTitle] = useState('');
   const [start, setStart] = useState(on);
   const settings = useQuery((sql) => getSettings(sql), []).data;
-  // The end of the stretch being planned, the next one once its planning opens, or 3 months without a cadence, until the
-  // person picks one.
+  // The stretch's end until the person picks one.
   const [picked, setEnd] = useState<string | null>(null);
-  const end = picked ?? props.end ?? (settings && currentStretch(settings, on) ? planStretch(settings, on).end : addMonths(on, 3));
+  const end = picked ?? props.end ?? newProjectEnd(settings, on);
   const [error, setError] = useState('');
   const tie = useFieldError(error);
   const named = tie.field(!title.trim());

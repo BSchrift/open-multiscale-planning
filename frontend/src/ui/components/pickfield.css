@@ -1,0 +1,65 @@
+/* A field whose value is picked, not typed: a place (editors/PlaceField.tsx), or a day in words (DayField.tsx). A button in
+   the field's box, the whole value in it, wrapping, with its icon at the end. */
+[data-layout] .pickfield {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  color: var(--ink);
+  text-align: left;
+}
+
+.pickfield > .projmark {
+  margin-right: 0;
+}
+
+.pickfield > .ico {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.pickvalue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pickvalue.none {
+  color: var(--ink-3);
+}
+
+/* The date input, unseen. On desktop the calendar hangs from it, under the button. On phone it lies over the words and
+   takes the tap, and a browser's own calendar button is the whole of it. */
+.daybox {
+  position: relative;
+}
+
+.daybox > input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-layout='phone'] .daybox > input {
+  inset: 0;
+  height: 100%;
+  pointer-events: auto;
+}
+
+[data-layout='phone'] .daybox > input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+[data-layout='phone'] .daybox:focus-within > .field {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}

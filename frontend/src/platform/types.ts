@@ -140,6 +140,8 @@ export interface Platform {
   onWake?(listener: () => void): () => void;
   /** Only in the Mac app: Edit › Find… was chosen. Returns an unsubscribe function. */
   onFind?(listener: () => void): () => void;
+  /** Only in the Mac app: ⌥Enter in its one line window, for the app's own Capture with what was typed. Returns an unsubscribe function. */
+  onCaptureOpen?(listener: (words: string) => void): () => void;
   /** Only where a global shortcut exists. */
   readonly hotkey?: {
     /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */

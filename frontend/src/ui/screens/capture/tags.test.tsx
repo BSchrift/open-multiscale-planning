@@ -196,7 +196,7 @@ describe('Capture with tags, on phone', () => {
     await userEvent.type(field(), 'Call the plumber #home');
     await waitFor(() => expect(fills()).toEqual(['#home']));
     expect(screen.getByText('Saves as “Call the plumber”')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(async () => expect(await saved(t.db)).toEqual([{ title: 'Call the plumber', tags: ['home'] }]));
   });
 
@@ -212,7 +212,7 @@ describe('Capture with tags, on phone', () => {
     expect(within(saves).getByRole('button', { name: 'Remove tag calls' })).toBeInTheDocument();
     await userEvent.type(field(), 'Ring the bank #home');
     expect(screen.getByText('Saves as “Ring the bank”')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(async () => expect(await saved(t.db)).toEqual([{ title: 'Ring the bank', tags: ['home', 'calls'] }]));
   });
 
@@ -229,7 +229,7 @@ describe('Capture with tags, on phone', () => {
 
 // Main's other readings of the line: a day and time, an address, and Capture's own day.
 describe.each(['desktop', 'phone'] as const)('Capture with tags beside what else it finds in the name, on %s', (layout) => {
-  const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
 
   it('takes a day and time out of the name before its tags, and saves the day, the tags and what is left', async () => {
     const t = await open(layout);

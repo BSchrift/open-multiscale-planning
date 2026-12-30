@@ -297,7 +297,8 @@ function openCapture() {
   });
 }
 
-function savesThroughPage() {
+/** Asks the page for something with the capture window's text, and waits for it to say it's done. */
+function asksPage() {
   const saves = new Map<string, { resolve(): void; reject(err: Error): void }>();
   ipcMain.on('capture:done', (event: IpcMainEvent, id: unknown, error: unknown) => {
     if (event.sender !== mainWindow.webContents || typeof id !== 'string') return;
@@ -306,19 +307,19 @@ function savesThroughPage() {
     if (error) save?.reject(new Error(String(error)));
     else save?.resolve();
   });
-  return (title: string) =>
+  return (channel: 'capture:save' | 'capture:open', text: string) =>
     new Promise<void>((resolve, reject) => {
       const id = randomUUID();
       const timer = setTimeout(() => {
         saves.delete(id);
-        reject(new Error('The app did not save in time'));
+        reject(new Error('The app did not answer in time'));
       }, SAVE_TIMEOUT_MS);
       const settle = <T>(fn: (value: T) => void) => (value: T) => {
         clearTimeout(timer);
         fn(value);
       };
       saves.set(id, { resolve: settle(resolve) as () => void, reject: settle(reject) });
-      const send = () => mainWindow.webContents.send('capture:save', id, title);
+      const send = () => mainWindow.webContents.send(channel, id, text);
       if (pageReady) send();
       else waitingForPage.push(send);
     });
@@ -670,12 +671,17 @@ function start() {
     setAppMenu();
   });
 
-  const saveThroughPage = savesThroughPage();
+  const askPage = asksPage();
   handleFrom(capture, 'capture:save', async (text: unknown) => {
     const title = cleanCapture(text);
     if (!title) throw new Error('Nothing to save');
-    await saveThroughPage(title);
+    await askPage('capture:save', title);
     captureWindow?.hide();
+  });
+  handleFrom(capture, 'capture:open', async (text: unknown) => {
+    await askPage('capture:open', cleanCapture(text) ?? '');
+    captureWindow?.hide();
+    showMain();
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 

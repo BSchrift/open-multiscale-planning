@@ -43,6 +43,8 @@ export function Sheet(props: Partial<Heading> & {
   label: string;
   describedBy?: string;
   onClose(): void;
+  /** What Esc does instead of closing it, such as Capture's step back. */
+  onEscape?: (() => void) | undefined;
   tall?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
@@ -59,7 +61,7 @@ export function Sheet(props: Partial<Heading> & {
   const leave = () => {
     if (!asksFirst(ref.current)) props.onClose();
   };
-  const ref = useDialogFocus<HTMLDivElement>(leave);
+  const ref = useDialogFocus<HTMLDivElement>(props.onEscape ?? leave);
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
   const inPopup = useContext(InPopup);

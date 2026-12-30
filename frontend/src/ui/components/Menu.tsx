@@ -2,7 +2,8 @@
 // look, and a submenu opens beside its item; on phone it sits by what was held, and a submenu takes its place with
 // Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
-// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
+// focus back. A key held down does nothing more, and a mouse at rest where the menu opens lights nothing until it moves.
+// The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
 // a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -54,8 +55,8 @@ export const keyText = (shortcut: string) => shortcut.replace('Alt+', /Mac/.test
 const EDGE = 8;
 const BACK = 'menu:back';
 
-export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: { x: number; y: number }; onChoose(id: string): void; onClose(): void }) {
-  const { label, entries, at, onChoose, onClose } = props;
+export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: { x: number; y: number }; onChoose(id: string): void; onClose(): void; /** A character typed, for a menu whose opener goes on taking the typing. */ onType?(text: string): void }) {
+  const { label, entries, at, onChoose, onClose, onType } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';
   const main = useRef<HTMLDivElement>(null);
@@ -124,6 +125,14 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     onChoose(e.id);
   };
   const onKey = (inSub: boolean) => (event: KeyboardEvent<HTMLDivElement>) => {
+    const typed = onType && event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
+    // Enter held down would press the item that takes focus as this opens, and then the next.
+    if (typed || (event.repeat && ['Enter', ' ', 'Escape'].includes(event.key))) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (typed) onType(event.key);
+      return;
+    }
     const panel = event.currentTarget;
     const all = items(panel);
     const index = all.indexOf(document.activeElement as HTMLElement);
@@ -163,11 +172,13 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           {...(e.submenu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open?.id === e.id } : {})}
           {...(e.shortcut ? { 'aria-keyshortcuts': e.shortcut } : {})}
           onClick={() => choose(e)}
-          // The item under the pointer takes focus, so the keys go on from there, and its submenu, if any, opens beside it.
-          onPointerEnter={
+          // The item the pointer moves onto takes focus, so the keys go on from there, and its submenu, if any, opens beside
+          // it. A move, as the browser says a pointer at rest has entered what's drawn under it.
+          onPointerMove={
             phone
               ? undefined
               : (event) => {
+                  if (document.activeElement === event.currentTarget && (list !== entries || open?.id === (e.submenu ? e.id : undefined))) return;
                   event.currentTarget.focus({ preventScroll: true });
                   if (list === entries) setOpen(e.submenu ? { id: e.id, focus: false } : null);
                 }

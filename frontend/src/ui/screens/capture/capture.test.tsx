@@ -6,7 +6,7 @@ import { localToInstant } from '../../../core/dates';
 import { getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Slot } from '../../../core/slots';
-import { renderApp, renderInApp, renderScreen, typeTime } from '../../app/testing';
+import { renderApp, renderInApp, renderScreen, sendTo, typeTime } from '../../app/testing';
 import type { Layout } from '../../app/registry';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { slotRange } from '../../components/weekgrid';
@@ -35,11 +35,10 @@ const open = (layout: Layout = 'desktop') => {
 };
 const field = () => screen.getByRole('combobox', { name: /Capture to/ });
 const tasks = async (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'task');
-/** Presses Add to milestone, once the project's milestones are read, for the choice it shows. */
-const addToMilestone = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Add to milestone' }));
-  return screen.getByRole('combobox', { name: 'Milestone' });
-};
+/** Send to's field, which says the place it holds. */
+const whereTo = () => screen.getByRole('button', { name: /^Send to, / });
+/** What's in Make it a…'s place. */
+const made = () => document.querySelector('.capmake > span')!.textContent;
 
 // What Capture's search was put together from, each time it was.
 const searched = vi.hoisted(() => [] as number[]);
@@ -64,9 +63,9 @@ describe('Capture on desktop', () => {
     expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
     expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', 'No estimate');
-    expect(screen.getByText('Saves to Inbox')).toBeInTheDocument();
-    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
-    expect(screen.getByText('Saves to Inbox').childNodes).toHaveLength(1);
+    // Where it saves is said once, on the button.
+    expect(screen.getByRole('button', { name: 'Save to Inbox' })).toBeInTheDocument();
+    expect(screen.queryByText(/Saves to/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Add details' })).toHaveAttribute('aria-expanded', 'false');
     expect(field()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -135,61 +134,67 @@ describe('Capture on desktop', () => {
     expect(await tasks(t.db)).toMatchObject([{ title: 'Fix the gate', estimate_min: 90 }]);
   });
 
-  it('lists the places a task can go under Add details', async () => {
+  it('lists every place a task can go in one list under Add details, open milestones under their projects, soonest first', async () => {
     await open();
-    expect(screen.queryByRole('combobox', { name: 'Send to' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    const where = screen.getByRole('combobox', { name: 'Send to' });
-    expect(within(where).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Paint the fence · This stretch']);
+    expect(whereTo()).toHaveAccessibleName('Send to, Inbox');
+    await userEvent.click(whereTo());
+    const list = screen.getByRole('listbox', { name: 'Places' });
+    await waitFor(() =>
+      expect(within(list).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([
+        'Inbox',
+        'One offs',
+        'Paint the fence, This stretch',
+        'Second coat, in Paint the fence',
+        'Primer on, in Paint the fence',
+      ]),
+    );
+    expect(within(list).getByRole('option', { selected: true })).toHaveAccessibleName('Inbox');
   });
 
   it('sends straight to a project', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
-    expect(screen.getByText('Saves to Paint the fence')).toBeInTheDocument();
+    await sendTo('Paint the fence');
+    expect(whereTo()).toHaveAccessibleName('Send to, Paint the fence');
+    expect(whereTo()).toHaveFocus();
+    expect(made()).toBe('Paint the fence');
+    expect(screen.getByRole('button', { name: 'Add task' })).toBeInTheDocument();
+    // Chosen in Send to it's a detail like the others, so there's no step to go back from.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved to Paint the fence')).toBeInTheDocument();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'project', project_id: 'p1', title: 'Buy brushes', milestone_id: null }]);
   });
 
-  it("offers the chosen project's open milestones, soonest first, and saves to the one picked", async () => {
+  it('saves to the milestone picked', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    expect(screen.queryByRole('button', { name: 'Add to milestone' })).toBeNull();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
-    const milestone = await addToMilestone();
-    expect(milestone).toHaveFocus();
-    expect(within(milestone).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a milestone', 'Second coat', 'Primer on']);
-    await userEvent.selectOptions(milestone, 'Primer on');
-    expect(screen.getByText('Saves to Paint the fence, Primer on')).toBeInTheDocument();
-    // × takes it out of the milestone, and gives focus back to Add to milestone.
-    await userEvent.click(screen.getByRole('button', { name: 'Remove from milestone' }));
-    expect(screen.getByText('Saves to Paint the fence')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add to milestone' })).toHaveFocus();
-    await userEvent.selectOptions(await addToMilestone(), 'Primer on');
+    await sendTo('Primer on');
+    expect(whereTo()).toHaveAccessibleName('Send to, Paint the fence, Primer on');
+    expect(made()).toBe('Paint the fence, Primer on');
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved to Paint the fence, Primer on')).toBeInTheDocument();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Buy brushes' }]);
   });
 
-  it('adds to next week once Send to is a project or One offs, saying so in the footer, as the same pick dated a week later', async () => {
+  it('adds to next week once Send to is a project or One offs, saying so in the foot, as the same pick dated a week later', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     // An Inbox item gets its week when it's processed.
     expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     const weeks = screen.getByRole('group', { name: 'Add to a week' });
     expect(within(weeks).getAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([
       ['Add to this week', 'false'],
       ['Add to next week', 'false'],
     ]);
     await userEvent.click(within(weeks).getByRole('button', { name: 'Add to next week' }));
-    expect(screen.getByText('Saves to One offs, next week')).toBeInTheDocument();
+    expect(made()).toBe('One offs, next week');
     // Hidden, the details still say where it goes, the week too.
     await userEvent.click(screen.getByRole('button', { name: 'Hide details' }));
-    expect(screen.getByText('Saves to One offs, next week')).toBeInTheDocument();
+    expect(made()).toBe('One offs, next week');
     await userEvent.type(field(), 'Return the library books{Enter}');
     expect(await screen.findByText('Saved to One offs, next week')).toBeInTheDocument();
     const [task] = await tasks(t.db);
@@ -203,13 +208,13 @@ describe('Capture on desktop', () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
+    await sendTo('Paint the fence');
     await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
-    expect(screen.getByText('Saves to Paint the fence, this week')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Inbox');
+    expect(made()).toBe('Paint the fence, this week');
+    await sendTo('Inbox');
     expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
-    expect(screen.getByText('Saves to Inbox')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
+    expect(made()).toBe('Make it a…');
+    await sendTo('Paint the fence');
     await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved to Paint the fence, this week')).toBeInTheDocument();
@@ -220,18 +225,16 @@ describe('Capture on desktop', () => {
   it('forgets the milestone when the place changes', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
-    await userEvent.selectOptions(await addToMilestone(), 'Second coat');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
-    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Milestone' })).toBeNull());
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
-    expect(await screen.findByRole('button', { name: 'Add to milestone' })).toBeInTheDocument();
+    await sendTo('Paint the fence');
+    await sendTo('Second coat');
+    await sendTo('One offs');
+    await sendTo('Paint the fence');
     await userEvent.type(field(), 'Buy brushes{Enter}');
     await screen.findByText('Saved to Paint the fence');
     expect(await tasks(t.db)).toMatchObject([{ project_id: 'p1', milestone_id: null }]);
   });
 
-  it("saves straight to a goal's backlog, listed after One offs, with no milestone to choose", async () => {
+  it("saves straight to a goal's backlog, listed as No project under its goal's name, before the projects with no goal", async () => {
     const close = vi.fn();
     const t = await renderScreen('capture', {
       seed: async (w) => {
@@ -244,11 +247,11 @@ describe('Capture on desktop', () => {
       close,
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Add details' }));
-    const to = screen.getByRole('combobox', { name: 'Send to' });
-    expect(within(to).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Learn to bake bread, No project', 'Paint the fence · This stretch']);
-    await userEvent.selectOptions(to, 'Learn to bake bread, No project');
-    expect(screen.queryByRole('button', { name: 'Add to milestone' })).toBeNull();
-    expect(screen.getByText('Saves to Learn to bake bread, No project')).toBeInTheDocument();
+    await userEvent.click(whereTo());
+    const groups = within(screen.getByRole('listbox', { name: 'Places' })).getAllByRole('group');
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Learn to bake bread', 'No goal']);
+    await userEvent.click(within(groups[0]!).getByText('No project'));
+    expect(made()).toBe('Learn to bake bread, No project');
     await userEvent.type(field(), 'Buy a banneton{Enter}');
     expect(await screen.findByText('Saved to Learn to bake bread, No project')).toBeInTheDocument();
     const [task] = await tasks(t.db);
@@ -259,7 +262,7 @@ describe('Capture on desktop', () => {
   it('sends straight to One offs', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Return the books{Enter}');
     expect(await screen.findByText('Saved to One offs')).toBeInTheDocument();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'one_off', title: 'Return the books', schedule: { type: 'once' } }]);
@@ -273,13 +276,13 @@ describe('Capture on phone', () => {
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
     expect(screen.getByText('Capture to Inbox').childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
+    await sendTo('Paint the fence');
     expect(screen.getByRole('combobox', { name: 'Capture to Paint the fence' })).toBeInTheDocument();
-    await userEvent.selectOptions(await addToMilestone(), 'Second coat');
+    await sendTo('Second coat');
     expect(screen.getByRole('combobox', { name: 'Capture to Paint the fence, Second coat' })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Inbox');
+    await sendTo('Inbox');
     await userEvent.type(field(), 'Call the bank');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
     expect(t.close).toHaveBeenCalled();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank' }]);
   });
@@ -291,7 +294,7 @@ describe('Capture on phone', () => {
     fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(45)) } });
     await waitFor(() => expect(slider).toHaveAttribute('aria-valuetext', '45m'));
     await userEvent.type(field(), 'Call the bank');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank', estimate_min: 45 }]));
   });
 
@@ -451,7 +454,7 @@ describe('A draft kept on the device', () => {
   it('goes to the Inbox when the project it was for has gone since', async () => {
     localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Buy a brush', notes: '', where: 'p2', milestone: null, links: [] }));
     const t = await open();
-    await waitFor(() => expect(screen.getByLabelText('Send to')).toHaveDisplayValue('Inbox'));
+    await waitFor(() => expect(whereTo()).toHaveAccessibleName('Send to, Inbox'));
     await userEvent.type(field(), '{Enter}');
     await waitFor(async () => expect((await tasks(t.db))[0]).toMatchObject({ title: 'Buy a brush', kind: 'inbox' }));
   });
@@ -468,21 +471,20 @@ describe('A draft kept on the device', () => {
 describe("Capture's details", () => {
   /** The details' controls in order, by their names. */
   const order = (dialog: HTMLElement) =>
-    Array.from(dialog.querySelectorAll('input, select, textarea, [role="toolbar"]'))
+    Array.from(dialog.querySelectorAll('input, .pickfield, textarea, [role="toolbar"]'))
       .map((e) => (e as HTMLElement).getAttribute('aria-label') ?? (e as HTMLInputElement).labels?.[0]?.textContent ?? e.tagName)
       .filter((name) => !name.startsWith('Capture to'));
 
   for (const layout of ['desktop', 'phone'] as const) {
-    it(`open under Time with Send to, then Milestone and Description, and Time shows once (${layout})`, async () => {
+    it(`open under Time with Send to, then Description, and Time shows once (${layout})`, async () => {
       const t = await open(layout);
       expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate']);
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
-      await addToMilestone();
-      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate', 'Send to', 'Milestone', 'Formatting', 'Description']);
+      await sendTo('Paint the fence');
+      expect(order(screen.getByRole('dialog', { name: 'Capture' }))).toEqual(['Time estimate', 'Send to, Paint the fence', 'Formatting', 'Description']);
       await userEvent.type(field(), 'Buy brushes');
       await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Two **wide** ones{Enter}and a narrow one');
-      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
       await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ title: 'Buy brushes', project_id: 'p1', notes: 'Two **wide** ones\nand a narrow one' }]));
     });
   }
@@ -528,7 +530,7 @@ describe('Capture in the app', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Capture a task' }));
     expect(await screen.findByRole('slider', { name: 'Time estimate' })).toBeVisible();
     await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), 'Call the bank');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
     expect(await screen.findByRole('button', { name: 'Inbox, 1 to sort' })).toBeInTheDocument();
     expect(await screen.findByText('Saved to Inbox')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
@@ -653,7 +655,7 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     expect(heard()).toHaveTextContent(/^$/);
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(search()).toHaveAttribute('aria-expanded', 'false');
-    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }));
     else await userEvent.keyboard('{Enter}');
     await waitFor(async () => expect((await tasks(t.db)).filter((x) => x.title === 'Quiz night')).toMatchObject([{ kind: 'inbox' }]));
   });
@@ -940,7 +942,7 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
   it('files it straight away when Send to says One offs, with the day as its date, the start as its time of day, and its block under their id', async () => {
     const t = await hold();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Book dentist{Enter}');
     expect(await screen.findByText('Saved to One offs, 5:45pm to 6:45pm')).toBeVisible();
     const [task] = await tasks(t.db);

@@ -33,6 +33,13 @@ export async function createElectronPlatform(): Promise<Platform> {
     );
   });
 
+  // With no Capture to open, as when signed out, the window hears so and keeps its text.
+  let openCapture: ((words: string) => void) | undefined;
+  bridge.onCaptureOpen?.((id, words) => {
+    openCapture?.(words);
+    bridge.captureDone(id, openCapture ? undefined : 'Capture is not open to it');
+  });
+
   const links = deepLinks();
   let heldLinks: string[] | null = [];
   bridge.onDeepLink((url) => (heldLinks ? heldLinks.push(url) : links.open(url)));
@@ -69,6 +76,13 @@ export async function createElectronPlatform(): Promise<Platform> {
     onWake: bridge.onWake,
     // Missing in a Mac app from before it, whose page still opens Search on ⌘K.
     ...(bridge.onFind ? { onFind: bridge.onFind } : {}),
+    // Missing in a Mac app from before it, whose window saves on ⌥Enter too.
+    onCaptureOpen: (listener) => {
+      openCapture = listener;
+      return () => {
+        if (openCapture === listener) openCapture = undefined;
+      };
+    },
     // Electron puts the app's name and version before Chrome's in the user agent, on every Mac app there is. The version is
     // 0.1.<build> (electron-build.mjs). In development the app is Electron itself, which adds none.
     appVersion: async () => {

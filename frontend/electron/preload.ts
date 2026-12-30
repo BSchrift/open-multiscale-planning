@@ -47,6 +47,7 @@ const bridge: ElectronBridge = {
   onWake: (listener) => subscribe('power:wake', listener),
   onFind: (listener) => subscribe('search:open', listener),
   onCapture: (listener) => subscribe('capture:save', listener),
+  onCaptureOpen: (listener) => subscribe('capture:open', listener),
   captureDone: (id, error) => ipcRenderer.send('capture:done', id, error),
   ready: () => ipcRenderer.send('app:ready'),
   setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),

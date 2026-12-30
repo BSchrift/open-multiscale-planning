@@ -744,6 +744,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
   // while a list is open, which needs the room above the keyboard.
   const [time, detailsTime] = slot || (phone && (listing || tagged.open)) ? [null, slider] : [slider, null];
+  // At the larger text sizes Add deadline has a line of its own, so it goes there too, and the list keeps room for a match.
+  const dueInDetails = big && listShown;
   // Under the name: when the new task's block will be, and what it overlaps or why it moved.
   const held = slot && (
     <>
@@ -1028,11 +1030,12 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           <div className="row caplinks">
             {detailsToggle('link')}
             {addDayButton('link')}
-            {addDueButton('link')}
+            {!dueInDetails && addDueButton('link')}
             {tagged.plusTag}
           </div>
           <Fold open={details} className="stack">
               {detailsTime}
+              {dueInDetails && addDueButton('link')}
               <div className="stack8">
                 <label className="small quiet" htmlFor={ids.where}>
                   Send to

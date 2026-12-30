@@ -386,7 +386,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
-  Capture's Add day and Add deadline stay links in its foot, beside Add details.
+  Capture's Add day and Add deadline stay links in its foot, beside Add details; at the larger text sizes, while the
+  list of tasks you have shows, Add deadline is in the details, as Time estimate is.
 - **A task's deadline** (`DeadlineField`, `AddDeadline`): the day it must be done by, a date of its own with its own
   Clear button, apart from the day it's planned for. Either can be there without the other, and with any time. A deadline
   never plans a task, hides it or stops it being planned: only a planned day counts as planned time, and giving, moving or

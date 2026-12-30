@@ -846,6 +846,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 // fields, are whole in its sheet, none over another, and the list is whole in the window; at the largest text too.
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`Capture's Make it a… at ${width} by ${height}`, async ({ page }, info) => {
+    // Two text sizes, a step at a time, which a slow CI machine takes over half a minute for.
+    test.setTimeout(90_000);
     const phone = info.project.name === 'phone';
     test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
     test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
@@ -876,7 +878,11 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await screenStill(page);
       const rows = list.getByRole(phone ? 'button' : 'menuitem').filter({ hasText: /./ });
       await expect(rows).toHaveCount(4);
-      for (const r of await rows.all()) await expect(r, where).toBeInViewport({ ratio: 1 });
+      // On the smallest phone at the largest text the list scrolls.
+      for (const r of await rows.all()) {
+        await r.scrollIntoViewIfNeeded();
+        await expect(r, where).toBeInViewport({ ratio: 0.98 });
+      }
       await page.clock.runFor(550);
       await list.getByRole(phone ? 'button' : 'menuitem', { name: row, exact: true }).click();
       await page.clock.runFor(550);

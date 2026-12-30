@@ -121,6 +121,16 @@
   flex: none;
 }
 
+/* On phone a long place is two lines at most, as it is in the heading. Send to shows what's cut, and a screen reader hears
+   it. */
+[data-layout='phone'] .capmake.chosen > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 [data-layout='desktop'] .capmake > .keycap {
   position: absolute;
   bottom: 100%;
@@ -360,7 +370,7 @@
 /* At the accessibility sizes each action under it has a line of its own, so it gives way only down to a task's name and
    where it is, and the sheet scrolls to the last of them. */
 [data-layout='phone'] .capform.big > .pkopts {
-  min-height: calc(var(--lh-label) + var(--lh-meta) + var(--space-6));
+  min-height: calc(var(--lh-label) + var(--lh-meta) + var(--space-8));
 }
 
 /* A title wraps rather than being cut short, so it can be read whole at the larger text sizes. */

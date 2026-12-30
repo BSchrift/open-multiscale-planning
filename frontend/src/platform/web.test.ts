@@ -8,7 +8,7 @@ import { fakeSyncServer } from '../core/sync-testing';
 import { startAppSync } from '../core/syncRunner';
 import { SIGNED_OUT_KEY } from '../core/signOut';
 import { nodeSqliteDriver } from './node-sqlite';
-import { holdsUnsent } from './second-copy';
+import { secondCopy } from './second-copy';
 import { downloadLink, relaySignIn, vibrateOnce } from './web';
 import { FILE } from './web-file';
 
@@ -129,8 +129,9 @@ describe('signing out, whichever database the page opened', () => {
     terminate() {}
     async postMessage({ id, op, sql, values }: { id: number; op: 'open' | 'exec' | 'all' | 'run'; sql: string; values: never[] }) {
       const file = kept().get(FILE) as Uint8Array | undefined;
-      const works = opfs.works && !(op === 'open' && file && (await holdsUnsent(await sqlite3InitModule(), file, [])));
-      if (op === 'open' && works) kept().delete(FILE);
+      const next = op === 'open' && opfs.works && file ? await secondCopy(await sqlite3InitModule(), file, [...(idb.get('multiscale-attachments')?.keys() ?? [])], kept().has('token:auth.session')) : 'go';
+      const works = opfs.works && next !== 'open';
+      if (op === 'open' && works && next === 'go') kept().delete(FILE);
       const result = op === 'open' ? works : op === 'exec' ? await this.driver.exec(sql) : await this.driver[op](sql, values);
       this.onmessage?.({ data: { id, result } });
     }
@@ -235,6 +236,57 @@ describe('signing out, whichever database the page opened', () => {
     expect(third.platform.database).toContain('IndexedDB');
     expect(await third.out()).toBe(state);
     expect(await third.titles()).toEqual(left);
+    third.sync.stop();
+    await later();
+  });
+
+  /** Loses the sign-in, as one that ran out. */
+  const lapse = () => kept().delete('token:auth.session');
+
+  it('a copy in IndexedDB that nobody signed in for never hides the plan on OPFS, nor goes, nor loses its photo', async () => {
+    const first = await open();
+    await first.write('Paint the fence');
+    await first.sync.syncNow();
+    first.sync.stop();
+    lapse();
+    // One load where the browser refuses OPFS: empty, and written to.
+    opfs.works = false;
+    const second = await open();
+    await second.write('Written without signing in');
+    const photo = await transact(second.platform.db, fixedClock(NOW), async (w) =>
+      w.create('attachment', { task_id: 't', kind: 'photo', name: 'Gate.jpg', size: 3, type: 'image/jpeg', sha256: 'x' }));
+    await second.platform.files.put(photo, new Blob(['abc']));
+    await later(300);
+    second.sync.stop();
+
+    opfs.works = true;
+    for (let load = 0; load < 2; load++) {
+      const third = await open();
+      expect(third.platform.database).toContain('OPFS');
+      expect(await third.titles()).toEqual(['Paint the fence']);
+      expect(await third.platform.files.ids()).toEqual([photo]);
+      expect(kept().has(FILE)).toBe(true);
+      third.sync.stop();
+      await later();
+    }
+  });
+
+  it('a copy in IndexedDB that had synced is opened again though the sign-in has run out since, as it holds the whole plan', async () => {
+    const first = await open();
+    await first.write('Paint the fence');
+    await first.sync.syncNow();
+    first.sync.stop();
+    opfs.works = false;
+    const second = await open();
+    await second.sync.syncNow();
+    await second.write('Never sent');
+    await later(300);
+    second.sync.stop();
+    lapse();
+
+    opfs.works = true;
+    const third = await open();
+    expect(await third.titles()).toEqual(['Never sent', 'Paint the fence']);
     third.sync.stop();
     await later();
   });

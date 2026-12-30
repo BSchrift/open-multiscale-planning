@@ -904,6 +904,22 @@ describe("the browser's other copy of a plan", () => {
     b.stop();
   });
 
+  it('signed out before they came back on the other copy, is just theirs, and keeps them signed in', async () => {
+    const b = await twoCopies(null);
+    // The press noted here, on a page closed before it erased anything.
+    await setMeta(b.db, META.signingOut, 'pressed');
+    await b.page.sync.signingOut.start();
+    await b.page.sync.signingOut.confirm([]);
+    void b.page.sync.signingOut.finish();
+    await flush();
+    const back = b.open({ db: b.second });
+    await b.signIn(back.sync);
+    const { state } = await next(b, b.db);
+    expect(state).toBeNull();
+    expect(await session(b)).toBe(true);
+    b.stop();
+  });
+
   it("another account deleted meanwhile leaves this one's unsent change to be asked about", async () => {
     const b = await twoCopies('Never sent');
     await leaving['signed out, and someone else signed in'](b);

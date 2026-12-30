@@ -60,9 +60,15 @@ async function installPool(): Promise<SAHPoolUtil> {
   }
 }
 
-async function stillToSync(file: Uint8Array): Promise<boolean> {
-  const [{ holdsUnsent }, { indexedDbFiles }] = await Promise.all([import('./second-copy'), import('./attachment-files')]);
-  return holdsUnsent(sqlite3, file, await indexedDbFiles.ids());
+/** What to do with the copy in IndexedDB: 'leave' it, too, when it can't be read. */
+async function whatNext(file: Uint8Array): Promise<'go' | 'open' | 'leave'> {
+  try {
+    const [{ secondCopy }, { indexedDbFiles }] = await Promise.all([import('./second-copy'), import('./attachment-files')]);
+    return await secondCopy(sqlite3, file, await indexedDbFiles.ids(), !!(await get('token:auth.session')));
+  } catch (err) {
+    console.error('Reading the copy in IndexedDB failed:', err);
+    return 'leave';
+  }
 }
 
 async function open(): Promise<boolean> {
@@ -75,18 +81,17 @@ async function open(): Promise<boolean> {
   // stays until it has moved.
   const file = await get<Uint8Array<ArrayBuffer>>(FILE).catch(() => undefined);
   if (file?.byteLength) {
-    let unsent: boolean | undefined = false;
+    let next: 'go' | 'open' | 'leave' = 'go';
     if (!pool.getFileNames().includes(NAME)) {
       // A journal an interrupted write left behind belongs to the database being replaced.
       pool.unlink(`${NAME}-journal`);
       await pool.importDb(NAME, file);
     } else {
-      // Beside a database here, it's from a load where the browser refused OPFS. It's opened again until all of it has
-      // synced, and only then goes. One that can't be read is left where it is.
-      unsent = await stillToSync(file).catch((err: unknown) => void console.error('Reading the copy in IndexedDB failed:', err));
+      // Beside a database here, it's from a load where the browser refused OPFS, and goes only once all of it has synced.
+      next = await whatNext(file);
     }
-    if (unsent) return false;
-    if (unsent === false) await remove(FILE);
+    if (next === 'open') return false;
+    if (next === 'go') await remove(FILE);
   }
   driver = sqliteWasmDriver(new pool.OpfsSAHPoolDb(NAME));
   return true;

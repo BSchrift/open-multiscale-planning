@@ -2,13 +2,13 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import { fixedClock } from '../core/clock';
-import { openDb } from '../core/db';
+import { META, openDb, setMeta } from '../core/db';
 import type { Db } from '../core/db';
 import { transact } from '../core/records';
-import { holdsUnsent } from './second-copy';
+import { secondCopy } from './second-copy';
 import { databaseFrom, sqliteWasmDriver } from './sqlite-wasm-driver';
 
-// Whether the copy a load without OPFS kept in IndexedDB may go once OPFS is back (opfs.worker.ts).
+// What becomes of the copy a load without OPFS kept in IndexedDB, once OPFS is back (opfs.worker.ts).
 describe('a copy of the database, as the file IndexedDB keeps', () => {
   let sqlite3: Sqlite3Static;
   beforeAll(async () => void (sqlite3 = await sqlite3InitModule()));
@@ -28,22 +28,30 @@ describe('a copy of the database, as the file IndexedDB keeps', () => {
     await db.run('DELETE FROM outbox');
   };
 
-  it('holds something unsent while a change is waiting to sync', async () => {
-    const waiting = await file((db) => transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' })));
-    expect(await holdsUnsent(sqlite3, waiting, [])).toBe(true);
+  const unsent = (db: Db) => transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }));
+
+  it('goes once nothing in it is waiting to sync, or to upload from here', async () => {
     const synced = await file(async (db) => {
-      await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }));
+      await unsent(db);
       await db.run('DELETE FROM outbox');
     });
-    expect(await holdsUnsent(sqlite3, synced, [])).toBe(false);
+    expect(await secondCopy(sqlite3, synced, [], true)).toBe('go');
+    // A photo another device has yet to upload.
+    expect(await secondCopy(sqlite3, await file(photo), [], true)).toBe('go');
+    expect(await secondCopy(sqlite3, await file(photo), ['photo'], true)).toBe('open');
+    expect(await secondCopy(sqlite3, await file(unsent), [], true)).toBe('open');
   });
 
-  it('holds something unsent while a photo kept here is waiting to upload, and not for one on another device', async () => {
-    expect(await holdsUnsent(sqlite3, await file(photo), ['photo'])).toBe(true);
-    expect(await holdsUnsent(sqlite3, await file(photo), [])).toBe(false);
+  it('with nobody signed in, is opened only when it had synced, so it holds the whole plan', async () => {
+    expect(await secondCopy(sqlite3, await file(unsent), [], false)).toBe('leave');
+    const whole = await file(async (db) => {
+      await unsent(db);
+      await setMeta(db, META.lastSyncAt, '2026-11-02T09:00:00Z');
+    });
+    expect(await secondCopy(sqlite3, whole, [], false)).toBe('open');
   });
 
   it("can't be told when the file can't be read", async () => {
-    await expect(holdsUnsent(sqlite3, new Uint8Array(8192).fill(7), [])).rejects.toThrow();
+    await expect(secondCopy(sqlite3, new Uint8Array(8192).fill(7), [], true)).rejects.toThrow();
   });
 });

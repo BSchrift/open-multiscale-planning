@@ -200,6 +200,27 @@ test('what a load without OPFS wrote is kept until it has synced, though the bro
   await context.close();
 });
 
+test('with nobody signed in, what a load without OPFS wrote never hides the plan on OPFS, and is not thrown away', async ({ playwright, browserName }, info) => {
+  test.slow();
+  const context = await profile(playwright, browserName, info);
+  let page = await context.newPage();
+  await openSeeded(page, [{ type: 'task', fields: { kind: 'inbox', title: 'Kept on OPFS' } }]);
+  await saved(page, 'Kept on OPFS');
+  await page.close();
+  page = await withoutOpfs(context);
+  await openSeeded(page);
+  await capture(page, 'Written without OPFS', info);
+  await saved(page, 'Written without OPFS');
+  await page.close();
+
+  page = await context.newPage();
+  await launch(page, ['Kept on OPFS']);
+  await page.reload();
+  await launch(page, ['Kept on OPFS']);
+  expect(await inIndexedDb(page)).toBe(true);
+  await context.close();
+});
+
 test('without OPFS, keeps the database in IndexedDB as before', async ({ context }, info) => {
   // Phone runs WebKit, whose ephemeral contexts have no OPFS for the worker, as in a private window in Safari.
   const page = phone(info) ? await context.newPage() : await withoutOpfs(context);

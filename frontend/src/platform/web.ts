@@ -191,7 +191,8 @@ export async function createWebPlatform(): Promise<Platform> {
   }
 
   const opfs = await openOpfs();
-  const { db, ...file } = opfs ? { db: await openDb(opfs) } : await openInIndexedDb();
+  // A copy left in IndexedDB beside it (second-copy.ts) may be waiting to upload photos of its own.
+  const { db, ...file } = opfs ? { db: await openDb(opfs), copyLeft: !!(await get(FILE).catch(() => undefined)) } : await openInIndexedDb();
 
   const lifecycle = memoryLifecycle();
   document.addEventListener('visibilitychange', () => {

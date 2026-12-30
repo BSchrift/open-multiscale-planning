@@ -118,6 +118,8 @@ export interface Platform {
   openExternal(url: string): Promise<void>;
   /** Only in a browser: takes this tab to a URL, in place of the page, so Back doesn't return to it. */
   goTo?(url: string): void;
+  /** Only in a browser: another copy of the database is left beside this one, whose files are kept in `files` too. */
+  readonly copyLeft?: boolean;
   /** Only where changes wait to be written to disk: writes them now, and rejects when it can't. */
   saveNow?(): Promise<void>;
   /**

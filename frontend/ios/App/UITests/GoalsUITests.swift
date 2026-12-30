@@ -334,16 +334,6 @@ private extension XCUIApplication {
     }
 
     /**
-     * Taps the last button of a name, once there is one. A sheet's own Close comes after the backdrop's, which has the
-     * same name, and a question asked in place, such as Drop's, has a Cancel after its dialog's own.
-     */
-    func tapLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let named = page.buttons.matching(NSPredicate(format: "label == %@", label))
-        MultiscaleUITests.exists(named.firstMatch, file: file, line: line)
-        named.element(boundBy: named.count - 1).tap()
-    }
-
-    /**
      * Taps a toast away. With toastsStay each stays until a tap, and one at the foot of the screen sits over what's
      * there, where a tap lands on the toast instead.
      */

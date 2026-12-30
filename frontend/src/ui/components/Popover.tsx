@@ -53,6 +53,13 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
       const up = el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
       el.style.setProperty('--room', `${up ? above : below}px`);
+      // Moved in from a side of the page that would cut it off: hung from the end of a row in a narrow column, it can
+      // reach under the sidebar.
+      el.style.translate = '';
+      const [box, page] = [el.getBoundingClientRect(), el.closest('.pane')?.getBoundingClientRect()];
+      const [left, right] = [Math.max(0, page?.left ?? 0) + EDGE / 2, Math.min(window.innerWidth, page?.right ?? window.innerWidth) - EDGE / 2];
+      const by = box.left < left ? left - box.left : Math.min(0, right - box.right);
+      if (box.width && by) el.style.translate = `${by}px`;
     };
     measure();
     const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);

@@ -44,8 +44,8 @@ export function createSigningOut(deps: {
   save?(): Promise<void>;
 }) {
   const { db, auth } = deps;
-  /** Pressed in this page, which may still ask, so it goes on showing the plan. */
-  let asking = false;
+  /** The press this page is at, which may still ask, so it goes on showing the plan. */
+  let asking: object | null = null;
   /** What the person agreed to lose, once they've gone ahead in this page. */
   let agreed: readonly string[] | null = null;
   let finishing: Promise<boolean> | null = null;
@@ -127,15 +127,18 @@ export function createSigningOut(deps: {
     unsynced,
     /** Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. */
     async start(): Promise<{ left: string[]; error: SyncErrorCode | null }> {
-      asking = true;
+      asking = {};
       await note('pressed');
       const error = await lastSync();
       return { left: await unsynced(), error };
     },
     /** Stays signed in, with everything as it was. */
     async cancel(): Promise<void> {
+      const mine = asking;
       await note(null);
-      asking = false;
+      // Unless Sign out was pressed again meanwhile.
+      if (asking !== mine) return;
+      asking = null;
       agreed = null;
     },
     /** Goes ahead, agreeing to lose these changes. The plan goes from the screen, and finish does the rest. */
@@ -143,7 +146,7 @@ export function createSigningOut(deps: {
       agreed = ids;
       // Noted already where a sign out began it, unless the account was deleted meanwhile, which says so instead.
       if (!asking) await note('pressed');
-      asking = false;
+      asking = null;
       db.notifyChanged({ source: 'status' });
     },
     /**

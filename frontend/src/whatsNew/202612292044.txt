@@ -1,1 +1,1 @@
-On Plan, each goal's card names its projects, and pressing one opens it.
+On Plan, each goal's card lists its projects, and a tap opens one with its tasks and notes.

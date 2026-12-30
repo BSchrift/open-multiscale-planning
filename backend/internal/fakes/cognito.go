@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	stdsync "sync"
 	"time"
 )
@@ -53,11 +54,17 @@ func (c *Clock) Set(at time.Time) {
 // in, with no page. As the pool's classic pages do, it remembers a browser that signed in for an hour, whatever prompt
 // says, and lets it back in as that user until /logout ends it. Of the pool's own API it has ListUsers by email, which make storage-quota uses to find a person's
 // sub, ListUsers by sub and AdminDeleteUser, which deleting an account uses.
+//
+// Someone who has turned on an authenticator app is asked for its code on a page, whichever way they sign in, and the
+// sign-in pages, emails and calls that takes are in cognito_codes.go. pooltest checks those here and on the real pool.
 type Cognito struct {
 	issuer, clientID string
 	now              func() time.Time
-	key              *rsa.PrivateKey
-	kid              string
+	// Pages asks for a password on a page, as the real pool does, of the accounts MakeAccount made, rather than signing
+	// anyone straight in.
+	Pages bool
+	key   *rsa.PrivateKey
+	kid   string
 
 	mu      stdsync.Mutex
 	codes   map[string]authCode
@@ -68,11 +75,21 @@ type Cognito struct {
 	deleted map[string]bool
 	// signedIn maps each sub tokens were issued for to its username, for ListUsers by sub.
 	signedIn map[string]string
+	// clients are the sign-in clients by id, the app's among them.
+	clients map[string]PoolClient
+	// accounts are the usernames with more to know than their name: a password, or an authenticator app.
+	accounts map[string]*poolAccount
+	// waiting are the sign-ins part way through the pages, by the session their form carries.
+	waiting map[string]waitingSignIn
+	// revoked are the sign-ins ended by revoking their refresh token, whose access tokens the pool takes no more.
+	revoked map[string]bool
+	mail    map[string][]string
 }
 
 type authCode struct {
-	username, challenge, redirect string
-	expires, authTime             time.Time
+	signInRequest
+	username          string
+	expires, authTime time.Time
 }
 
 // session keeps when its sign-in happened, and a code it's let in with carries that. AWS doesn't say which time the real
@@ -84,7 +101,9 @@ type session struct {
 
 // refreshGrant keeps when its sign-in happened, which every token it refreshes carries as auth_time, as Cognito's do.
 type refreshGrant struct {
-	username string
+	username, clientID, scope string
+	// origin names the sign-in every token refreshed from it came from.
+	origin   string
 	expires  time.Time
 	authTime time.Time
 }
@@ -98,6 +117,8 @@ func NewCognito(issuer, clientID string, now func() time.Time) (*Cognito, error)
 	return &Cognito{
 		issuer: issuer, clientID: clientID, now: now, key: key, kid: randomToken()[:16],
 		codes: map[string]authCode{}, refresh: map[string]refreshGrant{}, sessions: map[string]session{}, deleted: map[string]bool{}, signedIn: map[string]string{},
+		clients:  map[string]PoolClient{clientID: {ID: clientID, Scopes: []string{"openid", "email"}}},
+		accounts: map[string]*poolAccount{}, waiting: map[string]waitingSignIn{}, revoked: map[string]bool{}, mail: map[string][]string{},
 	}, nil
 }
 
@@ -112,6 +133,14 @@ func (c *Cognito) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.adminAPI(w, r)
 	case "GET /oauth2/authorize", "GET /login":
 		c.authorize(w, r)
+	case "POST /login":
+		c.takePassword(w, r)
+	case "POST /mfa":
+		c.takeCode(w, r)
+	case "GET /forgotPassword", "POST /forgotPassword":
+		c.forgotPassword(w, r)
+	case "POST /confirmForgotPassword":
+		c.newPassword(w, r)
 	case "POST /oauth2/token":
 		c.token(w, r)
 	case "POST /oauth2/revoke":
@@ -133,27 +162,21 @@ func (c *Cognito) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Cognito) authorize(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	redirect := q.Get("redirect_uri")
-	if q.Get("response_type") != "code" || q.Get("client_id") != c.clientID || redirect == "" ||
-		q.Get("code_challenge") == "" || q.Get("code_challenge_method") != "S256" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+	request, refused := c.signInRequest(r.URL.Query())
+	if refused != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": refused})
 		return
 	}
-	target, err := url.Parse(redirect)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
-		return
-	}
-	username := q.Get("username")
-	if username == "" {
+	username, authTime := r.URL.Query().Get("username"), c.now()
+	named := username != ""
+	if !named {
 		username = defaultUsername
 	}
-	authTime := c.now()
 	c.mu.Lock()
+	returning := false
 	if cookie, err := r.Cookie(sessionCookie); err == nil {
 		if s, found := c.sessions[cookie.Value]; found && !authTime.After(s.expires) && !c.deleted[s.username] {
-			username, authTime = s.username, s.authTime
+			username, authTime, returning = s.username, s.authTime, true
 		}
 	}
 	gone := c.deleted[username]
@@ -163,20 +186,25 @@ func (c *Cognito) authorize(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "access_denied"})
 		return
 	}
+	switch {
+	case returning:
+		c.letIn(w, r, request, username, authTime)
+	case c.Pages && !named:
+		c.passwordPage(w, request, "")
+	default:
+		c.passwordTaken(w, r, request, username)
+	}
+}
+
+// letIn ends a sign-in: back to the client with a code, and the browser remembered.
+func (c *Cognito) letIn(w http.ResponseWriter, r *http.Request, request signInRequest, username string, authTime time.Time) {
 	code, browser := randomToken(), randomToken()
 	c.mu.Lock()
-	c.codes[code] = authCode{username, q.Get("code_challenge"), redirect, c.now().Add(codeTTL), authTime}
+	c.codes[code] = authCode{request, username, c.now().Add(codeTTL), authTime}
 	c.sessions[browser] = session{username, authTime.Add(sessionTTL), authTime}
 	c.mu.Unlock()
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: browser, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
-
-	params := target.Query()
-	params.Set("code", code)
-	if state := q.Get("state"); state != "" {
-		params.Set("state", state)
-	}
-	target.RawQuery = params.Encode()
-	http.Redirect(w, r, target.String(), http.StatusFound)
+	http.Redirect(w, r, request.back(url.Values{"code": {code}}), http.StatusFound)
 }
 
 // logout ends the browser's session, then goes back to the app, or on to a new sign-in given one's parameters in place of
@@ -203,33 +231,38 @@ func (c *Cognito) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Cognito) token(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil || r.PostForm.Get("client_id") != c.clientID {
+	client, ok := c.clientOf(r)
+	if !ok {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_client"})
 		return
 	}
 	switch r.PostForm.Get("grant_type") {
 	case "authorization_code":
-		c.exchangeCode(w, r.PostForm)
+		c.exchangeCode(w, client, r.PostForm)
 	case "refresh_token":
-		c.useRefreshToken(w, r.PostForm)
+		c.useRefreshToken(w, client, r.PostForm)
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unsupported_grant_type"})
 	}
 }
 
-// revoke ends a refresh token, as signing out does.
+// revoke ends a refresh token, as signing out does, and with it the access tokens its sign-in gave.
 func (c *Cognito) revoke(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil || r.PostForm.Get("client_id") != c.clientID {
+	client, ok := c.clientOf(r)
+	if !ok {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_client"})
 		return
 	}
 	c.mu.Lock()
-	delete(c.refresh, r.PostForm.Get("token"))
+	if grant, found := c.refresh[r.PostForm.Get("token")]; found && grant.clientID == client.ID {
+		c.revoked[grant.origin] = true
+		delete(c.refresh, r.PostForm.Get("token"))
+	}
 	c.mu.Unlock()
 	w.WriteHeader(http.StatusOK)
 }
 
-func (c *Cognito) exchangeCode(w http.ResponseWriter, form url.Values) {
+func (c *Cognito) exchangeCode(w http.ResponseWriter, client PoolClient, form url.Values) {
 	code := form.Get("code")
 	c.mu.Lock()
 	grant, found := c.codes[code]
@@ -237,7 +270,7 @@ func (c *Cognito) exchangeCode(w http.ResponseWriter, form url.Values) {
 	c.mu.Unlock()
 	sum := sha256.Sum256([]byte(form.Get("code_verifier")))
 	verified := base64.RawURLEncoding.EncodeToString(sum[:])
-	if !found || c.now().After(grant.expires) || grant.redirect != form.Get("redirect_uri") ||
+	if !found || grant.clientID != client.ID || c.now().After(grant.expires) || grant.redirect != form.Get("redirect_uri") ||
 		subtle.ConstantTimeCompare([]byte(verified), []byte(grant.challenge)) != 1 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 		return
@@ -245,21 +278,22 @@ func (c *Cognito) exchangeCode(w http.ResponseWriter, form url.Values) {
 	refresh := randomToken()
 	now := c.now()
 	c.mu.Lock()
-	c.refresh[refresh] = refreshGrant{grant.username, now.Add(refreshTokenTTL), grant.authTime}
+	signIn := refreshGrant{grant.username, client.ID, grant.scope, randomToken(), now.Add(refreshTokenTTL), grant.authTime}
+	c.refresh[refresh] = signIn
 	c.mu.Unlock()
-	c.writeTokens(w, grant.username, refresh, grant.authTime)
+	c.writeTokens(w, signIn, refresh)
 }
 
-func (c *Cognito) useRefreshToken(w http.ResponseWriter, form url.Values) {
+func (c *Cognito) useRefreshToken(w http.ResponseWriter, client PoolClient, form url.Values) {
 	c.mu.Lock()
 	grant, found := c.refresh[form.Get("refresh_token")]
 	gone := c.deleted[grant.username]
 	c.mu.Unlock()
-	if !found || gone || c.now().After(grant.expires) {
+	if !found || gone || grant.clientID != client.ID || c.now().After(grant.expires) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 		return
 	}
-	c.writeTokens(w, grant.username, "", grant.authTime)
+	c.writeTokens(w, grant, "")
 }
 
 // The ListUsers filters the stand-in takes: an exact email, or an exact sub.
@@ -270,15 +304,16 @@ var (
 
 // adminAPI answers the pool's own API, as the AWS CLI and SDK call it.
 func (c *Cognito) adminAPI(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Filter, Username string }
+	var body poolCall
 	if json.NewDecoder(r.Body).Decode(&body) != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"__type": "InvalidParameterException"})
 		return
 	}
-	switch r.Header.Get("X-Amz-Target") {
-	case "AWSCognitoIdentityProviderService.ListUsers":
+	operation := strings.TrimPrefix(r.Header.Get("X-Amz-Target"), "AWSCognitoIdentityProviderService.")
+	switch operation {
+	case "ListUsers":
 		c.listUsers(w, body.Filter)
-	case "AWSCognitoIdentityProviderService.AdminDeleteUser":
+	case "AdminDeleteUser":
 		c.mu.Lock()
 		gone := c.deleted[body.Username]
 		c.deleted[body.Username] = true
@@ -294,7 +329,7 @@ func (c *Cognito) adminAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{})
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"__type": "InvalidParameterException"})
+		c.codeCall(w, operation, body)
 	}
 }
 
@@ -334,22 +369,8 @@ func subOf(username string) string {
 
 // writeTokens sends a new pair. A refresh response carries no refresh token, like a pool without rotation. Both carry
 // auth_time, when the sign-in they come from happened.
-func (c *Cognito) writeTokens(w http.ResponseWriter, username, refresh string, authTime time.Time) {
-	now := c.now()
-	c.mu.Lock()
-	c.signedIn[subOf(username)] = username
-	c.mu.Unlock()
-	common := map[string]any{
-		"iss": c.issuer, "sub": subOf(username), "iat": now.Unix(), "exp": now.Add(accessTokenTTL).Unix(),
-		"jti": randomToken(), "username": username, "auth_time": authTime.Unix(),
-	}
-	access, err := c.sign(common, map[string]any{"token_use": "access", "client_id": c.clientID, "scope": "openid"})
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "server_error"})
-		return
-	}
-	// The real pool signs in by email, so the username stands for it.
-	id, err := c.sign(common, map[string]any{"token_use": "id", "aud": c.clientID, "email": username})
+func (c *Cognito) writeTokens(w http.ResponseWriter, signIn refreshGrant, refresh string) {
+	access, id, err := c.tokensFor(signIn)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "server_error"})
 		return
@@ -361,6 +382,23 @@ func (c *Cognito) writeTokens(w http.ResponseWriter, username, refresh string, a
 		body["refresh_token"] = refresh
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+func (c *Cognito) tokensFor(signIn refreshGrant) (access, id string, err error) {
+	now, username := c.now(), signIn.username
+	c.mu.Lock()
+	c.signedIn[subOf(username)] = username
+	c.mu.Unlock()
+	common := map[string]any{
+		"iss": c.issuer, "sub": subOf(username), "iat": now.Unix(), "exp": now.Add(accessTokenTTL).Unix(),
+		"jti": randomToken(), "origin_jti": signIn.origin, "username": username, "auth_time": signIn.authTime.Unix(),
+	}
+	if access, err = c.sign(common, map[string]any{"token_use": "access", "client_id": signIn.clientID, "scope": signIn.scope}); err != nil {
+		return "", "", err
+	}
+	// The real pool signs in by email, so the username stands for it.
+	id, err = c.sign(common, map[string]any{"token_use": "id", "aud": signIn.clientID, "email": username})
+	return access, id, err
 }
 
 func (c *Cognito) sign(claims ...map[string]any) (string, error) {

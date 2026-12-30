@@ -292,7 +292,7 @@ const MARKS: readonly { mark: Mark; word: string; drawn: ReactNode }[] = [
   { mark: 'some', word: 'Some', drawn: <AnswerBadge answer="partly" /> },
   { mark: 'skipped', word: 'Skipped', drawn: <AnswerBadge answer="notdone" /> },
   { mark: 'unanswered', word: 'No answer', drawn: <AnswerBadge answer="none" /> },
-  { mark: 'untimed', word: 'No time', drawn: <i className="kuntimed" aria-hidden="true" /> },
+  { mark: 'untimed', word: 'Unscheduled', drawn: <i className="kuntimed" aria-hidden="true" /> },
 ];
 const OFF: Partial<Record<NonNullable<Mark>, string>> = { away: 'Away', paused: 'Paused' };
 

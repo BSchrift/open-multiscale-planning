@@ -168,4 +168,23 @@ for (const [width, height] of [[320, 568], [360, 740], [390, 844]] as const) {
     await expect(card(page).getByText(`You partly kept ${LONG_NAME} over the last four weeks.`)).toBeVisible();
     expect(await inside('.kcard')).toEqual({ words: true, page: true, right: true });
   });
+
+  test(`the key to a practice's weeks fits its popup on a phone ${width} wide, every mark with its word on one line`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the phone’s layout');
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, practiceSeeds('2026-11-09', 'all', { title: 'Stretching', per: 'day', target_min: 45, days: [0, 1, 2, 3, 4, 5, 6] }, ['DDSK?..', 'DDSK?..', 'DDSK?..', 'DDSK?..']));
+    await settled(page);
+    await fromPlan(page);
+    await card(page).locator('.kopen').click();
+    const key = page.getByRole('dialog', { name: 'Stretching' }).locator('.kkey');
+    await key.scrollIntoViewIfNeeded();
+    await expect(key.locator('> span')).toHaveText(['Did it', 'Some', 'Skipped', 'No answer', 'Unscheduled']);
+    const drawn = await key.evaluate((e) => {
+      const [k, line] = [e.getBoundingClientRect(), parseFloat(getComputedStyle(e).lineHeight)];
+      return [...e.children].map((c) => ((r) => r.left >= k.left - 1 && r.right <= k.right + 1 && r.height < 2 * line)(c.getBoundingClientRect()));
+    });
+    expect(drawn).toEqual([true, true, true, true, true]);
+    await page.screenshot({ path: info.outputPath(`key-${width}.png`) });
+  });
 }

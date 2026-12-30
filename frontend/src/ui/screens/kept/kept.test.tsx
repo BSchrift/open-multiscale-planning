@@ -290,6 +290,14 @@ describe("the practice's popup", () => {
     await waitFor(async () => expect(await row('Strength')).toHaveFocus());
   });
 
+  it('says a day it was never given a time was Unscheduled, in its weeks and their key', async () => {
+    await open('analytics', some);
+    await userEvent.click(await row('Stretch'));
+    const record = within(await screen.findByRole('dialog', { name: 'Stretch' })).getByRole('region', { name: 'Last four weeks' });
+    expect(within(within(record).getByRole('row', { name: /^Oct 19/ })).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Did it', ...Array<string>(6).fill('Unscheduled'), '1 of 7']);
+    expect([...record.querySelectorAll('.kkey > span')].map((e) => e.textContent)).toEqual(['Did it', 'Unscheduled']);
+  });
+
   it('keeps a schedule edited by hand through Keep it as it is, and lets it go for one a button saves', async () => {
     const t = await open('analytics', STRENGTH);
     for (const [button, count] of [[/^Keep it as it is/, '4 times a week'], [/^Make it twice a week/, '2 times a week']] as const) {

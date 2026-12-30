@@ -14,8 +14,8 @@ const FILLS: readonly [string, Weekday[]][] = [
   ['Weekends', [5, 6]],
 ];
 
-/** error shows under the chips, tied to Monday, which firstRef reaches so focus can go there. */
-export function DayChips(props: { legend: string; days: readonly Weekday[]; onChange(days: Weekday[]): void; error?: string; firstRef?: Ref<HTMLInputElement> }) {
+/** error shows under the chips, tied to Monday, which firstRef reaches so focus can go there. quiet: the fills as plain words. */
+export function DayChips(props: { legend: string; quiet?: boolean; days: readonly Weekday[]; onChange(days: Weekday[]): void; error?: string; firstRef?: Ref<HTMLInputElement> }) {
   const errorId = useId();
   const toggle = (d: Weekday) =>
     props.onChange(props.days.includes(d) ? props.days.filter((x) => x !== d) : [...props.days, d].sort((a, b) => a - b));
@@ -24,7 +24,7 @@ export function DayChips(props: { legend: string; days: readonly Weekday[]; onCh
       <legend className="small quiet">{props.legend}</legend>
       <div className="daychipfill" role="group" aria-label="Fill in days">
         {FILLS.map(([label, days]) => (
-          <Button key={label} type="button" size="compact" onClick={() => props.onChange(days)}>
+          <Button key={label} variant={props.quiet ? 'quiet' : 'secondary'} type="button" size="compact" onClick={() => props.onChange(days)}>
             {label}
           </Button>
         ))}

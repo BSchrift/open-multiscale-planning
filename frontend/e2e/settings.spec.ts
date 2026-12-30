@@ -83,7 +83,7 @@ test('edits settings in place', async ({ page }, info) => {
   await expect(hours.getByText('105h a week for projects and 105h for one offs, before 2h of calendar busy time next week.')).toBeVisible();
   await hours.getByRole('button', { name: 'Add unavailable time' }).click();
   const lunch = hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' });
-  await lunch.getByRole('combobox', { name: 'Days' }).selectOption('weekdays');
+  await lunch.getByRole('button', { name: 'Weekdays' }).click();
   await expect(hours.getByText(/^100h a week for projects and 100h for one offs/)).toBeVisible();
   // A click, as uncheck() wants the box changed at once, and it shows what was saved, a moment later.
   await lunch.getByRole('group', { name: 'Closed to' }).getByRole('checkbox', { name: 'One offs' }).click();
@@ -94,7 +94,8 @@ test('edits settings in place', async ({ page }, info) => {
   await expect(page.locator('.toast')).toContainText('Removed unavailable time 12pm to 1pm.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(lunch.getByRole('checkbox', { name: 'One offs' })).not.toBeChecked();
-  await expect(lunch.getByRole('combobox', { name: 'Days' })).toHaveValue('weekdays');
+  await expect(lunch.getByRole('checkbox', { name: 'Friday' })).toBeChecked();
+  await expect(lunch.getByRole('checkbox', { name: 'Saturday' })).not.toBeChecked();
   await lunch.getByRole('button', { name: 'Remove 12pm to 1pm' }).click();
   await expect(hours.getByRole('group', { name: /^Unavailable, / })).toHaveCount(1);
 
@@ -102,7 +103,7 @@ test('edits settings in place', async ({ page }, info) => {
   const cal = p.getByRole('region', { name: 'Google Calendar' });
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   await expect(cal.getByText('Last pushed 1:58pm')).toBeVisible();
-  await cal.getByRole('combobox', { name: 'Work' }).selectOption('info');
+  await cal.getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Information only' }).click();
   await expect(hours.getByText('105h a week for projects and 105h for one offs.')).toBeVisible();
   await cal.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText('Sign in first.')).toBeVisible();
@@ -122,7 +123,7 @@ test('edits settings in place', async ({ page }, info) => {
   await expect(rem.getByText('15 minutes', { exact: true })).toBeVisible();
   const pauseNote = rem.getByText('A paused block also gets one reminder after 30 minutes.');
   await expect(pauseNote).toBeVisible();
-  await rem.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }).click();
+  await rem.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" }).click();
   await expect(rem.getByRole('slider', { name: 'After' })).toHaveCount(0);
   await expect(pauseNote).toHaveCount(0);
 
@@ -147,8 +148,8 @@ test('edits settings in place', async ({ page }, info) => {
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
   }
-  await expect(pane(page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByRole('combobox', { name: 'Work' })).toHaveValue('info');
-  await expect(pane(page, 'Settings').getByRole('region', { name: 'Reminders' }).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
+  await expect(pane(page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Information only' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(pane(page, 'Settings').getByRole('region', { name: 'Reminders' }).getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

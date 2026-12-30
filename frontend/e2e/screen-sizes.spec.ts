@@ -1012,3 +1012,38 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     }
   });
 }
+
+// Settings' rows: every switch, button and choice ends where its card's rows do, inside the row, each choice whole, and an
+// unavailable time's seven days fit, on the phone at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Settings' rows at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [
+      ...records,
+      { type: 'calendar_source', id: 'src1', fields: { google_id: 'a', name: 'Holidays in the United States and its territories', mode: 'info' } },
+      { type: 'calendar', id: 'calendar', fields: { connected: true, synced_at: at(4, 13), events: [] } },
+    ]);
+    await openSettings(page);
+    await settled(page);
+    const settings = pane(page, 'Settings');
+    for (const text of phone ? [17, 53] : [17]) {
+      if (text > 17) await textSize(page, text);
+      await expect(settings.getByRole('switch').first()).toBeVisible();
+      const off = await settings.evaluate((p) =>
+        [...p.querySelectorAll<HTMLElement>('.settingtrail, .switchtrack')].flatMap((e) => {
+          const [end, row] = [e.getBoundingClientRect(), e.closest('.setting')!.getBoundingClientRect()];
+          return Math.abs(end.right - row.right) > 1 || end.left < row.left - 1 ? [`${e.closest('.setting')!.textContent!.slice(0, 40)}: ${end.left} to ${end.right} in ${row.left} to ${row.right}`] : [];
+        }),
+      );
+      expect(off, `out of line at ${text}pt`).toEqual([]);
+      const cut = await settings.evaluate((p) => [...p.querySelectorAll<HTMLElement>('.seg > button, .daychip')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.setting')!.getBoundingClientRect().right + 1).map((b) => b.textContent));
+      expect(cut, `cut at ${text}pt`).toEqual([]);
+      await noSideways(page, `Settings at ${text}pt`);
+      if (phone) for (const control of await settings.locator('.switch, .seg > button, .daychip').all()) expect((await box(control)).height).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

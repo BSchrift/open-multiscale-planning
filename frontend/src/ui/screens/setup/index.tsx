@@ -188,7 +188,7 @@ export default function Screen(props: ScreenProps) {
           </h1>
           <p className="quiet">Planning keeps these times free.</p>
           <div className="card stack8">
-            <UnavailableList layout={layout} />
+            <UnavailableList />
           </div>
           <div className="row">
             {back}

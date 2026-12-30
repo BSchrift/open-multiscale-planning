@@ -379,6 +379,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
+- **A row in Settings** (`SettingRow` and `SwitchRow`, `screens/settings/Rows.tsx`): its words and one line about it, then
+  its control at the card's end, in one column down the card. On and off is a `Switch`, two or three choices a `Segmented`,
+  and a tick only says which of several something counts for, as Closed to does. Where the two don't fit on a line, and at
+  the large text sizes, the control goes under the words.
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the

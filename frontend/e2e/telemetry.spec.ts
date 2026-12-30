@@ -137,7 +137,7 @@ test('Diagnostics off in Settings drops what waits to be sent and sends nothing 
   await page.reload();
   await expect.poll(() => api.syncs).toBe(1);
   await goSettings(page, phone);
-  const reports = page.getByRole('checkbox', { name: 'Send diagnostics' });
+  const reports = page.getByRole('switch', { name: 'Send diagnostics' });
   await expect(reports).toBeChecked();
   // Its start waits up to a minute to be sent, and now never is.
   await reports.uncheck();

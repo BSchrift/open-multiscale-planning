@@ -499,7 +499,7 @@ test('edits settings offline', async ({ page, context }, info) => {
 
   const hours = p.getByRole('region', { name: 'Unavailable hours' });
   await hours.getByRole('button', { name: 'Add unavailable time' }).click();
-  await hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' }).getByRole('combobox', { name: 'Days' }).selectOption('weekdays');
+  await hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' }).getByRole('button', { name: 'Weekdays' }).click();
   await expect(hours.getByText(/^100h a week for projects and 100h for one offs/)).toBeVisible();
 
   const away = p.getByRole('region', { name: 'Away dates' });
@@ -509,7 +509,7 @@ test('edits settings offline', async ({ page, context }, info) => {
   await expect(away.getByText('Dec 20 to Dec 28')).toBeVisible();
 
   const reminders = p.getByRole('region', { name: 'Reminders' });
-  await reminders.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }).click();
+  await reminders.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" }).click();
   await expect(reminders.getByRole('slider', { name: 'After' })).toHaveCount(0);
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ reminders: { check_in: false } });
   await expectSaved(page, 'settings', 'settings', { reminders: { check_in: false } });
@@ -518,6 +518,6 @@ test('edits settings offline', async ({ page, context }, info) => {
   await tab(page, phone, 'Settings');
   await expect(hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' })).toBeVisible();
   await expect(away.getByText('Dec 20 to Dec 28')).toBeVisible();
-  await expect(reminders.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
+  await expect(reminders.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
   expectOffline(offline);
 });

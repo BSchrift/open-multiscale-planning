@@ -1,0 +1,1 @@
+In Settings, on and off are switches, and choices sit side by side at the end of their row.

@@ -71,6 +71,9 @@ const oldSavesNotes = () => {
 const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to test.';
 
 /** Notes what the page logs as an error, such as a query the database refused. */
+/** An on-off setting: a switch, or in the bundle before a tick. */
+const onOff = (page: Page, name: string) => pane(page, 'Settings').getByRole('switch', { name }).or(pane(page, 'Settings').getByRole('checkbox', { name }));
+
 function consoleErrors(page: Page, errors: string[], name: Bundle) {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`${name}: ${message.text()}`);
@@ -722,20 +725,20 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
     await go(page, 'Settings');
-    const weekly = () => pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" });
+    const weekly = () => onOff(page, "Remind me when next week's planning has no time");
     await weekly().click();
     await expect(weekly()).not.toBeChecked();
 
     // The bundle before writes the reminders back whole when it changes one.
     page = await relaunch(page, 'old', errors);
     await go(page, 'Settings');
-    await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await onOff(page, 'Ask at block end').click();
+    await expect(onOff(page, 'Ask at block end')).not.toBeChecked();
 
     page = await relaunch(page, 'new', errors);
     await go(page, 'Settings');
     await expect(weekly()).not.toBeChecked();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await expect(onOff(page, 'Ask at block end')).not.toBeChecked();
     expect(errors).toEqual([]);
   });
 
@@ -882,8 +885,8 @@ test.describe('one device', () => {
     await expect(page.locator('.toast')).toContainText('Added Buy a bike lock to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
     await go(page, 'Settings');
-    await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await onOff(page, 'Ask at block end').click();
+    await expect(onOff(page, 'Ask at block end')).not.toBeChecked();
     // Each change landed, and every tag and colour is still there.
     expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ kind: 'one_off' });
     expect(await readRecord(page, 'task', 'tp1')).toMatchObject({ title: 'Outline chapters six and seven' });

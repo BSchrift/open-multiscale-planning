@@ -55,7 +55,7 @@ test('Settings has each section in order, Keyboard and Tags on desktop alone, an
 test('desktop: Keyboard turns single-key shortcuts on for this device, and they stay on after a reload', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   const errors = await open(page, false);
-  const keys = section(page, 'Keyboard').getByRole('checkbox', { name: 'Single-key shortcuts' });
+  const keys = section(page, 'Keyboard').getByRole('switch', { name: 'Single-key shortcuts' });
   await expect(keys).not.toBeChecked();
   await keys.check();
   await reload(page, false);
@@ -72,16 +72,16 @@ test('Reminders: Notify at block start, Ask at block end and the planning remind
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   const rem = section(page, 'Reminders');
-  const toggles = ['Notify at block start', 'Ask at block end', "Remind me when next week's planning has no time"].map((name) => rem.getByRole('checkbox', { name }));
+  const toggles = ['Notify at block start', 'Ask at block end', "Remind me when next week's planning has no time"].map((name) => rem.getByRole('switch', { name }));
   for (const toggle of toggles) {
     await expect(toggle).toBeChecked();
-    if (phone) await expectTapTarget(toggle.locator('xpath=ancestor::label'));
-    // A click, as uncheck() wants the box changed at once, and it shows what was saved, a moment later.
+    if (phone) await expectTapTarget(toggle);
+    // It shows what was saved, a moment later.
     await toggle.click();
     await expect(toggle).not.toBeChecked();
   }
   // Each one alone: Ask if I've started is still on, with its delay.
-  await expect(rem.getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" })).toBeChecked();
+  await expect(rem.getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).toBeChecked();
   await expect(rem.getByRole('slider', { name: 'After' })).toBeVisible();
   expect((await readRecord(page, 'settings', 'settings'))?.reminders).toEqual({ block_start: false, check_in: true, check_in_delay_min: 5, block_end: false, planning: false });
 
@@ -183,7 +183,7 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   expect(errors).toEqual([]);
 });
 
-test("Unavailable hours: Closed to's two ticks line up under each other, One offs' edge out in the margin", async ({ page }, info) => {
+test("Unavailable hours: Closed to's two ticks are on one line", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   const hours = section(page, 'Unavailable hours');
@@ -191,7 +191,7 @@ test("Unavailable hours: Closed to's two ticks line up under each other, One off
   const row = hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' });
   const [projects, oneOffs] = [row.getByRole('checkbox', { name: 'Projects' }), row.getByRole('checkbox', { name: 'One offs' })];
   await expect(oneOffs).toBeVisible();
-  if (phone) expect(Math.abs((await oneOffs.boundingBox())!.x - (await projects.boundingBox())!.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await oneOffs.boundingBox())!.y - (await projects.boundingBox())!.y)).toBeLessThanOrEqual(0.5);
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath(`closed-to-${info.project.name}.png`) });
 });

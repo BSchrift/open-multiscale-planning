@@ -73,6 +73,25 @@ func TestAnyWellFormedRecordTypeIsAccepted(t *testing.T) {
 	}
 }
 
+// A practice's list of what held before each change and pause, and when Keep it as it is was pressed, are fields this
+// server has no rule for, so an app that has them can be released first.
+func TestAPracticesPastPlansAreAccepted(t *testing.T) {
+	fields := `{"sessions":{"v":2,"c":"` + goodClock + `"},
+		"was":{"v":[{"until":"2026-11-04","paused":true},{"until":"2026-10-28","days":[0,2,4]},{"until":"2026-10-05","sessions":3}],"c":"` + goodClock + `"},
+		"kept_as_is_at":{"v":"2026-11-18T20:00:00Z","c":"` + goodClock + `"}}`
+	req, err := ParseRequest([]byte(change("practice", "p", fields)), testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := req.Changes[0].Fields
+	if was, ok := got["was"].V.([]any); !ok || len(was) != 3 || got["kept_as_is_at"].V != "2026-11-18T20:00:00Z" {
+		t.Fatalf("got %#v", got)
+	}
+	if _, err := ParseRequest([]byte(change("practice", "p", field("was", `null`, goodClock))), testNow); err != nil {
+		t.Fatalf("cleared by an Undo: %v", err)
+	}
+}
+
 func change(recordType, id, fields string) string {
 	return fmt.Sprintf(`{"changes":[{"type":%q,"id":%q,"fields":%s}]}`, recordType, id, fields)
 }

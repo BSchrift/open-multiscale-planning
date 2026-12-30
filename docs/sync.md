@@ -16,6 +16,14 @@ What a feature has to read back is kept on the records the change touched, where
   with its project that are still cancelled, and clears the mark with `cancelled_at`. A milestone still counts them,
   since they were never done. A task the person cancelled is never marked.
 - **`paused_on`** on a project is the day it was paused. Resume moves open dates by the days since, and clears it.
+- **`was`** on a practice is what held before each change of its days or count, each pause and each resume, the latest
+  first, at most 8: `{ until, days }`, `{ until, sessions }` or `{ until, paused: true }`. It's written in the same change,
+  and Undo puts the old list back (`withWas` in `src/core/slots.ts`). Two devices can each add to it, so when both change
+  one practice before either syncs, the later change and its list win and the other's entry is lost. Older apps keep the
+  list and make those changes without it. Then the plan as it is stands for the weeks before too, but for a pause of
+  theirs resumed here, whose first day `state`'s clock gives.
+- **`kept_as_is_at`** on a practice is when Keep it as it is was last pressed. Weeks before it no longer argue for a
+  change, as with `estimates_raised_at` on a project.
 - **`paused_at`** and **`paused_min`** on a time block are the pause under way and the pauses already over. Resume
   writes `paused_min` and the block's `end` as values, never as increments, so two devices resuming the same pause
   agree to within a minute rather than adding it twice. A block that has ended or been answered never shows as paused,

@@ -13,12 +13,19 @@ export interface Seed {
   type: string;
   id?: string;
   fields: Record<string, unknown>;
+  /** Written on Jan 5, 2026, as its fields' clocks say, rather than as the test starts. */
+  old?: true;
 }
+const JAN_5 = '1767636000000-000000-seed';
 
 /** Waits for the app to open its data, then writes the records in one transaction. */
 export async function seed(page: Page, records: readonly Seed[]): Promise<void> {
   await page.waitForFunction(() => 'multiscaleSeed' in window);
-  await page.evaluate((r) => (window as unknown as { multiscaleSeed(r: readonly Seed[]): Promise<void> }).multiscaleSeed(r), records);
+  // An old one arrives as a sync would bring it, with its clocks.
+  const old = records.flatMap((r): RecordChange[] => (r.old ? [{ type: r.type, id: r.id!, fields: Object.fromEntries(Object.entries(r.fields).map(([name, v]) => [name, { v, c: JAN_5 }])) }] : []));
+  if (old.length) await page.evaluate((c) => (window as unknown as { multiscaleApply(c: readonly RecordChange[]): Promise<void> }).multiscaleApply(c), old);
+  const now = records.filter((r) => !r.old);
+  await page.evaluate((r) => (window as unknown as { multiscaleSeed(r: readonly Seed[]): Promise<void> }).multiscaleSeed(r), now);
 }
 
 /**

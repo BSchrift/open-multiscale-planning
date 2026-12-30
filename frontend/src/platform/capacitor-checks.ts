@@ -6,7 +6,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import type { AppEnv } from '../core/appConfig';
 import { captureShare } from '../core/captureShare';
 import { systemClock } from '../core/clock';
-import { addDays, addWeeks, localToInstant, nowInstant, thisWeek, toInstant, today } from '../core/dates';
+import { addDays, addWeeks, localToInstant, nowInstant, thisWeek, today, toInstant, weekStart } from '../core/dates';
 import { META, openDb, refreshStatistics } from '../core/db';
 import type { Db } from '../core/db';
 import { dailyAttributes, exceptionAttributes } from '../core/metrickit';
@@ -584,6 +584,23 @@ button('Seed analytics', () =>
       await answered(s.on, 7 * 60, 'done');
       await answered(s.on, 8 * 60, 'not');
       for (let weeks = 1; weeks <= 5; weeks++) await answered(addDays(s.on, -7 * weeks), 19 * 60, 'not');
+    },
+  }),
+);
+// Strength, three times a week there long ago, done twice and skipped once in each of the last four finished weeks, so
+// Analytics offers to make it twice (ReviewUITests.swift).
+button('Seed practices', () =>
+  seed(platform.db, [], [], [], {
+    more: async (w, s) => {
+      const zone = systemClock.zone();
+      const practice = await w.automatic.create('practice', { title: 'Strength', target_min: 135, sessions: 3, per: 'week', state: 'active' });
+      for (let weeks = 1; weeks <= 4; weeks++) {
+        for (const [day, result] of ['done', 'done', 'not'].entries()) {
+          const date = addDays(addWeeks(weekStart(s.on), -weeks), day);
+          const block = await w.create('time_block', { practice_id: practice, start: localToInstant(date, 7 * 60, zone), end: localToInstant(date, 7 * 60 + 45, zone), tz: zone });
+          await w.create('block_outcome', { result: result as 'done' | 'not', logged_min: result === 'done' ? 45 : 0, answered_at: nowInstant(systemClock) }, outcomeId(block));
+        }
+      }
     },
   }),
 );

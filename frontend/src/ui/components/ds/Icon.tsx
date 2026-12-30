@@ -75,6 +75,15 @@ const PATHS = {
       <circle cx="6.6" cy="16.2" r="2.4" />
     </>
   ),
+  // Round and round: a practice, where a project has its dot.
+  practice: (
+    <>
+      <path d="M5 11.2a7.2 7.2 0 0 1 12.4-4.1L19 8.6" />
+      <path d="M19 4.6v4h-4" />
+      <path d="M19 12.8a7.2 7.2 0 0 1-12.4 4.1L5 15.4" />
+      <path d="M5 19.4v-4h4" />
+    </>
+  ),
   more: <>{[dot(6, 12), dot(12, 12), dot(18, 12)]}</>,
   bin: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6" />,
   link: (

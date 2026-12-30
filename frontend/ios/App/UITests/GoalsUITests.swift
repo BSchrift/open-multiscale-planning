@@ -235,7 +235,7 @@ final class GoalsUITests: ShellTestCase {
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
         gone(stretch)
-        app.tapWeb("Back to Plan", until: app.webButton(startingWith: "Run a 10k. 1 practice"))
+        app.tapWeb("Back to Plan", until: app.webButton(startingWith: "Run a 10k"))
         gone(noGoal)
     }
 

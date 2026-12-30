@@ -7,6 +7,7 @@ import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addTo, openCurrentPlan, openGoal, openInGoal, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
+import { keptSample } from './kept-sample';
 import { NOW, SAMPLE, WEEK } from './pick-sample';
 import { openStrip, pressDay } from './today';
 
@@ -289,6 +290,12 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Settings', (page) => more(page, 'Settings')],
     ['the planning cadence', (page) => press(page, 'Change planning cadence')],
     ['Search', async (page) => (await press(page, 'Search'), await page.getByRole('combobox', { name: 'Search' }).fill('the'))],
+  ]],
+  ['practices with weeks behind them', [...planned, ...keptSample('2026-11-09')], [
+    ['Plan', (page) => tab(page, 'Plan')],
+    ['More', (page) => tab(page, 'More')],
+    ['Analytics', (page) => more(page, 'Analytics')],
+    ["a practice's popup", (page) => press(page, /^Strength, Partly kept/)],
   ]],
   ['planning a week', unplanned, [
     ['Today, the week not planned', async () => {}],

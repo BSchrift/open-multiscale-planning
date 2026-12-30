@@ -322,7 +322,7 @@ test('edits a practice with no goal and links it to one', async ({ page }, info)
   await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'No goal' })).toBeFocused();
   await openCards(page);
-  await expect(goalCard(page, 'Run a 10k')).toHaveAccessibleName('Run a 10k. 1 practice');
+  await expect(goalCard(page, 'Run a 10k')).toHaveAccessibleName('Run a 10k');
   await expect(goalCard(page, 'No goal')).toHaveCount(0);
 });
 

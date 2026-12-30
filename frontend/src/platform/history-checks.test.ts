@@ -3,6 +3,7 @@ import { loadAnalyticsData, weekAnalytics } from '../core/analytics';
 import { ruleBefore } from '../core/calendarRule';
 import { fixedClock, parseClock } from '../core/clock';
 import { addDays, addWeeks, dayRange, formatMinutes, localDate, thisWeek, today, weekRange, weekStart } from '../core/dates';
+import { keptSummary, loadKept } from '../core/kept';
 import { backOnList, dayList } from '../core/dayList';
 import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
@@ -210,7 +211,11 @@ describe('the history on a device', () => {
         reliability.project.total ? `${reliability.project.pct}% reliable this week` : '',
         time.planned_min ? `${formatMinutes(time.delivered_min)} of ${formatMinutes(time.planned_min)} so far` : '',
       ];
-      expect(line).toBe(parts.filter(Boolean).join(', ') || null);
+      // The practices come first, and the week's figures as far as they fit.
+      const { short } = keptSummary(await loadKept(db, at));
+      expect([short, ...parts.filter(Boolean)].join(', ')).toContain(line);
+      expect(line!.startsWith(short)).toBe(true);
+      expect(line!.length).toBeGreaterThan(short.length);
     }
     expect(answered).toBeGreaterThan(0);
   }, 60_000);

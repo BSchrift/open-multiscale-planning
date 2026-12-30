@@ -88,6 +88,24 @@ describe('the practice editor', () => {
     expect((await getRecord(e.t.db, 'time_block', 'session:pr1:2026-11-06'))?.cancelled).toBe(true);
   });
 
+  it('new days keep the days before them, a new time or length does not, and Undo takes them off again', async () => {
+    const e = await open({ days: [0, 1, 4] });
+    fireEvent.change(within(e.editor).getByLabelText('Usual time'), { target: { value: '08:00' } });
+    fireEvent.change(within(e.editor).getByRole('slider', { name: 'Each session' }), { target: { value: '45' } });
+    await e.save();
+    await waitFor(async () => expect(await e.read()).toMatchObject({ preferred_times: [480], target_min: 45 }));
+    expect(await e.read()).not.toHaveProperty('was');
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Morning run/ }));
+    const again = await screen.findByRole('dialog', { name: 'Morning run' });
+    await userEvent.click(within(again).getByRole('button', { name: 'Weekdays' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await e.read()).toMatchObject({ days: [0, 1, 2, 3, 4] }));
+    expect((await e.read())?.was).toEqual([{ until: '2026-11-02', days: [0, 1, 4] }]);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await e.read()).toMatchObject({ days: [0, 1, 4], target_min: 45, was: null }));
+  });
+
   it("Use 7am puts a day back to the usual time, and the switch off leaves the days' times out until it's on again", async () => {
     const e = await open({ days: [0, 1, 4], day_times: FRI_930 });
     const rows = () => within(e.editor).getByRole('group', { name: 'Time on each day' });

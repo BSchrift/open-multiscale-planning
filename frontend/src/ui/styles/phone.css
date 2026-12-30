@@ -183,7 +183,6 @@
 :where([data-layout='phone']) .cev.ghost::before{content:'';position:absolute;left:0;right:0;top:-8px;bottom:-8px}
 :where([data-layout='phone']) .abar{display:block;height:8px;margin-top:var(--space-1);border-radius:var(--radius-block);background:var(--wash);overflow:hidden}
 :where([data-layout='phone']) .abar i{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
-:where([data-layout='phone']) .apractice .abar i{background:var(--practice)}
 :where([data-layout='phone']) .amaint .abar i{background:var(--oneoff)}
 :where([data-layout='phone']) .atop{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
 :where([data-layout='phone']) .asplit{display:flex;gap:var(--space-1);height:8px;border-radius:var(--radius-block);overflow:hidden}

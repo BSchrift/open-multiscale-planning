@@ -7,7 +7,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { namedProject, openCards, openInGoal, openProjectPopup, openSeeded, screenStill, seed, settled, textSize } from './seed';
+import { keptSample } from './kept-sample';
+import { namedProject, openCards, openInGoal, openProjectPopup, openSeeded, pane as paneOf, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { firstStretchRow, todayRead } from './today';
@@ -157,6 +158,34 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(errors).toEqual([]);
     });
   }
+
+  test(`how practices are going passes axe's WCAG A and AA rules, on Plan, Analytics and a practice's popup, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { errors } = await start(page, scheme, phone);
+    await seed(page, keptSample('2026-10-26'));
+    await openCards(page);
+    const line = paneOf(page, 'Plan').getByRole('button', { name: /^Practices \d/ });
+    await expect(line).toBeVisible();
+    await check(page, 'Plan, with practices');
+    await line.click();
+    await screenStill(page);
+    await check(page, 'Analytics, with practices');
+    await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click());
+    expect(errors).toEqual([]);
+  });
+
+  test(`how practices are going passes axe's WCAG A and AA rules at the largest text, ${scheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', "the phone's text sizes");
+    const { errors } = await start(page, scheme, true);
+    await seed(page, keptSample('2026-10-26'));
+    await openCards(page);
+    await textSize(page, 53);
+    await paneOf(page, 'Plan').getByRole('button', { name: /^Practices \d/ }).click();
+    await screenStill(page);
+    await check(page, 'Analytics, with practices, at the largest text');
+    await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
+    expect(errors).toEqual([]);
+  });
 
   test(`what Plan's cards open pass axe's WCAG A and AA rules, the cards at the largest text too, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';

@@ -52,8 +52,8 @@
 
 [data-layout] .kcard {
   --kmark: 10px;
-  --kweek: 48px;
-  --ksum: 136px;
+  --kweek: calc(16px + 32px * var(--text));
+  --ksum: calc(136px * var(--text));
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -192,7 +192,7 @@
 }
 
 [data-layout] .kadvice p {
-  flex: 1 1 260px;
+  flex: 1 1 calc(260px * var(--text));
   margin: 0;
 }
 
@@ -343,7 +343,7 @@
 
 /* The week's name and its count, either side of its days. */
 [data-layout] .kgrid tr > :is(:first-child, :last-child) {
-  width: 80px;
+  width: calc(80px * var(--text));
   color: var(--ink-2);
   white-space: nowrap;
 }

@@ -225,7 +225,7 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
           Place now
         </Button>
       </div>
-      <ul className={`dllist ${phone ? 'dlwaiting' : 'rvtasks'}`}>{shown.map(draw)}</ul>
+      <ul className={`dllist ${phone || big ? 'dlwaiting' : 'rvtasks'}`}>{shown.map(draw)}</ul>
       {more > 0 && (
         <div>
           <Button

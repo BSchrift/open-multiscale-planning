@@ -32,6 +32,7 @@ import './weekgrid.css';
 import { Icon } from '../ds/Icon';
 import { BlockTags, blockTagLook } from '../blocks/BlockTags';
 import type { CalendarTags } from '../blocks/BlockTags';
+import { useAppIfAny } from '../../app/store';
 import { hourHeight, hourLabelStep } from '../zoom';
 import { drawnHeight } from '../crowd/press';
 import { useLift } from '../crowd/useLift';
@@ -195,12 +196,15 @@ const LANE_ROW = 28;
 const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
-/** An hour's height: taller while editing, and at the zoom chosen. */
-export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 32, zoom);
+/** An hour's height: taller while editing, at the zoom chosen, and with a computer's larger text. */
+export const hourPx = (editing: boolean, zoom = 1, text = 1) => hourHeight(editing ? 40 : 32, zoom * text);
 
 export function WeekGrid(props: WeekGridProps) {
   const { ctx, blocks, info = [], ghosts = [], lane = [], editing = false, lockPast = false } = props;
-  const hr = hourPx(editing, props.zoom);
+  const text = useAppIfAny()?.text ?? 1;
+  const hr = hourPx(editing, props.zoom, text);
+  const laneRow = LANE_ROW * text;
+  const twoLines = TWO_LINES * text;
   const y = (m: number) => ((Math.max(FROM, Math.min(TO, m)) - FROM) * hr) / 60;
   // held: still under the pointer, drawn lifted; a block let go stays where it landed, put down, until it's saved.
   const [drag, setDrag] = useState<{ id: string; slot: Slot; held?: boolean } | null>(null);
@@ -364,7 +368,7 @@ export function WeekGrid(props: WeekGridProps) {
   const depth = (date: LocalDate) => Math.max(0, ...lane.map((a, i) => (covers(a, date) ? laneAt.rows[i]! + 1 : 0)));
   const full = new Set(days.filter((date) => depth(date) > LANE_MAX));
   const hidden = new Set(lane.flatMap((a, i) => (laneAt.rows[i]! >= LANE_MAX - 1 && days.some((date) => full.has(date) && covers(a, date)) ? [i] : [])));
-  const laneH = laneAt.count ? Math.min(laneAt.count, LANE_MAX) * LANE_ROW + 4 : 0;
+  const laneH = laneAt.count ? Math.min(laneAt.count, LANE_MAX) * laneRow + 4 : 0;
   const gridH = (TO - FROM) * (hr / 60);
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
@@ -434,7 +438,7 @@ export function WeekGrid(props: WeekGridProps) {
                   // Across its days it's one chip, from its first: each later day has its words for a screen reader.
                   if (first !== date) return covers(a, date) && a.draw ? <span key={a.id} className="sr">{a.alt}</span> : null;
                   const span = diffDays(first, a.to > days[6]! ? days[6]! : a.to) + 1;
-                  const style = { top: laneAt.rows[i]! * LANE_ROW + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
+                  const style = { top: laneAt.rows[i]! * laneRow + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
                   if (a.draw) return <span key={a.id}>{a.draw(style)}</span>;
                   return (
                     <button
@@ -457,7 +461,7 @@ export function WeekGrid(props: WeekGridProps) {
                   <button
                     type="button"
                     className="dlbandmore"
-                    style={{ top: (LANE_MAX - 1) * LANE_ROW + 2 }}
+                    style={{ top: (LANE_MAX - 1) * laneRow + 2 }}
                     aria-label={`${lane.filter((a, i) => hidden.has(i) && covers(a, date)).length} more on ${formatWeekdayLong(date)}`}
                     aria-haspopup="dialog"
                     onClick={() => props.onMore!(date)}
@@ -515,7 +519,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {props.ranges
                   ?.filter((r) => r.date === date)
                   .map((r) => (
-                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(LANE_ROW, y(r.to) - y(r.from)))}</Fragment>
+                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(laneRow, y(r.to) - y(r.from)))}</Fragment>
                   ))}
                 {blocks.map((b) => {
                   const at = drag?.id === b.id ? { ...b, ...drag.slot } : b;
@@ -524,7 +528,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
                   // Never drawn over the block after it, which takes the presses there.
-                  const style = { top: y(at.start), height: drawnHeight(at, placed.filter((o) => o.date === date && o.id !== b.id), y, 13), ...lane?.style };
+                  const style = { top: y(at.start), height: drawnHeight(at, placed.filter((o) => o.date === date && o.id !== b.id), y, 13 * text), ...lane?.style };
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
                   const tagged = blockTagLook(b.tags ?? [], props.tags, !!b.now || !!b.draft);
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
@@ -534,7 +538,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const lead = blockLead(state, b.result);
                   const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${alsoOf(b)}`;
                   // Under two lines tall, the title stays on one line rather than being cut through.
-                  const short = h < TWO_LINES;
+                  const short = h < twoLines;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const pills = props.tags && tagged.shown.length > 0;
                   const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${tagged.veiled ? ' veiled' : ''}${pills ? ' tagged' : ''}${railed ? ' railclear' : ''}${lift.risen(b.id)}`;
@@ -637,7 +641,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {held?.date === date && (
                   <div
                     ref={holdNew!.draftRef}
-                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < TWO_LINES })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
+                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < twoLines })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
                     style={{ top: y(held.start), height: Math.max(13, y(held.end) - y(held.start)) }}
                     title={slotRange(held)}
                     aria-hidden="true"

@@ -32,7 +32,7 @@
 [data-layout] .missstepper { justify-self: start; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-pill); }
 [data-layout] .missstepper button { width: 44px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); font-size: var(--fs-heading); line-height: 1; }
 [data-layout] .missstepper button:disabled { color: var(--line); }
-[data-layout] .missstepper span { min-width: 104px; text-align: center; font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+[data-layout] .missstepper span { min-width: calc(104px * var(--text)); text-align: center; font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
 
 [data-layout] .missed .missbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-3); }
 [data-layout] .missed .missbar .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
@@ -40,7 +40,7 @@
 [data-layout] .missed .missnote { flex: 1 1 100%; margin: 0; }
 
 [data-layout='desktop'] .overlay:has(> .sheet.missed) { align-items: center; padding: var(--space-6); }
-[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) var(--ease); }
+[data-layout='desktop'] .sheet.missed { width: min(calc(440px * var(--text)), calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) var(--ease); }
 
 /* On phone, as tall as its rows up to about 60% of the screen, above the keyboard; the top strip takes the swipe. */
 [data-layout='phone'] .sheet.missed {

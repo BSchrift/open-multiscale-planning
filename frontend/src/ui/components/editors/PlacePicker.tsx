@@ -171,10 +171,11 @@ const WIDTH = 400;
 function Hanging(props: { label: string; anchor: HTMLElement | null; at?: { x: number; y: number } | undefined; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { anchor, onClose } = props;
+  const wide = WIDTH * useApp().text;
   const [style, setStyle] = useState<CSSProperties>(() => {
     const r = anchor?.getBoundingClientRect();
-    const { x, y } = props.at ?? { x: (r?.right ?? 0) - WIDTH, y: (r?.bottom ?? 0) + 4 };
-    return r ? { top: y, left: Math.max(8, Math.min(x, innerWidth - WIDTH - 8)) } : {};
+    const { x, y } = props.at ?? { x: (r?.right ?? 0) - wide, y: (r?.bottom ?? 0) + 4 };
+    return r ? { top: y, left: Math.max(8, Math.min(x, innerWidth - wide - 8)) } : {};
   });
   useLayoutEffect(() => {
     const r = anchor?.getBoundingClientRect();

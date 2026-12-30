@@ -325,6 +325,11 @@
   font-size: var(--fs-label);
 }
 
+/* With larger text it asks for Filter's width, so what comes after goes under the title rather than over it. */
+:root[data-textsize] [data-layout='desktop'] .tagslot {
+  min-width: calc(88px * var(--text));
+}
+
 .tagslotwrap {
   position: relative;
   display: inline-flex;
@@ -408,7 +413,7 @@
   top: calc(100% + var(--space-1));
   left: 0;
   z-index: calc(var(--z-raised) + 7);
-  width: 320px;
+  width: calc(320px * var(--text));
   max-height: 560px;
   padding: var(--space-3) 0;
   overflow: hidden auto;

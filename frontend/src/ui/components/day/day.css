@@ -312,18 +312,21 @@
 }
 
 /* On a tablet held upright the list is narrower than a column, beside For today, so what gives a day goes under the words. */
-@media (max-width: 880px) {
-  .dlcols > .dlwaiting > .dlrow:not(.dlbig *) > .dlend {
-    grid-row: 4;
-    grid-column: 3 / -1;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
+:where([data-room='narrow']) .dlcols > .dlwaiting > .dlrow:not(.dlbig *) > .dlend {
+  grid-row: 4;
+  grid-column: 3 / -1;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
 
-  .dlcols .giveday > .qpop {
-    left: 0;
-    right: auto;
-  }
+/* With why it's here as well, which goes over what gives it a day. */
+:root[data-textsize] :where([data-room='narrow']) .dlcols > .dlwaiting > .dlrow:has(.dlwhy):not(.dlbig *) > .dlend {
+  grid-row: 4;
+}
+
+:where([data-room='narrow']) .dlcols .giveday > .qpop {
+  left: 0;
+  right: auto;
 }
 
 /* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */
@@ -452,7 +455,7 @@
    grid. */
 .dlcols {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(320px * var(--text))), 1fr));
   column-gap: var(--space-6);
 }
 

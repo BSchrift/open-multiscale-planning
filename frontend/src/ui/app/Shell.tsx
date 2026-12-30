@@ -23,7 +23,8 @@ import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
-import { useApp, useQuery } from './store';
+import { useApp, useMedia, useQuery } from './store';
+import { useTextScale } from './textSize';
 import { asksFirst } from '../components/editors/useLeave';
 import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
@@ -652,10 +653,17 @@ function CalendarConnected() {
   return null;
 }
 
-/** What everything is drawn in, which says when the text is at an accessibility size for the styles that change then (shell.css). */
+/**
+ * What everything is drawn in, which says when the text is at an accessibility size for the styles that change then
+ * (shell.css), and how much room a computer's window has: from 1200px it's wide, and up to 880px narrow, or as many times
+ * those as its text is larger.
+ */
 function Layout(props: { layout: string; children: ReactNode }) {
+  const scale = useTextScale();
+  const wide = useMedia(`(min-width: ${1200 * scale}px)`);
+  const narrow = useMedia(`(max-width: ${880 * scale}px)`);
   return (
-    <div data-layout={props.layout} data-text={useLargeText() ? 'large' : undefined}>
+    <div data-layout={props.layout} data-text={useLargeText() ? 'large' : undefined} data-room={wide ? 'wide' : narrow ? 'narrow' : undefined}>
       {props.children}
     </div>
   );

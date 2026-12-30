@@ -64,6 +64,7 @@
 :where([data-layout]) .planning .rvdt{display:flex;flex-direction:column;align-items:inherit}
 :where([data-layout]) .planning .rvdt > :first-child{white-space:nowrap}
 :where([data-layout='desktop']) .planning .rvdays .rvdt{align-items:center}
+:where([data-layout='desktop'][data-text='large']) .planning .rvdays{gap:var(--space-1);font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .rvdayrows .rvday{width:100%;min-height:var(--tap);align-items:center;gap:var(--space-3);border-top:1px solid var(--hairline)}
 :where([data-layout='phone']) .planning .rvdayrows .rvday:first-child{border-top:0}
 :where([data-layout='phone']) .planning .rvdayrows .rvdn{flex:1 1 auto}
@@ -82,7 +83,7 @@
 :where([data-layout]) .planning .rvhead.rvwait{align-items:center}
 /* On desktop, as wide as the page, the time to place stays at the row's end, in a column, with room after it for a run of
    days. On phone they're waiting rows (day.css). */
-:where([data-layout]) .planning .rvtasks .dlend{min-width:calc(2.5 * var(--tap))}
+:where([data-layout]) .planning .rvtasks .dlend{min-width:calc(2.5 * var(--tap) * var(--text))}
 :where([data-layout]) .planning .rvtasks .dlrt{flex-wrap:nowrap}
 :where([data-layout]) .planning .rvrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3)}
 /* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */

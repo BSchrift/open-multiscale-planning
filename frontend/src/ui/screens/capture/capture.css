@@ -385,7 +385,7 @@
   display: flex;
   flex-direction: column;
   /* Room for the foot's four actions, Cancel and Save to Inbox on one line. */
-  width: min(592px, 100%);
+  width: min(calc(592px * var(--text)), 100%);
   max-height: calc(100vh - 18vh - var(--space-4));
   max-height: calc(100dvh - 18dvh - var(--space-4));
 }
@@ -411,7 +411,7 @@
 
 [data-layout='desktop'] .capoverlay.beside .capsheet {
   position: absolute;
-  width: min(420px, calc(100vw - var(--space-4)));
+  width: min(calc(420px * var(--text)), calc(100vw - var(--space-4)));
   max-height: calc(100vh - var(--space-4));
   max-height: calc(100dvh - var(--space-4));
 }

@@ -63,11 +63,11 @@
 
 [data-layout='desktop'] .planflow .cadfields,
 [data-layout='desktop'] .planpage .cadfields {
-  max-width: 420px;
+  max-width: calc(420px * var(--text));
 }
 
 [data-layout='desktop'] .planflow .aimfield .estslider {
-  min-width: 260px;
+  min-width: calc(260px * var(--text));
 }
 
 [data-layout='desktop'] .planflow .undated {
@@ -223,14 +223,14 @@
 
 [data-layout] .planflow .fitgrid {
   display: grid;
-  grid-template-columns: max-content minmax(80px, 1fr) max-content;
+  grid-template-columns: max-content minmax(calc(80px * var(--text)), 1fr) max-content;
   align-items: center;
   gap: var(--space-1) var(--space-2);
   margin: 0;
 }
 
 [data-layout='desktop'] .planflow .fitbar .fitgrid {
-  grid-template-columns: repeat(2, max-content 120px max-content);
+  grid-template-columns: repeat(2, max-content calc(120px * var(--text)) max-content);
   column-gap: var(--space-3);
 }
 
@@ -600,7 +600,7 @@
 
 [data-layout='desktop'] .strow {
   display: grid;
-  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, calc(330px * var(--text))) minmax(0, 1fr);
   column-gap: var(--space-6);
   align-items: center;
   margin: 0 calc(-1 * var(--space-4));
@@ -617,8 +617,6 @@
   flex-wrap: nowrap;
 }
 
-@media (max-width: 880px) {
-  [data-layout='desktop'] .strow {
-    display: flex;
-  }
+[data-layout='desktop']:where([data-room='narrow']) .strow {
+  display: flex;
 }

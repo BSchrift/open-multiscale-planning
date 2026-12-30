@@ -133,6 +133,17 @@ with its words, in a sheet too.
 `e2e/large-text-screens.spec.ts` looks at every page at the largest and at the usual size, on a 390pt and a 320pt phone,
 and at every sheet and popup on the narrower.
 
+A computer has a **Text size** of its own in Settings: Default, Large (Body 19) and Larger (Body 23), kept on the device
+and marked on the root as `data-textsize` before the first paint. `--text` is how many times the usual size words then
+are, 1 at Default, and what holds words in px is multiplied by it: a column, a popup's width, a line's height. An hour on
+a calendar is too, by `useApp().text` in code, so a block holds the same words. A window with larger text has the room of
+one that many times narrower, so it takes that one's layout: `data-room` is `wide` from 1200px and `narrow` up to 880px,
+or as many times those, in place of a media query on the width. In a window as small as the Mac app's smallest there's
+room for one column, so it's laid out with `data-text="large"` as well, though its titles and buttons wrap as a
+computer's do; and a browser's window narrower than that takes the phone's layout. The sidebar widens with the text up to
+24% of the window, and drops a shortcut that doesn't fit beside its button's word.
+`e2e/screen-sizes.spec.ts` looks at every page at both sizes in three windows.
+
 ## Space, shape and depth
 
 - **Spacing:** eight steps on a 4px grid, named by their multiple of 4: `--space-1` (4px), `-2` (8), `-3` (12), `-4`

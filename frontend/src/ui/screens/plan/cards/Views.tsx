@@ -44,7 +44,9 @@ import type { PlanModel } from './usePlan';
 /** A view's title, which takes focus as it opens, with what can be done to it, then its lines. */
 function Head(props: { title: string; menu?: ReactNode; instead?: ReactNode; children?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
-  const large = useLargeText();
+  const { layout } = useApp();
+  // A computer's rows are wide enough for their marks at any text size.
+  const large = useLargeText() && layout === 'phone';
   useEffect(() => {
     // A popup opened over it, as a linked practice's is, has focus already.
     if (!document.activeElement?.closest('[role="dialog"]')) ref.current?.focus({ preventScroll: true });

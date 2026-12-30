@@ -14,7 +14,7 @@
 .cmenu {
   position: fixed;
   z-index: var(--z-dialog);
-  min-width: 240px;
+  min-width: calc(240px * var(--text));
   max-width: calc(100vw - 2 * var(--space-4));
   padding: var(--space-1);
   border: 1px solid var(--hairline);
@@ -85,7 +85,7 @@
 .imenu {
   position: fixed;
   z-index: var(--z-dialog);
-  width: 260px;
+  width: calc(260px * var(--text));
   max-width: calc(100vw - 2 * var(--space-4));
   overflow: hidden;
   border-radius: var(--radius-card);
@@ -94,7 +94,7 @@
 }
 
 .imenu:has(.mnote) {
-  min-width: 260px;
+  min-width: calc(260px * var(--text));
 }
 
 .imenu .mi {

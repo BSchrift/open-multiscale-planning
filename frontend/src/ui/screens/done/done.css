@@ -12,7 +12,7 @@
 [data-layout] .donerow { display: grid; align-items: start; gap: 0 var(--space-2); border-top: 1px solid var(--hairline); }
 [data-layout] .donerow:first-child { border-top: 0; }
 [data-layout='phone'] .donerow { grid-template-columns: 64px var(--tap) minmax(0, 1fr) auto; column-gap: 0; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3); }
-[data-layout='desktop'] .donerow { grid-template-columns: 76px var(--tap) minmax(0, 1fr) auto; column-gap: var(--space-1); padding: var(--space-3) var(--space-4); }
+[data-layout='desktop'] .donerow { grid-template-columns: calc(76px * var(--text)) var(--tap) minmax(0, 1fr) auto; column-gap: var(--space-1); padding: var(--space-3) var(--space-4); }
 /* Mark how it went sits beside its block on desktop, and under it on phone, where it wouldn't leave the name room. */
 [data-layout='desktop'] .donerow.unmarked { align-items: center; }
 [data-layout='phone'] .unmarked > .btn { grid-column: 3 / -1; justify-self: start; margin-top: var(--space-2); }
@@ -69,6 +69,7 @@
 [data-layout] .donepage .field[type='search']::placeholder { color: var(--ink-3); }
 /* By day and All stay put as the line beside them changes. */
 [data-layout='desktop'] .donetop { flex-wrap: nowrap; min-height: calc(var(--lh-label) + var(--lh-title)); }
+:root[data-textsize] [data-layout='desktop'] .donetop { flex-wrap: wrap; }
 [data-layout='desktop'] .donetop > .wkhead { flex: 1 1 auto; }
 [data-layout='desktop'] .donetop .donehead > div:not(.tagslot) { flex: 0 1 auto; }
 [data-layout='desktop'] .donetop > .seg { flex: none; }

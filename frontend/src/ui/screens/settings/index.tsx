@@ -24,6 +24,8 @@ import { useDiagnostics } from '../../app/diagnostics';
 import { useDrawn } from '../../app/drawn';
 import { useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
+import { setTextSize, useTextSize } from '../../app/textSize';
+import type { TextSize } from '../../app/textSize';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -455,14 +457,25 @@ const APPEARANCES: readonly (readonly [AppearanceName, string])[] = [
   ['dark', 'Dark'],
 ];
 
-function Appearance() {
+const TEXT_SIZES: readonly (readonly [TextSize, string])[] = [
+  ['default', 'Default'],
+  ['large', 'Large'],
+  ['larger', 'Larger'],
+];
+
+function Appearance(props: { layout: Layout }) {
   const appearance = useAppearance();
+  const size = useTextSize();
   return (
     <Section title="Appearance">
       <SettingRow
         name="System follows this device."
         trailing={<Segmented<AppearanceName> label="Appearance" options={APPEARANCES} value={appearance} onChange={setAppearance} />}
       />
+      {/* An iPhone follows its own setting. A browser's window made narrow keeps the choice, and so the way back from it. */}
+      {(props.layout === 'desktop' || size !== 'default') && (
+        <SettingRow name="Text size" trailing={<Segmented<TextSize> label="Text size" options={TEXT_SIZES} value={size} onChange={setTextSize} />} />
+      )}
     </Section>
   );
 }
@@ -780,7 +793,7 @@ export default function Screen(props: ScreenProps) {
       <Calendar />
       <Away layout={layout} />
       <Reminders />
-      <Appearance />
+      <Appearance layout={layout} />
       {layout === 'phone' && <TagsRow />}
       {layout === 'desktop' && <ProcessKeys />}
       {layout === 'desktop' && <TagsSection />}

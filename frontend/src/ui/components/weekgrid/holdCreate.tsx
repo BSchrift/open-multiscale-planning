@@ -71,13 +71,13 @@ export const SECOND_LINE = { phone: 40, desktop: 24 };
  * name where there isn't.
  */
 export function DraftBlock(props: { hold: { draft: HeldDraft | null; draftRef: RefObject<HTMLDivElement | null> }; top: number; height: number; beside: boolean }) {
-  const { layout } = useApp();
+  const { layout, text } = useApp();
   const { draft, draftRef } = props.hold;
   if (!draft) return null;
   const { start, end } = draft.slot;
-  const height = Math.max(13, props.height);
-  const short = height < 24;
-  const lines = height >= SECOND_LINE[layout];
+  const height = Math.max(13 * text, props.height);
+  const short = height < 24 * text;
+  const lines = height >= SECOND_LINE[layout] * text;
   const time = `${formatTimeOfDay(start)} to ${formatTimeOfDay(end)}`;
   return (
     <div

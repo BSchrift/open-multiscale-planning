@@ -4,6 +4,7 @@
 
 import { addDays, addMonths, dayNumber, formatMonth, monthStart } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
+import { useAppIfAny } from '../app/store';
 import { TimelineDiamond } from './MilestoneDiamond';
 import type { DiamondState } from './MilestoneDiamond';
 
@@ -71,15 +72,16 @@ export function TimelineBar(props: {
 }
 
 /** Month labels for an axis, with this week marked. */
-const LAST_LABEL_PERCENT = 92;
+const LAST_LABEL_ROOM = 8;
 
 export function TimelineAxisHead(props: { axis: TimelineAxis; week?: DateSpan; weekLabel?: string }) {
   const { axis, week, weekLabel } = props;
+  const last = 100 - LAST_LABEL_ROOM * (useAppIfAny()?.text ?? 1);
   return (
     <div className="paxis" aria-hidden="true">
       {/* A month starting at the very end has no room for its name, which would hang past the edge. */}
       {axisMonths(axis)
-        .filter((month) => axisPercent(axis, month) <= LAST_LABEL_PERCENT)
+        .filter((month) => axisPercent(axis, month) <= last)
         .map((month) => (
           <span key={month} style={{ left: `${axisPercent(axis, month)}%` }}>
             {formatMonth(month)}

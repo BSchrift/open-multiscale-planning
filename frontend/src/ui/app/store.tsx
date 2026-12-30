@@ -23,6 +23,7 @@ import type { Updater } from '../../core/updates';
 import type { Platform } from '../../platform/types';
 import { useToast } from '../components/Toast';
 import type { Layout } from './registry';
+import { useTextScale } from './textSize';
 import { createUndoHistory, UndoHistoryContext } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
 
@@ -31,6 +32,10 @@ export interface App {
   db: Db;
   clock: Clock;
   layout: Layout;
+  /** How many times the usual size a computer's words are (textSize.ts), for what's measured in px in code. 1 on phone. */
+  text: number;
+  /** A computer's larger text in a small window, which takes the layout the phone's largest text does (largeText.ts). */
+  tight: boolean;
   /** Sign-in and sync; absent in tests that don't provide it. Read status with useQuery(syncStatus, [], { status: true }). */
   sync?: AppSync;
   /** Over-the-air updates; only in the apps, for an environment that publishes them. */
@@ -68,18 +73,28 @@ export function useAppIfAny(): App | null {
   return useContext(AppContext);
 }
 
-const PHONE_QUERY = '(max-width: 640px)';
-
-/** The phone layout on iPhone, and the desktop layout in Electron however narrow the window is. */
-function useLayout(platform: Platform, forced?: Layout): Layout {
-  const narrow = useSyncExternalStore(
-    (notify) => {
-      const media = window.matchMedia?.(PHONE_QUERY);
+/** Whether the window matches, kept up as it changes. */
+export function useMedia(query: string): boolean {
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const media = window.matchMedia?.(query);
       media?.addEventListener('change', notify);
       return () => media?.removeEventListener('change', notify);
     },
-    () => window.matchMedia?.(PHONE_QUERY).matches ?? false,
+    [query],
   );
+  return useSyncExternalStore(subscribe, () => window.matchMedia?.(query).matches ?? false);
+}
+
+/** The narrowest the Mac app's window goes, which has room for the desktop layout at every text size. */
+const DESKTOP_FITS = 900;
+
+/**
+ * The phone layout on iPhone, and the desktop layout in Electron however narrow the window is. In a browser, the phone's
+ * up to 640px, and up to a wider window with larger text, whose words leave less room.
+ */
+function useLayout(platform: Platform, forced?: Layout): Layout {
+  const narrow = useMedia(`(max-width: ${Math.min(Math.round(640 * useTextScale()), DESKTOP_FITS - 1)}px)`);
   if (forced) return forced;
   if (platform.kind === 'ios') return 'phone';
   if (platform.kind === 'electron') return 'desktop';
@@ -102,7 +117,12 @@ export function AppProvider(props: {
   const layout = useLayout(platform, props.layout);
   const made = useMemo(() => createUndoHistory({ db: platform.db, clock, sync: async () => sync?.syncNow() }), [platform, clock, sync]);
   const history = props.history ?? made;
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, privacyUrl, history }), [platform, clock, layout, sync, updates, build, privacyUrl, history]);
+  const scale = useTextScale();
+  const text = layout === 'desktop' ? scale : 1;
+  // The narrowest window the desktop layout is made for at the usual size, as many times wider as the text is larger.
+  const small = useMedia(`(max-width: ${743 * scale}px)`);
+  const tight = text > 1 && small;
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, text, tight, sync, updates, build, privacyUrl, history }), [platform, clock, layout, text, tight, sync, updates, build, privacyUrl, history]);
   return (
     <AppContext.Provider value={app}>
       <UndoHistoryContext.Provider value={history}>{children}</UndoHistoryContext.Provider>

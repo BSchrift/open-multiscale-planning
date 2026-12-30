@@ -5,8 +5,8 @@
   right: 0;
   z-index: calc(var(--z-raised) + 6);
   width: max-content;
-  min-width: 220px;
-  max-width: 320px;
+  min-width: calc(220px * var(--text));
+  max-width: calc(320px * var(--text));
 }
 
 [data-layout='desktop'] .addmenu .btn {

@@ -167,6 +167,8 @@
      it to 0, leaving the fade. */
   --motion-distance: 1;
   --pt: 1px;
+  /* How many times the usual size words are, by a computer's Text size, below. */
+  --text: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -400,4 +402,58 @@
 :root[data-platform='ios'] {
   font: -apple-system-body;
   --pt: calc(1rem / 17);
+}
+
+/* A computer's Text size (Settings): Large and Larger, Body 19 and 23. The other styles grow by Body's ratio but for Title
+   and Display, which are Apple's Title 1 at that Body, so a title never outgrows its window. Icons grow with the words
+   beside them, and what holds words in px is multiplied by --text. A window narrow enough for the phone's layout has the
+   phone's text as many times larger. */
+:root[data-textsize='large'] {
+  --text: calc(19 / 15);
+  --pt: calc(19px / 15);
+}
+
+:root[data-textsize='larger'] {
+  --text: calc(23 / 15);
+  --pt: calc(23px / 15);
+}
+
+:root[data-textsize] [data-layout='desktop'] {
+  --icon-sm: calc(16px * var(--text));
+  --icon-md: calc(20px * var(--text));
+  --icon-lg: calc(24px * var(--text));
+}
+
+:root[data-textsize='large'] [data-layout='desktop'] {
+  --fs-display: 43px;
+  --lh-display: 47px;
+  --fs-title: 26px;
+  --lh-title: 32px;
+  --fs-heading: 22px;
+  --lh-heading: 30px;
+  --fs-body: 19px;
+  --lh-body: 28px;
+  --fs-label: 18px;
+  --lh-label: 25px;
+  --fs-meta: 16px;
+  --lh-meta: 24px;
+  --fs-caption: 15px;
+  --lh-caption: 20px;
+}
+
+:root[data-textsize='larger'] [data-layout='desktop'] {
+  --fs-display: 49px;
+  --lh-display: 53px;
+  --fs-title: 29px;
+  --lh-title: 36px;
+  --fs-heading: 26px;
+  --lh-heading: 37px;
+  --fs-body: 23px;
+  --lh-body: 34px;
+  --fs-label: 21px;
+  --lh-label: 31px;
+  --fs-meta: 20px;
+  --lh-meta: 28px;
+  --fs-caption: 18px;
+  --lh-caption: 25px;
 }

@@ -96,7 +96,7 @@
 }
 
 [data-layout='desktop'] .popover {
-  width: 340px;
+  width: calc(340px * var(--text));
   max-width: calc(100vw - 48px);
   padding: var(--space-3);
 }

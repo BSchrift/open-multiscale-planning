@@ -7,7 +7,9 @@ import type { Locator, Page } from '@playwright/test';
 import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { account, dayBox, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
+import { fits, HOUSE, planned, press, start, unplanned } from './fits';
+import { keptSample } from './kept-sample';
+import { account, addTo, dayBox, deleteQuestion, openCurrentPlan, openGoal, openInGoal, openProjectPopup, openSeeded, pane, planCard, planStretch, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
@@ -56,11 +58,11 @@ const noSideways = async (page: Page, where: string) =>
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => (p as HTMLElement).checkVisibility()).map((p) => p.scrollWidth - p.clientWidth)), `${where} scrolls sideways`).toEqual([0]);
 
 /** Pressed where short blocks are in a row, the five cards they rise as are whole on the screen, with Cancel. */
-async function cardsFit(page: Page, phone: boolean) {
+async function cardsFit(page: Page, phone: boolean, by = 0.5) {
   const block = page.locator(':is([data-block="row1"], [data-id="row1"])').filter({ visible: true });
   await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const r = await box(block);
-  const press = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  const press = { x: r.x + r.width / 2, y: r.y + r.height * by };
   await (phone ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
   const cards = page.getByRole('dialog', { name: /^Which block\?/ });
   await expect(cards.locator('.liftcard')).toHaveCount(5);
@@ -1046,4 +1048,121 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       if (phone) for (const control of await settings.locator('.switch, .seg > button, .daychip').all()) expect((await box(control)).height).toBeGreaterThanOrEqual(44);
     }
   });
+}
+
+for (const [width, height] of [[1440, 900], [900, 600]] as const) {
+  test(`at ${width} by ${height} with the largest of a computer's text, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', "a computer's setting");
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => localStorage.setItem('multiscale.textsize', 'larger'));
+    await page.clock.install({ time: BREAD_DAY });
+    await openSeeded(page, SHORT_BLOCKS);
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
+    await go(page, 'Week');
+    // Its hours are taller, so a press in the middle of one is that one alone, and near its edge could be either.
+    await cardsFit(page, false, 0.1);
+  });
+}
+
+// A computer's Text size, Large and Larger: every page, and what's opened most, with the room the words leave at each
+// window. Nothing scrolls sideways or lies over anything else, no word is broken, and every control is big enough to
+// press. The phone has the same walk at its own sizes in large-text-screens.spec.ts.
+type Stop = [name: string, go: (page: Page) => Promise<unknown>];
+const planningStep = (page: Page, name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
+/** One that opens a popup or a menu, whose code or words can come a moment later. */
+const opens = (name: string, go: Stop[1]): Stop => [name, async (page) => (await go(page), await expect(page.locator(':is([role=dialog], [role=menu]):visible').first()).toBeVisible())];
+const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
+  ['Today and Week', planned, [
+    ['Today', (page) => expect(pane(page, 'Today').getByRole('region', { name: 'Unscheduled' }).getByRole('listitem').first()).toBeVisible()],
+    ["Today's calendar", (page) => pane(page, 'Today').locator('.tlhead').evaluate((e) => e.scrollIntoView({ block: 'start' }))],
+    opens("a block's popup", (page) => press(page, /^Visit the showroom, 4pm to 5pm/)),
+    ['a day gone by', async (page) => (await go(page, 'Done'), await press(page, 'Previous day'))],
+    opens('Capture, its details open', async (page) => (await press(page, /^Capture/), await press(page, 'Add details'))),
+    opens('what Capture can make', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/))),
+    opens('a project from Capture', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/), await page.getByRole('menuitem', { name: 'Project', exact: true }).press('Enter'), await press(page, 'Change dates'))),
+    opens('Search', async (page) => (await press(page, /^Search/), await page.getByRole('combobox', { name: 'Search' }).fill('the'))),
+    ['Week', async (page) => (await go(page, 'Week'), await expect(pane(page, 'Week').getByRole('region', { name: 'Unscheduled' })).toBeVisible())],
+    ["Week's days", (page) => pane(page, 'Week').locator('.wkgrid .grid').evaluate((e) => e.scrollIntoView({ block: 'start' }))],
+    ['Shift days', (page) => press(page, 'Shift days')],
+  ]],
+  ['Plan', planned, [
+    ['Plan', (page) => go(page, 'Plan')],
+    ['the current plan', openCurrentPlan],
+    ['a goal', (page) => openGoal(page, HOUSE)],
+    ['Add project', (page) => addTo(page, HOUSE, 'Add project')],
+    ['Add practice', (page) => addTo(page, HOUSE, 'Add practice')],
+    ['a project', (page) => openInGoal(page, HOUSE, 'Kitchen renovation')],
+    opens("a project's popup", (page) => openProjectPopup(page, 'Kitchen renovation')),
+  ]],
+  ['lists', [...planned, ...keptSample('2026-11-09')], [
+    ['the Inbox', (page) => go(page, 'Inbox')],
+    ['some chosen', async (page) => (await press(page, 'Select'), await press(page, 'Select all'))],
+    opens('Process', async (page) => (await press(page, 'Cancel'), await press(page, /^Process \d+ items/))),
+    ['One offs', (page) => go(page, 'One offs')],
+    opens("a one off's popup, a day added", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))),
+    opens("a task's Delete, asked first", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Delete task…'))),
+    ['Notes', (page) => go(page, 'Notes')],
+    opens('a note', (page) => press(page, /^Shops on the high street/)),
+    ['Analytics', (page) => go(page, 'Analytics')],
+    ['this stretch', (page) => press(page, 'This stretch')],
+    opens("a practice's popup", (page) => press(page, /^Strength, Partly kept/)),
+    ['Done', (page) => go(page, 'Done')],
+    ['Done, All', (page) => press(page, 'All')],
+    ['Settings', (page) => go(page, 'Settings')],
+    ['the planning cadence', (page) => press(page, 'Change planning cadence')],
+  ]],
+  ['planning a week', unplanned, [
+    ['Today, the week not planned', (page) => expect(planCard(page)).toBeVisible()],
+    ['Week, not planned', (page) => go(page, 'Week')],
+    ['Inbox', async (page) => (await go(page, 'Today'), await startPlanningOnToday(page), await planningStep(page, 'Inbox'))],
+    ['Pick', async (page) => (await planningStep(page, 'Pick'), await expect(page.getByRole('heading', { name: 'Pick tasks for the week' })).toBeVisible())],
+    ['Schedule', async (page) => (await planningStep(page, 'Schedule'), await expect(page.getByRole('button', { name: 'Place here' })).toBeVisible())],
+    ['Review', async (page) => (await planningStep(page, 'Review'), await expect(page.getByRole('region', { name: 'Week by day' })).toBeVisible())],
+  ]],
+  ['planning a stretch', planned, [
+    ['Goals', async (page) => (await go(page, 'Plan'), await planStretch(page), await planningStep(page, 'Goals'))],
+    ...['Practices', 'Projects', 'Inbox', 'Finish'].map((name): Stop => [name, (page) => planningStep(page, name)]),
+  ]],
+];
+
+/** What's pressed that's under 24px either way, but for what a calendar draws, which is as tall as its time. */
+const small = (page: Page) =>
+  page.evaluate(() => {
+    const top = [...document.querySelectorAll('[role=dialog], [role=menu]')].filter((e) => e.checkVisibility()).at(-1) ?? document.body;
+    return [...top.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea')]
+      .filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.sr, [inert], .colbody, .day, .collane') && !e.matches('.sr, [tabindex="-1"]'))
+      .map((e) => ({ e, r: (e.closest('label') ?? e).getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 1 && Math.min(r.width, r.height) < 23.9)
+      .map(({ e, r }) => `${e.tagName.toLowerCase()}.${e.className} “${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)}” ${Math.round(r.width)} by ${Math.round(r.height)}`);
+  });
+
+for (const size of ['large', 'larger'] as const) {
+  for (const [width, height] of [[1440, 900], [1280, 720], [900, 600]] as const) {
+    for (const [name, records, stops] of LARGER_TEXT) {
+      test(`Text size ${size} at ${width} by ${height}: ${name}`, async ({ page }, info) => {
+        test.skip(info.project.name === 'phone', "a computer's setting");
+        test.setTimeout(120_000);
+        await page.setViewportSize({ width, height });
+        await page.addInitScript((s) => localStorage.setItem('multiscale.textsize', s), size);
+        await start(page, records);
+        await page.addStyleTag({ content: ':is(.toast, .prompt) { display: none !important; }' });
+        const popup = page.locator(':is([role=dialog], [role=menu]):visible');
+        for (const [stop, open] of stops) {
+          await test.step(stop, async () => {
+            await open(page);
+            // Its words are read a moment after it opens.
+            await expect(page.locator(':is(.pane[aria-hidden="false"], .flowpane) :is(h1, h2, h3)').filter({ visible: true }).first()).toBeVisible();
+            await screenStill(page);
+            await fits(page, `${name}, ${stop}`);
+            expect.soft(await small(page), `${name}, ${stop}: under 24px`).toEqual([]);
+            if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${`${name}-${stop}`.replace(/[^a-z]+/gi, '-')}-${size}-${width}.png` });
+            await expect(async () => {
+              if (await popup.count()) await page.keyboard.press('Escape');
+              await expect(popup).toHaveCount(0, { timeout: 500 });
+            }).toPass();
+          });
+        }
+      });
+    }
+  }
 }

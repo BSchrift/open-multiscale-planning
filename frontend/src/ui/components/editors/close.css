@@ -325,7 +325,7 @@
   z-index: calc(var(--z-overlay) + 1);
   display: flex;
   flex-direction: column;
-  width: 400px;
+  width: calc(400px * var(--text));
   padding: var(--space-2) 0 0;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);

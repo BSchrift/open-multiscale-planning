@@ -1,89 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { openTestDb } from '../platform/node-sqlite';
 import { answerBlock, keepPracticeChange, moveBlock, removeBlock, skipPractice, skipSession } from './blocks';
 import { fixedClock } from './clock';
 import { addDays, localToInstant, weekStart } from './dates';
 import { keepAsIs, keptSummary, loadKept } from './kept';
 import type { KeptPractice, Verdict } from './kept';
+import { EVERY_DAY, LA, NOW, on, times, WEEKS, world } from './kept-testing';
+import type { Answer, Past } from './kept-testing';
 import { applyPlanChange } from './plan';
-import type { PlanChange } from './plan';
-import { getRecord, outcomeId, practiceSessionId, transact } from './records';
-import type { Writer } from './records';
-import { addAwayDates, pausePractice, resumePractice } from './setTimes';
+import { practiceSessionId } from './records';
+import { addAwayDates, pausePractice } from './setTimes';
 import { keepDaysFree } from './shiftDays';
-import { withWas } from './slots';
-import type { BlockOutcome, Fields, LocalDate, Practice } from './types';
-
-// Wednesday, so the last four finished weeks are Oct 19 to Nov 15, with the clocks going back on Nov 1.
-const NOW = '2026-11-18T20:00:00Z';
-const LA = 'America/Los_Angeles';
-const WEEKS = ['2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09'] as const;
-const LONG_AGO = '2026-08-03T16:00:00Z';
-
-type Answer = Pick<BlockOutcome, 'result' | 'logged_min'>;
-/**
- * Did it, Some, Skipped, or no answer, on a day of a week written Monday first, such as 'D.S.K.?', each as the app writes
- * it for a practice's 45 minutes.
- */
-const ANSWERS: Record<string, Answer | null> = { D: { result: 'done', logged_min: 45 }, S: { result: 'done', logged_min: 25 }, K: { result: 'not', logged_min: 0 }, '?': null };
-
-/** times a week, or on set days, 45 minutes each. */
-const times = (n: number): Partial<Practice> => ({ per: 'week', sessions: n, target_min: 45 * n });
-const on = (...days: NonNullable<Practice['days']>): Partial<Practice> => ({ per: 'day', target_min: 45, days });
-const EVERY_DAY = on(0, 1, 2, 3, 4, 5, 6);
-
-interface Past {
-  runAt<T>(at: string, fn: (w: Writer) => Promise<T>): Promise<T>;
-  change(at: string, to: Partial<Practice>): Promise<PlanChange>;
-  session(w: Writer, date: LocalDate, answer: Answer | null, minute?: number): Promise<string>;
-  practice(): Promise<Practice>;
-  pause(at: string): Promise<PlanChange>;
-  resume(at: string): Promise<PlanChange>;
-}
-
-/**
- * A practice added on Aug 3, and its sessions in the four weeks. Each week also has a task answered, so none is without
- * any answer, unless `silent` names it. `past` runs before those, so that what it writes has the
- * clocks of its own time: a clock never goes back.
- */
-async function world(fields: Partial<Practice>, weeks: readonly string[] = [], options: { added?: string; silent?: readonly LocalDate[]; past?(t: Past): Promise<unknown> } = {}) {
-  const clock = fixedClock(options.added ?? LONG_AGO, LA);
-  const db = await openTestDb();
-  const run = <T,>(fn: (w: Writer) => Promise<T>) => transact(db, clock, fn);
-  /** The same, at another time. */
-  const runAt = async <T,>(at: string, fn: (w: Writer) => Promise<T>) => {
-    clock.set(at);
-    const done = await run(fn);
-    clock.set(NOW);
-    return done;
-  };
-  const session = async (w: Writer, date: LocalDate, answer: Answer | null, minute = 540, id = practiceSessionId('p', date)) => {
-    await w.create('time_block', { practice_id: 'p', start: localToInstant(date, minute, LA), end: localToInstant(date, minute + 45, LA), tz: LA }, id);
-    if (answer) await w.create('block_outcome', { ...answer, answered_at: localToInstant(date, minute + 45, LA) }, outcomeId(id));
-    return id;
-  };
-  const practice = async () => (await getRecord(db, 'practice', 'p'))!;
-  /** Changes the practice as its editor does, at a time. */
-  const change = (at: string, to: Partial<Practice>) =>
-    runAt(at, async (w) => applyPlanChange(w, { writes: [{ type: 'practice', id: 'p', fields: withWas((await getRecord(w.sql, 'practice', 'p'))!, to, clock) }] }));
-  await run((w) => w.create('practice', { title: 'Strength', state: 'active', ...times(3), ...fields } as Fields<'practice'>, 'p'));
-  const pause = (at: string) => runAt(at, (w) => pausePractice(w, 'p', clock));
-  const resume = (at: string) => runAt(at, (w) => resumePractice(w, 'p', clock));
-  await options.past?.({ runAt, change, session, practice, pause, resume });
-  clock.set(NOW);
-  await run(async (w) => {
-    await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't');
-    for (const week of WEEKS.filter((x) => !options.silent?.includes(x))) {
-      await w.create('time_block', { task_id: 't', start: localToInstant(week, 600, LA), end: localToInstant(week, 630, LA), tz: LA }, `task-${week}`);
-      await w.create('block_outcome', { result: 'not', answered_at: NOW }, outcomeId(`task-${week}`));
-    }
-    for (const [i, days] of weeks.entries()) {
-      for (const [d, mark] of [...days].entries()) if (mark in ANSWERS) await session(w, addDays(WEEKS[i]!, d), ANSWERS[mark]!);
-    }
-  });
-  const kept = async (): Promise<KeptPractice> => (await loadKept(db, clock)).practices.find((k) => k.practice.id === 'p')!;
-  return { db, clock, run, runAt, session, kept, practice, change, pause, resume };
-}
+import type { LocalDate, Practice } from './types';
 
 const four = (k: KeptPractice) => k.weeks.slice(-4);
 const said = (k: KeptPractice) => four(k).map((w) => w.out ?? `${w.done}/${w.want}`);
@@ -267,7 +194,7 @@ describe('what was wanted', () => {
     expect((await t.kept()).weeks.map((w) => w.week)).toEqual(['2026-09-21', '2026-09-28', '2026-10-05', '2026-10-12', ...WEEKS]);
     expect(sums(await t.kept())).toEqual(['kept', 12, 12, 0]);
     // Yesterday's session has no answer. Today's and Friday's may still get one, and what has no time yet isn't waiting.
-    expect((await t.kept()).now).toEqual({ week: '2026-11-16', out: null, want: 3, done: 1, unanswered: 1 });
+    expect((await t.kept()).now).toMatchObject({ week: '2026-11-16', out: null, want: 3, done: 1, unanswered: 1, silent: false, marks: ['did', 'unanswered', null, null, null, null, null] });
   });
 
   it('starts with the first full week after the practice was added', async () => {
@@ -282,6 +209,57 @@ describe('what was wanted', () => {
     const t = await world(times(3), ['D.D.D..'], { added: '2026-11-11T16:00:00Z' });
     expect(await t.kept()).toMatchObject({ added: '2026-10-19', changed: null });
     expect(said(await t.kept())).toEqual(['3/3', '0/3', '0/3', '0/3']);
+  });
+});
+
+describe('a week by day', () => {
+  const marks = (k: KeptPractice) => four(k).map((w) => w.marks);
+
+  it('has each session’s answer on its day, and a wanted day with none as untimed', async () => {
+    const t = await world(on(0, 1, 2, 3, 4), ['DSK?...', 'D......'], { some: 20 });
+    expect(marks(await t.kept()).slice(0, 2)).toEqual([
+      ['did', 'some', 'skipped', 'unanswered', 'untimed', null, null],
+      ['did', 'untimed', 'untimed', 'untimed', 'untimed', null, null],
+    ]);
+    expect(four(await t.kept()).map((w) => w.untimed)).toEqual([1, 4, 5, 5]);
+    // Some with three quarters logged is as good as done.
+    const most = await world(on(0), ['S......'], { some: 40 });
+    expect(marks(await most.kept())[0]![0]).toBe('did');
+  });
+
+  it('shows a session on the day it was moved to, one skipped ahead as skipped, and days away or paused', async () => {
+    const t = await world(on(0, 3), ['D..D...', 'D......', '', 'D......'], {
+      past: async (p) => {
+        await p.pause('2026-11-02T14:00:00Z');
+        await p.resume('2026-11-09T14:00:00Z');
+      },
+    });
+    await t.run(async (w) => {
+      await moveBlock(w, practiceSessionId('p', '2026-10-22'), { start: localToInstant('2026-10-23', 540, LA), end: localToInstant('2026-10-23', 585, LA) });
+      await skipSession(w, '2026-10-26', 'p', '2026-10-29', true);
+      await addAwayDates(w, '2026-11-12', '2026-11-13', t.clock);
+    });
+    expect(marks(await t.kept())).toEqual([
+      ['did', null, null, null, 'did', null, null],
+      ['did', null, null, 'skipped', null, null, null],
+      Array(7).fill('paused'),
+      ['did', null, null, 'away', 'away', null, null],
+    ]);
+  });
+
+  it('gives a count no day for what never had a time, and counts it', async () => {
+    const t = await world(times(3), ['D......', '', 'DDD....', '?......'], { silent: ['2026-11-09'] });
+    await t.run((w) => skipSession(w, '2026-10-26', 'p', '2026-10-27', true));
+    expect(marks(await t.kept())[0]).toEqual(['did', null, null, null, null, null, null]);
+    // Two of three, two of three with one skipped ahead, none, and a week no answer says anything of.
+    expect(four(await t.kept()).map((w) => w.untimed)).toEqual([2, 2, 0, 0]);
+  });
+
+  it('lists the four weeks’ sessions with no answer, the oldest first', async () => {
+    const t = await world(times(1), ['?......', '?......', 'D......', '??.....']);
+    await t.run((w) => t.session(w, '2026-10-12', null));
+    await t.run((w) => t.session(w, '2026-11-17', null));
+    expect((await t.kept()).asking).toEqual(['2026-10-19', '2026-10-26', '2026-11-09', '2026-11-10'].map((d) => practiceSessionId('p', d)));
   });
 });
 
@@ -504,14 +482,16 @@ describe('the line for everything', () => {
     ['all kept', Array<Verdict>(6).fill('kept'), [], 'You kept all 6 practices over the last four weeks.', [DATES], 'All 6 kept'],
     ['all with a verdict kept, one without', ['kept', 'kept', 'kept', 'kept', 'few'], [], 'You kept 4 of 4 practices over the last four weeks.', [DATES, 'Not counted: 1 too early to say.'], '4 kept'],
     ['none kept', ['not', 'partly', 'not'], ['2026-11-09'], 'You kept 0 of 3 practices over the last four weeks.', [DATES, 'No answers in the week of Nov 9.'], '2 not kept, 1 partly kept'],
-    ['one, kept', ['kept'], [], 'You kept 1 of 1 practice over the last four weeks.', [DATES], '1 kept'],
-    ['one, not kept', ['not'], [], 'You kept 0 of 1 practice over the last four weeks.', [DATES], '1 not kept'],
+    ['one, kept', ['kept'], [], 'You kept Strength over the last four weeks.', [DATES], 'Strength kept'],
+    ['one, partly kept', ['partly'], ['2026-11-09'], 'You partly kept Strength over the last four weeks.', [DATES, 'No answers in the week of Nov 9.'], 'Strength partly kept'],
+    ['one, not kept', ['not'], [], "You didn't keep Strength over the last four weeks.", [DATES], 'Strength not kept'],
+    ['one with a verdict, others without', ['early', 'kept', 'paused'], [], 'You kept Strength over the last four weeks.', [DATES, 'Not counted: 1 too early to say, 1 paused.'], 'Strength kept'],
     ['no verdict yet', ['early', 'few', 'paused'], [], 'Too early to say.', [DATES, NEEDS], 'Too early to say'],
     ['no verdict, and some lack answers', ['unanswered', 'early'], ['2026-11-09'], 'Not enough answers to say.', [DATES, 'No answers in the week of Nov 9.'], 'Not enough answers to say'],
     ['all paused', ['paused', 'paused'], [], 'All your practices are paused.', [], 'All paused'],
     ['no practices', [], [], 'No practices yet.', [], 'No practices yet'],
   ])('%s', (_, verdicts, silent, line, under, short) => {
-    expect(keptSummary({ weeks: [...WEEKS], silent, practices: verdicts.map((verdict) => ({ verdict }) as KeptPractice) })).toEqual({ line, under, short });
+    expect(keptSummary({ weeks: [...WEEKS], silent, practices: verdicts.map((verdict) => ({ verdict, practice: { title: ['kept', 'partly', 'not'].includes(verdict) ? 'Strength' : 'Another' } }) as KeptPractice) })).toEqual({ line, under, short });
   });
 });
 

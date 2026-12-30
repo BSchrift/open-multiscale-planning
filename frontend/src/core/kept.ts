@@ -6,18 +6,20 @@
 import { workMinutes } from './blocks';
 import { isClock, parseClock } from './clock';
 import type { Clock } from './clock';
-import { addDays, addWeeks, dayRange, formatDate, formatDays, instantMs, isDay, isWeekday, localDate, nowInstant, thisWeek, today, weekDates, weekday, weekStart } from './dates';
+import { addDays, addWeeks, dayRange, diffDays, formatDate, formatDays, instantMs, isDay, isWeekday, localDate, localMinutes, nowInstant, thisWeek, today, weekDates, weekday, weekStart } from './dates';
 import { recordsVersion, sharedSql } from './db';
 import type { Sql } from './db';
+import { suggestionFor } from './keptSuggest';
+import type { KeptSession, Suggestion } from './keptSuggest';
 import { applyPlanChange } from './plan';
 import type { PlanChange } from './plan';
 import { keptPractices, rangeBlocks, rangeOutcomes } from './queries';
 import type { PracticeHistory } from './queries';
 import { isAway } from './queue';
-import { getRecords, listRecords, outcomeId, weekPlanId } from './records';
+import { getRecords, listRecords, outcomeId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
-import { practicePlan, samePlan, wasOf } from './slots';
-import type { AwayPeriod, BlockOutcome, LocalDate, PastPlan, TimeBlock } from './types';
+import { practicePlan, samePlan, skippedSessionKey, wasOf } from './slots';
+import type { AwayPeriod, BlockOutcome, LocalDate, PastPlan, TimeBlock, WeekPlan } from './types';
 
 /** The numbers a verdict turns on. */
 export const KEPT = {
@@ -41,6 +43,12 @@ export const KEPT = {
 
 export type Verdict = 'kept' | 'partly' | 'not' | 'early' | 'few' | 'unanswered' | 'paused';
 
+/**
+ * A day of a practice's week: how its session went, there was none though one was wanted (untimed), a day away or paused,
+ * or nothing to say.
+ */
+export type Mark = 'did' | 'some' | 'skipped' | 'unanswered' | 'untimed' | 'away' | 'paused' | null;
+
 export interface KeptWeek {
   week: LocalDate;
   /**
@@ -54,6 +62,12 @@ export interface KeptWeek {
   done: number;
   /** Of those wanted and not done, the ones over with no answer; all of them in a week with no answers at all. */
   unanswered: number;
+  /** Nothing at all was answered in it, for any practice or task. */
+  silent: boolean;
+  /** Its days, Monday first. */
+  marks: Mark[];
+  /** Sessions wanted that never got a time, or lost it, and weren't skipped ahead. None where no answer says so. */
+  untimed: number;
 }
 
 export interface KeptPractice {
@@ -70,6 +84,9 @@ export interface KeptPractice {
   added: LocalDate;
   /** The last change to its days or count, and the plan before it, while a week the verdict counts went by that. */
   changed: { on: LocalDate; from: PastPlan } | null;
+  /** The four weeks' sessions with no answer, the oldest first, by their blocks' ids. */
+  asking: string[];
+  suggestion: Suggestion | null;
 }
 
 export interface KeptList {
@@ -85,15 +102,31 @@ export const keepAsIs = (w: Writer, practiceId: string, clock: Clock): Promise<P
   applyPlanChange(w, { writes: [{ type: 'practice', id: practiceId, fields: { kept_as_is_at: nowInstant(clock) } }] });
 
 /**
- * How much of a session an answer counts as, or null for none. Some on a practice is stored as done with the minutes it
- * got (MissedSheet's answerFor), so its minutes tell it from Did it. Done with no minutes, as Mark done now writes, is a
- * whole session.
+ * What an answer says of a session. Some on a practice is stored as done with the minutes it got (MissedSheet's
+ * answerFor), so its minutes tell it from Did it: under three quarters of the session's. Done with no minutes, as Mark
+ * done now writes, is a whole session.
  */
-function worthOf(block: TimeBlock, answer: BlockOutcome | undefined): number | null {
-  if (answer?.result === 'not') return 0;
-  if (answer?.result !== 'done' && answer?.result !== 'partly') return null;
-  const enough = typeof answer.logged_min === 'number' ? answer.logged_min >= KEPT.someShare * workMinutes(block) : answer.result === 'done';
-  return enough ? 1 : KEPT.someWorth;
+function answerOf(block: TimeBlock, answer: BlockOutcome | undefined): Pick<KeptSession, 'answer' | 'worth' | 'cut'> {
+  if (answer?.result === 'not') return { answer: 'skipped', worth: 0, cut: null };
+  if (answer?.result !== 'done' && answer?.result !== 'partly') return { answer: null, worth: null, cut: null };
+  const logged = typeof answer.logged_min === 'number' ? answer.logged_min : null;
+  const enough = logged === null ? answer.result === 'done' : logged >= KEPT.someShare * workMinutes(block);
+  return enough ? { answer: 'did', worth: 1, cut: null } : { answer: 'some', worth: KEPT.someWorth, cut: logged };
+}
+
+/** A practice's session, on its day where it was placed. */
+function sessionOf(block: TimeBlock, practiceId: string, answer: BlockOutcome | undefined, zone: string): KeptSession {
+  const tz = block.tz || zone;
+  const date = localDate(block.start, tz);
+  const began = block.started_at ?? block.start;
+  return {
+    id: block.id,
+    date,
+    week: weekStart(date),
+    due: sessionDay(block.id, practiceId) ?? date,
+    ...answerOf(block, answer),
+    at: diffDays(date, localDate(began, tz)) * 1440 + localMinutes(began, tz),
+  };
 }
 
 /** The day a practice was added: the earliest of its fields' clocks, or its first session if that's earlier. */
@@ -130,17 +163,24 @@ function verdictOf(four: readonly KeptWeek[], done: number, want: number, unansw
   return verdict === judge(done + unanswered, want, onceAWeek) ? verdict : 'unanswered';
 }
 
-interface Session {
-  date: LocalDate;
-  week: LocalDate;
-  /** How much of a session its answer counts as, or null for no answer. */
-  worth: number | null;
+/**
+ * The day a suggestion's weeks start from: the last change to its days, count, length or time, its last resume, or Keep it
+ * as it is. A length or a time isn't in `was`, so its field's clock gives the day, unless `was` was written with it: then
+ * the length only followed the count.
+ * shortcut: Undo of a new length or time, as after Make it 25m, moves the field's clock too, so the practice has no
+ * suggestion for three weeks after it, which was judged fine; store the day of the last such change if that shows up.
+ */
+function suggestFrom({ practice, clocks }: PracticeHistory, past: readonly PastPlan[], zone: string): LocalDate {
+  const day = (c: string | undefined) => (isClock(c) ? localDate(parseClock(c).wall, zone) : '');
+  const pressed = instantMs(practice.kept_as_is_at ?? '');
+  const days = [past[0]?.until ?? '', clocks.target_min === clocks.was ? '' : day(clocks.target_min), day(clocks.preferred_times), day(clocks.day_times), Number.isNaN(pressed) ? '' : localDate(pressed, zone)];
+  return days.sort().at(-1)!;
 }
 
 function keptPractice(
   history: PracticeHistory,
-  sessions: readonly Session[],
-  { weeks, answered, away, keptFree, clock }: { weeks: readonly LocalDate[]; answered: ReadonlySet<LocalDate>; away: readonly AwayPeriod[]; keptFree: ReadonlySet<LocalDate>; clock: Clock },
+  sessions: readonly KeptSession[],
+  { weeks, answered, away, plans, clock }: { weeks: readonly LocalDate[]; answered: ReadonlySet<LocalDate>; away: readonly AwayPeriod[]; plans: ReadonlyMap<LocalDate, WeekPlan>; clock: Clock },
 ): KeptPractice {
   const { practice } = history;
   const day = today(clock);
@@ -150,23 +190,39 @@ function keptPractice(
   /** What held on a day: the oldest entry still ahead of it, else what holds now. */
   const heldOn = (d: LocalDate) => past.filter((x) => d < x.until).at(-1) ?? (practice.state === 'paused' ? { paused: true } : current);
 
+  /** Over, with no answer. Today's and what's ahead may still get one. */
+  const isWaiting = (s: KeptSession) => s.answer === null && s.date < day;
+
   const all = weeks.map((week): KeptWeek & { by: Omit<PastPlan, 'until'> } => {
     const days = weekDates(week);
+    const plan = plans.get(week);
+    const keptFree = listOf(plan?.kept_free_days);
     // The week a plan changed goes by the smaller of the two.
     const by = days.map(heldOn).filter((x) => !x.paused).sort((a, b) => size(a) - size(b))[0] ?? current;
     const paused = (d: LocalDate) => !!heldOn(d).paused;
-    const off = (d: LocalDate) => isAway(d, away) || paused(d) || (!!by.days && keptFree.has(d));
+    const off = (d: LocalDate) => isAway(d, away) || paused(d) || (!!by.days && keptFree.includes(d));
     const open = days.filter((d) => !off(d));
     const own = sessions.filter((s) => s.week === week);
     const sum = own.reduce((n, s) => n + (s.worth ?? 0), 0);
     // Never less than what was done, up to the plan, so a week with a session done always counts.
     const want = Math.max(by.days ? open.filter((d) => by.days!.includes(weekday(d))).length : Math.round((size(by) * open.length) / 7), Math.min(size(by), Math.ceil(sum)));
     const done = Math.min(want, sum);
-    // This week's are asked about until their day is over, and one on a day off, such as a day away, was never wanted.
-    const waiting = own.filter((s) => s.worth === null && s.date < day && !off(s.date)).length;
-    const unanswered = !answered.has(week) && days[6]! < day ? want - done : Math.min(Math.floor(want - done), waiting);
+    const waiting = own.filter((s) => isWaiting(s) && !off(s.date)).length;
+    const silent = !answered.has(week) && days[6]! < day;
+    const unanswered = silent ? want - done : Math.min(Math.floor(want - done), waiting);
     const out = week < added ? 'before' : want > 0 ? null : days.some((d) => isAway(d, away)) ? 'away' : days.some(paused) ? 'paused' : 'free';
-    return { week, out, want, done, unanswered, by };
+    const skipped = (d: LocalDate) => listOf(plan?.skipped_practices).includes(practice.id) || listOf(plan?.skipped_sessions).includes(skippedSessionKey(practice.id, d));
+    const marks = days.map((d): Mark => {
+      const here = own.filter((s) => s.date === d).sort((a, b) => (b.worth ?? -1) - (a.worth ?? -1))[0];
+      if (here) return here.answer ?? (isWaiting(here) ? 'unanswered' : null);
+      if (out === 'before') return null;
+      if (off(d)) return isAway(d, away) ? 'away' : paused(d) ? 'paused' : null;
+      if (!by.days?.includes(weekday(d)) || d >= day || own.some((s) => s.due === d)) return null;
+      return skipped(d) ? 'skipped' : 'untimed';
+    });
+    // A count's sessions have no day until they're placed, so what the week held says how many never were.
+    const untimed = out || silent ? 0 : by.days ? marks.filter((m) => m === 'untimed').length : Math.max(0, want - own.length - days.filter(skipped).length);
+    return { week, out, want, done, unanswered, silent, marks, untimed, by };
   });
   const four = all.slice(-KEPT.weeks - 1, -1);
   const counted = four.filter((w) => !w.out);
@@ -176,8 +232,27 @@ function keptPractice(
   // A plan changed during a pause held up to it, and the new one from its end.
   const changed = i >= 0 && counted.some((w) => !samePlan(w.by, current)) ? { on: (past[i - 1]?.paused ? past[i - 1]! : past[i]!).until, from: past[i]! } : null;
   const [now, ...before] = all.map(({ by: _, ...w }) => w).reverse();
-  return { practice, verdict: practice.state === 'paused' ? 'paused' : verdictOf(four, done, want, unanswered), done, want, unanswered, weeks: before.reverse(), now: now!, added, changed };
+  const verdict = practice.state === 'paused' ? 'paused' : verdictOf(four, done, want, unanswered);
+  const finished = before.reverse();
+  const asking = sessions.filter((s) => isWaiting(s) && counted.some((w) => w.week === s.week && w.marks[weekday(s.date)] === 'unanswered')).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const last = past.find((x) => !x.paused && !samePlan(x, current));
+  return {
+    practice,
+    verdict,
+    done,
+    want,
+    unanswered,
+    weeks: finished,
+    now: now!,
+    added,
+    changed,
+    asking: asking.map((s) => s.id),
+    suggestion: suggestionFor({ practice, verdict, weeks: finished, covers: KEPT.weeks, sessions, since: suggestFrom(history, past, clock.zone()), before: last?.sessions ?? null }),
+  };
 }
+
+/** A week plan's list, which arrives through sync. */
+const listOf = (x: readonly string[] | null | undefined): readonly string[] => (Array.isArray(x) ? x : []);
 
 async function readKept(sql: Sql, clock: Clock): Promise<KeptList> {
   const zone = clock.zone();
@@ -194,20 +269,19 @@ async function readKept(sql: Sql, clock: Clock): Promise<KeptList> {
     getRecords(sql, 'week_plan', weeks.map(weekPlanId)),
   ]);
   const answers = new Map(outcomes.map((o) => [o.id, o]));
-  const sessions = new Map<string, Session[]>();
+  const sessions = new Map<string, KeptSession[]>();
   const answered = new Set<LocalDate>();
   for (const b of blocks) {
     const answer = answers.get(outcomeId(b.id));
-    const date = localDate(b.start, b.tz || zone);
-    const week = weekStart(date);
-    if (answer) answered.add(week);
+    if (answer) answered.add(weekStart(localDate(b.start, b.tz || zone)));
     if (!b.practice_id || b.cancelled) continue;
     const own = sessions.get(b.practice_id) ?? [];
-    own.push({ date, week, worth: worthOf(b, answer) });
+    own.push(sessionOf(b, b.practice_id, answer, zone));
     sessions.set(b.practice_id, own);
   }
-  const keptFree = new Set(plans.filter((p) => !p.deleted_at && Array.isArray(p.kept_free_days)).flatMap((p) => p.kept_free_days!));
-  const kept = practices.map((p) => keptPractice(p, sessions.get(p.practice.id) ?? [], { weeks, answered, away, keptFree, clock }));
+  const planOf = new Map(plans.filter((p) => !p.deleted_at).map((p) => [p.id, p]));
+  const byWeek = new Map(weeks.flatMap((week) => (planOf.has(weekPlanId(week)) ? [[week, planOf.get(weekPlanId(week))!] as const] : [])));
+  const kept = practices.map((p) => keptPractice(p, sessions.get(p.practice.id) ?? [], { weeks, answered, away, plans: byWeek, clock }));
   const four = weeks.slice(-KEPT.weeks - 1, -1);
   return { weeks: four, silent: four.filter((week) => !answered.has(week) && kept.some((p) => p.weeks.some((w) => w.week === week && !w.out))), practices: kept };
 }
@@ -236,11 +310,11 @@ export function loadKept(read: Sql, clock: Clock): Promise<KeptList> {
 }
 
 export interface KeptSummary {
-  /** "You kept 4 of 8 practices over the last four weeks." */
+  /** "You kept 4 of 8 practices over the last four weeks.", or with one to judge, "You kept Strength over the last four weeks." */
   line: string;
   /** What goes under it, in order: the dates, what isn't counted, the weeks with no answers, and what a verdict needs. */
   under: string[];
-  /** What slipped, where there's room for less: "1 not kept, 3 partly kept". */
+  /** What slipped, where there's room for less: "1 not kept, 3 partly kept", or "Strength kept". */
   short: string;
 }
 
@@ -253,15 +327,21 @@ export function keptSummary({ weeks, silent, practices }: KeptList): KeptSummary
   const dates = `${formatDays(weeks[0]!, addDays(weeks.at(-1)!, 6))}.`;
   const quiet = silent.length ? [`No answers in the ${silent.length === 1 ? 'week' : 'weeks'} of ${new Intl.ListFormat('en-GB').format(silent.map(formatDate))}.`] : [];
   const judged = kept + partly + not;
+  const left = parts([early, 'too early to say'], [unanswered, 'without enough answers'], [paused, 'paused']);
+  const under = [dates, ...(left ? [`Not counted: ${left}.`] : []), ...quiet];
+  if (judged === 1) {
+    const { title } = practices.find((p) => p.verdict === 'kept' || p.verdict === 'partly' || p.verdict === 'not')!.practice;
+    const [did, short] = kept ? ['You kept', 'kept'] : partly ? ['You partly kept', 'partly kept'] : ["You didn't keep", 'not kept'];
+    return { line: `${did} ${title} over the last four weeks.`, under, short: `${title} ${short}` };
+  }
   if (!judged) {
     const short = unanswered ? 'Not enough answers to say' : 'Too early to say';
     return { line: `${short}.`, under: [dates, ...quiet, ...(unanswered ? [] : ['A practice needs two full weeks, and three sessions in them.'])], short };
   }
-  const all = kept === practices.length && kept > 1;
-  const left = parts([early, 'too early to say'], [unanswered, 'without enough answers'], [paused, 'paused']);
+  const all = kept === practices.length;
   return {
-    line: `You kept ${all ? `all ${kept} practices` : `${kept} of ${judged} ${judged === 1 ? 'practice' : 'practices'}`} over the last four weeks.`,
-    under: [dates, ...(left ? [`Not counted: ${left}.`] : []), ...quiet],
+    line: `You kept ${all ? `all ${kept} practices` : `${kept} of ${judged} practices`} over the last four weeks.`,
+    under,
     short: parts([not, 'not kept'], [partly, 'partly kept']) || (all ? `All ${kept} kept` : `${kept} kept`),
   };
 }

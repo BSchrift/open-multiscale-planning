@@ -300,6 +300,12 @@
   grid-column: 5;
 }
 
+/* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */
+.giveday > .qpop {
+  left: auto;
+  right: 0;
+}
+
 /* On a tablet held upright the list is narrower than a column, beside For today, so what gives a day goes under the words. */
 @media (max-width: 880px) {
   .dlcols > .dlwaiting > .dlrow:not(.dlbig *) > .dlend {
@@ -307,6 +313,11 @@
     grid-column: 3 / -1;
     flex-wrap: wrap;
     justify-content: flex-start;
+  }
+
+  .dlcols .giveday > .qpop {
+    left: 0;
+    right: auto;
   }
 }
 
@@ -468,11 +479,6 @@
   white-space: nowrap;
 }
 
-/* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */
-.giveday > .qpop {
-  left: auto;
-  right: 0;
-}
 
 /* What else it does, under the button that gives the day: one starts the line, a second ends it. */
 .daybtns {

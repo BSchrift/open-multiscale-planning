@@ -7,8 +7,9 @@
 //
 // Around a whole screen, whose sheet is one part of it, on says whether that sheet is open.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useOverlay } from '../app/nav';
 import { useApp } from '../app/store';
 import { Button } from './ds/Button';
 import { ToastHere, useToast } from './Toast';
@@ -25,6 +26,7 @@ const SaidContext = createContext<{ line: Line | null; clear(): void }>({ line: 
 export function SheetSays(props: { on?: boolean; children: ReactNode }) {
   const { on = true } = props;
   const { layout } = useApp();
+  const says = layout === 'phone' && on;
   const toast = useToast();
   const [line, setLine] = useState<Line | null>(null);
   const key = useRef(0);
@@ -32,13 +34,22 @@ export function SheetSays(props: { on?: boolean; children: ReactNode }) {
     const show: Say = (message, options = {}) => setLine({ message, key: ++key.current, undo: toast.undoOf(message, options, show) });
     return { ...toast, show };
   }, [toast]);
+  // A popup opened over the sheet says what it did in the app's toast. As it closes the sheet says that instead, before
+  // the toast is painted.
+  const over = useOverlay();
+  const was = useRef(over);
+  useLayoutEffect(() => {
+    const said = says && was.current && !over ? toast.take() : null;
+    was.current = over;
+    if (said) here.show(said.message, said.undo ? { undo: said.undo } : {});
+  }, [over, says, toast, here]);
   // Closed, its line is over, not the next one's first.
   useEffect(() => {
     if (!on) setLine(null);
   }, [on]);
   const said = useMemo(() => ({ line, clear: () => setLine(null) }), [line]);
   return (
-    <ToastHere value={layout === 'phone' && on ? here : toast}>
+    <ToastHere value={says ? here : toast}>
       <SaidContext.Provider value={said}>{props.children}</SaidContext.Provider>
     </ToastHere>
   );

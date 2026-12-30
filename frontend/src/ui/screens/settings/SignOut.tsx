@@ -89,8 +89,12 @@ export function SignOutButton(props: { children: ReactNode }) {
   const stay = async () => {
     press.current = null;
     asked.current = false;
-    setAt(null);
-    await sync.signingOut.cancel();
+    // Its button is back once that's noted, so a tab closed after it opens signed in.
+    try {
+      await sync.signingOut.cancel();
+    } finally {
+      setAt(null);
+    }
   };
   const goAhead = async (left: string[]) => {
     press.current = null;

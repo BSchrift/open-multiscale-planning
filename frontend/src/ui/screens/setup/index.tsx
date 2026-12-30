@@ -24,10 +24,10 @@ import { Button } from '../../components/ds/Button';
 type Step = 'welcome' | 'calendar' | 'hours' | 'start';
 
 /**
- * Finishes signing out of a browser, and again once what was left has synced. Says whether it's still at it, which it
- * stays once the tab is on its way to the sign-in service.
+ * Finishes signing out of a browser, and again once what was left has synced, but never during a sign-in, which it would
+ * end. Says whether it's still at it, which it stays once the tab is on its way to the sign-in service.
  */
-function useSigningOut(state: 'pressed' | 'done' | null, left: number): { busy: boolean; finish(): void } {
+function useSigningOut(state: 'pressed' | 'done' | null, left: number, signingIn: boolean): { busy: boolean; finish(): void } {
   const { sync } = useApp();
   const toast = useToast();
   const [at, setAt] = useState<'waiting' | 'busy' | 'ended'>('waiting');
@@ -41,7 +41,7 @@ function useSigningOut(state: 'pressed' | 'done' | null, left: number): { busy: 
       })
       .then(() => setAt('ended'));
   };
-  const pressed = state === 'pressed';
+  const pressed = state === 'pressed' && !signingIn;
   const none = left === 0;
   useEffect(() => {
     if (pressed) finish();
@@ -74,7 +74,7 @@ export default function Screen(props: ScreenProps) {
     { status: true },
   );
   const out = data?.out ?? null;
-  const signingOut = useSigningOut(out, data?.left ?? 0);
+  const signingOut = useSigningOut(out, data?.left ?? 0, !!data?.signingIn);
   const signedIn = !!data && !out && isSignedIn(data.status);
   // Connecting needs a sign-in. Once it's connected, here or on another device, the step goes.
   const steps: Step[] = ['welcome', ...(sync && signedIn && !data?.calendar?.connected ? (['calendar'] as const) : []), 'hours', 'start'];

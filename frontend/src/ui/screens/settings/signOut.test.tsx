@@ -64,11 +64,16 @@ describe('Sign out in a browser', () => {
 
     it('Cancel while it syncs stays signed in, whatever the sync then comes to', async () => {
       const s = signingOut({ left: [], error: null });
+      let noted = () => {};
+      s.sync.signingOut.cancel = vi.fn(() => new Promise<void>((resolve) => (noted = resolve)));
       const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
       await note(t, SYNCED);
       await userEvent.click(await button('Sign out'));
       await userEvent.click(await button('Cancel'));
       expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+      // Back as it was only once that's noted, so a tab closed after it opens signed in.
+      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+      await act(async () => noted());
       expect(await button('Sign out')).toHaveFocus();
       await s.ended();
       expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
@@ -312,6 +317,24 @@ describe('the page a signed out browser shows', () => {
     const before = finish.mock.calls.length;
     left = [];
     await note(t, SYNCED);
+    await waitFor(() => expect(finish.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it('waits for a sign-in on its way back from the browser, which finishing would cut short', async () => {
+    const s = signingOut();
+    let left = ['a'];
+    const finish = vi.fn(async () => false);
+    Object.assign(s.sync.signingOut, { finish, unsynced: async () => left });
+    const t = await renderApp({ kind: 'web', sync: s.sync });
+    await note(t, { ...SYNCED, signingOut: 'pressed' });
+    await screen.findByText("1 change hasn't synced.");
+    const before = finish.mock.calls.length;
+    left = [];
+    await note(t, { signingIn: '1' });
+    expect(await screen.findByText('Signing in…')).toBeVisible();
+    expect(finish.mock.calls.length).toBe(before);
+    // It came to nothing.
+    await note(t, { signingIn: null });
     await waitFor(() => expect(finish.mock.calls.length).toBeGreaterThan(before));
   });
 

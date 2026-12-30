@@ -53,6 +53,8 @@ export type Auth = ReturnType<typeof createAuth>;
 export function createAuth(deps: AuthDeps) {
   const { tokens, clock } = deps;
   let refreshing: Promise<string> | null = null;
+  /** How many times a session has ended here, or given way to a new sign-in's, so tokens asked for before aren't stored after. */
+  let ended = 0;
 
   const readSession = async () => {
     const stored = await tokens.get(SESSION_KEY);
@@ -73,7 +75,10 @@ export function createAuth(deps: AuthDeps) {
     } satisfies Session;
   };
 
-  const expire = () => tokens.remove(SESSION_KEY);
+  const expire = () => {
+    ended++;
+    return tokens.remove(SESSION_KEY);
+  };
 
   /** Forgets the tokens, and returns them for the rest of signing out. */
   const forget = async () => {
@@ -93,8 +98,11 @@ export function createAuth(deps: AuthDeps) {
       ...init,
     });
 
-  /** Stores what the token endpoint returned, or throws with the response's status for the caller to judge. */
-  async function requestTokens(form: Record<string, string>, previous: Session | null): Promise<string> {
+  /**
+   * Stores what the token endpoint returned, or throws with the response's status for the caller to judge. since is what
+   * `ended` said when the caller began: signed out meanwhile, nothing is stored.
+   */
+  async function requestTokens(form: Record<string, string>, previous: Session | null, since: number): Promise<string> {
     let res: Response;
     try {
       res = await deps.fetch(`${deps.authUrl}/oauth2/token`, {
@@ -119,20 +127,22 @@ export function createAuth(deps: AuthDeps) {
       expires_at: expiresAt,
       email: (typeof body.id_token === 'string' ? claim(body.id_token, 'email') : null) ?? previous?.email ?? null,
     };
+    if (since !== ended) throw new SyncError('sign_in_expired');
+    if (!previous) ended++;
     await tokens.set(SESSION_KEY, JSON.stringify(session));
     return session.access_token;
   }
 
-  async function refresh(session: Session): Promise<string> {
+  async function refresh(session: Session, since: number): Promise<string> {
     if (!session.refresh_token) {
       await expire();
       throw new SyncError('sign_in_expired');
     }
     try {
-      return await requestTokens({ grant_type: 'refresh_token', refresh_token: session.refresh_token }, session);
+      return await requestTokens({ grant_type: 'refresh_token', refresh_token: session.refresh_token }, session, since);
     } catch (err) {
       // Only a refused token ends the session: being offline must not sign anyone out.
-      if (err instanceof SyncError && err.code === 'sign_in_expired') {
+      if (err instanceof SyncError && err.code === 'sign_in_expired' && since === ended) {
         await expire();
         // Refused because the account was deleted on another device, while this one's token lapsed: it can't sync to
         // find out, so it asks with the lapsed token.
@@ -175,6 +185,7 @@ export function createAuth(deps: AuthDeps) {
 
     /** Finishes a sign-in from a deep link. False if the link is something else; throws if the sign-in failed. */
     async handleRedirect(url: string): Promise<boolean> {
+      const since = ended;
       const i = url.indexOf('?');
       const target = i < 0 ? url : url.slice(0, i);
       const queryString = i < 0 ? '' : url.slice(i + 1);
@@ -190,16 +201,17 @@ export function createAuth(deps: AuthDeps) {
       await tokens.remove(PENDING_KEY);
       const code = query.get('code');
       if (!code) throw new Error('Sign-in was not completed');
-      await requestTokens({ grant_type: 'authorization_code', code, code_verifier: pending.verifier, redirect_uri: deps.redirectUri }, null);
+      await requestTokens({ grant_type: 'authorization_code', code, code_verifier: pending.verifier, redirect_uri: deps.redirectUri }, null, since);
       return true;
     },
 
     /** A usable access token, refreshed if needed. Throws SyncError: sign_in_expired, offline or error. */
     async accessToken(options: { refresh?: boolean } = {}): Promise<string> {
+      const since = ended;
       const session = await readSession();
       if (!session) throw new SyncError('sign_in_expired');
       if (!options.refresh && session.expires_at - EXPIRY_MARGIN_MS > clock.now()) return session.access_token;
-      refreshing ??= refresh(session).finally(() => {
+      refreshing ??= refresh(session, since).finally(() => {
         refreshing = null;
       });
       return refreshing;

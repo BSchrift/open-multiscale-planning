@@ -383,12 +383,17 @@ export function startAppSync(
     // The page's own request where there is one, for the progress a row shows; fetch, with no progress, elsewhere.
     put: options.fetch || typeof XMLHttpRequest === 'undefined' ? fetchPut(fetchFn) : whileHere(xhrPut),
     get: async (url) => {
+      const since = erases;
       // The app keeps its own copy, which signing out erases, so the browser needn't keep one it can't.
       const res = await fetchFn(url, { cache: 'no-store' });
       if (!res.ok) throw new SyncError('error');
-      return res.blob();
+      const file = await res.blob();
+      if (since !== erases) throw new SyncError('offline');
+      return file;
     },
   };
+  /** How many times this device's copy has been erased, so a file asked for before one isn't kept after it. */
+  let erases = 0;
   const files = createFiles({ db: platform.db, clock, store: platform.files, api: filesApi });
   // The page's online event, which browsers, Electron and iPhone's web view all fire. Tests of this file run without one.
   const onOnline = (listener: () => void) => {
@@ -421,6 +426,7 @@ export function startAppSync(
     });
     if (!erased) return false;
     db.notifyChanged({ source: 'remote' });
+    erases++;
     await platform.files.clear();
     const share = platform.shareImport;
     if (share) await share.remove((await share.peek()).map((item) => item.id));

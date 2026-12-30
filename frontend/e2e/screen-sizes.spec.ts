@@ -396,6 +396,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await expect(busy).toBeVisible();
     expect((await box(stop)).y, 'Cancel is beside it').toBe((await box(busy)).y);
     await stop.click();
+    await expect(card.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 
     api.sync = 'error';
     await page.reload();

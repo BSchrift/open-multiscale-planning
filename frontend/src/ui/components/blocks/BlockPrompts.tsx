@@ -156,8 +156,8 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const answer = (said: BlockAnswer) => {
     const line = startWithOf(typed ?? '');
     const kept = typed === undefined || line === (task?.start_with ?? null) ? said : { ...said, start_with: line };
-    void (stop ? actions.stopForNow(block, kept) : actions.answer(block, kept)).then(() => {
-      unsaved.delete(block.id);
+    void (stop ? actions.stopForNow(block, kept) : actions.answer(block, kept)).then((done) => {
+      if (done) unsaved.delete(block.id);
       props.onClose();
     });
   };

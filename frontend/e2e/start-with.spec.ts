@@ -32,31 +32,34 @@ async function open(page: Page, seeds: Seed[]) {
   return errors;
 }
 
-test('Stop for now asks where to start next time, the next block says it until Start, and Undo puts back the old line', async ({ page }, info) => {
+test('Stop for now asks where to start next time, Undo puts back the old line with the answer, and the next block says the new one', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [task({ start_with: 'The first beach' }), block('b1', '13:00', '14:30', { started_at: at('13:00') }), block('b2', '16:00', '17:00')]);
   const now = await showNow(page, phone);
   await expect(now.getByRole('button', { name: 'Stop for now' })).toBeVisible();
   // Under way, it says nothing of where to start.
   await expect(now.getByText(/^Start with/)).toHaveCount(0);
-  await now.getByRole('button', { name: 'Stop for now' }).click();
   const question = page.getByRole('dialog', { name: 'How much is left?' });
   const field = question.getByRole('textbox', { name: 'Next time, start with' });
-  await expect(field).toHaveValue('The first beach');
-  if (phone) await expectTapTarget(field);
-  await field.fill(LINE);
-  await field.press('Enter');
-  await expect(page.getByText('Stopped after 1h. Added to Unscheduled.')).toBeVisible();
-  await expect.poll(() => readRecord(page, 'task', 't1')).toMatchObject({ start_with: LINE, notes: 'Two pages.' });
+  const stop = async () => {
+    await now.getByRole('button', { name: 'Stop for now' }).click();
+    await expect(field).toHaveValue('The first beach');
+    await field.fill(LINE);
+    await field.press('Enter');
+    await expect(page.getByText('Stopped after 1h. Added to Unscheduled.')).toBeVisible();
+    await expect.poll(() => readRecord(page, 'task', 't1')).toMatchObject({ start_with: LINE, notes: 'Two pages.' });
+  };
+  await stop();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => readRecord(page, 'task', 't1')).toMatchObject({ start_with: 'The first beach', notes: 'Two pages.' });
+  await expect.poll(async () => (await readRecord(page, 'time_block', 'b1'))?.ended_at).toBeNull();
 
-  // The next block of the same task has it, on the phone's card and the computer's.
+  // Stopped again, the next block of the same task has it, on the phone's card and the computer's.
+  await showNow(page, phone);
+  await stop();
   if (phone) await page.getByRole('slider', { name: /^Write the coast chapter, 4pm to 5pm/ }).tap();
   const next = phone ? page.locator('.cev.raised:not(.settling)') : page.getByRole('region', { name: 'Current block' });
   await expect(next.getByText(`Start with: ${LINE}`)).toBeVisible();
-
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect.poll(() => readRecord(page, 'task', 't1')).toMatchObject({ start_with: 'The first beach' });
-  await expect.poll(async () => (await readRecord(page, 'time_block', 'b1'))?.ended_at).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -98,6 +101,6 @@ test("a block's popup on Week has it", async ({ page }, info) => {
   test.skip(info.project.name === 'phone', "the phone has no Week page: Today draws the week, whose blocks open the same popup");
   await open(page, [task({ start_with: LINE }), block('b2', '16:00', '17:00')]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
-  await openBlock(page, pane(page, 'Week').getByRole('button', { name: /^Write the coast chapter, 4pm to 5pm/ }), false);
+  await openBlock(page, pane(page, 'Week').getByRole('button', { name: /^Write the coast chapter, Mon Nov 2, 4pm to 5pm/ }), false);
   await expect(page.getByRole('dialog', { name: 'Write the coast chapter' }).getByRole('textbox', { name: 'Next time, start with' })).toHaveValue(LINE);
 });

@@ -12,7 +12,7 @@ export function StartLine(props: { block: BlockRow }) {
 
 export function StartWithField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'> & { onChange(text: string): void }) {
   return (
-    <label className="popfield">
+    <label className="popfield startwith">
       Next time, start with
       <input {...props} className="field" maxLength={MAX_START_WITH} onChange={(event) => props.onChange(event.target.value)} />
     </label>

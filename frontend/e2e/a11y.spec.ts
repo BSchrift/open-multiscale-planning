@@ -191,13 +191,13 @@ for (const scheme of ['light', 'dark'] as const) {
     const phone = info.project.name === 'phone';
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.clock.install({ time: NOW });
-    const line = { start_with: 'The rye from the mill' };
-    await openSeeded(page, [
-      ...WEEK.filter((s) => s.type !== 'time_block').map((s) => (s.id === 't2' ? { ...s, fields: { ...s.fields, ...line } } : s)),
-      block('b1', 't2', 4, '14:00', '15:00'),
-      { type: 'project', id: 'p3', fields: { objective_id: 'g1', title: 'Teach a class', state: 'active', start: '2026-10-20', end: '2026-12-20' } },
-      { type: 'task', id: 't5', fields: { kind: 'project', project_id: 'p3', title: 'Ask the hall', estimate_min: 15, done_at: at(3, '09:00') } },
-    ]);
+    // Sourdough's tasks are all done but the one under way, which is a one off here, with a line on where to start.
+    const more: Record<string, Record<string, unknown>> = {
+      t1: { done_at: at(3, '09:00') },
+      t2: { kind: 'one_off', project_id: null, start_with: 'The rye from the mill' },
+      t3: { done_at: at(3, '09:00') },
+    };
+    await openSeeded(page, [...WEEK.filter((s) => s.type !== 'time_block').map((s) => ({ ...s, fields: { ...s.fields, ...more[s.id!] } })), block('b1', 't2', 4, '14:00', '15:00')]);
     await page.clock.setFixedTime(NOW);
     await settled(page);
     const asks = page.getByRole('dialog', { name: 'Have you started?' });
@@ -215,7 +215,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true }).click();
     await screenStill(page);
-    await expect(namedProject(page, 'Teach a class')).toHaveAccessibleName('Teach a class, No open tasks');
+    await expect(namedProject(page, 'Sourdough')).toHaveAccessibleName('Sourdough, No open tasks');
     await check(page, 'Plan, with a project with no open tasks');
     if (phone) {
       await textSize(page, 53);

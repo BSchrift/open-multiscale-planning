@@ -31,6 +31,8 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .quiet{color:var(--ink-3)}
 /* Where to start, in the person's own words, which may be one long one. */
 .startline{color:var(--ink);overflow-wrap:anywhere}
+/* What's typed is in full ink at a field's own size, not its label's. */
+.startwith .field{color:var(--ink);font-size:var(--fs-label);line-height:var(--lh-label)}
 /* A hint to hold a block before dragging it is for a finger: a mouse drags at once (holdToDrag), so it goes there. */
 @media (pointer:fine){[data-layout] .holdhint{display:none}}
 .strong{font-weight:var(--fw-strong)}

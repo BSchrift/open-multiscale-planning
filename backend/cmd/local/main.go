@@ -40,7 +40,14 @@ type config struct {
 	Retention              string
 	SSMEndpoint, SSMPrefix string
 	TickEvery              time.Duration
+	// SignInPages has the sign-in stand-in ask for a password on a page, as the deployed pool does, of accounts given one.
+	SignInPages bool
+	// Transport carries every call the API makes to another service, for a test to stop it part way. Nil is the usual one.
+	Transport http.RoundTripper
 }
+
+// serverClient is what the API itself signs a person in through to set up their authenticator app.
+var serverClient = fakes.PoolClient{ID: "local-server", Secret: "local-server-secret", Scopes: []string{"openid", fakes.AdminScope}}
 
 func main() {
 	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
@@ -91,6 +98,7 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 		Region:       "us-west-2",
 		BaseEndpoint: aws.String(cfg.Endpoint),
 		Credentials:  credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
+		HTTPClient:   cfg.httpClient(),
 	})
 	if err := fakes.CreateTable(context.Background(), client, cfg.Table); err != nil {
 		return nil, fmt.Errorf("create table: %w", err)
@@ -100,6 +108,8 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	cognito.Pages = cfg.SignInPages
+	cognito.AddClient(serverClient)
 	gateway := &fakes.Gateway{Issuer: cfg.Issuer, Audience: cfg.ClientID, Keys: cognito.PublicKeys, Now: clock.Now}
 	retention, err := appconfig.LoadRetention(cmp.Or(cfg.Retention, cfg.Env))
 	if err != nil {
@@ -156,6 +166,11 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 	mux.HandleFunc("POST /_local/faults", setFaults(faults))
 	mux.HandleFunc("POST /_local/cleanup", runCleanup(cleanup))
 	mux.HandleFunc("POST /_local/account/resume", resumeDeletions(accounts))
+	mux.HandleFunc("POST /_local/account/job", runJob(accounts))
+	mux.HandleFunc("GET /_local/mail", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(cognito.Mail(r.URL.Query().Get("to")))
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
@@ -200,6 +215,7 @@ func buildAccount(cfg config, client *dynamodb.Client, store *sync.Store, clock 
 			// With its slash: the stand-in is mounted at /cognito/, and the bare path would be redirected.
 			Region: "us-west-2", BaseEndpoint: aws.String(cfg.URL + "/cognito/"),
 			Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
+			HTTPClient:  cfg.httpClient(),
 		})},
 		Now: clock.Now, Log: logger, Env: cfg.Env,
 	}
@@ -232,6 +248,32 @@ func resumeDeletions(svc *account.Service) http.HandlerFunc {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// runJob runs one of the account function's jobs, as the owner's commands and the API do.
+func runJob(svc *account.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var job account.Job
+		if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+			http.Error(w, "bad body", http.StatusBadRequest)
+			return
+		}
+		if err := svc.Run(r.Context(), job); err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusConflict)
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// httpClient is what the AWS clients send with. Nil is their own.
+func (c config) httpClient() aws.HTTPClient {
+	if c.Transport == nil {
+		return nil
+	}
+	return &http.Client{Transport: c.Transport}
 }
 
 // withCORS does what the deployed gateway's CORS settings do: the apps load from file:// and capacitor://, so every call

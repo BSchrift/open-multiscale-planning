@@ -15,6 +15,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Export and account deletion, server side: every record type and note in the export, a deletion removing everything from DynamoDB, the bucket and the user pool, other people untouched, an interrupted deletion carried on, devices refused, a lapsed token's status | n/a: server side, in backend/internal/account, backend/internal/api/account_test.go and backend/integration/account_test.go | | | |
 | A change made just after a sync shows without every screen reading again: a push clears what it sent in one statement, and the sync's status throws away no read | covered (unit: sync.test.ts "clears what a push sent in one statement…", store.test.tsx "shows a read that only the sync's status changed during…"; stack/history-journey on a five-year account) | n/a: the same core code | n/a: the same core code | n/a: the same core code |
 | A code from an authenticator app at sign-in: what we count on the sign-in service for, checked on the stand-in and on staging's real pool. Nothing in the app yet | n/a: backend/internal/fakes/pooltest with each change, and backend/integration's TestNightlySignInCodes on staging every night, both from one list | | | |
+| Turning that code on and off, the recovery code, the 7 days, and signing out other devices, server side: every box of the table, random walks through it, the server stopped after each call it makes, and two devices at once | n/a: server side, in backend/cmd/local/authenticator_test.go. Written before the server, so it fails until the server has the routes it names | | | |
 
 ## The real sign-in service
 
@@ -33,3 +34,10 @@ a stand-in that's wrong shows up here.
 - **What it leaves:** nothing in the pool. Each check's account is deleted when it ends, and one a stopped run left is
   deleted by the next run at least 6 hours later. The three emails a run sends stay in the mailbox's bucket for a day.
   Nothing reaches the app's own data, since no check calls the API.
+
+## The server's rules for codes
+
+`backend/cmd/local/authenticator_test.go` holds the table the feature was agreed from, 22 things someone does in 4
+states, and runs it on the whole local stack with a clock of its own. It needs DynamoDB Local, so plain `go test` skips
+it and `make test-integration` runs it. The random walks print their seed: `AUTHENTICATOR_SEED=<seed>` walks the same
+way again.

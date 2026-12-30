@@ -568,6 +568,12 @@ describe('Undo after Make it a…', () => {
 });
 
 describe("⌥Enter in the Mac's one line window", () => {
+  it('has its first row in focus with no projects, once they are read', async () => {
+    await open('desktop', { from: 'outside', id: 'w0', list: 'open', words: 'Repaint the hallway' }, { seed: async () => undefined });
+    expect(rows()).toEqual(['Project', 'Practice', 'Goal']);
+    expect(screen.getByRole('menuitem', { name: 'Project' })).toHaveFocus();
+  });
+
   it('opens Capture on its words with the list open, and a draft kept before comes back after them', async () => {
     localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Call the bank', notes: '', where: '', milestone: null, links: [] }));
     const t = await open('desktop', { from: 'outside', id: 'w1', list: 'open', words: 'Repaint the hallway' });

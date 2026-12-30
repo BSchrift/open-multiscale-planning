@@ -750,8 +750,11 @@ export function Capture(props: {
     const timer = setTimeout(() => setShut(false), SHUT_MS);
     return () => clearTimeout(timer);
   }, [shut, text]);
+  // Asked for before the projects are read, the list waits for them, so its first row, which has focus, never goes.
+  const [listWanted, setListWanted] = useState(!!props.list);
   const openList = () => {
     if (saved || (!canMake && !where)) return;
+    if (!allProjects) return setListWanted(true);
     const button = makeRef.current?.getBoundingClientRect();
     // Under the popup, so the name and the buttons stay in view.
     const under = (makeRef.current?.closest('.capsheet') ?? makeRef.current)?.getBoundingClientRect();
@@ -761,8 +764,10 @@ export function Capture(props: {
     setMakeList(canMake ? 'kinds' : 'projects');
   };
   useEffect(() => {
-    if (props.list) openList();
-  }, []);
+    if (!listWanted || !allProjects) return;
+    setListWanted(false);
+    openList();
+  }, [listWanted, !allProjects]);
   const closeList = settled(() => change(() => setMakeList(null)));
   const typeOn = (key: string) => {
     change(() => setMakeList(null));
@@ -1272,7 +1277,7 @@ export function Capture(props: {
         )}
       </button>
     );
-  const entries = makeEntries(!allProjects || projects.length > 0);
+  const entries = makeEntries(projects.length > 0);
   const makeLists = (
     <>
       {makeList === 'kinds' &&

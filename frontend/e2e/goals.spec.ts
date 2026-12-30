@@ -337,16 +337,13 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
     return page.getByRole('dialog', { name: 'Stretch' });
   };
   let editor = await practice();
-  // Arrow keys move between the radios of each group, as native radios do.
-  await editor.getByRole('radio', { name: 'Set days' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(editor.getByRole('radio', { name: 'Times a week' })).toBeChecked();
-  await page.keyboard.press('ArrowLeft');
-  await expect(editor.getByRole('radio', { name: 'Set days' })).toBeChecked();
-  await editor.getByRole('radio', { name: 'Around a time' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(editor.getByRole('radio', { name: 'Any time' })).toBeChecked();
-  await page.keyboard.press('ArrowLeft');
+  // Each choice is a press away on the keyboard too.
+  for (const [from, to] of [['Set days', 'Times a week'], ['Around a time', 'Any time']] as const) {
+    for (const name of [to, from]) {
+      await editor.getByRole('button', { name }).press('Enter');
+      await expect(editor.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+    }
+  }
 
   const days = editor.getByRole('group', { name: 'Days' });
   await days.getByRole('button', { name: 'Weekdays' }).click();
@@ -383,7 +380,7 @@ test('builds Mon, Tue and Fri with Friday at 9:30, which reopens as kept, with c
   await expect(editor.getByRole('group', { name: 'Days' }).getByRole('checkbox', { checked: true })).toHaveCount(3);
   await expect(editor.getByRole('switch', { name: 'Different time on some days' })).toBeChecked();
   await expect(editor.getByRole('group', { name: 'Time on each day' }).getByLabel('Friday', { exact: true })).toHaveValue('09:30');
-  await editor.getByRole('radio', { name: 'Times a week' }).click();
+  await editor.getByRole('button', { name: 'Times a week' }).click();
   await expect(editor.getByText('3 times a week', { exact: true })).toBeVisible();
   await editor.screenshot({ path: info.outputPath(`practice-times-${info.project.name}.png`) });
   await editor.getByRole('button', { name: 'Cancel' }).click();

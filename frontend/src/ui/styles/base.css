@@ -65,6 +65,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink)}
 .checkcircle:checked{border-color:var(--accent);background-color:var(--accent);background-image:var(--check)}
 .checkcircle:disabled{opacity:.35;cursor:default}
+input[type='radio']{accent-color:var(--accent)}
 /* With forced colours the fill a drawn tick shows on goes, so the system draws both ticks. */
 @media (forced-colors:active){input.checkcircle,input.checkbox{appearance:auto;-webkit-appearance:auto}}
 .capbar{display:flex;gap:var(--space-1);height:16px;border-radius:var(--radius-block);background:var(--wash);overflow:hidden}

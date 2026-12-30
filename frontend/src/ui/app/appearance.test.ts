@@ -55,6 +55,19 @@ describe('appearance', () => {
     expect(root).toHaveAttribute('data-theme', 'dark');
   });
 
+  it("keeps the choice for this session where storage reads but won't take it", () => {
+    setAppearance('light');
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    const { result } = renderHook(() => useAppearance());
+    act(() => setAppearance('dark'));
+    expect(result.current).toBe('dark');
+    full.mockRestore();
+    act(() => setAppearance('system'));
+    expect(result.current).toBe('system');
+  });
+
   // The app's own code loads after the first paint, which would flash the system's theme before a chosen one.
   it('is applied before the first paint, by a plain script at the top of the page', () => {
     const html = readFileSync(join(frontend, 'index.html'), 'utf8');

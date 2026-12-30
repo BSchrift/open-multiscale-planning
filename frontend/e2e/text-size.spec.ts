@@ -99,3 +99,31 @@ for (const size of ['large', 'larger'] as const) {
     await expect(page.getByRole('dialog', { name: 'Capture' })).toContainText('Fri Nov 6, 2pm to 4pm');
   });
 }
+
+test('at larger, blocks at the same time past what Today has room for go behind +N more, its words whole beside them', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.clock.install({ time: NOW });
+  await page.addInitScript(() => localStorage.setItem('multiscale.textsize', 'larger'));
+  const at = (minute: number) => new Date(Date.UTC(2026, 10, 4, 20, minute)).toISOString().replace('.000Z', 'Z');
+  await openSeeded(page, [
+    records[0]!,
+    ...Array.from({ length: 14 }, (_, i): Seed[] => [
+      { type: 'task', id: `m${i}`, fields: { kind: 'one_off', title: `Errand ${i + 1}`, estimate_min: 60 } },
+      { type: 'time_block', id: `mb${i}`, fields: { task_id: `m${i}`, start: at(0), end: at(120), tz: 'America/Chicago' } },
+    ]).flat(),
+  ]);
+  await settled(page);
+  const more = pane(page, 'Today').getByRole('button', { name: /^\+\d+ more: Errand/ });
+  await more.scrollIntoViewIfNeeded();
+  const words = await more.evaluate((e) => {
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const [r, box] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
+    return { inside: r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom, wide: box.width };
+  });
+  expect(words).toEqual({ inside: true, wide: expect.closeTo((48 * 23) / 15, 0) });
+  // Clear of the last block beside it.
+  const [m, blocks] = [(await more.boundingBox())!, await pane(page, 'Today').locator('.day [data-block]').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().right))];
+  expect(Math.max(...blocks)).toBeLessThanOrEqual(m.x);
+  await page.screenshot({ path: `${process.env.SHOTS_DIR ?? test.info().outputDir}/more-blocks-larger-900.png` });
+});

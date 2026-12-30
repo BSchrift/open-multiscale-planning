@@ -12,7 +12,7 @@ import { KIND_WORD } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
-import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, timeDrop, useWidth } from '../../components/weekgrid';
+import { clearLane, columnStyle, dayName, holdToDrag, moreInset, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, timeDrop, useWidth } from '../../components/weekgrid';
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -322,7 +322,7 @@ export function DragDay(props: {
           const drawn = group.items
             .filter((c) => c.col < shown)
             .map(({ item: b, col, with: others }) => {
-              const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? MORE_INSET : '0px'), others } : undefined;
+              const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? moreInset(text) : '0px'), others } : undefined;
               if (live(b)) {
                 return handle(b.id, b.title, b.kind, b, b.id !== props.selected, onOf(b), column);
               }
@@ -343,7 +343,7 @@ export function DragDay(props: {
               group={group}
               shown={shown}
               className="cev cevmore"
-              style={{ top: y(group.start), height: Math.max(44, y(group.end) - y(group.start)), left: 'auto', right: 0, width: MORE_PX }}
+              style={{ top: y(group.start), height: Math.max(44, y(group.end) - y(group.start)), left: 'auto', right: 0, width: MORE_PX * text }}
               canOpen={live}
               onOpen={(b) => props.onOpen(b.id)}
             />,

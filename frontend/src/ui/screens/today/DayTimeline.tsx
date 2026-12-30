@@ -43,7 +43,7 @@ import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine, PastTime } from '../../components/NowLine';
-import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
+import { columnStyle, holdToDrag, moreInset, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
 import { edgeScroll, swallowClick, timeDrop } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -770,13 +770,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               group={lane.group}
               shown={shape.shown}
               className="cev cevmore"
-              style={{ top: y(Math.max(lane.group.start, from)), height: Math.max(44, y(lane.group.end) - y(Math.max(lane.group.start, from))), left: 'auto', right: shape.right, width: MORE_PX }}
+              style={{ top: y(Math.max(lane.group.start, from)), height: Math.max(44, y(lane.group.end) - y(Math.max(lane.group.start, from))), left: 'auto', right: shape.right, width: MORE_PX * text }}
               onOpen={(x) => openItem(items.find((o) => o.id === x.id)!)}
             />
           );
           const side =
             lane && shape
-              ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
+              ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${moreInset(text)})` : shape.right)
               : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
           // Its press area on phone, and the button's on it.

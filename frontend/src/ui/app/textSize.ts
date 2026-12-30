@@ -12,8 +12,11 @@ export const TEXT_SIZE_KEY = 'multiscale.textsize';
 export const TEXT_SCALE: Record<TextSize, number> = { default: 1, large: 19 / 15, larger: 23 / 15 };
 const listeners = new Set<() => void>();
 let current: TextSize = 'default';
+/** Set where storage wouldn't take the choice, which then holds for this session whatever storage still reads as. */
+let unsaved = false;
 
 function read(): TextSize {
+  if (unsaved) return current;
   try {
     const stored = localStorage.getItem(TEXT_SIZE_KEY);
     current = stored === 'large' || stored === 'larger' ? stored : 'default';
@@ -25,11 +28,12 @@ function read(): TextSize {
 
 export function setTextSize(next: TextSize): void {
   current = next;
+  unsaved = false;
   try {
     if (next === 'default') localStorage.removeItem(TEXT_SIZE_KEY);
     else localStorage.setItem(TEXT_SIZE_KEY, next);
   } catch {
-    // As above.
+    unsaved = true;
   }
   if (next === 'default') delete document.documentElement.dataset.textsize;
   else document.documentElement.dataset.textsize = next;

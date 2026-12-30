@@ -9,8 +9,11 @@ import { useApp } from './store';
 export const APPEARANCE_KEY = 'multiscale.appearance';
 const listeners = new Set<() => void>();
 let current: Appearance = 'system';
+/** Set where storage wouldn't take the choice, which then holds for this session whatever storage still reads as. */
+let unsaved = false;
 
 function read(): Appearance {
+  if (unsaved) return current;
   try {
     const stored = localStorage.getItem(APPEARANCE_KEY);
     current = stored === 'light' || stored === 'dark' ? stored : 'system';
@@ -22,11 +25,12 @@ function read(): Appearance {
 
 export function setAppearance(next: Appearance): void {
   current = next;
+  unsaved = false;
   try {
     if (next === 'system') localStorage.removeItem(APPEARANCE_KEY);
     else localStorage.setItem(APPEARANCE_KEY, next);
   } catch {
-    // As above.
+    unsaved = true;
   }
   if (next === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = next;

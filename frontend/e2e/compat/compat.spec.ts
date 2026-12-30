@@ -436,7 +436,7 @@ test.describe('one device', () => {
     await go(page, 'Inbox');
     await expect(pane(page, 'Inbox').getByText('Order more coffee beans')).toBeVisible();
     await openCards(page);
-    await expect(goalCard(page, 'No goal')).toHaveAccessibleName(/1 practice$/);
+    await expect(pane(page, 'Plan').getByRole('button', { name: /^Brew coffee at home,.* practice$/ })).toBeVisible();
     await everyScreen(page);
     expect(errors).toEqual([]);
   });

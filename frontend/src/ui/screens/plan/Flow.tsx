@@ -223,7 +223,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
         <StepHead head={props.head}>Your practices</StepHead>
         {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
         <div>
-          <Button ref={addRef} {...btn} icon="plus" type="button" onClick={() => setAdding(true)}>
+          <Button ref={addRef} {...btn} icon="plus" type="button" data-tour="stretch-practices" onClick={() => setAdding(true)}>
             Add practice
           </Button>
         </div>
@@ -259,7 +259,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
             />
           </div>
         ) : (
-          <div key={p.id} className="card between">
+          <div key={p.id} className="card between" data-tour="stretch-practices">
             <div className="grow">
               <div>
                 <span className="strong">{p.title}</span> {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
@@ -460,10 +460,10 @@ function FinishStep(props: {
       <p className="small quiet">{data.settings.plan_cadence ? `Next planning: ${formatDate(planningOpens(st))}.` : 'Plan again whenever you like.'}</p>
       {!phone && (
         <div className="row">
-          <Button variant="primary" type="button" onClick={() => props.onFinish(true)}>
+          <Button variant="primary" type="button" data-tour="stretch-finish" onClick={() => props.onFinish(true)}>
             Finish and plan the week
           </Button>
-          <Button type="button" onClick={() => props.onFinish(false)}>
+          <Button type="button" data-tour="stretch-finish" onClick={() => props.onFinish(false)}>
             Finish
           </Button>
         </div>
@@ -877,11 +877,13 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
     <>
-      <span className={phone ? 'small quiet grow' : undefined}>{`${datesLabel}: ${range(st)} `}</span>
+      <span className={phone ? 'small quiet grow' : undefined} data-tour={first && !phone ? 'stretch-dates' : undefined}>{`${datesLabel}: ${range(st)} `}</span>
+      {/* The tour lights both on desktop. On phone it's this alone, as Save and exit is between them. */}
       {/* In place on desktop, under it, where pressing it again leaves the dates as Esc does; in a sheet on phone. */}
       <button
         className="link small"
         type="button"
+        data-tour={first ? 'stretch-dates' : undefined}
         {...(phone ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': changing, 'aria-controls': datesId })}
         onClick={() => (changing ? leaveDates.current?.() : setChanging(true))}
       >
@@ -966,14 +968,14 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         )}
         {step === 'finish' && (
           <div className="flowdock" data-dock>
-            <Button className="wide100" type="button" onClick={() => finish(false)}>
+            <Button className="wide100" type="button" data-tour="stretch-finish" onClick={() => finish(false)}>
               Finish
             </Button>
           </div>
         )}
         <div className="flowbot" data-dock>
           <Button variant="icon" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
-          <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
+          <Button variant="primary" className="grow" type="button" data-tour={step === 'finish' ? 'stretch-finish' : undefined} label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
           <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>

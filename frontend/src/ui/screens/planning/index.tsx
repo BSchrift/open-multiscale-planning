@@ -257,7 +257,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
   // reads as a score.
   const tabs = (labels: readonly string[], className: string) => (
-    <nav className={className} aria-label="Planning steps">
+    <nav className={className} aria-label="Planning steps" data-tour="week-steps">
       {labels.map((label, i) => {
         const n = counts[i];
         const left = i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`;

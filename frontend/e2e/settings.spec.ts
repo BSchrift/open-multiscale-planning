@@ -2,6 +2,7 @@ import { downloads, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
+import { skipTutorial } from './setup';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -50,6 +51,7 @@ test('first run: skips sign-in, sets unavailable hours, starts with a goal', asy
   await page.getByRole('button', { name: 'Skip' }).click();
 
   await expect(page.getByRole('heading', { name: 'Calendar and hours' })).toBeVisible();
+  await skipTutorial(page);
   await page.getByRole('group', { name: 'Unavailable, 10pm to 7am' }).getByRole('slider', { name: 'To' }).fill('360');
   await expect(page.getByRole('group', { name: 'Unavailable, 10pm to 6am' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();

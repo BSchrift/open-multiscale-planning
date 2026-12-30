@@ -7,8 +7,8 @@ import './inbox.css';
 export function InboxClear() {
   return (
     <div className="inboxclear">
-      <DoneCheck quiet />
-      <p>Inbox clear</p>
+      <DoneCheck quiet data-tour="inbox-list" />
+      <p data-tour="inbox-list">Inbox clear</p>
     </div>
   );
 }

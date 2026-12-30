@@ -1,0 +1,721 @@
+// The guided tour. It waits for a page a tour has steps for, then dims the app, lights one part of it at a time and puts a
+// card by it, with Mosa between them. Drawn in a modal <dialog>, which the browser puts over everything, sheets and the tab bar
+// included, and which nothing under it can be reached past. What's lit is only shown: the person does the page once the
+// last step hands it over, or by pressing what that step has lit.
+
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import { useOptionalNav } from '../app/nav';
+import { useApp } from '../app/store';
+import { boxOf, clearOf, componentsOf, litBox, onShow, scrollerOf, settled, textSize, viewOf } from './find';
+import { shutMenu, tell } from './menu';
+import { Card } from './Card';
+import { place, scrollFor } from './place';
+import type { Size, Spot, Standing, View } from './place';
+import { begun, pageShown, progressOf, tourOver } from './progress';
+import { LEAVES, roomFor, standOn, tallIn } from './mosa/guide';
+import { Mosa } from './mosa/Mosa';
+import { TOURS } from './tours';
+import type { StepId, TourId } from './tours';
+import type { Box, Page, Place, Step, Tour } from './types';
+import { voice } from './words';
+import type { Words } from './words';
+import './tokens.css';
+import './tour.css';
+
+const PAD = 6;
+const GAP = 16;
+/** How long a step waits for its component: on the page already, and on one it has just gone to. */
+const WAIT = { here: 700, there: 5000 } as const;
+/** The page is given this long to fill in before its tour starts. */
+const SETTLE = 250;
+const GLIDE = 320;
+/** Fewer lines than this showing isn't reading. */
+const LINES = 4;
+/** The least height of a menu's rows worth having over the card. */
+const MENU = 230;
+/** A second tap meant for Skip tutorial lands on the button that leaves, which is in the same place. */
+const TOO_SOON = 300;
+
+type AnyTour = Tour & { id: TourId };
+interface Run {
+  tour: AnyTour;
+  steps: readonly { page: Page; step: Step }[];
+  /** From Skip on something open: straight to its question. */
+  asking?: boolean;
+}
+
+const run = (tour: AnyTour, pages: readonly Page[]): Run => ({ tour, steps: pages.flatMap((page) => page.steps.map((step) => ({ page, step }))) });
+
+/** The page that has a step, and the step. */
+const stepOf = (tour: AnyTour, id: string) => run(tour, tour.pages).steps.find(({ step }) => step.id === id)!;
+
+/** A page's place among the tour's, and how many there are. One that's an aside is on whichever was shown last, and one that's a part of another on that. */
+function placeOf(tour: AnyTour, page: Page): [number, number] {
+  const counted = tour.pages.filter((p) => !p.aside && !p.part);
+  if (page.part) return [counted.filter((p) => tour.pages.indexOf(p) < tour.pages.indexOf(page)).length, counted.length];
+  const shown = () => counted.filter((p) => progressOf(tour.id).pages.includes(p.id)).length;
+  return [page.aside ? Math.max(1, shown()) : counted.indexOf(page) + 1, counted.length];
+}
+
+/** Steps left once something they lit was pressed, for when what that opened has gone. */
+let left: { run: Run; by: HTMLElement | null } | null = null;
+
+/** The page on show that a tour has yet to show. */
+function waiting(): { run: Run; el: HTMLElement } | null {
+  for (const tour of TOURS) {
+    const { pages, over, asked } = progressOf(tour.id);
+    if (over || (!asked && tour.after && !begun(tour.after))) continue;
+    for (const [i, page] of tour.pages.entries()) {
+      // Its first page begins it, and a tour that travels goes on by itself from there.
+      if (pages.includes(page.id) || (i > 0 && (tour.travels || !pages.length))) continue;
+      if (page.unless && componentsOf(page.unless).length) continue;
+      if (page.needs && !pages.includes(page.needs)) continue;
+      if (left && left.run.tour.id === tour.id && left.run.steps[0]!.page.id === page.id) {
+        // What it asks is answered first, and its Undo has its time.
+        if ((left.by?.isConnected && left.by.getAttribute('aria-expanded') === 'true') || document.querySelector('.toast, .pktoast')) return null;
+        const next = onShow(left.run.steps[0]!.step.id);
+        if (next) return { run: left.run, el: next };
+        continue;
+      }
+      const el = onShow(page.at ?? page.steps[0]!.id);
+      if (el) return { run: run(tour, tour.travels ? tour.pages : [page]), el };
+      // It closed with nothing chosen, so what opens it is shown again.
+      const again = page.back && stepOf(tour, page.back);
+      const opener = again && pages.includes(again.page.id) && onShow(again.step.id);
+      if (opener) return { run: { tour, steps: [again] }, el: opener };
+    }
+  }
+  return null;
+}
+
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+const ease = (t: number) => 1 - (1 - t) ** 3;
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Focus, for a screen reader to go on from. After a press by hand it draws no ring, which would say to press this, till there's a key. */
+function land(el: HTMLElement | null | undefined, keyed: boolean) {
+  if (!el) return;
+  if (!keyed && !el.matches('input, textarea, select')) {
+    const ring = () => void (el.style.outline = '');
+    el.style.outline = 'none';
+    for (const type of ['blur', 'keydown']) el.addEventListener(type, ring, { once: true });
+  }
+  el.focus({ preventScroll: true });
+}
+
+/** What a lit component has to press, at a point on it, or the whole of it where it's one button. */
+const PRESSED = 'button, a[href], input, textarea, select, [role="button"], [role="option"]';
+function pressAt(els: readonly HTMLElement[], x: number, y: number) {
+  const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>(PRESSED);
+  const target = hit && els.some((el) => el.contains(hit)) ? hit : els.length === 1 && els[0]!.matches(PRESSED) ? els[0]! : null;
+  land(target, false);
+  target?.click();
+}
+
+/** Something to type in, in what the last step lit, has the cursor once the page is the person's, or the first thing to press has focus. */
+const firstIn = (els: readonly HTMLElement[]) =>
+  ['input:not([type]), input[type="text"], textarea', PRESSED].flatMap((find) => els.flatMap((el) => (el.matches(find) ? [el] : [...el.querySelectorAll<HTMLElement>(find)]))).find((el) => el.checkVisibility?.() ?? true);
+
+/** A clock the page's animations keep, 0 to 1 over so many milliseconds, so what holds them still holds this too. */
+function clock(el: HTMLElement, ms: number): () => number {
+  if (still() || !ms) return () => 1;
+  const animation = el.animate([], ms);
+  return () => (!el.isConnected || animation.playState === 'finished' || animation.playState === 'idle' ? 1 : ease(animation.effect!.getComputedTiming().progress ?? 0));
+}
+
+/** The app's tutorials. */
+export default function TourHost() {
+  const [now, setNow] = useState<Run | null>(null);
+  useEffect(() => {
+    if (now) return;
+    let stop = false;
+    let looking = false;
+    // The same page, still, for as long as it takes to fill in.
+    const look = async () => {
+      if (looking) return;
+      looking = true;
+      let since = performance.now();
+      let was = '';
+      for (let found = waiting(); found && !stop; found = waiting()) {
+        const { x, y, w } = boxOf([found.el]);
+        const is = [found.run.tour.id, found.run.steps[0]!.step.id, x, y, w].join();
+        if (is !== was || !settled(found.el)) since = performance.now();
+        was = is;
+        if (performance.now() - since >= SETTLE) return setNow(found.run);
+        await frame();
+      }
+      looking = false;
+    };
+    const watch = new MutationObserver(() => void look());
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-tour', 'style', 'class', 'inert', 'aria-hidden'] });
+    void look();
+    return () => {
+      stop = true;
+      watch.disconnect();
+    };
+  }, [now]);
+  // The words for the rows of a menu are there before it opens, so none of them changes as it's read.
+  useEffect(() => {
+    const due = TOURS.flatMap((tour) => (tour.pages as readonly Page[]).filter((p) => p.beside).map((page) => ({ tour: tour as AnyTour, page }))).find(({ tour, page }) => {
+      const { pages, over } = progressOf(tour.id);
+      return !over && !pages.includes(page.id) && (now?.steps.some((s) => s.page === page || s.step.id === page.back) || (page.back && pages.includes(stepOf(tour, page.back).page.id)));
+    });
+    const words = due && voice.steps[due.page.steps[0]!.id as StepId];
+    if (!due || !words || !('title' in words) || !words.rows) return tell(null);
+    tell({
+      words: words.rows,
+      done() {
+        pageShown(due.tour, due.page.id);
+        tell(null);
+      },
+    });
+  }, [now]);
+  // The same one each time it's drawn: a new one would start the steps again.
+  const end = useCallback(() => setNow(null), []);
+  if (!now) return null;
+  if (!now.steps[0]!.page.beside) return <Running run={now} onEnd={end} />;
+  const { tour, steps } = now;
+  const back = steps[0]!.page.back;
+  return (
+    <Beside
+      run={now}
+      onEnd={end}
+      onSkip={() => {
+        shutMenu();
+        setNow({ tour, steps: back ? [stepOf(tour, back)] : steps, asking: true });
+      }}
+    />
+  );
+}
+
+function Running(props: { run: Run; onEnd(): void }) {
+  const { onEnd } = props;
+  const { tour, steps } = props.run;
+  const { layout } = useApp();
+  const nav = useOptionalNav();
+  const latest = useRef(nav);
+  latest.current = nav;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  /** The step shown, and what's lit. Null while one is looked for, the first time or on another screen. */
+  const [at, setAt] = useState<number | null>(null);
+  /** One more each time a step is found, so the same one found again is shown again. */
+  const [visit, setVisit] = useState(0);
+  const lit = useRef<{ step: Step; glide: { from: Box; clock(): number } | null; /** Where the light is, or is on its way to. */ to?: Box } | null>(null);
+  /** Steps whose component wasn't there. They don't count. */
+  const [missing, setMissing] = useState<ReadonlySet<number>>(new Set());
+  const [asking, setAsking] = useState(!!props.run.asking);
+  const askedAt = useRef(props.run.asking ? performance.now() : 0);
+  /** The last thing done was with a key, not by hand. */
+  const keyed = useRef(false);
+  const [closing, setClosing] = useState(false);
+  const [box, setBox] = useState<Box | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [ready, setReady] = useState(false);
+  /** Where Mosa stands. */
+  const [stands, setStands] = useState<Place | null>(null);
+  /** Mosa is on the way out: how far, 0 to 1. What's shown stays till then. */
+  const [going, setGoing] = useState(false);
+  const gone = useRef<(() => number) | null>(null);
+  const text = useRef(0);
+  const seeking = useRef(0);
+  const standing = useRef<Place | null>(null);
+  const ids = { title: useId(), body: useId(), count: useId() };
+
+  const close = useCallback(
+    async (end: () => void) => {
+      seeking.current++;
+      setClosing(true);
+      await frame();
+      await frame();
+      const el = dialog.current;
+      const leaving = el?.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity) ?? [];
+      await Promise.allSettled(leaving.map((a) => a.finished));
+      el?.close();
+      const back = document.activeElement;
+      // Chrome gives a field its focus back without its caret, so nothing typed would land.
+      if (back instanceof HTMLInputElement || back instanceof HTMLTextAreaElement) {
+        if (back.selectionStart !== null) back.setSelectionRange(back.selectionStart, back.selectionEnd);
+      }
+      // What had focus when the tour came can have gone since, with its page.
+      land(!back || back === document.body ? document.querySelector<HTMLElement>('.flowpane [tabindex="-1"], .pane[aria-hidden="false"]') : (back as HTMLElement), keyed.current);
+      end();
+      onEnd();
+    },
+    [onEnd],
+  );
+  /** The last step is done with: by its button, or by a press at a point on what it lit. */
+  const finish = useCallback(
+    (at?: { x: number; y: number }, rest: Run['steps'] = []) => {
+      const home = tour.travels;
+      const step = lit.current?.step;
+      left = rest.length ? { run: { tour, steps: rest }, by: step ? (componentsOf(step.id)[0] ?? null) : null } : null;
+      if (home) tourOver(tour.id, 'finished');
+      else if (!left) pageShown(tour, steps[0]!.page.id);
+      void close(() => {
+        if (home) {
+          if (latest.current && latest.current.tab !== home) latest.current.selectTab(home);
+          return;
+        }
+        const els = step ? componentsOf(step.id, step.together) : [];
+        if (step?.press) {
+          const it = firstIn(els);
+          land(it, keyed.current);
+          it?.click();
+        } else if (at) pressAt(els, at.x, at.y);
+        else land(firstIn(els), keyed.current);
+      });
+    },
+    [tour, steps, close],
+  );
+
+  /** Goes to a step, or past it, the way it was going, if its component isn't there. */
+  const seek = useCallback(
+    async (to: number, way: 1 | -1) => {
+      const turn = ++seeking.current;
+      const passed = new Set<number>();
+      if (standing.current) {
+        gone.current ??= clock(dialog.current!, LEAVES * 1000);
+        setGoing(true);
+      }
+      /** Once Mosa has gone, and this is still where the tour is going. */
+      const left = async () => {
+        while (gone.current && gone.current() < 1) await frame();
+        return turn === seeking.current;
+      };
+      const arrive = () => {
+        gone.current = null;
+        setGoing(false);
+        setReady(false);
+      };
+      for (let i = to; i >= 0 && i < steps.length; i += way) {
+        const { page, step } = steps[i]!;
+        const there = !!page.go && !!latest.current && (latest.current.tab !== page.go || !!latest.current.flow);
+        if (there) {
+          if (!(await left())) return;
+          arrive();
+          lit.current = null;
+          setAt(null);
+          latest.current!.selectTab(page.go!);
+        }
+        const until = performance.now() + (there ? WAIT.there : WAIT.here);
+        for (let was = ''; performance.now() < until; await frame()) {
+          if (turn !== seeking.current) return;
+          const els = componentsOf(step.id, step.together);
+          if (!els.length || !settled(els[0]!)) continue;
+          const { x, y, w, h } = boxOf(els);
+          const is = [x, y, w, h].join();
+          if (is === was) {
+            if (!(await left())) return;
+            setMissing((m) => new Set([...m, ...passed]));
+            arrive();
+            setAt(i);
+            setVisit((v) => v + 1);
+            return;
+          }
+          was = is;
+        }
+        passed.add(i);
+      }
+      // Nothing further on is there, so this was the last.
+      if (way > 0) finish();
+    },
+    [steps, finish],
+  );
+
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    if (!el.open) el.showModal();
+    void seek(0, 1);
+    return () => void seeking.current++;
+  }, [seek]);
+
+  const view = useRef({ w: window.innerWidth, h: window.innerHeight });
+  const question = useRef(asking);
+  question.current = asking;
+  /** Once a frame: where the lit component is now, and the card by it. */
+  const follow = useCallback(() => {
+    const now = lit.current;
+    const el = dialog.current;
+    if (!el) return;
+    view.current = { w: window.innerWidth, h: window.innerHeight };
+    if (!now) return setBox(null);
+    const els = componentsOf(now.step.id, now.step.together);
+    if (!els.length) return;
+    // At the size it would be with room to spare, whatever it was last given.
+    const size = sizeOf(tip.current!);
+    const room = viewOf(el);
+    const boxes = withOthers(now.step, els).map((all) => litBox(all, PAD));
+    const id = question.current ? 'skip' : (now.step.id as StepId);
+    const tall = tallIn(room, text.current);
+    // For the question, they stay where they are.
+    const stays = question.current ? standing.current?.x : undefined;
+    const who: Standing | null = tall ? { tall, room: (on) => roomFor(id, on, tall), stand: (on, edge, aim) => standOn(id, on, edge, stays ?? aim, room, tall) } : null;
+    const placed = boxes.map((all) => together(all, size, room, now.step.side, who)).find((p) => p) ?? place(litBox(els, PAD), size, room, GAP, now.step.side, who);
+    now.to = placed.light;
+    const t = now.glide ? now.glide.clock() : 1;
+    if (t === 1) now.glide = null;
+    setBox(same(now.glide ? between(now.glide.from, placed.light, t) : placed.light));
+    setSpot(same(placed.spot));
+    standing.current = placed.guide;
+    setStands(placed.guide && same(placed.guide));
+  }, []);
+
+  // A new step: its words are drawn, out of sight, so there's a size to make room for. Then its component is scrolled
+  // into view, the light goes to it, and the card comes in.
+  useLayoutEffect(() => {
+    if (at === null) return;
+    let stop = false;
+    const { step } = steps[at]!;
+    text.current = textSize();
+    const els = componentsOf(step.id, step.together);
+    const scroller = els[0] && scrollerOf(els[0]);
+    const come = async () => {
+      if (scroller && els[0]) {
+        const from = scroller.scrollTop;
+        const size = sizeOf(tip.current!);
+        const most = scroller.scrollHeight - scroller.clientHeight;
+        const view = viewOf(dialog.current!);
+        const tall = tallIn(view, text.current);
+        const by = scrollFor(boxOf(els), clearOf(els[0], scroller), size, view, (tall ? roomFor(step.id as StepId, 'gap', tall) : GAP) + PAD, from, most - from);
+        if (Math.abs(by) >= 1) {
+          const passed = clock(scroller, GLIDE);
+          for (let t = 0; t < 1; await frame()) {
+            if (stop) return;
+            scroller.scrollTop = from + by * (t = passed());
+          }
+        }
+      }
+      if (stop) return;
+      const was = lit.current && box;
+      lit.current = { step, glide: was ? { from: was, clock: clock(dialog.current!, GLIDE) } : null };
+      follow();
+      setReady(true);
+    };
+    void come();
+    return () => void (stop = true);
+    // As each step comes. The box is where the light was as it did.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, visit, steps, follow]);
+
+  useEffect(() => {
+    let id = requestAnimationFrame(function each() {
+      follow();
+      id = requestAnimationFrame(each);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [follow]);
+
+  // Focus goes to each step as it shows, and to the question, so a screen reader reads it and Tab goes on from there.
+  const showing = ready && !closing;
+  useEffect(() => {
+    if (!showing) return;
+    let id = 0;
+    // The first one is still hidden for a frame with reduced motion, and what's hidden takes no focus.
+    const read = () => {
+      tip.current?.focus({ preventScroll: true });
+      if (document.activeElement === dialog.current) id = requestAnimationFrame(read);
+    };
+    read();
+    return () => cancelAnimationFrame(id);
+  }, [showing, at, asking]);
+
+  const here = at === null ? null : steps[at]!;
+  // This page's steps, less any whose component isn't there.
+  const inPage = steps.filter((s) => s === here || (s.page === here?.page && componentsOf(s.step.id).length));
+  const step = here ? inPage.indexOf(here) + 1 : 1;
+  const last = at !== null && (tour.travels ? steps.slice(at + 1).every((_, i) => missing.has(at + 1 + i)) : step === inPage.length);
+  const [n, of] = here ? placeOf(tour, here.page) : [1, 1];
+  /** The tutorial's last step, and not only its page's. */
+  const ends = last && n === of && !here?.page.aside;
+  const next = (point?: { x: number; y: number }) => {
+    if (!ready || at === null) return;
+    if (last) finish(point);
+    else if (point && here!.step.acts) finish(point, steps.slice(at + 1));
+    else void seek(at + 1, 1);
+  };
+  const back = () => void (ready && at && seek(at - 1, -1));
+  const skip = () => {
+    if (!ready) return;
+    if (ends) return finish();
+    askedAt.current = performance.now();
+    setAsking(true);
+  };
+  const leave = () => {
+    if (performance.now() - askedAt.current < TOO_SOON) return;
+    left = null;
+    tourOver(tour.id, 'skipped');
+    void close(() => undefined);
+  };
+  const keys = useRef({ next, back, skip, asking, last });
+  keys.current = { next, back, skip, asking, last };
+
+  // Before anything under it hears them: the app's own keys, such as undo's, wait for the tour.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const now = keys.current;
+      keyed.current = true;
+      event.stopImmediatePropagation();
+      // Held down, a key would go through the steps unread.
+      if (event.repeat && ['Escape', 'Enter', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return event.preventDefault();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (now.asking) setAsking(false);
+        else now.skip();
+      } else if (event.metaKey || event.ctrlKey || event.altKey) return;
+      else if (event.key === 'Enter' && document.activeElement === tip.current) {
+        event.preventDefault();
+        if (now.asking) setAsking(false);
+        else now.next();
+      } else if (now.asking) return;
+      else if (event.key === 'ArrowRight' && !now.last) now.next();
+      else if (event.key === 'ArrowLeft') now.back();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  const id = here && (asking ? 'skip' : (here.step.id as StepId));
+  const ask = voice.ask[tour.id];
+  const said = here && voice.steps[here.step.id as StepId];
+  const plain: Words | null | undefined = said && ('title' in said ? said : said[layout]);
+  const words: Words | null | undefined = asking ? ask : (plain?.kinds?.[componentsOf(here!.step.id)[0]?.dataset.tourKind ?? ''] ?? plain);
+  const count = voice.count(n, of);
+  const label = !last ? voice.next : ends ? voice.finish : voice.handOver;
+  return (
+    <dialog
+      ref={dialog}
+      className="tour"
+      data-state={closing ? 'closing' : showing ? 'shown' : 'coming'}
+      aria-label={voice.name}
+      onCancel={(event) => event.preventDefault()}
+      onPointerDownCapture={() => void (keyed.current = false)}
+      // A press on what's lit is a yes, and on a page's last step it does what it would have done.
+      onClick={(event) => {
+        const to = lit.current?.to;
+        const lights = to && event.clientX >= to.x && event.clientX <= to.x + to.w && event.clientY >= to.y && event.clientY <= to.y + to.h;
+        if (lights && !asking && !tip.current?.contains(event.target as Node)) next({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <Light box={box} />
+      {words && id && (
+        <div
+          // Drawn afresh each step, so it comes in again and is read again.
+          key={`${at}${asking}`}
+          ref={tip}
+          className="tour-tip"
+          role="group"
+          tabIndex={-1}
+          aria-labelledby={ids.title}
+          aria-describedby={asking ? ids.body : `${ids.body} ${ids.count}`}
+          data-step={id}
+          data-side={spot?.side ?? 'over'}
+          data-guide={stands?.on}
+          style={{ left: spot?.x ?? 0, top: spot?.y ?? 0, maxHeight: spot?.max, '--tour-arrow': `${spot?.arrow ?? 0}px` } as CSSProperties}
+        >
+          {!asking && (
+            <span id={ids.count} className="sr">
+              {count}
+            </span>
+          )}
+          <Card
+            title={words.title}
+            body={words.body}
+            titleId={ids.title}
+            bodyId={ids.body}
+            at={asking ? null : [n, of]}
+            main={asking ? { label: ask.stay, press: () => setAsking(false) } : { label, press: () => next() }}
+            other={asking ? { label: ask.leave, press: leave } : ends ? null : { label: voice.skip, press: skip }}
+          />
+        </div>
+      )}
+      <Mosa id={id} place={stands} phase={closing ? 'closing' : going ? 'leaving' : showing ? 'shown' : 'coming'} />
+    </dialog>
+  );
+}
+
+/**
+ * A step beside something open that the person is using, such as a menu. Nothing's in its way: the app keeps its keys, its
+ * focus and every press, and the card is clear of it. It's drawn in the dialog the menu is in, so it's in reach of a
+ * screen reader there, and goes with it.
+ */
+function Beside(props: { run: Run; onEnd(): void; onSkip(): void }) {
+  const { onEnd, onSkip } = props;
+  const { tour, steps } = props.run;
+  const { page, step } = steps[0]!;
+  const id = step.id as StepId;
+  const { layout } = useApp();
+  const layer = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const [home] = useState(() => onShow(step.id)?.closest<HTMLElement>('[role="dialog"]') ?? document.querySelector<HTMLElement>('[data-layout]'));
+  const [box, setBox] = useState<Box | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [stands, setStands] = useState<Place | null>(null);
+  const [gone, setGone] = useState(false);
+  const [read, setRead] = useState(false);
+  /** There isn't the height for it with the menu, so it's a line: its title, and Skip. */
+  const [short, setShort] = useState(false);
+  const view = useRef({ w: window.innerWidth, h: window.innerHeight });
+  const text = useRef(textSize());
+  /** Its height with its words, and as a line. */
+  const high = useRef({ full: 0, least: 0 });
+  const titleId = useId();
+  const bodyId = useId();
+
+  useEffect(() => {
+    let frame = requestAnimationFrame(function each() {
+      const el = componentsOf(step.id)[0];
+      const at = layer.current;
+      if (!home?.isConnected || !at) return onEnd();
+      if (!el) return setGone(true);
+      frame = requestAnimationFrame(each);
+      view.current = { w: window.innerWidth, h: window.innerHeight };
+      // Where the dialog moves what's fixed with it, everything is from the layer's own corner.
+      const { x: left, y: top } = at.getBoundingClientRect();
+      const from = <T extends { x: number; y: number }>(p: T): T => ({ ...p, x: p.x - left, y: p.y - top });
+      const list = boxOf([el]);
+      // As far down as its rows go, where it has more room than they need.
+      const foot = Math.max(...[...el.querySelectorAll('[role="option"]')].map((row) => row.getBoundingClientRect().bottom), list.y);
+      const shown = { ...list, h: Math.min(list.h, foot - list.y) };
+      const others = (step.clear ?? []).flatMap((name) => componentsOf(name));
+      const size = sizeOf(tip.current!);
+      const room = viewOf(at);
+      const tall = tallIn(room, text.current);
+      const guided = (high: number): Standing | null => (high ? { tall: high, room: (on) => roomFor(id, on, high), stand: (on, edge, aim) => standOn(id, on, edge, aim, room, high) } : null);
+      let placed: { spot: Spot; guide: Place | null } | null = null;
+      if (layout === 'phone') {
+        // All of it's always on screen, above the keyboard if that's up: under the last row, with Mosa if there's the
+        // height, at the foot of the screen with the rows scrolling over it, or where that would leave too few of them,
+        // over the menu's own title.
+        const seen = window.visualViewport;
+        const floor = Math.min(room.h - room.bottom, seen ? seen.offsetTop + seen.height - room.top : Infinity);
+        // Until it's been drawn as a line, that's taken to fit, and it's measured as it is.
+        high.current[tip.current!.dataset.short ? 'least' : 'full'] = size.h;
+        const { full, least } = high.current;
+        const under = (g: Standing | null) => foot + el.scrollTop + (g ? g.room('gap') : 8);
+        const ways: [Standing | null, number][] = [...(tall ? [guided(tall), guided(Math.min(tall, 60))] : []).map((g): [Standing | null, number] => [g, full]), [null, full], [null, least]];
+        const way = ways.find(([g, h]) => under(g) + h <= floor);
+        const middle = list.x + list.w / 2;
+        const x = middle - size.w / 2;
+        const [who, h] = way ?? [null, least];
+        let y = foot + (who ? who.room('gap') : 8);
+        let below = 0;
+        if (!way) {
+          y = floor - h;
+          below = home.getBoundingClientRect().bottom - y + 8;
+          if (y - 8 - list.y < MENU) [y, below] = [Math.max(room.top, Math.min(list.y, ...others.map((o) => o.getBoundingClientRect().y)) - 8 - h), 0];
+        }
+        el.style.setProperty('--tour-room', `${Math.ceil(below)}px`);
+        setShort(h < full);
+        const stand = who?.stand('gap', [x + 12, x + size.w - 12], middle) ?? null;
+        placed = { spot: { side: way ? 'below' : null, x, y, arrow: size.w / 2, max: h }, guide: stand === null || !who ? null : { on: 'gap', x: stand, y, tall: who.tall } };
+      } else {
+        const all = [list, ...others.map((other) => boxOf([other]))].reduce((a, b) => {
+          const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
+          return { ...a, x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+        });
+        // Clear of all of it, with Mosa or without. Where it can't be, the words on the rows are enough.
+        placed = [guided(tall), null].map((g) => place(all, size, room, GAP, step.side, g)).find(({ light, spot }) => spot.side && light.h === all.h) ?? null;
+      }
+      const { r } = list;
+      setBox(same(from(layout === 'phone' ? { ...shown, y: shown.y, h: Math.min(shown.h + PAD, list.h), r } : litBox([el], PAD))));
+      setSpot(placed && same(from(placed.spot)));
+      setStands(placed?.guide ? same(from(placed.guide)) : null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [home, step, id, layout, onEnd]);
+  // On a phone it has focus, not the field, whose keyboard would cover the rows. On a computer the field keeps it, or the
+  // menu closes, so it's said instead, once it's there to be heard: a live region says only what comes into it.
+  const up = !!box;
+  useEffect(() => {
+    if (!up || layout !== 'phone') return;
+    let frame = 0;
+    // Hidden for a frame or two as it comes, and what's hidden takes no focus.
+    const take = (tries: number) => {
+      if (document.activeElement instanceof HTMLInputElement || document.activeElement === tip.current || !tries) return;
+      tip.current?.focus({ preventScroll: true });
+      frame = requestAnimationFrame(() => take(tries - 1));
+    };
+    take(30);
+    return () => cancelAnimationFrame(frame);
+  }, [up, layout]);
+  useEffect(() => {
+    const later = setTimeout(() => setRead(true), 100);
+    return () => clearTimeout(later);
+  }, []);
+  // Mosa leaves by itself, and the rest after.
+  useEffect(() => {
+    if (!gone) return;
+    const later = setTimeout(onEnd, still() ? 0 : 300);
+    return () => clearTimeout(later);
+  }, [gone, onEnd]);
+
+  const said = voice.steps[id];
+  const words = 'title' in said ? said : said.phone;
+  const [n, of] = placeOf(tour, page);
+  if (!home) return null;
+  return createPortal(
+    <div ref={layer} className="tour tour-beside" data-state={gone ? 'closing' : box ? 'shown' : 'coming'}>
+      {!gone && <Light box={box} />}
+      <div
+        ref={tip}
+        className="tour-tip"
+        role="group"
+        tabIndex={-1}
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        data-step={id}
+        data-side={spot?.side ?? 'over'}
+        data-guide={stands?.on}
+        data-short={short || undefined}
+        style={{ left: spot?.x ?? 0, top: spot?.y ?? 0, visibility: spot ? undefined : 'hidden', '--tour-arrow': `${spot?.arrow ?? 0}px` } as CSSProperties}
+        // The menu's field keeps focus, or a press here would close it.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Card title={words.title} body={short ? '' : words.body} titleId={titleId} bodyId={bodyId} at={[n, of]} main={null} other={{ label: voice.skip, press: onSkip }} />
+      </div>
+      <div className="sr" role="status">
+        {read && !gone && layout !== 'phone' ? `${words.title} ${words.body}` : ''}
+      </div>
+      <Mosa id={id} place={stands} phase={gone ? 'closing' : box ? 'shown' : 'coming'} />
+    </div>,
+    home,
+  );
+}
+
+/** The app dimmed, but for a hole over the lit part. */
+const Light = ({ box }: { box: Box | null }) =>
+  box ? <div className="tour-light" style={{ left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: box.r }} /> : <div className="tour-dark" />;
+
+/** The component with the others it's lit with, all of them first, then fewer. */
+const withOthers = (step: Step, els: readonly HTMLElement[]): HTMLElement[][] =>
+  (step.with ?? []).map((_, i) => step.with!.slice(i).map((name) => componentsOf(name))).flatMap((others) => (others.every((o) => o.length) ? [[...els, ...others.flat()]] : []));
+
+/** One light over them all, where it's no more than a part of the window and the card still has room beside it. */
+function together(box: Box, size: Size, room: View, side?: Step['side'], guide?: Standing | null) {
+  if (box.w * box.h > (room.w * room.h) / 3) return null;
+  const placed = place(box, size, room, GAP, side, guide);
+  return placed.light.h === box.h && placed.spot.side ? placed : null;
+}
+
+/** The card's size with nothing cut off, whatever height it's held to now. */
+function sizeOf(el: HTMLElement): Size {
+  const held = el.style.maxHeight;
+  el.style.maxHeight = 'none';
+  const full = el.offsetHeight;
+  el.style.maxHeight = held;
+  const words = el.querySelector<HTMLElement>('.tour-words');
+  const line = words ? parseFloat(getComputedStyle(words.querySelector('p')!).lineHeight) || 0 : 0;
+  return { w: el.offsetWidth, h: full, least: (words ? full - words.scrollHeight : 0) + LINES * line };
+}
+
+const between = (a: Box, b: Box, t: number): Box => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t, r: a.r + (b.r - a.r) * t });
+
+/** Keeps the state it has when nothing moved, so a still page draws nothing again. */
+const same =
+  <T extends object>(next: T) =>
+  (was: T | null): T =>
+    was && (Object.keys(next) as (keyof T)[]).every((k) => (typeof next[k] === 'number' ? Math.abs((next[k] as number) - (was[k] as number)) < 0.5 : next[k] === was[k])) ? was : next;

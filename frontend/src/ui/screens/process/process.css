@@ -1070,3 +1070,26 @@
 [data-layout='phone'] .pxflow.big .tagfilterbtn:not(.pills) > .ico:first-child {
   display: none;
 }
+
+/* A menu's rows with the tour's words on them: by the name, or under it where there isn't the width. */
+.pktold {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+[data-layout] .pktold .pklabel {
+  color: var(--ink-2);
+}
+
+[data-layout='phone'] .pkopt.told {
+  padding-right: var(--space-6);
+}
+
+/* The rows scroll over the card, where it's at the foot of the screen. */
+[data-layout='phone'] .sheet.pksheet .pkopts.pkopts {
+  margin-bottom: var(--tour-room, 0px);
+}

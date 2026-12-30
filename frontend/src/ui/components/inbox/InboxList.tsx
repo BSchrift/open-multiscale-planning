@@ -185,7 +185,7 @@ export function InboxList(props: {
 
   return (
     <>
-      <div ref={top} className={selecting ? 'inboxsel' : undefined}>
+      <div ref={top} className={selecting ? 'inboxsel' : undefined} data-tour={rows.length ? 'inbox-list' : undefined}>
         <div className="inboxbar">
           {selecting && (
             <>

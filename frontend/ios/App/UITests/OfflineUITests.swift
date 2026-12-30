@@ -18,7 +18,8 @@ extension XCUIApplication {
         tap(webButton(startingWith: prefix), until: effect, file: file, line: line)
     }
 
-    /// Past first-run setup, signed out, with nothing typed.
+    /// Past first-run setup, signed out, with nothing typed and its tutorial skipped. The tutorial is over the page, so
+    /// until it's gone only its own buttons are there.
     func pastSetup() {
         toCalendarAndHours()
         tapWeb("Continue")
@@ -26,9 +27,11 @@ extension XCUIApplication {
         tapWeb("Skip", until: webButton("More"))
     }
 
-    /// From Welcome to setup's second page.
+    /// From Welcome to setup's second page, with its tutorial skipped.
     func toCalendarAndHours() {
-        tapWeb("Skip", until: webButton("Continue"))
+        tapWeb("Skip", until: webButton("Skip tutorial"))
+        tapWeb("Skip tutorial", until: webButton("Skip it"))
+        tapWeb("Skip it", until: webButton("Continue"))
     }
 
     /// Captures to the Inbox from the + button. Capture closes once the item is saved.

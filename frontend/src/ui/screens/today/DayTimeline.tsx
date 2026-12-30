@@ -659,6 +659,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const calendar = (
     <div
       className="daywrap"
+      data-tour="today-day"
       {...(pd?.pinch ?? {
         onTouchStart: (e: TouchEvent) => {
           if (e.touches.length === 2) pinch.current = { gap: touchGap(e), ph: zoom };
@@ -821,6 +822,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 : { type: 'button' as const })}
               {...opens}
               data-block={i.block.id}
+              data-tour={phone && (i.cur || nextTagged === i.id) ? 'today-now' : undefined}
               title={i.time}
               style={{ ...style, ...area }}
               aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
@@ -984,7 +986,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       </span>
     );
     return (
-      <div className={`tdlist${pd.big ? ' big' : ''}`}>
+      <div className={`tdlist${pd.big ? ' big' : ''}`} data-tour="today-day">
         <span id={`${helpId}-list`} hidden>
           {tapWords}
         </span>
@@ -1072,7 +1074,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           // The block's own button stays the same element as it's selected, so focus stays on it: a row's face, or over
           // its card, under the card's buttons.
           return (
-            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} {...mark(k)}>
+            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} data-tour={i.cur || nextTagged === i.id ? 'today-now' : undefined} {...mark(k)}>
               {timeCol(formatTime(i.start, zone), true)}
               <div className={`tlcard ${blockClass(look, state)}${i.tags?.veiled ? ' veiled' : ''}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
                 <button

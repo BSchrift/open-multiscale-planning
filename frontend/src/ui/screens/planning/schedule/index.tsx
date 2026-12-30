@@ -695,15 +695,15 @@ export function ScheduleStep(props: ScheduleStepProps) {
       // Drawn again for each one asked about, so a press never lands on the next one's button and focus moves to its name.
       <div key={`${cur?.id} ${skipDay}`} className="row schchoices">
         {draftSlot && (
-          <Button {...choice} variant="primary" onClick={() => void place()}>
+          <Button {...choice} variant="primary" data-tour="schedule-place" onClick={() => void place()}>
             Place here
           </Button>
         )}
-        <Button {...choice} onClick={() => cur && leave(cur)}>
+        <Button {...choice} data-tour="schedule-other" onClick={() => cur && leave(cur)}>
           Leave unscheduled
         </Button>
         {cur?.practice ? (
-          <Button {...choice} onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
+          <Button {...choice} data-tour="schedule-remove" data-tour-kind="practice" onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
             {/* Phone's narrow buttons break every label in two. */}
             <span>
               Skip {phone && <br />}
@@ -711,7 +711,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </span>
           </Button>
         ) : (
-          <Button {...choice} aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
+          <Button {...choice} data-tour="schedule-remove" aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
             Remove from this week
           </Button>
         )}
@@ -784,7 +784,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         {name}
                       </h4>
                       <div className="small quiet">{context}</div>
-                      {b && <div className="strong">{when}</div>}
+                      {b && (
+                        <div className="strong" data-tour="schedule-time">
+                          {when}
+                        </div>
+                      )}
                       {said}
                       {buttons('sm')}
                       {removing?.current && confirm}
@@ -1026,7 +1030,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1} onFocus={dockFocus}>
+              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1} data-tour="schedule-time" onFocus={dockFocus}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (

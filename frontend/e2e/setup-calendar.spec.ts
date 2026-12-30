@@ -3,6 +3,7 @@
 
 import { expect, onMac, test } from './platform';
 import { seed } from './seed';
+import { skipTutorial } from './setup';
 import { signedIn } from './signedIn';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -29,6 +30,7 @@ for (const largest of [false, true]) {
 
     await page.goto('/');
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await skipTutorial(page);
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.keyboard.type('Book the boiler service');
     await page.keyboard.press('Enter');

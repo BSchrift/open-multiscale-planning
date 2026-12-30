@@ -10,6 +10,7 @@ import { projectWhen } from '../../../core/projectWhen';
 import type { ProjectPlan, Stretch } from '../../../core/plan';
 import { inboxTasks, projectTasks } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
+import { exampleProject } from '../../../core/example';
 import { getSettings, listRecords } from '../../../core/records';
 import type { LocalDate, Objective, Settings } from '../../../core/types';
 
@@ -19,10 +20,13 @@ export interface Destination {
   goal: string | null;
   /** When it is, such as This stretch. */
   when: string;
+  /** Example project before it's chosen for something: putting the first thing in it makes it (core/example.ts). */
+  unmade?: boolean;
 }
 
 /** Projects under one heading in the picker: a goal, no goal, or the stretch being planned. */
 export interface PickGroup {
+  /** None over Example project, which is on its own. */
   label: string;
   dests: Destination[];
 }
@@ -44,7 +48,8 @@ export interface ProcessData {
   settings: Settings;
 }
 
-export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Promise<ProcessData> {
+/** `example` offers Example project to somebody with no project, as the first tutorial does. */
+export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch, example = false): Promise<ProcessData> {
   const [inbox, projects, milestones, tasks, settings, objectives] = await Promise.all([
     inboxTasks(sql),
     listRecords(sql, 'project'),
@@ -53,7 +58,10 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
     getSettings(sql),
     listRecords(sql, 'objective'),
   ]);
-  const dests = gatherPlans(projects, milestones, tasks)
+  const on = today(clock);
+  const end = stretch?.end ?? currentStretch(settings, on)?.end ?? addMonths(on, 3);
+  const unmade = example && !projects.length ? exampleProject(on, end) : null;
+  const dests: Destination[] = unmade ? [{ plan: unmade, title: unmade.project.title, goal: null, when: '', unmade: true }] : gatherPlans(projects, milestones, tasks)
     .filter((plan) => plan.project.state === 'active' || plan.project.state === 'paused')
     .map((plan) => ({ plan, title: plan.project.title, goal: objectives.find((o) => o.id === plan.project.objective_id)?.title ?? null, when: projectWhen(plan, { settings, clock }, stretch) }));
   // A project in the stretch being planned comes first, even before it starts.
@@ -62,9 +70,8 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
   const groups: PickGroup[] = [
     { label: IN_STRETCH, dests: planned },
     ...objectives.map((o) => ({ label: o.title, dests: rest.filter((d) => d.plan.project.objective_id === o.id) })),
-    { label: 'No goal', dests: rest.filter((d) => !objectives.some((o) => o.id === d.plan.project.objective_id)) },
+    { label: unmade ? '' : 'No goal', dests: rest.filter((d) => !objectives.some((o) => o.id === d.plan.project.objective_id)) },
   ].filter((g) => g.dests.length > 0);
-  const on = today(clock);
   const held = gatherBacklogs(projects, milestones, tasks);
   const live = objectives.filter((o) => o.state !== 'archived');
   live.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
@@ -81,6 +88,6 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
     goals: objectives,
     backlogs,
     settings,
-    end: stretch?.end ?? currentStretch(settings, on)?.end ?? addMonths(on, 3),
+    end,
   };
 }

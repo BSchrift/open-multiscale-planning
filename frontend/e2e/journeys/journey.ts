@@ -29,10 +29,14 @@ export async function start(page: Page, when: Date) {
   return errors;
 }
 
-/** First-run setup: skip sign-in, keep the default unavailable hours, and start with a goal on Plan. */
+/** First-run setup: skip sign-in and the tutorials, keep the default unavailable hours, and start with a goal on Plan. */
 export async function firstRun(page: Page, goal: string) {
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
   await pastSetup(page, true);
+  // Nor the two after it, which would come up once a week is planned and as a stretch is opened: tour/tour.spec.ts has them.
+  await page.evaluate(() => {
+    for (const id of ['around', 'first-stretch']) localStorage.setItem(`multiscale.tour.${id}`, JSON.stringify({ pages: [], over: 'skipped' }));
+  });
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill(goal);
   await page.getByRole('textbox', { name: 'New goal' }).press('Enter');

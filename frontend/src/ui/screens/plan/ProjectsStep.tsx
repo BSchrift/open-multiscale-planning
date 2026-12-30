@@ -580,6 +580,7 @@ function ProjectRow(props: RowProps) {
       icon="plus"
       className="pladd"
       type="button"
+      data-tour="stretch-milestone"
       aria-label={`Add milestone to ${project.title}`}
       onClick={() => {
         setAdding('');
@@ -633,7 +634,7 @@ function ProjectRow(props: RowProps) {
 
   if (phone) {
     return (
-      <div className={`prow${nothing ? ' muted' : ''}`}>
+      <div className={`prow${nothing ? ' muted' : ''}`} data-tour="stretch-project">
         {menuButton}
         {standing}
         {goalLine}
@@ -659,7 +660,7 @@ function ProjectRow(props: RowProps) {
     );
   }
   return (
-    <div className={`qline${nothing ? ' muted' : ''}`}>
+    <div className={`qline${nothing ? ' muted' : ''}`} data-tour="stretch-project">
       <div className="qname">
         {menuButton}
         {menuSheet}

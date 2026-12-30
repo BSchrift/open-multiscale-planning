@@ -35,6 +35,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { useTourWanted } from '../tour/progress';
 
 // Shown only in the Mac app, which carries its code.
 const HowToUpdate = lazy(() => import('../components/HowToUpdate').then((m) => ({ default: m.HowToUpdate })));
@@ -49,6 +50,16 @@ declare global {
     /** Set by e2e/whats-new.spec.ts, so the browser at phone size stands in for the iPhone. Dev builds only. */
     multiscaleWhatsNew?: boolean;
   }
+}
+
+// Only somebody who's still being shown round loads it.
+const TourHost = lazy(() => import('../tour/TourHost'));
+function Tour(props: { setup?: boolean }) {
+  return useTourWanted(!!props.setup) ? (
+    <Suspense fallback={null}>
+      <TourHost />
+    </Suspense>
+  ) : null;
 }
 
 const WhatsNew = lazy(() => import('./WhatsNew').then((m) => ({ default: m.WhatsNew })));
@@ -467,11 +478,11 @@ function DesktopNav() {
         Multiscale
       </button>
       <div className="stack8">
-        <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
+        <Button className="capture" icon="plus" type="button" data-tour="capture" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
           <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
         </Button>
-        <Button className="capture" icon="search" type="button" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
+        <Button className="capture" icon="search" type="button" data-tour="more-search" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
           <span>Search</span>
           <span className="key">{SEARCH_KEY()}</span>
         </Button>
@@ -514,6 +525,7 @@ function PhoneNav() {
               key={tab}
               type="button"
               className={on ? 'on' : ''}
+              data-tour={tab === 'more' ? 'more-search' : undefined}
               aria-current={on ? 'page' : undefined}
               aria-label={tab === 'inbox' && count > 0 ? `Inbox, ${count} to sort` : undefined}
               onClick={(e) => selectTab(nav, tab, e)}
@@ -530,11 +542,11 @@ function PhoneNav() {
         })}
       </nav>
       {/* Search, at the end of the tab bar as iOS puts it, opens a page of its own, where + has no place. */}
-      <button className="tabsearch" type="button" aria-label="Search" aria-current={nav.tab === 'search' ? 'page' : undefined} onClick={() => nav.selectTab('search')}>
+      <button className="tabsearch" type="button" data-tour="more-search" aria-label="Search" aria-current={nav.tab === 'search' ? 'page' : undefined} onClick={() => nav.selectTab('search')}>
         <Icon name="search" />
       </button>
       {nav.tab !== 'search' && (
-        <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
+        <button className="fab" type="button" data-tour="capture" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
           <Icon name="plus" />
         </button>
       )}
@@ -615,6 +627,7 @@ function Frame() {
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
       <OutOfSight />
+      <Tour />
       {(platform.widgets || platform.onAppLink) && (
         <Suspense fallback={null}>
           <WidgetSync />
@@ -716,11 +729,14 @@ export function Shell(props: { initial?: Route }) {
             <Frame />
           </NavProvider>
         ) : (
-          <main className="mainarea">
-            <div className="pane">
-              <AreaScreen area="setup" params={{}} presentation="flow" close={() => undefined} />
-            </div>
-          </main>
+          <>
+            <main className="mainarea">
+              <div className="pane">
+                <AreaScreen area="setup" params={{}} presentation="flow" close={() => undefined} />
+              </div>
+            </main>
+            <Tour setup />
+          </>
         )}
         <SwitchAccount />
         <CalendarConnected />

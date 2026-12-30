@@ -198,7 +198,7 @@ export default function Screen(props: ScreenProps) {
           <h1 id="mind-q">
             What's on your mind?
           </h1>
-          <div className="mindadd">
+          <div className="mindadd" data-tour="mind-add">
             <input
               ref={field}
               className="field"

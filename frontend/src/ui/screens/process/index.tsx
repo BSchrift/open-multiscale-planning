@@ -32,6 +32,7 @@ import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } 
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import { inputNow, perf } from '../../../core/perf';
 import type { InboxRow } from '../../../core/queries';
+import { makeExample } from '../../../core/example';
 import { reached } from '../../../core/reached';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -84,6 +85,7 @@ import type { WeekChoice } from '../../components/ds/WeekPills';
 import { addedToWeek } from '../../components/week/ownAdd';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
+import { begun, progressOf } from '../../tour/progress';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
 
@@ -93,7 +95,9 @@ export default function Screen(props: ScreenProps) {
     () => (isDay(stretchStart) && isDay(stretchEnd) ? { start: stretchStart, end: stretchEnd } : undefined),
     [stretchStart, stretchEnd],
   );
-  const data = useQuery((sql, clock) => loadProcess(sql, clock, stretch), [stretch]).data;
+  // The first tutorial's menu has a project to show, for somebody with none of their own.
+  const example = begun('first-week') && !progressOf('first-week').over;
+  const data = useQuery((sql, clock) => loadProcess(sql, clock, stretch, example), [stretch, example]).data;
   return data ? <Cards {...props} data={data} stretch={stretch} /> : null;
 }
 
@@ -678,6 +682,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     let into = toWeek;
     const run = async (w: Writer): Promise<PlanChange> => {
       latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
+      const example = dest?.unmade ? await makeExample(w, dest.plan, nowInstant(clock)) : null;
       // Undated, as any milestone named without a date: it goes by the stretch, or the project's end, until given one.
       if (dest && ms && 'name' in ms) madeMs = await w.create('milestone', { project_id: dest.plan.project.id, title: ms.name, stretch: stretch?.start ?? null, added_on: today });
       const milestone_id = madeMs ?? (ms && 'id' in ms ? ms.id : null);
@@ -686,7 +691,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ? { kind: 'project', project_id: dest.plan.project.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
         : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null);
       const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields }] });
-      const reverse = madeMs ? { writes: [...filed.writes, { type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] } : filed;
+      const reverse: PlanChange = { writes: [...filed.writes, ...(madeMs ? [{ type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] : []), ...(example ? [example] : [])] };
       if (latest && onDayList(latest, clock)) into = null;
       return into ? addToWeek(w, minutes, reverse) : reverse;
     };
@@ -975,7 +980,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // The pills choose the week: this week or next, or planning a week, that week or the one after.
   const weekToggle = !dayed && (
     <>
-      <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
+      <WeekPills className="pxweek" data-tour="process-week" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
         {weekSaid}
       </span>
@@ -1111,6 +1116,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const slider = (
     <EstimateSlider
       label="Time"
+      data-tour="process-time"
       value={est}
       onChange={(m) => {
         setS({ ...s, est: m });

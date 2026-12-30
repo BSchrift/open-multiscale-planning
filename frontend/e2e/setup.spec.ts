@@ -1,10 +1,10 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, pane } from './seed';
-import { pastSetup } from './setup';
+import { pastSetup, skipTutorial } from './setup';
 
-// First-run setup beyond the straight path settings.spec.ts and shell.spec.ts take. Setup doesn't ask
-// how often to plan: the first stretch planning does.
+// First-run setup beyond the straight path settings.spec.ts and shell.spec.ts take, with its tutorial skipped, which
+// tour/ is about. Setup doesn't ask how often to plan: the first stretch planning does.
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -27,6 +27,7 @@ test('first run counts its steps, Back returns to each, and what was typed is in
   if (phone) for (const name of ['Sign in', 'Skip']) await expectTapTarget(page.getByRole('button', { name }));
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('heading', { name: 'Calendar and hours' })).toBeVisible();
+  await skipTutorial(page);
   await expect(counter).toHaveText('Step 2 of 3');
   // Connecting needs a sign-in, so signed out there are the hours alone.
   await expect(page.getByRole('heading', { name: 'Google Calendar' })).toHaveCount(0);
@@ -73,6 +74,7 @@ test('first run picks up at the step it was on after a reload', async ({ page })
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Calendar and hours' })).toBeVisible();
   await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await skipTutorial(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();

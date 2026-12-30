@@ -46,7 +46,7 @@ export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHe
         </section>
       )}
       {ask && (
-        <section className="stack8" aria-labelledby="ch-cal">
+        <section className="stack8" data-tour="hours-calendar" aria-labelledby="ch-cal">
           <h2 id="ch-cal">Google Calendar</h2>
           <div className="card stack8">
             <p>Connect it to plan around your events and see your blocks in Google.</p>
@@ -70,7 +70,7 @@ export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHe
           </div>
         </section>
       )}
-      <section className="stack8" aria-labelledby="ch-hours">
+      <section className="stack8" data-tour="hours-free" aria-labelledby="ch-hours">
         <h2 ref={hours} id="ch-hours" tabIndex={-1}>
           Unavailable hours
         </h2>

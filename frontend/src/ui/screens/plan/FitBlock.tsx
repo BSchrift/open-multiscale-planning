@@ -103,7 +103,7 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
   if (!whole) {
     // How it stands comes before the bars, as it's drawn: beside the name on phone, and on desktop's one line.
     return (
-      <section className="fitbar small" aria-label="Does it fit?">
+      <section className="fitbar small" data-tour={rows ? 'stretch-fit' : undefined} aria-label="Does it fit?">
         <span className="strong fitname">Does it fit?</span> <span className="quiet">{weeks}</span> {status}{' '}
         {rows || (
           <span>

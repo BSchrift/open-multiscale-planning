@@ -262,14 +262,15 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(tasks).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['File the receipts done', 'Read the notes done']);
     expect(within(tasks).getByRole('button', { name: 'File the receipts, Project, 1 hour, Not done today' })).toBeVisible();
     expect(within(tasks).getByRole('button', { name: /^\d\S*[ap]m: Read the notes$/ })).toBeVisible();
-    expect(within(tasks).getByRole('button', { name: 'Wednesday, add day: Read the notes' })).toHaveTextContent(/^Wed$/);
+    expect(within(tasks).getByRole('button', { name: 'Add day or time: Read the notes' })).toHaveTextContent(/^Add day$/);
     const sessions = within(sheet).getByRole('list', { name: 'Practices' });
     expect(within(sessions).getAllByRole('button', { name: /^Morning run/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Morning run, Practice, 30 minutes, Tue', 'Morning run, Practice, 30 minutes, Thu']);
     // Each session is offered a time on its own day.
-    expect(within(sessions).getAllByRole('button', { name: /: Morning run$/ }).map((b) => b.getAttribute('aria-label')!.slice(0, 3))).toEqual(['Tue', 'Cho', 'Thu', 'Cho']);
+    expect(within(sessions).getAllByRole('button', { name: /: Morning run$/ }).map((b) => b.getAttribute('aria-label')!.slice(0, 3))).toEqual(['Tue', 'Add', 'Thu', 'Add']);
     expect(within(sheet).queryByRole('button', { name: /^(Pay the bill|Call the bank)/ })).toBeNull();
     // Given the day shown, a task goes to that day's list.
-    await userEvent.click(within(tasks).getByRole('button', { name: 'Wednesday, add day: Read the notes' }));
+    await userEvent.click(within(tasks).getByRole('button', { name: 'Add day or time: Read the notes' }));
+    await userEvent.click(within(await dialog('Day for Read the notes')).getByRole('button', { name: 'Add to Wednesday' }));
     await waitFor(() => expect(within(sheet).getByText('3 · 2h')).toBeVisible());
   });
 
@@ -300,7 +301,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Tue Nov 3/ }));
     await heading('Yesterday');
     await userEvent.click(await screen.findByRole('button', { name: /^This week: \d unscheduled/ }));
-    expect(within(await dialog('Unscheduled')).getByRole('button', { name: 'Today, add day: Read the notes' })).toBeVisible();
+    await userEvent.click(within(await dialog('Unscheduled')).getByRole('button', { name: 'Add day or time: Read the notes' }));
+    expect(within(await dialog('Day for Read the notes')).getByRole('button', { name: 'Add to today' })).toBeVisible();
   });
 
   it("on next week the footer's count and its sheet say which week", async () => {

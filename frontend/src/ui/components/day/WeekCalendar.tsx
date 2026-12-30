@@ -1,6 +1,6 @@
 // A week as a one-row calendar, for giving a task a day of it: in Pick's time popover and from a row's day (GiveDay).
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { formatWeekday } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import './day.css';
@@ -17,18 +17,15 @@ export function WeekCalendar(props: {
   value: LocalDate | '';
   labelledBy: string;
   autoFocus: boolean;
-  /** Where a choice is made at once: the days before today can't be chosen, and the arrows only move, for Enter or Space
-   * to choose, so passing over a day writes nothing. */
-  atOnce?: boolean;
+  /** For giving a day: Enter gives the one chosen, as the button under it does, and days before today can't be chosen. */
+  onGive?(): void;
   onChange(day: LocalDate | ''): void;
 }) {
-  const { days, value, atOnce } = props;
+  const { days, value, onGive } = props;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [at, setAt] = useState<LocalDate | null>(null);
-  // The day it has can still be taken off once it's gone by.
-  const gone = (d: LocalDate) => !!atOnce && d < props.today && d !== value;
-  // One stop in the Tab order: where the arrows got to, else the chosen day, else today, else the first there is.
-  const stop = [atOnce ? at : null, value, props.today].find((d) => d && days.includes(d) && !gone(d)) ?? days.find((d) => !gone(d));
+  const gone = (d: LocalDate) => !!onGive && d < props.today;
+  // One stop in the Tab order: the chosen day, else today, else the first there is.
+  const stop = [value, props.today].find((d) => d && days.includes(d) && !gone(d)) ?? days.find((d) => !gone(d));
   return (
     // At the larger text sizes, where seven would run into each other, they wrap four and three.
     <div className="daycalbox">
@@ -47,18 +44,21 @@ export function WeekCalendar(props: {
             disabled={gone(d)}
             tabIndex={d === stop ? 0 : -1}
             autoFocus={props.autoFocus && d === stop}
-            onFocus={() => setAt(d)}
             onClick={() => props.onChange(d === value ? '' : d)}
             onKeyDown={(e) => {
-              // Choosing at once moves focus on, where a key still held down would choose again.
-              if (atOnce && e.key === 'Enter' && e.repeat) e.preventDefault();
+              if (onGive && e.key === 'Enter') {
+                e.preventDefault();
+                // Not one still held down from opening it.
+                if (!e.repeat) onGive();
+                return;
+              }
               const step = ARROWS[e.key];
               if (!step) return;
               e.preventDefault();
               let next = i;
               do next = (next + step + days.length) % days.length;
               while (gone(days[next]!));
-              if (!atOnce) props.onChange(days[next]!);
+              props.onChange(days[next]!);
               refs.current[next]?.focus();
             }}
           >

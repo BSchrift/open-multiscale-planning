@@ -399,9 +399,9 @@ export type WeekModel = ReturnType<typeof weekModel>;
 
 /** The week's tasks with no day, as the end of `day`'s list shows them. `blocks` are the ones that list is drawn from. */
 export const noDayRows = (items: readonly LaneItem[], blocks: readonly DayBlock[], day: LocalDate): NoDayRow[] =>
-  items.map(({ task, line, carried }) => {
+  items.map(({ task, line, carried, picked }) => {
     const can = canHaveDay(task!, blocks);
-    return { task: task!, reason: 'own', day, done: false, news: carried ? carried.reason : can ? '' : line, canHaveDay: can };
+    return { task: task!, reason: 'own', day, done: false, news: carried ? carried.reason : can ? '' : line, canHaveDay: can, picked };
   });
 
 /** A card's line for work that didn't get done: '1h · Not done Nov 1', 'Partly done today, 30m left'. */

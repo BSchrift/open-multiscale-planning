@@ -245,34 +245,93 @@
   color: var(--ink-3);
 }
 
-/* Rows waiting for a day or a time (useWaitingRows) end with the day shown and the calendar for another, both quiet,
-   since every row has them, the calendar's icon under the meta of the day's rows above. That leaves the name less room,
-   so its meta goes under it in every row. */
-.dlwaiting .dlmeta {
-  flex-basis: 100%;
-  margin-left: 0;
+/* Rows waiting for a day or a time (useWaitingRows): the name has the row's width, and its day is on the line under it,
+   beside what's known about it, so a long name wraps as little as it can. Quiet, since every row has one. */
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  column-gap: var(--space-1);
+  position: relative;
 }
 
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *)::before,
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > :is(.checktarget, .dlnocheck) {
+  grid-row: 1 / span 3;
+}
+
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlrt {
+  display: contents;
+}
+
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlname {
+  grid-column: 3 / -1;
+  padding-top: calc((var(--tap) - var(--lh-body)) / 2);
+}
+
+/* A press anywhere on a row but its circle and what ends it opens the task. */
+.dlwaiting > .dlrow:not(.dlbig *) .dlname::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 calc(var(--edge) + var(--tap) + 2 * var(--space-1));
+}
+
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlmeta {
+  grid-row: 2;
+  margin-left: 0;
+  padding-bottom: var(--space-3);
+}
+
+/* Its tags, under both. */
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlmeta ~ .dlmeta {
+  grid-row: 3;
+  grid-column: 3 / -1;
+}
+
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlwhy {
+  grid-row: 2;
+  grid-column: 4;
+  padding-bottom: var(--space-3);
+}
+
+/* As tall as a finger needs, so its middle is by the words beside it and its top reaches up beside the name's last line. */
+.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlend {
+  grid-row: 2;
+  grid-column: 5;
+  height: var(--lh-meta);
+  margin-bottom: var(--space-3);
+}
+
+/* In columns a time is outlined beside it, which needs its own height, with the words at its middle. */
+.dlcols > .dlwaiting > .dlrow:not(.dlbig *) > .dlend {
+  height: auto;
+  margin-bottom: var(--space-1);
+}
+
+.dlcols > .dlwaiting > .dlrow:not(.dlbig *) :is(.dlmeta, .dlwhy) {
+  align-self: center;
+  padding-bottom: var(--space-1);
+}
+
+/* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */
 .dlwaiting .dlend {
+  position: relative;
   align-items: center;
 }
 
-[data-layout] .dlwaiting .dlgive {
+[data-layout] .dlwaiting :is(.dlend, .giveday) > .btn.plain {
   gap: var(--space-1);
-  min-width: var(--tap);
-  margin-inline: 0;
+  margin-inline: 0 calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
   white-space: nowrap;
 }
 
-.dlwaiting .giveday > .btn-icon {
-  margin-inline-end: calc((var(--icon-md) - var(--tap)) / 2);
-}
-
-[data-layout='desktop'] .dlwaiting .giveday > .btn-icon {
-  margin-inline-end: calc((var(--icon-md) - var(--tap-compact)) / 2);
+[data-layout='desktop'] .dlwaiting :is(.dlend, .giveday) > .btn.plain > .ico {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 
 .dlshowmore {
@@ -294,9 +353,12 @@
   scroll-margin-bottom: 65vh;
 }
 
-/* There the days go under the name, starting where it does, and their icons grow with the words. */
-[data-layout] .dlbig .dlwaiting .dlgive {
+/* There the day goes under the name, starting where it does, and its icon grows with the words. */
+[data-layout] .dlbig .dlwaiting :is(.dlend, .giveday) > .btn.plain {
+  margin-inline: 0;
   padding-inline-start: 0;
+  text-align: start;
+  white-space: normal;
 }
 
 .dlbig .dlwaiting .dlend .ico {
@@ -345,12 +407,6 @@
   padding-top: calc((var(--tap) - var(--lh-body)) / 2);
 }
 
-.dltimes > .dlrow:not(.dlbig *) .dlname::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 0 calc(var(--edge) + var(--tap) + 2 * var(--space-1));
-}
-
 .dltimes > .dlrow:not(.dlbig *) .dlmeta {
   grid-column: 5;
   align-self: start;
@@ -367,13 +423,11 @@
   grid-row: 2;
 }
 
-/* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */
 :is(.dltimes, .dlcols) .dlend {
   gap: var(--space-1);
 }
 
 .dltimes .dlend {
-  position: relative;
   flex-wrap: wrap;
 }
 
@@ -383,7 +437,7 @@
 }
 
 /* In columns, for a list as wide as the page (Unscheduled.tsx): as many as fit, the tasks and then the practices in one
-   grid. A row's name is over its line, and its time and calendar are at the end. */
+   grid. */
 .dlcols {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
@@ -396,14 +450,6 @@
 
 .dlcols .dlrow {
   border-top: 0;
-}
-
-.dlcols .dlname {
-  flex-basis: 100%;
-}
-
-.dlcols .dlrow :is(.dlmeta, .dlwhy) {
-  flex: 0 1 auto;
 }
 
 /* The practices, after the tasks. */
@@ -419,11 +465,6 @@
   line-height: var(--lh-meta);
 }
 
-/* Tight enough for its meta to keep to two lines beside a time and the day on a 375pt phone. */
-[data-layout] .dltimes .dlgive {
-  padding-inline-end: var(--space-1);
-}
-
 [data-layout] .dlwaiting .dltime {
   padding-inline: var(--space-2);
   font-size: var(--fs-meta);
@@ -437,14 +478,13 @@
   right: 0;
 }
 
-/* Under it on phone, as many to a line as their words fit. */
-[data-layout='phone'] .daybtns > .btn {
-  flex: 1 1 auto;
+/* What else it does, under the button that gives the day: one starts the line, a second ends it. */
+.daybtns {
+  justify-content: space-between;
 }
 
-[data-layout='phone'] .daybtns > .btn.plain {
-  flex-basis: 100%;
-  margin-inline: 0;
+.daybtns > .btn.plain + .btn.plain {
+  margin-inline-end: calc(-1 * var(--space-2));
 }
 
 /* A week as a one-row calendar (WeekCalendar): each day's letter over its date in a circle, today ringed, the chosen day

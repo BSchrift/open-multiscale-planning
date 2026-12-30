@@ -11,8 +11,10 @@
 // finish instead (ui/screens/setup), which tries to sync what's left once more.
 //
 // A browser can hold two databases, one on OPFS and one in IndexedDB for a load where it refuses OPFS (platform/web.ts),
-// and signing out erases the one that's open. So the press is noted beside the sign-in too, which both share: a database
-// that opens without it, where the browser has it, was signed out of as well, and finish erases that one in its turn.
+// and only the one that's open is erased, by a sign out, Delete my account or Switch accounts. So whose plan went is noted
+// beside the sign-in too, which both share, and a database that opens with a plan noted there catches up before anything of
+// it is drawn. Deleted, or with nothing unsent under someone else's sign-in, it's erased at once. Otherwise it's signed
+// out as if pressed there, and what's unsent is asked about: by finish, or by Switch accounts over the Signed out page.
 
 import type { Auth } from './auth';
 import { getMeta, META, setMeta } from './db';
@@ -22,14 +24,15 @@ import type { SyncErrorCode } from './sync';
 
 /** How long the last sync may go without an answer from the server, or a file's bytes going, before it's given up. */
 const STALLED_MS = 10_000;
-/** The press, beside the sign-in. */
+/** Whose plan has gone from this browser, beside the sign-in: accounts by id, and '' while nobody has signed in since. */
 export const SIGNED_OUT_KEY = 'signed-out';
+type Gone = Record<string, 'out' | 'deleted' | undefined>;
 
 export type SigningOut = ReturnType<typeof createSigningOut>;
 
 export function createSigningOut(deps: {
   db: Db;
-  auth: Pick<Auth, 'forget' | 'cancel' | 'logoutUrl' | 'endSession'>;
+  auth: Pick<Auth, 'forget' | 'cancel' | 'logoutUrl' | 'endSession' | 'account'>;
   /** Syncs, uploads included. Never rejects. */
   syncNow(): Promise<void>;
   /** Calls back whenever a sync or an upload moves on. Returns what stops it. */
@@ -42,6 +45,8 @@ export function createSigningOut(deps: {
   fileIds(): Promise<string[]>;
   /** Erases this device's copy unless `may` says no as it begins. Resolves to whether it did. */
   erase(may: (sql: Sql) => Promise<boolean>): Promise<boolean>;
+  /** Erases this device's copy and makes the device this account's, if any. */
+  eraseFor(account: string | null): Promise<unknown>;
   /** The app's own address, which the sign-in service comes back to. */
   home: string;
   /** Takes this tab to a URL. Only in a browser: an app has no page to come back to. */
@@ -62,14 +67,30 @@ export function createSigningOut(deps: {
 
   const unsynced = async () => unsyncedIds(db, await deps.fileIds());
   const allAgreed = (ids: readonly string[]) => ids.every((id) => agreed?.includes(id));
-  /** This database missed a sign out: it does its part now. */
+  const gone = async (): Promise<Gone> => {
+    const kept = await shared?.get(SIGNED_OUT_KEY);
+    // '1' is a sign out by the first release that noted one, which didn't say whose.
+    return !kept ? {} : kept === '1' ? { '': 'out' } : (JSON.parse(kept) as Gone);
+  };
+  /** Notes accounts whose plan goes from this browser, undefined for one that's back. */
+  const mark = async (accounts: Gone) => shared?.set(SIGNED_OUT_KEY, JSON.stringify({ ...(await gone()), ...accounts }));
+  /** Where this database missed what happened to its plan on the other, it catches up. */
   const opened = (async () => {
-    if ((await shared?.get(SIGNED_OUT_KEY)) && !(await getMeta(db, META.signingOut))) await setMeta(db, META.signingOut, 'pressed');
+    const noted = await gone();
+    const [account, user] = [(await getMeta(db, META.account)) ?? '', await auth.account()];
+    const how = noted[account] ?? (user ? undefined : noted['']);
+    if (!how) return;
+    if (how === 'out' && (!user || user === account || (await unsynced()).length)) {
+      if (!(await getMeta(db, META.signingOut))) await setMeta(db, META.signingOut, 'pressed');
+      return;
+    }
+    await deps.still(async () => (await deps.eraseFor(user), true));
   })().catch((error: unknown) => console.error('Reading whether this browser was signed out failed', error));
-  const note = async (state: 'pressed' | 'done' | null) => {
+  /** who is whose sign out it is, when this database doesn't say. */
+  const note = async (state: 'pressed' | 'done' | null, who?: string | null) => {
     await opened;
     // The shared one first, so a page closed between the two is followed by one that finds it.
-    await (state ? shared?.set(SIGNED_OUT_KEY, '1') : shared?.remove(SIGNED_OUT_KEY));
+    if (shared && state !== 'done') await mark(Object.fromEntries([who ?? (await getMeta(db, META.account)) ?? '', ''].map((id) => [id, state ? ('out' as const) : undefined])));
     if (state) await setMeta(db, META.signingOut, state);
     else await db.run('DELETE FROM meta WHERE key = :key', { key: META.signingOut });
     await deps.save?.();
@@ -187,7 +208,8 @@ export function createSigningOut(deps: {
       const bound = await getMeta(db, META.account);
       if (bound && bound !== account) return;
       agreed = null;
-      await note(null);
+      await note(null, account);
     },
+    mark,
   };
 }

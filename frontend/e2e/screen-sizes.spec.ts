@@ -498,7 +498,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         return { above: name!.bottom <= slider!.top + 1, lines: Math.round(name!.height / parseFloat(getComputedStyle(row.querySelector('label')!).lineHeight)), wide: slider!.width / r!.width };
       }),
     );
-    expect(drawn).toHaveLength(NAMES.length);
+    // One offs has one too.
+    expect(drawn).toHaveLength(NAMES.length + 1);
     for (const d of drawn) {
       expect(d.above, 'its name is above its slider').toBe(true);
       expect(d.lines).toBeLessThanOrEqual(3);
@@ -699,11 +700,82 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await unsynced(page, api, ['Buy stamps']);
     const fits = holds(page, phone);
     const [card, dialog] = [account(page), page.getByRole('dialog')];
+    if (phone) {
+      // Opened at the largest text, it starts at its question, though Cancel has focus below.
+      await textSize(page, 53);
+      await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(1, { timeout: 20_000 });
+      await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+      await textSize(page, 17);
+    }
     await card.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(dialog.getByText(`Keep your plan on this ${device}?`)).toBeVisible();
     await expect(dialog.getByText("1 change hasn't synced. Erasing loses it.")).toBeVisible();
     await fits(dialog, 'keep or erase', ['Cancel', 'Sign out and keep it', 'Sign out and erase it']);
     await dialog.getByRole('button', { name: 'Sign out and erase it' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
+  });
+}
+
+// A row's day (GiveDay), on Today: No day yet's rows on phone, Unscheduled's on a computer. The name keeps most of its row,
+// the day's words are whole, and the calendar it opens is on the screen with every control in it, at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`A row's day at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    const long = 'Compare the three quotes for the worktop and write down what each one leaves out';
+    const picked = (id: string, title: string, minutes: number): Seed[] => [
+      { type: 'task', id, fields: { kind: 'one_off', title, estimate_min: minutes } },
+      { type: 'week_pick', id: `pick:2026-11-02:${id}`, fields: { week_start: '2026-11-02', task_id: id, minutes } },
+    ];
+    await openSeeded(page, [...records.filter((r) => r.type !== 'time_block'), ...picked('long', long, 90), ...picked('short', 'Fix the gate', 30)]);
+    for (const large of phone ? [false, true] : [false]) {
+      if (large) await textSize(page, 53);
+      const turn = page.getByRole('button', { name: /^No day yet, / });
+      if (phone) {
+        const heading = page.getByRole('button', { name: /^For today/ });
+        if (large && (await heading.getAttribute('aria-expanded')) === 'false') await heading.click();
+        if ((await turn.getAttribute('aria-expanded')) === 'false') await turn.click();
+        await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+      }
+      const list = page.getByRole('list', { name: phone ? 'No day yet' : 'Unscheduled tasks' });
+      for (const title of [long, 'Fix the gate']) {
+        const row = list.getByRole('listitem').filter({ hasText: title });
+        const control = row.getByRole('button', { name: new RegExp(`^Add day( or time)?: ${title}$`) });
+        await expect(control).toHaveText('Add day');
+        const [r, name, day] = [await box(row), await box(row.locator('.dlname')), await box(control)];
+        expect(day.x + day.width, 'the day runs off its row').toBeLessThanOrEqual(r.x + r.width + 12);
+        expect(day.x >= name.x + name.width - 1 || day.y >= name.y + name.height - 12, 'the day is over the name').toBe(true);
+        expect(await control.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), "the day's words are cut").toBe(true);
+        if (phone) expect(name.width, 'the name has too little of its row').toBeGreaterThan(r.width * 0.6);
+        if (phone) expect(Math.min(day.width, day.height)).toBeGreaterThanOrEqual(43.5);
+      }
+      await list.getByRole('button', { name: /^Add day( or time)?: Fix the gate$/ }).click();
+      const menu = page.getByRole('dialog', { name: 'Day for Fix the gate' });
+      await screenStill(page);
+      await expect(menu.getByRole('radio')).toHaveCount(7);
+      await menu.getByRole('radio', { name: 'Sunday, November 8' }).click();
+      for (const control of [...(await menu.getByRole('radio').all()), ...(await menu.getByRole('button').all())]) {
+        await control.scrollIntoViewIfNeeded();
+        // Scrolled to the window's foot, it can stop part of a pixel short.
+        await expect(control).toBeInViewport({ ratio: 0.98 });
+        expect(await control.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${await control.textContent()} is cut`).toBe(true);
+        if (phone) expect((await box(control)).height).toBeGreaterThanOrEqual(43.5);
+      }
+      const add = menu.getByRole('button', { name: 'Add to Sunday' });
+      await expect(add).toBeEnabled();
+      // At the usual text sizes nothing in it needs scrolling to.
+      if (!large) for (const control of await menu.getByRole('button').all()) await expect(control).toBeInViewport({ ratio: 0.98 });
+      const m = await box(menu);
+      expect(m.x >= 0 && m.x + m.width <= width + 1 && m.y >= 0 && m.y + m.height <= height + 1, 'the menu is off the screen').toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
   });
 }

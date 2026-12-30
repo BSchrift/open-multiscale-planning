@@ -249,6 +249,17 @@ async function start(page: Page, records: Seed[]) {
 
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().press('Enter');
 
+/** Chosen after another block, the one under way goes back to its lane first, and a second press shows what it can do. */
+async function stopForNow(page: Page) {
+  const stop = page.getByRole('button', { name: 'Stop for now' });
+  await expect(async () => {
+    await page.getByLabel(/^Now, Collect the sources/).first().press('Enter');
+    await expect(stop).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await stop.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'How much is left?' })).toBeVisible();
+}
+
 type Stop = [name: string, go: (page: Page) => Promise<unknown>, also?: (string | RegExp)[]];
 
 // Each walk loads the app once and stops at one screen after another, going on from the last.
@@ -259,7 +270,7 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     // A button in the largest text's list, and a slider on the usual size's hours.
     ['a block chosen', (page) => page.getByLabel(/^Visit the showroom, 4pm to 5pm/).first().press('Enter'), ['Move', 'Details']],
     ['a block to answer', (page) => press(page, /^Bake a test loaf, 9am to 10am/)],
-    ['how much is left, and where to start next time', async (page) => (await page.getByLabel(/^Now, Collect the sources/).first().press('Enter'), await press(page, 'Stop for now'))],
+    ['how much is left, and where to start next time', stopForNow],
     ['tasks with no day', (page) => press(page, /^No day yet/)],
     // From another day its count opens Unscheduled rather than Plan today.
     ['another day', (page) => pressDay(page, /^Wed Nov 18/), [/^This week: \d+ unscheduled/]],

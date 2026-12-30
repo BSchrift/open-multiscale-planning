@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -21,6 +22,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes/pooltest"
 )
@@ -43,14 +45,14 @@ func TestNightlySignInCodes(t *testing.T) {
 	account := target.file.AWS
 	cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithSharedConfigProfile(account.Profile), awsconfig.WithRegion(account.Region))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("no AWS sign-in for this environment")
 	}
 	secret, err := ssmSecret(account, "/multiscale/"+target.Env+"/sign-in/server-client-secret")
 	if err != nil {
-		t.Fatalf("the server's sign-in client's secret: %v", err)
+		t.Fatalf("the server's sign-in client's secret: %s", awsProblem(err))
 	}
 	accounts := throwaways{lambda.NewFromConfig(cfg), target.outputs["ThrowawayFunction"]}
-	inbox := &mailbox{client: s3.NewFromConfig(cfg), bucket: target.outputs["CheckMailbox"], read: map[string]email{}}
+	inbox := &mailbox{client: s3.NewFromConfig(cfg), bucket: target.outputs["CheckMailbox"], since: time.Now().Add(-time.Minute), read: map[string]email{}}
 	pool := pooltest.Pool{
 		Pages:   target.outputs["CognitoDomain"],
 		API:     strings.TrimSuffix(target.cognitoEndpoint(), "/"),
@@ -62,7 +64,28 @@ func TestNightlySignInCodes(t *testing.T) {
 		Now:     time.Now,
 		Wait:    time.Sleep,
 	}
+	// The suites' own client signs in by password with no page, and the pool gives such a sign-in the extra permission.
+	// It fails until that client has a secret too, which it needs before anyone's codes can be turned on.
+	t.Run("the suites' own client can't set up an authenticator app with a password alone", func(t *testing.T) {
+		made := accounts.make(t)
+		signedIn, err := target.passwordSignIn(&testUser{made.Username, made.Password})
+		if err != nil {
+			return
+		}
+		if _, refusal := pool.Call(t, "AssociateSoftwareToken", map[string]any{"AccessToken": signedIn.access}); refusal == "" {
+			t.Error("a stolen password and that client's id are enough to turn codes on and lock someone out")
+		}
+	})
 	pooltest.Run(t, func(*testing.T) pooltest.Pool { return pool })
+}
+
+// awsProblem is AWS's name for an error, since its message can name the account, a role or an address.
+func awsProblem(err error) string {
+	var api smithy.APIError
+	if errors.As(err, &api) {
+		return api.ErrorCode()
+	}
+	return "no answer from AWS"
 }
 
 // throwaways are accounts made and deleted by the stack's function for them (infrastructure/throwaway).
@@ -86,7 +109,7 @@ func (a throwaways) call(t *testing.T, action, username string) []byte {
 	in, _ := json.Marshal(map[string]string{"action": action, "username": username})
 	out, err := a.client.Invoke(context.Background(), &lambda.InvokeInput{FunctionName: aws.String(a.function), Payload: in})
 	if err != nil {
-		t.Fatalf("throwaway accounts, %s: %v", action, err)
+		t.Fatalf("throwaway accounts, %s: %s", action, awsProblem(err))
 	}
 	// Never the payload: an account's password may be in it.
 	if out.FunctionError != nil {
@@ -100,10 +123,12 @@ type email struct {
 	at       time.Time
 }
 
-// mailbox is the bucket each email to a throwaway account is put in as it came.
+// mailbox is the bucket each email to a throwaway account is put in as it came. Anyone can write to it, so it reads only
+// what came since the run began, and keeps only what's to a throwaway account.
 type mailbox struct {
 	client *s3.Client
 	bucket string
+	since  time.Time
 	mu     sync.Mutex
 	read   map[string]email
 }
@@ -114,7 +139,7 @@ func (m *mailbox) nth(t *testing.T, to string, n int) string {
 	for deadline := time.Now().Add(3 * time.Minute); time.Now().Before(deadline); time.Sleep(3 * time.Second) {
 		found, err := m.to(to)
 		if err != nil {
-			t.Fatalf("the mailbox: %v", err)
+			t.Fatalf("the mailbox: %s", awsProblem(err))
 		}
 		if len(found) >= n {
 			return found[n-1].text
@@ -136,16 +161,19 @@ func (m *mailbox) to(address string) ([]email, error) {
 			return nil, err
 		}
 		for _, object := range page.Contents {
-			if _, done := m.read[*object.Key]; done {
+			if _, done := m.read[*object.Key]; done || aws.ToTime(object.LastModified).Before(m.since) {
 				continue
 			}
 			out, err := m.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(m.bucket), Key: object.Key})
 			if err != nil {
 				return nil, err
 			}
-			// Anyone can write to these addresses, so an email that can't be read is left, not a failure.
-			got, _ := readEmail(io.LimitReader(out.Body, 1<<20))
+			// One that can't be read is left, not a failure.
+			got, _ := readEmail(io.LimitReader(out.Body, 64<<10))
 			out.Body.Close()
+			if !strings.HasPrefix(got.to, "throwaway-") {
+				got = email{}
+			}
 			got.at = aws.ToTime(object.LastModified)
 			m.read[*object.Key] = got
 		}

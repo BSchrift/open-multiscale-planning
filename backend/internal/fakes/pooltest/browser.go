@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -200,7 +201,7 @@ func (b *Browser) load(req *http.Request, err error) *Browser {
 		}
 		var res *http.Response
 		if res, err = b.http.Do(req); err != nil {
-			b.t.Fatal(err)
+			b.t.Fatal(noAddress(err))
 		}
 		body, _ := io.ReadAll(res.Body)
 		res.Body.Close()
@@ -388,12 +389,21 @@ func (p Pool) Call(t *testing.T, operation string, in map[string]any) (map[strin
 	return out, refusal[strings.LastIndex(refusal, "#")+1:]
 }
 
+// noAddress is why a request failed, without its address, which has a sign-in's parameters in it.
+func noAddress(err error) error {
+	var failed *url.Error
+	if errors.As(err, &failed) {
+		return failed.Err
+	}
+	return err
+}
+
 func (p Pool) send(t *testing.T, req *http.Request) []byte {
 	t.Helper()
 	client := &http.Client{Timeout: 30 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal(noAddress(err))
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(res.Body)

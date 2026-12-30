@@ -48,7 +48,7 @@ Three accounts, all under one AWS Organizations organization: `multiscale-contro
    Note each profile's 12-digit account id. When the session expires, run `aws sso login --sso-session multiscale`.
 10. In the organization's management account, open **Billing and Cost Management > Budgets** and create a budget, for example a monthly cost budget for the whole organization. Until the management account uses Budgets, AWS refuses the $5 budget each environment creates in a member account with `Account ... is a linked account. To enable budgets for your account, ask the payer account to enable budgets first`.
 
-One account also works. Skip the Organizations parts, 2 and 3 above, assign the permission set to that one account and make one profile. Use the same account id and profile in all three config files in step 4, and that profile wherever this guide names `multiscale-control`, `multiscale-staging` or `multiscale-prod`.
+One account also works. Staging's deploy makes its own SES receipt rules the account's active ones in its Region, for the mailbox of its sign-in checks, so don't use an account that already receives mail through SES there. Skip the Organizations parts, 2 and 3 above, assign the permission set to that one account and make one profile. Use the same account id and profile in all three config files in step 4, and that profile wherever this guide names `multiscale-control`, `multiscale-staging` or `multiscale-prod`.
 
 ## 3. The domain (optional)
 

@@ -1171,7 +1171,8 @@ export class MultiscaleStack extends Stack {
         parentHostedZoneId: control!.dns!.hostedZoneId,
         delegationRole: Role.fromRoleArn(this, 'DelegationRole', `arn:${this.partition}:iam::${control!.aws.account}:role/${DELEGATION_ROLE_NAME}`),
       });
-      if (codes) signInChecks = new SignInChecks(this, 'SignInChecks', { userPool, zone, delegation });
+      // On staging alone, whatever prod's setting comes to be: they make accounts, and take anyone's mail.
+      if (codes && envName === 'staging') signInChecks = new SignInChecks(this, 'SignInChecks', { userPool, zone, delegation });
       // ACM checks its record over public DNS, which only reaches the zone once it's delegated.
       const certificate = new Certificate(this, 'ApiCertificate', { domainName: apiHost!, validation: CertificateValidation.fromDns(zone) });
       certificate.node.addDependency(delegation);
@@ -1380,7 +1381,7 @@ export class MultiscaleStack extends Stack {
 
     // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment: the deployed suites' reads,
     // and the release bucket's, to see what each surface serves. The steps that sign in as it install and run npm
-    // packages, so it writes nothing. Only the publishing step, which runs none, writes the release bucket, as the publish
+    // packages, so it writes nothing, but for making and deleting throwaway accounts on staging. Only the publishing step, which runs none, writes the release bucket, as the publish
     // role below. The pipeline deploys through CDK's bootstrap roles instead.
     // By account and name rather than by the role itself, which IAM would need to exist before this.
     const pipelineRole = (name: string) => new AccountPrincipal(pipelineAccount).withConditions({

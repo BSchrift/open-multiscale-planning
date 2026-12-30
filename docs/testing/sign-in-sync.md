@@ -28,6 +28,8 @@ a stand-in that's wrong shows up here.
 - **What it needs:** `stack.authenticatorCodes` in `config/env/staging.yaml`, which has the stack make optional codes, the
   server's own sign-in client with its secret in SSM at `/multiscale/staging/sign-in/server-client-secret`, a function
   that makes and deletes throwaway accounts, and a mailbox for them at `check-mail.<zone>`.
+- **What fails until later:** "the suites' own client can't set up an authenticator app with a password alone". That
+  client has no secret yet, and gets one before anyone can turn codes on.
 - **What it leaves:** nothing in the pool. Each check's account is deleted when it ends, and one a stopped run left is
   deleted by the next run at least 6 hours later. The three emails a run sends stay in the mailbox's bucket for a day.
   Nothing reaches the app's own data, since no check calls the API.

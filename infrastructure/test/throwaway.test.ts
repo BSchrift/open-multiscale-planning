@@ -72,6 +72,14 @@ describe('throwaway accounts', () => {
     assert.deepEqual(calls.filter(([name]) => name === 'delete'), [['delete', { UserPoolId, Username: 'old' }]]);
   });
 
+  it('are never more than 60 at once', async () => {
+    const recent = Array.from({ length: 60 }, (_, i) => ({ name: `r${i}`, email: mine, hoursOld: 1 }));
+    const { calls, run } = pool(recent);
+    await assert.rejects(run({ action: 'make' }), /already 60 throwaway accounts/);
+    assert.deepEqual(calls.map(([name]) => name), ['list']);
+    await pool([...recent.slice(1), { name: 'old', email: mine, hoursOld: 24 }]).run({ action: 'make' });
+  });
+
   it('are the only ones whose code is turned off or that are deleted', async () => {
     for (const action of ['turnOffCode', 'delete']) {
       const { calls, run } = pool();

@@ -450,6 +450,7 @@ export function WeekGrid(props: WeekGridProps) {
                 // Its hour lines, at the hour's drawn height.
                 style={{ height: gridH, '--hour': `${hr}px` } as CSSProperties}
                 data-drop-date={date}
+                {...lift.day}
                 // Empty time is the day itself and its closed hours; a block, an event or a suggested time keeps its own press.
                 onPointerDown={(e) => holdNew && !drag && empty(e.target) && holdNew.press(e)}
                 {...(props.onEmptyMenu && {

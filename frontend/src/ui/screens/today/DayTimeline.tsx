@@ -677,6 +677,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         className={data.kept ? 'day kept' : 'day'}
         style={{ height: y(to), background: `repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) ${ph}px)` }}
         data-drop-date={data.date}
+        {...lift.day}
         data-drop-from={from}
         data-drop-to={to}
         data-open={opensAt ?? undefined}

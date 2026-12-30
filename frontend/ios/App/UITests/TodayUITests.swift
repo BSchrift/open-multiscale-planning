@@ -372,23 +372,24 @@ final class TodayUITests: ShellTestCase {
         exists(app.page.descendants(matching: .button).matching(NSPredicate(format: "label CONTAINS ', 3 tasks'")).firstMatch)
     }
 
-    /// The week's tasks with no day fold away at the list's end, closed: opened, one press gives a task today, and it moves
-    /// up into the list, with Undo.
+    /// The week's tasks with no day fold away at the list's end, closed: opened, a task's Add day opens on today, and its
+    /// button gives it, so it moves up into the list, with Undo.
     func testNoDayYetGivesATaskToday() throws {
         let app = launchApp(seed: "Seed day list")
         let noDay = app.webButton("No day yet, 2 tasks this week")
         exists(noDay)
         XCTAssertGreaterThanOrEqual(noDay.frame.height, 44, "No day yet is under 44pt")
-        XCTAssertFalse(app.webButton("Today, add day: Feed the starter").exists, "No day yet opened by itself")
+        let addDay = app.webButton("Add day: Feed the starter")
+        XCTAssertFalse(addDay.exists, "No day yet opened by itself")
         noDay.tap()
-        let today = app.webButton("Today, add day: Feed the starter")
-        exists(today)
-        XCTAssertGreaterThanOrEqual(today.frame.height, 44, "Today is under 44pt")
-        // Add day ends the row, except on a Sunday, when the week has no other day left to give and Today does.
-        let addDay = app.webElement("Add day: Feed the starter")
-        XCTAssertLessThanOrEqual((addDay.exists ? addDay : today).frame.maxX, app.frame.maxX + 0.5, "the row runs off the screen")
-        today.tap()
-        exists(app.webElement(startingWith: "Moved Feed the starter to "))
+        exists(addDay)
+        XCTAssertGreaterThanOrEqual(addDay.frame.height, 44, "Add day is under 44pt")
+        XCTAssertLessThanOrEqual(addDay.frame.maxX, app.frame.maxX + 0.5, "the row runs off the screen")
+        let give = app.webButton("Add to today")
+        app.tap(addDay, until: give)
+        XCTAssertGreaterThanOrEqual(give.frame.height, 44, "Add to today is under 44pt")
+        give.tap()
+        exists(app.webElement(startingWith: "Added Feed the starter to "))
         exists(app.webButton(startingWith: "For today, 5 tasks"))
         exists(app.webButton("No day yet, 1 task this week"))
         exists(app.webElement("Feed the starter done"))

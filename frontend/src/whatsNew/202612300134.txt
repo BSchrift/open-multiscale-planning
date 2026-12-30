@@ -1,0 +1,1 @@
+Add day on a row opens the week: choose a day and press Add, or remove the task from this week.

@@ -94,7 +94,7 @@ test.describe('desktop', () => {
     await expect(page.locator('.cardghost .ghostwhen')).toHaveText('Fri, no set time');
     await page.screenshot({ path: shots('week-desktop-card-onto-band-light') });
     await page.mouse.up();
-    await expect(page.getByText('Moved Read the chapter 2 notes to Friday, no set time')).toBeVisible();
+    await expect(page.getByText('Added Read the chapter 2 notes to Friday, no set time')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 't-notes'))?.schedule).toEqual({ type: 'once', from: '2026-12-11', to: null });
     await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText('Read the chapter 2 notes')).toHaveCount(0);
 

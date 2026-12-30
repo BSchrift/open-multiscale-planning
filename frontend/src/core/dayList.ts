@@ -57,6 +57,8 @@ export interface NoDayRow extends DayListRow {
   news: string;
   /** Whether it can be given a day (canHaveDay). */
   canHaveDay: boolean;
+  /** Whether it was added to the week, so it can be taken out of it. */
+  picked?: boolean;
 }
 
 /** When a task is for, as of a day. */

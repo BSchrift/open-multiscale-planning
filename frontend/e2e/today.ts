@@ -146,6 +146,12 @@ export async function pressDay(page: Page, day: RegExp | number): Promise<void> 
   await tapWhereDrawn(page, button);
 }
 
+/** Gives a row the day its Add day opens on, the day shown, named as its button says it: 'today', 'Friday'. */
+export async function giveDayShown(page: Page, rows: Locator, title: string, day = 'today'): Promise<void> {
+  await rows.getByRole('button', { name: new RegExp(`^Add day( or time)?: ${title}$`) }).click();
+  await page.getByRole('dialog', { name: `Day for ${title}` }).getByRole('button', { name: `Add to ${day}` }).click();
+}
+
 /**
  * The sheet behind the strip footer's count of what's unscheduled: the week's tasks and practices, work that didn't get
  * done among them, and missed blocks. On today the count opens Plan today first, whose link leads there.

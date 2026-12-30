@@ -1,7 +1,7 @@
 // No day yet, at the end of a day's list: the week's tasks with neither a time nor a day, the ones Unscheduled counts.
 // Closed until its button is pressed, and kept open or closed on this device, as the list's own fold is. Each row ticks,
-// opens and drags as the day's own rows do, and ends with the day shown, which one press gives it, and the week's calendar
-// for another (useWaitingRows). A task given the day shown moves up into the day's list. Days gone by have none.
+// opens and drags as the day's own rows do, and ends with its day (useWaitingRows). A task given the day shown moves up into
+// the day's list. Days gone by have none.
 
 import { useId, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -53,7 +53,6 @@ export function useNoDay(props: {
           aria-controls={listId}
           aria-label={noDaySaid(rows.length, weekStart(day), weekStart(today))}
           onClick={() => {
-            if (waiting.twice()) return;
             if (!open) props.onOpen?.();
             setOpen(!open);
             waiting.fold();

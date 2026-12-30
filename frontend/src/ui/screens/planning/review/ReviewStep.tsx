@@ -21,12 +21,14 @@ import { useApp, useQuery } from '../../../app/store';
 import type { PlanningData, WeekModel } from '../model';
 import { KindMark } from '../pick/Planned';
 import { GiveDay } from '../../../components/day/GiveDay';
+import { useTakeOut } from '../../../components/day/useTakeOut';
 import { useDayRows } from '../../../components/day/useDayRows';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 import { PlanningTimes } from '../../../components/planning/PlanningTimes';
 import { usePlanningTimes } from '../../../components/planning/usePlanning';
 import { KIND_SEG } from '../../../components/week/TimeUse';
+import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, placedBlocks } from '../../../components/weekgrid';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -157,17 +159,22 @@ const SHOWN_ROWS = 12;
 /** What's picked with no time yet, a task a row as on a day's list, each with its day. after: where focus goes once the last is ticked. */
 function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObject<HTMLElement | null>; onPlace(): void }) {
   const { rows: open, week } = props;
-  const todayDate = today(useApp().clock);
+  const { clock, layout } = useApp();
+  const todayDate = today(clock);
+  const phone = layout === 'phone';
   const big = useLargeText();
   const id = useId();
   const box = useRef<HTMLElement>(null);
   const [all, setAll] = useState(false);
+  const land = useFocusLanding();
+  const { takeOut, asking } = useTakeOut(week, todayDate);
   // Those given a day here, which stay in view under the rows that show, to see and change.
   const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
   // A task leaves the week's picks as it's ticked, so its row is kept from before, for it to fade.
   const seen = useRef(new Map<string, DayListRow>());
   for (const r of open) seen.current.set(r.task.id, r);
   const rows = [...open, ...[...seen.current.values()].filter((r) => !open.some((o) => o.task.id === r.task.id)).map((r) => ({ ...r, done: true }))];
+  const control = (row: DayListRow | undefined) => row && box.current?.querySelector<HTMLElement>(`[data-giveday="${CSS.escape(row.task.id)}"]`);
   const { listed, fading, focus, draw } = useDayRows(rows, todayDate, box, props.after, {
     end: (row) => (
       <GiveDay
@@ -181,9 +188,21 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
           const undated = shown.filter((r) => !r.done && (r === row || !r.day));
           const at = undated.indexOf(row);
           const next = row.day ? undefined : (undated[at + 1] ?? undated[at - 1]);
-          if (next) box.current?.querySelector<HTMLElement>(`[data-giveday="${CSS.escape(next.task.id)}"]`)?.focus();
+          control(next)?.focus();
           setGiven((was) => new Set(was).add(row.task.id));
         }}
+        onTakeOut={() =>
+          void takeOut(
+            row.task,
+            () => {
+              // Its row goes at once, not ticked.
+              seen.current.delete(row.task.id);
+              const at = shown.indexOf(row);
+              land(() => control(shown[at + 1] ?? shown[at - 1]) ?? props.after.current);
+            },
+            () => land(() => control(row)),
+          )
+        }
       />
     ),
   });
@@ -192,6 +211,7 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
   const more = listed.length - shown.length;
   return (
     <section ref={box} className={`card stack8 rvcard${big ? ' dlbig' : ''}`} aria-labelledby={id}>
+      {asking}
       <div className="rvhead rvwait">
         <div>
           <h3 id={id}>Unscheduled</h3>
@@ -203,7 +223,7 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
           Place now
         </Button>
       </div>
-      <ul className="dllist rvtasks">{shown.map(draw)}</ul>
+      <ul className={`dllist ${phone ? 'dlwaiting' : 'rvtasks'}`}>{shown.map(draw)}</ul>
       {more > 0 && (
         <div>
           <Button

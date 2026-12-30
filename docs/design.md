@@ -452,29 +452,33 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   three rows at most, the third "N more", which opens the day's whole list.
   A row can hold a control at its end (`actions.end`), in a column of its own so the meta before it lines up, and under
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
-- **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
-  a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
-  day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
-  Undo, and the chosen day pressed again, or Remove from Thursday, takes it off. The calendar is `WeekCalendar`, which
-  Pick's time popover draws too, where it waits for Save and the arrows choose; here they only move, for Enter to
-  choose. Neither is on the reference page, since they read the task; their component tests hold
-  them.
+- **A row's day** (`GiveDay`, in `components/day`): the one control at a row's end, a calendar icon beside Add day, or
+  beside the day the task has, such as Thu or Today, as a quiet button: outlined there means a press does it, and quiet
+  that it opens a choice. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each day's
+  letter over its date, today ringed, the chosen day filled, days gone by dimmed. Pressing a day, or an arrow key, only
+  chooses it. The filled button under it gives it and names it, Add to today or Move to Friday, and Enter on the day does
+  the same. It opens on the task's own day, else the day the list is for, else today, so the day shown takes two presses.
+  On its own day the button is out of use and says only Move. Under it are the quiet ones: Choose a time in a list that
+  offers times, Remove from Friday, which takes that day off, and Remove from this week, for a task added to the week. One
+  with a block still to come there asks what to do with the block (`useTakeOut`), as Pick tasks does. All have Undo. The
+  calendar is `WeekCalendar`, which Pick's time popover draws too, where it waits for Save. Neither is on the reference
+  page, since they read the task; their component tests hold them.
 - **No day yet** (`useNoDay`, in `components/day`): what ends a day's list, a `Fold` of the week's tasks with neither a
   time nor a day, closed until pressed and kept so on the device. Desktop's Today has none, since Unscheduled, above the day there, has
   the same tasks. Its button is quiet, with the count and a chevron: a line
   across the list on desktop, and on phone the end of Add task's line, with "N done" on the heading's then, so it takes no
-  row from the pinned list. Its rows are plain day rows with the meta under the name, ending in the day shown with a plus,
-  "Today", which one press gives, and the calendar (`GiveDay`) for another, both quiet since every row has them. A task that
-  can't be given a day, one that repeats or has part of its time placed, has neither. Twelve show, then Show N more.
-- **Waiting rows** (`useWaitingRows`, in `components/day`): the rows No day yet and Plan today's lists share, for a task
-  with no day, or with a day and no time. Where the list offers times, as Unscheduled and For today do in Plan today, the
-  name has the row's width but its estimate's, and what gives it a time is on the line under it, beside why it's here,
-  such as Not done Nov 17: an open time that day, the one outlined button, then the day shown with a plus, then the calendar for another day, Remove from this week
-  and Choose a time. Every row with a one-line name is one height. A repeat has no day to give, so its calendar places it
-  by hand. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the tasks
-  under Practices. With no open time that day the list says so once, above it. On desktop, Unscheduled above the day and
-  the week is these rows in columns at least 320px wide (`dlcols`), the name over its line with its time and calendar at
-  the end, six before Show N more, and a mouse drags one onto the calendar. Week's times say their day, Tue 5pm.
+  row from the pinned list. Its rows are waiting rows, each ending in its day (`GiveDay`). A task with part of its time
+  placed can't be given a day, so it ends in Remove from this week. Twelve show, then Show N more.
+- **Waiting rows** (`useWaitingRows`, `.dlwaiting`, in `components/day`): the rows of No day yet, Unscheduled and Plan
+  today's For today, for a task with no day, or with a day and no time. The name has the row's width, and its day is on
+  the line under it, beside its estimate or why it's here, such as Not done Nov 17. A press anywhere on the row but its
+  circle and that line's buttons opens the task. Where the list offers times (`dltimes`), the estimate is beside the name
+  and an open time that day, the one outlined button, comes before its day; every row with a one-line name is one height.
+  What takes a time but no day, such as a repeat, a practice's session or a task with part of its time placed, ends in Add
+  time, with a clock. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the
+  tasks under Practices. With no open time that day the list says so once, above it. On desktop, Unscheduled above the
+  day and the week is these rows in columns at least 320px wide (`dlcols`), six before Show N more, and a mouse drags one
+  onto the calendar. Week's times say their day, Tue 5pm. On phone, Review's Unscheduled is drawn the same.
 - **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
   Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
   toast over one goes unheard. Around the sheet and what changes things in it, or around a whole screen with `on` while

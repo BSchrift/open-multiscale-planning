@@ -250,7 +250,13 @@ function TaskPopup(props: {
   const [estimate, setEstimate] = useState(task.estimate_min ?? 0);
   const [place, setPlace] = useState(placeOf(task));
   const [notes, setNotes] = useState(task.notes ?? '');
-  const [startWith, setStartWith] = useState(task.start_with ?? '');
+  // Changed under the popup, as Mark done above clears a repeating task's, one not changed here follows it.
+  const [openedLine, setOpenedLine] = useState(task.start_with ?? null);
+  const [startWith, setStartWith] = useState(openedLine ?? '');
+  if ((task.start_with ?? null) !== openedLine) {
+    setOpenedLine(task.start_with ?? null);
+    if (startWithOf(startWith) === openedLine) setStartWith(task.start_with ?? '');
+  }
   // Its dates and repeat, as the one off form holds them; only those fields of the draft are used.
   const [opened, setOpened] = useState<OneOffDraft>(() => draftOf(task, today));
   const [draft, setDraft] = useState(opened);
@@ -287,7 +293,7 @@ function TaskPopup(props: {
     ...(name !== task.title ? { title: name } : {}),
     ...((estimate || null) !== (task.estimate_min ?? null) ? { estimate_min: estimate || null } : {}),
     ...(notesValue !== (task.notes || null) ? { notes: notesValue } : {}),
-    ...(startWithOf(startWith) !== (task.start_with ?? null) ? { start_with: startWithOf(startWith) } : {}),
+    ...(isOpenTask(task) && startWithOf(startWith) !== (task.start_with ?? null) ? { start_with: startWithOf(startWith) } : {}),
   };
   const dates = datesFor(place);
   const fields: Fields<'task'> = {

@@ -136,8 +136,11 @@ function useTask(block: BlockRow) {
   return useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
 }
 
-/** Lines typed in a question closed with no answer, by block, there when it asks again. */
-const unsaved = new Map<string, string>();
+/**
+ * Lines typed in a question closed with no answer, by block, each with the task's line as it was then: it's there when the
+ * question comes back, unless a newer one has been written since.
+ */
+const unsaved = new Map<string, { text: string; was: string | null }>();
 
 /**
  * How much is left, for Partly, and where to start next time. From Stop for now, on a block still going, it starts from
@@ -151,11 +154,14 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const actions = useBlockActions();
   const [left, setLeft] = useState<number | null>(null);
   const [pressed] = useState(() => clock.now());
-  const [typed, setTyped] = useState(() => unsaved.get(block.id));
+  const [held] = useState(() => unsaved.get(block.id));
+  const [changed, setChanged] = useState<string>();
   const value = left ?? (task ? partlyLeft(task, block, stop ? pressed : undefined) : null);
+  const last = task?.start_with ?? null;
+  const typed = changed ?? (held && task && held.was === last ? held.text : undefined);
   const answer = (said: BlockAnswer) => {
     const line = startWithOf(typed ?? '');
-    const kept = typed === undefined || line === (task?.start_with ?? null) ? said : { ...said, start_with: line };
+    const kept = typed === undefined || line === last ? said : { ...said, start_with: line };
     void (stop ? actions.stopForNow(block, kept) : actions.answer(block, kept)).then((done) => {
       if (done) unsaved.delete(block.id);
       props.onClose();
@@ -167,13 +173,12 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
     <PromptFrame label="How much is left?" title="How much is left?" under={<BlockName block={block} className="rowname" />} asked onClose={props.onClose}>
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
       <StartWithField
-        enterKeyHint="done"
-        value={typed ?? task?.start_with ?? ''}
+        value={typed ?? last ?? ''}
         onChange={(text) => {
-          unsaved.set(block.id, text);
-          setTyped(text);
+          unsaved.set(block.id, { text, was: last });
+          setChanged(text);
         }}
-        onKeyDown={(event) => event.key === 'Enter' && !event.nativeEvent.isComposing && save()}
+        onEnter={save}
       />
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={save}>

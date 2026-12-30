@@ -192,6 +192,24 @@ describe('the task popup', () => {
     await waitFor(async () => expect((await record(t, 't1'))?.start_with ?? null).toBeNull());
   });
 
+  it("follows a line cleared as a repeating one off is marked done in it, so closing asks nothing and Save writes nothing back", async () => {
+    const { t, close } = await open('r1', {
+      seed: async (w) => {
+        await report(w);
+        await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-02' }, next_due: '2026-11-02', start_with: 'The ferns' }, 'r1');
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Water the plants' });
+    const field = within(popup).getByRole('textbox', { name: 'Next time, start with' });
+    expect(field).toHaveValue('The ferns');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Mark done' }));
+    await waitFor(async () => expect((await record(t, 'r1'))?.start_with).toBeNull());
+    await waitFor(() => expect(field).toHaveValue(''));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalled();
+    expect((await record(t, 'r1'))?.start_with).toBeNull();
+  });
+
   it("a finished task's has nowhere to start next time", async () => {
     await open('t1', {
       seed: async (w) => {

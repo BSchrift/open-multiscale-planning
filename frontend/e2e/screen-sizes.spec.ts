@@ -580,13 +580,15 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await holds(page, phone)(asks, 'Have you started?', ['Write the coast chapter', 'Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
     await asks.getByRole('button', { name: 'Ask again in 10 minutes' }).click();
 
-    const reached = async (scope: Locator, target: Locator, what: string) => {
+    // The field shows all of a long line, where the browser can grow it, so at the largest text it can be taller than the screen.
+    const reached = async (scope: Locator, target: Locator, what: string, field = false) => {
       for (const body of phone ? [17, 53] : [17]) {
         await textSize(page, body);
         await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(body === 53 ? 1 : 0, { timeout: 20_000 });
         await screenStill(page);
         await target.scrollIntoViewIfNeeded();
-        await expect(target, `${what} at ${body}`).toBeInViewport({ ratio: 0.99 });
+        if (field) expect(await target.evaluate((e) => !CSS.supports('field-sizing', 'content') || e.scrollHeight <= e.clientHeight + 1), `${what} at ${body} shows all of it`).toBe(true);
+        else await expect(target, `${what} at ${body}`).toBeInViewport({ ratio: 0.99 });
         await across(page, scope, `${what} at ${body}`);
       }
       await textSize(page, 17);
@@ -607,12 +609,13 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     const left = page.getByRole('dialog', { name: 'How much is left?' });
     const field = left.getByRole('textbox', { name: 'Next time, start with' });
     await expect(field).toHaveValue(LONG);
-    await reached(left, field, 'where to start next time');
+    await reached(left, field, 'where to start next time', true);
     await reached(left, left.getByRole('button', { name: 'Save' }), 'its Save');
     // Its name opens the task's popup.
     await left.getByRole('button', { name: 'Write the coast chapter' }).click();
     const popup = page.getByRole('dialog', { name: 'Write the coast chapter' });
-    await reached(popup, popup.getByRole('textbox', { name: 'Next time, start with' }), "the popup's field");
+    await reached(popup, popup.getByRole('textbox', { name: 'Next time, start with' }), "the popup's field", true);
+    await reached(popup, popup.getByRole('button', { name: 'Save' }), "the popup's Save");
     await popup.getByRole('button', { name: 'Cancel' }).click();
     await page.keyboard.press('Escape');
 

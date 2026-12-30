@@ -31,8 +31,10 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .quiet{color:var(--ink-3)}
 /* Where to start, in the person's own words, which may be one long one. */
 .startline{color:var(--ink);overflow-wrap:anywhere}
-/* What's typed is in full ink at a field's own size, not its label's. */
-.startwith .field{color:var(--ink);font-size:var(--fs-label);line-height:var(--lh-label)}
+/* What's typed is in full ink at a field's own size, not its label's. One line as tall as the other fields, its words in
+   the middle, that grows with them where the browser can. */
+.startwith .field{display:block;padding-block:max(var(--space-2),calc((var(--startwith) - var(--lh-label)) / 2 - 1px));color:var(--ink);font-size:var(--fs-label);line-height:var(--lh-label);resize:none;overflow-wrap:anywhere;field-sizing:content;--startwith:44px}
+[data-layout='phone'] .startwith .field{--startwith:48px}
 /* A hint to hold a block before dragging it is for a finger: a mouse drags at once (holdToDrag), so it goes there. */
 @media (pointer:fine){[data-layout] .holdhint{display:none}}
 .strong{font-weight:var(--fw-strong)}

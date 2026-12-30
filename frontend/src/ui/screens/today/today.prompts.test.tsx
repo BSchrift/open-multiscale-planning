@@ -155,6 +155,38 @@ describe('the end-of-block prompt', () => {
       expect(field(await partly())).toHaveValue(line);
     });
 
+    it('one typed and closed gives way to a newer one written since', async () => {
+      const t = await open(ended);
+      await userEvent.type(field(await partly()), line);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await act(() => t.write((w) => w.set('task', 't1', { start_with: 'The second page' })));
+      await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+      const question = await partly();
+      expect(field(question)).toHaveValue('The second page');
+      await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('partly'));
+      expect(await saved(t)).toBe('The second page');
+    });
+
+    it('on phone, Return puts the keyboard away and answers nothing', async () => {
+      const t = await open(
+        async (w) => {
+          await task(w, 't1', 'Write the report', { estimate_min: 180 });
+          await block(w, 'b1', 't1', '13:00', '15:00', { started_at: at('13:00') });
+        },
+        { layout: 'phone' },
+      );
+      act(() => requestPrompt('b1', true));
+      const question = await dialog('How much is left?');
+      await userEvent.type(field(question), `${line}{Enter}`);
+      expect(field(question)).not.toHaveFocus();
+      expect(field(question)).toHaveValue(line);
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+      await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect(await saved(t)).toBe(line));
+    });
+
     it("isn't asked after Not done, nor for a practice", async () => {
       const t = await open(async (w) => {
         await ended(w);

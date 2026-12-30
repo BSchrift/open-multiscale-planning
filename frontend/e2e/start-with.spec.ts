@@ -45,7 +45,12 @@ test('Stop for now asks where to start next time, Undo puts back the old line wi
     await now.getByRole('button', { name: 'Stop for now' }).click();
     await expect(field).toHaveValue('The first beach');
     await field.fill(LINE);
+    // Enter saves on a computer. On phone Return only puts the keyboard away.
     await field.press('Enter');
+    if (phone) {
+      await expect(field).not.toBeFocused();
+      await question.getByRole('button', { name: 'Save' }).click();
+    }
     await expect(page.getByText('Stopped after 1h. Added to Unscheduled.')).toBeVisible();
     await expect.poll(() => readRecord(page, 'task', 't1')).toMatchObject({ start_with: LINE, notes: 'Two pages.' });
   };

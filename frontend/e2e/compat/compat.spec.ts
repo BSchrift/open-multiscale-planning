@@ -548,7 +548,7 @@ test.describe('one device', () => {
     // The update shows its date on the project page, warned as after its milestone.
     await openProject(page, 'Write a book', 'Finish the first draft');
     await expect(taskRow(page, 'Order the cover proofs')).toContainText('Nov 27, 1h');
-    await expect(taskRow(page, 'Order the cover proofs')).toContainText('Due after Half the chapters (Nov 20)');
+    await expect(taskRow(page, 'Order the cover proofs')).toContainText('Planned after Half the chapters (Nov 20)');
     await everyScreen(page);
 
     // The bundle before reads no date on a project task, and its popup's Save keeps the one there.

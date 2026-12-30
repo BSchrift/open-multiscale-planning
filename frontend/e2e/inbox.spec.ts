@@ -479,8 +479,8 @@ test("a date set on the card goes with the item to a project, warned in the pick
 
   if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
-  const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, Next stretch, due after the project ends (Jan 31)' });
-  await expect(option.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
+  const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, Next stretch, planned after the project ends (Jan 31)' });
+  await expect(option.locator('.latewarn')).toHaveText('Planned after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('process-late.png') });
   // It only warns: the item is added, date and all.
   await (phone ? option.click() : page.keyboard.press('Enter'));
@@ -492,7 +492,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
   const row = taskRow(page, 'Call the bank');
   await expect(row).toContainText('Feb 10');
   await expect(row).toBeVisible();
-  await expect(row.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
+  await expect(row.locator('.latewarn')).toHaveText('Planned after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('project-late.png') });
 });
 

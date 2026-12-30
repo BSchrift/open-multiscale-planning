@@ -36,6 +36,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { TourHost } from '../tour/load';
 import { useTourWanted } from '../tour/progress';
 
 // Shown only in the Mac app, which carries its code.
@@ -53,13 +54,14 @@ declare global {
   }
 }
 
-// Only somebody who's still being shown round loads it.
-const TourHost = lazy(() => import('../tour/TourHost'));
+/** Only somebody who's still being shown round loads it. Whatever goes wrong in it, the app goes on without it. */
 function Tour(props: { setup?: boolean }) {
   return useTourWanted(!!props.setup) ? (
-    <Suspense fallback={null}>
-      <TourHost />
-    </Suspense>
+    <ScreenBoundary quiet>
+      <Suspense fallback={null}>
+        <TourHost />
+      </Suspense>
+    </ScreenBoundary>
   ) : null;
 }
 

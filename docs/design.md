@@ -717,13 +717,17 @@ is planned; and the first stretch. They're in `src/ui/tour`: what's lit and in w
   and the largest text (`e2e/tour/sizes.spec.ts`). Where the words don't fit, they scroll and the buttons stay.
 - **Something being used isn't covered or held up.** Beside an open menu the words go on the menu's own rows, the menu
   keeps its keys and every press, and choosing a row is what goes on. On a phone the card has focus there, so the keyboard
-  waits until the field is pressed.
+  waits until the field is pressed. Closed with nothing chosen, the menu is pointed out once more, then that item is left
+  alone.
+- **Nothing is lost under it.** A toast it comes over keeps its time until it can be read. If the tour can't load or fails,
+  the app goes on without it, and what it has shown stays as it was.
 - **Mosa, a cat, stands between the card and what's lit** and shows by what she does where to look. She comes up over an
   edge, does one thing in under five seconds, keeps still, and drops behind the edge as the person goes on. She never
   holds up a press, never speaks, and is hidden from screen readers. No two steps running have the same move. With
   reduced motion she's a held pose, and at the accessibility text sizes the words have her room.
 - **Skip is always there** and asks first, saying what's missed. Settings, Tutorials, shows any of the three again.
-- **It's never shown to somebody who was here before it**, unless they ask.
+- **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
+  signs in part way through setup.
 
 ## Words
 

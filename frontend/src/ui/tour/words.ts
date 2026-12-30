@@ -51,10 +51,7 @@ export const voice: Voice = {
     'hours-free': { title: 'Make sure to rest!', body: 'Nobody should be productive all the time! Reserve some time to relax.' },
     'mind-add': { title: 'What have you been meaning to do?', body: 'Type a few things. Then press Start planning.' },
 
-    'week-steps': {
-      phone: { title: "Great job! Now let's plan.", body: 'Organize your thoughts to make it as easy as possible to achieve your goals.' },
-      desktop: { title: "Great job! Now let's plan.", body: 'Organize your thoughts to make it as easy as possible to achieve your goals.' },
-    },
+    'week-steps': { title: "Great job! Now let's plan.", body: 'Organize your thoughts to make it as easy as possible to achieve your goals.' },
     'inbox-process': { title: 'Pick a home for each thought', body: 'Process asks where each thing belongs, one at a time.' },
 
     'process-time': { title: 'How long do you think this will take?', body: "If this is a single task, try to estimate how long you need for it. When in doubt, give yourself more time than you need.\n\nIf it's a big project or an idea, leave it blank." },
@@ -89,28 +86,16 @@ export const voice: Voice = {
     'schedule-place': { title: 'Does this time work?', body: 'Once you have a time you like, place it. You can always adjust later.' },
 
     'review-unscheduled': { title: "Everything you didn't place becomes a to-do list", body: 'You can always decide later to schedule them or assign them to a day.' },
-    'review-week': {
-      phone: { title: 'Do your days look balanced?', body: 'The best plans spread the load evenly, and leave some buffer for when things slip.' },
-      desktop: { title: 'Do your days look balanced?', body: 'The best plans spread the load evenly, and leave some buffer for when things slip.' },
-    },
+    'review-week': { title: 'Do your days look balanced?', body: 'The best plans spread the load evenly, and leave some buffer for when things slip.' },
 
     'today-now': {
       phone: { title: 'Time to get things done!', body: 'Now all you have to do is stick to your plan. Tap your first task if you want to start early!' },
       desktop: { title: 'Time to get things done!', body: 'Now all you have to do is stick to your plan. Click your first task if you want to start early!' },
     },
-    capture: {
-      phone: { title: 'Capture all your thoughts', body: "Have an idea? Press + and write it down. You'll figure out what to do with it later." },
-      desktop: { title: 'Capture all your thoughts', body: "Have an idea? Press + and write it down. You'll figure out what to do with it later." },
-    },
+    capture: { title: 'Capture all your thoughts', body: "Have an idea? Press + and write it down. You'll figure out what to do with it later." },
     'inbox-list': { title: 'All your ideas land in the inbox', body: 'Process them any time you want, or once a week when you plan.' },
-    'plan-cards': {
-      phone: { title: 'Look beyond the week', body: 'Set your longer term goals and work backwards to achieving them. Plans are once per quarter by default.' },
-      desktop: { title: 'Look beyond the week', body: 'Set your longer term goals and work backwards to achieving them. Plans are once per quarter by default.' },
-    },
-    'oneoffs-list': {
-      phone: { title: 'One offs', body: 'These are tasks without a project, think of it as a to-do list.' },
-      desktop: { title: 'One offs', body: 'These are tasks without a project, think of it as a to-do list.' },
-    },
+    'plan-cards': { title: 'Look beyond the week', body: 'Set your longer term goals and work backwards to achieving them. Plans are once per quarter by default.' },
+    'oneoffs-list': { title: 'One offs', body: 'These are tasks without a project, think of it as a to-do list.' },
     'more-search': {
       phone: { title: 'Explore the rest of the app', body: "Notes, Analytics and Settings are in More.\n\nDon't know where you put something? Just type it in Search." },
       desktop: { title: 'Explore the rest of the app', body: "Don't know where you put something? Just type it in Search." },

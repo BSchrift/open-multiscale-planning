@@ -109,14 +109,18 @@ export function preloadScreens(screens: readonly { preload?: () => Promise<boole
   };
 }
 
-/** Catches a screen that fails. One whose code didn't arrive tries again when asked, and once back online. */
-export class ScreenBoundary extends Component<{ children: ReactNode }, { failed: 'load' | 'draw' | null }> {
+/**
+ * Catches a screen that fails. One whose code didn't arrive tries again when asked, and once back online. `quiet` is for
+ * what the app does without: it shows nothing, and tries again the next time it's drawn.
+ */
+export class ScreenBoundary extends Component<{ children: ReactNode; quiet?: boolean }, { failed: 'load' | 'draw' | null }> {
   override state: { failed: 'load' | 'draw' | null } = { failed: null };
   static getDerivedStateFromError(error: unknown) {
     return { failed: error instanceof ScreenLoadError ? 'load' : 'draw' };
   }
   override componentDidCatch(error: unknown) {
     console.error('Screen failed', error);
+    if (this.props.quiet) retryFailedScreens();
   }
   override componentDidMount() {
     window.addEventListener('online', this.onOnline);
@@ -138,6 +142,7 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { failed:
   };
   override render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.quiet) return null;
     if (this.state.failed === 'load') {
       return (
         <div role="alert" className="stack8">

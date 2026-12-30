@@ -108,7 +108,7 @@ test('lights the time with the button that takes it, covers neither, and that bu
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.evaluate(() => {
-    localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick', 'room'] }));
+    localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick', 'room'] }));
     localStorage.setItem('multiscale.planning.step.2026-11-02', '2');
     sessionStorage.setItem('setup.then', 'planning');
   });
@@ -153,15 +153,14 @@ test('each page shows its steps once, and Skip, once sure, ends that tutorial an
   await expect(page.getByRole('dialog', { name: 'Process Inbox' })).toBeVisible();
   await page.waitForTimeout(1200);
   await gone(page);
-  expect(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => /tour\.(first|around)/.test(k)))).toEqual([
-    ['multiscale.tour.first-week', JSON.stringify({ pages: ['hours', 'mind'], over: 'skipped' })],
-  ]);
+  const kept = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => /tour\.(first|around)/.test(k)));
+  expect(kept.map(([key, said]) => [key, JSON.parse(said as string)])).toEqual([['multiscale.tour.first-week', { here: true, pages: ['hours', 'mind'], over: 'skipped' }]]);
 });
 
 test('takes the person round the app by itself once a week is planned, and ends on Today', async ({ page }) => {
   await page.clock.setFixedTime(NOW);
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ pages: [], over: 'skipped' })));
+  await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: [], over: 'skipped' })));
   await seed(page, [
     { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } },
     { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00.000Z' } },
@@ -316,4 +315,163 @@ test("still shows its card when React's effects run late", async ({ page }) => {
   await mind(page);
   await page.waitForTimeout(600);
   await at(page, 'mind-add');
+});
+
+/** The browser closing the tour's dialog by itself, as Chrome on Android does at a second Back, and telling of the first. */
+const closed = (page: Page) => page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog.tour')!.close());
+const backed = (page: Page) => page.evaluate(() => void document.querySelector('dialog.tour')!.dispatchEvent(new Event('cancel', { cancelable: true })));
+
+test('closed by the browser, leaves the page to the person, and has its next turn as ever', async ({ page }) => {
+  await planning(page);
+  await page.waitForTimeout(400);
+  await closed(page);
+  await gone(page);
+  await page.waitForTimeout(800);
+  await gone(page);
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  await at(page, 'process-time');
+});
+
+test('a message it comes over has its time once it has gone', async ({ page }) => {
+  test.setTimeout(60_000);
+  await planning(page);
+  await page.waitForTimeout(400);
+  await closed(page);
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  await at(page, 'process-time');
+  await page.waitForTimeout(400);
+  await closed(page);
+  await gone(page);
+  // The last there was, so Process closes on Pick, where the tutorial goes on.
+  await page.getByRole('button', { name: /^Mark done/ }).first().click();
+  await at(page, 'pick-list');
+  const toast = page.locator('.toast');
+  // Longer than it's ever up, with a press on the card, which isn't one to put it away.
+  await page.waitForTimeout(6500);
+  await tip(page).getByRole('heading').click();
+  await expect(toast).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await gone(page);
+  await expect(toast).toBeVisible();
+  // Under the mouse it's held as well.
+  await page.mouse.move(2, 2);
+  await expect(toast).toHaveCount(0, { timeout: 9000 });
+});
+
+test("asks at Back as at Escape, goes on at the next, and is over if it's closed as it asks", async ({ page }) => {
+  await planning(page);
+  await page.waitForTimeout(400);
+  await backed(page);
+  await at(page, 'skip');
+  await backed(page);
+  await at(page, 'week-steps');
+  await backed(page);
+  await at(page, 'skip');
+  await closed(page);
+  await gone(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('multiscale.tour.first-week')!).over)).toBe('skipped');
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  await page.waitForTimeout(800);
+  await gone(page);
+});
+
+/** Process open on two things, with the tutorial at where the first goes. */
+async function processing(page: Page, others = false) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(NOW);
+  await page.goto('/');
+  await seed(page, [
+    { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } },
+    { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Choose a paint color' } },
+    { type: 'task', id: 't2', fields: { kind: 'inbox', title: 'Call the plumber' } },
+  ]);
+  await page.evaluate((skipped) => {
+    localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: ['hours', 'mind', 'inbox'] }));
+    for (const id of skipped) localStorage.setItem(`multiscale.tour.${id}`, JSON.stringify({ pages: [], over: 'skipped' }));
+  }, others ? ['around', 'first-stretch'] : ['around']);
+  await page.waitForTimeout(600);
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await page.getByRole('button', { name: 'Process 2 items' }).click();
+  await at(page, 'process-time');
+  await main(page).click();
+  await at(page, 'process-where');
+}
+/** Closes the menu with nothing chosen. */
+async function shut(page: Page) {
+  await page.keyboard.press('Escape');
+  if (await page.getByRole('option').first().isVisible()) await page.keyboard.press('Escape');
+  await expect(page.getByRole('option')).toHaveCount(0);
+}
+
+test('comes back once to a menu closed with nothing chosen, then leaves that item alone', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await processing(page);
+  await main(page).click();
+  await at(page, 'process-kinds');
+  await shut(page);
+  await at(page, 'process-where');
+  await main(page).click();
+  await at(page, 'process-kinds');
+  await shut(page);
+  await page.waitForTimeout(900);
+  await gone(page);
+  // The rest of the card is there to use, and so is the menu, with only its own words.
+  const where = page.getByRole(phone ? 'button' : 'combobox', { name: /Where it goes/ }).first();
+  await where.click();
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await page.waitForTimeout(600);
+  await gone(page);
+  await expect(page.locator('.pktold')).toHaveCount(0);
+  await shut(page);
+  await page.getByRole('button', { name: /^Mark done/ }).first().click();
+  // The next has its own turn, once its menu is opened.
+  await expect(page.getByRole('heading', { name: 'Call the plumber' })).toBeVisible();
+  await page.waitForTimeout(900);
+  await gone(page);
+  await where.click();
+  await at(page, 'process-kinds');
+  await page.getByRole('option', { name: /^One offs/ }).click();
+  await at(page, 'process-week');
+});
+
+test("takes its words off the menu's rows as it goes, the last tutorial there is", async ({ page }, info) => {
+  await processing(page, true);
+  await main(page).click();
+  await at(page, 'process-kinds');
+  await expect(page.locator('.pktold').first()).toBeVisible();
+  await tip(page).locator('.tour-other').click();
+  await at(page, 'skip');
+  await page.waitForTimeout(400);
+  await tip(page).getByRole('button', { name: 'Skip it' }).click();
+  await gone(page);
+  await page.getByRole(info.project.name === 'phone' ? 'button' : 'combobox', { name: /Where it goes/ }).first().click();
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await expect(page.locator('.pktold')).toHaveCount(0);
+});
+
+test('is measured a few times a second once all is still, and keeps by its component as the page moves', async ({ page }) => {
+  await planning(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(1200);
+  const looks = () =>
+    page.evaluate(async () => {
+      let n = 0;
+      const was = Element.prototype.getBoundingClientRect;
+      Element.prototype.getBoundingClientRect = function () {
+        if ((this as HTMLElement).dataset?.tour === 'week-steps') n++;
+        return was.call(this);
+      };
+      await new Promise((done) => setTimeout(done, 1000));
+      Element.prototype.getBoundingClientRect = was;
+      return n;
+    });
+  // Each look asks where it is a few times over. At every frame that's hundreds.
+  expect(await looks()).toBeLessThan(60);
+  const [light, steps] = [page.locator('.tour-light'), page.locator('[data-tour="week-steps"]').first()];
+  const gap = async () => (await steps.boundingBox())!.y - (await light.boundingBox())!.y;
+  const was = await gap();
+  await steps.evaluate((el) => void (el.style.marginTop = '40px'));
+  await page.waitForTimeout(150);
+  expect(Math.abs((await gap()) - was)).toBeLessThanOrEqual(1);
 });

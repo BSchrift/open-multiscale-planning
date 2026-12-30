@@ -14,7 +14,7 @@ const firstWeek = {
     { id: 'process', steps: [{ id: 'process-time' }, { id: 'process-where', press: true }] },
     // The kinds of home are the app's one new idea, and they're read best on the rows that make them.
     { id: 'kinds', part: true, beside: true, back: 'process-where', steps: [{ id: 'process-kinds', clear: ['process-search'] }] },
-    { id: 'soon', part: true, steps: [{ id: 'process-week', side: 'above' }] },
+    { id: 'soon', part: true, needs: 'kinds', steps: [{ id: 'process-week', side: 'above' }] },
     { id: 'pick', steps: [{ id: 'pick-list' }] },
     // As the first task goes into the week, or at once where there's one already.
     { id: 'room', part: true, needs: 'pick', steps: [{ id: 'week-room' }] },

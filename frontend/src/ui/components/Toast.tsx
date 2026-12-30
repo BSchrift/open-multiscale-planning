@@ -15,6 +15,7 @@ import { fadeAway } from '../app/motion';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
 import { escFree, onLastEsc } from '../app/lastEsc';
+import { useTourOver } from '../tour/progress';
 import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
@@ -181,6 +182,8 @@ export function ToastProvider(props: { children: ReactNode }) {
   const [check, setCheck] = useState<Check | null>(null);
   // Focus or the mouse on the toast holds it open, so Undo can't vanish while someone is reaching for it.
   const [held, setHeld] = useState({ focus: false, hover: false });
+  // So does a tutorial's step, which is over it: it can't be read or reached till that's gone, so no press there is for it.
+  const hidden = useTourOver();
   const counter = useRef(0);
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
@@ -262,7 +265,7 @@ export function ToastProvider(props: { children: ReactNode }) {
       return () => clearTimeout(timer);
     }
     // In the iPhone tests that ask, it stays until a tap too: its 1.4 seconds have gone before XCUITest's first look.
-    const timer = window.multiscaleToastsStay ? undefined : setTimeout(leave, CHECK_MS);
+    const timer = window.multiscaleToastsStay || hidden ? undefined : setTimeout(leave, CHECK_MS);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
@@ -273,18 +276,18 @@ export function ToastProvider(props: { children: ReactNode }) {
       clearTimeout(timer);
       document.removeEventListener('keydown', onKey, true);
     };
-  }, [check]);
+  }, [check, hidden]);
 
   useEffect(() => {
     // A toast waiting for the check isn't showing yet, so nothing puts it away.
-    if (!current || check) return;
+    if (!current || check || hidden) return;
     // A tap on the message or anywhere else puts it away; only Undo keeps it for its own click. Once the tap finishes,
     // on its click: on phone the toast holds space above the bottom bar, and put away as the finger went down, the page
     // moved under it, so the release pressed whatever had moved there.
     return onTaps((target) => {
       if (!target.closest?.('.toastact')) setCurrent(null);
     });
-  }, [current, !!check]);
+  }, [current, !!check, hidden]);
 
   // Esc puts away a toast that stays, once nothing else has taken it (lastEsc.ts). Focus on Undo goes back to where it
   // came from.
@@ -391,7 +394,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     };
   }, [current, showing]);
 
-  const paused = held.focus || held.hover;
+  const paused = held.focus || held.hover || hidden;
   useEffect(() => {
     if (!current || paused || check || current.stay || window.multiscaleToastsStay) return;
     const timer = setTimeout(() => setCurrent(null), current.undo ? TOAST_UNDO_MS : PLAIN_MS);

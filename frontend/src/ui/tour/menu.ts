@@ -19,7 +19,7 @@ const subscribe = (listener: () => void) => {
 };
 
 export function tell(next: Told | null) {
-  if (told === next) return;
+  if (told?.words === next?.words) return;
   told = next;
   for (const listener of listeners) listener();
 }

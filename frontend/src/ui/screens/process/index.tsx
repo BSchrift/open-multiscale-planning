@@ -45,7 +45,7 @@ import type { MemoHome } from '../../../core/types';
 import { closeTask, makeHome, saveTask, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
-import { recorded } from '../../../core/undo';
+import { recorded, sparingExample } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
 import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
@@ -408,7 +408,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const revert = useMutation(async (w, entry: Entry) => {
     if (!entry.reverse) return false;
     if (entry.home) return undoHome(w, entry.home.itemId, entry.home.made, entry.reverse);
-    await applyPlanChange(w, entry.reverse);
+    await applyPlanChange(w, await sparingExample(w.sql, entry.reverse));
     return false;
   });
 
@@ -677,28 +677,31 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const made = dest && s.made?.id === dest.plan.project.id ? s.made : null;
     const ms = dest ? msFor(dest) : null;
     let madeMs: string | null = null;
+    /** The project it goes in, as it is once there is one. */
+    let home: { id: string; title: string } | null = dest && { id: dest.plan.project.id, title: dest.title };
     // The item as it stands, read in the same change: a title or date saved on the card a moment ago may not show yet.
     let latest = current;
     let into = toWeek;
     const run = async (w: Writer): Promise<PlanChange> => {
       latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
-      const example = dest?.unmade ? await makeExample(w, dest.plan, nowInstant(clock)) : null;
+      const example = dest?.unmade ? await makeExample(w, dest.plan) : null;
+      home = example ?? home;
       // Undated, as any milestone named without a date: it goes by the stretch, or the project's end, until given one.
-      if (dest && ms && 'name' in ms) madeMs = await w.create('milestone', { project_id: dest.plan.project.id, title: ms.name, stretch: stretch?.start ?? null, added_on: today });
+      if (home && ms && 'name' in ms) madeMs = await w.create('milestone', { project_id: home.id, title: ms.name, stretch: stretch?.start ?? null, added_on: today });
       const milestone_id = madeMs ?? (ms && 'id' in ms ? ms.id : null);
       // Fields merge one by one, so each kind clears the other's: another device may have sent this item the other way.
-      const fields: Fields<'task'> = dest
-        ? { kind: 'project', project_id: dest.plan.project.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
+      const fields: Fields<'task'> = home
+        ? { kind: 'project', project_id: home.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
         : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null);
       const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields }] });
-      const reverse: PlanChange = { writes: [...filed.writes, ...(madeMs ? [{ type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] : []), ...(example ? [example] : [])] };
+      const reverse: PlanChange = { writes: [...filed.writes, ...(madeMs ? [{ type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] : []), ...(example?.made ? [{ type: 'project' as const, id: example.id, fields: { deleted_at: nowInstant(clock) } }] : [])] };
       if (latest && onDayList(latest, clock)) into = null;
       return into ? addToWeek(w, minutes, reverse) : reverse;
     };
     const under = !dest || !ms ? '' : 'name' in ms ? `, under the new milestone ${ms.name}` : `, under ${dest.plan.milestones.find((m) => m.id === ms.id)?.title}`;
     const added = () => {
       const when = whenOf(latest);
-      const where = `${placeName(dest)}${under}${when ? `, ${when.startsWith('due') ? '' : 'for '}${when}` : ''}`;
+      const where = `${home?.title ?? placeName(null)}${under}${when ? `, ${when.startsWith('due') ? '' : 'for '}${when}` : ''}`;
       return `Added ${latest?.title ?? name} to ${where}${into ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
@@ -708,8 +711,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const change = { name: 'Add', words: added };
     return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, went: { look: dest ? 'project' : 'one_off', text: placeName(dest) } }).then((done) => {
       if (!done) return done;
-      setLastKey(placeKey(dest));
-      if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
+      setLastKey(home?.id ?? placeKey(null));
+      if (home) setLastMs((all) => ({ ...all, [home!.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
       return done;
     });
   };

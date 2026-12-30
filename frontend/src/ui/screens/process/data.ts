@@ -60,7 +60,7 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch, exa
   ]);
   const on = today(clock);
   const end = stretch?.end ?? currentStretch(settings, on)?.end ?? addMonths(on, 3);
-  const unmade = example && !projects.length ? exampleProject(on, end) : null;
+  const unmade = example && !projects.length ? exampleProject(clock, end) : null;
   const dests: Destination[] = unmade ? [{ plan: unmade, title: unmade.project.title, goal: null, when: '', unmade: true }] : gatherPlans(projects, milestones, tasks)
     .filter((plan) => plan.project.state === 'active' || plan.project.state === 'paused')
     .map((plan) => ({ plan, title: plan.project.title, goal: objectives.find((o) => o.id === plan.project.objective_id)?.title ?? null, when: projectWhen(plan, { settings, clock }, stretch) }));

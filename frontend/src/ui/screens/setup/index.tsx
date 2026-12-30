@@ -20,6 +20,7 @@ import { useToast } from '../../components/Toast';
 import { EraseButton, notSynced } from '../settings/SignOut';
 import { Button } from '../../components/ds/Button';
 import { ListRow } from '../../components/ds/Layout';
+import { setupFinished } from '../../tour/progress';
 import { CalendarHours } from './CalendarHours';
 import './setup.css';
 
@@ -124,10 +125,12 @@ export default function Screen(props: ScreenProps) {
     setItems(all);
     setTitle('');
     goAfterSetup(then);
+    setupFinished(true);
     const saved = await finish.run(all);
     saving.current = false;
     if (saved) return reached('app.setup.finished');
     goAfterSetup(null);
+    setupFinished(false);
   };
   if (!data) return null;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };

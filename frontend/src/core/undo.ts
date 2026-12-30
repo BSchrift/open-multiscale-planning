@@ -8,9 +8,10 @@
 
 import type { Clock } from './clock';
 import { instantMs } from './dates';
+import { EXAMPLE_TITLE, isExample } from './example';
 import type { Sql } from './db';
 import type { PlanChange, RecordWrite } from './plan';
-import { parse, same } from './records';
+import { getRecord, parse, same } from './records';
 import type { Writer } from './records';
 import { stillAhead } from './tasks';
 import type { RecordType } from './types';
@@ -94,6 +95,14 @@ async function wouldOrphan(sql: Sql, writes: readonly RecordWrite[]): Promise<bo
   return false;
 }
 
+/** The reverse of a change that made Example project, leaving the project where it's somebody's own by now: renamed, or with anything else in it. */
+export async function sparingExample(sql: Sql, reverse: PlanChange): Promise<PlanChange> {
+  const taken = reverse.writes.find((w) => w.type === 'project' && isExample(w.id) && w.fields.deleted_at != null);
+  if (!taken) return reverse;
+  const project = await getRecord(sql, 'project', taken.id);
+  return project?.title === EXAMPLE_TITLE && !(await wouldOrphan(sql, reverse.writes)) ? reverse : { writes: reverse.writes.filter((w) => w !== taken) };
+}
+
 /**
  * Whether a change's reverse may be applied now, all or nothing, and the writes to apply if so. Refused when any field
  * the change wrote, or its record's deleted_at, no longer holds what the change left, as after an edit here or a sync,
@@ -109,7 +118,7 @@ export async function checkUndo(w: Writer, reverse: PlanChange, wrote: readonly 
     return !data || Object.entries(fields).some(([field, value]) => !same(data[field], value));
   });
   if (changed) return 'changed';
-  const writes = await stillAhead(w, reverse.writes, clock, since);
+  const writes = await stillAhead(w, (await sparingExample(w.sql, reverse)).writes, clock, since);
   if (writes.length === 0 && reverse.writes.length > 0) return 'past';
   const goneBy = (start: unknown) => typeof start === 'string' && instantMs(start) < clock.now() && instantMs(start) > since;
   const intoPast = writes.some((r) => r.type === 'time_block' && goneBy(r.fields.start));

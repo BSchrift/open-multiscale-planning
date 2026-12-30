@@ -1,9 +1,11 @@
 // Settings' rows that show a tutorial again, each on its own. It starts where the tutorial does: planning the week, Today,
-// or planning a stretch.
+// or planning a stretch. Offline, a browser may not have the tour's code yet: then it says so, and nothing else changes.
 
 import { useId } from 'react';
 import { useNav } from '../../app/nav';
+import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import { TourHost } from '../../tour/load';
 import { showAgain } from '../../tour/progress';
 import { TOURS } from '../../tour/tours';
 import type { TourId } from '../../tour/tours';
@@ -14,6 +16,7 @@ const words = voice.settings;
 
 export function Tutorials() {
   const nav = useNav();
+  const toast = useToast();
   const id = useId();
   const start = (tour: TourId) => (tour === 'around' ? nav.selectTab('today') : nav.openFlow(tour === 'first-week' ? 'planning' : 'plan'));
   return (
@@ -29,7 +32,8 @@ export function Tutorials() {
                 size="compact"
                 type="button"
                 label={`${words.again}: ${words[tour.id]}`}
-                onClick={() => {
+                onClick={async () => {
+                  if (!(await TourHost.preload())) return toast.show("Couldn't show the tutorial. Check your connection.");
                   showAgain(tour);
                   start(tour.id);
                 }}

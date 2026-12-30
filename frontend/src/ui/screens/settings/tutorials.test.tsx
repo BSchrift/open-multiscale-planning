@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderApp } from '../../app/testing';
@@ -27,6 +27,7 @@ describe("Settings' tutorials", () => {
     for (const tour of TOURS) tourOver(tour.id, 'finished');
     await press(id);
     // What's only in setup is behind them, so the page after it comes first.
+    await waitFor(() => expect(progressOf(id).asked).toBe(true));
     expect(progressOf(id)).toEqual({ pages: id === 'first-week' ? ['hours', 'mind'] : [], asked: true });
     for (const other of TOURS) if (other.id !== id) expect(progressOf(other.id).over).toBe('finished');
   });
@@ -34,7 +35,7 @@ describe("Settings' tutorials", () => {
   it('shows the one asked for, and none after it, to somebody from before there were any', async () => {
     for (const { id } of TOURS) expect(begun(id)).toBe(false);
     await press('first-week');
-    expect(progressOf('first-week')).toMatchObject({ asked: true });
+    await waitFor(() => expect(progressOf('first-week')).toMatchObject({ asked: true }));
     expect(progressOf('around').over).toBe('skipped');
     expect(progressOf('first-stretch').over).toBe('skipped');
   });

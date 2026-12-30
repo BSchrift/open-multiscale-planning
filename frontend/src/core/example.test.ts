@@ -1,14 +1,42 @@
 import { expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { EXAMPLE_ID, exampleProject, makeExample } from './example';
+import type { Db } from './db';
+import { exampleProject, isExample, makeExample } from './example';
 import { applyPlanChange } from './plan';
-import type { RecordWrite } from './plan';
-import { listRecords, transact } from './records';
+import type { PlanChange } from './plan';
+import { getRecord, listRecords, transact } from './records';
+import { checkUndo, recorded, sparingExample } from './undo';
+import type { Recorded } from './undo';
 import { openTestDb } from '../platform/node-sqlite';
 import { loadProcess } from '../ui/screens/process/data';
 
 const clock = fixedClock('2026-11-02T15:00:00Z');
-const offered = async (db: Awaited<ReturnType<typeof openTestDb>>, tutorial = true) => (await loadProcess(db, clock, undefined, tutorial)).groups.flatMap((g) => g.dests.map((d) => ({ title: d.title, unmade: !!d.unmade })));
+const plan = exampleProject(clock, '2026-12-31');
+const offered = async (db: Db, tutorial = true) => (await loadProcess(db, clock, undefined, tutorial)).groups.flatMap((g) => g.dests.map((d) => ({ title: d.title, unmade: !!d.unmade })));
+
+/** Puts a new task in Example project as Process does, in one change with one Undo. */
+async function choose(db: Db, title: string): Promise<Recorded & { task: string; project: string }> {
+  const task = await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title }));
+  let project = '';
+  const change = await transact(db, clock, async (w) => {
+    const example = await makeExample(w, plan);
+    project = example.id;
+    const { writes } = await applyPlanChange(w, { writes: [{ type: 'task', id: task, fields: { kind: 'project', project_id: project } }] });
+    return recorded(w.sql, { writes: [...writes, ...(example.made ? [{ type: 'project' as const, id: project, fields: { deleted_at: '2026-11-02T15:00:00Z' } }] : [])] });
+  });
+  return { ...change, task, project };
+}
+/** Undone on the card, and from the undo history once Process has closed. */
+const undone: Record<string, (db: Db, change: Recorded) => Promise<unknown>> = {
+  'on the card': (db, { reverse }) => transact(db, clock, async (w) => void (await applyPlanChange(w, await sparingExample(w.sql, reverse)))),
+  'from the undo history': (db, { reverse, wrote }) =>
+    transact(db, clock, async (w) => {
+      const checked = await checkUndo(w, reverse, wrote, clock, clock.now());
+      expect(checked).toHaveProperty('writes');
+      await applyPlanChange(w, checked as PlanChange);
+    }),
+};
+const live = async (db: Db) => (await listRecords(db, 'project')).map((p) => p.title);
 
 it('is a row, and no record, while the tutorial is on and there is no project', async () => {
   const db = await openTestDb();
@@ -25,18 +53,52 @@ it('goes once there is a project, whatever has become of it', async () => {
   }
 });
 
-it('is made as one project however many devices choose it, and one Undo takes it back, to be chosen again', async () => {
+it('has an id no other device has, so making it here writes over nothing there', () => {
+  expect(isExample(plan.project.id)).toBe(true);
+  expect(plan.project.id.length).toBeGreaterThan('example-'.length + 30);
+});
+
+it.each(Object.keys(undone))('is made with what goes in it, and one Undo %s takes back both, to be chosen again', async (how) => {
   const db = await openTestDb();
-  let undo: RecordWrite | undefined;
-  const make = () => transact(db, clock, async (w) => void (undo = await makeExample(w, exampleProject('2026-11-02', '2026-12-31'), '2026-11-02T15:00:00Z')));
-  await make();
-  await make();
-  expect(await listRecords(db, 'project')).toMatchObject([{ id: EXAMPLE_ID, title: 'Example project', state: 'active', start: '2026-11-02', end: '2026-12-31' }]);
+  const first = await choose(db, 'Choose a paint color');
+  expect(await listRecords(db, 'project')).toMatchObject([{ id: first.project, title: 'Example project', state: 'active', start: '2026-11-02', end: '2026-12-31' }]);
   // Nothing in it that nobody put there.
-  for (const type of ['task', 'milestone', 'time_block', 'week_pick', 'objective'] as const) expect(await listRecords(db, type)).toEqual([]);
+  for (const type of ['milestone', 'time_block', 'week_pick', 'objective'] as const) expect(await listRecords(db, type)).toEqual([]);
   expect(await offered(db)).toEqual([{ title: 'Example project', unmade: false }]);
-  await transact(db, clock, async (w) => void (await applyPlanChange(w, { writes: [undo!] })));
+  await undone[how]!(db, first);
   expect(await offered(db)).toEqual([{ title: 'Example project', unmade: true }]);
-  await make();
+  expect(await getRecord(db, 'task', first.task)).toMatchObject({ kind: 'inbox' });
+  await choose(db, 'Call the plumber');
   expect(await offered(db)).toEqual([{ title: 'Example project', unmade: false }]);
+});
+
+it.each(Object.keys(undone))('uses one another device made, as it is by now, and Undo %s takes back only what went in it', async (how) => {
+  const db = await openTestDb();
+  // It came as the menu was open, after it was offered here.
+  await transact(db, clock, async (w) => {
+    await w.create('project', { title: 'Repaint the hall', state: 'active', start: '2026-10-01', end: '2027-01-31' }, 'example-from-the-phone');
+    await w.create('task', { kind: 'project', project_id: 'example-from-the-phone', title: 'Buy brushes' });
+  });
+  const change = await choose(db, 'Choose a paint color');
+  expect(change.project).toBe('example-from-the-phone');
+  expect(await listRecords(db, 'project')).toMatchObject([{ title: 'Repaint the hall', start: '2026-10-01', end: '2027-01-31' }]);
+  await undone[how]!(db, change);
+  expect(await live(db)).toEqual(['Repaint the hall']);
+  expect((await listRecords(db, 'task')).map((t) => [t.title, t.kind])).toEqual([['Buy brushes', 'project'], ['Choose a paint color', 'inbox']]);
+});
+
+it.each(Object.keys(undone))('is left by Undo %s where it holds anything else, or has been renamed', async (how) => {
+  const renamed = await openTestDb();
+  const first = await choose(renamed, 'Choose a paint color');
+  await transact(renamed, clock, async (w) => void (await w.set('project', first.project, { title: 'Paint the hall' })));
+  await undone[how]!(renamed, first);
+  expect(await live(renamed)).toEqual(['Paint the hall']);
+  for (const type of ['task', 'milestone'] as const) {
+    const db = await openTestDb();
+    const change = await choose(db, 'Choose a paint color');
+    await transact(db, clock, async (w) => void (type === 'task' ? await w.create('task', { kind: 'project', project_id: change.project, title: 'Buy brushes' }) : await w.create('milestone', { project_id: change.project, title: 'Hall done' })));
+    await undone[how]!(db, change);
+    expect(await live(db)).toEqual(['Example project']);
+    expect(await getRecord(db, 'task', change.task)).toMatchObject({ kind: 'inbox' });
+  }
 });

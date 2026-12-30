@@ -227,7 +227,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         { type: 'task', id: 'left', fields: { kind: 'one_off', title: 'Fix the bathroom light', estimate_min: 45 } },
         { type: 'week_pick', id: `pick:${WEEK}:left`, fields: { week_start: WEEK, task_id: 'left', minutes: 45 } },
       ];
-      await opened(page, [SET_UP, ...left], { 'multiscale.tour.first-week': { pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon'] }, [`multiscale.planning.step.${WEEK}`]: '1' }, true);
+      await opened(page, [SET_UP, ...left], { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon'] }, [`multiscale.planning.step.${WEEK}`]: '1' }, true);
       await steps('pick-list');
       // Something's in the week already, so what fits is said straight after.
       await steps('week-room');
@@ -235,7 +235,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await steps('schedule-block', 'schedule-other', 'schedule-remove', 'schedule-place');
       await press(page.getByRole('button', info.project.name === 'phone' ? { name: 'Continue to review' } : { name: 'Next step', exact: true }).last());
       await steps('review-unscheduled', 'review-week');
-      await opened(page, [{ type: 'task', id: 'much', fields: { kind: 'one_off', title: 'Clear the garage', estimate_min: 7200 } }, { type: 'week_pick', id: `pick:${WEEK}:much`, fields: { week_start: WEEK, task_id: 'much', minutes: 7200 } }], { 'multiscale.tour.first-week': { pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] }, [`multiscale.planning.step.${WEEK}`]: '1' }, true);
+      await opened(page, [{ type: 'task', id: 'much', fields: { kind: 'one_off', title: 'Clear the garage', estimate_min: 7200 } }, { type: 'week_pick', id: `pick:${WEEK}:much`, fields: { week_start: WEEK, task_id: 'much', minutes: 7200 } }], { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] }, [`multiscale.planning.step.${WEEK}`]: '1' }, true);
       await steps('week-fit');
       // Over from the start, that's said instead, and not both.
       await page.waitForTimeout(700);
@@ -245,7 +245,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 
     test(`covers nothing around the app, ${size}`, async ({ page }, info) => {
       const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, largest, scheme });
-      await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ pages: [], over: 'skipped' })));
+      await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: [], over: 'skipped' })));
       await seed(page, [
         SET_UP,
         { type: 'week_plan', id: `week:${WEEK}`, fields: { week_start: WEEK, finished_at: '2026-11-02T14:00:00.000Z' } },
@@ -267,7 +267,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         { type: 'task', id: 'painted', fields: { kind: 'project', project_id: 'past', title: 'Paint the ceiling', estimate_min: 120 } },
         { type: 'time_block', id: 'was', fields: { task_id: 'painted', start: '2026-10-27T15:00:00Z', end: '2026-10-27T17:00:00Z', tz: 'America/Chicago' } },
         { type: 'block_outcome', id: 'outcome:was', fields: { result: 'done', answered_at: '2026-10-27T17:00:00Z' } },
-      ], { 'multiscale.tour.first-week': { pages: [], over: 'skipped' }, 'multiscale.tour.around': { pages: [], over: 'skipped' } });
+      ], { 'multiscale.tour.first-week': { here: true, pages: [], over: 'skipped' }, 'multiscale.tour.around': { pages: [], over: 'skipped' } });
       await press(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true }));
       await press(page.locator('.pane[aria-hidden="false"]').getByRole('button', { name: /^(Plan your first stretch|Keep planning)/ }));
       await steps('stretch-dates', 'stretch-goals');
@@ -287,7 +287,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 async function around(page: Page) {
   await page.clock.setFixedTime(NOW);
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ pages: [], over: 'skipped' })));
+  await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: [], over: 'skipped' })));
   await seed(page, [
     SET_UP,
     { type: 'week_plan', id: `week:${WEEK}`, fields: { week_start: WEEK, finished_at: '2026-11-02T14:00:00.000Z' } },
@@ -447,7 +447,7 @@ test('points out every row of the menu beside it, keeps out of its way, and goes
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(NOW);
   await page.goto('/');
-  await opened(page, [SET_UP, { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Choose a paint color' } }, { type: 'task', id: 't2', fields: { kind: 'inbox', title: 'Call the plumber' } }], { 'multiscale.tour.first-week': { pages: ['hours', 'mind', 'inbox'] }, 'multiscale.tour.around': { pages: [], over: 'skipped' } });
+  await opened(page, [SET_UP, { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Choose a paint color' } }, { type: 'task', id: 't2', fields: { kind: 'inbox', title: 'Call the plumber' } }], { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox'] }, 'multiscale.tour.around': { pages: [], over: 'skipped' } });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await page.getByRole('button', { name: 'Process 2 items' }).click();
   await at(page, 'process-time');
@@ -513,13 +513,14 @@ test('points out every row of the menu beside it, keeps out of its way, and goes
   if (phone) await expect(page.getByRole('button', { name: /^Where it goes/ })).toContainText('Example project');
   else await expect(field).toHaveValue('Example project');
   // Nothing's made till the task goes in it, and then it's a project like any other. One Undo takes back both.
-  expect(await readRecord(page, 'project', 'example')).toBeUndefined();
+  expect((await readRecord(page, 'task', 't1'))?.project_id ?? null).toBeNull();
   await page.locator('.pxgo').click();
-  await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.project_id).toBe('example');
-  expect(await readRecord(page, 'project', 'example')).toMatchObject({ title: 'Example project', state: 'active', objective_id: null });
+  await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.project_id).toMatch(/^example-/);
+  const example = (await readRecord(page, 'task', 't1'))!.project_id as string;
+  expect(await readRecord(page, 'project', example)).toMatchObject({ title: 'Example project', state: 'active', objective_id: null });
   await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.kind).toBe('inbox');
-  expect((await readRecord(page, 'project', 'example'))?.deleted_at ?? 'gone').toBeTruthy();
+  expect((await readRecord(page, 'project', example))?.deleted_at).toBeTruthy();
   // Chosen once, the menu is the app's own again.
   await page.getByRole(phone ? 'button' : 'combobox', { name: /Where it goes/ }).first().click();
   await expect(page.getByRole('option').first()).toBeVisible();
@@ -532,11 +533,11 @@ test('goes on after a new home is made from the menu', async ({ page }, info) =>
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(NOW);
   await page.goto('/');
-  await opened(page, [SET_UP, { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Go for a run' } }, { type: 'task', id: 't2', fields: { kind: 'inbox', title: 'Book the boiler service' } }], { 'multiscale.tour.first-week': { pages: ['hours', 'mind', 'inbox', 'process'] }, 'multiscale.tour.around': { pages: [], over: 'skipped' } });
+  await opened(page, [SET_UP, { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Go for a run' } }, { type: 'task', id: 't2', fields: { kind: 'inbox', title: 'Book the boiler service' } }], { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process'] }, 'multiscale.tour.around': { pages: [], over: 'skipped' } });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await page.getByRole('button', { name: 'Process 2 items' }).click();
-  await at(page, 'process-where');
-  await on(page);
+  // The step before it has been shown, so it waits for the menu to be opened.
+  await page.getByRole(phone ? 'button' : 'combobox', { name: /Where it goes/ }).first().click();
   await at(page, 'process-kinds');
   await page.getByRole('option', { name: /New practice/ }).click();
   await gone(page);
@@ -544,10 +545,9 @@ test('goes on after a new home is made from the menu', async ({ page }, info) =>
   await gone(page);
   await page.getByRole('button', { name: /^(Make it a practice|Add practice|Save|Add)/ }).last().click();
   await at(page, 'process-week');
-  expect(phone).toBe(info.project.name === 'phone');
 });
 
-const PLANNING = { 'multiscale.tour.first-week': { pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] }, [`multiscale.planning.step.${WEEK}`]: '1' };
+const PLANNING = { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] }, [`multiscale.planning.step.${WEEK}`]: '1' };
 
 test('says what fits as the first task goes into the week, once the larger ring has played, and only once', async ({ page }) => {
   await page.clock.setFixedTime(NOW);
@@ -585,7 +585,7 @@ test('takes a task out of the week from the step that lights it, asks as the app
     { type: 'task', id: `t${i}`, fields: { kind: 'one_off', title, estimate_min: 45 } },
     { type: 'week_pick', id: `pick:${WEEK}:t${i}`, fields: { week_start: WEEK, task_id: `t${i}`, minutes: 45 } },
   ]);
-  await opened(page, [SET_UP, ...two], { ...PLANNING, 'multiscale.tour.first-week': { pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick', 'room'] }, [`multiscale.planning.step.${WEEK}`]: '2' }, true);
+  await opened(page, [SET_UP, ...two], { ...PLANNING, 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick', 'room'] }, [`multiscale.planning.step.${WEEK}`]: '2' }, true);
   await at(page, 'schedule-block');
   await on(page);
   await at(page, 'schedule-other');
@@ -612,7 +612,7 @@ test('has its own words for a practice, which is skipped and not removed', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(NOW);
   await page.goto('/');
-  await opened(page, [SET_UP, { type: 'practice', id: 'run', fields: { title: 'Go for a run', state: 'active', target_min: 30, per: 'day' } }], { 'multiscale.tour.first-week': { pages: [...PLANNING['multiscale.tour.first-week'].pages, 'room'] }, [`multiscale.planning.step.${WEEK}`]: '2' }, true);
+  await opened(page, [SET_UP, { type: 'practice', id: 'run', fields: { title: 'Go for a run', state: 'active', target_min: 30, per: 'day' } }], { 'multiscale.tour.first-week': { here: true, pages: [...PLANNING['multiscale.tour.first-week'].pages, 'room'] }, [`multiscale.planning.step.${WEEK}`]: '2' }, true);
   for (const step of ['schedule-block', 'schedule-other']) {
     await at(page, step);
     await on(page);

@@ -74,10 +74,12 @@ export async function savedFile(page: Page): Promise<Buffer | null> {
         // No OPFS here, or none in use.
       }
       if (pool) {
-        // Each file in the pool names the file it holds at its start.
+        // Each file in the pool names the file it holds at its start. Only that much is read of the others: the journal is
+        // cut short as each change commits, and reading the whole of it fails when that comes part way.
         for await (const handle of (pool as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
-          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-          if (new TextDecoder().decode(bytes.subarray(0, 512)).split('\0')[0] === '/multiscale.sqlite') return encode(bytes.subarray(4096));
+          const held = await handle.getFile();
+          const name = new TextDecoder().decode(await held.slice(0, 512).arrayBuffer()).split('\0')[0];
+          if (name === '/multiscale.sqlite') return encode(new Uint8Array(await held.slice(4096).arrayBuffer()));
         }
         return null;
       }

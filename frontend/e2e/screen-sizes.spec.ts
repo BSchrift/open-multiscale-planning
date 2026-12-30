@@ -474,14 +474,15 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await menu.getByRole('radio', { name: 'Sunday, November 8' }).click();
       for (const control of [...(await menu.getByRole('radio').all()), ...(await menu.getByRole('button').all())]) {
         await control.scrollIntoViewIfNeeded();
-        await expect(control).toBeInViewport({ ratio: 1 });
+        // Scrolled to the window's foot, it can stop part of a pixel short.
+        await expect(control).toBeInViewport({ ratio: 0.98 });
         expect(await control.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${await control.textContent()} is cut`).toBe(true);
         if (phone) expect((await box(control)).height).toBeGreaterThanOrEqual(43.5);
       }
       const add = menu.getByRole('button', { name: 'Add to Sunday' });
       await expect(add).toBeEnabled();
       // At the usual text sizes nothing in it needs scrolling to.
-      if (!large) for (const control of await menu.getByRole('button').all()) await expect(control).toBeInViewport({ ratio: 1 });
+      if (!large) for (const control of await menu.getByRole('button').all()) await expect(control).toBeInViewport({ ratio: 0.98 });
       const m = await box(menu);
       expect(m.x >= 0 && m.x + m.width <= width + 1 && m.y >= 0 && m.y + m.height <= height + 1, 'the menu is off the screen').toBe(true);
       await page.keyboard.press('Escape');

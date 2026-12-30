@@ -129,18 +129,23 @@ describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
     expect(await added(t.db, 'task')).toEqual([]);
   });
 
-  it('Change shows the dates, in words, with focus in the first, and an end before the start says so and saves nothing', async () => {
+  it('Change shows the dates, in words, and goes on to them, and an end before the start says so and saves nothing', async () => {
     const t = await open(layout);
     await userEvent.type(field(), 'Repaint the hallway');
     await make('Project');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'A calmer home');
     await userEvent.click(screen.getByRole('button', { name: 'Change dates' }));
     const starts = screen.getByLabelText('Starts');
-    expect(starts.closest('.daybox')).toContainElement(document.activeElement as HTMLElement);
+    // On a phone a date field in focus opens the calendar over the sheet, so the two dates take it as one.
+    const dates = screen.getByRole('group', { name: 'Dates' });
+    if (layout === 'phone') expect(dates).toHaveFocus();
+    else expect(starts.closest('.daybox')).toContainElement(document.activeElement as HTMLElement);
     expect(starts.closest('.daybox')).toHaveTextContent('Today');
     fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2026-11-20' } });
     await press('Add project');
     expect(screen.getByRole('alert')).toHaveTextContent('Pick an end date on or after the start.');
+    if (layout === 'phone') expect(dates).toHaveFocus();
+    else expect(screen.getByRole('button', { name: /^Ends, / })).toHaveFocus();
     await nothingSaved(t.db);
     fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2027-01-15' } });
     expect(screen.queryByRole('alert')).toBeNull();

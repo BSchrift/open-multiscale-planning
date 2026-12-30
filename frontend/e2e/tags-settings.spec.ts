@@ -117,7 +117,7 @@ test('phone, at the largest text: each row keeps its pill and count whole, its b
   await textSize(page, 53);
   const row = settings(page).locator('.tagsetrow').filter({ hasText: '#errands' });
   const pill = await row.locator('.tagpill').boundingBox();
-  const colour = await row.getByRole('button', { name: /colour for tag errands/ }).boundingBox();
+  const colour = await row.getByRole('button', { name: /color for tag errands/ }).boundingBox();
   expect(colour!.y).toBeGreaterThanOrEqual(pill!.y + pill!.height);
   const bin = row.getByRole('button', { name: 'Delete tag errands' });
   await expectTapTarget(bin);

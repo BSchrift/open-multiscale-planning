@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { META, setMeta } from '../../../core/db';
-import { CALENDAR_ID, getSettings, listRecords } from '../../../core/records';
+import { CALENDAR_ID, getSettings, listRecords, transact, updateSettings } from '../../../core/records';
 import { fakeSync, renderApp, renderScreen, timesReached } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
@@ -131,7 +131,6 @@ describe('first-run setup', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Call Sam');
     await click('Start planning');
     await waitFor(async () => expect(await listRecords(again.db, 'task')).toHaveLength(2));
-    expect(localStorage.getItem('multiscale.setup.items')).toBe('[]');
   });
 
   it('counts setup finished and a first task, each once', async () => {
@@ -154,6 +153,74 @@ describe('first-run setup', () => {
     await userEvent.paste('word '.repeat(1000));
     await click('Start planning');
     await waitFor(async () => expect(await listRecords(t.db, 'task')).toMatchObject([{ title: 'word '.repeat(400).trim() }]));
+  });
+
+  /** On What's on your mind?, with one thing added and another still in the field. */
+  async function typed() {
+    await click('Next');
+    await click('Continue');
+    await userEvent.type(await screen.findByRole('textbox'), 'Paint the fence{Enter}Call the plumber');
+  }
+  const inbox = async (t: Harness) => (await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox').map((x) => x.title);
+  const kept = () => Object.keys(localStorage).filter((key) => key.startsWith('multiscale.setup.'));
+
+  it.each(['Start planning', 'Skip', 'Set up goals myself'])('puts what was typed in the Inbox when they leave by %s, and keeps no other copy', async (name) => {
+    const t = await renderApp({ firstRun: true });
+    await typed();
+    await click(name);
+    await waitFor(async () => expect((await getSettings(t.db)).setup_done_at).toBeTruthy());
+    expect(await inbox(t)).toEqual(['Paint the fence', 'Call the plumber']);
+    await waitFor(() => expect(kept()).toEqual([]));
+  });
+
+  it("keeps what was typed when it can't be saved, to try again", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const t = await renderApp({ firstRun: true });
+    await typed();
+    const failing = vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('disk full'));
+    await click('Start planning');
+    expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
+    failing.mockRestore();
+    expect(screen.getByText('Paint the fence')).toBeVisible();
+    expect(screen.getByText('Call the plumber')).toBeVisible();
+    // Nothing's gone from the page's own store either, where a reload would find it.
+    expect(localStorage.getItem('multiscale.setup.items')).toContain('Call the plumber');
+    expect(await inbox(t)).toEqual([]);
+    await click('Start planning');
+    await waitFor(async () => expect(await inbox(t)).toEqual(['Paint the fence', 'Call the plumber']));
+  });
+
+  it('goes on to planning with what was typed where the browser lets nothing be stored', async () => {
+    const refused = () => {
+      throw new DOMException('refused', 'SecurityError');
+    };
+    for (const store of [localStorage, sessionStorage]) for (const name of ['getItem', 'setItem', 'removeItem'] as const) vi.spyOn(store, name).mockImplementation(refused);
+    const t = await renderApp({ firstRun: true });
+    await typed();
+    await click('Start planning');
+    expect(await screen.findByRole('button', { name: 'Process 2 items' })).toBeVisible();
+    expect(await inbox(t)).toEqual(['Paint the fence', 'Call the plumber']);
+    vi.restoreAllMocks();
+  });
+
+  it('makes one of each when the page loads again between saving and forgetting them', async () => {
+    const id = '019a4000-0000-7000-8000-000000000001';
+    localStorage.setItem('multiscale.setup.items', JSON.stringify([{ id, text: 'Paint the fence' }]));
+    const t = await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence', done_at: '2026-11-02T20:00:00Z' }, id) });
+    await waitFor(() => expect(kept()).toEqual([]));
+    // Done with since, it stays as it is.
+    expect((await listRecords(t.db, 'task')).filter((x) => x.title === 'Paint the fence')).toMatchObject([{ id, done_at: '2026-11-02T20:00:00Z' }]);
+  });
+
+  it('keeps what was typed when signing in brings an account that was set up before', async () => {
+    const t = await renderApp({ firstRun: true });
+    await typed();
+    await act(async () => {
+      await transact(t.db, t.clock, async (w) => void (await updateSettings(w, { setup_done_at: '2026-01-01T00:00:00Z' })));
+    });
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
+    await waitFor(async () => expect(await inbox(t)).toEqual(['Paint the fence', 'Call the plumber']));
+    await waitFor(() => expect(kept()).toEqual([]));
   });
 
   it('skipping the last step finishes with nothing added, and the app opens', async () => {

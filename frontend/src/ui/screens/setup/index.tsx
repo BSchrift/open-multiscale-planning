@@ -6,12 +6,13 @@
 // in. It's where the signing out finishes, begun in Settings or in a tab closed part way.
 
 import { useEffect, useRef, useState } from 'react';
-import { captureTitle } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
 import { reached } from '../../../core/reached';
-import { updateSettings } from '../../../core/records';
+import { newId, updateSettings } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
+import { AT, goAfterSetup, linesOf, saveThoughts, TYPED, TYPING } from '../../app/afterSetup';
+import type { Thought } from '../../app/afterSetup';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
@@ -24,9 +25,6 @@ import './setup.css';
 
 type Step = 'welcome' | 'hours' | 'mind';
 const STEPS: readonly Step[] = ['welcome', 'hours', 'mind'];
-
-/** Where first run goes once setup is done, read once by the shell's navigation (app/nav.tsx). */
-export const AFTER_SETUP_KEY = 'setup.then';
 
 /**
  * Finishes signing out of a browser, and again once what was left has synced, but never during a sign-in, which it would
@@ -62,7 +60,7 @@ export default function Screen(props: ScreenProps) {
   // the apps there.
   const canSkip = platform.kind !== 'web' || import.meta.env.DEV;
   // Kept on this device, since signing in and connecting leave for the browser and the OS may close the app meanwhile.
-  const [saved, setStep] = useStickyState<Step>('setup.at', 'welcome');
+  const [saved, setStep] = useStickyState<Step>(AT, 'welcome');
   const { data } = useQuery(
     async (sql) => {
       const out = (await sync?.signingOut.state(sql)) ?? null;
@@ -83,10 +81,8 @@ export default function Screen(props: ScreenProps) {
   const step = out ? 'welcome' : STEPS.includes(saved) ? saved : 'hours';
   const index = STEPS.indexOf(step);
   // Kept too, as connecting Google Calendar can leave the page and come back to it.
-  const [title, setTitle] = useStickyState('setup.typed', '');
-  const [items, setItems] = useStickyState<{ id: number; text: string }[]>('setup.items', []);
-  // Each item keeps its key when another is removed, so the rows below it don't rebuild.
-  const nextId = useRef(items.reduce((most, item) => Math.max(most, item.id + 1), 0));
+  const [title, setTitle] = useStickyState(TYPING, '');
+  const [items, setItems] = useStickyState<Thought[]>(TYPED, []);
   const [said, setSaid] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -101,20 +97,16 @@ export default function Screen(props: ScreenProps) {
   useEffect(() => {
     if (signedOut) heading.current?.focus();
   }, [signedOut]);
-  const finish = useMutation(async (w, all: readonly string[]) => {
-    for (const line of all) {
-      const captured = captureTitle(line);
-      if (captured) await w.create('task', { kind: 'inbox', title: captured });
-    }
+  const finish = useMutation(async (w, all: readonly Thought[]) => {
+    await saveThoughts(w, all);
     await updateSettings(w, { setup_done_at: nowInstant(clock) });
     return true;
   });
-  const linesOf = (text: string) => text.split('\n').flatMap((line) => line.trim() || []);
-  // A pasted list becomes one item per line.
+  const withLines = (text: string): Thought[] => [...items, ...linesOf(text).map((line) => ({ id: newId(clock), text: line }))];
   const addLines = (text: string) => {
     const lines = linesOf(text);
     if (!lines.length) return;
-    setItems([...items, ...lines.map((line) => ({ id: nextId.current++, text: line }))]);
+    setItems(withLines(text));
     setSaid(lines.length === 1 ? `Added ${lines[0]}` : `${lines.length} added`);
   };
   const add = () => {
@@ -122,13 +114,20 @@ export default function Screen(props: ScreenProps) {
     setTitle('');
     field.current?.focus();
   };
-  const done = (then: 'planning' | 'goals' | null) => {
-    const all = [...items.map((item) => item.text), ...linesOf(title)];
-    if (then) sessionStorage.setItem(AFTER_SETUP_KEY, then);
-    setStep('welcome');
-    setItems([]);
+  // What's typed goes to the Inbox whichever way they leave. It's all kept here until it's saved, the line being typed with
+  // the rest, and the app forgets it as it comes (useThoughtsLeft).
+  const saving = useRef(false);
+  const done = async (then: 'planning' | 'goals' | null) => {
+    if (saving.current) return;
+    saving.current = true;
+    const all = withLines(title);
+    setItems(all);
     setTitle('');
-    void finish.run(then === 'planning' ? all : []).then((saved) => saved && reached('app.setup.finished'));
+    goAfterSetup(then);
+    const saved = await finish.run(all);
+    saving.current = false;
+    if (saved) return reached('app.setup.finished');
+    goAfterSetup(null);
   };
   if (!data) return null;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };

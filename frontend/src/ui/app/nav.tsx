@@ -13,6 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import type { ReactNode, RefObject } from 'react';
 import { areaOn, DESKTOP_TABS, PHONE_TABS, tabForArea, tabLabel } from './registry';
 import type { AreaId, Layout, RouteParams, TabId } from './registry';
+import { afterSetup, goAfterSetup } from './afterSetup';
 import { screenMoves } from './motion';
 import type { ScreenMotion } from './motion';
 
@@ -141,9 +142,9 @@ export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[
 
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;
-  // Where setup asked to go next, read once: planning, with what was typed, or Plan, for somebody setting up their own goals.
-  const then = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('setup.then');
-  useEffect(() => sessionStorage.removeItem('setup.then'), []);
+  // Where setup asked to go next, read once.
+  const [then] = useState(afterSetup);
+  useEffect(() => goAfterSetup(null), []);
   const [state, setState] = useState<NavState>(() => {
     const first = then === 'goals' ? { area: 'plan' as AreaId, params: {} } : initial;
     const opened = first && { ...first, area: areaOn(first.area, layout) };

@@ -421,6 +421,9 @@ export function startAppSync(
       return true;
     });
     if (!erased) return false;
+    // On disk before the files go, where that's a moment later: a page closed between the two would be followed by one that
+    // still has the plan, without its photos. One that can't be written is erased here all the same.
+    await platform.saveNow?.().catch(() => undefined);
     db.notifyChanged({ source: 'remote' });
     files.erasing();
     await platform.files.clear();

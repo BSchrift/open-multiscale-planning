@@ -590,6 +590,7 @@ Where the browser keeps it:
 - **In SQLite on the browser's private file system (OPFS)**, run in a worker, in browsers released since March 2023, Safari 16.4 or later among them. Each change is on disk once it's saved, so a reload straight after an edit keeps it, and an edit takes the same time however long the history is.
 - **In memory, saved whole to IndexedDB** 200 ms after each change, where OPFS isn't available, such as a private window in Safari. A reload within those 200 ms loses the last change. This is how every browser kept it before OPFS.
 - **Moving to OPFS** happens the first time a browser opens a bundle with OPFS: it moves the database file from IndexedDB, and then removes it there.
+- **A browser that refuses OPFS on one load,** and not the next, gets a copy in IndexedDB for that load, filled from the server. The app goes on opening that copy until everything written in it has synced, photos and files included. Then it goes back to OPFS and removes the copy.
 
 Before the first release, make each environment's signing key in your config folder: `node frontend/scripts/release-files.ts key "$MULTISCALE_CONFIG_DIR/<env>.release-key.pem"`. Apps built after that carry its public half and install only bundles it signed, so keep it backed up. A lost key means building and installing the apps again with a new one.
 

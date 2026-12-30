@@ -256,7 +256,8 @@ export function KeptLine({ list }: { list: KeptList | undefined }) {
   const nav = useNav();
   return (
     <section className="card pccard kline" data-card="kept">
-      <button type="button" className="pcopen" onClick={() => nav.go('analytics')}>
+      {/* With what it's for, it's a page opened from Plan, which back returns to, on the computer too. */}
+      <button type="button" className="pcopen" onClick={() => nav.go('analytics', { show: 'practices' })}>
         <span className="pctop">
           <span className="pcname strong">Practices</span> <span className="pcwhen small quiet">{list && keptSummary(list).short}</span>
         </span>{' '}

@@ -301,6 +301,7 @@ describe('Plan', () => {
       const t = await open('plan', some, layout);
       await userEvent.click(await screen.findByRole('button', { name: 'Practices 1 not kept, 2 partly kept' }));
       expect(t.nav().route.area).toBe('analytics');
+      expect(t.nav().backLabel).toBe('Plan');
       expect(screen.getByRole('button', { name: 'Keep fit' })).toBeVisible();
       expect(await screen.findByRole('button', { name: 'Strength, Partly kept, practice' })).toBeVisible();
       const names = within(document.querySelector<HTMLElement>('[data-card="none"], [data-card]:last-of-type')!.parentElement!);

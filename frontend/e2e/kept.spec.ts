@@ -59,15 +59,17 @@ test('Plan’s line opens Analytics, where a suggestion acts at once, and the ro
   await toast(page, /^Saved Strength: 2 times a week, 45m each, any time\./);
   expect(await readRecord(page, 'practice', 'k-strength')).toMatchObject({ sessions: 2, was: [{ until: '2026-11-18', sessions: 3 }] });
   await expect(twice).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(twice).toBeVisible();
+  expect(await readRecord(page, 'practice', 'k-strength')).toMatchObject({ sessions: 3, target_min: 135, was: null });
+
+  await twice.click();
+  await expect(twice).toHaveCount(0);
   await popup.getByRole('button', { name: phone ? 'Cancel' : 'Close' }).click();
   await expect(row(page, 'Strength')).toBeFocused();
   await expect(row(page, 'Strength')).toContainText('Changed Nov 18, from 3 times a week');
   // Its weeks before are judged by the plan they had.
   await expect(row(page, 'Strength')).toContainText('8 of 12');
-
-  await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(row(page, 'Strength')).not.toContainText('Changed');
-  expect(await readRecord(page, 'practice', 'k-strength')).toMatchObject({ sessions: 3, target_min: 135, was: null });
   expect(errors).toEqual([]);
 });
 

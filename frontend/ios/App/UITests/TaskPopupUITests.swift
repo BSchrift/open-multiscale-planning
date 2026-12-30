@@ -98,7 +98,7 @@ final class TaskPopupUITests: ShellTestCase {
         XCTAssertLessThanOrEqual(date.frame.maxX, screen.maxX, "the date field runs off the screen: \(date.frame) in \(screen)")
         // A drag leftwards across the popup, along Repeats' label where nothing takes a tap, leaves it where it was.
         let label = app.webText("Repeats")
-        exists(label)
+        app.scrollClearOfTheBar(label, foot: app.webButton("Save"))
         let before = start.frame.minX
         label.coordinate(withNormalizedOffset: CGVector(dx: 3, dy: 0.5)).press(forDuration: 0.1, thenDragTo: label.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
         XCTAssertEqual(start.frame.minX, before, accuracy: 1, "the popup slid sideways")

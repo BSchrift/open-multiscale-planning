@@ -283,6 +283,8 @@ final class GoalsUITests: ShellTestCase {
         let day = appDate(nextFifteenth)
         let addDay = app.webButton("Add day")
         app.tapWeb("Tidy the shed", until: addDay)
+        // Under Next time, start with, Belongs to and Repeats, it starts behind the popup's Save on this phone.
+        app.scrollClearOfTheBar(addDay, foot: app.webButton("Save"))
         app.tap(addDay)
         app.pickFifteenthOfNextMonth(for: app.control(labeled: "Day"), focusedOnOpen: true)
         app.tapWeb("Save")

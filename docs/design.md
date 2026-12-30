@@ -386,8 +386,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
-  Capture's Add day and Add deadline stay links in its foot, beside Add details; on phone, while the list of tasks you
-  have shows, Add deadline is in the details, as Time estimate is.
+  On a phone only the press that asks for a date, such as Add day, puts focus on its field: iOS opens its calendar over
+  the sheet for one, and the next tap only closes that. One filled in from the words typed leaves focus on the line that
+  says it, or on Add time with none. Capture's Add day and Add deadline stay links in its foot, beside Add details; on
+  phone, while the list of tasks you have shows, Add deadline is in the details, as Time estimate is.
 - **`DayField`** (`components/DayField.tsx`): a day in words, Tomorrow or Wed Dec 2, picked from the platform's own
   calendar and never typed, as every day in Capture is: Day, Deadline, and a project's Starts and Ends. On desktop it's a
   button that opens the calendar, named "Day, Tomorrow"; on phone the date input itself lies unseen over the words, so a

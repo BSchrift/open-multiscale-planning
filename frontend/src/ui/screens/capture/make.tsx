@@ -97,7 +97,11 @@ export function MakeFieldset(props: {
   const box = useRef<HTMLDivElement>(null);
   const goalRef = useRef<HTMLSelectElement & HTMLInputElement>(null);
   const goalMoved = useRef(false);
-  const field = (which: 0 | -1) => [...(box.current?.querySelectorAll<HTMLElement>('input:not([tabindex="-1"]), button') ?? [])].at(which)?.focus();
+  const field = (which: 0 | -1) => {
+    const at = [...(box.current?.querySelectorAll<HTMLElement>('input:not([tabindex="-1"]), button') ?? [])].at(which);
+    // On a phone that's a date field, for which iOS opens its calendar over the sheet, so the two dates take focus as one.
+    (at?.matches('[type="date"]') ? box.current : at)?.focus();
+  };
   useEffect(() => {
     if (open && !error) field(0);
   }, [open]);
@@ -170,7 +174,7 @@ export function MakeFieldset(props: {
       </div>
       {kind === 'project' &&
         (open ? (
-          <div className="makedates" ref={box}>
+          <div className="makedates" ref={box} role="group" aria-label="Dates" tabIndex={-1}>
             <DayField label="Starts" value={dates.start} today={today} onChange={(start) => change({ start })} />
             <DayField label="Ends" value={dates.end} today={today} onChange={(end) => change({ end })} onPick={props.onDone} describedBy={error === ENDS_BEFORE ? tie.message.id : undefined} invalid={error === ENDS_BEFORE} />
           </div>

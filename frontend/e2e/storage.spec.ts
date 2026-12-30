@@ -7,8 +7,10 @@
 import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestInfo } from '@playwright/test';
 import { FILE, STORE } from '../src/platform/web-file';
+import { signIn } from './api';
 import { openSeeded, pane, saved } from './seed';
 import type { Seed } from './seed';
+import { backend } from './sign-out';
 
 test.describe.configure({ mode: 'default' });
 test.skip(onMac, "The browser build's storage: the Mac app keeps its data in SQLite through its main process, which electron/e2e/desktop.spec.ts checks across a restart.");
@@ -146,6 +148,51 @@ test('moves the IndexedDB file a bundle from before OPFS kept, and removes it th
   await page.reload();
   await launch(page, ['Ask about the boiler', 'Before the update', 'After the update']);
   expect(await inIndexedDb(page)).toBe(false);
+  await context.close();
+});
+
+test('what a load without OPFS wrote is kept until it has synced, though the browser gives OPFS back', async ({ playwright, browserName, baseURL }, info) => {
+  test.slow();
+  const context = await profile(playwright, browserName, info);
+  const api = await backend(context, baseURL!);
+  const sent: string[] = [];
+  context.on('response', (response) => void (response.url().endsWith('/sync') && response.ok() && sent.push(response.request().postData() ?? '')));
+  // No planning cadence, so the app makes no planning task of its own.
+  const settings: Seed = { type: 'settings', id: 'settings', fields: { plan_cadence: null } };
+  let page = await context.newPage();
+  await openSeeded(page, [settings, { type: 'task', fields: { kind: 'inbox', title: 'Kept on OPFS' } }]);
+  await signIn(page);
+  await page.reload();
+  await expect.poll(() => sent.join()).toContain('Kept on OPFS');
+  await page.close();
+
+  // One load where the browser refuses OPFS, with no connection. The app starts over in IndexedDB.
+  api.sync = 'offline';
+  page = await withoutOpfs(context);
+  await openSeeded(page, [settings]);
+  await capture(page, 'Written offline', info);
+  await saved(page, 'Written offline');
+  await page.close();
+
+  // OPFS again, and still no connection: the change is there, and stays there over a reload.
+  page = await context.newPage();
+  await launch(page, ['Written offline']);
+  await page.reload();
+  await launch(page, ['Written offline']);
+  expect(await inIndexedDb(page)).toBe(true);
+
+  // Synced, the next load goes back to OPFS, and the copy goes.
+  api.sync = 'ok';
+  await page.reload();
+  await expect.poll(() => sent.join()).toContain('Written offline');
+  await expect
+    .poll(async () => {
+      await page.reload();
+      await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+      return inIndexedDb(page);
+    })
+    .toBe(false);
+  await launch(page, ['Kept on OPFS']);
   await context.close();
 });
 

@@ -43,6 +43,12 @@ test('Plan’s line opens Analytics, where a suggestion acts at once, and the ro
   await expect(pane(page, 'Plan').getByRole('button', { name: 'Stretching, Not kept, practice' })).toBeVisible();
   await expect(pane(page, 'Plan').getByRole('button', { name: 'Read before bed, Kept, practice' })).toBeVisible();
   if (phone) await expectTapTarget(line);
+  // A long name wraps beside its mark and its verdict, rather than under one and over the other.
+  const long = pane(page, 'Plan').getByRole('button', { name: `${LONG_NAME}, Partly kept, practice` });
+  const [mark, name, verdict] = await Promise.all(['.prmark', '.grow', '.pill'].map((part) => long.locator(part).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect)));
+  expect(mark!.right).toBeLessThanOrEqual(name!.left);
+  expect(name!.right).toBeLessThanOrEqual(verdict!.left);
+  expect(mark!.top).toBeGreaterThanOrEqual(name!.top);
 
   await line.click();
   await screenStill(page);

@@ -1,7 +1,7 @@
 // A one off's date, or dates, and its deadline apart from them, edited in place: the plan opens it from its own date
 // controls, and Process's card from its Date. On One offs a task's date is in its popup.
 
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { isDay } from '../../../core/dates';
 import { deadlineOf, planOf, setOnceDates, validateSchedule, whenSet } from '../../../core/schedule';
@@ -39,7 +39,6 @@ export function OneOffDateForm(props: {
   const [plan, due] = [planOf(task), deadlineOf(task)];
   const [ed, setEd] = useState<Editing>({ from: plan?.from ?? '', to: plan?.to ?? '', ranged: !!plan?.to, due: due ?? '', error: null });
   const phone = layout === 'phone';
-  const dueRef = useRef<HTMLInputElement>(null);
   const put = (patch: Partial<Editing>) => setEd((e) => ({ ...e, error: null, ...patch }));
   const dated = ed.from !== (plan?.from ?? '') || (ed.ranged ? ed.to : '') !== (plan?.to ?? '');
   const changed = dated || ed.due !== (due ?? '');
@@ -100,7 +99,7 @@ export function OneOffDateForm(props: {
       <div className={phone ? 'stack8' : 'row small'}>
         <label className={phone ? 'stack8 small quiet' : 'popfield'}>
           Deadline
-          <input ref={dueRef} className="field oodatefield" {...warned} type="date" value={ed.due} onChange={(e) => put({ due: e.target.value })} />
+          <input className="field oodatefield" {...warned} type="date" value={ed.due} onChange={(e) => put({ due: e.target.value })} />
         </label>
         {ed.due && (
           <div>
@@ -110,7 +109,8 @@ export function OneOffDateForm(props: {
               type="button"
               onClick={() => {
                 put({ due: '' });
-                dueRef.current?.focus();
+                // Not the field, which opens iOS's calendar as it takes focus.
+                saveRef.current?.focus();
               }}
             >
               Clear deadline

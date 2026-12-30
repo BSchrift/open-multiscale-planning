@@ -362,6 +362,9 @@ test('a deadline typed in the name is offered, and taken fills Day with Deadline
   await expect(deadline).toHaveValue('2026-12-04');
   await expect(day(page)).toHaveCount(0);
   await expect(sheet(page).getByText('Due Fri Dec 4', { exact: true })).toBeVisible();
+  // A date field in focus opens iOS's calendar over the sheet, and the next tap, on Save, only closes that.
+  if (phone) await expect(sheet(page).locator('.capwhen')).toBeFocused();
+  else await expect(deadline).toBeFocused();
   await expect(name(page)).toHaveValue('Renew the car insurance');
   if (phone) await expectTapTarget(deadline);
   await shoot(page, info, 'deadline');

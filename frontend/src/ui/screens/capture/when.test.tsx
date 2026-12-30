@@ -696,7 +696,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(field()).toHaveValue('Dentist Dr Lee Thursday 3pm');
     });
 
-    it('a day alone fills Day only, focused, with Add time to give it a time', async () => {
+    it('a day alone fills Day only, with Add time to give it a time, which a phone goes on to', async () => {
       await open();
       await userEvent.type(field(), 'Call mum on Friday');
       expect(await screen.findByText('Fri Dec 4?')).toBeVisible();
@@ -706,7 +706,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(addTime()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
       expect(field()).toHaveValue('Call mum');
-      await waitFor(() => expect(day()).toHaveFocus());
+      // A phone opens its calendar over the sheet for a date field in focus, and this one is filled in already.
+      await waitFor(() => expect(layout === 'phone' ? addTime() : day()).toHaveFocus());
+      await waitFor(() => expect(heard()).toHaveTextContent('Name changed to Call mum. Day set to Fri Dec 4.'));
     });
 
     it('offers nothing for words it doesn’t know, nor for a repeat', async () => {
@@ -725,6 +727,8 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.queryByLabelText('Day')).toBeNull();
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
       expect(field()).toHaveValue('Renew the car insurance');
+      // On a phone the line, which VoiceOver reads, as a day and time's is: a date field in focus opens a calendar over Save.
+      await waitFor(() => expect(layout === 'phone' ? screen.getByText('Due Fri Dec 4').closest('p') : deadline()).toHaveFocus());
       await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
       expect(field()).toHaveValue('Renew the car insurance by Friday');
       await userEvent.click(await screen.findByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));

@@ -457,8 +457,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   }, [heardWhen, sayTick, weekKnown]);
 
   // Where focus goes once what it reads has drawn. After an offer is taken, or Next free time, it waits for the week to
-  // be read, so what focus reads includes any clash: Starts at on desktop, ready for typing, and on phone the line, so
-  // VoiceOver reads it and no picker covers the sheet, or Day when there's no start. After Add day or Add time, the field
+  // be read, so what focus reads includes any clash: on desktop Starts at, ready for typing, or the date with no start, and
+  // on phone the line, so VoiceOver reads it and no picker covers the sheet. After Add day or Add time, the field
   // it shows; after Clear day or Clear time, the Add button it brings back, so a keyboard carries on from there.
   const refs = {
     day: useRef<HTMLInputElement>(null),
@@ -471,12 +471,15 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const whenRef = useRef<HTMLParagraphElement>(null);
   const dueRef = useRef<HTMLInputElement>(null);
   const addDueRef = useRef<HTMLButtonElement>(null);
-  const [focusTo, setFocusTo] = useState<'row' | 'day' | 'starts' | 'addTime' | 'addDay' | 'due' | 'addDue' | null>(null);
+  const [focusTo, setFocusTo] = useState<'row' | 'taken' | 'day' | 'starts' | 'addTime' | 'addDay' | 'due' | 'addDue' | null>(null);
   useEffect(() => {
     if (!focusTo || (focusTo === 'row' && !weekKnown)) return;
-    const row = (phone ? whenRef.current : (refs.starts.current ?? refs.from.current)) ?? refs.day.current ?? dueRef.current;
+    // Filled in for them, a date field never takes focus on a phone, where iOS opens its calendar over the sheet for one and
+    // the next tap, on Save, only closes that. The line does, or with none, as for a day alone, Add time.
+    const row = phone ? (planText ? whenRef.current : refs.addTime.current) : (refs.starts.current ?? refs.from.current ?? refs.day.current);
+    const taken = phone ? whenRef.current : dueRef.current;
     // An offer that came back with the name takes the Add buttons' place, so focus goes to the name.
-    (({ row, day: refs.day.current, starts: refs.starts.current, addTime: refs.addTime.current, addDay: addDayRef.current, due: dueRef.current, addDue: addDueRef.current })[focusTo] ?? nameRef.current)?.focus();
+    (({ row, taken, day: refs.day.current, starts: refs.starts.current, addTime: refs.addTime.current, addDay: addDayRef.current, due: dueRef.current, addDue: addDueRef.current })[focusTo] ?? nameRef.current)?.focus();
     setFocusTo(null);
   });
 
@@ -535,10 +538,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const takeWhen = (from: FoundWhen) => {
     setTaken({ ...taken, [from.deadline ? 'due' : 'when']: { was: text, now: from.name, words: from.words } });
     type(from.name);
-    setNotice(`Name changed to ${from.name}.`);
+    // A day alone has no line for focus to read.
+    setNotice(`Name changed to ${from.name}.${from.deadline || from.start !== null || from.between ? '' : ` Day set to ${offerWords(from, today)}.`}`);
     if (from.deadline) {
       setDue(from.date);
-      return setFocusTo('due');
+      return setFocusTo('taken');
     }
     const timed = from.start !== null;
     if (timed) toStartsAt();

@@ -12,6 +12,13 @@ import type { HarnessOptions } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { Capture } from '.';
 
+// While held, a list of records asked for never comes, as in the moment after Capture opens.
+const reads = vi.hoisted(() => ({ held: false }));
+vi.mock('../../../core/records', async (actual) => {
+  const real = await actual<typeof import('../../../core/records')>();
+  return { ...real, listRecords: (...args: Parameters<typeof real.listRecords>) => (reads.held ? new Promise(() => undefined) : real.listRecords(...args)) };
+});
+
 const running = { state: 'active' as const, start: '2026-10-01', end: '2027-01-31' };
 async function seed(w: Writer) {
   await w.create('objective', { title: 'A calmer home', state: 'active' }, 'g1');
@@ -27,6 +34,7 @@ let quick = false;
 const goesBy = () => void (skew += quick ? 0 : 1000);
 beforeEach(() => {
   quick = false;
+  reads.held = false;
   const real = performance.now.bind(performance);
   vi.spyOn(performance, 'now').mockImplementation(() => real() + skew);
   window.addEventListener('pointerdown', goesBy, true);
@@ -453,6 +461,14 @@ describe('Make it a… by keyboard alone', () => {
     expect(says()).toBe('Make it a…');
     await waitFor(() => expect(sheet().querySelector('.sr[aria-live="polite"]')).toHaveTextContent('List closed. Name: Buy paint and get.'), { timeout: 2000 });
     await nothingSaved(t.db);
+  });
+
+  it('opens the list at once, before the projects are read, so the keys that follow never save to the Inbox', async () => {
+    reads.held = true;
+    await open();
+    fireEvent.keyDown(field(), { key: 'Enter', altKey: true });
+    expect(rows()).toEqual(['Task in a project…', 'Project', 'Practice', 'Goal']);
+    expect(screen.getByRole('menuitem', { name: 'Task in a project…' })).toHaveFocus();
   });
 
   it('Space chooses the row the arrows are on', async () => {

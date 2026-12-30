@@ -1339,6 +1339,24 @@ describe('Menu', () => {
     expect(typed).toHaveBeenCalledTimes(2);
   });
 
+  it('gives focus to the first item when the one that has it goes', async () => {
+    const rows = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+    const menu = (entries: typeof rows) => <Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />;
+    const Shrinks = () => {
+      const [few, setFew] = useState(false);
+      return (
+        <>
+          <button onClick={() => setFew(true)}>Fewer</button>
+          {menu(few ? rows.slice(1) : rows)}
+        </>
+      );
+    };
+    await inApp(<Shrinks />);
+    expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
+    fireEvent.click(screen.getByText('Fewer'));
+    expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+  });
+
   it('lights nothing under a mouse at rest where it opens, only once the mouse moves', async () => {
     await inApp(<Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />);
     const keys = screen.getByRole('menuitem', { name: 'All keys' });

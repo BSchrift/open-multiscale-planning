@@ -330,6 +330,13 @@ export async function openCurrentPlan(page: Page): Promise<void> {
 /** A project's row in its goal or in the current plan. It opens the project's page on phone, and opens it in place on desktop. */
 export const projectRow = (page: Page, project: string): Locator => pane(page, 'Plan').locator('[data-project] > button').and(page.getByRole('button', { name: new RegExp(`^${escaped(project)}, `) }));
 
+/** Opens a milestone's tasks, or Project end's, where they're folded: a project's own page starts with what's to do open. */
+export async function unfold(scope: Page | Locator, name: string): Promise<void> {
+  const fold = scope.getByRole('button', { name: `${name} tasks` });
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+}
+
 /** What opens a project's popup where it's open: its name or its pen, or in the release before, Project settings. */
 export const projectOpener = (scope: Page | Locator, project: string): Locator => scope.getByRole('button', { name: new RegExp(`^(Edit ${escaped(project)}|Project settings)$`) });
 

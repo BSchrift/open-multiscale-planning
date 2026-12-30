@@ -521,6 +521,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   its name, and the rest are slim bars under how many they are. At the accessibility text sizes every bar is slim and
   what's wrong is named under them. Not on the reference page, since where names go needs a plan: `e2e/plan-cards.spec.ts`
   measures them, their contrast and what they open.
+- **A project's page** (`screens/goals/ProjectView.tsx`) has all of it in sight: every milestone still to do starts open
+  and only what's done or dropped is folded, decided as the page opens. A late milestone's question is at the foot of its
+  own card, without the name and the counts the card has said, and what its answer did, with Undo, takes its place there.
+  Its notes are a card of their own headed Notes and how many, with Add note at the head's end. From 1200px wide the card
+  is beside the tasks, 340px wide, and in a narrower window and on phone it's under them, before the timeline, with "3
+  notes" at the end of the goal's line to go down to it. With no notes there's no heading, and Add note is beside Add
+  milestone. Done or dropped, the page keeps the milestones, the tasks and the notes, to read. The page takes focus on
+  the project's name as it opens. In place, in the current plan or a goal on desktop, a project is still folded but for
+  what's next, its question and its notes at its foot. `e2e/project-page.spec.ts` measures where it all sits.
 - **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
   as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
   each.

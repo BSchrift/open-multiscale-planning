@@ -42,7 +42,7 @@ describe("a note's home shows it", () => {
   it("in a Notes section on the project's page", async () => {
     await renderScreen('plan', { seed, layout: 'phone', params: { project: 'p1' } });
     const section = await screen.findByRole('region', { name: 'Notes' }, { timeout: 5000 });
-    expect(within(section).getAllByRole('button').map((b) => b.querySelector('.ntitle')?.textContent)).toEqual(['Tiles: 10x10 white']);
+    expect([...section.querySelectorAll('.ntitle')].map((n) => n.textContent)).toEqual(['Tiles: 10x10 white']);
   });
 
   it("in the practice's popup", async () => {

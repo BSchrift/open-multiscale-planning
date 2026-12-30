@@ -42,12 +42,14 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await openProject(page);
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
-  // The page starts with its tasks, under milestone headings; the timeline and the question follow them.
+  // The page starts with its tasks, under milestone headings, and the timeline follows them. The question is in its
+  // milestone's card on the project's own page, and after the timeline where the project is open in place.
   await expect(page.getByRole('heading', { level: 2, name: 'Milestone: Make a starter, 1 of 2 done, due Oct 25' })).toBeInViewport();
   const top = async (name: string | RegExp, role: 'group' | 'img' = 'group') => (await page.getByRole(role, { name }).boundingBox())!.y;
   expect(await top('Project end, due Dec 15')).toBeLessThan(await top(/Project end, due Dec 15/, 'img'));
-  expect(await top('Project end, due Dec 15')).toBeLessThan(await top('Make a starter was due Oct 25'));
-  await expect(fix).toContainText('1 of 2 tasks done, 2h left.');
+  if (phone) await expect(page.getByRole('group', { name: 'Milestone: Make a starter' }).getByRole('group', { name: 'Make a starter was due Oct 25' })).toBeVisible();
+  else expect(await top('Project end, due Dec 15')).toBeLessThan(await top('Make a starter was due Oct 25'));
+  await expect(fix).toContainText(phone ? '2h left.' : '1 of 2 tasks done, 2h left.');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');
   await fix.getByRole('button', { name: 'Move to Nov 9' }).click();
@@ -56,9 +58,10 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
 
-  // The next open milestone starts open; the rest are folded with their progress on the row.
+  // The next open milestone starts open, and on the project's own page every other one still to do; in place the rest are
+  // folded with their progress on the row.
   await expect(page.getByRole('button', { name: 'Make a starter tasks' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', String(phone));
   await expect(page.getByRole('group', { name: 'Milestone: First loaf' })).toContainText('0 of 1 done, due Nov 20');
 
   // Ticking the milestone's last open task answers the question, and the task goes behind Show done with Undo,

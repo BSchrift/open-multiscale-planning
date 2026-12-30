@@ -32,7 +32,7 @@ async function seed(w: Writer) {
 
 const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>('.taskline')!;
 const tasks = () => [...document.querySelectorAll('.taskline .dlname')].map((n) => n.textContent);
-const notes = () => [...document.querySelectorAll('.homenotes .ntitle')].map((n) => n.textContent);
+const notes = () => [...document.querySelectorAll('.ppnotes .ntitle')].map((n) => n.textContent);
 
 describe.each(['desktop', 'phone'] as const)('tags on a project and a goal’s own tasks, on %s', (layout) => {
   it("shows a project's tasks and notes with their tags, and the slot after its page's title", async () => {
@@ -62,6 +62,14 @@ describe.each(['desktop', 'phone'] as const)('tags on a project and a goal’s o
     expect(notes()).toEqual(['Starter notes']);
     expect(pills(screen.getByText('Starter notes').closest('li')!)).toEqual(['#recipes']);
     expect(document.getElementById(heading.getAttribute('aria-describedby')!)).toHaveTextContent('Showing only tag kitchen, 2 of 3');
+  });
+
+  it("once it's done, shows all its tasks and notes, since its page has no filter to say or change", async () => {
+    filtered({ tags: ['kitchen'], match: 'any' });
+    await renderScreen('plan', { seed: async (w) => (await seed(w), w.set('project', 'p1', { state: 'finished' })), layout, params: { project: 'p1' } });
+    expect(await screen.findByRole('heading', { name: 'Notes 2' })).toBeVisible();
+    expect(notes()).toEqual(['Flour suppliers', 'Starter notes']);
+    expect(await screen.findByText('Read about hydration')).toBeVisible();
   });
 
   it('says so when nothing in the project has the tag', async () => {

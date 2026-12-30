@@ -26,6 +26,7 @@ const records: Seed[] = [
     { type: 'project', id: `p${i}`, fields: { objective_id: i === 5 ? 'h' : 'g', title, state: 'active', start: `2026-10-${10 + i}`, end: `2026-1${i % 2 ? 1 : 2}-${20 + i}` } },
     { type: 'task', id: `pt${i}`, fields: { kind: 'project', project_id: `p${i}`, title: `Next step ${i + 1}`, estimate_min: 60 } },
   ]),
+  { type: 'memo', id: 'n1', fields: { title: 'What the shed needs before the winter, and who has the key', body: 'New felt on the roof, and a bolt.', saved_on: '2026-11-01', home: { type: 'project', id: 'p2' } } },
   { type: 'project', id: 'later', fields: { objective_id: 'h', title: 'Lay the patio', state: 'active', start: '2027-01-11', end: '2027-03-26' } },
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
   { type: 'time_block', id: 'b1', fields: { task_id: 'pt0', start: at(3, 9), end: at(3, 11), tz: 'America/Chicago' } },
@@ -154,6 +155,20 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Garden shed' })).toBeVisible();
     await screenStill(page);
     await noSideways(page, 'a project');
+    // Its notes are beside its tasks where the window has room, and else under them, with their count at the top.
+    const shed = pane(page, 'Plan');
+    const [tasks, noteCard, adds] = [await box(shed.locator('.groups')), await box(shed.locator('.ppnotes')), await box(shed.getByRole('button', { name: 'Add milestone' }))];
+    if (width >= 1200) expect([noteCard.x > tasks.x + tasks.width, Math.round(noteCard.y - tasks.y)], 'the notes beside the tasks').toEqual([true, 0]);
+    else expect(noteCard.y, 'the notes under the tasks').toBeGreaterThan(adds.y + adds.height);
+    const count = shed.getByRole('button', { name: '1 note' });
+    await expect(count).toBeVisible({ visible: width < 1200 });
+    if (width < 1200) {
+      const over = await count.evaluate((e) => [0.1, 0.5, 0.9].every((x) => ((r) => e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)))(e.getBoundingClientRect())));
+      expect(over, 'the count of notes takes its own press').toBe(true);
+      await count.click();
+      await expect(shed.getByRole('heading', { name: 'Notes 1' })).toBeInViewport();
+      await shed.evaluate((e) => e.scrollTo(0, 0));
+    }
 
     // A project's popup keeps to the screen, its actions in sight and Save in reach.
     if (!phone) await openGoal(page, 'Home');

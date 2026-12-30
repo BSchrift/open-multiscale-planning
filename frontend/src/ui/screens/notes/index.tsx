@@ -2,7 +2,7 @@
 // and tags that ignores case and accents, reads #word as a tag and underlines what matched; then every note by month,
 // newest first, 100 at a time; then Recently deleted, closed, where a deleted note waits 30 days. The tag filter's slot
 // after the title shows only the notes with the chosen tags, and the search looks among those. A note opens in its popup.
-// Nothing here is counted, badged or due, and notes arrive only through Process.
+// Nothing here is counted, badged or due, and notes arrive only through Process and a project's Add note.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { belongsTo, expectTapTarget, openInGoal, openSeeded, taskRow, touchDrag } from './seed';
+import { belongsTo, expectTapTarget, openInGoal, openSeeded, taskRow, touchDrag, unfold } from './seed';
 import type { Seed } from './seed';
 
 // A project's milestones: the popover that renames and re-dates one and holds Mark done, Mark not done and Drop; the overdue
@@ -33,7 +33,7 @@ async function openProject(page: Page, overdue = false) {
 
 const milestone = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Milestone: ${name},`) });
 const group = (page: Page, name: string) => page.getByRole('group', { name: `Milestone: ${name}` });
-const changeLine = (page: Page) => page.locator('.changeline');
+const changeLine = (page: Page) => page.locator('.changeline:not(:empty)');
 
 test("a milestone's popover renames and re-dates it with the project's status previewed, keeps unsaved changes on Esc, and Undo puts both back", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -135,8 +135,9 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
 
   await expect(group(page, 'First loaf')).toContainText('Dropped Nov 2');
   await expect(milestone(page, 'First loaf')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Bake for friends tasks' })).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('button', { name: 'Bake for friends tasks' }).click();
+  // Folded in place on desktop, where only what's next starts open; on its page all that's still to do does.
+  await expect(page.getByRole('button', { name: 'Bake for friends tasks' })).toHaveAttribute('aria-expanded', String(phone));
+  await unfold(page, 'Bake for friends');
   await expect(group(page, 'Bake for friends').locator('.taskline')).toHaveText([/Shape the dough.*4h, from First loaf/, /Proof the dough.*1h, from First loaf/]);
   await expect(changeLine(page)).toContainText('Nov 2: Dropped First loaf.');
   await changeLine(page).getByRole('button', { name: 'Undo' }).click();
@@ -150,7 +151,7 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   await editor.getByRole('button', { name: 'Drop milestone' }).click();
   await expect(editor).toHaveCount(0);
   const dropped = group(page, 'First loaf');
-  await page.getByRole('button', { name: 'First loaf tasks' }).click();
+  await unfold(page, 'First loaf');
   await expect(dropped.getByRole('checkbox', { name: 'Shape the dough done' })).toBeDisabled();
   await expect(dropped).toContainText('Dropped');
   await changeLine(page).getByRole('button', { name: 'Undo' }).click();
@@ -200,7 +201,7 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
 test("a task's popup moves it to another milestone with Undo, and on phone a held task drags to one", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openProject(page);
-  await page.getByRole('button', { name: 'First loaf tasks' }).click();
+  await unfold(page, 'First loaf');
   await page.getByRole('button', { name: 'Shape the dough', exact: true }).click();
   const popup = page.locator('.sheet.taskpop[aria-label="Shape the dough"]');
   await belongsTo(page, popup, 'Bake a sourdough loaf, Bake for friends');

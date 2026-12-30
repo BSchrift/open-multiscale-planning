@@ -9,7 +9,7 @@ import { marks, readQuery } from '../../../core/search';
 import { notesForDay, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
-import { colourOf, matchesFilter, tagsShown } from '../../../core/tags';
+import { colourOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
 import { useApp, useQuery, useToday } from '../../app/store';
@@ -148,7 +148,7 @@ export function NoteList(props: {
 }
 
 /** Every live note, for the places a home shows its notes, and the colours their tags are drawn in. */
-function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
+export function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
   const data = useQuery(async (sql) => {
     const [notes, settings] = await Promise.all([notesList(sql), getSettings(sql)]);
     return { notes, settings };
@@ -156,21 +156,17 @@ function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
   return { notes: data?.notes ?? [], colourOf: (tag) => colourOf(tag, data?.settings ?? {}) };
 }
 
-/**
- * The notes that live on one goal, project or practice, as a Notes section: nothing at all when there are none. With
- * the tag filter given, as a project's page gives it, only the notes with the chosen tags.
- */
-export function HomeNotes(props: { home: MemoHome; filter?: TagFilter | null }) {
+/** The notes that live on one goal, project or practice, as a Notes section: nothing at all when there are none. */
+export function HomeNotes(props: { home: MemoHome }) {
   const key = homeKey(props.home);
-  const filter = props.filter ?? null;
   const all = useNotes();
-  const notes = all.notes.filter((n) => homeKey(n.home) === key && matchesFilter(n.tags, filter));
+  const notes = all.notes.filter((n) => homeKey(n.home) === key);
   const id = useId();
   if (!notes.length) return null;
   return (
     <section className="stack8 homenotes" aria-labelledby={id}>
       <h3 id={id}>Notes</h3>
-      <NoteList notes={notes} colourOf={all.colourOf} filter={filter} />
+      <NoteList notes={notes} colourOf={all.colourOf} />
     </section>
   );
 }

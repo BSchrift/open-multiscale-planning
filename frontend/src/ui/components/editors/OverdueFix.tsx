@@ -13,19 +13,20 @@ import { diamondFor } from './MilestoneEditor';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
 
-export function OverdueFix(props: { plan: ProjectPlan; ctx: PlanContext }) {
+/** With `within`, it's on its milestone's own card, which has said its name, its date and how many tasks are done. */
+export function OverdueFix(props: { plan: ProjectPlan; ctx: PlanContext; within?: boolean }) {
   const { plan, ctx } = props;
   const late = status(plan, ctx).late;
   // Keyed by the milestone, so the next overdue one starts on the question.
   return late ? (
     <div className="panel stack8 fixpanel" role="group" aria-label={fixSummary(plan, late.id, ctx).title}>
-      <OverdueQuestion key={late.id} plan={plan} ctx={ctx} milestoneId={late.id} />
+      <OverdueQuestion key={late.id} plan={plan} ctx={ctx} milestoneId={late.id} within={!!props.within} />
     </div>
   ) : null;
 }
 
 /** The question itself, for a container of the caller's choosing. footer shows under the first question only. */
-export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; milestoneId: string; onSaved?(): void; footer?: ReactNode }) {
+export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; milestoneId: string; onSaved?(): void; footer?: ReactNode; within?: boolean }) {
   const { plan, ctx, milestoneId } = props;
   const id = useId();
   const apply = usePlanChange();
@@ -35,7 +36,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
   const move = previewMove(plan, milestoneId, date, ctx);
   const m = plan.milestones.find((x) => x.id === milestoneId)!;
   const open = plan.tasks.filter((t) => t.milestone_id === milestoneId && !t.done_at && !t.cancelled_at).map((t) => t.id);
-  const heading = (
+  const heading = !props.within && (
     <div className="strong">
       <MilestoneDiamond state={diamondFor(plan, m, ctx)} />
       {`Milestone: ${f.title}`}
@@ -51,7 +52,8 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
       {mode === 'ask' && (
         <>
           {heading}
-          <div className="small">{f.sub}</div>
+          {/* What's left alone, where the tasks done are said over it. */}
+          <div className="small">{props.within ? f.sub.replace(/^\d+ of \d+ tasks? done, /, '') : f.sub}</div>
           <div className="row fixacts">
             <Button variant="primary" size="compact" type="button" onClick={() => setMode('move')}>
               Update date

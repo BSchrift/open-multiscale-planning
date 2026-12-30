@@ -1,7 +1,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openGoal, openProject } from './journeys/journey';
-import { openSeeded, pane, screenStill, still, startPlanningOnToday, taskRow, textSize } from './seed';
+import { openSeeded, pane, screenStill, still, startPlanningOnToday, taskRow, textSize, unfold } from './seed';
 import type { Seed } from './seed';
 
 // The owner's report on a milestone's tasks: "These occasional line wraps are ugly". A long name, or a pasted link with
@@ -94,7 +94,7 @@ for (const size of [0, 28]) {
     const short = taskRow(page, 'Buy paint', project);
     await expectFirstLine(taskRow(page, LONG, project), short, rowParts, rowName);
     await expectFirstLine(taskRow(page, URL_NAME, project), short, rowParts, rowName);
-    await project.getByRole('button', { name: 'Project end tasks' }).click();
+    await unfold(project, 'Project end');
     await expectFirstLine(taskRow(page, GATE_URL, project), taskRow(page, 'Sand the gate', project), rowParts, rowName);
     await page.screenshot({ path: info.outputPath(`milestone-${info.project.name}${size ? `-${size}pt` : ''}.png`), fullPage: true });
 

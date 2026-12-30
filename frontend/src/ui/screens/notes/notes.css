@@ -196,6 +196,15 @@
   border-top: 1px solid var(--hairline);
 }
 
+/* A new note opens on its name's field, whose focus ring keeps clear of the line under it. */
+[data-layout] .notepop .taskpopnamefield {
+  margin-block-end: var(--space-1);
+}
+
+[data-layout] .notepop .taskpopnamefield::placeholder {
+  color: var(--ink-3);
+}
+
 /* Belongs to, searching, under its field in the popup on desktop. */
 [data-layout] .nbelongs {
   overflow: hidden;

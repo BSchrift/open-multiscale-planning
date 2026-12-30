@@ -6,7 +6,7 @@ import { MAX_TITLE } from './captureTitle';
 import { fixedClock, formatClock } from './clock';
 import type { Db } from './db';
 import { backfillExpiry } from './expiry';
-import { clampText, deleteNote, editNote, noteId, restore, saveAsNote, toTask } from './memos';
+import { addNote, clampText, deleteNote, editNote, noteId, restore, saveAsNote, toTask } from './memos';
 import { MAX_NOTES } from './notes';
 import { applyPlanChange } from './plan';
 import { applyRemote, getRecord, transact } from './records';
@@ -71,6 +71,18 @@ describe('a note', () => {
     expect(await taskAttachments(db, 'paint')).toHaveLength(2);
     for (const a of ['photo', 'link'] as const) expect({ ...(await row(a)), memo_id: undefined }).toEqual({ ...before[a], memo_id: undefined, task_id: 'paint' });
     expect((await getRecord(db, 'memo', id))?.deleted_at).toBe(NOW);
+  });
+
+  it('is written from scratch for a project in one change, saved today, cut to what the server takes, and Undo deletes it', async () => {
+    let made = {} as Awaited<ReturnType<typeof addNote>>;
+    const home = { type: 'project' as const, id: 'p1' };
+    expect(await commits(async () => (made = await transact(db, clock, (w) => addNote(w, { title: `Where it goes ${'x'.repeat(MAX_TITLE)}`, body: 'Over the table.', home, show_on: null }, clock))))).toBe(1);
+    const note = (await getRecord(db, 'memo', made.id))!;
+    expect(note).toMatchObject({ body: 'Over the table.', home, saved_on: '2026-11-17', show_on: null });
+    expect(note.title.length).toBeLessThanOrEqual(MAX_TITLE);
+    expect((await notesList(db)).map((n) => n.id)).toEqual([made.id]);
+    await transact(db, clock, (w) => applyPlanChange(w, made.reverse));
+    expect(await notesList(db)).toEqual([]);
   });
 
   it("takes the item's blocks off the calendar in the same change, past and future, and its one Undo puts them back", async () => {

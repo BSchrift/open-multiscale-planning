@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
-import { addTo, openCards, openGoal, openInGoal, pane, projectOpener, projectRow, taskRow } from '../seed';
+import { addTo, openCards, openGoal, openInGoal, pane, projectOpener, projectRow, taskRow, unfold } from '../seed';
 
 export { openCards, openGoal, pane };
 
@@ -112,8 +112,7 @@ export async function addMilestones(page: Page | Locator, milestones: readonly {
 
 /** Adds estimated tasks under a milestone of the open project. */
 export async function addTasks(page: Page | Locator, milestone: string, tasks: readonly { title: string; step: number; estimate: string }[]) {
-  const fold = page.getByRole('button', { name: `${milestone} tasks` });
-  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await unfold(page, milestone);
   await page.getByRole('button', { name: `Add task to ${milestone}` }).click();
   const editor = pageOf(page).getByRole('dialog', { name: 'Add task' });
   for (const t of tasks) {

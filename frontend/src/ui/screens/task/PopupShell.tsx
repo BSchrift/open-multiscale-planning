@@ -53,7 +53,8 @@ export function PopupShell(props: {
   const phone = layout === 'phone';
   // At the accessibility sizes on phone the whole popup scrolls, its name and bar with the body (task.css).
   const big = useLargeText() && phone;
-  const [renaming, setRenaming] = useState(false);
+  // With no name yet, as a new note's, it opens on the field for one.
+  const [renaming, setRenaming] = useState(!props.name);
   // A blank name is the one error about the name; the others are about the dates.
   const own = useFieldError(props.error);
   const tie = props.tie ?? own;
@@ -80,7 +81,7 @@ export function PopupShell(props: {
               props.tags ? (
                 <TitleField wrapClassName="taskpopnamefield stack8" tags={props.tags} {...tie.field(!props.name.trim() || props.tags.nameless)} aria-label="Name" autoFocus value={props.name} onChange={props.rename} />
               ) : (
-                <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
+                <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" placeholder="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
               )
             ) : (
               <h2 ref={head} tabIndex={-1}>

@@ -901,3 +901,36 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     }
   });
 }
+
+// Current plan names a milestone that's in the plan and due after it, after the next one: both read whole on their row, the
+// row's status, tasks and timeline still in it, and nothing sideways, at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`A milestone due after the plan at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [
+      ...records,
+      { type: 'project', id: 'k', fields: { objective_id: 'g', title: 'Bathroom, tiles and all', state: 'active', start: '2026-10-05', end: '2027-02-26' } },
+      { type: 'milestone', id: 'k1', fields: { project_id: 'k', title: 'Worktop in', due: '2026-11-27', stretch: '2026-10-01' } },
+      { type: 'milestone', id: 'k2', fields: { project_id: 'k', title: 'Tiles up', due: '2027-01-22', stretch: '2026-10-01' } },
+      { type: 'task', id: 'kt', fields: { kind: 'project', project_id: 'k', milestone_id: 'k2', title: 'Choose the grout', estimate_min: 30 } },
+    ]);
+    await go(page, 'Plan');
+    await openCurrentPlan(page);
+    const row = pane(page, 'Plan').locator('[data-project="k"] > .pcrow');
+    for (const size of phone ? [17, 53] : [17]) {
+      if (phone) await textSize(page, size);
+      await screenStill(page);
+      const line = row.locator('.pcrowline').nth(1).locator('.grow');
+      await expect(line).toHaveText('Worktop in, Fri Nov 27. Tiles up, due Fri Jan 22');
+      await line.scrollIntoViewIfNeeded();
+      const [r, l] = [await box(row), await box(line)];
+      expect(l.x >= r.x && l.x + l.width <= r.x + r.width + 1 && l.y + l.height <= r.y + r.height + 1, `out of its row at ${size}`).toBe(true);
+      expect(await line.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1), `cut at ${size}`).toBe(true);
+      await noSideways(page, `Current plan at ${size}`);
+    }
+  });
+}

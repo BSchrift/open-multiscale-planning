@@ -20,7 +20,7 @@ function row(id: string, fields: Partial<Project>, milestones: Dated[] = [], tas
     milestones: milestones.map((m, i) => ({ id: `${id}-m${i}`, project_id: id, title: `Milestone ${i}`, due: null, ...m }) as Milestone),
     tasks: tasks.map((t, i) => ({ id: `${id}-t${i}`, kind: 'project', project_id: id, title: `Task ${i}`, estimate_min: 60, ...t }) as Task),
   } as ProjectPlan;
-  return { plan, st: status(plan, ctx), tasks: 0, next: { text: '', late: false }, marks: [], span: '' };
+  return { plan, st: status(plan, ctx), tasks: 0, next: { text: '', late: false }, early: [], marks: [], span: '' };
 }
 
 describe('what is in the current plan', () => {

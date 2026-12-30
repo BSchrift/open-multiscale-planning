@@ -234,6 +234,36 @@ export function holdToDrag(
 }
 
 /**
+ * A mouse pressed on a block and let go off it, before it has gone far enough to drag (GRAB_PX), is a click on that
+ * block, where it was pressed: a hand shifts a few pixels as it clicks, and a quarter hour is drawn 7px tall. The
+ * browser clicks what holds both places instead, the day, so that click is swallowed. A finger's release stays with the
+ * block it pressed, and holdToDrag's `tap` has this already, for a block with no click of its own.
+ */
+export function clickWherePressed(event: ReactPointerEvent, block: HTMLElement): void {
+  // With Control held, a Mac opens the block's menu instead of clicking it.
+  if (event.button !== 0 || event.pointerType !== 'mouse' || event.ctrlKey) return;
+  const { clientX, clientY, pointerId } = event;
+  const far = (e: PointerEvent) => Math.hypot(e.clientX - clientX, e.clientY - clientY) >= GRAB_PX;
+  const move = (e: PointerEvent) => e.pointerId === pointerId && far(e) && end();
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    end();
+    if (far(e) || !(e.target instanceof Element) || block.contains(e.target)) return;
+    block.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX, clientY }));
+    swallowClick(document.documentElement);
+  };
+  const cancel = (e: PointerEvent) => e.pointerId === pointerId && end();
+  const end = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', cancel);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', cancel);
+}
+
+/**
  * Saves a block let go somewhere new, timed as drag.drop: from letting go until it's saved, with its toast drawn. A save
  * refused resolves to nothing and isn't timed, nor is one that asked first (BothAsk.tsx), since that's a person's time.
  */

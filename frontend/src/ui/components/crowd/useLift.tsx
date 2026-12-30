@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { clickWherePressed } from '../weekgrid/drop';
 import { Lift } from './Lift';
 import type { Card } from './Lift';
 import { pressed } from './press';
@@ -56,6 +57,14 @@ export function useLift(host: {
   };
 
   return {
+    /** For the element a day is drawn on: a click that slides off a block is still one on it. */
+    day: {
+      onPointerDownCapture: (e: ReactPointerEvent<HTMLElement>) => {
+        // The block, not a button inside it, such as its × or Start early, which has a press of its own.
+        const block = (e.target as Element).closest<HTMLElement>('button, [data-block], [data-id], [data-raised]');
+        if (block?.matches('[data-block], [data-id], [data-raised]')) clickWherePressed(e, block);
+      },
+    },
     press,
     /** The same for a click, which from the keys or a screen reader is on the one block. */
     click: (e: MouseEvent) => e.detail > 0 && press(e.currentTarget, e),

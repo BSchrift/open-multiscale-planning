@@ -493,7 +493,7 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
           {drafted && draft && (
             <div className="panel wkpanel" role="group" aria-label={`Placing ${drafted.title}`}>
               <Placing
-                context={cur ? cur.context : drafted.title}
+                context={cur ? `${drafted.title}, ${cur.context}` : drafted.title}
                 draft={draft}
                 work={drafted.work}
                 model={model}
@@ -721,7 +721,7 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
 }
 
 /**
- * A task, planning or a block being placed: where its block sits, what's off about that spot, and Place here, or Move
+ * A task, planning or a block being placed: its name, with where a task belongs, where its block sits, what's off about that spot, and Place here, or Move
  * here for a block already on the calendar. left: a task's minutes still to place. problem: why it can't go there, in
  * place of the notes.
  */

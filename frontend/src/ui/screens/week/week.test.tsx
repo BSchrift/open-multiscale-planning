@@ -710,7 +710,7 @@ describe('Week on desktop', () => {
     const draft = await screen.findByRole('group', { name: /^Draft the summary, .*Enter places it\.$/ });
     expect(draft).toHaveClass('evdraft');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('group', { name: 'Placing Draft the summary' })).toBeVisible();
+    expect(within(screen.getByRole('group', { name: 'Placing Draft the summary' })).getByText(/^Draft the summary, /)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText(/^Placed Draft the summary, /)).toBeVisible();
     await waitFor(async () => expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't1')).toHaveLength(2));

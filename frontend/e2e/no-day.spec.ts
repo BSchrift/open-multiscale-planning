@@ -123,7 +123,8 @@ test.describe('phone', () => {
     await openNoDay(band);
     await expect(band).toHaveClass(/\bpinned\b/);
     const today = page.locator('.pane[aria-label="Today"]');
-    await today.evaluate((p) => p.scrollBy(0, 300));
+    // Clear of the page's end, where a shorter list would move it.
+    await today.evaluate((p) => p.scrollTo(0, (p.scrollHeight - p.clientHeight) / 2));
     const top = await today.evaluate((p) => p.scrollTop);
     const tall = (await band.boundingBox())!.height;
     await band.evaluate((el) => {

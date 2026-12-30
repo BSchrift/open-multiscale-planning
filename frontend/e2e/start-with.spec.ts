@@ -51,7 +51,8 @@ test('Stop for now asks where to start next time, Undo puts back the old line wi
       await expect(field).not.toBeFocused();
       await question.getByRole('button', { name: 'Save' }).click();
     }
-    await expect(page.getByText('Stopped after 1h. Added to Unscheduled.')).toBeVisible();
+    // The one that's up: stopped a second time, the first answer's can still be on its way out with the same words.
+    await expect(page.locator('.toast')).toContainText('Stopped after 1h. Added to Unscheduled.');
     await expect.poll(() => readRecord(page, 'task', 't1')).toMatchObject({ start_with: LINE, notes: 'Two pages.' });
   };
   await stop();

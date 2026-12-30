@@ -21,6 +21,11 @@ export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   else await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
+/** The row that todayRead can't wait for has come in too: only for a Today with no stretch planned, which always gets it. */
+export async function firstStretchRow(page: Page): Promise<void> {
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+}
+
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
 export function nowCard(page: Page, phone: boolean): Locator {
   return phone ? page.locator('.cev.raised:not(.settling)') : page.getByRole('region', { name: 'Current block' });

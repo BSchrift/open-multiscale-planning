@@ -8,7 +8,7 @@ import type { PlanChange } from './plan';
 import type { BlockRow, QueueRow } from './queries';
 import { getRecord, idMs, outcomeId } from './records';
 import type { Writer } from './records';
-import { isRepeating } from './schedule';
+import { deadlineOf, isRepeating, planOf } from './schedule';
 import { closeTask } from './tasks';
 import { ONE_OFFS_BUCKET } from './types';
 import type {
@@ -283,14 +283,15 @@ export function welcomeOptions(tasks: readonly Task[], milestones: readonly Mile
   const running = new Set(projects.filter((p) => p.state === 'active' && !p.deleted_at && p.start <= date).map((p) => p.id));
   const dueOf = new Map(milestones.filter((m) => !m.met_at && !m.dropped_at && !m.deleted_at).map((m) => [m.id, m.due]));
 
-  const once = (t: Task) => (t.schedule?.type === 'once' ? t.schedule : null);
-  const dateOf = (t: Task) => (t.kind === 'project' ? dueOf.get(t.milestone_id ?? '') : t.next_due ?? once(t)?.to ?? once(t)?.from) ?? '9999';
+  // A repeat's next date, or one an older app gave with no schedule.
+  const next = (t: Task) => (t.schedule?.type === 'once' ? null : t.next_due);
+  const dateOf = (t: Task) => (t.kind === 'project' ? dueOf.get(t.milestone_id ?? '') : next(t) ?? deadlineOf(t) ?? planOf(t)?.from) ?? '9999';
 
   const open = tasks.filter((t) => {
     if (t.done_at || t.cancelled_at || t.deleted_at) return false;
     if (t.kind === 'project') return running.has(t.project_id ?? '');
-    const opens = t.next_due ?? once(t)?.from;
-    // A one off that opens later, or a repeat not due yet, isn't for today.
+    const opens = next(t) ?? planOf(t)?.from;
+    // A one off planned for later, or a repeat not due yet, isn't for today. One due later can be done early.
     return t.kind === 'one_off' && !(t.schedule && opens && opens > date);
   });
 

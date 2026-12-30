@@ -1,12 +1,18 @@
 // A day's list: the tasks given that day with nothing placed on the calendar, worked out from each task, its blocks and
-// its finishes, with nothing stored. A task can have a day or a run of days, which is a plan; a deadline on one day; or
-// a time range on one day. The last two are musts. Missed, a plan reads From Mon and a must Overdue, on Today until it's
-// done or moved, and once its week is over it waits in beforeThisWeek for a new time.
+// its finishes, with nothing stored. A task can be planned for a day, a run of days or a time range on one day, and,
+// apart from that, have a deadline (planOf and deadlineOf in schedule.ts). The deadline only says when it must be done by:
+// with no day of its own still ahead, a task shows as due from three days before, its time not counted, and it's never kept
+// out of the week's work for having one. Missed, a plan reads From Mon and a must Overdue, on Today until it's done or
+// moved, and once its week is over it waits in beforeThisWeek for a new time.
 
 import type { Clock } from './clock';
-import { addDays, instantMs, isDay, localDate, localToMs, monthEnd, today, weekStart } from './dates';
-import { dueAsOf, isRepeating, setOnceDates, windowEnd } from './schedule';
-import type { BlockResult, Fields, Instant, LocalDate, Task, TaskCompletion, TimeOfDay } from './types';
+import { addDays, instantMs, localDate, localToMs, monthEnd, today, weekStart } from './dates';
+import { deadlineOf, dueAsOf, isRepeating, planOf, setOnceDates, windowEnd } from './schedule';
+import type { Between } from './schedule';
+import type { BlockResult, Fields, Instant, LocalDate, Task, TaskCompletion } from './types';
+
+export { betweenOf } from './schedule';
+export type { Between } from './schedule';
 
 /** How many days before its day a deadline joins the list. */
 export const DEADLINE_LEAD_DAYS = 3;
@@ -18,12 +24,6 @@ const MINUTES_PER_DAY = 24 * 60;
  * that day; or, on Today, a plan left from earlier this week (carried) or a must whose time has passed (overdue).
  */
 export type DayReason = 'own' | 'run' | 'deadline' | 'range' | 'carried' | 'overdue';
-
-/** A time range's ends, in minutes after midnight. One may be missing: "before 4pm" or "after 2pm". */
-export interface Between {
-  from: TimeOfDay | null;
-  to: TimeOfDay | null;
-}
 
 /** The parts of a block the list reads: blocksInRange's rows have them. */
 export interface DayBlock {
@@ -41,6 +41,10 @@ export interface DayListRow {
   /** A run's first day, with day its last. */
   from?: LocalDate;
   between?: Between;
+  /** Its deadline, where the day it's listed for is its plan's: 'Due Fri' beside its estimate. */
+  due?: LocalDate;
+  /** Here only because it's due, with no day it's planned for: its time isn't counted as the day's. */
+  unplanned?: true;
   /** Ticked on the day, so it folds away under "N done". */
   done: boolean;
   /** What it says in place of its estimate (NoDayRow). */
@@ -59,23 +63,11 @@ export interface NoDayRow extends DayListRow {
   canHaveDay: boolean;
 }
 
-/** When a task is for, as of a day. */
+/** When a task is planned for and due, as of a day. */
 interface When {
-  from: LocalDate;
-  to: LocalDate;
-  between: Between | null;
-  /** A must's end, when it's a deadline or a time range. */
-  dueMs: number | null;
-}
-
-const isMinute = (v: unknown): v is TimeOfDay => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MINUTES_PER_DAY;
-
-/** A task's time range, or null for none or one that can't be read, such as an end before its start. */
-export function betweenOf(task: Pick<Task, 'between_from' | 'between_to'>): Between | null {
-  const from = isMinute(task.between_from) ? task.between_from : null;
-  const to = isMinute(task.between_to) ? task.between_to : null;
-  if (from === null && to === null) return null;
-  return from !== null && to !== null && to <= from ? null : { from, to };
+  plan: { from: LocalDate; to: LocalDate; between: Between | null } | null;
+  /** The day it must be done by. A repeat with a deadline has only this: each of its dates is one. */
+  due: LocalDate | null;
 }
 
 /** Why a time range can't be used, or null. */
@@ -104,43 +96,64 @@ export function dayFields(from: LocalDate | null, to: LocalDate | null = null, o
 const dayEndMs = (day: LocalDate, zone: string) => localToMs(addDays(day, 1), 0, zone);
 
 /**
- * When a task is for as of a day: a one-time task's dates, or a repeat's date as of then (dueAsOf), a window across its
- * days. A deadline or a range needs one day; a set time wins over a range, and a repeat takes none.
+ * When a task is planned for and due as of a day: a one-time task's plan and deadline, or a repeat's date as of then
+ * (dueAsOf), a window across its days, which is its deadline instead when it has one. Null with neither.
  */
-function whenOf(task: Task, asOf: LocalDate, zone: string): When | null {
+function whenOf(task: Task, asOf: LocalDate): When | null {
   const s = task.schedule;
   if (!s) return null;
-  let from: LocalDate | null;
-  let to: LocalDate | null;
   if (s.type === 'once') {
-    from = isDay(s.from) ? s.from : null;
-    to = isDay(s.to) && from && s.to > from ? s.to : from;
-  } else {
-    from = dueAsOf(task, asOf);
-    to = s.type === 'window' ? windowEnd(s, from) : s.type === 'seasonal' && from ? monthEnd(from) : from;
+    const [plan, due] = [planOf(task), deadlineOf(task)];
+    return plan || due ? { plan: plan && { from: plan.from, to: plan.to ?? plan.from, between: plan.between }, due } : null;
   }
+  const from = dueAsOf(task, asOf);
+  const to = s.type === 'window' ? windowEnd(s, from) : s.type === 'seasonal' && from ? monthEnd(from) : from;
   if (!from || !to) return null;
-  const one = from === to;
-  const between = one && task.time == null && !isRepeating(task) ? betweenOf(task) : null;
-  if (between) return { from, to, between, dueMs: between.to === null ? dayEndMs(from, zone) : localToMs(from, between.to, zone) };
-  return { from, to, between: null, dueMs: one && task.deadline === true ? dayEndMs(from, zone) : null };
+  return from === to && task.deadline === true ? { plan: null, due: from } : { plan: { from, to, between: null }, due: null };
 }
+
+/** When a range's time is up: its end, or the end of its day with none. */
+const rangeEndMs = (day: LocalDate, { to }: Between, zone: string) => (to === null ? dayEndMs(day, zone) : localToMs(day, to, zone));
 
 /**
  * Why a task is on day's list, or null when it isn't. `at` is now, or when it was ticked, so a must done in time keeps
- * its kind. A leftover shows only on Today, and only from this week; a deadline's lead days only from today on.
+ * its kind. A leftover shows only on Today, and only from this week; a deadline's lead days only from today on, and only
+ * with no day it's planned for still ahead, since it waits for that one.
  */
-function reasonOn(when: When, day: LocalDate, todayDate: LocalDate, at: number): DayReason | null {
+function reasonOn({ plan, due }: When, day: LocalDate, todayDate: LocalDate, at: number, zone: string): DayReason | null {
   const week = weekStart(todayDate);
-  if (when.dueMs !== null) {
-    const missed = at >= when.dueMs;
-    if (when.from === day) return missed ? 'overdue' : when.between ? 'range' : 'deadline';
-    if (day === todayDate && when.from < day) return when.from >= week ? 'overdue' : null;
-    const lead = !when.between && day >= todayDate && day < when.from && day >= addDays(when.from, -DEADLINE_LEAD_DAYS);
-    return lead ? 'deadline' : null;
+  const leftover = (from: LocalDate) => day === todayDate && from < day && from >= week;
+  const late = !!due && at >= dayEndMs(due, zone);
+  if (plan?.between) {
+    const missed = at >= rangeEndMs(plan.from, plan.between, zone);
+    if (plan.from === day) return missed ? 'overdue' : 'range';
+    if (leftover(plan.from)) return 'overdue';
+  } else if (plan && plan.from <= day && day <= plan.to) {
+    if (due === day) return late ? 'overdue' : 'deadline';
+    if (late && day === todayDate) return 'overdue';
+    return plan.from === plan.to ? 'own' : 'run';
   }
-  if (when.from <= day && day <= when.to) return when.from === when.to ? 'own' : 'run';
-  return day === todayDate && when.to < day && when.to >= week ? 'carried' : null;
+  if (plan && plan.to >= todayDate) return null;
+  if (due) {
+    if (due === day) return late ? 'overdue' : 'deadline';
+    if (leftover(due)) return 'overdue';
+    if (day >= todayDate && day < due && day >= addDays(due, -DEADLINE_LEAD_DAYS)) return 'deadline';
+  }
+  return plan && leftover(plan.to) ? 'carried' : null;
+}
+
+/** A row's day, and what else the list says of it, from why it's there. */
+function rowOf(task: Task, { plan, due }: When, reason: DayReason): Omit<DayListRow, 'done'> {
+  const forDue = !!due && (reason === 'deadline' || (reason === 'overdue' && !plan?.between));
+  return {
+    task,
+    reason,
+    day: forDue ? due : plan!.to,
+    ...(!forDue && plan!.from !== plan!.to ? { from: plan!.from } : {}),
+    ...(!forDue && plan!.between ? { between: plan!.between } : {}),
+    ...(!forDue && due ? { due } : {}),
+    ...(forDue && !plan && !isRepeating(task) ? { unplanned: true as const } : {}),
+  };
 }
 
 /**
@@ -152,6 +165,9 @@ function held(blocks: readonly DayBlock[] | undefined, task: Task, occurrence: L
     (b) => b.result !== 'partly' && b.result !== 'not' && (!isRepeating(task) || localDate(b.start, zone) >= occurrence || instantMs(b.end) > now),
   );
 }
+
+/** The day a block has to be on or after to be for a repeat's date. */
+const firstDay = ({ plan, due }: When): LocalDate => plan?.from ?? due!;
 
 function byTask(blocks: readonly DayBlock[]): Map<string, DayBlock[]> {
   const map = new Map<string, DayBlock[]>();
@@ -207,17 +223,13 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
     const doneAt = isRepeating(task) ? finish?.done_at : task.done_at && localDate(task.done_at, zone) === day ? task.done_at : undefined;
     if (!isRepeating(task) && task.done_at && !doneAt) continue;
     // A repeat ticked on the day is on it for the date that tick used up.
-    const when = whenOf(finish ? { ...task, next_due: finish.previous_next ?? null } : task, day, zone);
+    const when = whenOf(finish ? { ...task, next_due: finish.previous_next ?? null } : task, day);
     if (!when) continue;
     const at = doneAt ? instantMs(doneAt) : now;
-    const reason = reasonOn(when, day, todayDate, at);
-    if (!reason || held(blocksOf.get(task.id), task, when.from, now, zone)) continue;
+    const reason = reasonOn(when, day, todayDate, at, zone);
+    if (!reason || held(blocksOf.get(task.id), task, firstDay(when), now, zone)) continue;
     const row: DayListRow = {
-      task,
-      reason,
-      day: when.to,
-      ...(when.from !== when.to ? { from: when.from } : {}),
-      ...(when.between ? { between: when.between } : {}),
+      ...rowOf(task, when, reason),
       done: !!doneAt,
       ...(finish ? { completion: finish } : {}),
     };
@@ -255,24 +267,26 @@ export function rangesOn(tasks: readonly Task[], day: LocalDate, clock: Clock): 
   const out: DayRange[] = [];
   for (const task of tasks) {
     if (!listed(task)) continue;
-    const when = whenOf(task, day, zone);
-    if (!when?.between || when.from !== day) continue;
+    const plan = whenOf(task, day)?.plan;
+    if (!plan?.between || plan.from !== day) continue;
     const done = !!task.done_at;
-    out.push({ task, between: when.between, done, missed: !done && now >= when.dueMs! });
+    out.push({ task, between: plan.between, done, missed: !done && now >= rangeEndMs(day, plan.between, zone) });
   }
   return out.sort((a, b) => (a.between.from ?? 0) - (b.between.from ?? 0) || (a.between.to ?? MINUTES_PER_DAY) - (b.between.to ?? MINUTES_PER_DAY));
 }
 
 /**
- * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
- * of whose days is from this week's start on. Unscheduled and Needs a new time leave such a task to the list. A day
- * before this week counts as none, so the task waits there for a new time.
+ * Whether an open task has a day it's planned for, a run or a time range, the last of whose days is from this week's
+ * start on. Unscheduled and Needs a new time leave such a task to that day's list. A day before this week counts as none,
+ * so the task waits there for a new time, and so does a deadline, which plans nothing. A repeat's date is its plan, a
+ * deadline or not.
  */
 export function onDayList(task: Task, clock: Clock): boolean {
   if (!listed(task) || task.done_at) return false;
   const todayDate = today(clock);
-  const when = whenOf(task, todayDate, clock.zone());
-  return !!when && when.to >= weekStart(todayDate);
+  const when = whenOf(task, todayDate);
+  const last = when?.plan?.to ?? (isRepeating(task) ? when?.due : null);
+  return !!last && last >= weekStart(todayDate);
 }
 
 /**
@@ -290,7 +304,8 @@ export function canHaveDay(task: Task, blocks: readonly DayBlock[]): boolean {
  */
 export function backOnList(task: Task, blockStart: Instant, clock: Clock): boolean {
   if (!onDayList(task, clock)) return false;
-  return !isRepeating(task) || localDate(blockStart, clock.zone()) >= (whenOf(task, today(clock), clock.zone())?.from ?? '');
+  const when = isRepeating(task) && whenOf(task, today(clock));
+  return !when || localDate(blockStart, clock.zone()) >= firstDay(when);
 }
 
 /**
@@ -306,17 +321,13 @@ export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock
   const rows: DayListRow[] = [];
   for (const task of tasks) {
     if (!listed(task) || task.done_at) continue;
-    const when = whenOf(task, todayDate, zone);
-    if (!when || when.to >= week) continue;
-    if (held(blocksOf.get(task.id), task, when.from, now, zone)) continue;
-    rows.push({
-      task,
-      reason: when.dueMs === null ? 'carried' : 'overdue',
-      day: when.to,
-      ...(when.from !== when.to ? { from: when.from } : {}),
-      ...(when.between ? { between: when.between } : {}),
-      done: false,
-    });
+    const when = whenOf(task, todayDate);
+    if (!when) continue;
+    const { plan, due } = when;
+    // Planned from then on, or due then with no day gone by, it isn't left over.
+    if ((plan?.to ?? due!) >= week) continue;
+    if (held(blocksOf.get(task.id), task, firstDay(when), now, zone)) continue;
+    rows.push({ ...rowOf(task, when, plan?.between || (due && due < week) ? 'overdue' : 'carried'), done: false });
   }
   return rows.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.task.id < b.task.id ? -1 : 1));
 }

@@ -8,10 +8,9 @@ import { sharedSql, tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
-import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Practice, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
+import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, PlannedFor, Practice, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
-import { isDay } from './dates';
-import { betweenOf } from './dayList';
+import { deadlineOf, planOf } from './schedule';
 
 /** A block as Today and Week draw it, with its task's or practice's title and its answer. */
 const BLOCK_ROW = `
@@ -38,7 +37,8 @@ const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')
 // read crosses the bridge as small as it can, all in one json_extract, which parses each record once.
 const SEARCH_ROW = `
     SELECT id, type, json_extract(data, '$.title', '$.notes', '$.body', '$.tags', '$.kind', '$.project_id', '$.home.id', '$.task_id',
-      '$.done_at', '$.cancelled_at', '$.next_due', '$.schedule.from', '$.saved_on', '$.deleted_at') AS fields`;
+      '$.done_at', '$.cancelled_at', '$.next_due', '$.schedule.from', '$.saved_on', '$.deleted_at',
+      '$.deadline', '$.planned_for.from') AS fields`;
 
 /**
  * Finished's tag filter: with :tags a JSON list of names, a task with any of them, or every one when :match is 'all'.
@@ -49,13 +49,19 @@ const FINISHED_TAGS = `(:tags IS NULL OR (
         SELECT COUNT(DISTINCT j.value) FROM json_each(t.tags) j WHERE j.value IN (SELECT value FROM json_each(:tags))
       ) >= CASE :match WHEN 'all' THEN json_array_length(:tags) ELSE 1 END)`;
 
+/** A Later task whose own day is only its deadline, which says nothing of when it's for (later.ts). It has a day to come back. */
+const DUE_ONLY = (r: string) => `(json_extract(${r}.data, '$.deadline') IS 1 AND json_extract(${r}.data, '$.later_until') IS NOT NULL
+          AND COALESCE(json_extract(${r}.data, '$.planned_for'), json_extract(${r}.data, '$.time'), json_extract(${r}.data, '$.between_from'), json_extract(${r}.data, '$.between_to')) IS NULL)`;
+
 /**
  * A task's data as Later reads it, from a query on records (later.ts): with later_on and later_until left out when
- * something written since says it's for now. A date given or taken off moves next_due's clock past the mark's, and a
+ * something written since says it's for now. A date given or taken off moves next_due's clock past the mark's, a plan
+ * beside a deadline has a clock of its own, and a
  * pick from :this_week on or a block not yet started at :now is a record of its own. Only marked tasks look further.
  */
 const laterData = (r: string) => `CASE WHEN json_extract(${r}.data, '$.later_on') IS NOT NULL AND (
-        COALESCE(json_extract(${r}.clocks, '$.next_due'), '') > json_extract(${r}.clocks, '$.later_on')
+        (COALESCE(json_extract(${r}.clocks, '$.next_due'), '') > json_extract(${r}.clocks, '$.later_on') AND NOT ${DUE_ONLY(r)})
+        OR (json_extract(${r}.data, '$.planned_for') IS NOT NULL AND json_extract(${r}.clocks, '$.planned_for') > json_extract(${r}.clocks, '$.later_on'))
         OR EXISTS (SELECT 1 FROM week_pick lp WHERE lp.task_id = ${r}.id AND lp.week_start >= :this_week AND lp.deleted_at IS NULL)
         OR EXISTS (SELECT 1 FROM time_block lb WHERE lb.task_id = ${r}.id AND lb.start > :now
                    AND lb.started_at IS NULL AND lb.cancelled IS NOT 1 AND lb.deleted_at IS NULL))
@@ -63,7 +69,7 @@ const laterData = (r: string) => `CASE WHEN json_extract(${r}.data, '$.later_on'
 
 export const SQL = {
   inbox: `
-    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags, schedule, deadline, between_from, between_to,
+    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags, schedule, deadline, time, between_from, between_to, planned_for,
       (SELECT b.start FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_start,
       (SELECT b.end FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_end
     FROM task
@@ -568,11 +574,13 @@ export interface InboxRow {
   /** Its first block still on the calendar, which hold to create gives it. */
   block_start: Instant | null;
   block_end: Instant | null;
-  /** Its day, deadline or time range, from Capture: the row says it, and those rows come first. */
+  /** Its day or time range and its deadline, from Capture: the row says them, and those rows come first. */
   schedule: TaskSchedule | null;
   deadline: true | null;
+  time: TimeOfDay | null;
   between_from: TimeOfDay | null;
   between_to: TimeOfDay | null;
+  planned_for: PlannedFor | null;
 }
 
 /** A task's attachments, in the order they were added. */
@@ -669,18 +677,19 @@ export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
     tags: readTags(row.tags),
     schedule: readObject<TaskSchedule>(row.schedule),
     deadline: row.deadline ? (true as const) : null,
+    planned_for: readObject<PlannedFor>(row.planned_for),
   }));
 }
 
 /**
- * The Inbox as its list shows it: the items given a day first, by day, a time range before the day's others by its
- * start, then the rest in their own order. Process keeps the Inbox's own order, so an item given a day there stays put.
+ * The Inbox as its list shows it: the items given a day or a deadline first, by the sooner, a time range before the
+ * day's others by its start, then the rest in their own order. Process keeps the Inbox's own order, so an item given a day there stays put.
  */
 export function datedFirst(rows: readonly InboxRow[]): InboxRow[] {
   const key = (r: InboxRow) => {
-    const day = r.schedule?.type === 'once' && isDay(r.schedule.from) ? r.schedule.from : null;
-    const between = betweenOf(r);
-    return day ? `${day} ${String(between ? (between.from ?? 0) : 24 * 60).padStart(4, '0')}` : '~';
+    const [plan, due] = [planOf(r), deadlineOf(r)];
+    const day = [plan?.from, due].filter((d) => !!d).sort()[0];
+    return day ? `${day} ${String(plan?.between && day === plan.from ? (plan.between.from ?? 0) : 24 * 60).padStart(4, '0')}` : '~';
   };
   // Array sort is stable, so each part keeps the Inbox's own order.
   return [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
@@ -756,7 +765,7 @@ export interface SearchRow {
 export async function searchRows(sql: Sql, ids?: readonly string[]): Promise<SearchRow[]> {
   const rows = await sql.all<{ id: string; type: string; fields: string }>(ids ? SQL.searchChanged : SQL.searchList, ids ? { ids: JSON.stringify(ids) } : {});
   return rows.map(({ id, type, fields }) => {
-    const [title, notes, body, tags, kind, project, home, task, done, cancelled, due, from, saved, deleted] = JSON.parse(fields) as unknown[];
+    const [title, notes, body, tags, kind, project, home, task, done, cancelled, due, from, saved, deleted, deadline, planned] = JSON.parse(fields) as unknown[];
     const text = (x: unknown) => (typeof x === 'string' ? x : null);
     return {
       id,
@@ -769,7 +778,8 @@ export async function searchRows(sql: Sql, ids?: readonly string[]): Promise<Sea
       task_id: text(task),
       done_at: text(done),
       cancelled_at: text(cancelled),
-      day: text(due) ?? text(from) ?? text(saved),
+      // The day it's planned for, else its deadline.
+      day: (deadline === true ? text(planned) : null) ?? text(due) ?? text(from) ?? text(saved),
       deleted: deleted != null,
     };
   });

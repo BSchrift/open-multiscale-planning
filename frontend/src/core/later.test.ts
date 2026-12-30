@@ -3,6 +3,8 @@ import { formatClock } from './clock';
 import { fixedClock } from './clock';
 import { backSince, backWords, bringBack, canBeLater, isLater, laterChoices, setLater, untilWords } from './later';
 import { applyPlanChange } from './plan';
+import { whenSet } from './schedule';
+import { saveTask } from './tasks';
 import { oneOffTasks } from './queries';
 import { applyRemote, getRecord, transact, weekPickId } from './records';
 import type { Task } from './types';
@@ -217,6 +219,27 @@ describe('setLater and bringBack', () => {
     });
     expect((await getRecord(db, 'week_pick', weekPickId('2026-12-07', 'passport')))?.deleted_at).toBeNull();
     expect((await getRecord(db, 'time_block', 'b-ahead'))?.cancelled).toBeFalsy();
+  });
+
+  it('keeps a deadline, taking off the day it was planned for, and brings it back three days before', async () => {
+    const { clock, db } = await setup();
+    const due = { schedule: { type: 'once' as const, from: '2026-12-21', to: null }, next_due: '2026-12-21', deadline: true };
+    await transact(db, clock, (w) => w.set('task', 'fence', { ...due, planned_for: { from: '2026-12-11' } }));
+    await transact(db, clock, (w) => setLater(w, ['fence'], null, clock));
+    expect(await getRecord(db, 'task', 'fence')).toMatchObject({ ...due, planned_for: null, later_on: TODAY, later_until: '2026-12-18' });
+    const fence = await listed(db, 'fence');
+    expect([isLater(fence, TODAY), isLater(fence, '2026-12-17'), isLater(fence, '2026-12-18'), backSince(fence, '2026-12-18')]).toEqual([true, true, false, '2026-12-18']);
+    // Its deadline moved up brings it back sooner, wherever that was done; a day it's planned for brings it back now.
+    await transact(db, clock, (w) => saveTask(w, 'fence', whenSet(fence, null, '2026-12-15'), clock));
+    const moved = await listed(db, 'fence');
+    expect([isLater(moved, TODAY), isLater(moved, '2026-12-12')]).toEqual([true, false]);
+    await transact(db, clock, (w) => saveTask(w, 'fence', whenSet(moved, { from: '2026-12-10', to: null, time: null, between: null }, '2026-12-15'), clock));
+    expect(isLater(await listed(db, 'fence'), TODAY)).toBe(false);
+
+    const again = await setup();
+    await transact(again.db, again.clock, (w) => w.set('task', 'fence', { ...due, planned_for: { from: '2026-12-11' } }));
+    await transact(again.db, again.clock, async (w) => applyPlanChange(w, await setLater(w, ['fence'], null, again.clock)));
+    expect(await getRecord(again.db, 'task', 'fence')).toMatchObject({ ...due, planned_for: { from: '2026-12-11' }, later_on: null });
   });
 
   it("leaves a repeating one off or a project's task alone", async () => {

@@ -684,7 +684,7 @@ describe('saveTask', () => {
     await transact(db, clock, (w) => saveTask(w, 't', dayFields('2026-11-11', null, { between: { from: 540, to: 720 } }), clock));
     expect(await picked(db)).toContain('2026-11-02');
     // Its deadline stays with it, so a new day is still only when it's due.
-    await transact(db, clock, (w) => w.set('task', 't', { deadline: true }));
+    await transact(db, clock, (w) => w.set('task', 't', { deadline: true, between_from: null, between_to: null }));
     await transact(db, clock, (w) => saveTask(w, 't', { schedule: { type: 'once', from: '2026-11-12', to: null }, next_due: '2026-11-12' }, clock));
     expect(await picked(db)).toContain('2026-11-02');
   });

@@ -38,7 +38,7 @@ describe('rowWords', () => {
   it("shows a row's estimate, or its set time, and says it in words", () => {
     expect(rowWords(row({}, { estimate_min: 15 }), WED)).toEqual({ meta: '15m', said: '15 minutes', overdue: false, clock: false });
     expect(rowWords(row({}, { estimate_min: 90 }), WED)).toMatchObject({ meta: '1h 30m', said: '1 hour 30 minutes' });
-    expect(rowWords(row({}, { estimate_min: 15, time: 600 }), WED)).toMatchObject({ meta: '10am', said: 'at 10am' });
+    expect(rowWords(row({}, { estimate_min: 15, time: 600, schedule: { type: 'once', from: WED } }), WED)).toMatchObject({ meta: '10am', said: 'at 10am' });
     expect(rowWords(row(), WED)).toEqual({ meta: '', said: '', overdue: false, clock: false });
   });
 
@@ -49,6 +49,9 @@ describe('rowWords', () => {
   it('says where a leftover is from, when a deadline is due, and the days of a run', () => {
     expect(rowWords(row({ reason: 'carried', day: '2026-12-07' }), WED)).toMatchObject({ meta: 'From Mon', said: 'carried from Monday' });
     expect(rowWords(row({ reason: 'deadline', day: WED }), WED)).toMatchObject({ meta: 'Due today', said: 'due today' });
+    // Planned for the day, its estimate and then its deadline.
+    expect(rowWords(row({ day: WED, due: '2026-12-11' }, { estimate_min: 20 }), WED)).toMatchObject({ meta: '20m · Due Fri', said: '20 minutes, due Friday' });
+    expect(rowWords(row({ reason: 'carried', day: '2026-12-07', due: '2026-12-18' }), WED)).toMatchObject({ meta: 'From Mon · Due Fri Dec 18', said: 'carried from Monday, due Friday Dec 18' });
     expect(rowWords(row({ reason: 'deadline', day: '2026-12-11' }), WED)).toMatchObject({ meta: 'Due Fri', said: 'due Friday' });
     expect(rowWords(row({ reason: 'run', from: '2026-12-08', day: '2026-12-10' }), WED)).toMatchObject({ meta: 'Tue to Thu', said: 'any day Tuesday to Thursday' });
   });
@@ -108,6 +111,11 @@ describe('whenWords', () => {
     expect(whenWords(once(WED, '2026-12-11'), WED)).toMatchObject({ shown: 'Today to Fri', said: 'today to Friday' });
     expect(whenWords({ ...once('2026-12-11'), deadline: true }, WED)).toMatchObject({ shown: 'Due Fri', said: 'due Friday' });
     expect(whenWords({ ...once(WED), deadline: true }, WED)).toMatchObject({ shown: 'Due today', said: 'due today' });
+    // A plan and a deadline, each said.
+    const both = (from: string, due: string) => whenWords({ ...once(due), deadline: true, planned_for: { from } }, WED);
+    expect(both('2026-12-10', '2026-12-11')).toMatchObject({ shown: 'Tomorrow, due Fri', said: 'tomorrow, due Friday' });
+    expect(both(WED, '2026-12-18')).toMatchObject({ shown: 'Today, due Dec 18', said: 'today, due Friday Dec 18' });
+    expect(both(WED, '2026-12-10')).toMatchObject({ shown: 'Today, due tomorrow' });
     expect(whenWords({ ...once(WED), between_from: 900, between_to: 1020 }, WED)).toEqual({ shown: 'Today, 3pm to 5pm', said: 'today, between 3pm and 5pm', clock: true });
     expect(whenWords({ ...once('2026-12-11'), between_to: 960 }, WED)).toMatchObject({ shown: 'Fri, before 4pm', clock: true });
   });

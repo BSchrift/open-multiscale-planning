@@ -471,6 +471,20 @@ describe('one offs at a time of day', () => {
   const blocks = async (t: Awaited<ReturnType<typeof setup>>, task = 'pass') =>
     (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === task && !b.cancelled).map((b) => [b.id, b.start, b.end]);
 
+  it('lands on the day it is planned for, not its deadline, whose day an app from before the two were apart has', async () => {
+    const due = { schedule: { type: 'once' as const, from: '2026-12-04' }, next_due: '2026-12-04', deadline: true };
+    const t = await setup(FRI, passport({ ...due, time: null, planned_for: { from: '2026-12-02', time: 9 * 60 } }));
+    await t.place();
+    expect((await blocks(t)).map((b) => b[0])).toEqual(['due:pass:2026-12-02']);
+    // With no day it's planned for there's nothing to land, and one from before lands at its time on its day, as it did.
+    const none = await setup(FRI, passport({ ...due, time: null }));
+    await none.place();
+    expect(await blocks(none)).toEqual([]);
+    const old = await setup(FRI, passport(due));
+    await old.place();
+    expect((await blocks(old)).map((b) => b[0])).toEqual(['due:pass:2026-12-04']);
+  });
+
   it('lands at its time on its one date, under the day id, with the lowest clocks', async () => {
     const t = await setup(FRI, passport());
     const done = await t.place();

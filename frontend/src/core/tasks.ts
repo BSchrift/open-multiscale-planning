@@ -8,12 +8,13 @@ import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStar
 import type { Params, Sql } from './db';
 import { applyPlanChange, restoreProject, undoLastChange } from './plan';
 import type { PlanChange, ProjectPlan, RecordWrite, ScheduledWork } from './plan';
-import { futureBlocks, futurePicks, tasksOfProject } from './queries';
+import { isLater, laterUntil } from './later';
+import { futureBlocks, futurePicks, laterTask, tasksOfProject } from './queries';
 import { getRecord, listRecords, weekPickId } from './records';
 import { GRID } from './slots';
 import type { Writer } from './records';
-import { blocksToRelease, isRepeating, retick, tick, untick } from './schedule';
-import type { Fields, Instant, LocalDate, Minutes, Practice, SlipEntry, Task, TaskCompletion, TaskSchedule, TimeBlock, WeekPick } from './types';
+import { blocksToRelease, isRepeating, planOf, retick, tick, untick } from './schedule';
+import type { Fields, Instant, LocalDate, Minutes, Practice, SlipEntry, Task, TaskCompletion, TimeBlock, WeekPick } from './types';
 
 export type TaskClose = 'done' | 'cancelled' | 'deleted';
 
@@ -52,19 +53,26 @@ export async function deleteTasks(w: Writer, ids: readonly string[], clock: Cloc
 }
 
 /**
- * Writes a task's fields. A new day after a week it's picked for, from this week on, takes that pick off in the same
- * change: the day says when it's for and counts it in its own week, so the pick would count it twice. A deadline leaves
- * the picks, as the work can come before it. Returns the exact reverse, for Undo.
+ * Writes a task's fields. A new day it's planned for, after a week it's picked for from this week on, takes that pick off
+ * in the same change: the day says when it's for and counts it in its own week, so the pick would count it twice. A
+ * deadline leaves the picks, as the work can come before it, and leaves a Later task in Later, which it comes back from
+ * in time. Returns the exact reverse, for Undo.
  */
 export async function saveTask(w: Writer, taskId: string, fields: Fields<'task'>, clock: Clock): Promise<PlanChange> {
   const writes: RecordWrite[] = [{ type: 'task', id: taskId, fields }];
   const task = await getRecord(w.sql, 'task', taskId);
-  const dayOf = (s: TaskSchedule | null | undefined) => (s?.type === 'once' ? s.from : null);
-  const day = dayOf(fields.schedule);
-  if (day && day !== dayOf(task?.schedule) && !('deadline' in fields ? fields.deadline : task?.deadline)) {
+  const after = { ...task, ...fields } as Task;
+  const day = planOf(after)?.from;
+  if (day && day !== (task && planOf(task)?.from)) {
     for (const p of await futurePicks(w.sql, { task_id: taskId, week_start: thisWeek(clock) })) {
       if (p.week_start < weekStart(day)) writes.push({ type: 'week_pick', id: p.id, fields: { deleted_at: nowInstant(clock) } });
     }
+  }
+  // Planned, or back already, it's live, and the mark goes, so nothing written later brings that back.
+  if (task?.later_on && !('later_on' in fields) && ['next_due', 'planned_for'].some((f) => f in fields)) {
+    const marked = await laterTask(w.sql, { id: taskId, this_week: thisWeek(clock), now: nowInstant(clock) });
+    const waits = !day && !!marked && isLater(marked, today(clock));
+    writes[0]!.fields = { ...fields, ...(waits ? { later_until: laterUntil({ ...after, later_until: marked.later_until ?? null }) } : { later_on: null, later_until: null }) };
   }
   return applyPlanChange(w, { writes });
 }

@@ -533,6 +533,19 @@ describe('the candidates for a week', () => {
     expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['in', 'spans', 'no-time']);
   });
 
+  it("doesn't start one due in the week as picked, but suggests it, a project's task too; planned for a day in it, it's picked", () => {
+    const due = (id: string, by: string, fields: Partial<Task> = {}) => task(id, null, 1, { kind: 'one_off', project_id: null, schedule: { type: 'once', from: by, to: null }, deadline: true, ...fields });
+    const list = [due('due', '2026-11-06'), due('gone', '2026-10-30'), due('later', '2026-11-20'), due('planned', '2026-11-20', { planned_for: { from: '2026-11-04' } })];
+    expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['planned']);
+    const p = reportPlan();
+    p.tasks = [task('own', null, 2, { schedule: { type: 'once', from: '2026-11-05', to: null }, deadline: true })];
+    expect(suggestions([p], list.slice(0, 3), week({ freeMin: 6000, aims: { report: 0 } }), context())).toEqual({
+      own: { minutes: 120, why: 'Suggested: due Nov 5' },
+      due: { minutes: 60, why: 'Suggested: due Nov 6' },
+      gone: { minutes: 60, why: 'Suggested: due Oct 30' },
+    });
+  });
+
   it('starts a project task or an Inbox item given a day in the week as picked too', () => {
     const on = (from: string) => ({ schedule: { type: 'once' as const, from, to: null } });
     const list = [

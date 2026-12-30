@@ -323,7 +323,7 @@ function spyReads(db: Db): () => string[] {
   const seen: string[] = [];
   const all = db.all.bind(db);
   db.all = ((sql: string, params?: Record<string, unknown>) => {
-    if (sql.includes("'$.deleted_at') AS fields")) seen.push(sql.includes('json_each(:ids)') ? 'searchChanged' : 'searchList');
+    if (sql.includes("'$.planned_for.from') AS fields")) seen.push(sql.includes('json_each(:ids)') ? 'searchChanged' : 'searchList');
     return all(sql, params as never);
   }) as Db['all'];
   return () => seen.splice(0);

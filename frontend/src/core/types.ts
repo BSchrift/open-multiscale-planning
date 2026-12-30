@@ -116,6 +116,15 @@ export type TaskSchedule =
   /** Complex calendar rule, as an RFC 5545 RRULE string. */
   | { type: 'rule'; rrule: string; anchor: LocalDate };
 
+/** A day, or a run to another, with a set time or a time range on one day: the fields a task with no deadline has itself. */
+export interface PlannedFor {
+  from: LocalDate;
+  to?: LocalDate | null;
+  time?: TimeOfDay | null;
+  between_from?: TimeOfDay | null;
+  between_to?: TimeOfDay | null;
+}
+
 export interface Task extends BaseRecord {
   kind: TaskKind;
   project_id?: string | null;
@@ -142,6 +151,12 @@ export interface Task extends BaseRecord {
    */
   between_from?: TimeOfDay | null;
   between_to?: TimeOfDay | null;
+  /**
+   * When it's planned for, for a task with a deadline, whose own day above is the deadline: read only while `deadline` is
+   * true, through planOf (schedule.ts). Without one the plan is that day itself. One value, so two devices' plans never
+   * mix. Apps from before it keep it unread, and show the deadline alone.
+   */
+  planned_for?: PlannedFor | null;
   done_at?: Instant | null;
   cancelled_at?: Instant | null;
   /**

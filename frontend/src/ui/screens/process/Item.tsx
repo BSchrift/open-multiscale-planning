@@ -132,7 +132,7 @@ export function Item(props: {
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
   const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
-  const when = once ? dayWhen(task, once) : '';
+  const when = once ? dayWhen(task) : '';
   // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
   const hadDate = useRef(!!once);
   useLayoutEffect(() => {

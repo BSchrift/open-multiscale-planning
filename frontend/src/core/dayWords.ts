@@ -1,10 +1,11 @@
 // What a day's list says: its title, the short meta each row shows and the words a screen reader hears for it, and the
 // heading's count. Screens draw these; nothing here is stored.
 
-import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, addWeeks, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
-import type { LocalDate, Minutes, Task } from './types';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong } from './dates';
+import { deadlineOf, isRepeating, planOf } from './schedule';
+import type { WhenFields } from './schedule';
+import type { LocalDate, Minutes } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
 export function dayListTitle(day: LocalDate, today: LocalDate): string {
@@ -58,6 +59,18 @@ export interface RowWords {
 
 /** The meta a row shows and says: why it's on the list where that's news, else its set time or estimate. */
 export function rowWords(row: DayListRow, today: LocalDate): RowWords {
+  const words = whyWords(row, today);
+  const due = row.due && dueWords(row.due, today);
+  return due ? { ...words, meta: [words.meta, due.shown].filter(Boolean).join(' · '), said: [words.said, due.said].filter(Boolean).join(', ') } : words;
+}
+
+/** 'Due today', 'Due Fri' in the six days ahead, else 'Due Fri Nov 20'; said in full. */
+export function dueWords(due: LocalDate, today: LocalDate): { shown: string; said: string } {
+  const day = due === today ? { shown: 'today', said: 'today' } : due > today && due < addDays(today, 7) ? { shown: formatWeekday(due), said: formatWeekdayLong(due) } : dayWords(due, today);
+  return { shown: `Due ${day.shown}`, said: `due ${day.said}` };
+}
+
+function whyWords(row: DayListRow, today: LocalDate): RowWords {
   const none = { overdue: false, clock: false };
   const dayName = (d: LocalDate) => (d === today ? 'today' : formatWeekdayLong(d));
   switch (row.reason) {
@@ -77,7 +90,8 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
       return { meta: `${formatWeekday(row.from!)} to ${formatWeekday(row.day)}`, said: `any day ${formatWeekdayLong(row.from!)} to ${formatWeekdayLong(row.day)}`, ...none };
     default: {
       if (row.news) return { meta: row.news, said: timesSaid(row.news), ...none };
-      if (row.task.time != null) return { meta: formatTimeOfDay(row.task.time), said: `at ${formatTimeOfDay(row.task.time)}`, ...none };
+      const time = isRepeating(row.task) ? row.task.time : planOf(row.task)?.time;
+      if (time != null) return { meta: formatTimeOfDay(time), said: `at ${formatTimeOfDay(time)}`, ...none };
       const minutes = minutesOf(row);
       return minutes ? { meta: formatMinutes(minutes), said: minutesSaid(minutes), ...none } : { meta: '', said: '', ...none };
     }
@@ -99,8 +113,10 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
     const done = `${rows.length} done`;
     return { shown: done, said: done };
   }
-  const total = open.reduce((sum, r) => sum + (minutesOf(r) ?? 0), 0);
-  const unknown = open.filter((r) => !minutesOf(r)).length;
+  // One here only because it's due isn't planned for the day, so its time isn't the day's.
+  const planned = open.filter((r) => !r.unplanned);
+  const total = planned.reduce((sum, r) => sum + (minutesOf(r) ?? 0), 0);
+  const unknown = planned.filter((r) => !minutesOf(r)).length;
   const tasks = `${open.length} task${open.length === 1 ? '' : 's'}`;
   const shown = total ? `${open.length} · ${formatMinutes(total)}${unknown ? '+' : ''}` : `${open.length}`;
   const said = [tasks, total ? minutesSaid(total) : '', unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : ''].filter(Boolean).join(', ');
@@ -116,25 +132,22 @@ export function dayWords(d: LocalDate, today: LocalDate): { shown: string; said:
 }
 
 /**
- * When a task is for, as an Inbox row says it: its day or run, 'Due Fri' for a deadline, or 'Today, 3pm to 5pm' for a
- * time range, shown with the clock. Null with no day, and for a repeat, whose dates say themselves elsewhere.
+ * When a task is for, as an Inbox row says it: its day or run, or 'Today, 3pm to 5pm' for a time range, shown with the
+ * clock, then its deadline, 'Fri, due Dec 18' or 'Due Fri' alone. Null with neither, and for a repeat, whose dates say
+ * themselves elsewhere.
  */
-export function whenWords(
-  task: Pick<Task, 'schedule' | 'deadline' | 'between_from' | 'between_to'>,
-  today: LocalDate,
-): { shown: string; said: string; clock: boolean } | null {
-  const s = task.schedule;
-  if (s?.type !== 'once' || !isDay(s.from)) return null;
-  const from = dayWords(s.from, today);
-  if (isDay(s.to) && s.to > s.from) {
-    const to = dayWords(s.to, today);
-    return { shown: `${from.shown} to ${to.shown}`, said: `${from.said} to ${to.said}`, clock: false };
-  }
-  const between = betweenOf(task);
-  if (between) {
-    const h = hours(between);
-    return { shown: `${from.shown}, ${h.shown}`, said: `${from.said}, ${h.said}`, clock: true };
-  }
-  if (task.deadline === true) return { shown: `Due ${from.said === 'today' || from.said === 'tomorrow' ? from.said : from.shown}`, said: `due ${from.said}`, clock: false };
-  return { ...from, clock: false };
+export function whenWords(task: WhenFields, today: LocalDate): { shown: string; said: string; clock: boolean } | null {
+  const [plan, due] = [planOf(task), deadlineOf(task)];
+  if (!plan && !due) return null;
+  const by = due ? dayWords(due, today) : null;
+  const near = by?.said === 'today' || by?.said === 'tomorrow';
+  if (!plan) return { shown: `Due ${near ? by!.said : by!.shown}`, said: `due ${by!.said}`, clock: false };
+  const from = dayWords(plan.from, today);
+  const to = plan.to ? dayWords(plan.to, today) : null;
+  const range = plan.between ? hours(plan.between) : null;
+  const words = (k: 'shown' | 'said') => [to ? `${from[k]} to ${to[k]}` : from[k], range?.[k], due && `due ${near || k === 'said' ? by!.said : formatWhenDue(due, today)}`].filter(Boolean).join(', ');
+  return { shown: words('shown'), said: words('said'), clock: !!plan.between };
 }
+
+/** 'Fri' in the six days ahead, else 'Dec 18': the deadline after a day, where there's less room. */
+const formatWhenDue = (due: LocalDate, today: LocalDate) => (due > today && due < addDays(today, 7) ? formatWeekday(due) : formatDate(due));

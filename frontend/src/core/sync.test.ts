@@ -1026,6 +1026,7 @@ describe('createHttpSend', () => {
     // The same for a deadline, a time range or a Later mark it can't take.
     await expect(respond(json(400, { error: 'invalid_deadline' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_between' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_planned_for' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_later' }))).rejects.toMatchObject({ code: 'too_large' });
     // And for a week plan's kept-free days.
     await expect(respond(json(400, { error: 'invalid_kept_free_days' }))).rejects.toMatchObject({ code: 'too_large' });

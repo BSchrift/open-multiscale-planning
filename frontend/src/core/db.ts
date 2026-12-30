@@ -248,6 +248,7 @@ export const RECORD_FIELDS = {
     'deadline',
     'between_from',
     'between_to',
+    'planned_for',
     'done_at',
     'cancelled_at',
     'cancelled_by',

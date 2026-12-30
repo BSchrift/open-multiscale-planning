@@ -136,6 +136,7 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"too many link offers", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"3f9a0c1d22be",`, maxLinkOffers+1), ","), nowClock())), 400, "invalid_link_offers"},
 		{"deadline not true or false", changeBody("task", fresh("r"), fmt.Sprintf(`{"deadline":{"v":"2026-12-11","c":%q}}`, nowClock())), 400, "invalid_deadline"},
 		{"time range past the day", changeBody("task", fresh("r"), fmt.Sprintf(`{"between_from":{"v":900,"c":%[1]q},"between_to":{"v":1500,"c":%[1]q}}`, nowClock())), 400, "invalid_between"},
+		{"plan with no real day", changeBody("task", fresh("r"), fmt.Sprintf(`{"planned_for":{"v":{"from":"2026-02-30"},"c":%[1]q}}`, nowClock())), 400, "invalid_planned_for"},
 		{"Later until not a day", changeBody("task", fresh("r"), fmt.Sprintf(`{"later_on":{"v":"2026-12-09","c":%[1]q},"later_until":{"v":"soon","c":%[1]q}}`, nowClock())), 400, "invalid_later"},
 		{"kept-free day not a date", changeBody("week_plan", fresh("r"), fmt.Sprintf(`{"kept_free_days":{"v":["2026-11-17T09:00:00Z"],"c":%q}}`, nowClock())), 400, "invalid_kept_free_days"},
 	}

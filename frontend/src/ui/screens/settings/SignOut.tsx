@@ -1,16 +1,20 @@
-// Signing out of a browser, which clears it (core/signOut.ts): a last sync, a question when something is left, and the
-// button that erases a browser signed out already, on Settings and on the Signed out page.
+// Signing out of a browser, which clears it (core/signOut.ts): a last sync, and a question when something is left. Of a
+// Mac or an iPhone, which asks whether to keep the plan there. And the button that erases a device signed out already, on
+// Settings and on the Signed out page.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { UploadState } from '../../../core/files';
 import type { SyncErrorCode } from '../../../core/sync';
-import { useApp } from '../../app/store';
+import type { PlatformKind } from '../../../platform/types';
+import { useApp, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 
 const FAILED = "That didn't work. Try again.";
+/** What the plan is on, after "this". */
+const DEVICE: Record<PlatformKind, string> = { web: 'browser', electron: 'Mac', ios: 'iPhone', test: 'Mac' };
 
 const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
 /** '4 changes haven't synced', as the Signed out page says too. */
@@ -144,9 +148,57 @@ export function SignOutButton(props: { children: ReactNode }) {
   );
 }
 
-/** Erases a browser that's signed out already, once asked. onErase runs once it's agreed. */
+/** Sign out, on a Mac or an iPhone: asks whether to keep the plan there, as signing out always has, or erase it. */
+export function AppSignOutButton() {
+  const { sync, history, platform } = useApp();
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  // Read again as syncs end, so a change on its way as the question opened isn't said to be lost.
+  const { data: left = [] } = useQuery(async () => (await sync?.signingOut.unsynced()) ?? [], [sync], { status: true });
+  if (!sync) return null;
+  const run = (action: () => Promise<void>) => {
+    setAsking(false);
+    history.clear();
+    void action().catch((error: unknown) => {
+      console.error('Signing out failed', error);
+      toast.show(FAILED);
+    });
+  };
+  return (
+    <>
+      <Button
+        size="compact"
+        type="button"
+        onClick={() => {
+          if (left.length) void sync.syncNow();
+          setAsking(true);
+        }}
+      >
+        Sign out
+      </Button>
+      {asking && (
+        <Question
+          label="Sign out"
+          asks={`Keep your plan on this ${DEVICE[platform.kind]}?`}
+          line={left.length > 0 ? `${notSynced(left.length)}. Erasing loses ${left.length === 1 ? 'it' : 'them'}.` : null}
+          onCancel={() => setAsking(false)}
+        >
+          <Button type="button" onClick={() => run(sync.signOut)}>
+            Sign out and keep it
+          </Button>
+          <Button variant="destructive" type="button" onClick={() => run(() => sync.signingOut.confirm(left))}>
+            Sign out and erase it
+          </Button>
+        </Question>
+      )}
+    </>
+  );
+}
+
+/** Erases a device that's signed out already, once asked. onErase runs once it's agreed. */
 export function EraseButton(props: { size?: 'compact'; onErase?(): void }) {
-  const { sync, history } = useApp();
+  const { sync, history, platform } = useApp();
+  const device = DEVICE[platform.kind];
   const toast = useToast();
   const [left, setLeft] = useState<string[] | null>(null);
   if (!sync) return null;
@@ -163,12 +215,12 @@ export function EraseButton(props: { size?: 'compact'; onErase?(): void }) {
   return (
     <>
       <Button size={props.size ?? 'default'} variant="destructive" type="button" onClick={() => void sync.signingOut.unsynced().then(setLeft, failed)}>
-        Erase from this browser
+        {`Erase from this ${device}`}
       </Button>
       {left && (
         <Question
           label="Erase"
-          asks="Erase your plan from this browser?"
+          asks={`Erase your plan from this ${device}?`}
           line={left.length > 0 ? `${notSynced(left.length)} and will be lost.` : null}
           onCancel={() => setLeft(null)}
         >

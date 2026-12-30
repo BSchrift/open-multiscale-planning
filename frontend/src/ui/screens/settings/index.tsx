@@ -36,7 +36,7 @@ import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { LicensesPage } from './Licenses';
 import { RetentionPage } from './Retention';
-import { EraseButton, SignOutButton } from './SignOut';
+import { AppSignOutButton, EraseButton, SignOutButton } from './SignOut';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
@@ -76,10 +76,8 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
 const noSyncs = () => () => {};
 
 function Account(props: { layout: Layout }) {
-  const { sync, clock, history, platform } = useApp();
+  const { sync, clock, platform } = useApp();
   const nav = useNav();
-  // Signing out of a browser clears it. The apps keep the plan on the device.
-  const browser = platform.kind === 'web';
   const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
   // Each card reads its own data, and this one is at the top.
   useDrawn('nav.settings', !!status);
@@ -116,23 +114,14 @@ function Account(props: { layout: Layout }) {
                 <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
                   Sign in
                 </Button>
-                {browser && status.lastSyncAt && <EraseButton size="compact" />}
+                {status.lastSyncAt && <EraseButton size="compact" />}
               </>
-            ) : browser ? (
+            ) : platform.kind === 'web' ? (
               <SignOutButton>{syncNow}</SignOutButton>
             ) : (
               <>
                 {syncNow}
-                <Button
-                  {...btn}
-                  type="button"
-                  onClick={() => {
-                    history.clear();
-                    void sync.signOut();
-                  }}
-                >
-                  Sign out
-                </Button>
+                <AppSignOutButton />
               </>
             )}
           </div>

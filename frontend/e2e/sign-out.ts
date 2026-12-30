@@ -32,6 +32,18 @@ export async function backend(context: BrowserContext, baseURL: string): Promise
   return state;
 }
 
+/**
+ * Has the browser build take itself for the Mac app or the iPhone's, whose sign out asks something else: the same page, as
+ * its adapter (platform/web.ts) is all that says which it is.
+ */
+export async function standInFor(context: BrowserContext, kind: 'electron' | 'ios'): Promise<void> {
+  await context.route('**/src/platform/web.ts*', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/kind: ["']web["']/, `kind: '${kind}'`).replace('goTo: (url)', 'unused: (url)');
+    await route.fulfill({ response, body });
+  });
+}
+
 /** Opens the app past setup with these records, signed in and synced, on Settings. */
 export async function openSignedIn(page: Page, api: Backend, records: readonly Seed[] = []): Promise<void> {
   // No planning cadence, so the app makes no planning task of its own, which would be one more change to sync.

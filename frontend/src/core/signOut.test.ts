@@ -1,4 +1,4 @@
-// Signing out of a browser, which clears it. Two failures matter most: erasing something that hadn't synced without the
+// Signing out of a browser, which clears it, and of a Mac or an iPhone that's to be erased. Two failures matter most: erasing something that hadn't synced without the
 // person choosing it, and showing the plan again once Sign out was pressed. So most of these close the tab part way.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 /** A browser: what it keeps, the server it syncs with, and each page the app opens in it. */
-async function browser() {
+async function browser({ app = false } = {}) {
   const kept = await createTestPlatform();
   const clock = fixedClock(NOW);
   const servers = { a: fakeSyncServer({ now: () => clock.now() }), b: fakeSyncServer({ now: () => clock.now() }) };
@@ -76,8 +76,7 @@ async function browser() {
         tokens: gated(kept.tokens, ['get', 'set', 'remove']),
         files: gated(kept.files, ['get', 'put', 'remove', 'ids', 'clear']),
         signInRedirectUri: `${HOME}auth/callback`,
-        goTo: (url: string) => void went.push(url),
-        kind: 'web',
+        ...(app ? {} : { goTo: (url: string) => void went.push(url) }),
       },
       clock,
       { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' },
@@ -101,8 +100,8 @@ async function browser() {
 }
 
 /** One signed in, with a task that synced. */
-async function signedIn() {
-  const b = await browser();
+async function signedIn(options: { app?: boolean } = {}) {
+  const b = await browser(options);
   const app = b.open();
   await b.signIn(app.sync);
   await b.write('Paint the fence');
@@ -121,7 +120,6 @@ async function expectCleared(b: Awaited<ReturnType<typeof signedIn>>) {
   expect(await b.kept.tokens.get('auth.session')).toBeNull();
   // What's left says nothing of the plan or whose it was.
   const meta = (await b.db.all<{ key: string }>('SELECT key FROM meta')).map((r) => r.key);
-  expect(meta).toContain(META.signingOut);
   for (const key of [META.account, META.cursor, META.lastSyncAt]) expect(meta).not.toContain(key);
 }
 
@@ -460,6 +458,72 @@ describe('signing out of a browser', () => {
     expect(await out(b, b.app)).toBeNull();
     expect(await b.app.sync.signingOut.finish()).toBe(false);
     expect(b.went).toEqual([]);
+    b.stop();
+  });
+});
+
+describe('signing out of a Mac or an iPhone, and erasing it', () => {
+  it('erases it with its reminders, starts over as a new device, and tells the sign-in service in its browser', async () => {
+    const b = await signedIn({ app: true });
+    const id = await b.write('Learn to bake bread');
+    await b.kept.files.put('photo-1', new Blob(['a photo']));
+    await b.kept.notifications.replaceAll([{ id: 'r1', kind: 'block_start', block_id: 'b1', at: NOW, title: 'Paint the fence', actions: [] }]);
+    await b.app.sync.signingOut.confirm([id]);
+    expect(await out(b, b.app)).toBe('pressed');
+    expect(await b.app.sync.signingOut.finish()).toBe(true);
+    await expectCleared(b);
+    expect(await b.kept.notifications.scheduled()).toEqual([]);
+    expect(b.app.forget).toHaveBeenCalled();
+    // Agreed to go, so it wasn't sent.
+    expect(b.servers.a.record(id)).toBeUndefined();
+    expect(await out(b, b.app)).toBeNull();
+    const logout = new URL(b.kept.opened.at(-1)!);
+    expect(logout.origin + logout.pathname).toBe(`${AUTH}/logout`);
+    expect(logout.searchParams.get('logout_uri')).toBe(`${HOME}auth/callback`);
+    expect(b.requests.filter((r) => r.url.endsWith('/oauth2/revoke')).map((r) => new URLSearchParams(r.body).get('token'))).toEqual(['refresh-a']);
+
+    await b.signIn(b.app.sync, 'b');
+    expect((await syncStatus(b.db)).lastError).toBeNull();
+    expect(await getMeta(b.db, META.account)).toBe('user-b');
+    b.stop();
+  });
+
+  it('closed after any step, never shows the plan again, and the next launch finishes it', async () => {
+    let steps = 0;
+    for (let closeAfter = 1; ; closeAfter++) {
+      const b = await signedIn({ app: true });
+      b.app.sync.stop();
+      await flush();
+      b.app.close();
+      const app = b.open();
+      await flush();
+      app.page.steps = 0;
+      app.page.closeAfter = closeAfter;
+      void app.sync.signingOut.confirm([]).then(() => app.sync.signingOut.finish());
+      await flush();
+      const closed = !app.page.live;
+      steps = Math.max(steps, closeAfter);
+      b.stop();
+      const next = b.open();
+      if ((await out(b, next)) === null) expect(await b.titles()).toEqual([]);
+      else await next.sync.signingOut.finish();
+      expect(await out(b, next)).toBeNull();
+      await flush();
+      await expectCleared(b);
+      b.stop();
+      if (!closed) break;
+    }
+    expect(steps).toBeGreaterThan(8);
+  });
+
+  it('where the sign-in ran out, opens no browser', async () => {
+    const b = await signedIn({ app: true });
+    await b.kept.tokens.remove('auth.session');
+    const opened = b.kept.opened.length;
+    await b.app.sync.signingOut.confirm([]);
+    expect(await b.app.sync.signingOut.finish()).toBe(true);
+    await expectCleared(b);
+    expect(b.kept.opened).toHaveLength(opened);
     b.stop();
   });
 });

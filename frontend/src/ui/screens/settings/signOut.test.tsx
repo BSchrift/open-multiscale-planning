@@ -194,17 +194,68 @@ describe('a browser whose sign-in has run out', () => {
     expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith([]);
   });
 
-  it('that never synced has nothing to erase, and the apps keep their own Sign out', async () => {
+  it('that never synced has nothing to erase', async () => {
     const t = await renderScreen('settings', { kind: 'web', sync: fakeSync() });
     await note(t, { lastSyncError: 'sign_in_expired' });
     await button('Sign in');
     expect(screen.queryByRole('button', { name: 'Erase from this browser' })).toBeNull();
-    cleanup();
-    const sync = fakeSync();
-    const u = await renderScreen('settings', { kind: 'electron', sync });
-    await note(u, SYNCED);
+  });
+});
+
+describe.each([
+  ['Mac', 'electron', 'desktop'],
+  ['iPhone', 'ios', 'phone'],
+] as const)('Sign out on a %s', (device, kind, layout) => {
+  const opened = async (left: string[] = []) => {
+    const s = signingOut();
+    s.sync.signingOut.unsynced = async () => left;
+    const t = await renderScreen('settings', { layout, kind, sync: s.sync });
+    await note(t, SYNCED);
     await userEvent.click(await button('Sign out'));
+    return { ...s, t, ask: await screen.findByRole('dialog', { name: 'Sign out' }) };
+  };
+
+  it('asks whether to keep the plan there, and Cancel stays signed in', async () => {
+    const { sync, ask } = await opened();
+    expect(ask).toHaveFocus();
+    expect(ask).toHaveAccessibleDescription(`Keep your plan on this ${device}?`);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign out and keep it', 'Sign out and erase it', 'Cancel']);
+    await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(sync.signOut).not.toHaveBeenCalled();
+    expect(sync.signingOut.confirm).not.toHaveBeenCalled();
+  });
+
+  it('keeping it signs out as it always has', async () => {
+    const { sync, t } = await opened();
+    t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
+    await userEvent.click(await button('Sign out and keep it'));
     expect(sync.signOut).toHaveBeenCalledOnce();
+    expect(sync.signingOut.confirm).not.toHaveBeenCalled();
+    expect(t.history.next().undo).toBeNull();
+  });
+
+  it("erasing it says what that loses, which goes from the question as it syncs", async () => {
+    const { sync, t, ask } = await opened(['a', 'b']);
+    expect(ask).toHaveAccessibleDescription(`Keep your plan on this ${device}? 2 changes haven't synced. Erasing loses them.`);
+    // On its way as it was asked.
+    expect(sync.syncNow).toHaveBeenCalledOnce();
+    sync.signingOut.unsynced = async () => ['b'];
+    await note(t, SYNCED);
+    await waitFor(() => expect(ask).toHaveAccessibleDescription(`Keep your plan on this ${device}? 1 change hasn't synced. Erasing loses it.`));
+    await userEvent.click(await button('Sign out and erase it'));
+    expect(sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith(['b']);
+    expect(sync.signOut).not.toHaveBeenCalled();
+  });
+
+  it('signed out already, can erase it', async () => {
+    const s = signingOut();
+    const t = await renderScreen('settings', { layout, kind, sync: s.sync });
+    await note(t, EXPIRED);
+    await userEvent.click(await button(`Erase from this ${device}`));
+    expect(await screen.findByRole('dialog', { name: 'Erase' })).toHaveAccessibleDescription(`Erase your plan from this ${device}?`);
+    await userEvent.click(await button('Yes, erase'));
+    expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith([]);
   });
 });
 

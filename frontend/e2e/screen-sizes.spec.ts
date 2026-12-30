@@ -8,7 +8,7 @@ import { loseSignIn } from './api';
 import { finger } from './finger';
 import { account, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
-import { backend, openSettings, openSignedIn, unsynced } from './sign-out';
+import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
 import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -353,6 +353,27 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   });
 }
 
+/** Every button is on the screen and holds its words, and nothing scrolls sideways. In a question, all of it shows. */
+const holds = (page: Page, phone: boolean) => async (scope: Locator, what: string, names: string[]) => {
+  for (const body of phone ? [17, 53] : [17]) {
+    await textSize(page, body);
+    await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(body === 53 ? 1 : 0, { timeout: 20_000 });
+    await expect(scope.getByRole('button')).toHaveText(names);
+    await screenStill(page);
+    const at = `${what} at ${body}`;
+    for (const name of names) {
+      const button = scope.getByRole('button', { name, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button, `${at}: ${name}`).toBeInViewport({ ratio: 0.99 });
+      expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${at}: ${name} holds its words`).toBe(true);
+    }
+    const wide = await scope.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 1 && (x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < -1)).map((x) => x.className));
+    expect(wide, `${at}: past the screen's edge`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} scrolls sideways`).toBeLessThanOrEqual(0);
+  }
+  await textSize(page, 17);
+};
+
 // Signing out of a browser: each question, the Account card and the Signed out page, on a phone at the largest text too.
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`signing out at ${width} by ${height}`, async ({ page, context, baseURL }, info) => {
@@ -364,26 +385,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     const api = await backend(context, baseURL!);
     await openSignedIn(page, api);
 
-    /** Every button is on the screen and holds its words, and nothing scrolls sideways. In a question, all of it shows. */
-    const fits = async (scope: Locator, what: string, names: string[]) => {
-      for (const body of phone ? [17, 53] : [17]) {
-        await textSize(page, body);
-        await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(body === 53 ? 1 : 0, { timeout: 20_000 });
-        await expect(scope.getByRole('button')).toHaveText(names);
-        await screenStill(page);
-        const at = `${what} at ${body}`;
-        for (const name of names) {
-          const button = scope.getByRole('button', { name, exact: true });
-          await button.scrollIntoViewIfNeeded();
-          await expect(button, `${at}: ${name}`).toBeInViewport({ ratio: 0.99 });
-          expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${at}: ${name} holds its words`).toBe(true);
-        }
-        const wide = await scope.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 1 && (x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < -1)).map((x) => x.className));
-        expect(wide, `${at}: past the screen's edge`).toEqual([]);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} scrolls sideways`).toBeLessThanOrEqual(0);
-      }
-      await textSize(page, 17);
-    };
+    const fits = holds(page, phone);
     const card = account(page);
     const dialog = page.getByRole('dialog');
     const out = page.locator('.setup');
@@ -430,5 +432,28 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     } finally {
       await other.close();
     }
+  });
+}
+
+// What the Mac app and the iPhone ask instead, drawn by the browser build standing in for each.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  const device = PHONES.some(([w]) => w === width) ? 'iPhone' : 'Mac';
+  test(`the ${device}'s Sign out at ${width} by ${height}`, async ({ page, context, baseURL }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== (device === 'iPhone'), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac || (!phone && width < 900), "electron/e2e/sync.spec.ts signs the Mac app out, whose window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await standInFor(context, phone ? 'ios' : 'electron');
+    const api = await backend(context, baseURL!);
+    await openSignedIn(page, api);
+    await unsynced(page, api, ['Buy stamps']);
+    const fits = holds(page, phone);
+    const [card, dialog] = [account(page), page.getByRole('dialog')];
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(dialog.getByText(`Keep your plan on this ${device}?`)).toBeVisible();
+    await expect(dialog.getByText("1 change hasn't synced. Erasing loses it.")).toBeVisible();
+    await fits(dialog, 'keep or erase', ['Sign out and keep it', 'Sign out and erase it', 'Cancel']);
+    await dialog.getByRole('button', { name: 'Sign out and erase it' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
   });
 }

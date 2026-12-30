@@ -144,6 +144,12 @@ export function createAuth(deps: AuthDeps) {
     }
   }
 
+  /** Ends a forgotten session: the sign-in page's own in the browser, and its refresh token. */
+  const endSession = async (session: Session | null) => {
+    await deps.openExternal(logoutUrl(deps.redirectUri)).catch(() => undefined);
+    if (session?.refresh_token) await revoke(session.refresh_token, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => undefined);
+  };
+
   return {
     /**
      * Sends the user to the browser. The result arrives later through handleRedirect. again asks them to sign in even
@@ -218,14 +224,11 @@ export function createAuth(deps: AuthDeps) {
      * shortcut: offline, the revoke is skipped and the refresh token stays good until it lapses; queue it for the next
      * time online if that matters.
      */
-    async signOut(): Promise<void> {
-      const session = await forget();
-      await deps.openExternal(logoutUrl(deps.redirectUri)).catch(() => undefined);
-      if (session?.refresh_token) await revoke(session.refresh_token, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => undefined);
-    },
+    signOut: async (): Promise<void> => endSession(await forget()),
 
-    // The same, a step at a time, for signing out of a browser in its own tab (signOut.ts).
+    // The same, a step at a time, for a sign out that erases (signOut.ts), a browser's in its own tab.
     forget,
+    endSession,
     logoutUrl,
     /**
      * Revokes a forgotten session's refresh token. Resolves to whether the sign-in service could be reached, which it

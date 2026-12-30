@@ -1,4 +1,5 @@
-// Signing out of a browser, which clears it, so the next person there finds nothing of this one's plan:
+// Signing out of a browser, which clears it, so the next person there finds nothing of this one's plan. And of a Mac or an
+// iPhone, for someone who chooses to erase it there too, which starts at confirm:
 //
 //   const { left, error } = await signingOut.start();  // notes the press, then syncs one last time
 //   await signingOut.cancel();                          // stays signed in
@@ -22,7 +23,7 @@ export type SigningOut = ReturnType<typeof createSigningOut>;
 
 export function createSigningOut(deps: {
   db: Db;
-  auth: Pick<Auth, 'forget' | 'cancel' | 'logoutUrl'>;
+  auth: Pick<Auth, 'forget' | 'cancel' | 'logoutUrl' | 'endSession'>;
   /** Syncs, uploads included. Never rejects. */
   syncNow(): Promise<void>;
   /** Calls back whenever a sync or an upload moves on. Returns what stops it. */
@@ -37,7 +38,7 @@ export function createSigningOut(deps: {
   erase(may: (sql: Sql) => Promise<boolean>): Promise<boolean>;
   /** The app's own address, which the sign-in service comes back to. */
   home: string;
-  /** Takes this tab to a URL. */
+  /** Takes this tab to a URL. Only in a browser: an app has no page to come back to. */
   goTo?(url: string): void;
   /** Writes the database's last changes to disk, where they wait. */
   save?(): Promise<void>;
@@ -100,10 +101,18 @@ export function createSigningOut(deps: {
       return deps.erase(async (sql) => (await getMeta(sql, META.signingOut)) !== null && allAgreed(await unsyncedIds(sql, files)));
     });
     if (!erased) return false;
+    if (!deps.goTo) {
+      // An app starts over, as on a new device, and tells the sign-in service in the browser it signs in with.
+      await note(null);
+      agreed = null;
+      db.notifyChanged({ source: 'status' });
+      if (session) await auth.endSession(session);
+      return true;
+    }
     await note('done');
     // Not from a page that opened to find it all but done: the sign-in service was told, or a sign-in there asks for the
     // password. Nor where the service can't be reached, as offline, where the tab would only show the browser's error.
-    if (deps.goTo && (session || agreed) && (await auth.cancel(session))) {
+    if ((session || agreed) && (await auth.cancel(session))) {
       deps.goTo(auth.logoutUrl(deps.home));
       // The page goes, and until then has nothing more to say.
       return new Promise(() => {});
@@ -139,8 +148,8 @@ export function createSigningOut(deps: {
     },
     /**
      * Erases this browser's copy and signs it out, then takes the tab to the sign-in service, which comes back to a fresh
-     * page. Resolves to true where it stays instead, as offline, and to false, erasing nothing, when something is left
-     * that nobody agreed to lose.
+     * page. Resolves to true where it stays instead, as offline and in the apps, and to false, erasing nothing, when
+     * something is left that nobody agreed to lose.
      */
     finish: (): Promise<boolean> => (finishing ??= finish().finally(() => (finishing = null))),
     /** Someone signed in, so the plan may show: their own, or what waited here if it's theirs. */

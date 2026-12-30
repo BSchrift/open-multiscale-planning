@@ -44,7 +44,7 @@ export function DayField(props: {
     </>
   );
   // The calendar's day follows its arrows, each an input event, and the browser's own change says when one is picked. React's
-  // onChange tells of the first alone.
+  // onChange tells of the first alone, and goes first: it listens at the app's root, and this at the document.
   const picked = useRef<(value: string) => void>(undefined);
   picked.current = (value) => {
     if (phone) return;
@@ -52,10 +52,9 @@ export function DayField(props: {
     if (isDay(value)) props.onPick?.(`${label}, ${dayWord(value, props.today)}`);
   };
   useEffect(() => {
-    const el = input.current;
-    const onPicked = () => picked.current?.(el!.value);
-    el?.addEventListener('change', onPicked);
-    return () => el?.removeEventListener('change', onPicked);
+    const onPicked = (event: Event) => event.target === input.current && picked.current?.(input.current!.value);
+    document.addEventListener('change', onPicked);
+    return () => document.removeEventListener('change', onPicked);
   }, []);
   const open = () => {
     try {

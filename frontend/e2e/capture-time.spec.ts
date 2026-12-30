@@ -625,14 +625,16 @@ test("desktop: Day is picked from the calendar, by keyboard too, and typing leav
   await expect(dayShown(page)).toBeFocused();
   for (const key of '01052027') await page.keyboard.press(key);
   await expect(day(page)).toHaveValue('');
-  // Enter opens the browser's own calendar on today, where the arrows move and Enter takes the day.
+  // Enter opens the browser's own calendar on today, where the arrows move and Enter picks the day. Then focus is back in
+  // the name, where Enter saves rather than opening the calendar again.
   await page.keyboard.press('Enter');
   await expect(async () => {
     await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('Enter');
     await expect(day(page)).not.toHaveValue('', { timeout: 200 });
   }).toPass();
   await expect(dayShown(page)).not.toHaveText('Choose a day');
+  await page.keyboard.press('Enter');
+  await expect(name(page)).toBeFocused();
   await day(page).fill('2027-01-05');
   await expect(dayShown(page)).toHaveText(/^Tue Jan 5/);
   await sheet(page).getByRole('button', { name: 'Add time', exact: true }).click();

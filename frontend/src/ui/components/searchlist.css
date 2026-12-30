@@ -167,6 +167,12 @@
   text-align: left;
 }
 
+/* A word longer than the field, as at the largest text, breaks rather than pushing the arrow out of it. */
+[data-layout] .ssbutton > span {
+  min-width: 0;
+  hyphens: auto;
+}
+
 /* A list that ticks what something has now (current): that row is the selected one, in bold with a tick, and the row
    the arrows or typing light is ringed. */
 [data-layout] .pkopt.lit {

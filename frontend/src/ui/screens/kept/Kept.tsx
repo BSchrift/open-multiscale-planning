@@ -43,7 +43,10 @@ export function useOpenKept() {
     openOverlay('practice', { practice: id, ...(more.button === undefined ? {} : { button: `${more.button}` }), ...(more.answer ? { answer: '1' } : {}) });
 }
 
-/** What would make it easier to keep, its buttons and Keep it as it is. `onActed` runs as a press acts, before it goes. */
+/**
+ * What would make it easier to keep, its buttons and Keep it as it is. `onActed` runs as a press acts, before it goes, and
+ * `onSaved` once one has saved a schedule.
+ */
 function Suggested(props: { kept: KeptPractice; inPopup?: boolean; onFill(filled: Filled, button: number): void; onActed(): void; onSaved?(): void }) {
   const { kept, onFill, onActed, onSaved } = props;
   const p = kept.practice;
@@ -54,10 +57,10 @@ function Suggested(props: { kept: KeptPractice; inPopup?: boolean; onFill(filled
   const [busy, setBusy] = useState(false);
   if (!kept.suggestion) return null;
   const { text, buttons } = suggestionWords(p, kept.suggestion);
-  const act = async (run: () => Promise<boolean>) => {
+  const act = async (run: () => Promise<boolean>, saves = false) => {
     setBusy(true);
     onActed();
-    if (await run()) onSaved?.();
+    if ((await run()) && saves) onSaved?.();
     setBusy(false);
   };
   return (
@@ -72,7 +75,7 @@ function Suggested(props: { kept: KeptPractice; inPopup?: boolean; onFill(filled
             aria-label={name}
             aria-haspopup={does.do === 'open' && !props.inPopup ? 'dialog' : undefined}
             disabled={busy}
-            onClick={() => (does.do === 'open' ? onFill(does, i) : void act(() => (does.do === 'pause' ? pause() : save(does.schedule))))}
+            onClick={() => (does.do === 'open' ? onFill(does, i) : void act(() => (does.do === 'pause' ? pause() : save(does.schedule)), does.do === 'save'))}
           >
             {label}
           </Button>

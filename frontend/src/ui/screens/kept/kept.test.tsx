@@ -290,6 +290,22 @@ describe("the practice's popup", () => {
     await waitFor(async () => expect(await row('Strength')).toHaveFocus());
   });
 
+  it('keeps a schedule edited by hand through Keep it as it is, and lets it go for one a button saves', async () => {
+    const t = await open('analytics', STRENGTH);
+    for (const [button, count] of [[/^Keep it as it is/, '4 times a week'], [/^Make it twice a week/, '2 times a week']] as const) {
+      await userEvent.click(await row('Strength'));
+      const popup = await screen.findByRole('dialog', { name: 'Strength' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'One more time a week' }));
+      await userEvent.click(within(popup).getByRole('button', { name: button }));
+      await waitFor(() => expect(within(popup).queryByRole('button', { name: button })).toBeNull());
+      expect(popup.querySelector('.stepval')).toHaveTextContent(count);
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect(await read(t, 'Strength')).toMatchObject({ sessions: 3, kept_as_is_at: null }));
+      await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+  });
+
   it('fills in a choice in place, and Pause practice is there once', async () => {
     await open('analytics', async (w) => {
       await STRENGTH(w);

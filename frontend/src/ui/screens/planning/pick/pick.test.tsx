@@ -2530,6 +2530,28 @@ describe('Pick tasks: adding while you pick', () => {
     expect(within(screen.getByRole('region', { name: 'Write the report' })).getByRole('form', { name: 'New task in Write the report' })).toBeInTheDocument();
   });
 
+  it('a one off added with a day has its week from it: the pills go, and it counts only in the week of the day', async () => {
+    const t = await openPlanning({ step: 1, seed: seedWeek });
+    const adding = async (title: string, day: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add one off' }));
+      const form = screen.getByRole('form', { name: 'Add a one off' });
+      await userEvent.type(within(form).getByRole('combobox', { name: 'Title' }), title);
+      expect(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+      fireEvent.change(within(form).getByLabelText('Day'), { target: { value: day } });
+      expect(within(form).queryByRole('group', { name: 'Add to a week' })).toBeNull();
+      await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+      await screen.findByText(new RegExp(`^Added ${title} to One offs`));
+      const [task] = await tasksNamed(t, title);
+      const picks = (await listRecords(t.db, 'week_pick')).filter((p) => p.task_id === task!.id && !p.deleted_at).map((p) => p.week_start);
+      await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      return picks;
+    };
+    expect(await adding('Buy stamps', '2026-11-05')).toEqual(['2026-11-02']);
+    expect(await adding('Return the books', '2026-11-11')).toEqual(['2026-11-09']);
+    expect(await adding('Book the dentist', '2026-11-25')).toEqual([]);
+  });
+
   it('select mode hides the adders', async () => {
     await openPlanning({ step: 1, seed: seedWeek });
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));

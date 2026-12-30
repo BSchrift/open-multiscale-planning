@@ -222,6 +222,40 @@ describe('Capture on desktop', () => {
     expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', task!.id))).toMatchObject({ minutes: 120, deleted_at: null });
   });
 
+  it('takes its week from a day once it has one: the pills go, and come back as they were when the day does', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await sendTo('One offs');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    // No day yet.
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-11' } });
+    expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
+    expect(made()).toBe('One offs');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear day' }));
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-11-11' } });
+    await userEvent.type(field(), 'Return the library books{Enter}');
+    expect(await screen.findByText(/^Saved to One offs, Wed Nov 11/)).toBeInTheDocument();
+    const [task] = await tasks(t.db);
+    expect(task).toMatchObject({ schedule: { type: 'once', from: '2026-11-11' } });
+    expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+  });
+
+  it('keeps the week with a deadline, which the work comes before', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await sendTo('One offs');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add deadline' }));
+    fireEvent.change(screen.getByLabelText('Deadline'), { target: { value: '2026-11-13' } });
+    await userEvent.type(field(), 'Return the library books{Enter}');
+    expect(await screen.findByText(/^Saved to One offs/)).toBeInTheDocument();
+    expect(await listRecords(t.db, 'week_pick')).toMatchObject([{ week_start: '2026-11-02' }]);
+  });
+
   it('forgets the milestone when the place changes', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));

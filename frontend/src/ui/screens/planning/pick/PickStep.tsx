@@ -6,7 +6,7 @@
 
 import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekday, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
+import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekday, formatWeekRange, instantMs, nowInstant, today, weekStart } from '../../../../core/dates';
 import { removeBlock, skipPractice } from '../../../../core/blocks';
 import { deadlineOf, onceOverlaps, planOf, whenSet } from '../../../../core/schedule';
 import { hours } from '../../../../core/dayWords';
@@ -488,8 +488,12 @@ function PickBody(props: StepProps & Pick<PickProps, 'plannedOpen' | 'openPlanne
       create('milestone', { project_id: plan.project.id, title, due, stretch: view.stretch?.start ?? null, added_on: today(clock) }, null, `Added milestone ${title} to ${plan.project.title}.`),
     addProject: (fields) =>
       create('project', { ...fields, added_on: today(clock) }, null, `Added project ${fields.title}, ${formatDate(fields.start!)} to ${formatDate(fields.end!)}.`),
-    addOneOff: (fields, choice) => {
+    addOneOff: (fields, chosen) => {
       const minutes = fields.estimate_min ?? 0;
+      // A day has its own week, whichever was chosen.
+      const day = fields.schedule?.type === 'once' && fields.schedule.from;
+      const its = day && weekStart(day);
+      const choice: WeekChoice = !its ? chosen : its === week ? 'this' : its === after ? 'next' : null;
       return create('task', fields, choice ? minutes : null, `Added ${fields.title} to One offs${inWeekWords(minutes, choice)}.`, false, choice === 'next' ? after : week);
     },
     saveTime: async (row, minutes, estimate, when) => {

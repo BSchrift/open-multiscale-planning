@@ -216,7 +216,7 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
           onSave={(fields) => props.addOneOff(fields, week)}
           onCancel={close}
           chip={weekChip(props)}
-          extra={<WeekPills className="stacked" names={props.weekNames} value={week} onChange={setWeek} />}
+          week={<WeekPills className="stacked" names={props.weekNames} value={week} onChange={setWeek} />}
         />
       </SheetOnPhone>
     );

@@ -353,8 +353,6 @@ export function Capture(props: {
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
   // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
   const [week, setWeek] = useState<WeekChoice>(was?.week ?? null);
-  const weekable = !slot && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
-  const chosenWeek = weekable ? week : null;
   // Every open milestone, soonest due first, read once there's a list to show them in or one is chosen.
   const milestonesOn = details || !!makeList || !!milestone;
   const openMilestones = useQuery(
@@ -371,6 +369,9 @@ export function Capture(props: {
   // Its own day and time, as the row's fields hold them, and why the last change moved them; null until Add day, as each
   // time Capture opens but for a day.
   const [sched, setSched] = useState<RowFields | null>(was?.sched ?? (props.day ? dayAloneOn(props.day) : null));
+  // One with a day has its week from it.
+  const weekable = !slot && !sched?.date && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
+  const chosenWeek = weekable ? week : null;
   // Its deadline, apart from all of those: '' once Add deadline shows it, null until then.
   const [due, setDue] = useState<string | null>(was?.due ?? null);
   // What Time comes to: an emptied Starts at, or a range with neither end, is no time, the day alone.

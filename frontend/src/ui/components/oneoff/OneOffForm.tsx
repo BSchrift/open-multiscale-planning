@@ -377,8 +377,8 @@ export function OneOffForm(props: {
   onSave(fields: Fields<'task'>): unknown;
   /** Shows Cancel, for a form inside a sheet. */
   onCancel?(): void;
-  /** More fields for where it's added from, above the buttons. */
-  extra?: ReactNode;
+  /** The week it's added to, above the buttons, while it has no day, which says its week. */
+  week?: ReactNode;
   /** Makes Title a search of the tasks you have, with this beside what it finds, such as Pick's week chip. */
   chip?(key: string): FoundChip | undefined;
 }) {
@@ -437,7 +437,7 @@ export function OneOffForm(props: {
           {error}
         </div>
       )}
-      {props.extra}
+      {!(draft.type === 'once' && draft.from) && props.week}
       <div className="row">
         <Button ref={saveRef} variant="primary" className={phone ? 'grow' : undefined} type="submit">
           Add one off

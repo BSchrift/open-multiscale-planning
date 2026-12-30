@@ -767,6 +767,48 @@ describe('Process on desktop', () => {
     expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1')))?.deleted_at).toBeTruthy();
   });
 
+  it('takes its week from a day the item has: the pills and their keys go, and a week chosen before it adds nothing', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to this week' }));
+    await addDetail('Date');
+    fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
+    await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull());
+    // The day undone, the week is as it was.
+    await userEvent.click(btn('Undo and go back'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true'));
+    await addDetail('Date');
+    fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
+    await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull());
+    await userEvent.click(picker());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(lit()).toHaveAccessibleName('One offs');
+    await userEvent.keyboard('{Enter}');
+    altKey('KeyN', picker());
+    expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to One offs');
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent(/^Added Call the bank to One offs, for Nov 13\./);
+    expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+    // The next has none, so its week is a choice again.
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it("adds a day typed and not yet saved as the item is added, and not the week with it", async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to this week' }));
+    await userEvent.click(picker());
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await addDetail('Date');
+    fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
+    await userEvent.click(btn(/^Add to One offs/));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-13' } });
+    expect(toast()).not.toHaveTextContent('this week');
+    expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+  });
+
   it('planning this week, names the pills This week and Next week, each saying its dates, and adds to the week after by Next week', async () => {
     const t = await open({ params: { planning: '2026-11-02' } });
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -2913,10 +2955,10 @@ describe('Process for planning a stretch', () => {
     expect(await getRecord(t.db, 'week_pick', weekPickId(monday, 'i1'))).toMatchObject({ minutes: 60, deleted_at: null });
   });
 
-  it.each(['desktop', 'phone'] as const)('chooses no week by itself, even for an item with a day in one, on %s', async (layout) => {
+  it.each(['desktop', 'phone'] as const)('offers no week for an item with a day in one, and chooses none itself, on %s', async (layout) => {
     const t = await open({ layout, params: stretch, seed: async (w) => (await seedStretch(w), w.set('task', 'i1', { schedule: { type: 'once', from: '2026-11-10', to: null } })) });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    for (const name of ['Add to this week', 'Add to next week']) expect(btn(name)).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(within(card()).queryByRole('group', { name: 'Add to a week' })).toBeNull());
     if (layout === 'phone') {
       await userEvent.click(btn(/^Where it goes/));
       await userEvent.click(within(screen.getByRole('dialog', { name: 'Where it goes' })).getByRole('option', { name: 'One offs' }));

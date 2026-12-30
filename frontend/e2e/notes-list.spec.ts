@@ -70,7 +70,7 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await search.fill('emile');
   await expect(notes.getByText('1 note matches “emile”')).toBeVisible();
   const row = notes.getByRole('button', { name: /^Émile’s gate code/ });
-  await expect(row).toHaveAccessibleDescription('Ask at the café for the new one. Saved Nov 2 · 1 link');
+  await expect(row).toHaveAccessibleName(/ Ask at the café for the new one\. Saved Nov 2 · 1 link$/);
   await expect(row.locator('mark')).toHaveText('Émile');
   if (phone) await expectTapTarget(row);
   await page.screenshot({ path: info.outputPath('notes.png'), fullPage: true, animations: 'disabled' });
@@ -124,7 +124,7 @@ test("a note attached to a project shows on its goal's card and its page, and on
   await notes.getByRole('button', { name: /^Tiles: 10x10 white, matt/ }).click();
   await popup(page).getByLabel(/Show it on Today on/).fill('2026-11-02');
   await popup(page).getByRole('button', { name: 'Save' }).click();
-  await expect(notes.getByRole('button', { name: /^Tiles: 10x10 white, matt/ })).toHaveAccessibleDescription('Saved Nov 2 · Kitchen redo · On Today now');
+  await expect(notes.getByRole('button', { name: /^Tiles: 10x10 white, matt/ })).toHaveAccessibleName(/ Saved Nov 2 · Kitchen redo · On Today now$/);
   await nav(page).getByRole('button', { name: 'Today' }).click();
   // On phone, a chip in the row of what's due today, which opens them.
   if (phone) await page.getByRole('group', { name: 'Due today' }).getByRole('button', { name: '1 note' }).click();

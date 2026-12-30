@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, goalCard, openCards, openCurrentPlan, openSeeded, pane, projectRow, textSize } from './seed';
+import { expectTapTarget, namedProject, openCards, openCurrentPlan, openSeeded, pane, projectRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -105,8 +105,9 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openPlan(page);
-  // Nothing of it is due by the stretch's end.
-  await expect(goalCard(page, 'Learn to bake bread')).toHaveAccessibleName('Learn to bake bread. 1 future project');
+  // Nothing of it is due by the stretch's end, so it's named on its goal's card and has no bar.
+  await expect(namedProject(page, 'Bake a sourdough loaf')).toBeVisible();
+  await expect(pane(page, 'Plan').locator('[data-bar]')).toHaveCount(0);
   await openCurrentPlan(page);
   await expect(head(page)).toContainText('Next planning Thu Dec 24');
 

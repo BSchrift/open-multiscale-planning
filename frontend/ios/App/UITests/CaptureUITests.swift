@@ -38,13 +38,11 @@ final class CaptureUITests: ShellTestCase {
         // Process closes itself on the last item; its check fades, then the last item's toast shows.
         exists(app.webText("Added Return the library books to One offs."))
 
-        // Each landed where it was sent: the project's task under its Project end, which opens folded behind its
-        // milestone. Each tap waits for what it brings and is made again if it brought nothing, as OfflineUITests'
-        // landed() explains.
+        // Each landed where it was sent: the project's task under its Project end, open on its page. Each tap waits for
+        // what it brings and is made again if it brought nothing.
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
-        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
-        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Buy a proofing basket"))
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Buy a proofing basket"))
         onTab("One offs", app.webElement("Return the library books done"), in: app)
     }
 

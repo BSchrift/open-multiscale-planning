@@ -82,7 +82,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
-  await popup.getByRole('button', { name: 'Save' }).click();
+  await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.locator('.toast')).toContainText('Saved Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

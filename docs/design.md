@@ -561,9 +561,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   dialog its button is in. Esc, a press outside, which reaches nothing under it, or the button closes it and gives focus
   back; Tab closes it and goes on from the button. A key to signs goes in `className="infokey"`, a line each. It's drawn
   over the page, so the reference page doesn't hold it; `e2e/info-tips.spec.ts` does.
-- **Plan's cards** (`screens/plan/cards`): one for the current plan and one a goal, each a button over the whole card that
-  opens it in full, so a card says only what's worth knowing before that. The current plan's **`NamedBars`** are a
-  project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
+- **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
+  and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
+  its page. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
+  or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
+  by their end, then the ones after the stretch by their start. What holds a goal with nothing in the stretch, such as Not
+  now or its practices, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
+  the cards are 320px or wider, as many across as fit, each as tall as its list. At the accessibility text sizes the mark
+  and the chevrons go, and a row's state is under its name. The current plan's **`NamedBars`** are a project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
   wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar with
   its name is a button too, over the card's, that opens its project; the slim ones are the card's. On phone each is 24px
@@ -574,6 +579,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   its name, and the rest are slim bars under how many they are. At the accessibility text sizes every bar is slim and
   what's wrong is named under them. Not on the reference page, since where names go needs a plan: `e2e/plan-cards.spec.ts`
   measures them, their contrast and what they open.
+- **A project's page** (`screens/goals/ProjectView.tsx`) has all of it in sight: every milestone still to do starts open
+  and only what's done or dropped is folded, decided as the page opens. A late milestone's question is at the foot of its
+  own card, without the name and the counts the card has said, and what its answer did, with Undo, takes its place there.
+  Its notes are a card of their own headed Notes and how many, with Add note at the head's end. From 1200px wide the card
+  is beside the tasks, 340px wide, and in a narrower window and on phone it's under them, before the timeline, with "3
+  notes" at the end of the goal's line to go down to it. With no notes there's no heading, and Add note is beside Add
+  milestone. Done or dropped, the page keeps the milestones, the tasks and the notes, to read. The page takes focus on
+  the project's name as it opens. In place, in the current plan or a goal on desktop, a project is still folded but for
+  what's next, its question and its notes at its foot. `e2e/project-page.spec.ts` measures where it all sits.
 - **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
   as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
   each.

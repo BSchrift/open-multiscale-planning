@@ -59,8 +59,8 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     expect(await title('Plan')).toBeVisible();
     expect(await planCard()).toHaveAccessibleName('Current plan, Week 5 of 14, Oct 1 to Dec 31. 2 projects: 2 late. Bake a sourdough loaf, overdue; Train for the race, past end date.');
     expect([...document.querySelectorAll('.pcgoals .pcopen')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Learn to bake bread. 1 late',
-      'Run a 10k. 1 late. 1 future project',
+      'Learn to bake bread',
+      'Run a 10k',
       'Paint the house. Nothing active',
       'No goal. 1 practice',
     ]);
@@ -78,7 +78,7 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     });
     await planCard();
     expect(misnamed()).toEqual([]);
-    for (const [name, opened] of [[/^Current plan, /, 'Current plan'], [/^Run a 10k\./, 'Run a 10k']] as const) {
+    for (const [name, opened] of [[/^Current plan, /, 'Current plan'], [/^Run a 10k$/, 'Run a 10k']] as const) {
       await userEvent.click(await planCard(name));
       await title(opened);
       expect(misnamed()).toEqual([]);
@@ -98,16 +98,16 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     await userEvent.click(screen.getByRole('button', { name: 'Back to Plan' }));
     await waitFor(async () => expect(await planCard()).toHaveFocus());
 
-    await userEvent.click(screen.getByRole('button', { name: /^Run a 10k\./ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Run a 10k' }));
     await waitFor(async () => expect(await title('Run a 10k')).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Back to Plan' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Run a 10k\./ })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run a 10k' })).toHaveFocus());
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
   });
 
   it('open what they already hold at once, before any of it is read again', async () => {
     const { db } = await plan(layout);
-    const goal = await screen.findByRole('button', { name: /^Run a 10k\./ });
+    const goal = await screen.findByRole('button', { name: 'Run a 10k' });
     // No read answers any more, as on a long history one takes a second.
     const reading = db.reading.bind(db);
     vi.spyOn(db, 'reading').mockImplementation((signal, options) => ({ ...reading(signal, options), all: () => new Promise(() => undefined), get: () => new Promise(() => undefined) }));
@@ -133,7 +133,7 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     expect(screen.queryByRole('button', { name: /^Archived/ })).toBeNull();
   });
 
-  it('count a goal’s projects where nothing is wrong, and say what holds one that has none', async () => {
+  it('say what holds a goal with nothing in the stretch, and nothing its projects’ names say already', async () => {
     await plan(layout, {
       seed: async (w) => {
         const goal = (id: string, title: string, order: number, fields = {}) => w.create('objective', { title, state: 'active', order, ...fields }, id);
@@ -155,8 +155,8 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     });
     await planCard();
     expect([...document.querySelectorAll('.pcgoals .pcopen')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      'On time. 2 projects',
-      'Later. 1 future project',
+      'On time',
+      'Later',
       'Resting. Not now until Jan 1',
       'Practised. 1 practice',
       'Only tasks. Nothing active',
@@ -198,6 +198,124 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Plan without a cadence' }));
     await planning();
     expect((await getSettings(t.db)).plan_cadence).toBeNull();
+  });
+});
+
+describe.each(['desktop', 'phone'] as const)('The projects named on the goals’ cards on %s', (layout) => {
+  const list = (key: string) => document.querySelector<HTMLElement>(`[data-card="${key}"] ul`)!;
+  const named = (key: string) => within(list(key)).getAllByRole('button');
+  const backToPlan = () => userEvent.click(screen.getByRole('button', { name: 'Back to Plan' }));
+  // Beside seed's: one of each state under Learn to bake bread, one with no goal, and one done.
+  const states = async (w: Writer) => {
+    await seed(w);
+    const project = (id: string, title: string, start: string, end: string, fields = {}) => w.create('project', { objective_id: 'g1', title, state: 'active', start, end, ...fields }, id);
+    const task = (project_id: string, fields = {}) => w.create('task', { kind: 'project', project_id, title: `Start ${project_id}`, estimate_min: 60, ...fields }, `t-${project_id}`);
+    await project('behind', 'Bake for the fair', '2026-10-01', '2026-11-30');
+    await task('behind');
+    await project('empty', 'Learn to score', '2026-10-20', '2026-12-10');
+    await project('fine', 'Buy a stone', '2026-10-28', '2026-12-20');
+    await task('fine');
+    await project('paused', 'Build an oven', '2026-10-01', '2026-12-24', { state: 'paused' });
+    await project('future', 'Open a stall', '2027-01-11', '2027-03-20');
+    await project('loose', 'Sort the shed', '2026-10-28', '2026-12-20', { objective_id: null });
+    await task('loose');
+    await project('done', 'Find a mill', '2026-09-01', '2026-09-30', { state: 'finished' });
+  };
+
+  it('are the open ones, late first, then by their end, then the future ones by their start, each named with its state', async () => {
+    await plan(layout, { seed: states });
+    await planCard();
+    expect(named('g1').map((b) => [b.textContent!.replace(/\s+/g, ' ').trim(), b.getAttribute('aria-label')])).toEqual([
+      ['Bake a sourdough loaf Overdue', 'Bake a sourdough loaf, Overdue'],
+      ['Bake for the fair Behind', 'Bake for the fair, Behind'],
+      ['Learn to score No tasks', 'Learn to score, No tasks'],
+      ['Buy a stone', 'Buy a stone, On track'],
+      ['Build an oven Paused', 'Build an oven, Paused'],
+      ['Open a stall Jan 11', 'Open a stall, Jan 11, Not started'],
+    ]);
+    expect(named('g2').map((b) => b.getAttribute('aria-label'))).toEqual(['Train for the race, Past end date', 'Fix the bike, Paused']);
+    expect(named('nogoal').map((b) => b.getAttribute('aria-label'))).toEqual(['Sort the shed, On track']);
+    // Safari takes the list out of one with no bullets unless its role says it.
+    expect(list('g1')).toHaveAttribute('role', 'list');
+    // With none, there's no list.
+    expect(list('g3')).toBeNull();
+    // A screen reader goes from goal to goal by its headings.
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent!.trim())).toEqual(['Learn to bake bread', 'Run a 10k', 'Paint the house Nothing active', 'No goal']);
+    expect(misnamed()).toEqual([]);
+  });
+
+  it('open their pages, and back comes to the name pressed, not to its bar', async () => {
+    await plan(layout, { seed: states });
+    await planCard();
+    for (const [key, name] of [['g1', 'Bake a sourdough loaf, Overdue'], ['g1', 'Open a stall, Jan 11, Not started'], ['nogoal', 'Sort the shed, On track']] as const) {
+      await userEvent.click(within(list(key)).getByRole('button', { name }));
+      expect(await title(name.split(',')[0]!)).toBeVisible();
+      await backToPlan();
+      await waitFor(() => expect(within(list(key)).getByRole('button', { name })).toHaveFocus());
+    }
+  });
+
+  it('open with the keyboard, each its own though two have one name', async () => {
+    const t = await plan(layout, {
+      seed: async (w) => {
+        await seed(w);
+        for (const [id, end] of [['s1', '2026-12-10'], ['s2', '2026-12-20']] as const) await w.create('project', { objective_id: 'g3', title: 'Paint a room', state: 'active', start: '2026-10-20', end }, id);
+        await w.create('task', { kind: 'project', project_id: 's2', title: 'Buy brushes', estimate_min: 30 }, 'ts2');
+      },
+    });
+    await planCard();
+    named('g3')[1]!.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await title('Paint a room')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Buy brushes' })).toBeVisible();
+    await backToPlan();
+    await waitFor(() => expect(named('g3')[1]).toHaveFocus());
+    // Put before the other while it had focus, it keeps it.
+    await t.write((w) => w.set('project', 's2', { end: '2026-12-01' }));
+    await waitFor(() => expect(named('g3').map((b) => b.getAttribute('aria-label'))).toEqual(['Paint a room, On track', 'Paint a room, No tasks']));
+    await waitFor(() => expect(named('g3')[0]).toHaveFocus());
+  });
+
+  it('lose one marked done on its page to Archived, whose name opens the page again, and take it back once it’s unmarked', async () => {
+    await plan(layout, { seed: states });
+    await planCard();
+    await userEvent.click(within(list('g1')).getByRole('button', { name: 'Learn to score, No tasks' }));
+    await title('Learn to score');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    expect(await screen.findByRole('button', { name: 'Unmark done' })).toBeVisible();
+    await backToPlan();
+    // Its name has gone, so focus is on what has it.
+    const archived = await screen.findByRole('button', { name: 'Archived (2)' });
+    await waitFor(() => expect(archived).toHaveFocus());
+    expect(within(list('g1')).queryByRole('button', { name: /^Learn to score/ })).toBeNull();
+    await userEvent.click(archived);
+    await userEvent.click(screen.getByRole('button', { name: 'Find a mill' }));
+    expect(await title('Find a mill')).toBeVisible();
+    await backToPlan();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Find a mill' })).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Learn to score' }));
+    await title('Learn to score');
+    await userEvent.click(screen.getByRole('button', { name: 'Unmark done' }));
+    expect(await screen.findByRole('button', { name: 'Mark done' })).toBeVisible();
+    await backToPlan();
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Learn to score, No tasks'));
+    expect(screen.getByRole('button', { name: 'Archived (1)' })).toBeVisible();
+  });
+
+  it('take one added under them, and focus is back on Add project as its form closes', async () => {
+    await plan(layout);
+    await planCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
+    const form = screen.getByRole('form', { name: 'Add project' });
+    await userEvent.type(within(form).getByLabelText('Name'), 'Choose the colours');
+    await userEvent.selectOptions(within(form).getByLabelText('Goal'), 'Paint the house');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
+    await waitFor(() => expect(named('g3').map((b) => b.getAttribute('aria-label'))).toEqual(['Choose the colours, On track']));
+    expect(screen.queryByRole('form', { name: 'Add project' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Undo' }).closest('.toast')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add project' })).toHaveFocus());
   });
 });
 

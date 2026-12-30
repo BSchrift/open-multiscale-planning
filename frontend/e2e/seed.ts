@@ -323,8 +323,11 @@ export async function openCards(page: Page): Promise<void> {
   await screenStill(page);
 }
 
-/** A goal's card on Plan, or No goal's. */
-export const goalCard = (page: Page, goal: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(goal)}\\. `) });
+/** A goal's name on its card on Plan, or No goal's, which opens it. A release before named projects said more after it. */
+export const goalCard = (page: Page, goal: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(goal)}(\\. |$)`) });
+
+/** A project's name on its goal's card on Plan, which opens its page. */
+export const namedProject = (page: Page, project: string): Locator => pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: new RegExp(`^${escaped(project)}, `) });
 
 /** Opens a goal in full from its card on Plan. */
 export async function openGoal(page: Page, goal: string): Promise<void> {
@@ -344,6 +347,13 @@ export async function openCurrentPlan(page: Page): Promise<void> {
 
 /** A project's row in its goal or in the current plan. It opens the project's page on phone, and opens it in place on desktop. */
 export const projectRow = (page: Page, project: string): Locator => pane(page, 'Plan').locator('[data-project] > button').and(page.getByRole('button', { name: new RegExp(`^${escaped(project)}, `) }));
+
+/** Opens a milestone's tasks, or Project end's, where they're folded: a project's own page starts with what's to do open. */
+export async function unfold(scope: Page | Locator, name: string): Promise<void> {
+  const fold = scope.getByRole('button', { name: `${name} tasks` });
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+}
 
 /** What opens a project's popup where it's open: its name or its pen, or in the release before, Project settings. */
 export const projectOpener = (scope: Page | Locator, project: string): Locator => scope.getByRole('button', { name: new RegExp(`^(Edit ${escaped(project)}|Project settings)$`) });

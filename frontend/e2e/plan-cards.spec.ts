@@ -1,6 +1,6 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { addTo, expectTapTarget, goalCard, openCards, projectRow, screenStill, still, textSize } from './seed';
+import { addTo, expectTapTarget, goalCard, namedProject, openCards, projectRow, screenStill, still, textSize } from './seed';
 import { card, MORE_RECORDS, NOW, openPlan, RECORDS, shown } from './plan-cards-data';
 import type { Seed } from './seed';
 
@@ -255,10 +255,64 @@ test('a bar on the current plan’s card opens its project, anywhere on it or it
     await page.mouse.click(x, row.y + row.height / 2);
     await expect(title(page)).toHaveText('Switch banks');
     await back(page);
-    await expect(shown(page).getByRole('button', { name: /^Switch banks, / })).toBeFocused();
+    await expect(shown(page).locator('.pcqrows').getByRole('button', { name: /^Switch banks, / })).toBeFocused();
   }
   await page.mouse.click(drawn.x + drawn.width + 12, row.y + row.height / 2);
   await expect(title(page)).toHaveText('Current plan');
+});
+
+/** Goals' names on their cards that their chevron runs over. */
+const underChevron = (page: Page) =>
+  shown(page).evaluate((pane) =>
+    [...pane.querySelectorAll<HTMLElement>('.pcgoals .pcopen')]
+      .filter((b) => {
+        const mark = b.querySelector('.ico')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(b.querySelector('.pcname')!);
+        return mark.width > 0 && [...range.getClientRects()].some((line) => line.right > mark.left && line.bottom > mark.top && line.top < mark.bottom);
+      })
+      .map((b) => b.textContent),
+  );
+
+test('from Today, a project that starts later opens in two presses, and a done one’s page in three; back comes to the name pressed', async ({ page }) => {
+  await openPlan(page, RECORDS);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(shown(page).getByRole('heading', { level: 1 })).toContainText('Today');
+  const plan = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true });
+  await plan.click();
+  await screenStill(page);
+  const later = namedProject(page, 'Re-tile the bathroom');
+  await expect(later).toHaveText(/^\s*Re-tile the bathroom\s+Jan 11$/);
+  await later.click();
+  await expect(title(page)).toHaveText('Re-tile the bathroom');
+  await screenStill(page);
+  await back(page);
+  await expect(title(page)).toHaveText('Plan');
+  await expect(later).toBeFocused();
+  await expect(later).toBeInViewport({ ratio: 1 });
+
+  await shown(page).getByRole('button', { name: /^Archived/ }).click();
+  const done = shown(page).locator('.archived').getByRole('button', { name: 'Clear the gutters', exact: true });
+  await done.click();
+  await expect(title(page)).toHaveText('Clear the gutters');
+  await expect(shown(page).getByRole('button', { name: 'Unmark done' })).toBeVisible();
+  await screenStill(page);
+  await back(page);
+  await expect(done).toBeFocused();
+});
+
+test('on a computer the keyboard goes from a goal to each of its projects in turn, and Enter opens one', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Keys');
+  await openPlan(page, RECORDS);
+  await goalCard(page, 'Speak Spanish').focus();
+  for (const name of ['Plan the trip to Valencia with the cousins', 'Finish the B1 course', 'Start the B2 course']) {
+    await page.keyboard.press('Tab');
+    await expect(namedProject(page, name)).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await expect(title(page)).toHaveText('Start the B2 course');
+  await back(page);
+  await expect(namedProject(page, 'Start the B2 course')).toBeFocused();
 });
 
 test('back from the middle of a long view, and back while it still slides in, end on the cards', async ({ page }) => {
@@ -277,7 +331,7 @@ test('back from the middle of a long view, and back while it still slides in, en
   await expect(plan(page)).toBeFocused();
 });
 
-test('with reduced motion a card opens and Full names unfolds at once', async ({ page }, info) => {
+test('with reduced motion a card and a project named on it open, and Full names unfolds, at once', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openPlan(page, RECORDS);
   await page.evaluate(() => {
@@ -291,9 +345,12 @@ test('with reduced motion a card opens and Full names unfolds at once', async ({
     await shown(page).getByRole('button', { name: 'Full names' }).click();
     expect((await names(page)).cut).toEqual([]);
   }
-  await goalCard(page, 'Renovate the house').click();
-  await expect(title(page)).toHaveText('Renovate the house');
-  await expect(page.locator('.pane[data-enter]')).toHaveCount(0);
+  for (const [press, opened] of [[goalCard(page, 'Renovate the house'), 'Renovate the house'], [namedProject(page, 'Re-tile the bathroom'), 'Re-tile the bathroom']] as const) {
+    await press.click();
+    await expect(title(page)).toHaveText(opened);
+    await expect(page.locator('.pane[data-enter]')).toHaveCount(0);
+    await back(page);
+  }
   expect(await page.evaluate(() => document.documentElement.dataset.moved)).toBeUndefined();
 });
 
@@ -320,6 +377,9 @@ for (const [n, records] of [[25, MORE_RECORDS], [60, many(60)]] as const) {
     expect(bad).toEqual([]);
     expect(rows).toBeLessThan(n);
     await expect(shown(page).locator('.pcqplain')).toContainText(/^\d+ on track/);
+    // Every one of them is named under its goal, with the ones that start later.
+    await expect(shown(page).locator('.pcgoals [data-project]')).toHaveCount(records.filter((r) => r.type === 'project' && !r.id!.startsWith('backlog:') && r.fields.state !== 'finished').length);
+    expect(await cutIn(page, '.pcgoals')).toEqual([]);
     expect(await faults(page, phone)).toEqual([]);
     await page.screenshot({ path: info.outputPath(`plan-${n}.png`), fullPage: true });
     // The goals' cards are still about a screen away, with half of 60 projects needing a look.
@@ -460,6 +520,7 @@ for (const [name, { records, now, says, open, holds }] of Object.entries(STATES)
     await still(page);
     await expect(plan(page)).toHaveAccessibleName(says);
     expect(await faults(page, phone)).toEqual([]);
+    expect(await underChevron(page)).toEqual([]);
     await page.screenshot({ path: info.outputPath('cards.png') });
     await card(page, open).locator('.pcopen').click();
     await expect(shown(page).locator('.pcview')).toContainText(holds);

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { addTo, expectTapTarget, goalCard, openCards, openGoal, openSeeded } from './seed';
+import { addTo, expectTapTarget, goalCard, namedProject, openCards, openGoal, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 // A goal with nothing active, and nothing under it changed for a stretch, asks "Still a goal?": not now (asking again
@@ -114,8 +114,8 @@ test('adding work answers the question: a project under the goal and it stops as
   await form.getByRole('button', { name: 'Add project' }).click();
   await expect(page.getByText('Project added, Nov 2 to Jan 29.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yes, not now' })).toHaveCount(0);
-  // It ends after the three months shown with no cadence.
   await openCards(page);
-  await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName(/^Learn Spanish\. 1 (future )?project$/);
+  await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName('Learn Spanish');
+  await expect(namedProject(page, 'Finish the beginner course')).toBeVisible();
   expect(errors).toEqual([]);
 });

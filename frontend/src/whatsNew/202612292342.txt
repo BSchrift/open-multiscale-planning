@@ -1,0 +1,1 @@
+A project's page now shows every task still to do, its notes beside or under them, and Add note.

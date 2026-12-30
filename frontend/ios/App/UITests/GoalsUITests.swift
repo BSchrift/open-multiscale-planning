@@ -66,7 +66,7 @@ final class GoalsUITests: ShellTestCase {
 
         // More, beside the goal's title, renames it in place.
         let goalName = app.page.textFields["Goal name"]
-        app.tapWeb(startingWith: "Write a book. ", until: app.labeled("More for Write a book"))
+        app.tapWeb("Write a book", until: app.labeled("More for Write a book"))
         app.tapLabeled("More for Write a book", until: app.labeled("Rename"))
         app.tapLabeled("Rename", until: goalName)
         app.replaceText(in: goalName, with: "Write two books\n")
@@ -76,22 +76,22 @@ final class GoalsUITests: ShellTestCase {
         app.tapLabeled("More for Write two books", until: app.labeled("Delete goal…"))
         app.tapLabeled("Delete goal…", until: app.labeled("1 project: Draft ten chapters, with 0 milestones and 0 tasks"))
         app.tapWeb("Yes, delete", until: app.webText("Deleted Write two books."))
-        app.tapWeb("Undo", until: app.webButton(startingWith: "Write two books. "))
-        app.tapWeb(startingWith: "Write two books. ", until: app.webButton(startingWith: "Draft ten chapters, "))
+        app.tapWeb("Undo", until: app.webButton("Write two books"))
+        // Its project is named on its card, and its name opens its page.
+        app.tapWeb(startingWith: "Draft ten chapters, ", until: app.labeled("Edit Draft ten chapters"))
     }
 
     func testAnOverdueMilestoneIsAnsweredWithUndoThenItsProjectTakesATaskAndAMilestoneAndTheTaskMovesThereWithUndo() {
         let app = launchApp(seed: "Seed goals overdue", toastsStay: true)
-        // The goal's card counts the project that needs it.
-        let goal = app.webButton(startingWith: "Learn to bake bread. 1 late")
-        onTab("Plan", goal, in: app)
-        app.tap(goal, until: app.webButton(startingWith: "Bake a sourdough loaf"))
+        // The project says it's overdue on Plan. Its goal opens in full.
+        onTab("Plan", app.webButton("Bake a sourdough loaf, Overdue"), in: app)
+        app.tapWeb("Learn to bake bread", until: app.webButton("Back to Plan"))
 
-        // A week past its date with a task still open, the milestone asks what to do. Marking it done is undone from the
-        // project's line of changes.
+        // A week past its date with a task still open, the milestone asks what to do, on its own card. Marking it done is
+        // undone from the line that says so there.
         let question = app.labeled(startingWith: "Make a starter was due ")
         app.tap(app.webButton(startingWith: "Bake a sourdough loaf"), until: question)
-        exists(app.webText("1 of 2 tasks done, 2h left."))
+        exists(app.webText("2h left."))
         app.tapWeb("Mark 1 task done")
         exists(app.labeled(containing: "Marked Make a starter done, and ticked 1 task."))
         gone(question)
@@ -127,9 +127,10 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webText("Added First loaf."))
         app.hideKeyboard()
         app.tapLast("Close")
-        exists(app.labeled("Milestone: First loaf, due \(appDate(nextFifteenth))"))
+        let empty = app.labeled("Milestone: First loaf, due \(appDate(nextFifteenth))")
+        exists(empty)
 
-        // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
+        // The task's popup moves it there, which the milestone counts until Undo.
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
         // so nothing slides under the taps that follow. The milestone's sheet leaves the page scrolled with the task up
         // under the status bar, where the tree still calls it hittable but a tap is lost, so the page comes down first.
@@ -148,8 +149,9 @@ final class GoalsUITests: ShellTestCase {
         exists(app.labeled("Belongs to: Bake a sourdough loaf, First loaf"))
         app.tapWeb("Save")
         exists(app.webText("Moved Proof the dough to Bake a sourdough loaf, First loaf."))
-        gone(task)
+        exists(app.labeled("Milestone: First loaf, 0 of 1 done, due \(appDate(nextFifteenth))"))
         app.tapWeb("Undo")
+        exists(empty)
         exists(task)
     }
 
@@ -157,8 +159,9 @@ final class GoalsUITests: ShellTestCase {
     /// springs back. A sheet goes down by its top the same way.
     func testASwipeFromTheLeftEdgeGoesBackFromAProjectToItsGoalAndASheetSwipesDown() {
         let app = launchApp(seed: "Seed goals overdue")
-        let goal = app.webButton(startingWith: "Learn to bake bread. ")
-        let project = app.webButton(startingWith: "Bake a sourdough loaf")
+        let goal = app.webButton("Learn to bake bread")
+        // As its goal's page names it, with what's next after its state; on Plan its name stops at its state.
+        let project = app.webButton(startingWith: "Bake a sourdough loaf, Overdue. ")
         onTab("Plan", goal, in: app)
         app.tap(goal, until: project)
         let toGoal = app.webButton("Back to Learn to bake bread")

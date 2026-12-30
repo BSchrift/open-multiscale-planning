@@ -10,7 +10,7 @@
 import { actMidSlide, chooseFromMenu, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
-import { goalCard, openGoal, openSeeded, pane, projectRow, startPlanningOnToday, textSize, waitForPages } from './seed';
+import { goalCard, openGoal, openSeeded, pane, projectRow, startPlanningOnToday, textSize, unfold, waitForPages } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -464,7 +464,7 @@ test('done tasks Show done brings fade in, in that list only, and Hide done take
   if (info.project.name === 'phone') await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
   const [first, second] = [page.getByRole('group', { name: 'Milestone: First loaf' }), page.getByRole('group', { name: 'Milestone: Second loaf' })];
-  await page.getByRole('button', { name: 'Second loaf tasks' }).click();
+  await unfold(page, 'Second loaf');
   await expect(second.getByRole('button', { name: 'Show 1 done' })).toBeVisible();
   expect(await stillRunning(page)).toBe(0);
   await first.getByRole('button', { name: 'Show 1 done' }).click();

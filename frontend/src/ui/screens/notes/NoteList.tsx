@@ -1,4 +1,4 @@
-// A note's row, read as its title with its first line and saved line as its description, and a list of them that opens
+// A note's row, named with the words on it, its title first, then its first line and saved line, and a list of them that opens
 // each in its popup: Notes draws the rows, and the places a note's home shows it draw the list. Given colourOf, a row's
 // tags show as pills at the end of its saved line.
 
@@ -9,7 +9,7 @@ import { marks, readQuery } from '../../../core/search';
 import { notesForDay, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
-import { colourOf, matchesFilter, tagsShown } from '../../../core/tags';
+import { colourOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
 import { useApp, useQuery, useToday } from '../../app/store';
@@ -74,8 +74,7 @@ export function NoteRowButton(props: {
       ref={props.rowRef}
       className="nrow"
       type="button"
-      aria-labelledby={`${id}t`}
-      aria-describedby={`${line ? `${id}b ` : ''}${id}m`}
+      aria-labelledby={`${id}t ${line ? `${id}b ` : ''}${id}m`}
       onClick={(event) => props.onOpen(event.currentTarget)}
     >
       <span className="nmark">
@@ -84,12 +83,12 @@ export function NoteRowButton(props: {
       <span className="nwhat">
         <span className="ntitle" id={`${id}t`}>
           <Marked text={note.title} term={term} />
-        </span>
+        </span>{' '}
         {line && (
           <span className="nbody" id={`${id}b`}>
             <Marked text={line} term={term} />
           </span>
-        )}
+        )}{' '}
         <span className="nmeta" id={`${id}m`}>
           {savedLine(note, props.homes, props.today)}
           {colourOf && tags.length > 0 && (
@@ -149,7 +148,7 @@ export function NoteList(props: {
 }
 
 /** Every live note, for the places a home shows its notes, and the colours their tags are drawn in. */
-function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
+export function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
   const data = useQuery(async (sql) => {
     const [notes, settings] = await Promise.all([notesList(sql), getSettings(sql)]);
     return { notes, settings };
@@ -157,21 +156,17 @@ function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
   return { notes: data?.notes ?? [], colourOf: (tag) => colourOf(tag, data?.settings ?? {}) };
 }
 
-/**
- * The notes that live on one goal, project or practice, as a Notes section: nothing at all when there are none. With
- * the tag filter given, as a project's page gives it, only the notes with the chosen tags.
- */
-export function HomeNotes(props: { home: MemoHome; filter?: TagFilter | null }) {
+/** The notes that live on one goal, project or practice, as a Notes section: nothing at all when there are none. */
+export function HomeNotes(props: { home: MemoHome }) {
   const key = homeKey(props.home);
-  const filter = props.filter ?? null;
   const all = useNotes();
-  const notes = all.notes.filter((n) => homeKey(n.home) === key && matchesFilter(n.tags, filter));
+  const notes = all.notes.filter((n) => homeKey(n.home) === key);
   const id = useId();
   if (!notes.length) return null;
   return (
     <section className="stack8 homenotes" aria-labelledby={id}>
       <h3 id={id}>Notes</h3>
-      <NoteList notes={notes} colourOf={all.colourOf} filter={filter} />
+      <NoteList notes={notes} colourOf={all.colourOf} />
     </section>
   );
 }
@@ -200,7 +195,7 @@ export function GoalNotes(props: { goal: Objective; homes: readonly { home: Memo
             <Icon name="note" size={16} />
           </span>
           <span className="row grow">
-            <span className="strong">Notes</span>
+            <span className="strong">Notes</span>{' '}
             <span className="small quiet">{plural(count, 'note')}</span>
           </span>
         </button>

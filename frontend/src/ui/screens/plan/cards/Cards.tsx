@@ -1,19 +1,21 @@
-// Plan's cards: the current plan's, with every project in it as a named bar, then a small one a goal and one for what has
-// no goal, with Add goal and Archived after them. Each is one button, which opens it in full (Views.tsx), and on the
-// current plan's each bar is one too, which opens its project.
+// Plan's cards: the current plan's, with every project in it as a named bar, then one a goal and one for what has no goal,
+// with Add project, Add goal and Archived after them. The current plan's is one button, which opens it in full (Views.tsx),
+// and each bar on it is one too, which opens its project. A goal's has its name, which opens it in full, and its open
+// projects' under it, each opening its project's page.
 
-import { Fragment } from 'react';
 import { formatDate } from '../../../../core/dates';
 import { plural } from '../../../../core/words';
 import { useLargeText } from '../../../app/largeText';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
+import { Pill } from '../../../components/Pill';
 import { range } from '../model';
 import { Months, ThinBars } from './Bars';
-import { futureText, needALook, NO_GOAL, PLAN, saidPlan, wrong } from './model';
+import { lookOf, needALook, NO_GOAL, PLAN, saidPlan } from './model';
 import type { GoalCard } from './model';
 import { NamedBars } from './NamedBars';
-import { AddGoalOrPractice, Archived } from './parts';
+import { AddGoalOrPractice, AddProject, Archived } from './parts';
+import type { StretchRow } from '../model';
 import type { PlanModel } from './usePlan';
 import { PlanMenu } from './Views';
 
@@ -77,33 +79,33 @@ function idle(plan: PlanModel, card: GoalCard): string {
   return card.practices.length ? plural(card.practices.length, 'practice') : card.future.length ? '' : 'Nothing active';
 }
 
-/** A goal's card, in words alone: its name, what's wrong, or how many projects where nothing is, and what's ahead. */
-function GoalTile(props: { plan: PlanModel; card: GoalCard; onOpen(): void }) {
-  const { plan, card } = props;
-  const counts = wrong(card.now);
-  const lines = [!counts.length && card.now.length > 0 && plural(card.now.length, 'project'), idle(plan, card), card.future.length > 0 && futureText(card.future.length)].filter((line) => !!line) as string[];
+/** A goal's name, which opens it in full, and what holds one with nothing in the stretch. */
+function GoalName(props: { plan: PlanModel; card: GoalCard; onOpen(): void }) {
+  const { title } = props.card;
+  const held = idle(props.plan, props.card);
   return (
-    <button type="button" className="pcopen" aria-label={[card.title, counts.map((c) => c.text).join(', '), ...lines].filter(Boolean).join('. ')} onClick={props.onOpen}>
-      {/* Spaces between what stands apart, so a name's words are the ones shown. */}
-      <span className="pcname strong">{card.title}</span>{' '}
-      <span className="pcwords small quiet">
-        {counts.length > 0 && (
-          <span className="pccounts">
-            {counts.map(({ look, text }) => (
-              <Fragment key={look}>
-                <span className={look === 'is-late' ? 'latetext' : 'pcwarn'}>{text}</span>{' '}
-              </Fragment>
-            ))}
-          </span>
-        )}
-        {lines.map((line) => (
-          <Fragment key={line}>
-            <span>{line}</span>{' '}
-          </Fragment>
-        ))}
-      </span>
-      <Icon name="chevron-right" size={16} />
-    </button>
+    <h2 className="pcgoalname">
+      <button type="button" className="pcopen" aria-label={held ? `${title}. ${held}` : title} onClick={props.onOpen}>
+        {/* A space between what stands apart, so a name's words are the ones shown. */}
+        <span className="pcname strong">{title}</span> {held && <span className="small quiet">{held}</span>}
+        <Icon name="chevron-right" size={16} />
+      </button>
+    </h2>
+  );
+}
+
+/** A project on its goal's card: its name, with its state where something's wrong or it's paused, or the day it starts. */
+function ProjectNamed({ row, onOpen }: { row: StretchRow; onOpen(): void }) {
+  const { project } = row.plan;
+  const { pill, tone } = row.st;
+  const starts = pill === 'Not started' && formatDate(project.start);
+  return (
+    <li>
+      <button type="button" className="pcproject" data-project={project.id} aria-label={[project.title, starts, pill].filter(Boolean).join(', ')} onClick={onOpen}>
+        <span className="projmark" aria-hidden="true" /> <span className="grow">{project.title}</span> {lookOf(row) && <Pill tone={tone}>{pill}</Pill>}
+        {starts && <span className="small quiet">{starts}</span>}
+      </button>
+    </li>
   );
 }
 
@@ -121,13 +123,21 @@ export function Cards(props: CardsProps) {
         <div className="pcgoals">
           {plan.cards.map((card) => (
             <section key={card.key} className="card pccard" data-card={card.key}>
-              <GoalTile plan={plan} card={card} onOpen={() => props.onOpen(card.key)} />
+              <GoalName plan={plan} card={card} onOpen={() => props.onOpen(card.key)} />
+              {card.now.length + card.future.length > 0 && (
+                <ul role="list">
+                  {[...card.now, ...card.future].map((row) => (
+                    <ProjectNamed key={row.plan.project.id} row={row} onOpen={() => props.onProject(row.plan.project.id)} />
+                  ))}
+                </ul>
+              )}
             </section>
           ))}
         </div>
       )}
+      <AddProject data={plan.data} />
       <AddGoalOrPractice data={plan.data} loose={plan.cards.some((c) => c.key === NO_GOAL)} />
-      <Archived data={plan.data} />
+      <Archived data={plan.data} onProject={props.onProject} />
     </div>
   );
 }

@@ -296,7 +296,9 @@ only adds its time. Each part shows only when there is some, and with neither th
 
 Esc closes what's open, then answers what the page is asking, then goes back a page (`app/goBack.ts`). A panel in the
 page that has no focus of its own, such as a block being placed or a question about one just moved, marks its Cancel,
-Close or No with `data-esc`, and Esc presses that button.
+Close or No with `data-esc`, and Esc presses that button. On the web the browser's Back closes what's open too, one
+thing at a time: `useDialogFocus` and `Menu` say when they open and close, and anything else that opens over the page
+calls `useOver`.
 
 ### Hours and zoom on desktop
 

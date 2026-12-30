@@ -13,6 +13,17 @@ const focused = () => {
   return tip ? document.querySelector<HTMLElement>(`[aria-controls="${tip.id}"]`) : el;
 };
 
+/** Told as something opens over the page or closes, so the browser's Back can close it (app/goBack.ts). */
+export const overChanged = new Set<() => void>();
+export function useOver(over = true) {
+  useEffect(() => {
+    if (!over) return;
+    const tell = () => overChanged.forEach((f) => f());
+    tell();
+    return tell;
+  }, [over]);
+}
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
@@ -24,6 +35,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
   const ref = useRef<E>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  useOver(modal);
   // Read while rendering, before an autoFocus field inside can take focus. A menu's item, or a block's card
   // (crowd/Lift.tsx), goes as it's chosen, so a dialog it opens goes back to where its opener put focus instead.
   const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"], .liftcards') ? pressed : focused()));

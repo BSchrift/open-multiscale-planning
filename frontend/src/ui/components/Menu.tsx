@@ -11,6 +11,7 @@ import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { NativeMenuItem } from '../../platform/types';
 import { useApp } from '../app/store';
+import { useOver } from './useDialogFocus';
 import { Icon } from './ds/Icon';
 import type { IconName } from './ds/Icon';
 import './menu.css';
@@ -59,6 +60,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
   const { label, entries, at, onChoose, onClose, onType } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';
+  useOver();
   const main = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
   /** The item whose submenu is open, and whether focus goes into it. */

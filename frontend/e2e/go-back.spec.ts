@@ -58,6 +58,42 @@ test("the browser's Back goes back from a project to its goal and then to Plan, 
   expect(errors).toEqual([]);
 });
 
+test("the browser's Back closes Capture and Search on a tab's first page, keeping what was typed", async ({ page }, info) => {
+  test.skip(onMac, 'The Mac app has no browser around it');
+  const phone = info.project.name === 'phone';
+  const errors = await open(page);
+  await expect(heading(page, 'Today')).toBeVisible();
+  const line = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox');
+  const capture = () => page.getByRole('button', { name: /^Capture/ }).first().click();
+  await capture();
+  await line.fill('Buy milk');
+  await expect.poll(() => depth(page)).toBe(1);
+  await page.goBack();
+  await expect(line).toHaveCount(0);
+  await expect(heading(page, 'Today')).toBeVisible();
+  expect(await depth(page)).toBe(0);
+  // Forward has nothing to open, and what was typed is there the next time.
+  await page.goForward();
+  await expect.poll(() => depth(page)).toBe(0);
+  await expect(line).toHaveCount(0);
+  await capture();
+  await expect(line).toHaveValue('Buy milk');
+  await page.keyboard.press('Escape');
+  await expect(line).toHaveCount(0);
+  await expect.poll(() => depth(page)).toBe(0);
+
+  // On a phone Search is a tab of its own, not over the page.
+  if (!phone) {
+    await page.getByRole('button', { name: /^Search/ }).first().click();
+    await page.getByRole('dialog', { name: 'Search' }).getByRole('combobox').fill('sourdough');
+    await expect.poll(() => depth(page)).toBe(1);
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(heading(page, 'Today')).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a page loaded again starts at the first page, with none of its history left to go back through', async ({ page }) => {
   test.skip(onMac, 'The Mac app has no browser around it');
   const errors = await open(page);

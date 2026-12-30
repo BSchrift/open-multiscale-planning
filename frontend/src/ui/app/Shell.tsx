@@ -259,7 +259,7 @@ function useOtherWaysBack() {
       for (const stop of stops) stop();
     };
   }, [layout, platform]);
-  useEffect(() => sync.current?.(), [nav.depth]);
+  useEffect(() => sync.current?.(), [nav.depth, nav.tab, nav.flow]);
 }
 
 function Panes() {

@@ -12,7 +12,7 @@ export function typing(el: Element | null): boolean {
 }
 
 /** What keeps Esc for itself while it's open. Not desktop's corner prompt, which has Esc only with focus inside it. */
-export const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
+const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
 
 /** Whether Esc is free, with focus here: not in a field, nor with something open that it would close. */
 export const escFree = (focus: Element | null) => !typing(focus) && !document.querySelector(OPEN);

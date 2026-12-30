@@ -1,9 +1,11 @@
 // Two more ways back from a page, each doing what its Back button does, asking first with changes not saved: Esc on a
 // computer, once nothing else takes it, and on the web the browser's own Back (its button, a mouse's, Alt+Left or a swipe).
 
+import { flushSync } from 'react-dom';
 import { asksFirst } from '../components/editors/useLeave';
+import { overChanged } from '../components/useDialogFocus';
 import { heldPointers } from '../components/weekgrid/drop';
-import { escFree, onLastEsc, OPEN } from './lastEsc';
+import { escFree, onLastEsc } from './lastEsc';
 
 export interface GoBack {
   /** How many pages there are to go back from, one after another, tabs crossed included. */
@@ -44,38 +46,51 @@ export const escBack = (on: GoBack): (() => void) =>
 
 const heldNow = () => Number((history.state as { navDepth?: unknown } | null)?.navDepth) || 0;
 
+/** What's open on top, such as Capture, a popup or a menu, or null: not one hidden with the tab it opened from, nor desktop's corner prompt. */
+const onTop = () => [...document.querySelectorAll<HTMLElement>('[role=dialog]:not(.prompt), [role=menu]')].filter((e) => getComputedStyle(e).visibility !== 'hidden').at(-1) ?? null;
+
 /**
- * Keeps an entry in the browser's history for each page there is to go back from, so the browser's Back leaves one page
- * rather than the app. `sync` after the app's own changes: a page opened adds its entry, and one left in the app takes its
- * entry with it. Forward has nothing to open, as a page gone back from is gone, so it stays where the app is.
+ * Keeps an entry in the browser's history for each page there is to go back from, and one more while something is open
+ * over the page, so the browser's Back closes that as Esc does, or leaves one page, rather than the app. `sync` after the
+ * app's own changes: what opens adds its entry, and what the app closes takes its entry with it. Forward has nothing to
+ * open, as a page gone back from is gone, so it stays where the app is.
  */
 export function browserBack(on: GoBack): { sync(): void; stop(): void } {
   // An app opened again on a page's entry, as a reload does, starts at a tab's first page, so it goes back to match.
   let held = heldNow();
-  const sync = () => {
-    const depth = on.depth();
-    while (held < depth) history.pushState({ ...(history.state as object | null), navDepth: ++held }, '');
-    if (held > depth) {
-      history.go(depth - held);
-      held = depth;
-    }
+  /** A step this took through the history hasn't landed yet. What else changed is read once it has. */
+  let going = false;
+  const go = (steps: number) => {
+    going = true;
+    history.go(steps);
   };
-  /** Something open over the page goes first, as Esc would have it. */
-  const closed = () => {
-    const top = [...document.querySelectorAll(OPEN)].at(-1);
-    top?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    return !!top;
+  const wanted = () => on.depth() + (onTop() ? 1 : 0);
+  const sync = () => {
+    if (going) return;
+    const want = wanted();
+    while (held < want) history.pushState({ ...(history.state as object | null), navDepth: ++held }, '');
+    if (held > want) go(want - held);
   };
   const popped = () => {
     held = heldNow();
-    while (held < on.depth() && !closed() && leave(on));
-    // The page stayed, or it was Forward: its entries are still there to go to.
-    if (held !== on.depth()) {
-      history.go(on.depth() - held);
-      held = on.depth();
+    if (going) {
+      going = false;
+      return sync();
     }
+    const top = held < wanted() ? onTop() : null;
+    if (top) flushSync(() => top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    else while (held < on.depth() && leave(on));
+    // It stayed, or something is still open, or it was Forward: the entries are still there to go to.
+    if (held !== wanted()) go(wanted() - held);
   };
   addEventListener('popstate', popped);
+  overChanged.add(sync);
   sync();
-  return { sync, stop: () => removeEventListener('popstate', popped) };
+  return {
+    sync,
+    stop() {
+      removeEventListener('popstate', popped);
+      overChanged.delete(sync);
+    },
+  };
 }

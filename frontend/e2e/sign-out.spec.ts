@@ -100,7 +100,8 @@ test('offline with changes that have not synced: it asks, Cancel loses nothing, 
   await expect(account(page).getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 
   const loads: string[] = [];
-  page.on('framenavigated', (frame) => void loads.push(frame.url()));
+  // A question open over the page has an entry in the browser's history, which is no load.
+  page.on('request', (request) => void (request.isNavigationRequest() && loads.push(request.url())));
   await signOut(page);
   await expect(ask.getByText('Sign out and lose 2 changes?')).toBeVisible();
   await ask.getByRole('button', { name: 'Sign out anyway' }).click();

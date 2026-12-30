@@ -1,6 +1,6 @@
 // Esc on a computer and the browser's own Back on the web, each going back as a page's Back button does.
 
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { weekPlanId } from '../../core/records';
@@ -125,6 +125,54 @@ describe("the browser's Back", () => {
     expect(back()).toBeVisible();
   });
 
+  it("closes Capture and Search on a tab's first page, keeping what was typed, and Forward opens nothing", async () => {
+    await renderApp({ seed, kind: 'web' });
+    await act(() => import('./goBack').then(() => undefined));
+    const open = async (name: RegExp) => {
+      await userEvent.click(within(main()).getByRole('button', { name }));
+      await waitFor(() => expect(depth()).toBe(1));
+    };
+    await open(/^Capture/);
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), 'Buy milk');
+    await popped(() => history.back());
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+    expect(pane('Today')).toBeVisible();
+    await popped(() => history.forward());
+    await waitFor(() => expect(depth()).toBe(0));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Closed in the app, it takes its entry with it.
+    await open(/^Capture/);
+    expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('Buy milk');
+    await popped(() => fireEvent.keyDown(screen.getByRole('dialog', { name: 'Capture' }), { key: 'Escape' }));
+    await waitFor(() => expect(depth()).toBe(0));
+
+    await open(/^Search/);
+    await userEvent.type(await screen.findByRole('combobox'), 'yeast');
+    await popped(() => history.back());
+    expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull();
+    expect(pane('Today')).toBeVisible();
+    expect(depth()).toBe(0);
+  });
+
+  it('closes one thing at a time', async () => {
+    await onDone('web', (w) => w.create('task', { kind: 'one_off', title: 'Call the bank' }, 'bank'));
+    await popped(() => history.back());
+    await userEvent.click(within(main()).getByRole('button', { name: 'One offs' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Call the bank' }));
+    expect(await screen.findByRole('dialog', { name: 'Call the bank' })).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Later' }));
+    expect(await screen.findByRole('menu')).toBeVisible();
+    await popped(() => history.back());
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Call the bank' })).toBeVisible();
+    await waitFor(() => expect(depth()).toBe(1));
+    await popped(() => history.back());
+    expect(screen.queryByRole('dialog', { name: 'Call the bank' })).toBeNull();
+    expect(pane('One offs')).toBeVisible();
+    expect(depth()).toBe(0);
+  });
+
   it("drops a page's entry at another tab's first page, and takes one up again as that tab shows again", async () => {
     await onDone('web');
     await waitFor(() => expect(depth()).toBe(1));
@@ -145,6 +193,9 @@ describe("the browser's Back", () => {
 
   it('leaves the Mac app and the iPhone alone', async () => {
     await onDone('electron');
+    expect(depth()).toBe(0);
+    await userEvent.click(within(main()).getByRole('button', { name: /^Capture/ }));
+    expect(await screen.findByRole('dialog', { name: 'Capture' })).toBeVisible();
     expect(depth()).toBe(0);
   });
 });

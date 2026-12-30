@@ -1,0 +1,1 @@
+On the web, your browser's Back closes Capture, Search or a popup before it leaves the page.

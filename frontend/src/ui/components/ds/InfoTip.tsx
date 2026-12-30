@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useOver } from '../useDialogFocus';
 import { Icon } from './Icon';
 import './infotip.css';
 
@@ -109,6 +110,7 @@ function Tip(props: { id: string; label: string; from: 'line' | 'button'; button
     place();
     return () => cancelAnimationFrame(frame);
   }, [button, from]);
+  useOver();
   useEffect(() => {
     const el = ref.current!;
     const home = button.closest<HTMLElement>('[tabindex]');

@@ -7,7 +7,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openInGoal, openProjectPopup, openSeeded, screenStill, seed, settled, textSize } from './seed';
+import { keptSample } from './kept-sample';
+import { openCards, openInGoal, openProjectPopup, openSeeded, pane as paneOf, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -132,6 +133,26 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(errors).toEqual([]);
     });
   }
+
+  test(`how practices are going passes axe's WCAG A and AA rules, on Plan, Analytics and a practice's popup, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { errors } = await start(page, scheme, phone);
+    await seed(page, keptSample('2026-10-26'));
+    await openCards(page);
+    const line = paneOf(page, 'Plan').getByRole('button', { name: /^Practices \d/ });
+    await expect(line).toBeVisible();
+    await check(page, 'Plan, with practices');
+    await line.click();
+    await screenStill(page);
+    await check(page, 'Analytics, with practices');
+    await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click());
+    if (phone) {
+      await textSize(page, 53);
+      await check(page, 'Analytics, with practices, at the largest text');
+      await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
+    }
+    expect(errors).toEqual([]);
+  });
 
   test(`what Plan's cards open pass axe's WCAG A and AA rules, the cards at the largest text too, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';

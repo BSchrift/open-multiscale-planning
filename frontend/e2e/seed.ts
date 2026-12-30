@@ -13,6 +13,8 @@ export interface Seed {
   type: string;
   id?: string;
   fields: Record<string, unknown>;
+  /** Written long ago, rather than as the test starts. */
+  old?: true;
 }
 
 /** Waits for the app to open its data, then writes the records in one transaction. */

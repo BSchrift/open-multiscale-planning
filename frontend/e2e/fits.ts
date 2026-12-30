@@ -164,6 +164,19 @@ export const misfits = (page: Page) =>
 /** Checks what's on the screen, polled, since a sheet slides in and a page lays itself out again a frame or two after. */
 export const fits = (page: Page, what: string) => expect.configure({ soft: true }).poll(() => misfits(page), { message: what }).toEqual([]);
 
+/** Review, once it's drawn, with each day's name, such as Mon 16, on one line. */
+export async function reviewDrawn(page: Page) {
+  const days = page.getByRole('region', { name: 'Week by day' }).locator('.rvdn');
+  await expect(days).toHaveCount(7);
+  const lines = (all: Element[]) =>
+    all.map((e) => {
+      const words = document.createRange();
+      words.selectNodeContents(e);
+      return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+  expect(await days.evaluateAll(lines), 'lines in each day name').toEqual(Array(7).fill(1));
+}
+
 /**
  * Waits until nothing has scrolled for this many frames. Each is one the browser has drawn, which a resize observer's
  * first call comes after: the test's clock fakes animation frames, which on a slow machine run ahead of it, and a menu

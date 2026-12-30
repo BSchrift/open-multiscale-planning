@@ -5,7 +5,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { fits, HOUSE, opens, planned, press, start, unplanned } from './fits';
+import { fits, HOUSE, opens, planned, press, reviewDrawn, start, unplanned } from './fits';
 import { addTo, openCurrentPlan, openGoal, openInGoal, pane, planStretch, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { keptSample } from './kept-sample';
@@ -106,7 +106,7 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ["Pick, what's planned", (page) => press(page, /^Planned, \d+ tasks/)],
     ['Schedule', (page) => step(page, 'Schedule')],
     ['Schedule, a time suggested on many days', async (page) => (await press(page, /^All picked tasks/), await page.getByRole('dialog').getByRole('button', { name: 'Running outside' }).first().press('Enter'))],
-    ['Review', (page) => step(page, 'Review')],
+    ['Review', async (page) => (await step(page, 'Review'), await reviewDrawn(page))],
     ['when to plan the next', (page) => press(page, /^Change when to plan/)],
   ]],
   ['planning a stretch', planned, [

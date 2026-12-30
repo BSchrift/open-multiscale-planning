@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { atRest, fits, HOUSE, opens, planned, press, start, unplanned } from './fits';
+import { atRest, fits, HOUSE, opens, planned, press, reviewDrawn, start, unplanned } from './fits';
 import { keptSample } from './kept-sample';
 import { account, addTo, dayBox, deleteQuestion, openCurrentPlan, openGoal, openInGoal, openProjectPopup, openSeeded, pane, planCard, planStretch, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
@@ -1145,7 +1145,7 @@ const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Inbox', async (page) => (await go(page, 'Today'), await startPlanningOnToday(page), await planningStep(page, 'Inbox'))],
     ['Pick', async (page) => (await planningStep(page, 'Pick'), await expect(page.getByRole('heading', { name: 'Pick tasks for the week' })).toBeVisible())],
     ['Schedule', async (page) => (await planningStep(page, 'Schedule'), await expect(page.getByRole('button', { name: 'Place here' })).toBeVisible())],
-    ['Review', async (page) => (await planningStep(page, 'Review'), await expect(page.getByRole('region', { name: 'Week by day' })).toBeVisible())],
+    ['Review', async (page) => (await planningStep(page, 'Review'), await reviewDrawn(page))],
   ]],
   ['planning a stretch', planned, [
     ['Goals', async (page) => (await go(page, 'Plan'), await planStretch(page), await planningStep(page, 'Goals'))],

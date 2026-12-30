@@ -4,7 +4,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, namedProject, openCards, openSeeded, screenStill, still, textSize } from './seed';
+import { expectTapTarget, namedProject, openCards, openSeeded, saved, screenStill, still, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -120,6 +120,7 @@ test('Add note writes one that belongs to the project, offline too, and it’s t
   await expect(page.getByText('Added Hydration.')).toBeVisible();
   await expect(notes(page).getByRole('button', { name: /^Hydration/ })).toBeVisible();
   await expect(notes(page).getByRole('button', { name: 'Add note' })).toBeFocused();
+  await saved(page, 'Hydration');
   await context.setOffline(false);
   await page.reload();
   await openCards(page);

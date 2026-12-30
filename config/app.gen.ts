@@ -14,6 +14,7 @@ export const protocol = {
     "idPattern": "^[\\x21-\\x7e]{1,200}$",
     "maxNotesChars": 20000,
     "maxTitleChars": 2000,
+    "maxStartWithChars": 300,
     "maxTags": 20,
     "maxTagChars": 64,
     "maxTagColours": 200,

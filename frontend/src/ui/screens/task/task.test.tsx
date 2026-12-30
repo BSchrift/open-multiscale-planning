@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { MAX_NOTES } from '../../../core/notes';
+import { MAX_START_WITH } from '../../../core/startWith';
 import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId } from '../../../core/records';
 import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
@@ -175,6 +176,49 @@ describe('the task popup', () => {
     await waitFor(async () =>
       expect(await record(t, 't1')).toMatchObject({ title: 'Draft the summary', estimate_min: 120, notes: 'Use the **Q3 numbers** first.' }),
     );
+  });
+
+  it('has where to start next time, written at any time, saved with the rest and undone with it', async () => {
+    const { t } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    const field = within(popup).getByRole('textbox', { name: 'Next time, start with' });
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('maxlength', String(MAX_START_WITH));
+    await userEvent.type(field, ' The Q3 table  ');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved Draft the summary.')).toBeVisible();
+    expect(await record(t, 't1')).toMatchObject({ start_with: 'The Q3 table', notes: 'Use the **Q3 numbers** first.' });
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await record(t, 't1'))?.start_with ?? null).toBeNull());
+  });
+
+  it("follows a line cleared as a repeating one off is marked done in it, so closing asks nothing and Save writes nothing back", async () => {
+    const { t, close } = await open('r1', {
+      seed: async (w) => {
+        await report(w);
+        await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-02' }, next_due: '2026-11-02', start_with: 'The ferns' }, 'r1');
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Water the plants' });
+    const field = within(popup).getByRole('textbox', { name: 'Next time, start with' });
+    expect(field).toHaveValue('The ferns');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Mark done' }));
+    await waitFor(async () => expect((await record(t, 'r1'))?.start_with).toBeNull());
+    await waitFor(() => expect(field).toHaveValue(''));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalled();
+    expect((await record(t, 'r1'))?.start_with).toBeNull();
+  });
+
+  it("a finished task's has nowhere to start next time", async () => {
+    await open('t1', {
+      seed: async (w) => {
+        await report(w);
+        await w.set('task', 't1', { done_at: '2026-11-01T14:00:00Z' });
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(within(popup).queryByRole('textbox', { name: 'Next time, start with' })).toBeNull();
   });
 
   // The server stores a control, U+2028 and U+2029 as six bytes each, so a pasted description of MAX_NOTES of them
@@ -386,6 +430,7 @@ function sections(popup: HTMLElement): string[] {
     if (el.matches('.blocksec')) return ['Time block'];
     if (el.matches('.taskacts')) return ['Actions'];
     if (el.matches('.estslider')) return ['Time estimate'];
+    if (el.textContent === 'Next time, start with') return ['Next time'];
     if (el.querySelector('.ssfield')) return ['Belongs to'];
     if (el.matches('.taskpopdates')) return ['Dates'];
     if (el.querySelector('.tagfieldsec')) return ['Tags'];
@@ -395,7 +440,7 @@ function sections(popup: HTMLElement): string[] {
   });
 }
 const buttonsIn = (section: HTMLElement) => within(section).getAllByRole('button').map((b) => b.textContent);
-const FIELDS = ['Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
+const FIELDS = ['Time estimate', 'Next time', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
 
 describe('the same popup wherever a task opens', () => {
   const filled = (popup: HTMLElement) => [...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent);
@@ -464,7 +509,7 @@ describe("the popup's links", () => {
       });
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
       const link = await within(popup).findByRole('link', { name: 'Q3 numbers' });
-      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description']);
+      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Next time', 'Belongs to', 'Dates', 'Tags', 'Description']);
       expect(link).toHaveAttribute('href', 'https://docs.example.com/q3');
       expect(link).toHaveAttribute('target', '_blank');
       expect(within(popup).getByRole('button', { name: 'Remove Q3 numbers' })).toBeVisible();

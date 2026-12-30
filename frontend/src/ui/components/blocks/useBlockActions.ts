@@ -82,11 +82,11 @@ export function useBlockActions(say?: Say) {
     pending,
     /**
      * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
-     * went; a practice says what was logged.
+     * went; a practice says what was logged. Resolves to whether it saved.
      */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
-      if (!done) return;
+      if (!done) return false;
       const message = block.practice_id
         ? answer.result === 'done'
           ? `Logged ${formatMinutes(answer.logged_min ?? 0)}`
@@ -95,6 +95,7 @@ export function useBlockActions(say?: Say) {
           ? saidOf(block, 'done', 0, 0)
           : QUEUED;
       toast.show(message, { step: { name: 'Answer', subject: of(block), ...done } });
+      return true;
     },
     /**
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears

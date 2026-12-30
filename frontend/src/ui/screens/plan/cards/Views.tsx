@@ -35,7 +35,7 @@ import { CadenceEditor } from '../Cadence';
 import { dayDate, oneOffsIn, oneOffWhen, planContext, planGroups, range } from '../model';
 import type { StretchRow } from '../model';
 import { AimBar, Months, ProjectTrack } from './Bars';
-import { needALook } from './model';
+import { lookOf, needALook } from './model';
 import type { GoalCard } from './model';
 import { AddButton, AddForm, MenuButton, useGoalChanges } from './parts';
 import type { Adding } from './parts';
@@ -164,7 +164,9 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
   const { project } = row.plan;
   const aim = wk?.aims[project.id];
   // The words shown, in their order, then what only the timeline shows (WCAG 2.5.3 Label in Name).
-  const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${plural(row.tasks, 'task')}. ${goal ? `${goal}. ` : ''}${aim ? `${aim.text}. ` : ''}${row.span}`;
+  // With none open its state says so already.
+  const tasks = lookOf(row) === 'is-idle' ? '' : plural(row.tasks, 'task');
+  const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${tasks && `${tasks}. `}${goal ? `${goal}. ` : ''}${aim ? `${aim.text}. ` : ''}${row.span}`;
   return (
     <div className="pcproj" data-project={project.id}>
       <button
@@ -179,7 +181,7 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
             <span className="strong grow">{project.title}</span> <Pill tone={row.st.tone}>{row.st.pill}</Pill>
           </span>{' '}
           <span className="pcrowline small quiet">
-            <span className={`grow${row.next.late ? ' latetext' : ''}`}>{row.next.text}</span> <span className="pcrowtasks">{plural(row.tasks, 'task')}</span>
+            <span className={`grow${row.next.late ? ' latetext' : ''}`}>{row.next.text}</span> {tasks && <span className="pcrowtasks">{tasks}</span>}
           </span>{' '}
           {goal && <span className="small quiet">{goal}</span>}{' '}
           {aim && (

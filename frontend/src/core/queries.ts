@@ -16,7 +16,7 @@ import { soonestDay, planOf } from './schedule';
 const BLOCK_ROW = `
     SELECT b.id, b.start, b.end, b.tz, b.task_id, b.practice_id, b.started_at, b.ended_at, b.paused_at, b.paused_min,
            COALESCE(t.title, p.title) AS title,
-           t.kind AS task_kind,
+           t.kind AS task_kind, t.start_with,
            o.result, o.remaining_min, o.logged_min
     FROM time_block b
     LEFT JOIN task t ON t.id = b.task_id
@@ -806,6 +806,8 @@ export interface BlockRow {
   paused_min?: Minutes | null;
   title: string | null;
   task_kind: TaskKind | null;
+  /** Its task's line on where to start; read it through startLine (startWith.ts). */
+  start_with?: string | null;
   result: BlockResult | null;
   /** The answer's time left, after Partly, and minutes logged, for a practice. */
   remaining_min?: Minutes | null;

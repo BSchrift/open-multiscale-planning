@@ -956,6 +956,23 @@ test.describe('one device', () => {
     expect(errors).toEqual([]);
   });
 
+  // Where to start next time as the update stores it. The bundle before keeps it through its own change to the task.
+  test('a line on where to start the update stored: the bundle before keeps it through a date', async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('new')]);
+    let page = await launch(context, 'new', errors);
+    const passport: Seed = { type: 'task', id: 'sw1', fields: { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, schedule: { type: 'once' }, start_with: 'The photo booth' } };
+    await openSeeded(page, [...week, passport]);
+
+    page = await relaunch(page, 'old', errors);
+    await setDate(page, 'Renew the passport', '2026-11-20');
+    expect(await readRecord(page, 'task', 'sw1')).toMatchObject({ next_due: '2026-11-20', start_with: 'The photo booth' });
+
+    page = await relaunch(page, 'new', errors);
+    expect((await readRecord(page, 'task', 'sw1'))?.start_with).toBe('The photo booth');
+    expect(errors).toEqual([]);
+  });
+
   // A deadline, the day planned beside it and a time range as the update stores them, beside a task's dates as a time of
   // day is. The bundle before shows none of them that it doesn't know and keeps them all, as any field it doesn't know, through its own change of date and its Process. It shows
   // an Inbox item given a day only in the Inbox, and its Process keeps the day.
@@ -1305,9 +1322,9 @@ test('an old device changing a task keeps the tags and picked tag colours a new 
   expect(newDevice.errors).toEqual([]);
 });
 
-// Answered link offers as the update stores them reach the server, which checks them, and a device on the last release,
-// which offers no links, and keeps them through its own change and its sync.
-test('an old device changing a task keeps the link offers a new device answered', async ({ browser }) => {
+// Answered link offers and a line on where to start as the update stores them reach the server, which checks them, and a
+// device on the last release, which knows neither, and keeps both through its own change and its sync.
+test('an old device changing a task keeps the link offers and the line on where to start a new device wrote', async ({ browser }) => {
   test.setTimeout(180_000);
   const run = randomUUID().slice(0, 8);
   const id = `e2e-${run}-offers`;
@@ -1318,13 +1335,13 @@ test('an old device changing a task keeps the link offers a new device answered'
   consoleErrors(oldDevice.page, oldDevice.errors, 'old');
   consoleErrors(newDevice.page, newDevice.errors, 'new');
   const task = oneOff(id, title);
-  await seed(newDevice.page, [{ ...task, fields: { ...task.fields, notes: 'https://travel.example/passport', link_offers_answered: answered } }]);
+  await seed(newDevice.page, [{ ...task, fields: { ...task.fields, notes: 'https://travel.example/passport', link_offers_answered: answered, start_with: 'The photo booth' } }]);
   await signIn(oldDevice.page);
   await signIn(newDevice.page);
   await syncNow(newDevice.page);
   await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
   await syncNow(oldDevice.page);
-  expect((await readRecord(oldDevice.page, 'task', id))?.link_offers_answered).toEqual(answered);
+  expect(await readRecord(oldDevice.page, 'task', id)).toMatchObject({ link_offers_answered: answered, start_with: 'The photo booth' });
 
   const date = daysAhead(10);
   await setDate(oldDevice.page, title, date);
@@ -1332,7 +1349,7 @@ test('an old device changing a task keeps the link offers a new device answered'
   await syncNow(newDevice.page);
   await go(newDevice.page, 'One offs');
   await expect(dated(newDevice.page, title, date)).toBeVisible();
-  expect((await readRecord(newDevice.page, 'task', id))?.link_offers_answered).toEqual(answered);
+  expect(await readRecord(newDevice.page, 'task', id)).toMatchObject({ link_offers_answered: answered, start_with: 'The photo booth' });
 
   // A deployment's test user keeps nothing live.
   await seed(oldDevice.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);

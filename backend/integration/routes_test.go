@@ -134,6 +134,7 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"tag colours not a map", changeBody("settings", fresh("r"), fmt.Sprintf(`{"tag_colours":{"v":["red"],"c":%q}}`, nowClock())), 400, "invalid_tag_colours"},
 		{"link offers not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":"3f9a0c1d22be","c":%q}}`, nowClock())), 400, "invalid_link_offers"},
 		{"too many link offers", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"3f9a0c1d22be",`, maxLinkOffers+1), ","), nowClock())), 400, "invalid_link_offers"},
+		{"line on where to start too long", changeBody("task", fresh("r"), fmt.Sprintf(`{"start_with":{"v":%q,"c":%q}}`, strings.Repeat("x", maxStartWith+1), nowClock())), 400, "start_with_too_long"},
 		{"deadline not true or false", changeBody("task", fresh("r"), fmt.Sprintf(`{"deadline":{"v":"2026-12-11","c":%q}}`, nowClock())), 400, "invalid_deadline"},
 		{"time range past the day", changeBody("task", fresh("r"), fmt.Sprintf(`{"between_from":{"v":900,"c":%[1]q},"between_to":{"v":1500,"c":%[1]q}}`, nowClock())), 400, "invalid_between"},
 		{"plan with no real day", changeBody("task", fresh("r"), fmt.Sprintf(`{"planned_for":{"v":{"from":"2026-02-30"},"c":%[1]q}}`, nowClock())), 400, "invalid_planned_for"},

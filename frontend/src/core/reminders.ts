@@ -7,6 +7,7 @@ import type { UtcRange } from './dates';
 import type { Clock } from './clock';
 import type { BlockRow } from './queries';
 import { isAway } from './queue';
+import { startLine } from './startWith';
 import type { AwayPeriod, Instant, Minutes, Reminder, ReminderAction, ReminderKind, ReminderSettings } from './types';
 
 const SNOOZE_MIN = 10;
@@ -141,15 +142,16 @@ function remindersFor(
   }
 
   if (!block.started_at) {
+    const line = startLine(block);
     if (settings.block_start) {
       const actions = offering(START_ACTIONS, canTrade(block.start));
-      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, actions });
+      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, ...(line ? { body: line } : {}), actions });
     }
     if (settings.check_in) {
       const at = checkInAt(block, settings, snoozedTo);
       if (instantMs(at) < end) {
         const actions = offering(CHECK_IN_ACTIONS, canTrade(at));
-        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: 'Have you started?', body: name, actions });
+        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: 'Have you started?', body: line ? `${name}\n${line}` : name, actions });
       }
     }
   }

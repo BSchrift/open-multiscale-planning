@@ -197,7 +197,7 @@ test('a block not started a few minutes in asks whether it has; Do next block in
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
   const check = page.getByRole('dialog', { name: 'Have you started?' });
-  await expect(check.getByText('Started 10 minutes ago')).toBeVisible();
+  await expect(check.getByText('Set to start 10 minutes ago')).toBeVisible();
   await expect(check.getByText('Have you started Write the report?')).toBeVisible();
   if (phone) {
     for (const name of ['Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']) await expectTapTarget(check.getByRole('button', { name }));

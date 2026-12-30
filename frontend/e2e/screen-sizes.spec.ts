@@ -11,7 +11,7 @@ import { account, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, o
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
-import { pressDay } from './today';
+import { pressDay, showNow } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
 
@@ -527,6 +527,13 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   });
 }
 
+/** Nothing in it, or the page, runs past the screen's edge. */
+async function across(page: Page, scope: Locator, at: string) {
+  const wide = await scope.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 1 && (x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < -1)).map((x) => x.className));
+  expect(wide, `${at}: past the screen's edge`).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} scrolls sideways`).toBeLessThanOrEqual(0);
+}
+
 /** Every button but a sheet's × is on the screen and holds its words, and nothing scrolls sideways. In a question, all of it shows. */
 const holds = (page: Page, phone: boolean) => async (scope: Locator, what: string, names: string[]) => {
   for (const body of phone ? [17, 53] : [17]) {
@@ -541,12 +548,84 @@ const holds = (page: Page, phone: boolean) => async (scope: Locator, what: strin
       await expect(button, `${at}: ${name}`).toBeInViewport({ ratio: 0.99 });
       expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${at}: ${name} holds its words`).toBe(true);
     }
-    const wide = await scope.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 1 && (x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < -1)).map((x) => x.className));
-    expect(wide, `${at}: past the screen's edge`).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} scrolls sideways`).toBeLessThanOrEqual(0);
+    await across(page, scope, at);
   }
   await textSize(page, 17);
 };
+
+// Where to start next time, as long as it may be and with a word no line holds, in each place that shows it, and a project
+// with no open tasks on Plan. On a phone at the largest text too.
+const LONG = `Describe the steps down to the harbour, ${'x'.repeat(60)}, and every place on the way where the path splits, from the lighthouse to the ferry landing`;
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`where to start next time, and a project with no open tasks, at ${width} by ${height}`, async ({ page }, info) => {
+    test.setTimeout(90_000);
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [
+      ...records.filter((r) => r.type !== 'time_block'),
+      { type: 'task', id: 'coast', fields: { kind: 'one_off', title: 'Write the coast chapter', estimate_min: 180, start_with: LONG } },
+      { type: 'time_block', id: 'b9', fields: { task_id: 'coast', start: '2026-11-04T20:30:00Z', end: '2026-11-04T22:00:00Z', tz: 'America/Chicago' } },
+      { type: 'project', id: 'talk', fields: { objective_id: 'h', title: 'Talk at the library about the walks', state: 'active', start: '2026-10-12', end: '2026-12-20' } },
+      { type: 'task', id: 'tk', fields: { kind: 'project', project_id: 'talk', title: 'Agree a date', estimate_min: 60, done_at: '2026-11-02T15:00:00Z' } },
+    ]);
+    await page.clock.setFixedTime(NOW);
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
+
+    const asks = page.getByRole('dialog', { name: 'Have you started?' });
+    await expect(asks.getByText('Set to start 10 minutes ago')).toBeVisible();
+    await expect(asks.getByText(LONG)).toBeVisible();
+    await holds(page, phone)(asks, 'Have you started?', ['Write the coast chapter', 'Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
+    await asks.getByRole('button', { name: 'Ask again in 10 minutes' }).click();
+
+    // The field shows all of a long line, where the browser can grow it, so at the largest text it can be taller than the screen.
+    const reached = async (scope: Locator, target: Locator, what: string, field = false) => {
+      for (const body of phone ? [17, 53] : [17]) {
+        await textSize(page, body);
+        await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(body === 53 ? 1 : 0, { timeout: 20_000 });
+        await screenStill(page);
+        await target.scrollIntoViewIfNeeded();
+        if (field) expect(await target.evaluate((e) => !CSS.supports('field-sizing', 'content') || e.scrollHeight <= e.clientHeight + 1), `${what} at ${body} shows all of it`).toBe(true);
+        else await expect(target, `${what} at ${body}`).toBeInViewport({ ratio: 0.99 });
+        await across(page, scope, `${what} at ${body}`);
+      }
+      await textSize(page, 17);
+      await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(0, { timeout: 20_000 });
+    };
+    // On the block: over its Start, whose card the words make taller.
+    let now = await showNow(page, phone);
+    const line = now.getByText(LONG);
+    await expect(line).toBeVisible();
+    await across(page, now, 'the block');
+    const start = now.getByRole('button', { name: 'Start', exact: true });
+    expect((await box(line)).y + (await box(line)).height).toBeLessThanOrEqual((await box(start)).y);
+    await start.scrollIntoViewIfNeeded();
+    await expect(start).toBeInViewport({ ratio: 0.99 });
+    await start.click();
+    now = await showNow(page, phone);
+    await now.getByRole('button', { name: 'Stop for now' }).click();
+    const left = page.getByRole('dialog', { name: 'How much is left?' });
+    const field = left.getByRole('textbox', { name: 'Next time, start with' });
+    await expect(field).toHaveValue(LONG);
+    await reached(left, field, 'where to start next time', true);
+    await reached(left, left.getByRole('button', { name: 'Save' }), 'its Save');
+    // Its name opens the task's popup.
+    await left.getByRole('button', { name: 'Write the coast chapter' }).click();
+    const popup = page.getByRole('dialog', { name: 'Write the coast chapter' });
+    await reached(popup, popup.getByRole('textbox', { name: 'Next time, start with' }), "the popup's field", true);
+    await reached(popup, popup.getByRole('button', { name: 'Save' }), "the popup's Save");
+    await popup.getByRole('button', { name: 'Cancel' }).click();
+    await page.keyboard.press('Escape');
+
+    await go(page, 'Plan');
+    const talk = pane(page, 'Plan').locator('.pcgoals').getByRole('button', { name: 'Talk at the library about the walks, No open tasks' });
+    await reached(talk, talk, 'a project with no open tasks');
+    if (phone) await textSize(page, 17);
+    await noSideways(page, 'Plan');
+  });
+}
 
 // Signing out of a browser: each question, the Account card and the Signed out page, on a phone at the largest text too.
 for (const [width, height] of [...PHONES, ...WIDER]) {

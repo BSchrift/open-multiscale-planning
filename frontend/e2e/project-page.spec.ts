@@ -4,7 +4,7 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, namedProject, openCards, openSeeded, saved, screenStill, still, textSize } from './seed';
+import { expectTapTarget, namedProject, openCards, openGoal, openSeeded, projectRow, saved, screenStill, still, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -82,6 +82,37 @@ test('all of it is in sight: every task still to do, a late milestone’s questi
   } else await expect(jump).toBeHidden();
   await notes(page).getByRole('button', { name: /^Flour we liked/ }).click();
   await expect(page.getByRole('dialog', { name: 'Note: Flour we liked' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('once its last open task is ticked, Plan says it has none open, in grey, and nothing asks', async ({ page }) => {
+  const errors = await open(page, [
+    records[0]!,
+    records[1]!,
+    { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Bake a sourdough loaf', state: 'active', start: '2026-10-01', end: '2026-12-15' } },
+    task('t1', 'p1', null, 'Mix flour and water', { done_at: '2026-10-20T15:00:00Z' }),
+    task('t2', 'p1', null, 'Feed the starter'),
+    { type: 'project', id: 'p3', fields: { objective_id: 'g1', title: 'Build an oven', state: 'paused', start: '2026-10-01', end: '2026-12-15' } },
+  ]);
+  await shown(page).getByRole('checkbox', { name: 'Feed the starter done' }).click();
+  await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(shown(page).locator('.projstatus .pill')).toHaveText('No open tasks');
+  // Add task is there already.
+  await expect(shown(page).getByRole('button', { name: 'Add task', exact: true })).toBeVisible();
+
+  await openCards(page);
+  await expect(namedProject(page, 'Bake a sourdough loaf').locator('.pill')).toHaveText('No open tasks');
+  await expect(namedProject(page, 'Bake a sourdough loaf').locator('.pill')).toHaveClass(/p-n/);
+  // A paused one has none open either, and says it's paused.
+  await expect(namedProject(page, 'Build an oven').locator('.pill')).toHaveText('Paused');
+  await expect(shown(page).locator('.pcqfoot')).toHaveText('1 with no open tasks');
+
+  await openGoal(page, 'Learn to bake bread');
+  const row = projectRow(page, 'Bake a sourdough loaf');
+  await expect(row.locator('.pill')).toHaveText('No open tasks');
+  await expect(row.locator('.pcrowtasks')).toHaveCount(0);
+  await expect(row).toHaveAccessibleName(/^Bake a sourdough loaf, No open tasks\. (?!.*\btasks?\.)/);
   expect(errors).toEqual([]);
 });
 

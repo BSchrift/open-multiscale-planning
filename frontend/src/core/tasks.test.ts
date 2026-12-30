@@ -199,6 +199,16 @@ describe('ticking a one off', () => {
     expect((await getRecord(db, 'time_block', 'this-week'))?.cancelled).toBe(true);
   });
 
+  it("a repeating one's line on where to start goes with the occurrence it finished too, and comes back on untick", async () => {
+    const { clock, db, completions } = await oneOffs();
+    await transact(db, clock, (w) => w.set('task', 'weekly', { start_with: 'The gate end' }));
+    await transact(db, clock, (w) => tickOneOff(w, 'weekly', clock));
+    expect((await getRecord(db, 'task', 'weekly'))?.start_with).toBeNull();
+    const [done] = await completions('weekly');
+    await transact(db, clock, (w) => untickOneOff(w, done!.id, clock));
+    expect((await getRecord(db, 'task', 'weekly'))?.start_with).toBe('The gate end');
+  });
+
   it('unticking an older finish of a repeating one leaves the task and its blocks alone', async () => {
     const { clock, db, completions } = await oneOffs();
     await transact(db, clock, (w) => tickOneOff(w, 'weekly', clock));

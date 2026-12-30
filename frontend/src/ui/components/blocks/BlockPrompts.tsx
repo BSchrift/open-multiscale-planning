@@ -1,5 +1,5 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
-// time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
+// time left and where to start next time, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
 // these sit in the corner over the page; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
 // The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
 // after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
@@ -13,6 +13,7 @@ import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
+import { startLine, startWithOf } from '../../../core/startWith';
 import { useOverlay } from '../../app/nav';
 import { STILL_GOING_MIN } from '../../app/reminders';
 import { useApp, useQuery } from '../../app/store';
@@ -20,6 +21,7 @@ import { EstimateSlider } from '../EstimateSlider';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { BlockName } from './BlockName';
+import { StartLine, StartWithField } from './StartWith';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -135,8 +137,15 @@ function useTask(block: BlockRow) {
 }
 
 /**
- * How much is left, for Partly. From Stop for now, on a block still going, it starts from the time spent when it was
- * pressed, offers Not done too, and either answer ends the block.
+ * Lines typed in a question closed with no answer, by block, each with the task's line as it was then: it's there when the
+ * question comes back, unless a newer one has been written since.
+ */
+const unsaved = new Map<string, { text: string; was: string | null }>();
+
+/**
+ * How much is left, for Partly, and where to start next time. From Stop for now, on a block still going, it starts from
+ * the time spent when it was pressed, offers Not done too, and either answer ends the block. The line has the task's last
+ * one in it, and an answer writes it only when it was changed.
  */
 function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean }) {
   const { block, stop } = props;
@@ -145,14 +154,34 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const actions = useBlockActions();
   const [left, setLeft] = useState<number | null>(null);
   const [pressed] = useState(() => clock.now());
+  const [held] = useState(() => unsaved.get(block.id));
+  const [changed, setChanged] = useState<string>();
   const value = left ?? (task ? partlyLeft(task, block, stop ? pressed : undefined) : null);
-  const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
+  const last = task?.start_with ?? null;
+  const typed = changed ?? (held && task && held.was === last ? held.text : undefined);
+  const answer = (said: BlockAnswer) => {
+    const line = startWithOf(typed ?? '');
+    const kept = typed === undefined || line === last ? said : { ...said, start_with: line };
+    void (stop ? actions.stopForNow(block, kept) : actions.answer(block, kept)).then((done) => {
+      if (done) unsaved.delete(block.id);
+      props.onClose();
+    });
+  };
+  const save = () => value && !actions.pending && answer({ result: 'partly', remaining_min: value });
   return (
     // Asked for: from Partly, Stop for now or a notification.
     <PromptFrame label="How much is left?" title="How much is left?" under={<BlockName block={block} className="rowname" />} asked onClose={props.onClose}>
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
+      <StartWithField
+        value={typed ?? last ?? ''}
+        onChange={(text) => {
+          unsaved.set(block.id, { text, was: last });
+          setChanged(text);
+        }}
+        onEnter={save}
+      />
       <div className="row">
-        <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
+        <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={save}>
           Save
         </Button>
         {stop && (
@@ -294,11 +323,12 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
   return (
     <PromptFrame
       label="Have you started?"
-      said={block.title ? `Have you started ${block.title}?` : undefined}
+      said={[block.title ? `Have you started ${block.title}?` : 'Have you started?', startLine(block)].filter(Boolean).join(' ')}
       title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'}
-      under={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`}
+      under={`Set to start ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`}
       onClose={props.onClose}
     >
+      <StartLine block={block} />
       <div className="stack8">
         <div className="row">
           <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>

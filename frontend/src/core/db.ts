@@ -254,6 +254,7 @@ export const RECORD_FIELDS = {
     'cancelled_by',
     'moved_from',
     'notes',
+    'start_with',
     'plans',
     'became',
     'kept_at',

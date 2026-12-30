@@ -149,6 +149,7 @@ type Records struct {
 	IDPattern         string `yaml:"idPattern" json:"idPattern"`
 	MaxNotesChars     int    `yaml:"maxNotesChars" json:"maxNotesChars"`
 	MaxTitleChars     int    `yaml:"maxTitleChars" json:"maxTitleChars"`
+	MaxStartWithChars int    `yaml:"maxStartWithChars" json:"maxStartWithChars"`
 	MaxTags           int    `yaml:"maxTags" json:"maxTags"`
 	MaxTagChars       int    `yaml:"maxTagChars" json:"maxTagChars"`
 	MaxTagColours     int    `yaml:"maxTagColours" json:"maxTagColours"`
@@ -216,11 +217,11 @@ func (p ProtocolConfig) check() []string {
 		problems = append(problems, fmt.Sprintf("records.maxNotesChars is %d, but at 4 bytes a character that leaves a record under a fifth of sync.maxRecordBytes, %d, for its other fields", p.Records.MaxNotesChars, s.MaxRecordBytes))
 	}
 	// A task or a note at every limit still fits a record, its other fields beside it. A title is cut at maxTitleChars,
-	// by the server for a note and by the apps for a task. Only a task has link offers, whose fingerprints are ASCII, a
-	// byte a character, so a task at its limits is the larger.
+	// by the server for a note and by the apps for a task. Only a task has a line on where to start, and link offers,
+	// whose fingerprints are ASCII, a byte a character, so a task at its limits is the larger.
 	r := p.Records
-	if task := (r.MaxTitleChars+r.MaxNotesChars+r.MaxTags*r.MaxTagChars)*utf8.UTFMax + r.MaxTags*tagJSONBytes + r.MaxLinkOffers*(r.MaxLinkOfferChars+tagJSONBytes); task > s.MaxRecordBytes-recordRoomBytes {
-		problems = append(problems, fmt.Sprintf("a task at records.maxTitleChars, maxNotesChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes %d bytes, leaving under %d of sync.maxRecordBytes, %d, for its other fields", task, recordRoomBytes, s.MaxRecordBytes))
+	if task := (r.MaxTitleChars+r.MaxNotesChars+r.MaxStartWithChars+r.MaxTags*r.MaxTagChars)*utf8.UTFMax + r.MaxTags*tagJSONBytes + r.MaxLinkOffers*(r.MaxLinkOfferChars+tagJSONBytes); task > s.MaxRecordBytes-recordRoomBytes {
+		problems = append(problems, fmt.Sprintf("a task at records.maxTitleChars, maxNotesChars, maxStartWithChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes %d bytes, leaving under %d of sync.maxRecordBytes, %d, for its other fields", task, recordRoomBytes, s.MaxRecordBytes))
 	}
 	// Every colour picked leaves a third of the settings record for its availability, reminders and plans.
 	if colours := r.MaxTagColours * ((r.MaxTagChars+r.MaxTagColourChars)*utf8.UTFMax + colourJSONBytes); colours > s.MaxRecordBytes*2/3 {

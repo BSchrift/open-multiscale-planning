@@ -264,7 +264,8 @@ export async function deleteGoal(w: Writer, goalId: string, clock: Clock): Promi
 
 /**
  * Applies a one off's finish. A one-time one closes through closeTask, keeping the finish's own time; a repeating one
- * moves on to its next date, and the occurrence it used up gives up its time left and its blocks still to come.
+ * moves on to its next date, and the occurrence it used up gives up its time left, where it was to start next and its
+ * blocks still to come.
  * Returns the exact reverse.
  */
 async function finish(w: Writer, task: Task, fields: Fields<'task'>, clock: Clock): Promise<RecordWrite[]> {
@@ -276,7 +277,7 @@ async function finish(w: Writer, task: Task, fields: Fields<'task'>, clock: Cloc
   const blocks = await w.sql.all<TimeBlock>('SELECT * FROM time_block WHERE task_id = :task', { task: task.id });
   const released = blocksToRelease(blocks, { ...task, ...fields } as Task, clock);
   const writes: RecordWrite[] = [
-    { type: 'task', id: task.id, fields: { ...fields, remaining_min: null } },
+    { type: 'task', id: task.id, fields: { ...fields, remaining_min: null, ...(task.start_with ? { start_with: null } : {}) } },
     ...released.map(({ id }): RecordWrite => ({ type: 'time_block', id, fields: { cancelled: true } })),
   ];
   return (await applyPlanChange(w, { writes })).writes;

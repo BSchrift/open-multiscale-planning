@@ -103,6 +103,11 @@
   white-space: nowrap;
 }
 
+/* None open may be waiting on somebody, so it's said, not warned of. */
+[data-layout] :is(.pccounts, .pcwrong > span) > .quiet {
+  font-weight: var(--fw-regular);
+}
+
 [data-layout] .pccta {
   padding: var(--space-1) var(--space-4) var(--space-3);
 }

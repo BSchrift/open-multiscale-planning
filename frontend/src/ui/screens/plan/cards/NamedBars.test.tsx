@@ -28,6 +28,7 @@ async function some(w: Writer) {
   await updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } });
   await project(w, 'p1', 'Bake a loaf', '2026-10-15', '2026-12-15');
   await task(w, 'p1', true);
+  await task(w, 'p1');
   await project(w, 'p2', LONG, '2026-10-05', '2026-10-20');
   await task(w, 'p2');
   await project(w, 'p3', 'Fix the gate', '2026-10-01', '2026-12-20', { state: 'paused' });
@@ -49,6 +50,20 @@ describe.each(['desktop', 'phone'] as const)('the named bars on %s', (layout) =>
     expect(nameOf('Fix the gate').querySelector('.pcsign')).toHaveClass('is-paused');
     // What's wrong is counted under them, with the same signs.
     expect(document.querySelector('.pcqfoot .pccounts')).toHaveTextContent('1 late');
+  });
+
+  it('one with no open tasks has no sign, and is counted in grey', async () => {
+    await open(async (w) => {
+      await some(w);
+      await project(w, 'p4', 'Talk at the library', '2026-10-15', '2026-12-10');
+      await task(w, 'p4', true);
+    });
+    await full();
+    expect(nameOf('Talk at the library').querySelector('.pcsign')).toBeNull();
+    expect(nameOf('Talk at the library')).not.toHaveClass('signed');
+    const counts = [...document.querySelectorAll('.pcqfoot .pccounts > span')];
+    expect(counts.map((c) => c.textContent)).toEqual(['1 late', '1 with no open tasks']);
+    expect(counts[1]).toHaveClass('quiet');
   });
 
   it('Full names opens the cut ones in place, folds them again, and is remembered', async () => {
@@ -85,6 +100,7 @@ describe.each(['desktop', 'phone'] as const)('the named bars on %s', (layout) =>
       for (let i = 1; i <= 17; i++) {
         await project(w, `ok${i}`, `Going well ${i}`, '2026-10-20', '2026-12-15');
         await task(w, `ok${i}`, true);
+        await task(w, `ok${i}`);
       }
       await project(w, 'rest', 'Resting', '2026-10-20', '2026-12-15', { state: 'paused' });
       // Its dates are all before the stretch, so there's nothing of it to draw.

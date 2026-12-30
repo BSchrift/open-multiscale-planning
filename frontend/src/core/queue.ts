@@ -78,8 +78,8 @@ export const askedInPlanning = (item: QueueItem, clock: Clock) => localDate(item
 
 /**
  * Drop on work that didn't get done. A repeating one off drops just this missed time: the task, its
- * schedule and the answer stay, so analytics still counts the miss, and a Partly answer's time left goes with it so the
- * next occurrence is its estimate. Other work is dropped, staying in history, as Drop in planning does. Returns the
+ * schedule and the answer stay, so analytics still counts the miss, and a Partly answer's time left and where to start
+ * next go with it, so the next occurrence is its estimate. Other work is dropped, staying in history, as Drop in planning does. Returns the
  * exact reverse, for Undo.
  */
 export async function dropWork(w: Writer, item: QueueItem, clock: Clock): Promise<PlanChange> {
@@ -88,7 +88,7 @@ export async function dropWork(w: Writer, item: QueueItem, clock: Clock): Promis
   return applyPlanChange(w, {
     writes: [
       { type: 'block_outcome', id: outcomeId(item.block_id), fields: { dropped_at: nowInstant(clock) } },
-      ...(item.result === 'partly' ? [{ type: 'task' as const, id: item.id, fields: { remaining_min: null } }] : []),
+      ...(item.result === 'partly' ? [{ type: 'task' as const, id: item.id, fields: { remaining_min: null, ...(task.start_with ? { start_with: null } : {}) } }] : []),
     ],
   });
 }

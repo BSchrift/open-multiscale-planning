@@ -97,6 +97,111 @@ describe('the end-of-block prompt', () => {
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
   });
 
+  describe('where to start next time', () => {
+    const line = 'Describe the steps down to the harbour';
+    const field = (question: HTMLElement) => within(question).getByRole('textbox', { name: 'Next time, start with' });
+    const partly = async () => {
+      await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
+      return dialog('How much is left?');
+    };
+    const saved = async (t: Awaited<ReturnType<typeof open>>) => (await getRecord(t.db, 'task', 't1'))?.start_with ?? null;
+
+    it('is one line under the time left, saved with it on Enter, and never in the description', async () => {
+      const t = await open(ended);
+      const question = await partly();
+      expect(field(question)).toHaveValue('');
+      expect(within(question).getByRole('slider', { name: 'Time left' }).compareDocumentPosition(field(question)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await userEvent.type(field(question), `  ${line} {Enter}`);
+      expect(await screen.findByText('Added to Unscheduled.')).toBeVisible();
+      expect(await saved(t)).toBe(line);
+      expect((await getRecord(t.db, 'task', 't1'))?.notes ?? null).toBeNull();
+      expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('partly');
+    });
+
+    it('left empty, Save works and writes no line', async () => {
+      const t = await open(ended);
+      await partly();
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Added to Unscheduled.')).toBeVisible();
+      expect(await getRecord(t.db, 'task', 't1')).not.toHaveProperty('start_with');
+    });
+
+    it('has the last one there to change or clear, and Undo puts back the answer and the old line together', async () => {
+      const t = await open(async (w) => {
+        await ended(w);
+        await w.set('task', 't1', { start_with: 'The first page' });
+      });
+      let question = await partly();
+      expect(field(question)).toHaveValue('The first page');
+      await userEvent.clear(field(question));
+      await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect(await saved(t)).toBeNull());
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy());
+      expect(await saved(t)).toBe('The first page');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+      question = await partly();
+      expect(field(question)).toHaveValue('The first page');
+    });
+
+    it('closed without an answer changes nothing, and keeps what was typed for when it asks again', async () => {
+      const t = await open(ended);
+      await userEvent.type(field(await partly()), line);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(await saved(t)).toBeNull();
+      await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+      expect(field(await partly())).toHaveValue(line);
+    });
+
+    it('one typed and closed gives way to a newer one written since', async () => {
+      const t = await open(ended);
+      await userEvent.type(field(await partly()), line);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await act(() => t.write((w) => w.set('task', 't1', { start_with: 'The second page' })));
+      await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+      const question = await partly();
+      expect(field(question)).toHaveValue('The second page');
+      await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('partly'));
+      expect(await saved(t)).toBe('The second page');
+    });
+
+    it('on phone, Return puts the keyboard away and answers nothing', async () => {
+      const t = await open(
+        async (w) => {
+          await task(w, 't1', 'Write the report', { estimate_min: 180 });
+          await block(w, 'b1', 't1', '13:00', '15:00', { started_at: at('13:00') });
+        },
+        { layout: 'phone' },
+      );
+      act(() => requestPrompt('b1', true));
+      const question = await dialog('How much is left?');
+      await userEvent.type(field(question), `${line}{Enter}`);
+      expect(field(question)).not.toHaveFocus();
+      expect(field(question)).toHaveValue(line);
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+      await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect(await saved(t)).toBe(line));
+    });
+
+    it("isn't asked after Not done, nor for a practice", async () => {
+      const t = await open(async (w) => {
+        await ended(w);
+        await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
+      });
+      const prompt = await dialog('Block ended');
+      expect(within(prompt).queryByRole('textbox')).toBeNull();
+      await userEvent.click(within(prompt).getByRole('button', { name: 'Not done' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await act(() => t.write((w) => w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb')));
+      await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
+      expect(screen.queryByRole('textbox')).toBeNull();
+    });
+  });
+
   it('Not done sends it to Unscheduled, and Still going adds 30 minutes', async () => {
     const t = await open(async (w) => {
       await ended(w);
@@ -316,6 +421,22 @@ describe('the start check-in', () => {
     await userEvent.click(within(prompt).getByRole('button', { name: 'Yes, started' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
+  });
+
+  it('says when the block was set to start, and where to start when the task has a line', async () => {
+    const t = await open(async (w) => {
+      await late(w);
+      await w.set('task', 't1', { start_with: 'The second page' });
+    });
+    const prompt = await dialog('Have you started?');
+    expect(within(prompt).getByText('Set to start 10 minutes ago')).toBeVisible();
+    expect(within(prompt).getByText('Start with: The second page')).toBeVisible();
+    // Said with the question as it opens by itself.
+    expect(screen.getByText('Have you started Write the report? Start with: The second page')).toHaveAttribute('role', 'status');
+    // Taken away, there's no empty line in its place.
+    await act(() => t.write((w) => w.set('task', 't1', { start_with: null })));
+    await waitFor(() => expect(within(prompt).queryByText(/Start with/)).toBeNull());
+    expect(within(prompt).queryByRole('textbox')).toBeNull();
   });
 
   it('Mark done finishes the task and ends the block now, with Undo', async () => {

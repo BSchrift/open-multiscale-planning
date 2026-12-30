@@ -14,7 +14,6 @@ import { PracticeAdd, ProjectAdd, useProjectChanges } from '../../../components/
 import { Menu } from '../../../components/Menu';
 import type { MenuEntry } from '../../../components/Menu';
 import { Pill } from '../../../components/Pill';
-import { ProjectName } from '../../../components/ProjectName';
 import { useToast } from '../../../components/Toast';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { BacklogAdd } from '../../goals/BacklogView';
@@ -110,6 +109,19 @@ export function AddForm(props: { goal: Objective | null; data: PlanData; adding:
   );
 }
 
+/** Under the goals' cards: Add project, for any of them or none. */
+export function AddProject({ data }: { data: PlanData }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="pcfoot">
+      <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => setOpen(true)}>
+        Add project
+      </Button>
+      {open && <ProjectAdd objectiveId={null} goals={data.objectives} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
 /** The foot of the cards: Add goal, and Add practice while nothing is without a goal, since No goal has its own then. */
 export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
   const { clock } = useApp();
@@ -160,8 +172,8 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
   );
 }
 
-/** Dropped goals, and done and dropped projects, each with Restore. A project's name opens its popup. */
-export function Archived({ data }: { data: PlanData }) {
+/** Dropped goals, and done and dropped projects, each with Restore. A project's name opens its page. */
+export function Archived({ data, onProject }: { data: PlanData; onProject(id: string): void }) {
   const goals = useGoalChanges(data);
   const changes = useProjectChanges();
   const land = useFocusLanding();
@@ -195,7 +207,9 @@ export function Archived({ data }: { data: PlanData }) {
         {closed.map((plan) => (
           <div key={plan.project.id} className="between archrow">
             <span className="row">
-              <ProjectName project={plan.project} />
+              <button type="button" className="taskname rowname" data-project={plan.project.id} onClick={() => onProject(plan.project.id)}>
+                {plan.project.title}
+              </button>
               <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
             </span>
             <Button

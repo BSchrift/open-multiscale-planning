@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { addTo, expectTapTarget, goalCard, openCards, openGoal, openInGoal, openProjectPopup, openSeeded, projectRow, readRecord, taskRow, textSize } from './seed';
+import { addTo, expectTapTarget, goalCard, namedProject, openCards, openGoal, openInGoal, openProjectPopup, openSeeded, projectRow, readRecord, taskRow, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -36,7 +36,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await open(page);
-  await expect(goalCard(page, 'Learn to bake bread')).toContainText('1 late');
+  await expect(namedProject(page, 'Bake a sourdough loaf')).toHaveAccessibleName('Bake a sourdough loaf, Overdue');
   // Just seeded, so it isn't asked whether it's still a goal; that waits until nothing under it changes for a cadence.
   await expect(goalCard(page, 'Run a 10k')).toContainText('Nothing active');
   await openProject(page);
@@ -208,7 +208,8 @@ test('adds a goal and a project, marks it done at once, and restores it from Arc
   await openCards(page);
   await page.getByRole('button', { name: 'Archived (1)' }).click();
   await page.getByRole('button', { name: 'Restore Draft chapters' }).click();
-  await expect(goalCard(page, 'Write a book')).toHaveAccessibleName('Write a book. 1 future project');
+  await expect(namedProject(page, 'Draft chapters')).toBeVisible();
+  await expect(goalCard(page, 'Write a book')).toHaveAccessibleName('Write a book');
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
 });
 
@@ -293,7 +294,8 @@ test('renames a goal in place of its title, and deletes it after a warning, with
   await expect(goalCard(page, 'Bake good bread')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(goalCard(page, 'Bake good bread')).toHaveAccessibleName('Bake good bread. 1 late');
+  await expect(goalCard(page, 'Bake good bread')).toHaveAccessibleName('Bake good bread');
+  await expect(namedProject(page, 'Bake a sourdough loaf')).toBeVisible();
 });
 
 test('edits a practice with no goal and links it to one', async ({ page }, info) => {

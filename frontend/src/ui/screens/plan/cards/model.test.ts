@@ -5,7 +5,7 @@ import type { PlanContext, ProjectPlan, Stretch } from '../../../../core/plan';
 import type { Milestone, Objective, Practice, Project, Task } from '../../../../core/types';
 import type { PlanData } from '../data';
 import type { StretchRow } from '../model';
-import { fine, futureText, goalCards, inCurrentPlan, isActive, monthsNamed, needALook, NO_GOAL, saidPlan, spanOf, todayAt, wrong } from './model';
+import { fine, goalCards, inCurrentPlan, isActive, monthsNamed, needALook, NO_GOAL, saidPlan, spanOf, todayAt, wrong } from './model';
 
 const ST: Stretch = { start: '2026-10-01', end: '2026-12-31' };
 const ON = '2026-11-02';
@@ -97,7 +97,6 @@ describe('what needs a look', () => {
     expect(saidPlan(all)).toBe('7 projects: 2 late, 1 behind, 1 no tasks, 1 on track, 1 not started, 1 paused. ended, past end date; overdue, overdue; behind, behind; empty, no tasks.');
     expect(saidPlan([onTrack])).toBe('1 project: 1 on track.');
     expect(saidPlan([])).toBe('No projects.');
-    expect([futureText(1), futureText(2)]).toEqual(['1 future project', '2 future projects']);
   });
 });
 

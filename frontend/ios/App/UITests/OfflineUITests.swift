@@ -109,7 +109,7 @@ final class OfflineUITests: XCTestCase {
     /// its goals, the iOS 26 tree bug `onTab` describes.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
-        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"), file: file, line: line)
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: toProject), file: file, line: line)
         onTab("One offs", app.webElement("\(toOneOffs) done"), in: app, file: file, line: line)

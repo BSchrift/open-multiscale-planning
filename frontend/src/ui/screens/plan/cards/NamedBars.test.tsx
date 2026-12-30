@@ -106,7 +106,8 @@ describe.each(['desktop', 'phone'] as const)('a bar on %s', (layout) => {
   it('opens its project, with its name, and back comes to it; the rest of the card opens the current plan', async () => {
     await open();
     await full();
-    const bars = within(document.querySelector<HTMLElement>('.pcqrows')!).getAllByRole('button');
+    const all = () => within(document.querySelector<HTMLElement>('.pcqrows')!).getAllByRole('button');
+    const bars = all();
     expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual(['Fix the gate, Paused', `${LONG}, Past end date`, 'Bake a loaf, On track']);
     // The keyboard goes from the card to its bars, then to Full names.
     screen.getByRole('button', { name: /^Current plan, / }).focus();
@@ -121,7 +122,7 @@ describe.each(['desktop', 'phone'] as const)('a bar on %s', (layout) => {
     expect(await screen.findByRole('heading', { level: 1, name: new RegExp(LONG) })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Plan' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: `${LONG}, Past end date` })).toHaveFocus());
+    await waitFor(() => expect(all()[1]).toHaveFocus());
 
     await userEvent.click(screen.getByRole('button', { name: /^Current plan, / }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Current plan' })).toBeVisible();

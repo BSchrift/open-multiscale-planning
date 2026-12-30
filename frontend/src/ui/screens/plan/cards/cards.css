@@ -111,10 +111,10 @@
   padding-top: var(--space-2);
 }
 
-/* Two goals across on phone, and as many as fit on desktop, a row's as tall as each other. */
+/* A goal a line on phone, and as many across as fit on desktop, each as tall as its projects make it. */
 [data-layout] .pcgoals {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -123,35 +123,80 @@
 }
 
 [data-layout='desktop'] .pcgoals {
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
   gap: var(--space-3);
 }
 
+[data-layout] .pcgoalname {
+  margin: 0;
+  font: inherit;
+}
+
+/* Its chevron is beside the name's last line, which wraps clear of it. */
 [data-layout] .pcgoals .pcopen {
-  height: 100%;
+  justify-content: center;
   gap: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) calc(var(--icon-sm) + 2 * var(--space-3)) var(--space-2) var(--space-3);
+}
+
+[data-layout] .pcgoals .pcopen > .ico {
+  top: auto;
+  bottom: calc((var(--tap) - var(--icon-sm)) / 2);
 }
 
 [data-layout] .pcgoals .pcname {
   flex: none;
 }
 
-[data-layout='phone'] .pcgoals .pcname {
-  font-size: var(--fs-meta);
+[data-layout] .pcgoals .small {
   line-height: var(--lh-meta);
 }
 
-[data-layout] .pcwords {
+/* A goal's projects by name under it. */
+[data-layout] .pcgoals ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-layout] .pcproject {
   display: flex;
-  flex-direction: column;
-  line-height: var(--lh-meta);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
 }
 
-/* By its last line, which is shorter than its name can be. */
-[data-layout] .pcgoals .pcopen > .ico {
-  top: auto;
-  bottom: calc(var(--space-2) + (var(--lh-meta) - var(--icon-sm)) / 2);
+[data-layout] .pcproject:focus-visible {
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] .pcproject {
+  min-height: var(--tap-compact);
+}
+
+[data-layout='desktop'] .pcproject:hover {
+  background: var(--wash);
+}
+
+[data-layout] .pcproject > .projmark {
+  margin: 0;
+}
+
+[data-layout] .pcproject > .grow {
+  min-width: 0;
+}
+
+[data-layout] .pcproject > .quiet {
+  flex: none;
 }
 
 /* The stretch: its first and last days at the ends, the months and Today between. */
@@ -556,13 +601,23 @@
   border-bottom-right-radius: 0;
 }
 
-/* The accessibility text sizes: a goal a line, a count a line, and the projects that need a look by name under slim bars. */
+/* The accessibility text sizes: a goal a line, a project's state under its name, and the projects that need a look by name
+   under slim bars. */
 [data-layout] .pcbig .pcgoals {
   grid-template-columns: minmax(0, 1fr);
 }
 
-[data-layout] .pcbig .pcopen > .ico {
+[data-layout] .pcbig :is(.pcopen > .ico, .pcproject > .projmark) {
   display: none;
+}
+
+[data-layout] .pcbig .pcgoals .pcopen {
+  padding-right: var(--space-3);
+}
+
+[data-layout] .pcbig .pcproject,
+[data-layout] .pcbig .pcproject > .grow {
+  display: block;
 }
 
 [data-layout] .pcbig .pctop {

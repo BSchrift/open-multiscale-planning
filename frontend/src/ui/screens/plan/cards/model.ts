@@ -96,8 +96,6 @@ export const fine = (rows: readonly StretchRow[]) =>
 /** The projects something is wrong with, worst first. */
 export const needALook = (rows: readonly StretchRow[]) => WRONG.flatMap(({ look }) => rows.filter((r) => lookOf(r) === look));
 
-export const futureText = (n: number) => plural(n, 'future project');
-
 /** The plan card's name past its own words: what its bars show, and which projects need a look. */
 export function saidPlan(rows: readonly StretchRow[]): string {
   if (!rows.length) return 'No projects.';

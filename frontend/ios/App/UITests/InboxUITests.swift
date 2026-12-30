@@ -223,7 +223,7 @@ final class InboxUITests: ShellTestCase {
 
         // Each landed where it was sent: the project's tasks under its Project end, which opens folded, and the one off.
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Call the bank"))
         exists(app.webButton(startingWith: "Buy stamps"))
@@ -274,7 +274,7 @@ final class InboxUITests: ShellTestCase {
 
         // It's under the milestone, its description formatted.
         onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton("Back to Plan"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Draft the summary"))
         app.tapWeb("Draft the summary, has details", until: app.labeled("Rename Draft the summary"))
         exists(app.webText(styled: "rye"))

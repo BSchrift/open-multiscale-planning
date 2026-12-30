@@ -47,7 +47,7 @@ interface Options {
 const plan = (layout: 'desktop' | 'phone', { params = {}, ...options }: Options = {}) => renderApp({ layout, seed: bread, ...options, initial: { area: 'plan', params } });
 const record = <T extends 'task' | 'milestone' | 'project' | 'objective' | 'practice'>(t: Harness, type: T, id: string) => getRecord(t.db, type, id);
 const title = (name: string) => screen.findByRole('heading', { level: 1, name });
-const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}\\. `) });
+const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}(\\. |$)`) });
 const section = (name: string) => screen.findByRole('region', { name });
 /** Opens a goal from its card, as a person does. */
 const openGoal = async (name: string) => {

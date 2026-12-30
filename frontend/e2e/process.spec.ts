@@ -1,7 +1,7 @@
 import { chooseFromMenu, expect, menuShown, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
-import { deleteQuestion, expectTapTarget, oneOffRow, openSeeded, pane, sayDelete, textSize } from './seed';
+import { deleteQuestion, expectTapTarget, oneOffRow, openSeeded, pane, sayDelete, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
 
@@ -697,12 +697,12 @@ test('Time under the name and Add details send a task with its time straight to 
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
   await expect(capture.getByRole('slider', { name: 'Time estimate' })).toHaveCount(1);
-  await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
+  await sendTo(page, 'One offs');
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
-  if (!phone) await expect(capture.getByText('Saves to One offs')).toBeVisible();
-  if (phone) await capture.getByRole('button', { name: 'Save' }).click();
+  await expect(capture.getByRole('button', { name: 'One offs, change' })).toBeVisible();
+  if (phone) await capture.getByRole('button', { name: 'Add task' }).click();
   else await field.press('Enter');
   await expect(phone ? toast(page) : capture.getByRole('status')).toContainText('Saved to One offs');
   await expect(capture).toHaveCount(0);

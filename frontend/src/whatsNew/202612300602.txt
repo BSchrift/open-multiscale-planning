@@ -1,0 +1,1 @@
+Days in Capture read in words, such as Tomorrow, and are picked from a calendar.

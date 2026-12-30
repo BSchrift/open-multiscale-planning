@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectCaptureFits, expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
+import { expectCaptureFits, expectTapTarget, grabMouse, openSeeded, sendTo, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -669,27 +669,28 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   expect(errors).toEqual([]);
 });
 
-test("desktop: Capture beside a draft is narrow, so Send to and Milestone take a line each, Milestone's × beside its choice", async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'On phone every field takes its own line');
-  await open(page, [planned, project, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'First draft', due: '2026-11-20' } }]);
+test('desktop: Capture beside a draft is narrow, and a long place in Send to and in the foot stays inside it, Cancel and Add task on one line', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On phone Capture is the full width');
+  await open(page, [planned, project, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'First draft for the whole committee to read', due: '2026-11-20' } }]);
   await settled(page);
   const at = await pressOnDay(page, '17:50', false);
   await expect(page.locator('.cev.holddraft')).toHaveAttribute('title', '5:45pm to 6:45pm');
   await letGo(page, at, false);
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await capture.getByRole('combobox', { name: 'Send to' }).selectOption('p');
-  await capture.getByRole('button', { name: 'Add to milestone' }).click();
-  await capture.getByRole('combobox', { name: 'Milestone' }).selectOption('First draft');
+  await sendTo(page, /^First draft for the whole committee to read, in /);
   await settled(page);
   await page.screenshot({ path: info.outputPath('capture-draft-milestone.png') });
   // Read together, since Capture can still be moving to fit what was added.
-  const [to, choice, off] = await capture.evaluate((el) =>
-    [...el.querySelectorAll('.capplace select'), el.querySelector('[aria-label="Remove from milestone"]')!].map((x) => x.getBoundingClientRect().toJSON() as DOMRect),
-  ) as [DOMRect, DOMRect, DOMRect];
-  expect(choice.y).toBeGreaterThan(to.y + to.height);
-  expect(off.y).toBe(choice.y);
-  expect(off.x).toBeGreaterThan(choice.x + choice.width);
+  const [edge, to, chosen, cancel, add] = (await capture.evaluate((el) =>
+    [el, ...['.pickfield', '.capmake', '.capkeys > .btn:first-child', '.capkeys > .btn:last-child'].map((s) => el.querySelector(s)!)].map((x) => x.getBoundingClientRect().toJSON() as DOMRect),
+  )) as [DOMRect, DOMRect, DOMRect, DOMRect, DOMRect];
+  for (const b of [to, chosen, cancel, add]) {
+    expect(b.x).toBeGreaterThanOrEqual(edge.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width);
+  }
+  expect(add.y).toBe(cancel.y);
+  expect(chosen.x + chosen.width).toBeLessThanOrEqual(cancel.x);
 });
 
 test('a press held on time gone by drafts nothing, and a toast says why; a quick press drafts nothing either', async ({ page }, info) => {

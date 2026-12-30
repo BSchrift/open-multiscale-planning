@@ -290,21 +290,16 @@
   text-align: start;
 }
 
-/* The foot's actions, each padded for its hover, so the first lines up with the fields, as Save's end does. The four of them,
-   Cancel and Save to Inbox just fit a line. A place chosen takes a line of its own over them, however long its name; a kind
-   is alone there. */
+/* The foot's actions, each padded for its hover, so the first lines up with the fields, as Save's end does. A place chosen
+   takes a line of its own over them, however long its name; a kind is alone there. */
 [data-layout='desktop'] .capform .capfoot {
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
-}
-
-[data-layout='desktop'] .capacts .capact {
-  padding-inline: var(--space-1);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
 }
 
 [data-layout='desktop'] .capacts {
   flex: 1 1 0;
   min-width: 0;
-  gap: 0 var(--space-1);
+  gap: 0;
 }
 
 [data-layout='desktop'] .capacts > .chosen {
@@ -370,10 +365,12 @@
 }
 
 /* On desktop it's never taller than the window below where it opens: the fields scroll and the foot stays pinned, so
-   Cancel and Save are in reach in a short window. Search, which shares the sheet, has its own limit. */
+   Cancel and Save are in reach in a short window. Search, which shares the sheet, has its own limits. */
 [data-layout='desktop'] .capsheet:not(.srsheet) {
   display: flex;
   flex-direction: column;
+  /* Room for the foot's four actions, Cancel and Save to Inbox on one line. */
+  width: min(592px, 100%);
   max-height: calc(100vh - 18vh - var(--space-4));
   max-height: calc(100dvh - 18dvh - var(--space-4));
 }
@@ -381,8 +378,8 @@
 [data-layout='desktop'] .capsheet:not(.srsheet) > form {
   min-height: 0;
   overflow-y: auto;
-  /* A field reached with Tab stops clear of the foot. */
-  scroll-padding-bottom: var(--space-16);
+  /* A field reached with Tab stops clear of the foot, two lines of it with a place chosen. */
+  scroll-padding-bottom: calc(2 * var(--tap-compact) + var(--space-6));
 }
 
 [data-layout='desktop'] .capsheet:not(.srsheet) .capfoot {

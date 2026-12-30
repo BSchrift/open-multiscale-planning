@@ -145,7 +145,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   const field = capture.getByRole('textbox', { name: 'Capture' });
   await expect(field).toBeFocused();
   // This window gets no database of its own.
-  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
+  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'open', 'dismiss']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
   // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
   expect(capture.url()).toBe('multiscale-app://capture/capture.html');
@@ -186,6 +186,29 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await running.close();
   const again = await launch();
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
+});
+
+test("⌥Enter in the capture window opens the app's own Capture on its words, with Make it a…'s list open, and saves nothing itself", async () => {
+  const { app: running, page } = await launch();
+  await begin(page);
+  const capture = await captureWindow(running);
+  const field = capture.getByRole('textbox', { name: 'Capture' });
+  await field.fill('Repaint the hallway');
+  await field.press('Alt+Enter');
+  const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
+  await expect(sheet.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('Repaint the hallway');
+  await expect(page.getByRole('menuitem', { name: 'Goal' })).toBeVisible();
+  // The window has gone, and the app's own is in front.
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => w.webContents.getURL().endsWith('capture.html')))).toEqual([false]);
+  expect(await inbox(page)).toEqual([]);
+  for (const key of ['ArrowUp', 'Enter', 'Enter']) await page.keyboard.press(key);
+  await expect(page.locator('.toast')).toContainText('Added goal Repaint the hallway.');
+  // Empty again for the next, with nothing typed it opens the same.
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect(field).toHaveValue('');
+  await field.press('Alt+Enter');
+  await expect(page.getByRole('menuitem', { name: 'Goal' })).toBeVisible();
+  await expect(sheet.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('');
 });
 
 test("a tag typed at the end of a capture window line becomes the task's tag when someone has it, and other #words stay", async () => {

@@ -470,7 +470,7 @@ describe("Capture's attachments", () => {
       expect(within(section).getByRole('button', { name: 'Add link' })).toHaveFocus();
       // Nothing is written before Save.
       expect(await listRecords(t.db, 'attachment')).toEqual([]);
-      await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+      await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
       await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toHaveLength(3));
       const [task] = await listRecords(t.db, 'task');
       const [photo, file, link] = await listRecords(t.db, 'attachment');

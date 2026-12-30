@@ -1,4 +1,4 @@
-// Capture's Make it a…: a task in a project, a project, a practice or a goal, in the drawings Ben approved on Dec 29, 2026.
+// Capture's Make it a…: a task in a project, a project, a practice or a goal.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

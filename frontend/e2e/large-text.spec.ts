@@ -11,7 +11,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { deleteQuestion, expectTapTarget, openCurrentPlan, openInGoal, openProjectPopup, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
+import { deleteQuestion, expectTapTarget, openCurrentPlan, openInGoal, openProjectPopup, openSeeded, pane, planStretch, sendTo, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW, SAMPLE } from './pick-sample';
 import { openBlock, openStrip, todayRead } from './today';
@@ -631,9 +631,7 @@ test("Capture's pinned heading takes two lines at most with a long project and m
     const sheet = page.getByRole('dialog', { name: 'Capture' });
     await sheet.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Measure the wall');
     await sheet.getByRole('button', { name: 'Add details' }).click();
-    await sheet.getByRole('combobox', { name: 'Send to' }).selectOption('p2');
-    await sheet.getByRole('button', { name: 'Add to milestone' }).click();
-    await sheet.getByRole('combobox', { name: 'Milestone' }).selectOption(milestone);
+    await sendTo(page, `${milestone}, in ${project}`);
     await expect(sheet.getByRole('combobox', { name: `Capture to ${project}, ${milestone}`, exact: true })).toBeAttached();
     await settled(page);
     await page.screenshot({ path: info.outputPath(`capture-heading-${body}.png`) });

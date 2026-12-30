@@ -7,7 +7,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { expectCaptureFits, expectTapTarget, openSeeded, pane, textSize } from './seed';
+import { dayBox, expectCaptureFits, expectTapTarget, openSeeded, pane, sendTo, textSize } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
 
@@ -46,6 +46,8 @@ async function open(page: Page, phone: boolean, seeds = records) {
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Capture' });
 const name = (page: Page) => sheet(page).getByRole('combobox', { name: /^Capture to/ });
 const day = (page: Page) => sheet(page).getByLabel('Day', { exact: true });
+/** Day as it's seen, in words, and what has focus for it: on phone the date itself, on desktop the button over it. */
+const dayShown = (page: Page) => dayBox(sheet(page));
 const starts = (page: Page) => sheet(page).getByLabel('Starts at', { exact: true });
 const time = (page: Page) => sheet(page).getByRole('group', { name: 'Time', exact: true });
 /** One of Time's two choices. */
@@ -110,7 +112,8 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   if (phone) await expectTapTarget(addDay);
   await addDay.click();
   await expect(day(page)).toHaveValue('');
-  await expect(day(page)).toBeFocused();
+  await expect(dayShown(page)).toHaveText('Choose a day');
+  await expect(phone ? day(page) : dayShown(page)).toBeFocused();
   await expect(starts(page)).toHaveCount(0);
   const addTime = sheet(page).getByRole('button', { name: 'Add time', exact: true });
   await expect(addTime).toHaveCount(0);
@@ -232,22 +235,22 @@ test('the day and time line up: each field and its Clear button share a line and
   const clearDay = sheet(page).getByRole('button', { name: 'Clear day' });
   const addTime = sheet(page).getByRole('button', { name: 'Add time', exact: true });
   const label = (words: string) => sheet(page).getByText(words, { exact: true });
-  level(await box(day(page)), await box(clearDay));
+  level(await box(dayShown(page)), await box(clearDay));
   // Add time under Day, its plus where Day's field starts.
-  const [d0, cd0, a] = [await box(day(page)), await box(clearDay), await box(addTime)];
+  const [d0, cd0, a] = [await box(dayShown(page)), await box(clearDay), await box(addTime)];
   expect(a.y).toBeGreaterThanOrEqual(d0.y + d0.height);
   await flush(addTime, d0.x, 'Add time flush with Day');
   if (!phone) {
     // On desktop every control starts at the slider's edge: Day, and Add deadline's plus.
     near((await box(estimate(page))).x, d0.x, 'the slider where Day starts');
     await flush(sheet(page).getByRole('button', { name: 'Add deadline', exact: true }), d0.x, 'Add deadline flush with Day');
-    // And Clear day ends at the estimate's value's edge.
-    near(right(cd0), right(await box(sheet(page).locator('.estval'))), "Clear day's end at the value's");
+    // And Clear day ends where its track does.
+    near(right(cd0), right(await box(estimate(page))), "Clear day's end at the track's");
   }
   await addTime.click();
   await set(starts(page), '18:00');
   // Day doesn't move as Time comes.
-  const [d1, cd1] = [await box(day(page)), await box(clearDay)];
+  const [d1, cd1] = [await box(dayShown(page)), await box(clearDay)];
   for (const [was, now] of [[d0, d1], [cd0, cd1]] as const) {
     near(now.x, was.x, 'the same left edge');
     near(now.width, was.width, 'the same width');
@@ -263,7 +266,7 @@ test('the day and time line up: each field and its Clear button share a line and
     await flush(addEnd(page), s.x, 'Add end time flush with Starts at');
   }
   await addEnd(page).click();
-  const [d, cd, s, e, ct, k] = await Promise.all([day(page), clearDay, starts(page), ends(page), clearTime, time(page)].map(box));
+  const [d, cd, s, e, ct, k] = await Promise.all([dayShown(page), clearDay, starts(page), ends(page), clearTime, time(page)].map(box));
   level(d!, cd!);
   for (const b of [e!, ct!]) level(s!, b);
   // The two ends share the line evenly, each labelled over it; Clear time is under Clear day, and Day, Time's choices and
@@ -276,9 +279,7 @@ test('the day and time line up: each field and its Clear button share a line and
   // Day's and Time's labels start in one column too.
   const [dl, tl] = [await box(label('Day')), await box(label('Time'))];
   near(dl.x, tl.x, "Day's and Time's labels");
-  // On phone each label is over its field; on desktop beside it.
-  if (phone) near(dl.x, d!.x, 'Day labelled over it');
-  else expect(dl.x + dl.width).toBeLessThan(d!.x);
+  near(dl.x, d!.x, 'Day labelled over it');
   await shoot(page, info, 'aligned');
 });
 
@@ -432,12 +433,12 @@ test('sent to One offs with a day and time, the one off takes the day as its dat
   await capture(page, phone);
   await name(page).fill('Renew the car tax');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
-  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'One offs' });
+  await sendTo(page, 'One offs');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
   await dayAndTime(page, '2026-12-02', '10:00');
   await expect(sheet(page).getByText('Tomorrow, 10am to 10:30am', { exact: true })).toBeVisible();
   await shoot(page, info, 'oneoff');
-  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await sheet(page).getByRole('button', { name: 'Add task' }).click();
   await expect(page.locator('.toast')).toContainText('Saved to One offs, Tomorrow, 10am to 10:30am');
   const nav = page.getByRole('navigation', { name: 'Main' });
   if (phone) {
@@ -559,10 +560,10 @@ test('phone at every text size: Day, Starts at and Ends at show their whole date
   // The iPhone's text sizes as body text, from the default to the largest accessibility size.
   for (const body of [17, 19, 21, 23, 28, 33, 40, 47, 53]) {
     await textSize(page, body);
-    for (const field of [day(page), starts(page), ends(page)]) {
+    for (const field of [dayShown(page).locator('.pickvalue'), starts(page), ends(page)]) {
       // The value may run into the field's inner padding, never past it, where the field would cut it off.
       const cut = await field.evaluate((el) => el.scrollWidth - el.clientWidth - parseFloat(getComputedStyle(el).paddingRight));
-      expect(cut, `${await field.getAttribute('name')} at ${body}pt`).toBeLessThanOrEqual(0);
+      expect(cut, `${(await field.getAttribute('name')) ?? 'the day'} at ${body}pt`).toBeLessThanOrEqual(0);
     }
     expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${body}pt`).toBeLessThanOrEqual(1);
     // Beside their fields or under them, the Clear buttons stay one over the other, never taller than a field.
@@ -574,7 +575,7 @@ test('phone at every text size: Day, Starts at and Ends at show their whole date
 });
 
 for (const size of ['usual', 'largest'] as const) {
-  test(`a task with a day, a time and a milestone, at the ${size} text: each fits with its × at the same edge, and Save keeps all three`, async ({ page }, info) => {
+  test(`a task with a day, a time and a milestone, at the ${size} text: the milestone is in the one list of places, whole in its field, and Add task keeps all three`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
     test.skip(size === 'largest' && !phone, "the phone's text sizes");
     await open(page, phone);
@@ -584,28 +585,14 @@ for (const size of ['usual', 'largest'] as const) {
     await name(page).fill('Measure the wall');
     await dayAndTime(page, '2026-12-02', '09:00');
     await s.getByRole('button', { name: 'Add details' }).click();
-    await s.getByRole('combobox', { name: 'Send to' }).selectOption('p2');
-    // With a day and time given, it still starts with no milestone.
-    const add = s.getByRole('button', { name: 'Add to milestone' });
-    const choice = s.getByRole('combobox', { name: 'Milestone' });
-    await expect(add).toBeVisible();
-    await expect(choice).toHaveCount(0);
-    await shoot(page, info, `milestone-none-${size}`);
-    await add.click();
-    await expect(choice).toBeFocused();
-    await choice.selectOption('Order the cabinets');
+    await sendTo(page, 'Order the cabinets, in Kitchen renovation');
+    const to = s.getByRole('button', { name: 'Send to, Kitchen renovation, Order the cabinets' });
+    await to.scrollIntoViewIfNeeded();
     await shoot(page, info, `milestone-${size}`);
-
-    const box = async (l: Locator) => (await l.boundingBox())!;
-    const off = await box(s.getByRole('button', { name: 'Remove from milestone' }));
-    const clearTime = await box(s.getByRole('button', { name: 'Clear time' }));
-    expect(Math.abs(off.x + off.width - (clearTime.x + clearTime.width)), 'the two × end at one edge').toBeLessThanOrEqual(1);
-    const field = await box(choice);
-    if (size === 'usual') expect(Math.abs(off.y - field.y), '× beside the choice').toBeLessThanOrEqual(1);
-    else expect(off.y, '× under the choice').toBeGreaterThanOrEqual(field.y + field.height);
+    expect(await to.evaluate((el) => el.scrollWidth - el.clientWidth), 'the place whole in its field').toBeLessThanOrEqual(0);
     expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth), 'no sideways scroll').toBeLessThanOrEqual(1);
 
-    await s.getByRole('button', { name: 'Save' }).click();
+    await s.getByRole('button', { name: 'Add task' }).click();
     await expect(page.locator('.toast')).toContainText('Saved to Kitchen renovation, Order the cabinets, Tomorrow, 9am to 9:30am');
   });
 }
@@ -617,30 +604,37 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   await name(page).fill('Measure the wall');
   await dayAndTime(page, '2026-12-01', '15:00');
   await sheet(page).getByRole('button', { name: 'Add details' }).click();
-  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('p2');
-  await sheet(page).getByRole('button', { name: 'Add to milestone' }).click();
-  await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
+  await sendTo(page, 'Order the cabinets, in Kitchen renovation');
   await sheet(page).getByRole('button', { name: 'Hide details' }).click();
-  await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Kitchen renovation, Order the cabinets, change' })).toBeVisible();
   // The details ease shut, and the foot is measured where it rests once they've gone.
-  await expect(sheet(page).getByRole('combobox', { name: 'Send to' })).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: /^Send to, / })).toHaveCount(0);
   const cancel = (await sheet(page).getByRole('button', { name: 'Cancel' }).boundingBox())!;
-  const save = (await sheet(page).getByRole('button', { name: 'Save' }).boundingBox())!;
+  const save = (await sheet(page).getByRole('button', { name: 'Add task' }).boundingBox())!;
   expect(Math.abs(cancel.y - save.y)).toBeLessThanOrEqual(1);
   expect(save.x).toBeGreaterThan(cancel.x);
   await shoot(page, info, 'project');
 });
 
-test('desktop: Day and Starts at take a date and time typed part by part, as Chromium sends a change for each part', async ({ page }, info) => {
+test("desktop: Day is picked from the calendar, by keyboard too, and typing leaves it; Starts at takes a time typed part by part", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', "Chromium's date and time fields");
   await open(page, false);
   await capture(page, false);
   await name(page).fill('Call the bank');
   await sheet(page).getByRole('button', { name: 'Add day', exact: true }).click();
-  await expect(day(page)).toBeFocused();
-  // January, which on its own would be a day gone by, then the 5th and 2027: nothing half typed is written over.
+  await expect(dayShown(page)).toBeFocused();
   for (const key of '01052027') await page.keyboard.press(key);
-  await expect(day(page)).toHaveValue('2027-01-05');
+  await expect(day(page)).toHaveValue('');
+  // Enter opens the browser's own calendar on today, where the arrows move and Enter takes the day.
+  await page.keyboard.press('Enter');
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(day(page)).not.toHaveValue('', { timeout: 200 });
+  }).toPass();
+  await expect(dayShown(page)).not.toHaveText('Choose a day');
+  await day(page).fill('2027-01-05');
+  await expect(dayShown(page)).toHaveText(/^Tue Jan 5/);
   await sheet(page).getByRole('button', { name: 'Add time', exact: true }).click();
   await expect(starts(page)).toBeFocused();
   // The hour, the minutes and PM, each a key at a time.

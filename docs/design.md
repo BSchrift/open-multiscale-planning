@@ -377,7 +377,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
   Capture, the task popup and One offs' add form. Day, then Add time or Time, then Add deadline or Deadline. Each label sits above its
-  fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
+  fields, in desktop's Capture too, every control starting at one edge. A field
   and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
   the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
   Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
@@ -388,6 +388,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   Capture's Add day and Add deadline stay links in its foot, beside Add details; at the larger text sizes, while the
   list of tasks you have shows, Add deadline is in the details, as Time estimate is.
+- **`DayField`** (`components/DayField.tsx`): a day in words, Tomorrow or Wed Dec 2, picked from the platform's own
+  calendar and never typed, as every day in Capture is: Day, Deadline, and a project's Starts and Ends. On desktop it's a
+  button that opens the calendar, named "Day, Tomorrow"; on phone the date input itself lies unseen over the words, so a
+  tap opens the system's picker. With no day it says Choose a day.
+- **`PlaceField`** (`components/editors/PlaceField.tsx`): where a task goes, as one field over the one list of places,
+  `PlacePicker`: Capture's Send to. It holds the whole place, "Kitchen renovation, Order the cabinets". The list has a
+  search, then the Inbox and One offs, each goal over its projects and No project, and No goal, with a project's milestones
+  under it. It opens under the field on desktop and in a sheet on phone.
 - **A task's deadline** (`DeadlineField`, `AddDeadline`): the day it must be done by, a date of its own with its own
   Clear button, apart from the day it's planned for. Either can be there without the other, and with any time. A deadline
   never plans a task, hides it or stops it being planned: only a planned day counts as planned time, and giving, moving or
@@ -404,13 +412,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   what: title, run }}`. While it's open the view's primary button is outlined, so there's still one filled. A name past
   three lines is cut, so the answers stay in reach. The button or choice that opens it ends in an ellipsis, Delete….
 - **`TextField`**: a field with its label above, and help and error text tied to it.
-- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details, laid
+- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project, laid
   out as Day and Time are. It starts as Add to milestone, since a task with none goes to Project end; pressed, it's the
   milestones to choose from, with × (Remove from milestone) at the end of their line. Focus goes with each press. Enter
   does nothing until one is chosen, rather than adding the task from a choice just opened.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
   No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
-  first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
+  first, on one line at the usual sizes. In Capture the label is over the track, as every field's there is, with the value
+  at the end of its line. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
   track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
   Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
@@ -538,6 +547,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - Changes not saved keep it open on the ×, Esc, a press outside and a drag: it says so by the field, with focus on
     Save. An editor inside says when it has any with `useLeave`, and the sheet asks it by itself.
   - Capture keeps what's typed instead, for the next time it opens; its Cancel clears it.
+  - `onEscape` is for one where Esc goes back a step first, as Capture's does after Make it a….
+- **Capture's Make it a…** (`screens/capture/make.tsx`): a button after its Add buttons, or ⌥Enter from any field, lists
+  what else it can make: a task in a project, a project, a practice or a goal. The list is a `Menu` under the popup, which
+  typing shuts and goes on in the name (`onType`), and on phone a sheet of rows. Choosing one saves nothing. What was
+  chosen takes the button's place, in bold with a chevron, a place on a line of its own; a kind's own fields take the
+  task's; and Back, with Esc, takes Cancel's. Save to Inbox, Add task, Add project, Add practice or Add goal says what
+  Enter does, on the filled button. At the accessibility text sizes on phone the button is that name's first word, since the
+  heading over it says the rest. For half a second after the popup or a list changes, a tap or a click on what has just
+  come does nothing, and a key held down never does more than its first press.
 - **`Pill`** and **`useToast`** were built before the folder and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
   5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
@@ -624,7 +642,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
-  where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
+  where it's shown but never registered: the screen handles the key itself. A mouse at rest where it opens lights
+  nothing until it moves. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
   a point over the page, so the reference page doesn't hold it; its component test does.
 

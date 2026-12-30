@@ -841,3 +841,63 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     }
   });
 }
+
+// Capture's Make it a…: at every size the four actions, Cancel and Save, and then a place or a kind chosen with its
+// fields, are whole in its sheet, none over another, and the list is whole in the window; at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Capture's Make it a… at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, records);
+    const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
+    const make = sheet.locator('.capmake');
+    const whole = async (where: string, controls: Locator[]) => {
+      await screenStill(page);
+      const edge = await box(sheet);
+      expect(edge.x >= 0 && edge.x + edge.width <= width && edge.y >= 0 && edge.y + edge.height <= height + 0.5, `${where}: Capture in the window`).toBe(true);
+      expect(await sheet.evaluate((e) => e.scrollWidth - e.clientWidth), `${where} scrolls sideways`).toBeLessThanOrEqual(1);
+      for (const control of controls) {
+        await control.scrollIntoViewIfNeeded();
+        await expect(control, where).toBeInViewport({ ratio: 0.98 });
+        const b = await box(control);
+        expect(b.x >= edge.x && b.x + b.width <= edge.x + edge.width + 0.5, `${where}: inside the sheet`).toBe(true);
+        expect(await control.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${where}: its words are cut`).toBe(true);
+        if (phone) expect(b.height, `${where}: a tap's height`).toBeGreaterThanOrEqual(43.5);
+        await control.click({ trial: true });
+      }
+    };
+    const list = phone ? page.getByRole('dialog', { name: 'Make it a' }) : page.getByRole('menu', { name: 'Make it a' });
+    const choose = async (where: string, row: string) => {
+      await make.scrollIntoViewIfNeeded();
+      await make.click();
+      await screenStill(page);
+      const rows = list.getByRole(phone ? 'button' : 'menuitem').filter({ hasText: /./ });
+      await expect(rows).toHaveCount(4);
+      for (const r of await rows.all()) await expect(r, where).toBeInViewport({ ratio: 1 });
+      await page.clock.runFor(550);
+      await rows.filter({ hasText: row }).first().click();
+      await page.clock.runFor(550);
+    };
+    const button = (name: string) => sheet.getByRole('button', { name, exact: true });
+    for (const size of phone ? [17, 53] : [17]) {
+      if (phone) await textSize(page, size);
+      await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
+      await whole(`Capture at ${size}`, [...['Add details', 'Add day', 'Add deadline'].map(button), make, button('Cancel'), button('Save to Inbox')]);
+      await choose(`the list at ${size}`, 'Task in a project…');
+      // The longest name there is.
+      await page.getByRole('dialog', { name: 'Task in a project' }).getByRole('option', { name: new RegExp(NAMES[1]!) }).click();
+      await page.clock.runFor(550);
+      await whole(`a place chosen at ${size}`, [make, button('Back'), button('Add task')]);
+      await choose(`the list again at ${size}`, 'Project');
+      await button('Change dates').click();
+      await whole(`a project at ${size}`, [sheet.getByRole('combobox', { name: 'Goal' }), sheet.locator('.daybox').first(), sheet.locator('.daybox').last(), make, button('Back'), button('Add project')]);
+      await button('Back').click();
+      await page.clock.runFor(550);
+      await button('Cancel').click();
+      await expect(sheet).toHaveCount(0);
+    }
+  });
+}

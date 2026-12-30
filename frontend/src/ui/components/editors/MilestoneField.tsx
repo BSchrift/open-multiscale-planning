@@ -11,9 +11,6 @@ export function MilestoneField(props: {
   /** The milestone's id, '' while the choice shows with none chosen, or null for Add to milestone. */
   value: string | null;
   onChange(value: string | null): void;
-  /** The label over its field, as the fields around it have theirs. */
-  className?: string;
-  labelClass?: string;
 }) {
   const { value, onChange } = props;
   const id = useId();
@@ -39,8 +36,8 @@ export function MilestoneField(props: {
     );
   }
   return (
-    <div className={`${props.className ?? 'popfield'} whenfield`}>
-      <label className={props.labelClass} htmlFor={id}>
+    <div className="popfield whenfield">
+      <label htmlFor={id}>
         Milestone
       </label>
       <div className="whenline">

@@ -9,19 +9,19 @@ import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, slideTo, raised
 
 afterEach(cleanup);
 
-describe('the Done today line', () => {
-  it('ends Today, says nothing is finished until something is, and opens Done on today', { timeout: 15000 }, async () => {
+describe('the line that says what today came to', () => {
+  it("ends Today once there's something done, and opens Done on today", { timeout: 15000 }, async () => {
     const t = await open(async (w) => {
       await task(w, 't1', 'Write the report');
       await block(w, 'b1', 't1', '13:00', '15:00');
     });
     // The first render in a run also loads the modules, so it gets longer.
-    const empty = await screen.findByRole('button', { name: 'Done: nothing done yet today' }, { timeout: 5000 });
-    expect(empty).toHaveTextContent(/^Nothing done yet today$/);
-    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Mark done now' }));
-    const line = await screen.findByRole('button', { name: 'Done today: 1 done, 1h worked' });
-    expect(line).toHaveTextContent(/^Done today · 1 · 1h$/);
+    const mark = await screen.findByRole('button', { name: 'Mark done now' }, { timeout: 5000 });
+    expect(document.querySelector('.doneline')).toBeNull();
+    await userEvent.click(mark);
+    const line = await screen.findByRole('button', { name: '1 done, 1h worked today' });
+    expect(line).toHaveTextContent(/^1 done · 1h worked$/);
+    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(line);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: DAY } });
   });

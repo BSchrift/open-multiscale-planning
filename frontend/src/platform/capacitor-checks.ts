@@ -556,7 +556,8 @@ button('Seed week', () =>
 );
 // Feed the starter finished in a block this morning, and Shape the dough's block ended half an hour ago with no answer,
 // so it asks on itself on Today's day and Done lists it under Not marked yet. Nothing is left on the day, so Today leads
-// with its Done line. Neither is under the milestone, so finishing both reaches nothing more (ReviewUITests.swift).
+// with what it came to. Neither is under the milestone, so finishing both reaches nothing more. Buy yeast was finished
+// last Monday, whose day on the strip opens Done on it (ReviewUITests.swift).
 button('Seed done', () =>
   seed(platform.db, [], [], [], {
     more: async (w, s) => {
@@ -567,6 +568,7 @@ button('Seed done', () =>
       await w.create('block_outcome', { result: 'done', answered_at: at(-120) }, outcomeId(fedBlock));
       const shape = await w.create('task', { kind: 'project', project_id: s.project, title: 'Shape the dough', estimate_min: 60 });
       await w.create('time_block', { task_id: shape, start: at(-90), end: at(-30), tz: zone });
+      await w.create('task', { kind: 'one_off', title: 'Buy yeast', done_at: localToInstant(addDays(thisWeek(systemClock), -7), 12 * 60, zone) });
     },
   }),
 );

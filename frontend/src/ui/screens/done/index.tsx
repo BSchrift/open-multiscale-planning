@@ -11,7 +11,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
-import { doneShown } from '../../../core/done';
+import { doneShown, doneWords } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
 import { finishTags } from '../../../core/queries';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
@@ -94,19 +94,13 @@ function Group(props: { title: string; children: ReactNode; foot?: ReactNode; em
   );
 }
 
-function Totals(props: { done: DoneDay }) {
-  const { finished, worked_min, by_kind } = props.done.total;
+function Totals(props: { done: DoneDay; words: string }) {
+  const { worked_min, by_kind } = props.done.total;
   const shown = SEGMENTS.filter((s) => by_kind[s.kind] > 0);
   return (
     <section className="card donetot" aria-label="Totals">
       <div className="donetotline">
-        <span className="strong">{`${finished} done`}</span>
-        {worked_min > 0 && (
-          <>
-            {' · '}
-            <span className="strong">{formatMinutes(worked_min)}</span> worked
-          </>
-        )}
+        <span className="strong">{props.words}</span>
       </div>
       {worked_min > 0 && (
         <>
@@ -299,6 +293,7 @@ export default function DoneScreen(props: ScreenProps) {
   // Unmarked here, a finish keeps its row and the time under it.
   const finished = finishRows(done, filter ? read!.unmarked.filter((u) => matchesFilter(u.finish.tags, filter)) : read!.unmarked);
   const under = new Set(finished.flatMap((r) => r.finish.work.map((w) => w.block.id)));
+  const words = doneWords(done.total);
   const worked = done.worked.filter((w) => !under.has(w.block.id));
 
   const work = (w: DoneWork) => (
@@ -321,8 +316,8 @@ export default function DoneScreen(props: ScreenProps) {
   return (
     <div ref={root} className={className}>
       {top}
-      {done.total.finished > 0 ? (
-        <Totals done={done} />
+      {words ? (
+        <Totals done={done} words={words.shown} />
       ) : (
         <div className="card doneempty">
           {untagged ? nothingTagged('Done', filter) : done.date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}

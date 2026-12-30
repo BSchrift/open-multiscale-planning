@@ -69,7 +69,6 @@ describe('Done', () => {
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 1 })).toBeVisible();
     // Each group one level under the page's heading, skipping none.
     for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
-    expect(screen.getByText('4 done')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect(screen.getByRole('img', { name: '3h projects, 30m practices, 30m one offs, 30m planning' })).toBeVisible();
     expect(rows('Done')).toEqual([
@@ -86,7 +85,7 @@ describe('Done', () => {
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmMark how it went']);
     expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
-    expect(screen.getByText('4 done').childNodes).toHaveLength(1);
+    expect(screen.getByText('4 done · 4h 30m worked').childNodes).toHaveLength(1);
     expect(screen.getByText('Practice, 8:30am to 9am').childNodes).toHaveLength(1);
     expect(screen.getByText('Website refresh, 3:30pm to 4:30pm').childNodes).toHaveLength(1);
     expect(screen.getByText('9am to 10:30am · 1h 30m').lastChild).toHaveTextContent('9am to 10:30am · 1h 30m');
@@ -127,7 +126,7 @@ describe('Done', () => {
     expect(screen.getByRole('button', { name: 'Today' })).toBeVisible();
   });
 
-  it('says so when nothing is finished yet today, and still shows the time worked', async () => {
+  it('with time worked and nothing finished, says the time alone, never that nothing is done', async () => {
     await renderScreen('done', {
       now: NOW,
       zone: ZONE,
@@ -137,7 +136,8 @@ describe('Done', () => {
         await answer(w, 'b', 'partly', { remaining_min: 30 });
       },
     });
-    expect(await screen.findByText('Nothing done yet today')).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Totals' })).toHaveTextContent(/^1h worked/);
+    expect(screen.queryByText(/^Nothing done/)).toBeNull();
     expect(rows('Time worked')).toEqual(['11amOutline chapter 3Project, 11am to 12pm1h30m left']);
   });
 

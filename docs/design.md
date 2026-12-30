@@ -282,6 +282,12 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
 
+### What a day came to
+
+One line says it on Today, Week's day headings, a day gone by on phone, More and Done: "4 done · 4h 30m worked", from
+`doneWords` in `core/done.ts`. Done counts what Done lists as finished, so a block answered Done whose task isn't finished
+only adds its time. Each part shows only when there is some, and with neither there's no line.
+
 ### Hours and zoom on desktop
 
 Today opens at 48px an hour. Week rests at 32px and edits at 40px, as planning's Schedule step does. Both keep the zoom

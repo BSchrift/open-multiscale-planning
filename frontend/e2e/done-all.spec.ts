@@ -237,14 +237,14 @@ test('Done opens on the view last used, after a reload too, and a day opened fro
 
   await main(page).getByRole('button', { name: 'Today', exact: true }).click();
   await screenStill(page);
-  await page.getByRole('button', { name: /^Done today: 5 done/ }).click();
+  await page.getByRole('button', { name: /^5 done.* today$/ }).click();
   await expect(done(page).getByRole('heading', { name: 'Wednesday, Dec 23' })).toBeVisible();
   await expect(view(page, 'By day')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await screenStill(page);
   if (phone) await pressDay(page, /^Mon Dec 21/);
   else await main(page).getByRole('button', { name: 'Week', exact: true }).click();
-  await page.getByRole('button', { name: phone ? 'Done on Monday, 2 done, Dec 21' : 'Done on Mon Dec 21: 2 done' }).click();
+  await page.getByRole('button', { name: phone ? /^2 done.* on Monday, Dec 21$/ : /^Done on Mon Dec 21: 2 done/ }).click();
   await expect(done(page).getByRole('heading', { name: 'Monday, Dec 21' })).toBeVisible();
   await expect(circle(page, 'Pay the water bill')).toBeChecked();
 });

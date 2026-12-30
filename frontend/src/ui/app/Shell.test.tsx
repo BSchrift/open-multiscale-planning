@@ -48,8 +48,15 @@ describe('shell on desktop', () => {
   });
 
   it('opens Done from the side navigation, after Analytics, on today, and Today’s line opens it too', async () => {
-    await renderApp({ seed: planned });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
+    await renderApp({
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
+        await w.create('time_block', { task_id: 't1', start: '2026-11-02T15:00:00Z', end: '2026-11-02T16:00:00Z', tz: 'America/Chicago' }, 'b1');
+        await w.create('block_outcome', { result: 'partly', answered_at: '2026-11-02T16:00:00Z', remaining_min: 30 }, outcomeId('b1'));
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: '1h worked today' }));
     // Opened on a day, it's a page above Done's own, which stays hidden.
     expect(await screen.findByRole('region', { name: 'Done' })).toBeVisible();
     expect(tab('Done')).toHaveAttribute('aria-current', 'page');
@@ -372,17 +379,17 @@ describe('shell on phone', () => {
       await planned(w);
       await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
       await w.create('time_block', { task_id: 't1', start: '2026-11-02T19:00:00Z', end: '2026-11-02T20:00:00Z', tz: 'America/Chicago' }, 'b1');
-      await w.create('block_outcome', { result: 'not', answered_at: '2026-11-02T20:00:00Z' }, outcomeId('b1'));
+      await w.create('block_outcome', { result: 'partly', answered_at: '2026-11-02T20:00:00Z', remaining_min: 30 }, outcomeId('b1'));
     };
     await renderApp({ layout: 'phone', seed: answered, now: '2026-11-03T03:00:00Z' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
+    await userEvent.click(await screen.findByRole('button', { name: '1h worked today' }));
     await showsPane('Done');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { name: 'Monday, Nov 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await showsPane('Today');
     await userEvent.click(tab('More'));
-    expect(await screen.findByText('Nothing done yet today', { selector: '.morerow .small' })).toBeVisible();
+    expect(await screen.findByText('1h worked today', { selector: '.morerow .small' })).toBeVisible();
   });
 
   it('tapping the current tab returns to its root, and other tabs keep their page', async () => {

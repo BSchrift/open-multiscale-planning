@@ -37,6 +37,12 @@ const records: Seed[] = [
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
 ];
 
+// Tuesday with part of its block done, and a one off finished, so the day says what it came to.
+const tuesday: Seed[] = [
+  { type: 'block_outcome', id: 'outcome:b1', fields: { result: 'partly', answered_at: at(3, 11), remaining_min: 30 } },
+  { type: 'task', id: 'stamps', fields: { kind: 'one_off', title: 'Buy stamps', done_at: at(3, 12) } },
+];
+
 // The Inbox's count is on its tab: two digits on the narrowest phone, where it has least room.
 const inbox = (n: number): Seed[] => Array.from({ length: n }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } }));
 
@@ -79,7 +85,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: NOW });
     const toSort = inbox(width === 320 ? 28 : 3);
-    await openSeeded(page, [...records, ...toSort]);
+    await openSeeded(page, [...records, ...tuesday, ...toSort]);
     await page.addStyleTag({ content: '.toast { display: none !important; }' });
 
     // Today: what has passed is darker, down to the line at now.
@@ -127,6 +133,9 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await expect(pane(page, 'Today').getByRole('heading', { level: 1, name: 'Yesterday' })).toBeVisible();
       await screenStill(page);
       expect(await covered(), 'yesterday').toEqual([]);
+      const cameTo = pane(page, 'Today').getByRole('button', { name: '1 done, 2h worked on Tuesday, Nov 3' });
+      await expect(cameTo).toHaveText('1 done · 2h worked');
+      expect((await box(cameTo)).height).toBeLessThanOrEqual(width < 375 ? 80 : 56);
       await openStrip(page);
       await expect(strip.locator('[aria-pressed="true"]')).toHaveAccessibleName(/^Tue Nov 3/);
       await disc();
@@ -139,6 +148,11 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       const tall = await columns.evaluateAll((all) => all.map((c) => (c.querySelector('.pasttime')?.getBoundingClientRect().height ?? 0) / c.getBoundingClientRect().height));
       expect(tall.map((t) => (t > 0.99 ? 'all' : t > 0 ? 'part' : 'none'))).toEqual(['all', 'all', 'part', 'none', 'none', 'none', 'none']);
       await noSideways(page, 'Week');
+      // Tuesday's heading says what the day came to inside its own column, and every day starts level under the headings.
+      const cameTo = pane(page, 'Week').getByRole('button', { name: 'Tue Nov 3: 1 done, 2h worked' });
+      const words = await cameTo.evaluate((h) => [...h.querySelectorAll('.dnlink > span > span')].map((w) => w.getBoundingClientRect().right <= h.getBoundingClientRect().right && w.scrollWidth <= w.clientWidth + 1));
+      expect(words).toEqual([true, true]);
+      expect(new Set(await columns.evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)))).size).toBe(1);
       // Zoom out and Zoom in are over the hours: clear of the first day, and of the first hour under them.
       const weekZoom = await box(pane(page, 'Week').getByRole('group', { name: 'Calendar zoom' }));
       expect(weekZoom.x + weekZoom.width).toBeLessThanOrEqual((await box(pane(page, 'Week').locator('.colhead').first())).x);

@@ -480,14 +480,22 @@ describe("the week's strip and figures on Today", () => {
 
   it('a day gone by has a row that opens Done on that day; today and a later day have none', async () => {
     const t = await midweek(open);
+    await t.write((w) => w.create('task', { kind: 'one_off', title: 'Renew passport photos', done_at: at('11:00', TUE) }, 'photos'));
     await heading('Today');
-    expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: / done on / })).toBeNull();
     await userEvent.click((await strip())[3]!);
     await heading('Tomorrow');
-    expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: / done on / })).toBeNull();
+    // Monday came to nothing, so it has none either.
+    await userEvent.click((await strip())[0]!);
+    await heading('Monday');
+    await waitFor(() => expect(document.querySelector('.tdheld')).toBeNull());
+    expect(screen.queryByRole('button', { name: / on Monday, Nov 2$/ })).toBeNull();
     await userEvent.click((await strip())[1]!);
     await heading('Yesterday');
-    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tuesday, nothing done, Nov 3' }));
+    const row = await screen.findByRole('button', { name: '1 done on Tuesday, Nov 3' });
+    expect(row).toHaveTextContent(/^1 done$/);
+    await userEvent.click(row);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 

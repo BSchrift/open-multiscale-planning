@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { fitState, numbersWords } from '../../../core/weekNumbers';
 import { FitRing } from '../../components/week/FitRing';
+import { doneWords } from '../../../core/done';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, DRAWN_DAY, GRID, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -30,7 +31,7 @@ import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { isTaskBlock } from '../../components/blocks/describe';
-import { dayName, finishedCount, slotRange } from '../../components/weekgrid';
+import { dayName, slotRange } from '../../components/weekgrid';
 import type { PlacedBlock } from '../../components/weekgrid';
 import { landOn, loadWeek, rowItem, weekModel } from './data';
 import type { AddRow, LaneItem, Placeable, WeekData, WeekModel } from './data';
@@ -92,7 +93,7 @@ export interface WeekHost {
   busy: boolean;
   head(w: HostWeek): ReactNode;
   /** Above the strip, on this week: the evening's Done line. */
-  above: ReactNode;
+  above(day: LocalDate): ReactNode;
   /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand), with its week's. */
   band(date: LocalDate, week: WeekProps['model']): ReactNode;
   /** How many tasks are on a day's list with no time, under the day in the strip. */
@@ -309,6 +310,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const popEdit = !!popPlaced && offset >= 0 && !popPlaced.past;
   const dayIndex = diffDays(data.week, selDay);
   const dayTitle = dayName(selDay);
+  const doneThen = props.doneTotals[selDay] ? doneWords(props.doneTotals[selDay]) : null;
   const showDrag = !!placing;
 
   // The week beside this one, on its first or last day or once a swipe has gone past them, so a swipe past the end draws
@@ -513,7 +515,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       <WeeksRead.Provider value={read}>
       <div ref={root} className={`${host.className} week tdweek`} aria-busy={host.busy}>
         {host.head(w)}
-        {isThis && host.above}
+        {isThis && host.above(selDay)}
         <StripFold
           label={`${stripTitle}, ${stripLabel}`}
           week={
@@ -578,21 +580,19 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           dragDay
         ) : (
           <div className="tdpaged">
-            {/* A day gone by opens Done on that day. Its count is a read of its own, which can come after the day has
-                drawn, so its place is held from the start and the day under it never moves when the count arrives. */}
+            {/* A day gone by says what it came to and opens Done on that day; one with nothing done says nothing. It's a
+                read of its own, which can come after the day has drawn, so its place is held until then. */}
             {selDay < day0 &&
-              (props.finishedRead ? (
-                props.finished[selDay] !== undefined && (
-                  <button className="attn tdrow" type="button" aria-label={`Done on ${longDay(selDay)}, ${finishedCount(props.finished[selDay]).toLowerCase()}, ${formatDate(selDay)}`} onClick={() => props.openDone(selDay)}>
-                    <span>
-                      <span className="strong">Done on {longDay(selDay)}</span> <span className="quiet">{finishedCount(props.finished[selDay])}</span>
-                    </span>
+              (props.doneRead ? (
+                doneThen && (
+                  <button className="attn tdrow" type="button" aria-label={`${doneThen.said} on ${longDay(selDay)}, ${formatDate(selDay)}`} onClick={() => props.openDone(selDay)}>
+                    <span className="strong">{doneThen.shown}</span>
                     <Icon name="chevron-right" size={16} className="chev" />
                   </button>
                 )
               ) : (
                 <div className="attn tdrow tdheld" aria-hidden="true">
-                  <span className="strong">Done on {longDay(selDay)}</span>
+                  <span className="strong">Done</span>
                 </div>
               ))}
             {/* Swiped sideways, the day follows the finger to the day before or after, the week's ends included. */}

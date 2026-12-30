@@ -172,12 +172,12 @@
 :where([data-layout='desktop']) .offer{display:flex;justify-content:space-between;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);text-align:left}
 :where([data-layout='desktop']) .dchip{min-width:44px;min-height:36px;padding:var(--space-1) var(--space-2);border:1px solid var(--line);border-radius:var(--radius-block);background:var(--card);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .gridbox{overflow-x:auto}
-:where([data-layout='desktop']) .grid{display:grid;grid-template-columns:44px repeat(7,minmax(92px,1fr));min-width:700px;gap:0 var(--space-1)}
+:where([data-layout='desktop']) .grid{display:grid;grid-template-columns:44px repeat(7,minmax(92px,1fr));min-width:700px;gap:0 var(--space-1);--colhead:max(48px,calc(var(--space-2) + var(--lh-meta) + var(--head-lines,1) * var(--lh-caption)))}
 :where([data-layout='desktop']) .grid.cornered{grid-template-columns:72px repeat(7,minmax(92px,1fr))}
 :where([data-layout='desktop']) .gridgutter{position:relative}
 :where([data-layout='desktop']) .gridcorner{position:absolute;top:0;left:0;display:flex;align-items:center;height:var(--space-12)}
-:where([data-layout='desktop']) .colhead{min-height:48px;padding:var(--space-1);font-size:var(--fs-meta)}
-:where([data-layout='desktop']) .colhead .free{display:block;color:var(--ink-3);font-size:var(--fs-caption)}
+:where([data-layout='desktop']) .colhead{padding:var(--space-1);font-size:var(--fs-meta);line-height:var(--lh-meta)}
+:where([data-layout='desktop']) .colhead .free{display:block;color:var(--ink-3);font-size:var(--fs-caption);line-height:var(--lh-caption)}
 :where([data-layout='desktop']) .colhead.tight .free{color:var(--warn);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .colbody{position:relative;border-radius:var(--radius-block);background:repeating-linear-gradient(to bottom,var(--card) 0,var(--card) calc(var(--hour,32px) - 1px),var(--hairline) calc(var(--hour,32px) - 1px),var(--hairline) var(--hour,32px));border:1px solid var(--hairline);overflow:hidden}
 :where([data-layout='desktop']) .hours{position:relative;margin-top:var(--space-12)}

@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { keptSample, LONG_NAME, practiceSeeds } from './kept-sample';
 import { expectNoSideways, expectTapTarget, go, openCards, openSeeded, pane, readRecord, saved, screenStill, settled } from './seed';
 
@@ -10,9 +10,10 @@ test.use({ timezoneId: 'America/Chicago' });
 
 const NOW = new Date('2026-11-18T20:00:00Z'); // Wednesday 2pm in Chicago: the last four weeks are Oct 19 to Nov 15.
 const card = (page: Page) => pane(page, 'Analytics').getByRole('region', { name: 'Practices' });
-const row = (page: Page, name: string) => card(page).getByRole('button', { name: new RegExp(`^${name}, (Kept|Partly|Not|Too|Paused)`) });
+const named = (scope: Page | Locator, name: string) => scope.getByRole('button', { name: new RegExp(`^${name}, (Kept|Partly|Not|Too|Paused)`) });
+const row = (page: Page, name: string) => named(card(page), name);
 /** All a row draws, which is beside its button. */
-const drawn = (page: Page, name: string) => card(page).locator('.kdrawn').filter({ has: row(page, name) });
+const drawn = (page: Page, name: string) => card(page).locator('.kdrawn').filter({ has: named(page, name) });
 const toast = (page: Page, text: string | RegExp) => expect(page.getByText(text)).toBeVisible();
 
 async function open(page: Page) {

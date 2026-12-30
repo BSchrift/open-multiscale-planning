@@ -4,6 +4,7 @@
 import { MAX_START_WITH, startLine } from '../../../core/startWith';
 import type { BlockRow } from '../../../core/queries';
 import { useApp } from '../../app/store';
+import '../editors/editors.css';
 
 export function StartLine(props: { block: BlockRow }) {
   const line = startLine(props.block);

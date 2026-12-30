@@ -455,8 +455,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
 - **Where to start** (`StartLine` and `StartWithField`, in `components/blocks`): the person's own line, "Start with: " and
   their words in Meta and `--ink`, under a block's name until its Start is pressed, whole however many lines it takes. The
-  field, Next time, start with, is under How much is left? and in the task's popup. With no line there's nothing in its
-  place, and nothing says one is missing.
+  field, Next time, start with, is under How much is left? and in the task's popup: one line that grows with its words, with
+  no line breaks in it. Enter saves on a computer; on phone Return only puts the keyboard away, since the time left may not
+  have been looked at. With no line there's nothing in its place, and nothing says one is missing.
 - **A row's day** (`GiveDay`, in `components/day`): the one control at a row's end, a calendar icon beside Add day, or
   beside the day the task has, such as Thu or Today, as a quiet button: outlined there means a press does it, and quiet
   that it opens a choice. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each day's

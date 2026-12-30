@@ -67,7 +67,9 @@ export function SignOutButton(props: { onBusy(busy: boolean): void; children: Re
   const { sync, history } = useApp();
   const { onBusy } = props;
   const toast = useToast();
-  const [at, setAt] = useState<'syncing' | Left | null>(null);
+  // 'pressed' until that's noted, which waits behind what the database is busy with. A tab closed meanwhile opens signed in,
+  // so nothing says it's signing out yet.
+  const [at, setAt] = useState<'pressed' | 'syncing' | Left | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   // Each press is its own, so one cancelled does nothing when its sync ends.
   const press = useRef<object | null>(null);
@@ -118,8 +120,8 @@ export function SignOutButton(props: { onBusy(busy: boolean): void; children: Re
   const signOut = async () => {
     const mine = (press.current = {});
     asked.current = false;
-    setAt('syncing');
-    const result = await sync.signingOut.start();
+    setAt('pressed');
+    const result = await sync.signingOut.start(() => press.current === mine && setAt('syncing'));
     if (press.current !== mine) return;
     // Gone on to something else, which may hold words not saved yet: nothing is erased, nor asked over it.
     if (!shown.current || elsewhere.current) {
@@ -133,30 +135,31 @@ export function SignOutButton(props: { onBusy(busy: boolean): void; children: Re
   };
   const run = (action: Promise<void>) => void action.catch(failed);
 
-  const { why, again } = at && at !== 'syncing' ? reason(at.left, at.error, sync.files.state) : { why: '', again: false };
+  const left = typeof at === 'string' ? null : at;
+  const { why, again } = left ? reason(left.left, left.error, sync.files.state) : { why: '', again: false };
   return (
     <>
       <span className="sr" role="status">
         {at === 'syncing' ? 'Signing out' : ''}
       </span>
       {at === 'syncing' ? (
-        <Button key="cancel" size="compact" type="button" autoFocus onClick={() => run(stay())}>
+        <Button key="cancel" size="compact" type="button" autoFocus={!elsewhere.current} onClick={() => run(stay())}>
           Cancel
         </Button>
       ) : (
         props.children
       )}
-      <Button ref={button} size="compact" type="button" disabled={at === 'syncing'} onClick={() => run(signOut())}>
+      <Button ref={button} size="compact" type="button" disabled={typeof at === 'string'} onClick={() => run(signOut())}>
         {at === 'syncing' ? 'Signing out…' : 'Sign out'}
       </Button>
-      {at && at !== 'syncing' && (
-        <Question label="Sign out" asks={`Sign out and lose ${changes(at.left.length)}?`} line={why} onCancel={() => run(stay())}>
+      {left && (
+        <Question label="Sign out" asks={`Sign out and lose ${changes(left.left.length)}?`} line={why} onCancel={() => run(stay())}>
           {again && (
             <Button variant="primary" type="button" onClick={() => run(signOut())}>
               Try again
             </Button>
           )}
-          <Button variant="destructive" filled={!again} type="button" onClick={() => run(goAhead(at.left))}>
+          <Button variant="destructive" filled={!again} type="button" onClick={() => run(goAhead(left.left))}>
             Sign out anyway
           </Button>
         </Question>

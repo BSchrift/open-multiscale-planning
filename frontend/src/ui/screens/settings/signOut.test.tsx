@@ -15,13 +15,19 @@ afterEach(cleanup);
 const LAYOUTS = ['desktop', 'phone'] as const;
 type Left = { left: string[]; error: SyncErrorCode | null };
 
-/** Sync signed in, whose sign out answers in turn, each once told to. */
+/** Sync signed in, whose sign out answers in turn, each once told to. A press is noted at once, or while `slow`, by `noted`. */
 function signingOut(...answers: Left[]) {
   const sync = fakeSync();
   const waiting: (() => void)[] = [];
-  const start = vi.fn(() => new Promise<Left>((resolve) => waiting.push(() => resolve(answers[start.mock.calls.length - 1] ?? answers.at(-1)!))));
+  const noting: (() => void)[] = [];
+  const s = { slow: false, noted: () => act(async () => noting.splice(0).forEach((end) => end())) };
+  const start = vi.fn((noted?: () => void) => {
+    if (s.slow) noting.push(() => noted?.());
+    else noted?.();
+    return new Promise<Left>((resolve) => waiting.push(() => resolve(answers[start.mock.calls.length - 1] ?? answers.at(-1)!)));
+  });
   Object.assign(sync.signingOut, { start, cancel: vi.fn(async () => undefined), confirm: vi.fn(async () => undefined), finish: vi.fn(async () => true) });
-  return { sync, start, ended: () => act(async () => waiting.splice(0).forEach((end) => end())) };
+  return Object.assign(s, { sync, start, ended: () => act(async () => waiting.splice(0).forEach((end) => end())) });
 }
 
 async function note(t: Harness, values: Partial<Record<keyof typeof META, string | null>>) {
@@ -60,6 +66,26 @@ describe('Sign out in a browser', () => {
       expect(t.history.next().undo).toBeNull();
       // Today's sign out, which keeps the plan, is Switch accounts' alone.
       expect(s.sync.signOut).not.toHaveBeenCalled();
+    });
+
+    it('is disabled at once, and says it is signing out only once that is noted, so a tab closed after it opens signed out', async () => {
+      const s = signingOut({ left: [], error: null });
+      s.slow = true;
+      const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
+      await note(t, SYNCED);
+      const press = await button('Sign out');
+      await userEvent.dblClick(press);
+      expect(press).toBeDisabled();
+      expect(press).toHaveTextContent(/^Sign out$/);
+      expect(screen.queryByText(/^Signing out/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+      await userEvent.click(press);
+      expect(s.start).toHaveBeenCalledOnce();
+      await s.noted();
+      expect(await button('Signing out…')).toBeDisabled();
+      expect(await button('Cancel')).toHaveFocus();
+      await s.ended();
+      expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith([]);
     });
 
     it('Cancel while it syncs stays signed in, whatever the sync then comes to', async () => {
@@ -177,6 +203,21 @@ describe('Sign out in a browser', () => {
       expect(screen.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('Call the school');
       expect(screen.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
     }
+  });
+
+  it('noted once Capture is open over Settings, leaves the focus there', async () => {
+    const s = signingOut({ left: [], error: null });
+    s.slow = true;
+    const t = await renderApp({ kind: 'web', sync: s.sync, initial: { area: 'settings', params: {} } });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
+    const words = await screen.findByRole('combobox', { name: 'Capture to Inbox' });
+    await userEvent.type(words, 'Call the school');
+    await s.noted();
+    expect(words).toHaveFocus();
+    await s.ended();
+    expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
   });
 
   it("doesn't say so when the last sync found that the sign-in has run out", async () => {

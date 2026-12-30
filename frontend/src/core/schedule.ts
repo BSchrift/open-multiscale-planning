@@ -232,7 +232,7 @@ export function planOf(task: WhenFields): Plan | null {
   return readPlan(task.planned_for ?? {}) ?? (task.time == null ? null : ownDay(task));
 }
 
-const samePlan = (a: Plan | null, b: Plan | null) => JSON.stringify(a) === JSON.stringify(b);
+export const samePlan = (a: Plan | null, b: Plan | null) => JSON.stringify(a) === JSON.stringify(b);
 
 function packed({ from, to, time, between }: Plan): PlannedFor {
   return {
@@ -273,6 +273,12 @@ export function whenSet(task: WhenFields | null, plan: Plan | null, deadline: Lo
   };
 }
 
+/** The sooner of the day a task is planned for and its deadline, which lists go by. Null with neither. */
+export function soonestDay(task: WhenFields): LocalDate | null {
+  const [from, due] = [planOf(task)?.from ?? null, deadlineOf(task)];
+  return from && due ? (from < due ? from : due) : (from ?? due);
+}
+
 /** The deadline a task's plan ends after, or null: allowed, and said as a warning. */
 export function pastDeadline(task: WhenFields): LocalDate | null {
   const [plan, due] = [planOf(task), deadlineOf(task)];
@@ -308,21 +314,13 @@ export function scheduledDue(s: TaskSchedule, task: Pick<Task, 'schedule' | 'nex
   return firstDue(s, lastDone === day ? addDays(day, 1) : day, lastDone);
 }
 
-/** The fields for dragging a one-time task to a new start. A range keeps its length. */
-export function moveOnce(s: Extract<TaskSchedule, { type: 'once' }>, from: LocalDate): Fields<'task'> {
-  return setOnceDates(from, s.from && s.to ? addDays(from, diffDays(s.from, s.to)) : null);
-}
+/** A plan dragged to a new start. A run keeps its length, and a day its time. */
+export const movePlan = (plan: Plan, from: LocalDate): Plan => ({ ...plan, from, to: plan.to && addDays(from, diffDays(plan.from, plan.to)) });
 
-/** Whether a dated one-time task still to do falls within these days. */
+/** Whether a one-time task still to do is planned for any of these days. */
 export function onceOverlaps(task: Task, start: LocalDate, end: LocalDate): boolean {
-  const s = task.schedule;
-  return s?.type === 'once' && !!s.from && !task.done_at && s.from <= end && (s.to || s.from) >= start;
-}
-
-/** Only a task dated to this one day is on Today, not a range that includes it. */
-export function isOnToday(task: Task, day: LocalDate): boolean {
-  const s = task.schedule;
-  return s?.type === 'once' && s.from === day && (!s.to || s.to === day);
+  const plan = planOf(task);
+  return !!plan && !task.done_at && plan.from <= end && (plan.to ?? plan.from) >= start;
 }
 
 export interface TickResult {
@@ -400,6 +398,8 @@ export interface OneOffRow {
   completion?: TaskCompletion;
 }
 
+const soonest = (t: Task) => (isRepeating(t) ? t.next_due : (soonestDay(t) ?? t.next_due)) ?? '9999';
+
 /** The One offs list right now. Ticks stay until the local date changes, so Show completed can show them to untick. */
 export function oneOffRows(tasks: readonly Task[], completions: readonly TaskCompletion[], clock: Clock): OneOffRow[] {
   const zone = clock.zone();
@@ -407,7 +407,7 @@ export function oneOffRows(tasks: readonly Task[], completions: readonly TaskCom
   const todays = completions.filter((c) => localDate(c.done_at, zone) === day);
   return tasks
     .filter((t) => t.kind === 'one_off' && !t.deleted_at && !t.cancelled_at && (!t.done_at || localDate(t.done_at, zone) === day))
-    .sort((a, b) => (a.next_due ?? '9999').localeCompare(b.next_due ?? '9999'))
+    .sort((a, b) => soonest(a).localeCompare(soonest(b)))
     .map((task) => {
       const completion = latest(todays, task.id);
       return { task, checked: isRepeating(task) ? !!completion : !!task.done_at, ...(completion ? { completion } : {}) };
@@ -514,13 +514,17 @@ function hoursText({ from, to }: Between): string {
 
 /**
  * When a one-time task is for, as its chip says it: its plan, 'Nov 9' or 'Nov 9, 3pm to 5pm', then its deadline, 'due
- * Nov 20'. '' with neither.
+ * Nov 20'. '' with neither. `time` says its set time too.
  */
-export function dayWhen(task: WhenFields): string {
+export function dayWhen(task: WhenFields, time = false): string {
   const [plan, due] = [planOf(task), deadlineOf(task)];
-  const when = plan ? [onceWhen({ type: 'once', from: plan.from, to: plan.to }), plan.between ? hoursText(plan.between) : ''] : [];
+  const at = plan?.between ? hoursText(plan.between) : time && plan?.time != null ? formatTimeOfDay(plan.time) : '';
+  const when = plan ? [onceWhen({ type: 'once', from: plan.from, to: plan.to }), at] : [];
   return [...when, due ? `due ${formatDate(due)}` : ''].filter(Boolean).join(', ');
 }
+
+/** The same where it starts a line: 'Due Nov 20'. */
+export const dayLine = (task: WhenFields, time = false): string => dayWhen(task, time).replace(/^due/, 'Due');
 
 function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
   if (!due) return s.type === 'float' ? 'next after first done' : 'no more dates';
@@ -543,9 +547,9 @@ function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
 export function rowLine({ task, checked }: OneOffRow): string {
   const s = task.schedule ?? { type: 'once' as const };
   if (checked) return s.type === 'once' ? 'Done today' : `Done today, ${nextText(s, task.next_due)}`;
-  const when = s.type === 'once' ? onceWhen(s) : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
+  const repeats = s.type === 'once' ? '' : `${scheduleLabel(s)}, ${nextText(s, task.next_due)}`;
   // A time of day goes with the one date it's on.
-  const line = task.time != null && hasOneDate(s) ? `${when}, ${formatTimeOfDay(task.time)}` : when;
+  const line = !repeats ? dayLine(task, true) : task.time != null && hasOneDate(s) ? `${repeats}, ${formatTimeOfDay(task.time)}` : repeats;
   return [line, task.estimate_min ? formatMinutes(task.estimate_min) : ''].filter(Boolean).join(', ');
 }
 

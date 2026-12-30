@@ -103,6 +103,8 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
   const [dropAt, setDropAt] = useState<{ item: LaneItem; slot: Slot } | null>(null);
   const [selected, setSelected] = useState<string | null>(props.place);
   const [draft, setDraft] = useState<Slot | null>(null);
+  // The day chosen for it with Choose a time, where its block waits.
+  const [chosenDay, setChosenDay] = useState(props.placeDay);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
   // Landing on placed blocks asks first: keep both, replace them, or leave it.
   const { landing, takeOff, asking } = useLanding(model.blocks, data.week);
@@ -168,13 +170,17 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
   // time.
   useEffect(() => {
     const first = curCard?.offers[0];
-    if (cur) setDraft((d) => d ?? defaultSlot(Math.min(cur.left, FIRST_BLOCK_MIN), cur.work, model.ctx));
-    else if (curCard) setDraft((d) => d ?? (first ? { date: first.date, start: first.start, end: first.end } : defaultSlot(curCard.length, curCard.work, model.ctx)));
+    const { earliest } = model.ctx;
+    const onDay = (at: Slot | null, kind: Work['kind']) =>
+      at && chosenDay && chosenDay !== at.date ? landOn(chosenDay, at, kind, model.ctx, chosenDay === earliest.date ? Math.ceil(earliest.minutes / GRID) * GRID : DRAWN_DAY.from) : at;
+    if (cur) setDraft((d) => d ?? onDay(defaultSlot(Math.min(cur.left, FIRST_BLOCK_MIN), cur.work, model.ctx), cur.work.kind));
+    else if (curCard) setDraft((d) => d ?? onDay(first ? { date: first.date, start: first.start, end: first.end } : defaultSlot(curCard.length, curCard.work, model.ctx), curCard.work.kind));
     else setDraft(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drafted?.id]);
+  }, [drafted?.id, chosenDay]);
 
-  const choose = (id: string | null) => {
+  const choose = (id: string | null, day?: LocalDate) => {
+    setChosenDay(day);
     setOpenItem(null);
     setMoving(null);
     setSelected(id);
@@ -565,8 +571,8 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
                   head={lane}
                   tags={cal}
                   columns
-                  onChoose={(x) => {
-                    choose(x.id);
+                  onChoose={(x, to) => {
+                    choose(x.id, to);
                     focusMove.current = true;
                   }}
                   onSession={(x) => toggleItem(x.id)}

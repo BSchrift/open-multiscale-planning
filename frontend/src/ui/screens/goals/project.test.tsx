@@ -604,9 +604,9 @@ describe('A project’s page', () => {
     expect(within(rowOf('Buy a banneton')).getByText('Nov 12, 1 hour')).toHaveClass('sr');
     expect(rowOf('Buy a banneton').querySelector('.latewarn')).toBeNull();
     expect(rowOf('Bake the test loaf')).toHaveTextContent('Nov 21 to Nov 23, 1h');
-    expect(within(rowOf('Bake the test loaf')).getByText('Due after First loaf (Nov 20)').querySelector('svg')).not.toBeNull();
+    expect(within(rowOf('Bake the test loaf')).getByText('Planned after First loaf (Nov 20)').querySelector('svg')).not.toBeNull();
     // Under Project end, its deadline is the project's end.
-    expect(within(rowOf('Write up the recipe')).getByText('Due after the project ends (Dec 15)')).toBeVisible();
+    expect(within(rowOf('Write up the recipe')).getByText('Planned after the project ends (Dec 15)')).toBeVisible();
     // Nothing is blocked: it still ticks.
     await userEvent.click(screen.getByRole('checkbox', { name: 'Bake the test loaf done' }));
     await waitFor(async () => expect((await record(t, 'task', 'd2'))?.done_at).toBeTruthy());

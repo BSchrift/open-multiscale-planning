@@ -10,7 +10,7 @@ import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
 import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, PlannedFor, Practice, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
-import { deadlineOf, planOf } from './schedule';
+import { soonestDay, planOf } from './schedule';
 
 /** A block as Today and Week draw it, with its task's or practice's title and its answer. */
 const BLOCK_ROW = `
@@ -687,8 +687,7 @@ export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
  */
 export function datedFirst(rows: readonly InboxRow[]): InboxRow[] {
   const key = (r: InboxRow) => {
-    const [plan, due] = [planOf(r), deadlineOf(r)];
-    const day = [plan?.from, due].filter((d) => !!d).sort()[0];
+    const [plan, day] = [planOf(r), soonestDay(r)];
     return day ? `${day} ${String(plan?.between && day === plan.from ? (plan.between.from ?? 0) : 24 * 60).padStart(4, '0')}` : '~';
   };
   // Array sort is stable, so each part keeps the Inbox's own order.

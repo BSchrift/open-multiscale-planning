@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Fields } from '../../../../core/types';
 import { join } from 'node:path';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1603,12 +1604,32 @@ describe('Pick tasks: a day for a task', () => {
     expect(task?.between_from ?? null).toBeNull();
   });
 
-  it('keeps a deadline when the day changes, and Clear day takes the day away', async () => {
+  it('suggests a one off due in the week and leaves it to be added, and says a day and a deadline apart', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        const due = (id: string, title: string, day: string, fields: Fields<'task'> = {}) =>
+          w.create('task', { kind: 'one_off', title, estimate_min: 20, schedule: { type: 'once', from: day, to: null }, next_due: day, deadline: true, ...fields }, id);
+        await due('gas', 'Pay the gas bill', '2026-11-06');
+        await due('tax', 'File the tax return', '2026-11-20');
+        await due('forms', 'Send the forms back', '2026-11-20', { planned_for: { from: '2026-11-05' } });
+      },
+    });
+    const row = async (title: string) => (await screen.findByRole('button', { name: `Edit task ${title}` })).closest('li')!;
+    expect(await row('Pay the gas bill')).toHaveTextContent('Suggested: due Nov 6');
+    expect(within(await row('Pay the gas bill')).getByRole('button', { name: 'Add 20m to this week: Pay the gas bill' })).toBeInTheDocument();
+    expect(await row('File the tax return')).toHaveTextContent('Due Nov 20');
+    expect(await row('Send the forms back')).toHaveTextContent('Nov 5, due Nov 20');
+    expect(within(await row('Send the forms back')).getByRole('button', { name: '20m this week: Send the forms back' })).toBeInTheDocument();
+  });
+
+  it('leaves a deadline where it is when the day changes, and when Clear day takes the day away', async () => {
     const t = await openPlanning({
       step: 1,
       seed: async (w) => {
         await seedWeek(w);
-        await w.set('task', 't1', { schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04', deadline: true });
+        await w.set('task', 't1', { schedule: { type: 'once', from: '2026-11-20', to: null }, next_due: '2026-11-20', deadline: true, planned_for: { from: '2026-11-04' } });
         await setWeekPick(w, WEEK, 't1', 120);
       },
     });
@@ -1623,7 +1644,7 @@ describe('Pick tasks: a day for a task', () => {
     expect(within(pop).queryByRole('button', { name: 'Add time' })).toBeNull();
     await userEvent.click(within(pop).getByRole('radio', { name: 'Friday, November 6' }));
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
-    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-06' }, deadline: true }));
+    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-20' }, deadline: true, planned_for: { from: '2026-11-06' } }));
 
     await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
     pop = screen.getByRole('dialog', { name: 'Collect the sources' });
@@ -1631,7 +1652,7 @@ describe('Pick tasks: a day for a task', () => {
     expect(within(pop).queryByRole('radiogroup', { name: 'Day' })).toBeNull();
     expect(within(pop).getByRole('button', { name: 'Add day' })).toHaveFocus();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
-    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: null }, deadline: null }));
+    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-20' }, deadline: true, planned_for: null }));
     expect(await screen.findByText('Collect the sources, no day.')).toBeInTheDocument();
   });
 

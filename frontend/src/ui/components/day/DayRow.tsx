@@ -44,12 +44,13 @@ export function DayRow(props: {
   const open = useOpenTask();
   const kind = KIND[task.kind] ?? KIND.one_off!;
   const words = rowWords(row, props.today);
+  const end = props.actions?.end?.(row);
   // Ticked, it shows as done for a moment, then fades into "N done".
   const done = row.done || !!props.leaving;
   const cls = ['dlrow', kind.cls, done ? 's-done' : 's-planned', props.leaving ? 'leaving' : ''].filter(Boolean).join(' ');
   return (
     <li
-      className={`${cls}${props.actions?.press ? ' dldrag' : ''}`}
+      className={`${cls}${props.actions?.press ? ' dldrag' : ''}${row.unplanned && end ? ' dldue' : ''}`}
       data-row={task.id}
       onAnimationEnd={props.leaving ? props.onLeft : undefined}
       onPointerDown={props.actions?.press && ((e) => own(e) && props.actions!.press!(e, row))}
@@ -90,9 +91,9 @@ export function DayRow(props: {
         )}
       </span>
       {/* It stays while a ticked row fades, out of use, so nothing in the row moves. */}
-      {props.actions?.end && (
+      {end && (
         <div className="dlend" inert={done}>
-          {props.actions.end(row)}
+          {end}
         </div>
       )}
     </li>

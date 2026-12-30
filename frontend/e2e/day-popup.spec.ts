@@ -1,6 +1,6 @@
-// The task popup's day, deadline and time of day, for every kind: a one off's day as a deadline, and an Inbox item's
-// day with a time range, which it keeps in the Inbox. Both the popup and One offs' add form start with no day and no
-// time, behind Add day and Add time, each with a Clear button once there.
+// The task popup's day, deadline and time of day, for every kind: a one off's deadline apart from its day, and an Inbox
+// item's day with a time range, which it keeps in the Inbox. Both the popup and One offs' add form start with no day, no
+// time and no deadline, behind Add day, Add time and Add deadline, each with a Clear button once there.
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
@@ -24,7 +24,7 @@ async function open(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a one off's day becomes a deadline from its popup, ${theme}`, async ({ page }, info) => {
+  test(`a one off takes a deadline apart from its day from its popup, ${theme}`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: theme });
     await open(page);
     const nav = page.getByRole('navigation', { name: 'Main' });
@@ -35,12 +35,14 @@ for (const theme of ['light', 'dark'] as const) {
     await pane(page, 'One offs').getByRole('button', { name: 'Buy stamps', exact: true }).click();
     const popup = popupOf(page, 'Buy stamps');
     await expect(popup.getByLabel('Day', { exact: true })).toHaveValue('2026-11-04');
-    await popup.getByRole('switch', { name: 'Deadline' }).click();
-    await popup.getByRole('switch', { name: 'Deadline' }).scrollIntoViewIfNeeded();
+    await popup.getByRole('button', { name: 'Add deadline' }).click();
+    await expect(popup.getByLabel('Deadline', { exact: true })).toBeFocused();
+    await popup.getByLabel('Deadline', { exact: true }).fill('2026-11-13');
+    await popup.getByLabel('Deadline', { exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: shots(`popup-deadline-${info.project.name}-${theme}`) });
     await popup.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved Buy stamps.')).toBeVisible();
-    await expect.poll(async () => (await readRecord(page, 'task', 'stamps'))?.deadline).toBe(true);
+    await expect.poll(async () => readRecord(page, 'task', 'stamps')).toMatchObject({ deadline: true, next_due: '2026-11-13', planned_for: { from: '2026-11-04' } });
   });
 }
 
@@ -52,7 +54,7 @@ test("an Inbox item takes a day and a time range, and stays in the Inbox", async
   await popup.getByRole('button', { name: 'Add day' }).click();
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-02');
   await popup.getByRole('button', { name: 'Add time' }).click();
-  await expect(popup.getByRole('switch', { name: 'Deadline' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: 'Add deadline' })).toBeVisible();
   await popup.getByLabel('Start time').fill('15:00');
   await popup.getByLabel('End time').fill('17:00');
   await popup.getByLabel('End time').scrollIntoViewIfNeeded();
@@ -85,7 +87,7 @@ const plusOf = (button: Locator) =>
 async function addDayAndTime(page: Page, where: Locator, name: string, day: string, tags = false) {
   const shot = (step: string) => page.screenshot({ path: shots(`${name}-${step}`) });
   await expect(where.getByLabel('Day', { exact: true })).toHaveCount(0);
-  await expect(where.getByRole('switch', { name: 'Deadline' })).toHaveCount(0);
+  await expect(where.getByLabel('Deadline', { exact: true })).toHaveCount(0);
   await expect(where.getByRole('button', { name: 'Add time' })).toHaveCount(0);
   const addDay = where.getByRole('button', { name: 'Add day' });
   await addDay.scrollIntoViewIfNeeded();
@@ -93,8 +95,7 @@ async function addDayAndTime(page: Page, where: Locator, name: string, day: stri
   const addDayAt = (await addDay.locator('svg').boundingBox())!.x;
   await addDay.click();
   await expect(where.getByLabel('Day', { exact: true })).toBeFocused();
-  await expect(where.getByRole('switch', { name: 'Deadline' })).toBeVisible();
-  await where.getByRole('switch', { name: 'Deadline' }).scrollIntoViewIfNeeded();
+  await where.getByRole('button', { name: 'Add deadline' }).scrollIntoViewIfNeeded();
   await shot('add-day');
   await where.getByLabel('Day', { exact: true }).fill(day);
   // Add day, Add end date and Add time are quiet, each plus where the Day field starts, past only the button's 1px

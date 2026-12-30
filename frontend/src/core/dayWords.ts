@@ -64,10 +64,10 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
   return due ? { ...words, meta: [words.meta, due.shown].filter(Boolean).join(' · '), said: [words.said, due.said].filter(Boolean).join(', ') } : words;
 }
 
-/** 'Due today', 'Due Fri' in the six days ahead, else 'Due Fri Nov 20'; said in full. */
+/** 'Due today', 'Due Fri' in the six days ahead, else 'Due Fri Nov 20', and once it has gone, 'Was due Mon Nov 2'; said in full. */
 export function dueWords(due: LocalDate, today: LocalDate): { shown: string; said: string } {
   const day = due === today ? { shown: 'today', said: 'today' } : due > today && due < addDays(today, 7) ? { shown: formatWeekday(due), said: formatWeekdayLong(due) } : dayWords(due, today);
-  return { shown: `Due ${day.shown}`, said: `due ${day.said}` };
+  return due < today ? { shown: `Was due ${day.shown}`, said: `was due ${day.said}` } : { shown: `Due ${day.shown}`, said: `due ${day.said}` };
 }
 
 function whyWords(row: DayListRow, today: LocalDate): RowWords {

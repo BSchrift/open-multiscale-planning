@@ -6,6 +6,7 @@ import { formatDate, formatMinutes, formatTime, today } from '../../../core/date
 import { isLater } from '../../../core/later';
 import { minutesLeft } from '../../../core/plan';
 import { welcomeOptions } from '../../../core/queue';
+import { dayWhen, isRepeating } from '../../../core/schedule';
 import type { Task } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
 import { TaskName } from '../../components/task/TaskName';
@@ -38,8 +39,8 @@ export function NextUp(props: { data: TodayData; onStarted?(): void; tags?: Cale
     return shown.length > 0 && <TagPills tags={shown} colourOf={props.tags!.colourOf} size="meta" />;
   };
   const sub = (t: Task) => {
-    const due = t.next_due ?? (t.schedule?.type === 'once' ? t.schedule.from : null);
-    const where = t.kind === 'one_off' ? ['One off', due ? `due ${formatDate(due)}` : ''] : [projects.get(t.project_id ?? '')?.title ?? ''];
+    const when = isRepeating(t) ? t.next_due && `due ${formatDate(t.next_due)}` : dayWhen(t);
+    const where = t.kind === 'one_off' ? ['One off', when || ''] : [projects.get(t.project_id ?? '')?.title ?? ''];
     return [...where, minutesLabel(t)].filter(Boolean).join(', ');
   };
   const busy = data.events;

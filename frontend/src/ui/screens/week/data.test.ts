@@ -66,6 +66,57 @@ it("adds up each day's open time once, however many cards of missed work wait", 
   }
 });
 
+// A deadline says when a task must be done by. It never plans it, and never stops it being planned.
+describe('a task with a deadline', () => {
+  const MON = '2026-11-02';
+  const clock = fixedClock('2026-11-02T20:00:00Z', 'America/Chicago');
+  const read = async (seed: (w: Writer) => Promise<unknown>) => {
+    const db = await openTestDb();
+    await transact(db, clock, seed);
+    const data = await loadWeek(db, clock, MON);
+    return { data, model: weekModel(data, clock) };
+  };
+  const task = (w: Writer, id: string, due: string, fields: object = {}) =>
+    w.create('task', { kind: 'one_off', title: id, estimate_min: 60, ...dayFields(due, null, { deadline: true }), ...fields }, id);
+  const missed = async (w: Writer, id: string) => {
+    await w.create('time_block', { task_id: id, start: '2026-11-02T15:00:00Z', end: '2026-11-02T15:30:00Z', tz: 'America/Chicago' }, `b-${id}`);
+    await w.create('block_outcome', { result: 'not', answered_at: '2026-11-02T16:00:00Z' }, outcomeId(`b-${id}`));
+  };
+
+  it('is in the week it was added to, however far off it is due, saying when', async () => {
+    const { model } = await read(async (w) => {
+      await task(w, 'far', '2026-11-23');
+      await task(w, 'near', '2026-11-04');
+      for (const id of ['far', 'near']) await setWeekPick(w, MON, id, 60);
+    });
+    expect(model.waiting.map((x) => [x.id, 'due' in x && x.due]).sort()).toEqual([['far', 'Due Mon Nov 23'], ['near', 'Due Wed']]);
+  });
+
+  it('comes back to the week when its block is missed', async () => {
+    const { model } = await read(async (w) => (await task(w, 'far', '2026-11-23'), missed(w, 'far')));
+    expect(model.waiting).toMatchObject([{ id: 'far', carried: { result: 'not' } }]);
+  });
+
+  it('is offered times up to it, not from it', async () => {
+    const { model, data } = await read((w) => task(w, 'fri', '2026-11-06'));
+    const dates = model.itemFor(data.records.tasks.find((t) => t.id === 'fri')!).offers.map((o) => o.date);
+    expect(dates.length).toBeGreaterThan(0);
+    expect(dates.every((d) => d <= '2026-11-06')).toBe(true);
+    expect(dates[0]! < '2026-11-06').toBe(true);
+  });
+
+  it("isn't the week's until it's added to it or given a day in it, and only then counts", async () => {
+    const due = await read((w) => task(w, 'fri', '2026-11-06'));
+    expect(due.model.waiting).toEqual([]);
+    expect(due.model.numbers.planned.total).toBe(0);
+    expect(due.model.days['2026-11-06']!.map((r) => [r.task.id, r.reason])).toEqual([['fri', 'deadline']]);
+    const planned = await read((w) => task(w, 'fri', '2026-11-06', { planned_for: { from: '2026-11-04' } }));
+    expect(planned.model.numbers.planned.total).toBe(60);
+    expect(planned.model.days['2026-11-04']!.map((r) => [r.task.id, r.reason, r.due])).toEqual([['fri', 'own', '2026-11-06']]);
+    expect(planned.model.days['2026-11-06']).toEqual([]);
+  });
+});
+
 // The week of Mon Nov 2, 2026, seen from its Monday at 2pm in Chicago.
 describe('the tasks a day\'s list offers under No day yet', () => {
   const MON = '2026-11-02';

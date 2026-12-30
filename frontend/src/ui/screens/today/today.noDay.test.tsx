@@ -52,6 +52,27 @@ it('is not on desktop, where Unscheduled has them', async () => {
 });
 
 describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) => {
+  it('has one due weeks away, saying when, and not one due soon, which is on the list itself', async () => {
+    await open(
+      async (w) => {
+        await week(w);
+        await pick(w, 'tax', 'File the tax return', 60, { ...on('2026-11-20'), deadline: true });
+        await pick(w, 'gas', 'Pay the gas bill', 10, { ...on('2026-11-04'), deadline: true });
+      },
+      { layout },
+    );
+    const list = await region();
+    const turn = await noDay(list, 'No day yet, 4 tasks this week');
+    expect(names(list)).toContain('Pay the gas bill done');
+    await userEvent.click(turn);
+    expect(names(rowsOf(turn))).not.toContain('Pay the gas bill done');
+    expect(within(rowsOf(turn)).getByText('Due Fri Nov 20')).toBeVisible();
+    // Given today from the list, it's planned for it, and still due then.
+    await give(list, 'Pay the gas bill');
+    await waitFor(() => expect(within(list).queryByRole('button', { name: 'Add day: Pay the gas bill' })).toBeNull());
+    expect(within(list).getByRole('button', { name: 'Pay the gas bill, One off, 10 minutes, due Wednesday' })).toBeVisible();
+  });
+
   it("is closed at the list's end with its count, opens on the week's tasks with no day, and is kept so on this device", async () => {
     await open(week, { layout });
     const list = await region();

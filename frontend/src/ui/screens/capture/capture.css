@@ -25,30 +25,17 @@
   color: var(--ink-3);
 }
 
-[data-layout='desktop'] .capgrid :is(.captime, .estslider, .capsched, .whenfield, .capdeadline) {
+[data-layout='desktop'] .capgrid :is(.captime, .estslider, .capsched, .whenfield) {
   display: contents;
 }
 
-[data-layout='desktop'] .capgrid :is(.whenline, .whenadd, .seg) {
+[data-layout='desktop'] .capgrid :is(.whenline, .whenadd, .whenlate, .seg) {
   grid-column: 2 / -1;
 }
 
 /* The slider's track from the column's edge, as the fields are, without the browser's own margin. */
 [data-layout='desktop'] .capgrid .estslider > input {
   margin-inline: 0;
-}
-
-/* The Deadline switch on the grid's columns: its label with the others, its track where the fields start. */
-[data-layout='desktop'] .capgrid .switch {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  color: inherit;
-  font-size: inherit;
-}
-
-[data-layout='desktop'] .capgrid .switchtrack {
-  margin-left: 0;
 }
 
 /* Add details opens as one column: Send to and Milestone side by side, then the description. On a draft, Time first. */
@@ -221,12 +208,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-/* The Deadline switch the sheet's width, its track at the end, as the sheet's other switches are. */
-[data-layout='phone'] .capdeadline {
-  display: flex;
-  flex-direction: column;
 }
 
 /* Add details and Add day: two links a clear gap apart, which wrap from the left at large text. */

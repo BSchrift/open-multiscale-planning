@@ -8,7 +8,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekday, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
 import { removeBlock, skipPractice } from '../../../../core/blocks';
-import { betweenOf, dayFields } from '../../../../core/dayList';
+import { deadlineOf, onceOverlaps, planOf, whenSet } from '../../../../core/schedule';
 import { hours } from '../../../../core/dayWords';
 import { numbersWords } from '../../../../core/weekNumbers';
 import { inputNow, perf } from '../../../../core/perf';
@@ -270,13 +270,11 @@ function PickBody(props: StepProps & Pick<PickProps, 'plannedOpen' | 'openPlanne
   /** A pick of a task set to Later brings it back: the mark goes in the same change, so Undo puts back both. */
   const bringingBack = async (w: Writer, t: Task, picked: PlanChange): Promise<PlanChange> =>
     later && t.later_on && picked.writes.length ? { writes: [...(await bringBack(w, [t.id])).writes, ...picked.writes] } : picked;
-  /** Out of the week, and a day in the week with it: that day is what picked it, and the day's list would keep it. */
+  /** Out of the week, and a day in the week with it: that day is what picked it, and the day's list would keep it. Its deadline stays. */
   const unpick = async (w: Writer, row: PickTask): Promise<PlanChange> => {
     const t = row.c.task;
     const unpicked = await pickChange(w, week, t.id, null, clock);
-    const s = t.schedule?.type === 'once' ? t.schedule : null;
-    const inWeek = !!s?.from && s.from <= addDays(week, 6) && (s.to ?? s.from) >= week;
-    const dated = inWeek ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: dayFields(null) }] }) : { writes: [] };
+    const dated = onceOverlaps(t, week, addDays(week, 6)) ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: whenSet(t, null, deadlineOf(t)) }] }) : { writes: [] };
     return { writes: [...dated.writes, ...unpicked.writes] };
   };
   const inWeekWords = (minutes: Minutes, choice: WeekChoice) => (choice ? `, ${formatMinutes(minutes)} in ${choice === 'next' ? afterName : 'this week'}` : '');
@@ -505,9 +503,13 @@ function PickBody(props: StepProps & Pick<PickProps, 'plannedOpen' | 'openPlanne
         const back = estChanged
           ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: left ? { remaining_min: estimate || null } : { estimate_min: estimate || null } }] })
           : { writes: [] };
-        // A new day keeps its deadline or time range, unless a time range was chosen too; no day takes them with it.
+        // A new day keeps its time or time range, unless a time range was chosen too; no day takes them with it. Its
+        // deadline stays where it is.
+        const had = planOf(t);
+        const day = when && (when.day ?? had?.from);
+        const between = when?.between !== undefined ? when.between : (had?.between ?? null);
         const dated = when
-          ? await saveTask(w, t.id, dayFields((when.day ?? (t.schedule?.type === 'once' ? t.schedule.from : null)) || null, null, { deadline: t.deadline === true, between: when.between !== undefined ? when.between : betweenOf(t) }), clock)
+          ? await saveTask(w, t.id, whenSet(t, day ? { from: day, to: null, time: between ? null : (had?.time ?? null), between } : null, deadlineOf(t)), clock)
           : { writes: [] };
         const changed = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
         const picked = minutes > 0 ? await bringingBack(w, t, changed) : changed;

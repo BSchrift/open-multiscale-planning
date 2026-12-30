@@ -2666,12 +2666,12 @@ describe('Dates on the card', () => {
     await userEvent.click(btn('Set date'));
     await within(card()).findByRole('button', { name: 'Update date, Feb 10' });
     await userEvent.type(picker(), 'bread');
-    expect(lit()).toHaveAccessibleName('Learn to bake bread, Next stretch, due after the project ends (Jan 31)');
-    expect(within(lit()).getByText('Due after the project ends (Jan 31)').closest('.latewarn')!.querySelector('svg')).not.toBeNull();
+    expect(lit()).toHaveAccessibleName('Learn to bake bread, Next stretch, planned after the project ends (Jan 31)');
+    expect(within(lit()).getByText('Planned after the project ends (Jan 31)').closest('.latewarn')!.querySelector('svg')).not.toBeNull();
     // A project with milestones warns by the one the item would go under.
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'paint');
-    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch, due after First coat (Nov 20)');
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house, This stretch, planned after First coat (Nov 20)');
     // One offs has no end to miss.
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'o');
@@ -2685,10 +2685,10 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2027-02-10' } });
     await userEvent.click(btn('Set date'));
-    expect(await within(card()).findByText('Due after First coat (Nov 20)')).toBeInTheDocument();
+    expect(await within(card()).findByText('Planned after First coat (Nov 20)')).toBeInTheDocument();
     await userEvent.click(within(card()).getByRole('button', { name: /^Change milestone, / }));
     await userEvent.click(within(screen.getByRole('listbox', { name: 'Milestones' })).getByRole('option', { name: 'No milestone' }));
-    expect(within(card()).getByText('Due after the project ends (Jan 31)')).toBeInTheDocument();
+    expect(within(card()).getByText('Planned after the project ends (Jan 31)')).toBeInTheDocument();
   });
 
   it('drops a repeat when an item that has one goes to a project, and says so', async () => {

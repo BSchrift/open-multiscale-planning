@@ -1,19 +1,21 @@
 // A task's day, at the end of its row: Add day, or the day it has. It opens the week as a one-row calendar, where a press
 // chooses a day and the button under it, which names it, gives it, with Undo. Remove takes off the day it has, or takes a
-// task with none out of the week. A deadline or a time range keeps to a new day, and goes with a day taken off. In a list
-// that offers times it has Choose a time too.
+// task with none out of the week. A time range keeps to a new day, and goes with a day taken off. A deadline stays where it
+// is through both, and is said under the days, as a warning for a day after it. In a list that offers times it has Choose
+// a time too, for the day chosen.
 
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { formatWeekday, formatWeekdayLong, weekDates, weekStart } from '../../../core/dates';
-import { dayWords, weekSaid } from '../../../core/dayWords';
-import { isRepeating } from '../../../core/schedule';
+import { dayWords, dueWords, weekSaid } from '../../../core/dayWords';
+import { deadlineOf, isRepeating, planOf } from '../../../core/schedule';
 import type { LocalDate, Task } from '../../../core/types';
 import { useWeekActions } from '../../screens/week/useWeekActions';
 import { dayName } from '../blocks/describe';
 import { Button } from '../ds/Button';
 import { Popover } from '../Popover';
 import { useFocusLanding } from '../useFocusLanding';
+import { LateWarning, plannedLateText } from '../LateWarning';
 import { WeekCalendar } from './WeekCalendar';
 import { useApp } from '../../app/store';
 
@@ -28,8 +30,8 @@ export function GiveDay(props: {
   onGive?(day: LocalDate | null): void;
   /** Once Undo has put it back, for a list whose row goes meanwhile: it moves focus back to the row. */
   onUndone?(): void;
-  /** Places it by hand, for a list that offers times. */
-  onChoose?(): void;
+  /** Places it by hand, for a list that offers times, on the day chosen here; none for one that takes no day. */
+  onChoose?(day?: LocalDate): void;
   /** Takes a task out of the week it's picked for. */
   onTakeOut?(): void;
   /** For a task that takes a time but no day, such as one partly placed: just those two. */
@@ -46,16 +48,16 @@ export function GiveDay(props: {
   const phone = useApp().layout === 'phone';
   // A repeat's days come from its schedule, changed in its popup.
   if (isRepeating(task) && !props.timeOnly) return null;
-  const s = task.schedule?.type === 'once' ? task.schedule : null;
-  const had = s?.from ?? '';
+  const [plan, due] = [planOf(task), deadlineOf(task)];
+  const had = plan?.from ?? '';
   const days = weekDates(props.week);
   const short = (d: LocalDate) => (d === props.today ? 'Today' : days.includes(d) ? formatWeekday(d) : dayName(d));
-  const shown = !had ? 'Add day' : s?.to ? `${short(had)} to ${short(s.to)}` : short(had);
+  const shown = !had ? 'Add day' : plan?.to ? `${short(had)} to ${short(plan.to)}` : short(had);
   /** What the button gives: the day pressed, else its own, else the one shown, else today, else the week's first. */
   const to = chosen ?? [had, props.day, props.today].find((d) => d && d >= props.today && days.includes(d)) ?? days.find((d) => d >= props.today) ?? '';
-  const same = to === had && !s?.to;
+  const same = to === had && !plan?.to;
   // With a day in the week that's what goes first, since the day alone would keep it there.
-  const inWeek = !!had && had <= days[6]! && (s!.to ?? had) >= days[0]!;
+  const inWeek = !!had && had <= days[6]! && (plan!.to ?? had) >= days[0]!;
   const give = (day: LocalDate | null) => {
     setOpen(false);
     props.onGive?.(day);
@@ -81,7 +83,7 @@ export function GiveDay(props: {
   };
   const what = props.onChoose ? 'day or time' : 'day';
   // Its day in full, since a screen reader can say Sat or Sun as a word.
-  const said = had !== props.today && !s?.to && days.includes(had) ? formatWeekdayLong(had) : shown;
+  const said = had !== props.today && !plan?.to && days.includes(had) ? formatWeekdayLong(had) : shown;
   const name = props.timeOnly ? `Add time: ${task.title}` : had ? `${said}, change ${what}: ${task.title}` : `Add ${what}: ${task.title}`;
   const plain = { size: 'compact' as const, type: 'button' as const };
   const leave = (go: () => void) => () => {
@@ -89,7 +91,7 @@ export function GiveDay(props: {
     go();
   };
   const others = [
-    ...(props.onChoose && !props.timeOnly ? [{ words: 'Choose a time', go: leave(props.onChoose) }] : []),
+    ...(props.onChoose && !props.timeOnly ? [{ words: 'Choose a time', go: leave(() => props.onChoose!(to || undefined)) }] : []),
     ...(had && !props.timeOnly ? [{ words: `Remove from ${dayWords(had, props.today).said}`, go: () => give(null) }] : []),
     ...(props.onTakeOut && !inWeek ? [{ words: `Remove from ${weekSaid(props.week, weekStart(props.today))}`, go: leave(props.onTakeOut) }] : []),
   ];
@@ -111,6 +113,11 @@ export function GiveDay(props: {
               onGive={() => !same && to && give(to)}
             />
           )}
+          {!props.timeOnly && due && (
+            <p className="small quiet" role="status">
+              {to > due ? <LateWarning text={plannedLateText(due)} /> : dueWords(due, props.today).shown}
+            </p>
+          )}
           <div className="row dayends">
             {!phone && (
               <Button {...plain} onClick={() => setOpen(false)}>
@@ -118,7 +125,7 @@ export function GiveDay(props: {
               </Button>
             )}
             {props.timeOnly && props.onChoose && (
-              <Button {...plain} variant="primary" className="grow" onClick={leave(props.onChoose)}>
+              <Button {...plain} variant="primary" className="grow" onClick={leave(() => props.onChoose!())}>
                 Choose a time
               </Button>
             )}

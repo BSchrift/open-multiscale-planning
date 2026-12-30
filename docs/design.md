@@ -375,7 +375,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
-  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Add deadline or Deadline. Each label sits above its
   fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
   and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
   the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
@@ -385,8 +385,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
-  Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
-  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
+  Capture's Add day and Add deadline stay links in its foot, beside Add details.
+- **A task's deadline** (`DeadlineField`, `AddDeadline`): the day it must be done by, a date of its own with its own
+  Clear button, apart from the day it's planned for. Either can be there without the other, and with any time. A deadline
+  never plans a task, hides it or stops it being planned: only a planned day counts as planned time, and giving, moving or
+  taking off a day leaves the deadline where it is. Its words follow the plan's, "Wed Nov 4, 3pm, due Fri Nov 13", and
+  start a line with a capital, "Due Nov 13". A day after the deadline is allowed, and warned of in amber
+  (`LateWarning`), "Planned after its deadline (Nov 13)". A repeat has a switch instead, since its days are its
+  schedule's. In code, `planOf` and `deadlineOf` read the two and `whenSet` writes them (`core/schedule.ts`).
 - **`DeleteQuestion`**: what every delete asks first, `<DeleteQuestion what="Buy milk" onYes={remove} onCancel={close}>Its
   block comes off the calendar.</DeleteQuestion>`: Delete Buy milk? as its heading, what goes with it where anything does,
   then Cancel, which has focus, so Enter cancels as Esc does, and Yes, delete, filled red. It takes the place of the
@@ -446,7 +452,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
 - **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
   and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
-  the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
+  the warning icon). One on the list only because it's due, in its last three days, isn't planned for that day: its time
+  isn't in the list's count, and it ends in Add day. No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
@@ -455,11 +462,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **A row's day** (`GiveDay`, in `components/day`): the one control at a row's end, a calendar icon beside Add day, or
   beside the day the task has, such as Thu or Today, as a quiet button: outlined there means a press does it, and quiet
   that it opens a choice. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each day's
-  letter over its date, today ringed, the chosen day filled, days gone by dimmed. Pressing a day, or an arrow key, only
+  letter over its date, today ringed, the chosen day filled, days gone by dimmed. A task with a deadline says it under
+  the week, Due Fri, or warns of a day after it. Pressing a day, or an arrow key, only
   chooses it. The filled button under it gives it and names it, Add to today or Move to Friday, and Enter on the day does
   the same. It opens on the task's own day, else the day the list is for, else today, so the day shown takes two presses.
   On its own day the button is out of use and says only Move. Under it are the quiet ones: Choose a time in a list that
-  offers times, Remove from Friday, which takes that day off, and Remove from this week, for a task added to the week. One
+  offers times, which opens the day shown there, Remove from Friday, which takes that day off, and Remove from this week, for a task added to the week. One
   with a block still to come there asks what to do with the block (`useTakeOut`), as Pick tasks does. All have Undo. The
   calendar is `WeekCalendar`, which Pick's time popover draws too, where it waits for Save. Neither is on the reference
   page, since they read the task; their component tests hold them.

@@ -20,6 +20,7 @@ import type { LocalDate, Task } from '../../../core/types';
 import { sincePlanned } from '../../../core/queue';
 import { weekNumbers } from '../../../core/weekNumbers';
 import { useLargeText } from '../../app/largeText';
+import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import type { BlockKind } from '../../components/blocks/describe';
@@ -40,7 +41,7 @@ import type { HostWeek } from '../week/Phone';
 import { useWeekActions } from '../week/useWeekActions';
 import type { TodayData } from './data';
 import { useToSchedule } from './ToSchedule';
-import { startOf, timeSaid, Unscheduled, useDayTimes } from './Unscheduled';
+import { startOf, startOn, timeSaid, Unscheduled, useDayTimes } from './Unscheduled';
 
 /** A time offered on the day, which desktop's timeline and the phone's day line draw dashed. */
 export interface Offered {
@@ -100,7 +101,7 @@ function usePlanToday(data: TodayData) {
 type PlanTodayModel = NonNullable<ReturnType<typeof usePlanToday>>;
 
 /** The day's own tasks with no time yet: each to tick, to place at its open time, or to move to another day. */
-function ForToday(props: { plan: PlanTodayModel; head: RefObject<HTMLElement | null>; onChoose(item: LaneItem): void }) {
+function ForToday(props: { plan: PlanTodayModel; head: RefObject<HTMLElement | null>; onChoose(item: LaneItem, day?: LocalDate): void }) {
   const { listed, dayItems, times, day } = props.plan;
   const act = useWeekActions();
   const of = (row: DayListRow) => dayItems.find((x) => x.id === row.task.id);
@@ -119,7 +120,7 @@ function ForToday(props: { plan: PlanTodayModel; head: RefObject<HTMLElement | n
         return slot && timeSaid(slot, day, props.plan.week);
       },
       place: (row, undone) => void act.place(of(row)!, times.get(row.task.id)!, undone),
-      choose: (row) => props.onChoose(of(row)!),
+      choose: (row, to) => props.onChoose(of(row)!, to),
     },
   });
   return rows.any ? rows.list : null;
@@ -165,7 +166,7 @@ function DayLine(props: { plan: PlanTodayModel }) {
 }
 
 /** Plan today's contents, the same in the phone's sheet and desktop's panel. checkIn is the missed blocks' row. */
-function Body(props: { head: RefObject<HTMLHeadingElement | null>; plan: PlanTodayModel; checkIn: ReactNode; onClose(): void; onWeek?(): void; onChoose(item: LaneItem): void }) {
+function Body(props: { head: RefObject<HTMLHeadingElement | null>; plan: PlanTodayModel; checkIn: ReactNode; onClose(): void; onWeek?(): void; onChoose(item: LaneItem, day?: LocalDate): void }) {
   const { plan } = props;
   const { layout } = useApp();
   const big = useLargeText();
@@ -272,6 +273,7 @@ export function PlanTodaySheet(props: Parameters<typeof PhoneSheet>[0]) {
 function PhoneSheet(props: { data: TodayData; missed: Missed; place: HostWeek['place']; onClose(): void; onWeek(): void }) {
   const { onClose } = props;
   const plan = usePlanToday(props.data);
+  const { clock } = useApp();
   const act = useWeekActions();
   const big = useLargeText();
   const [away, setAway] = useState(false);
@@ -280,10 +282,10 @@ function PhoneSheet(props: { data: TodayData; missed: Missed; place: HostWeek['p
     setAway(false);
     land(backTo('.ptsheet', item.id, placed));
   };
-  const choose = (item: LaneItem) => {
+  const choose = (item: LaneItem, to?: LocalDate) => {
     if (!plan) return;
     setAway(true);
-    props.place(item, item.length, plan.startOf(item), {
+    props.place(item, item.length, startOn(plan.startOf(item), to, item, plan.ctx, clock), {
       place: async (at) => {
         const ok = !!(await act.place(item, at));
         if (ok) back(item, true);
@@ -324,6 +326,7 @@ export function PlanTodayPanel(props: {
 }) {
   const { onClose, onOffered, onPlacing, placing } = props;
   const plan = usePlanToday(props.data);
+  const nav = useNav();
   const act = useWeekActions();
   const land = useFocusLanding();
   // Let go on a block, it asks first, as Week does: keep both, replace it, or leave it.
@@ -340,8 +343,10 @@ export function PlanTodayPanel(props: {
     onPlacing(null);
     land(backTo('.ptpanel', item.id, placed));
   };
-  const choose = (item: LaneItem) => {
+  const choose = (item: LaneItem, to?: LocalDate) => {
     if (!plan) return;
+    // The day beside is today, so another day is chosen on Week.
+    if (to && to !== plan.day) return nav.go('week', { place: item.id, placeDay: to });
     const place = async (at: Slot) => {
       const { go, off } = await landing(item.title, at);
       if (!go || !(await act.place(item, at))) return;

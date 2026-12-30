@@ -2,7 +2,8 @@
 // it's placed where it's let go, its ghost saying the hours it would take; a drop on a block asks first, as Unscheduled's
 // rows do. On desktop a right-click, or Shift-F10 or the menu key on its name, opens Mark done, Schedule
 // (the suggested times, and Choose a time) and Move to (Tomorrow, the week's other days, and Pick a day in the popup). A
-// row under No day yet does the same, with Today to move to. One that can't have a day has no Move to, such as a repeating
+// row under No day yet does the same, with Today to move to, and so does one here only because it's due soon, which ends in
+// Add day too. One that can't have a day has no Move to, such as a repeating
 // task, whose days are its schedule's: a day would replace the repeat.
 
 import { useState } from 'react';
@@ -14,6 +15,7 @@ import type { Slot } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp } from '../../app/store';
+import { GiveDay } from '../../components/day/GiveDay';
 import { useDayTick } from '../../components/day/useDayTick';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Menu, nativeMenu } from '../../components/Menu';
@@ -68,12 +70,14 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
       ? [{ id: 'move', label: 'Move to', icon: 'week' as const, submenu: [...daysOf(task), 'separator' as const, { id: 'pick', label: 'Pick a day…' }] }]
       : []),
   ];
+  const onward = (li: Element | null) => {
+    const next = li?.nextElementSibling ?? li?.previousElementSibling;
+    if (next) land(() => next.querySelector<HTMLElement>('.dlname'));
+  };
   const choose = (row: DayListRow, id: string, from: HTMLElement) => {
     const { task } = row;
     // Done, placed or moved, the row goes: focus goes on to the next one's name, or the one before.
-    const li = from.closest('li');
-    const next = li?.nextElementSibling ?? li?.previousElementSibling;
-    if (next && id !== 'choose' && id !== 'pick') land(() => next.querySelector<HTMLElement>('.dlname'));
+    if (id !== 'choose' && id !== 'pick') onward(from.closest('li'));
     if (id === 'done') void ticks.tick(row);
     else if (id === 'choose') nav.go('week', { place: task.id });
     else if (id === 'pick') open(task.id);
@@ -92,6 +96,17 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
   };
 
   return {
+    /** One on the list only because it's due ends in Add day, as the rows with no day do: it isn't planned for this one. */
+    end: (row: DayListRow) =>
+      row.unplanned && !row.done && date >= on && canHaveDay(row.task, blocks) ? (
+        <GiveDay
+          task={row.task}
+          week={weekStart(date)}
+          today={on}
+          day={date}
+          onGive={(to) => to !== date && onward(document.querySelector(`[data-row="${CSS.escape(row.task.id)}"]`))}
+        />
+      ) : null,
     /** The week's tasks with no day, for the end of the list (useNoDay). */
     noDay: lane?.model.noDay ?? [],
     /**

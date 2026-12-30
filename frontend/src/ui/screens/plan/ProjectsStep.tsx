@@ -32,7 +32,7 @@ import {
 } from '../../../core/plan';
 import type { PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { newId } from '../../../core/records';
-import { moveOnce, onceWhen, setOnceDates } from '../../../core/schedule';
+import { dayWhen, deadlineOf, movePlan, onceWhen, planOf, whenSet } from '../../../core/schedule';
 import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, saveTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
@@ -810,11 +810,9 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
   );
 }
 
-const onceOf = (t: Task) => (t.schedule?.type === 'once' ? t.schedule : { type: 'once' as const });
-
 /** A one off's new dates, as a change on the Undo line. */
 const setDates = (act: Act, clock: Clock, task: Task, fields: Fields<'task'>) =>
-  act(`oo-${task.id}`, `${task.title}, ${onceWhen(onceOf({ ...task, ...fields } as Task)) || 'no date'}.`, (w) => saveTask(w, task.id, fields, clock));
+  act(`oo-${task.id}`, `${task.title}, ${dayWhen({ ...task, ...fields } as Task) || 'no date'}.`, (w) => saveTask(w, task.id, fields, clock));
 
 /** The one off date form under its row, or in a sheet on phone. Closing puts focus back on the row's date. */
 function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener: RefObject<HTMLButtonElement | null>; onSave?(): void; onClose(): void }) {
@@ -828,13 +826,13 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
   const form = (
     <OneOffDateForm
       task={task}
-      commit={(from, to) => setDates(props.act, clock, task, setOnceDates(from, to))}
+      commit={(fields) => setDates(props.act, clock, task, fields)}
       {...(props.onSave ? { onSave: props.onSave } : {})}
       onClose={close}
     />
   );
   return phone ? (
-    <Sheet label={`${onceOf(task).from ? 'Update date' : 'Add date'} for ${task.title}`} onClose={props.onClose}>
+    <Sheet label={`${dayWhen(task) ? 'Update date' : 'Add date'} for ${task.title}`} onClose={props.onClose}>
       {form}
     </Sheet>
   ) : (
@@ -842,21 +840,24 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
   );
 }
 
-/** A one off follows its dates. Dragging its mark moves them, and a range keeps its length. It's never a project. */
+/**
+ * A one off follows its dates. Dragging its mark moves them, and a range keeps its length. With none, its mark is at its
+ * deadline, which only its date form moves. It's never a project.
+ */
 function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; phone: boolean; act: Act }) {
   const { task, axis, st, on, phone, act } = props;
   const { clock } = useApp();
-  const s = onceOf(task);
+  const [plan, due] = [planOf(task), deadlineOf(task)];
   const { drag, dragged, grab } = useDrag(axis);
   const [editing, setEditing] = useState(false);
   const dateRef = useRef<HTMLButtonElement>(null);
-  const length = s.from && s.to ? diffDays(s.from, s.to) : 0;
-  const from = drag?.day ?? s.from!;
-  const to = s.to ? addDays(from, length) : null;
-  const when = onceWhen({ type: 'once', from, to });
+  const length = plan?.to ? diffDays(plan.from, plan.to) : 0;
+  const from = drag?.day ?? plan?.from ?? due!;
+  const to = plan?.to ? addDays(from, length) : null;
+  const when = plan ? [onceWhen({ type: 'once', from, to }), due && `due ${formatDate(due)}`].filter(Boolean).join(', ') : `due ${formatDate(from)}`;
   const tip = `One off: ${task.title}, ${when}`;
   const commit = (d: LocalDate) => {
-    if (d !== s.from) void setDates(act, clock, task, moveOnce(s, d));
+    if (plan && d !== plan.from) void setDates(act, clock, task, whenSet(task, movePlan(plan, d), due));
   };
   const half = Math.floor(length / 2);
   const dateButton = (
@@ -872,7 +873,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
         style={{ left: pct(pos(axis, from)), width: pct(Math.max(0, pos(axis, to ?? from) - pos(axis, from))) }}
         aria-label={`${tip}. Update date`}
         data-tip={tip}
-        onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
+        onPointerDown={plan ? grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit) : undefined}
         onClick={() => !dragged.current && setEditing(true)}
       />
     </Track>

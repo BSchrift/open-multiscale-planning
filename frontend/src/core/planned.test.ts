@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock, formatClock } from './clock';
 import { listRecords } from './records';
-import { deadlineOf, dayWhen, isRepeating, pastDeadline, planOf, whenSet } from './schedule';
+import { deadlineOf, dayLine, dayWhen, isRepeating, pastDeadline, planOf, whenSet } from './schedule';
 import type { Plan } from './schedule';
 import type { Fields, Task } from './types';
 import { openTestDb } from '../platform/node-sqlite';
@@ -181,6 +181,7 @@ describe('saying them', () => {
     expect(dayWhen(task({ ...on(NOV20), deadline: true }))).toBe('due Nov 20');
     expect(dayWhen(task({ ...on(NOV20), deadline: true, planned_for: { from: WED, between_to: 960 } }))).toBe('Nov 4, before 4pm, due Nov 20');
     expect(dayWhen(task())).toBe('');
+    expect(dayLine(task({ ...on(NOV20), deadline: true }))).toBe('Due Nov 20');
   });
 
   it('knows a plan that ends after its deadline', () => {

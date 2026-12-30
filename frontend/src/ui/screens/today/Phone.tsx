@@ -59,7 +59,7 @@ import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { PlanTodaySheet } from './PlanToday';
-import { startOf, Unscheduled, useDayTimes } from './Unscheduled';
+import { startOf, startOn, Unscheduled, useDayTimes } from './Unscheduled';
 import { useLargeText } from '../../app/largeText';
 import { dayList } from '../../../core/dayList';
 import type { DayListRow } from '../../../core/dayList';
@@ -692,13 +692,14 @@ function WaitingList(props: WaitingProps & { dropped: ReturnType<typeof useWeekA
   // Placed by hand, the sheet gives way to the day, where the block waits to drag, and comes back once that's done.
   const [away, setAway] = useState(false);
   const land = useFocusLanding();
-  const choose = (x: LaneItem) => {
+  const choose = (x: LaneItem, to?: LocalDate) => {
+    if (!lane) return;
     const back = (to: string) => {
       setAway(false);
       land(() => document.querySelector<HTMLElement>(`.tdsheet ${to}`));
     };
     setAway(true);
-    props.place(x, x.length, startOf(x, times.get(x.id), day, clock), {
+    props.place(x, x.length, startOn(startOf(x, times.get(x.id), day, clock), to, x, lane.model.ctx, clock), {
       place: async (at) => {
         const ok = !!(await act.place(x, at));
         if (ok) back('h2');

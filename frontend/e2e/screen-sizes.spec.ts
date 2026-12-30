@@ -703,3 +703,59 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     }
   });
 }
+
+// A day and a deadline side by side in the task popup and in Capture: each date whole in its field, its Clear button beside
+// it, the warning of a day after the deadline read in full, and nothing sideways, at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`A day and a deadline at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    const late = { schedule: { type: 'once', from: '2026-11-27', to: null }, next_due: '2026-11-27', deadline: true, planned_for: { from: '2026-11-28' } };
+    await openSeeded(page, [...records, { type: 'task', id: 'late', fields: { kind: 'inbox', title: 'Send the forms back', estimate_min: 30, ...late } }]);
+
+    const fits = async (sheet: Locator, where: string) => {
+      for (const name of ['Day', 'Deadline']) {
+        const [field, clear] = [sheet.getByLabel(name, { exact: true }), sheet.getByRole('button', { name: `Clear ${name.toLowerCase()}` })];
+        await field.scrollIntoViewIfNeeded();
+        await expect(field).toBeInViewport({ ratio: 0.98 });
+        await expect(clear).toBeInViewport({ ratio: 0.98 });
+        const [f, c] = [await box(field), await box(clear)];
+        expect(c.x >= f.x + f.width - 1 && Math.abs(c.y + c.height / 2 - f.y - f.height / 2) <= 1, `${where}: Clear ${name} beside its field`).toBe(true);
+        expect(await field.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${where}: ${name} is cut`).toBe(true);
+        if (phone) expect(Math.min(c.width, c.height), `${where}: Clear ${name}`).toBeGreaterThanOrEqual(43.5);
+      }
+      const warned = sheet.getByText('Planned after its deadline (Nov 27)', { exact: true });
+      await warned.scrollIntoViewIfNeeded();
+      await expect(warned).toBeInViewport({ ratio: 0.98 });
+      expect(await sheet.evaluate((e) => [e, ...e.querySelectorAll('*')].every((x) => getComputedStyle(x).overflowX !== 'auto' || x.scrollWidth <= x.clientWidth + 1)), `${where} scrolls sideways`).toBe(true);
+    };
+    const texts = phone ? [17, 53] : [17];
+
+    await go(page, 'Inbox');
+    await pane(page, 'Inbox').getByRole('button', { name: 'Send the forms back', exact: true }).click();
+    const popup = page.locator('.sheet.taskpop');
+    for (const size of texts) {
+      if (phone) await textSize(page, size);
+      await screenStill(page);
+      await fits(popup, `the popup at ${size}`);
+    }
+    if (phone) await textSize(page, 17);
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+
+    await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
+    const sheet = page.getByRole('dialog', { name: 'Capture' });
+    await sheet.getByRole('button', { name: 'Add day', exact: true }).click();
+    await sheet.getByLabel('Day', { exact: true }).fill('2026-11-28');
+    await sheet.getByRole('button', { name: 'Add deadline', exact: true }).click();
+    await sheet.getByLabel('Deadline', { exact: true }).fill('2026-11-27');
+    for (const size of texts) {
+      if (phone) await textSize(page, size);
+      await screenStill(page);
+      await fits(sheet, `Capture at ${size}`);
+    }
+  });
+}

@@ -16,7 +16,8 @@ import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import type { BlockRow } from '../../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
-import { onceOverlaps } from '../../../core/schedule';
+import { dueWords } from '../../../core/dayWords';
+import { deadlineOf, onceOverlaps, planOf } from '../../../core/schedule';
 import { backOnList, bandRows, beforeThisWeek, canHaveDay, onDayList } from '../../../core/dayList';
 import type { DayBlock, DayListRow, NoDayRow } from '../../../core/dayList';
 import { leftWords } from '../../../core/dayWords';
@@ -108,6 +109,8 @@ export interface LaneItem {
   left: Minutes;
   /** A new block's length: up to 2h of a task, or one session of a practice. */
   length: Minutes;
+  /** Its deadline: 'Due Fri'. */
+  due?: string;
   /** '2h of 3h left', '30m · 7am', '2 more this week · 1h each' */
   line: string;
   /** A one off's dates, or a set day's session's day: it waits above those days. */
@@ -233,8 +236,8 @@ export function weekModel(d: WeekData, device: Clock) {
   // their target. Dated ones wait above their days, the rest above the whole week.
   const skippedSessions = weekPlan?.skipped_sessions ?? [];
   const datesOf = (t: Task) => {
-    const s = t.schedule;
-    return t.kind === 'one_off' && s?.type === 'once' && s.from && onceOverlaps(t, week, addDays(week, 6)) ? { from: s.from, to: s.to ?? s.from } : undefined;
+    const plan = planOf(t);
+    return t.kind === 'one_off' && plan && onceOverlaps(t, week, addDays(week, 6)) ? { from: plan.from, to: plan.to ?? plan.from } : undefined;
   };
   const taskItem = (t: Task, left: Minutes, picked: Minutes | null): LaneItem => {
     const plan = ranked.find((p) => p.project.id === t.project_id) ?? null;
@@ -243,6 +246,7 @@ export function weekModel(d: WeekData, device: Clock) {
     // A one off at a time of day whose time is taken waits saying so, as a practice's day does.
     const dates = datesOf(t);
     const why = dates && dates.from === dates.to ? oneOffWhy(t, dates.from, ctx) : null;
+    const due = deadlineOf(t);
     return {
       id: t.id,
       title: t.title,
@@ -252,6 +256,7 @@ export function weekModel(d: WeekData, device: Clock) {
       length,
       line: picked && left < picked ? `${formatMinutes(left)} of ${formatMinutes(picked)} left` : formatMinutes(left),
       ...(datesOf(t) ? { dates: datesOf(t)! } : {}),
+      ...(due ? { due: dueWords(due, today(clock)).shown } : {}),
       task: t,
       picked: picked !== null,
       offers: offers(length, work, ctx).slice(0, 3),
@@ -350,7 +355,9 @@ export function weekModel(d: WeekData, device: Clock) {
     .filter((r) => r.day >= passed && ![...cards, ...missed].some((x) => x.id === r.task.id))
     .map((r) => {
       const minutes = minutesLeft(r.task) || NO_ESTIMATE_MIN;
-      return late(r.task, minutes, `${formatMinutes(minutes)} · ${leftWords(r)}`);
+      const { due, ...item } = late(r.task, minutes, `${formatMinutes(minutes)} · ${leftWords(r)}`);
+      // Left over because it was due, its line has said so.
+      return r.reason === 'overdue' || !due ? item : { ...item, due };
     });
   const leftover = week === current ? [...missed, ...gone] : [];
   const pushback = pushbackLately(d.weekPlans, records, clock);
@@ -399,9 +406,9 @@ export type WeekModel = ReturnType<typeof weekModel>;
 
 /** The week's tasks with no day, as the end of `day`'s list shows them. `blocks` are the ones that list is drawn from. */
 export const noDayRows = (items: readonly LaneItem[], blocks: readonly DayBlock[], day: LocalDate): NoDayRow[] =>
-  items.map(({ task, line, carried, picked }) => {
+  items.map(({ task, line, carried, picked, due }) => {
     const can = canHaveDay(task!, blocks);
-    return { task: task!, reason: 'own', day, done: false, news: carried ? carried.reason : can ? '' : line, canHaveDay: can, picked };
+    return { task: task!, reason: 'own', day, done: false, news: carried ? carried.reason : can ? '' : line, canHaveDay: can, picked, ...(due ? { why: due } : {}) };
   });
 
 /** A card's line for work that didn't get done: '1h · Not done Nov 1', 'Partly done today, 30m left'. */

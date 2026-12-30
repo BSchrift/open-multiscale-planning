@@ -9,6 +9,7 @@ import { addDays, addWeeks, formatMinutes, formatTimeOfDay, formatWeekday, local
 import { onDayList } from '../../../../core/dayList';
 import type { DayListRow } from '../../../../core/dayList';
 import { blockAhead, isPlanned, loadWeekPlanning, nextPlanningTime } from '../../../../core/planning';
+import { deadlineOf, onceOverlaps, planOf } from '../../../../core/schedule';
 import type { Slot } from '../../../../core/slots';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Instant, LocalDate, Task } from '../../../../core/types';
@@ -82,7 +83,7 @@ export function ReviewStep(props: {
   const drawn = placedBlocks(m.slot.placed, data.blocks, clock.now());
   const placedFor = (taskId: string) => drawn.filter((b) => b.task_id === taskId).reduce((sum, b) => sum + b.end - b.start, 0);
   const taskOf = new Map(data.records.tasks.map((t) => [t.id, t]));
-  const dayIn = ({ schedule }: Task) => (schedule?.type === 'once' && schedule.from && schedule.from <= addDays(week, 6) && (schedule.to || schedule.from) >= week ? schedule.from : '');
+  const dayIn = (task: Task) => (onceOverlaps(task, week, addDays(week, 6)) ? planOf(task)!.from : '');
   const waiting: DayListRow[] = m.picks
     .flatMap((p) => {
       const task = taskOf.get(p.task_id);
@@ -90,8 +91,9 @@ export function ReviewStep(props: {
       if (!task || left <= 0 || task.done_at || task.cancelled_at) return [];
       const day = dayIn(task);
       if (!day && onDayList(task, clock)) return [];
-      // Its row says what's left to place, never a set time that was taken.
-      return [{ task: { ...task, remaining_min: left, time: null }, reason: 'own' as const, day, done: false }];
+      // Its row says what's left to place, never a set time that was taken, and when it's due.
+      const due = deadlineOf(task);
+      return [{ task: { ...task, remaining_min: left }, reason: 'own' as const, day, done: false, news: formatMinutes(left), ...(due ? { due } : {}) }];
     })
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
   const nextName = next === addWeeks(thisWeek(clock), 1) ? 'next week' : 'the week after';

@@ -246,8 +246,9 @@
 }
 
 /* Rows waiting for a day or a time (useWaitingRows): the name has the row's width, and its day is on the line under it,
-   beside what's known about it, so a long name wraps as little as it can. Quiet, since every row has one. */
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) {
+   beside what's known about it, so a long name wraps as little as it can. Quiet, since every row has one. A row on a
+   day's list only because it's due (.dldue) is drawn the same. */
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) {
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   align-content: start;
@@ -256,45 +257,45 @@
   position: relative;
 }
 
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *)::before,
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > :is(.checktarget, .dlnocheck) {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *)::before,
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) > :is(.checktarget, .dlnocheck) {
   grid-row: 1 / span 4;
 }
 
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlrt {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) > .dlrt {
   display: contents;
 }
 
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlname {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) .dlname {
   grid-column: 3 / -1;
   padding-top: calc((var(--tap) - var(--lh-body)) / 2);
 }
 
 /* A press anywhere on a row but its circle and what ends it opens the task. */
-.dlwaiting > .dlrow:not(.dlbig *) .dlname::after {
+:is(.dlwaiting > .dlrow, .dldue):not(.dlbig *) .dlname::after {
   content: '';
   position: absolute;
   inset: 0 0 0 calc(var(--edge) + var(--tap) + 2 * var(--space-1));
 }
 
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlmeta {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) .dlmeta {
   grid-row: 2;
   align-self: center;
   margin-left: 0;
 }
 
 /* Its tags, under both. */
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlmeta ~ .dlmeta {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) .dlmeta ~ .dlmeta {
   grid-row: 4;
   grid-column: 3 / -1;
 }
 
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlwhy {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) .dlwhy {
   grid-row: 3;
   grid-column: 3 / 5;
 }
 
-.dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlend {
+:is(.dlwaiting:not(.dltimes) > .dlrow, .dldue):not(.dlbig *) > .dlend {
   grid-row: 2;
   grid-column: 5;
 }
@@ -326,12 +327,12 @@
 }
 
 /* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */
-.dlwaiting .dlend {
+:is(.dlwaiting, .dldue) .dlend {
   position: relative;
   align-items: center;
 }
 
-[data-layout] .dlwaiting :is(.dlend, .giveday) > .btn.plain {
+[data-layout] :is(.dlwaiting, .dldue) :is(.dlend, .giveday) > .btn.plain {
   gap: var(--space-1);
   margin-inline: 0 calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
@@ -340,7 +341,7 @@
   white-space: nowrap;
 }
 
-[data-layout='desktop'] .dlwaiting :is(.dlend, .giveday) > .btn.plain > .ico {
+[data-layout='desktop'] :is(.dlwaiting, .dldue) :is(.dlend, .giveday) > .btn.plain > .ico {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
@@ -356,23 +357,23 @@
 
 /* Focus coming to one as the row before goes brings it clear of the toast, or the sheet's own line at its foot, which at
    the accessibility sizes is several lines tall. */
-[data-layout='phone'] .dlwaiting .dlend button {
+[data-layout='phone'] :is(.dlwaiting, .dldue) .dlend button {
   scroll-margin-bottom: var(--space-4);
 }
 
-[data-layout='phone'] .dlbig .dlwaiting .dlend button {
+[data-layout='phone'] .dlbig :is(.dlwaiting, .dldue) .dlend button {
   scroll-margin-bottom: 65vh;
 }
 
 /* There the day goes under the name, starting where it does, and its icon grows with the words. */
-[data-layout] .dlbig .dlwaiting :is(.dlend, .giveday) > .btn.plain {
+[data-layout] .dlbig :is(.dlwaiting, .dldue) :is(.dlend, .giveday) > .btn.plain {
   margin-inline: 0;
   padding-inline-start: 0;
   text-align: start;
   white-space: normal;
 }
 
-.dlbig .dlwaiting .dlend .ico {
+.dlbig :is(.dlwaiting, .dldue) .dlend .ico {
   width: 1em;
   height: 1em;
   font-size: var(--fs-label);

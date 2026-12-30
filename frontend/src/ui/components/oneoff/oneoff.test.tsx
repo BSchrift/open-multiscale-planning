@@ -266,7 +266,7 @@ describe('OneOffDateForm', () => {
     await inApp(<OneOffDateForm task={t} commit={commit} onClose={onClose} />);
     expect(screen.getByRole('form', { name: 'Dates for Tidy the shed' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(commit).toHaveBeenLastCalledWith('2026-11-03', null);
+    expect(commit).toHaveBeenLastCalledWith(expect.objectContaining({ schedule: { type: 'once', from: '2026-11-03', to: null }, next_due: '2026-11-03', deadline: null }));
     expect(onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
     expect(onClose).toHaveBeenCalledOnce();
@@ -285,6 +285,6 @@ describe('OneOffDateForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
     expect(commit).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
-    expect(commit).toHaveBeenCalledWith(null, null);
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ next_due: null }));
   });
 });

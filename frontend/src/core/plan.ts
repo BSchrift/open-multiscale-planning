@@ -263,13 +263,13 @@ export function effectiveDue({ project }: ProjectPlan, m: Milestone, ctx: PlanCo
  * last day, and a task with no plan by its own deadline. Null when it isn't late, or has no date. It only warns: nothing
  * is blocked by it.
  */
-export function dueAfter(plan: ProjectPlan, task: WhenFields & Pick<Task, 'milestone_id'>, ctx: PlanContext): { milestone: Milestone | null; due: LocalDate } | null {
+export function dueAfter(plan: ProjectPlan, task: WhenFields & Pick<Task, 'milestone_id'>, ctx: PlanContext): { milestone: Milestone | null; due: LocalDate; planned: boolean } | null {
   const own = planOf(task);
   const last = own ? (own.to ?? own.from) : deadlineOf(task);
   if (!last) return null;
   const milestone = (task.milestone_id && plan.milestones.find((m) => m.id === task.milestone_id)) || null;
   const due = milestone ? effectiveDue(plan, milestone, ctx) : plan.project.end;
-  return last > due ? { milestone, due } : null;
+  return last > due ? { milestone, due, planned: !!own } : null;
 }
 
 /** Undated means by the stretch's end, so it can't be overdue until that stretch has passed. */

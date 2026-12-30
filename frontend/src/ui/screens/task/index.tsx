@@ -28,7 +28,7 @@ import { inputTime, perf } from '../../../core/perf';
 import { taskAttachments } from '../../../core/queries';
 import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { isRepeating, onceWhen } from '../../../core/schedule';
+import { dayWhen, deadlineOf, isRepeating, planOf } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import { closeTask, isOpenTask, saveTask, taskHomes } from '../../../core/tasks';
@@ -86,8 +86,10 @@ interface WeekMove {
 
 /** The day or days a task is dated, for the note that moving it to a backlog clears them. */
 function dateOf(task: Task): string {
-  const s = task.schedule?.type === 'once' ? task.schedule : null;
-  if (s?.from) return s.to && s.to !== s.from ? onceWhen(s) : `${formatWeekday(s.from)} ${formatDate(s.from)}`;
+  const [plan, due] = [planOf(task), deadlineOf(task)];
+  if (plan?.to || (plan && due)) return dayWhen(task);
+  const day = plan?.from ?? due;
+  if (day) return `${formatWeekday(day)} ${formatDate(day)}`;
   return task.next_due && !isRepeating(task) ? `${formatWeekday(task.next_due)} ${formatDate(task.next_due)}` : '';
 }
 

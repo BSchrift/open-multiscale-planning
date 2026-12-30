@@ -3,7 +3,7 @@
 import { isBacklog } from '../../../core/backlog';
 import { addDays, formatDate, formatTime, formatWeekday, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
-import { isRepeating, onceWhen, scheduleLabel } from '../../../core/schedule';
+import { dayLine, isRepeating, scheduleLabel } from '../../../core/schedule';
 import type { BlockResult, Instant, LocalDate, Objective, Practice, Project, Task } from '../../../core/types';
 import { practiceRule } from '../editors/PracticeSchedule';
 
@@ -77,7 +77,7 @@ export function describeBlock(block: Pick<BlockRow, 'practice_id' | 'task_kind'>
   if (kind === 'inbox') return { kind, word: 'Inbox', path: '' };
   if (kind === 'one_off') {
     const s = task?.schedule;
-    const when = s && (isRepeating(task!) ? scheduleLabel(s) : s.type === 'once' ? onceWhen(s) : '');
+    const when = s && (isRepeating(task!) ? scheduleLabel(s) : dayLine(task!));
     return { kind, word: 'One off', path: when || 'No date' };
   }
   // A goal backlog says so, and is named by its goal, so a title an older app stored never shows.

@@ -13,7 +13,7 @@ export function DaySheet(props: { day: LocalDate; rows: readonly DayListRow[]; n
   const list = useRef<HTMLUListElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const { listed, draw } = useDayRows(props.rows, props.today, list, head);
-  const noDay = useNoDay({ rows: props.noDay, day: props.day, today: props.today, head });
+  const noDay = useNoDay({ listed: props.rows, rows: props.noDay, day: props.day, today: props.today, head });
   const title = dayListTitle(props.day, props.today);
   return (
     <Sheet label={title} headRef={head} onClose={props.onClose}>

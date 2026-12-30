@@ -273,7 +273,9 @@ named in full for screen readers.
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
 inline before the name, wherever a project's own row sits among tasks and milestones, as in planning. Where practices and
 One offs sit among projects, as in planning's Planned and Review's Aims, theirs is the same mark in their own colour,
-`projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon.
+`projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon. In a row of its own beside projects', on a
+goal's card, and on Analytics, a practice's is the round arrow, the `practice` icon in `--practice`, so its shape alone
+tells it from a project.
 
 ## Components
 
@@ -281,7 +283,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 
 - **`Icon`**: `<Icon name="chevron-right" size={16} />`, at 16, 20 (the default) or 24. The set: the answers (`done`,
   `partly`, `not-done`, `no-answer`), `chevron-left`, `chevron-right`, `chevron-down`, `chevron-up`, `pen`, `plus`,
-  `minus`, `close`, `bin`, `link`, `photo`, `file` and its kinds (`file-text`, `file-pdf`, `file-sheet`, `file-slides`), `calendar`, `warning`, `search`, `info`, `notes`, `tag`, `zoom-in`,
+  `minus`, `close`, `bin`, `link`, `photo`, `file` and its kinds (`file-text`, `file-pdf`, `file-sheet`, `file-slides`), `calendar`, `warning`, `search`, `info`, `notes`, `practice`, `tag`, `zoom-in`,
   `zoom-out`, `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
@@ -503,12 +505,19 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   dialog its button is in. Esc, a press outside, which reaches nothing under it, or the button closes it and gives focus
   back; Tab closes it and goes on from the button. A key to signs goes in `className="infokey"`, a line each. It's drawn
   over the page, so the reference page doesn't hold it; `e2e/info-tips.spec.ts` does.
+- **How practices are going** (`screens/kept`): Analytics' first card, the line under Plan's current plan, the rows on
+  goals' cards and the top of a practice's popup, all from one read (`core/kept.ts`). A verdict is a word in a pill, and
+  quiet words for Kept on a goal's card, so what needs a look stands out. A week's bar is filled in `--practice` for done,
+  striped in ink for not answered, an outline for this week, which isn't counted, and has its count under it. The bars go
+  at the accessibility text sizes and on a phone 350px wide or less. In the popup the same weeks are a table of the
+  calendar's answer badges, with a dash for no time, and a list at the accessibility text sizes. A suggestion's button that
+  says exactly what it does acts at once, with Undo; one that ends in … opens the popup with the change filled in.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
-  its page. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
+  its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
   or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
   by their end, then the ones after the stretch by their start. What holds a goal with nothing in the stretch, such as Not
-  now or its practices, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
+  now, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
   the cards are 320px or wider, as many across as fit, each as tall as its list. At the accessibility text sizes the mark
   and the chevrons go, and a row's state is under its name. The current plan's **`NamedBars`** are a project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one

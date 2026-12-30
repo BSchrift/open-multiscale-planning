@@ -192,6 +192,14 @@ export async function textSize(page: Page, body: number): Promise<void> {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
 
+/** In a task's row in a preview, its name and its buttons: the name from the row's left edge, the buttons beside it. */
+export async function expectRowBeside(row: Locator): Promise<void> {
+  const [whole, name, last] = await Promise.all([row, row.locator('> .grow'), row.getByRole('button').last()].map(async (l) => (await l.boundingBox())!));
+  expect(Math.abs(name!.x - whole!.x), 'the name starts away from the left edge').toBeLessThanOrEqual(1);
+  expect(name!.y < last!.y + last!.height && last!.y < name!.y + name!.height, 'the buttons are not beside the name').toBe(true);
+  expect(whole!.height, 'the row is taller than its name and its buttons').toBeLessThanOrEqual(Math.max(name!.height, last!.height) + 2 * 12 + 2);
+}
+
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
 export async function expectTapTarget(target: Locator): Promise<void> {
   // A control that isn't there fails here, by name, rather than as a timeout in the wait below, which reads like an
@@ -227,6 +235,16 @@ export async function belongsTo(page: Page, popup: Locator, place: string): Prom
 export async function expectBelongs(popup: Locator, place: string, phone: boolean): Promise<void> {
   if (phone) await expect(popup.getByRole('button', { name: `Belongs to: ${place}`, exact: true })).toBeVisible();
   else await expect(popup.getByRole('combobox', { name: 'Belongs to' })).toHaveValue(place);
+}
+
+/** The question every delete asks first: in place of what asked, or a sheet of its own. */
+export const deleteQuestion = (page: Page, what: string): Locator => page.locator('.delq').filter({ has: page.getByRole('heading', { name: `Delete ${what}?`, exact: true }) });
+
+/** Yes to it, its focus on Cancel, so Enter alone deletes nothing. */
+export async function sayDelete(page: Page, what: string): Promise<void> {
+  const ask = deleteQuestion(page, what);
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await ask.getByRole('button', { name: 'Yes, delete' }).click();
 }
 
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);

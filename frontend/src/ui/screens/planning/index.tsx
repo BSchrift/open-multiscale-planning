@@ -353,13 +353,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         {fit}
       </div>
       <div className="stepsnav">
-        <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}>
-          <Icon name="chevron-left" />
-        </Button>
+        <Button variant="icon" size="compact" icon="chevron-left" label="Previous step" type="button" disabled={step === 0} onClick={() => go(step - 1)} />
         {tabs(STEPS, 'steps')}
-        <Button size="compact" className="steparrow" type="button" aria-label="Next step" disabled={step === STEPS.length - 1} onClick={() => go(step + 1)}>
-          <Icon name="chevron-right" />
-        </Button>
+        <Button variant="icon" size="compact" icon="chevron-right" label="Next step" type="button" disabled={step === STEPS.length - 1} onClick={() => go(step + 1)} />
       </div>
       {body}
     </div>

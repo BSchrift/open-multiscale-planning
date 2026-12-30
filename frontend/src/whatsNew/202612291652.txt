@@ -1,0 +1,1 @@
+A blue tint now marks only what you've picked, grey marks where you are, and the Now card is plain.

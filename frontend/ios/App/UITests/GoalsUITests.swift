@@ -44,7 +44,7 @@ final class GoalsUITests: ShellTestCase {
         app.tap(app.labeled("Edit Draft ten chapters"), until: renamed)
         let drop = app.webButton("Yes, drop")
         app.tapWeb("Drop", until: drop)
-        drop.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 40, dy: 0)).tap()
+        drop.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -40, dy: 0)).tap()
         gone(drop)
         exists(app.webButton("Drop"))
         app.tapWeb("Cancel")
@@ -73,8 +73,8 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webText("Renamed to Write two books."))
 
         // Deleting asks first, naming what goes with it, and goes back to the cards, where Undo brings it all back.
-        app.tapLabeled("More for Write two books", until: app.labeled("Delete goal"))
-        app.tapLabeled("Delete goal", until: app.labeled("1 project: Draft ten chapters, with 0 milestones and 0 tasks"))
+        app.tapLabeled("More for Write two books", until: app.labeled("Delete goal…"))
+        app.tapLabeled("Delete goal…", until: app.labeled("1 project: Draft ten chapters, with 0 milestones and 0 tasks"))
         app.tapWeb("Yes, delete", until: app.webText("Deleted Write two books."))
         app.tapWeb("Undo", until: app.webButton("Write two books"))
         // Its project is named on its card, and its name opens its page.

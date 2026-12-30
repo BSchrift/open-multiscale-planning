@@ -8,6 +8,7 @@ export { Button } from './Button';
 export { Checkbox } from './Checkbox';
 export { Card, ListRow } from './Layout';
 export { Chip, Segmented, Switch, TextField } from './Controls';
+export { DeleteQuestion } from './DeleteQuestion';
 export { DoneCheck } from './DoneCheck';
 export { Fold } from './Fold';
 export { Icon, ICON_NAMES } from './Icon';

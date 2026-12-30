@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, pickFrom, renderScreen, typeTime } from '../../app/testing';
+import { holdTimers, pass, pickFrom, renderScreen, sayDelete, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -291,6 +291,7 @@ describe('A project’s page', () => {
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(within(fix).getByText('Drop Make a starter?')).toBeVisible();
+    expect(within(fix).getAllByRole('button', { name: /^(Back|Drop milestone)$/ }).map((b) => b.textContent)).toEqual(['Back', 'Drop milestone']);
     expect(within(fix).getByText('Drop Make a starter?').childNodes).toHaveLength(1);
     expect(within(fix).queryByText(/stays on record/)).toBeNull();
     expect(within(fix).getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();
@@ -318,6 +319,14 @@ describe('A project’s page', () => {
     expect(await screen.findByText(/Dropped 1 task/)).toBeVisible();
     expect((await record(t, 'task', 't2'))?.cancelled_at).toBeTruthy();
     expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true);
+  });
+
+  it('asking about an overdue milestone, says how many of its open tasks have no estimate', async () => {
+    await project('desktop', async (w) => (await bread(w), void (await w.create('task', { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Name the starter' }, 'name'))));
+    const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
+    expect(within(fix).getByText('1 of 3 tasks done, 2h left, 1 with no estimate.')).toBeVisible();
+    await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
+    expect(within(fix).getByText('2 open tasks (2h, 1 with no estimate):')).toBeVisible();
   });
 
   it('marks an overdue milestone\'s open tasks done, and unticking brings the question back', async () => {
@@ -411,6 +420,35 @@ describe('A project’s page', () => {
     expect(labels.at(-1)).toBe('Project end');
     expect(labels).toContain('Share a loaf');
     expect(labels.filter((l) => l?.startsWith('Milestone'))).toEqual([]);
+  });
+
+  it('with nothing estimated, says the tasks done in place of hours, and counts each the same in how much is done', async () => {
+    const sort = (w: Writer, id: string, extra = {}) => w.create('task', { kind: 'project', project_id: 'p1', title: `Sort box ${id}`, ...extra }, id);
+    const done = { done_at: '2026-10-20T15:00:00Z' };
+    await project('desktop', async (w) => (await plain(w), await sort(w, 't1', done), void (await sort(w, 't2', done))));
+    expect(await screen.findByText('2 of 2 tasks done')).toBeVisible();
+    expect(screen.getByRole('img', { name: /^100% done, \d+% expected by now$/ })).toBeVisible();
+    expect(screen.queryByText(/0m/)).toBeNull();
+    cleanup();
+
+    await project('desktop', async (w) => {
+      await oneMilestone(w);
+      await sort(w, 't1', { milestone_id: 'm1', ...done });
+      await sort(w, 't2', { milestone_id: 'm1' });
+      await sort(w, 't3');
+    });
+    expect(await screen.findByRole('img', { name: /Whole project, 1 of 3 tasks done\. Milestone Make a starter, due Nov 20, in the plan, 50% done\./ })).toBeVisible();
+  });
+
+  it('says beside the hours how many open tasks have no estimate, over the bar and on the timeline', async () => {
+    const box = (w: Writer, id: string, extra = {}) => w.create('task', { kind: 'project', project_id: 'p1', title: `Sort box ${id}`, ...extra }, id);
+    const done = { estimate_min: 60, done_at: '2026-10-20T15:00:00Z' };
+    await project('desktop', async (w) => (await plain(w), await box(w, 't1', done), await box(w, 't2'), void (await box(w, 't3'))));
+    expect((await screen.findByText('1h done, 0m left, 2 with no estimate')).childNodes).toHaveLength(1);
+    cleanup();
+
+    await project('desktop', async (w) => (await oneMilestone(w), await box(w, 't1', { milestone_id: 'm1', ...done }), void (await box(w, 't2', { milestone_id: 'm1' }))));
+    expect(await screen.findByRole('img', { name: /Whole project, 1h done, 0m left, 1 with no estimate\. Milestone Make a starter/ })).toBeVisible();
   });
 
   it("shows a task's date beside its estimate, and warns, blocking nothing, when it falls after its milestone or the project's end", async () => {
@@ -519,7 +557,8 @@ describe('A project’s page', () => {
       await waitFor(async () => expect((await record(t, 'task', 't2'))?.milestone_id).toBe('m1'));
 
       await userEvent.click(await screen.findByRole('button', { name: 'Feed the starter' }));
-      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Feed the starter' })).getByRole('button', { name: 'Delete task' }));
+      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Feed the starter' })).getByRole('button', { name: 'Delete task…' }));
+      await sayDelete('Feed the starter');
       expect(await screen.findByText('Deleted Feed the starter.')).toBeVisible();
       expect((await record(t, 'task', 't2'))?.deleted_at).toBeTruthy();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

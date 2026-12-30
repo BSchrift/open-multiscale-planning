@@ -3,10 +3,10 @@
 // today's line is behind.
 
 import { formatDate, formatMinutes, formatMonth, today } from '../../../core/dates';
-import { doneInPlan, effectiveDue, minutesLeft, msInPlan, msReached, planStretch, sortedMilestones } from '../../../core/plan';
+import { doneInPlan, effectiveDue, msInPlan, msReached, planStretch, sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
+import { shareDone } from '../../../core/status';
 import type { ProjectStatus } from '../../../core/status';
-import type { Task } from '../../../core/types';
 import { diamondFor, doneDiamond } from '../../components/editors';
 import { MilestoneDiamond, TimelineDiamond } from '../../components/MilestoneDiamond';
 import type { DiamondState } from '../../components/MilestoneDiamond';
@@ -22,13 +22,8 @@ interface Row {
   dot?: number;
 }
 
-/** Percent of the time estimated that is done. */
-function doneShare(tasks: readonly Task[]): number {
-  const counted = tasks.filter((t) => !t.cancelled_at);
-  const all = counted.reduce((sum, t) => sum + (t.estimate_min ?? 0), 0);
-  const done = counted.reduce((sum, t) => sum + (t.done_at ? (t.estimate_min ?? 0) : Math.max(0, (t.estimate_min ?? 0) - minutesLeft(t))), 0);
-  return all ? Math.round((done / all) * 100) : 0;
-}
+/** '1h done, 8h left, 2 with no estimate', or '2 of 5 tasks done' when no task has an estimate. */
+const workWords = (st: ProjectStatus) => st.tasksDone ?? `${formatMinutes(st.doneMin)} done, ${st.leftWords}`;
 
 /** How a project is going, once it has started: this timeline when it has milestones, else a bar of the work done. */
 export function ProjectProgress(props: { plan: ProjectPlan; ctx: PlanContext; st: ProjectStatus }) {
@@ -37,7 +32,7 @@ export function ProjectProgress(props: { plan: ProjectPlan; ctx: PlanContext; st
   if (plan.milestones.some((m) => !m.dropped_at)) return <ProjectTimeline {...props} />;
   return (
     <div className="stack8">
-      <div className="small">{`${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`}</div>
+      <div className="small">{workWords(st)}</div>
       <div className="prog" role="img" aria-label={`${st.pct}% done${plan.project.state === 'paused' ? '' : `, ${st.expected}% expected by now`}`}>
         <span style={{ width: `${st.pct}%` }} />
         {plan.project.state !== 'paused' && <i style={{ left: `${st.expected}%` }} />}
@@ -58,7 +53,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     {
       key: 'whole',
       label: 'Whole project',
-      state: `${formatMinutes(st.doneMin)} done, ${formatMinutes(st.leftMin)} left`,
+      state: workWords(st),
       bar: { left: 0, width: 100, fill: st.pct, cls: 'whole' },
     },
   ];
@@ -66,7 +61,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const due = effectiveDue(plan, m, ctx);
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
-    const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
+    const fill = met ? 100 : shareDone(plan.tasks.filter((t) => t.milestone_id === m.id));
     const state = met ? 'done' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
@@ -80,7 +75,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     });
   }
   // The implicit Project end closes the list at the project's end, with the tasks that have no milestone.
-  const fill = doneShare(plan.tasks.filter((t) => !t.milestone_id));
+  const fill = shareDone(plan.tasks.filter((t) => !t.milestone_id));
   const done = `due ${formatDate(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
   const doneMark = doneDiamond(plan, ctx);
   rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });

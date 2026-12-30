@@ -9,6 +9,7 @@ import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openInGoal, openProjectPopup, openSeeded, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
+import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -89,6 +90,22 @@ async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepM
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
   return { nav, errors };
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the cards short blocks rise as pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.clock.install({ time: BREAD_DAY });
+    await openSeeded(page, SHORT_BLOCKS);
+    await settled(page);
+    const block = page.locator('[data-block="flour"]').filter({ visible: true });
+    await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const r = (await block.boundingBox())!;
+    const press = { x: r.x + r.width / 3, y: r.y + r.height / 2 };
+    await (info.project.name === 'phone' ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
+    await expect(page.getByRole('dialog', { name: /^Which block\?/ })).toBeVisible();
+    await check(page, 'the cards short blocks rise as');
+  });
 }
 
 // One test per part of the app rather than one tour of it all: each axe run takes a second or two on CI's runners, and

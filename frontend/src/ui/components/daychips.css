@@ -1,4 +1,4 @@
-/* Day chips: a checkbox under each chip takes the click, the keyboard and the screen reader. Chosen chips are solid. */
+/* Day chips: a checkbox under each chip takes the click, the keyboard and the screen reader. Chosen ones take .dchip's look (base.css). */
 [data-layout] .daychipset {
   min-width: 0;
   margin: 0;
@@ -32,12 +32,6 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-}
-
-[data-layout] .daychip.on {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
 }
 
 [data-layout] .daychip:has(.chipbox:focus-visible) {

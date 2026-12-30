@@ -246,7 +246,7 @@ final class TodayUITests: ShellTestCase {
         XCTAssertTrue(ended.label.hasSuffix("Selected."), "the selected block's name doesn't say so: \(ended.label)")
         // A second tap opens its popup, the task's own.
         ended.tap()
-        exists(app.webButton("Delete task"))
+        exists(app.webButton("Delete task…"))
     }
 
     func testTodayOpensFoldedAtTheTimeUnderWayAndAScrollUpGoesBackThroughTheMorningToTheWeek() throws {

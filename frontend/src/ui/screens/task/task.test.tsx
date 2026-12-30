@@ -9,7 +9,7 @@ import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
 import type { Fields } from '../../../core/types';
 import type { Layout } from '../../app/registry';
-import { pickFrom, renderScreen, typeTime } from '../../app/testing';
+import { pickFrom, renderScreen, sayDelete, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -59,7 +59,7 @@ describe('the task popup', () => {
       const order = Array.from(popup.querySelectorAll('h2, input[type="range"], .ssfield, .tagfieldsec, .notesname, .taskpopbar button')).map((e) =>
         e.matches('.ssfield') ? 'Belongs to' : e.matches('.tagfieldsec') ? 'Tags' : e.matches('input') ? 'Time estimate' : e.textContent,
       );
-      expect(order).toEqual(['Draft the summary', 'Time estimate', 'Belongs to', 'Tags', 'Description', 'Delete task', 'Cancel', 'Save']);
+      expect(order).toEqual(['Draft the summary', 'Time estimate', 'Belongs to', 'Tags', 'Description', 'Delete task…', 'Cancel', 'Save']);
       // With no tags, Tags is one Add tag line.
       expect(within(popup).getByRole('button', { name: 'Add tag' })).toBeVisible();
       expect(within(popup).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '2h');
@@ -335,10 +335,28 @@ describe('the task popup', () => {
     expect(await record(t, 'i2')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-16', to: '2026-11-20' }, next_due: '2026-11-16' });
   });
 
+  it.each(['desktop', 'phone'] as const)('asks before deleting, in place of its buttons, and Enter, Esc or a press outside keeps the task (%s)', async (layout) => {
+    const { t, close } = await open('t1', { layout });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    const ask = () => within(popup).queryByRole('alertdialog', { name: 'Delete Draft the summary?' });
+    const outside = layout === 'phone' ? document.querySelector('.scrim')! : document.querySelector('.overlay')!;
+    for (const no of [() => userEvent.keyboard('{Enter}'), () => userEvent.keyboard('{Escape}'), () => userEvent.click(outside)]) {
+      await userEvent.click(within(popup).getByRole('button', { name: 'Delete task…' }));
+      await waitFor(() => expect(within(ask()!).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+      expect(within(popup).queryByRole('button', { name: 'Save' })).toBeNull();
+      await no();
+      expect(ask()).toBeNull();
+      await waitFor(() => expect(within(popup).getByRole('button', { name: 'Delete task…' })).toHaveFocus());
+    }
+    expect(close).not.toHaveBeenCalled();
+    expect((await record(t, 't1'))?.deleted_at).toBeFalsy();
+  });
+
   it('deletes the task, with Undo taking focus', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task…' }));
+    await sayDelete('Draft the summary');
     expect(await screen.findByText('Deleted Draft the summary.')).toBeVisible();
     expect(close).toHaveBeenCalled();
     expect((await record(t, 't1'))?.deleted_at).toBeTruthy();
@@ -598,7 +616,9 @@ describe("the popup's actions", () => {
 
   it("Schedule… offers Unscheduled's times for it this week, placing one with Undo, and Choose a time… opens Week to place it", async () => {
     const { t, close } = await open('t1');
-    await userEvent.click(within(await actions('Draft the summary')).getByRole('button', { name: 'Schedule…' }));
+    const schedule = within(await actions('Draft the summary')).getByRole('button', { name: 'Schedule…' });
+    expect(schedule).toHaveClass('plain');
+    await userEvent.click(schedule);
     const menu = await screen.findByRole('menu', { name: 'Schedule' });
     const items = within(menu).getAllByRole('menuitem').map((i) => i.textContent);
     expect(items.at(-1)).toBe('Choose a time…');
@@ -940,8 +960,9 @@ describe('the task popup after a failed save', () => {
   it('stays open when Delete fails, with no Undo offered', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task…' }));
     failNextSave(t);
-    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task' }));
+    await sayDelete('Draft the summary');
     expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
     expect(close).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();

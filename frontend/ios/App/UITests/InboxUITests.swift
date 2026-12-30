@@ -175,10 +175,10 @@ final class InboxUITests: ShellTestCase {
         onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Fix the gate"), in: app)
 
         // The row's name opens the item's popup, which knows it's in the Inbox.
-        app.tapLabeled("Fix the gate", until: app.labeled("Delete task"))
+        app.tapLabeled("Fix the gate", until: app.labeled("Delete task…"))
         exists(app.labeled("Belongs to: Inbox"))
         app.tapLabeled("Cancel")
-        gone(app.labeled("Delete task"))
+        gone(app.labeled("Delete task…"))
 
         // The popup's name renames it, with Undo: the row has no pencil of its own. Return in the name saves, as Save does.
         let name = app.page.textFields["Name"]

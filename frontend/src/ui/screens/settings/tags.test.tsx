@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, getSettings, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { tagColour } from '../../../core/tags';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, sayDelete } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(() => {
@@ -86,6 +86,7 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     await screen.findByRole('button', { name: 'Rename tag town' });
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete tag calls' }));
+    await sayDelete('#calls');
     await screen.findByText('Deleted #calls from 1 task.');
     expect(t.history.next().undo).toBe('Delete tag');
     expect((await t.history.undo()).kind).toBe('done');
@@ -141,11 +142,11 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     expect(field).toHaveAttribute('aria-describedby', ask.id);
     expect(ask).toHaveAttribute('aria-live', 'polite');
     expect(await tagsOf(t, 'task', 'i2')).toEqual(['errand']);
-    // Tab reaches Merge into #errands, then Cancel.
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: 'Merge into #errands' })).toHaveFocus();
+    // Tab reaches Cancel, then Merge into #errands.
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Merge into #errands' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Merge into #errands' }));
     await screen.findByText('Merged #errand into #errands.');
@@ -173,9 +174,11 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     expect(await tagsOf(t, 'task', 'i2')).toEqual(['errand']);
   });
 
-  it('deletes a tag at once from its live items, which stay, with focus on Undo, which brings it back', async () => {
+  it('asks, then deletes a tag from its live items, which stay, with focus on Undo, which brings it back', async () => {
     const t = await open(layout);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete tag town' }));
+    expect(await screen.findByRole('dialog', { name: 'Delete #town?' })).toHaveAccessibleDescription('It comes off 2 tasks.');
+    await sayDelete('#town');
     await screen.findByText('Deleted #town from 2 tasks.');
     expect(await tagsOf(t, 'task', 'i3')).toBeNull();
     expect(await tagsOf(t, 'task', 'o1')).toEqual(['errands']);

@@ -128,6 +128,7 @@ describe("Reset this week's plan, on desktop", () => {
       'This takes out: 1 task picked for next week. It keeps: Your tasks and practices themselves. ' +
         'Next week then shows as not planned, so you can plan it again. You can undo this.',
     );
+    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Reset plan']);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reset plan' }));
     expect(await screen.findByText("Reset next week's plan: 1 task removed.")).toBeVisible();
     expect((await listRecords(t.db, 'week_pick')).map((p) => p.week_start)).toEqual([WEEK, WEEK]);

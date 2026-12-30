@@ -1,6 +1,6 @@
 // A note's popup, laid out as a task's: its name as a heading, then Belongs to, Show it on Today on, Tags, Description
-// and Attachments, a line on where notes are kept, and Delete note, Cancel and Save. Only Delete note acts at once, and
-// attachments, which are added and removed as they go with Undo, as on a task. Tags save with Save, under its one Undo. Belongs to is a search over goals,
+// and Attachments, a line on where notes are kept, and Delete note…, Cancel and Save. Delete note asks first, then acts at
+// once, as attachments do, which are added and removed as they go with Undo, as on a task. Tags save with Save, under its one Undo. Belongs to is a search over goals,
 // projects and practices, with Notes on its own first and Inbox, which makes the note a task again on Save, last: under
 // the field on desktop, in a sheet on phone.
 
@@ -171,7 +171,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       hideForm={picking && phone}
       top={<p className="small quiet">{memo.saved_on ? `Note · saved ${formatDate(memo.saved_on)}` : 'Note'}</p>}
       error={error}
-      remove={{ label: 'Delete note', run: deleteIt }}
+      remove={{ label: 'Delete note…', what: memo.title, busy: remove.pending, run: deleteIt }}
       save={{ ref: saveRef, submit }}
     >
       <div className="popfield">

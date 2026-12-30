@@ -40,6 +40,7 @@ import { useProjectWhens } from '../../components/useProjectWhens';
 import { useToast } from '../../components/Toast';
 import { TaskGhost, useHoldToMove } from './ProjectView';
 import { Button, Fold, Icon, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import { TagPills } from '../../components/ds/TagPill';
 
 /** What a row's menu is for, where it opens, and what it was pressed on: the row, or its handle, which only moves it. */
@@ -269,11 +270,6 @@ export function BacklogBody(props: {
     setMoveAt(null);
     moveRef.current?.focus();
   };
-  // The question takes the buttons' place, so focus moves to its safe answer, and back again.
-  const ask = (on: boolean) => {
-    setAsking(on);
-    land(() => actsRef.current?.querySelector<HTMLElement>(on ? '[data-keep]' : '[data-delete]'));
-  };
 
   const handleOf = (id: string) => document.querySelector<HTMLElement>(`[data-handle="${CSS.escape(id)}"]`);
   /** Moves a task to an index among the open ones, saying where it went, with Undo. Focus stays on its handle. */
@@ -407,15 +403,15 @@ export function BacklogBody(props: {
         {selecting && (
           <div className="editrow">
             {asking ? (
-              <div ref={actsRef} className="inboxacts" role="alert">
-                <span className="strong small">{`Delete ${plural(selected.length, 'task')}?`}</span>
-                <Button variant="destructive" filled size="compact" type="button" disabled={!selected.length || change.pending} onClick={deleteSelected}>
-                  Yes, delete
-                </Button>
-                <Button size="compact" type="button" data-keep onClick={() => ask(false)}>
-                  Cancel
-                </Button>
-              </div>
+              <DeleteQuestion
+                what={plural(selected.length, 'task')}
+                busy={!selected.length || change.pending}
+                onYes={deleteSelected}
+                onCancel={() => {
+                  setAsking(false);
+                  land(() => actsRef.current?.querySelector<HTMLElement>('[data-delete]'));
+                }}
+              />
             ) : (
               <div ref={actsRef} className="inboxacts">
                 <Button variant="primary" size="compact" type="button" disabled={!selected.length} onClick={() => setMaking(true)}>
@@ -426,7 +422,7 @@ export function BacklogBody(props: {
                     Move to…
                   </Button>
                 )}
-                <Button variant="destructive" size="compact" type="button" data-delete disabled={!selected.length} onClick={() => ask(true)}>
+                <Button variant="destructive" size="compact" type="button" data-delete disabled={!selected.length} onClick={() => setAsking(true)}>
                   Delete…
                 </Button>
               </div>

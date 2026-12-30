@@ -97,7 +97,7 @@ export function ResetWeek(props: {
   return (
     <>
       {!props.asking && (
-        <Button ref={button} variant="destructive" className={props.className} type="button" aria-haspopup="dialog" onClick={() => setAsking(true)}>
+        <Button ref={button} className={props.className} type="button" aria-haspopup="dialog" onClick={() => setAsking(true)}>
           {label}
         </Button>
       )}
@@ -128,11 +128,11 @@ export function ResetWeek(props: {
             <p>{`${cap(name)} then shows as not planned, so you can plan it again. You can undo this.`}</p>
           </div>
           <div className="row">
-            <Button {...btn} variant="destructive" filled type="button" onClick={confirm}>
-              Reset plan
-            </Button>
             <Button {...btn} type="button" onClick={() => setAsking(false)}>
               Cancel
+            </Button>
+            <Button {...btn} variant="primary" type="button" onClick={confirm}>
+              Reset plan
             </Button>
           </div>
         </Sheet>

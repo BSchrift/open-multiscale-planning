@@ -1,0 +1,1 @@
+Every question, such as Drop or Reset plan, now has Cancel first.

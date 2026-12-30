@@ -1,0 +1,1 @@
+A project counts its tasks with no estimate as 30m each when it says how much is done.

@@ -149,7 +149,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   };
 
   const title = (
-    <h1 className="mhead" aria-describedby={statusId}>
+    <h1 aria-describedby={statusId}>
       One offs
     </h1>
   );

@@ -54,7 +54,7 @@ import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
-import { pickChange } from '../pick/PickStep';
+import { pickChange } from '../../../../core/weekPick';
 import type { SuggestedTime } from '../pick/PickStep';
 import { queued, scheduleModel, waits } from './model';
 import type { Choices, SchedRow } from './model';
@@ -610,11 +610,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <Popover label={`Remove ${removingRow.title} from this week`} onClose={() => setRemoving(null)}>
       <p>{`Remove ${removingRow.title} from this week's plan? It stays in ${removingRow.oneOff ? 'One offs' : 'its project'}.`}</p>
       <div className="row">
-        <Button variant="destructive" filled className={phone ? 'grow' : 'sm'} type="button" onClick={() => void removeFromWeek(removingRow)}>
-          Remove
-        </Button>
         <Button className={phone ? 'grow' : 'sm'} type="button" autoFocus onClick={() => setRemoving(null)}>
           Cancel
+        </Button>
+        <Button variant="primary" className={phone ? 'grow' : 'sm'} type="button" onClick={() => void removeFromWeek(removingRow)}>
+          Remove
         </Button>
       </div>
     </Popover>

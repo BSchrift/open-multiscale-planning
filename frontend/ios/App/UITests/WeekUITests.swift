@@ -61,7 +61,7 @@ final class WeekUITests: ShellTestCase {
         openPopup(of: block, until: remove, in: app)
         app.tap(remove)
         gone(remove)
-        exists(app.webButton("Delete task"))
+        exists(app.webButton("Delete task…"))
         app.tapWeb("Cancel")
         gone(block)
     }

@@ -624,6 +624,11 @@ describe('Planning ahead', () => {
       expect(undoButton('Added practice Read about baking. Placed 6 sessions at their set times.')).toBeVisible();
     });
 
+    it('says how many open tasks of a project past its end have no estimate', async () => {
+      await flow(layout, 'projects', { seed: async (w) => (await seed(w), void (await w.create('task', { kind: 'project', project_id: 'p2', title: 'Pick a race' }, 'none'))) });
+      expect(await screen.findByText('Was due to end Oct 20. 3h of tasks still open, 1 with no estimate.')).toBeVisible();
+    });
+
     it('shows every project on one timeline, with what is overdue first', async () => {
       await flow(layout, 'projects');
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();
@@ -690,12 +695,12 @@ describe('Planning ahead', () => {
       const oneOffs = await screen.findByRole('region', { name: 'One offs in this plan' });
       await userEvent.click(within(oneOffs).getByRole('button', { name: 'Clean the windows' }));
       const popup = await screen.findByRole('dialog', { name: 'Clean the windows' });
-      expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+      expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await userEvent.click(within(oneOffs).getByRole('button', { name: 'No date yet (1)' }));
       await userEvent.click(within(oneOffs).getByRole('button', { name: 'Fix the gate' }));
-      expect(within(await screen.findByRole('dialog', { name: 'Fix the gate' })).getByRole('button', { name: 'Delete task' })).toBeVisible();
+      expect(within(await screen.findByRole('dialog', { name: 'Fix the gate' })).getByRole('button', { name: 'Delete task…' })).toBeVisible();
     });
 
     it("changes a one off's date in place, refusing an end before its start, with Undo", async () => {

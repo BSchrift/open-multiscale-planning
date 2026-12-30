@@ -1,0 +1,41 @@
+/* Blocks risen off the calendar as cards (Lift.tsx), and the unseen areas short blocks are pressed in. */
+
+/* On phone a block is pressed from 44pt round it, but never past halfway to the next one, whose presses those are
+   (press.ts, reach). So is the button on the line of the one Today selects. Measured from inside the block's border. */
+[data-layout='phone'] .day .cev.reach::before { top: calc(-1 * (var(--up) + var(--border-hairline))); bottom: calc(-1 * (var(--down) + var(--border-hairline))); }
+[data-layout='phone'] .day .cev.raised.inlane .rcmini::before { height: calc(var(--tall) + var(--up) + var(--down)); transform: translate(-50%, calc(-50% + (var(--down) - var(--up)) / 2)); }
+
+.lift { position: fixed; inset: 0; z-index: var(--z-overlay); }
+/* The day stays in sight behind them, as in time that has passed (NowLine.tsx). */
+.liftback { position: absolute; inset: 0; background: color-mix(in srgb, var(--ground) 45%, transparent); animation: fade-in var(--dur-medium) var(--ease); }
+/* Going back, they're under what the one picked opens, and take no presses. */
+.lift.going { z-index: calc(var(--z-overlay) - 1); }
+[data-layout] .lift.going, [data-layout] .lift.going * { pointer-events: none; }
+.lift.going :is(.liftback, .liftcancel) { opacity: 0; transition: opacity var(--dur-medium) var(--ease); }
+.lift.held { visibility: hidden; }
+
+/* Clear of the screen's edges, the iPhone's status bar and its home indicator. */
+.liftroom { position: absolute; inset: calc(env(safe-area-inset-top) + var(--space-3)) var(--space-3) calc(env(safe-area-inset-bottom) + var(--space-3)); pointer-events: none; }
+/* Its padding holds the cards' shadows, which scrolling would clip, and the same margin takes it back. */
+.liftcards { position: absolute; box-sizing: content-box; display: flex; flex-direction: column; gap: var(--space-2); max-width: 100%; max-height: 100%; margin: calc(-1 * var(--space-12)); padding: var(--space-12); overflow-y: auto; outline: none; }
+[data-layout='desktop'] .liftcards { width: 300px; }
+/* Wider than the day as the text grows, so a name keeps more than a word to a line. */
+[data-layout='phone'] .liftcards { min-width: min(100%, 14em); font-size: var(--fs-body); }
+
+[data-layout] .liftcard { position: relative; flex: none; min-height: calc(var(--tap) + var(--space-2)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: linear-gradient(var(--kt), var(--kt)), var(--card); box-shadow: var(--shadow-3); font: inherit; font-size: var(--fs-body); line-height: var(--lh-body); text-align: left; cursor: pointer; pointer-events: auto; transform-origin: 0 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+[data-layout='desktop'] .liftcard { min-height: var(--tap); font-size: var(--fs-label); line-height: var(--lh-label); }
+/* The gap between two cards is theirs, so a press in it doesn't put them back. */
+.liftcard::before { content: ''; position: absolute; inset: calc(-1 * var(--space-1) - 1px) 0; }
+/* Under the mouse; and darkening over the hold as the block itself does (week.css), before it moves. */
+.liftcard::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; }
+@media (hover: hover) { .liftcard:hover::after { background: var(--wash); opacity: 1; } }
+.liftcard[data-pressing]::after { background: var(--pressed); opacity: 1; transition: opacity calc(var(--dur-medium) * 2) linear; }
+.liftwords, .lifttime { display: block; }
+.liftname { display: block; overflow-wrap: anywhere; font-weight: var(--fw-strong); }
+.lifttime { color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); }
+/* In sight even when the cards are taller than the screen and scroll. */
+.liftcancel { position: sticky; bottom: 0; flex: none; align-self: center; min-width: 120px; box-shadow: var(--shadow-2); pointer-events: auto; }
+
+/* The place a risen block left: its shape, without its words, which are on its card. */
+[data-layout] .risen { opacity: 0.35; }
+[data-layout] .risen > * { visibility: hidden; }

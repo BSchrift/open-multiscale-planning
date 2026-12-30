@@ -141,11 +141,6 @@
   flex-basis: auto;
 }
 
-/* Delete's question takes its own line, over its two answers. */
-[data-layout='phone'] .inboxacts > .strong {
-  flex: 1 1 100%;
-}
-
 /* The whole row opens the item's popup, as its name does; a ring shows on it when its name has keyboard focus. */
 [data-layout] .inboxrow.whole {
   position: relative;

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { LATER_KEY } from '../../app/laterSetting';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, sayDelete } from '../../app/testing';
 import { writeFlow } from './flowState';
 
 afterEach(() => {
@@ -97,6 +97,14 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with Later 
     const t = await goals(layout);
     const sheet = await openSheet();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Delete Learn to juggle' }));
+    expect(within(sheet).getByRole('alertdialog', { name: 'Delete Learn to juggle?' })).toBeVisible();
+    // Enter keeps it, back on its bin.
+    await userEvent.keyboard('{Enter}');
+    expect(within(sheet).queryByRole('alertdialog')).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'Delete Learn to juggle' })).toHaveFocus();
+    expect((await getRecord(t.db, 'task', 'juggle'))?.deleted_at).toBeFalsy();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete Learn to juggle' }));
+    await sayDelete('Learn to juggle');
     expect((await screen.findAllByText('Deleted Learn to juggle.')).length).toBeGreaterThan(0);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'juggle'))?.deleted_at).toBeTruthy());
     await waitFor(() => expect(within(sheet).queryByRole('group', { name: /Untouched/ })).toBeNull());

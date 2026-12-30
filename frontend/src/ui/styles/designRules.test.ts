@@ -84,6 +84,20 @@ describe('the stylesheet rules', () => {
     expect(cssViolations('components/ds/tags.css', '.tag-red { --pill-ink: var(--tag-red); --pill-fill: var(--tag-red-fill); }')).toEqual([]);
   });
 
+  // design.md, States: the tint marks a value picked, so it means one thing; where you are is the wash, and a hover there
+  // would look like it.
+  it("report the accent's tint on anything but a chosen value, and a fill under the pointer in a list of places", () => {
+    const css = `.now { background: var(--accent-tint); } .nav button.on { background: var(--accent-tint); } .menu .mi:hover { background: var(--accent-tint); }
+      .chip[aria-pressed='true'] { background: var(--accent-tint); } .dchip.on, .day[aria-checked='true'] .num { background: var(--accent-tint); }
+      .nav button:hover { background: var(--wash); } .steptab:hover { color: var(--ink); } .btn:hover { background: var(--wash); }`;
+    expect(rules(cssViolations('a.css', css))).toEqual([
+      'tint: .now { background: var(--accent-tint) }',
+      'tint: .nav button.on { background: var(--accent-tint) }',
+      'tint: .menu .mi:hover { background: var(--accent-tint) }',
+      'place: .nav button:hover { background: var(--wash) }',
+    ]);
+  });
+
   // design.md: a fold and a screen change move one way everywhere, so their motion lives in styles/motion.css alone.
   it("report a fold's or a screen's motion outside the shared motion stylesheet", () => {
     const css = `.a { transition: grid-template-rows var(--dur-medium) var(--ease); }
@@ -158,6 +172,22 @@ describe('the component rules', () => {
       const b = ms('--dur-medium');`;
     expect(rules(tsxViolations('screens/a.ts', ts))).toEqual(["duration: getPropertyValue('--dur-medium')", 'duration: getPropertyValue(token)']);
     expect(tsxViolations('app/motion.ts', ts)).toEqual([]);
+  });
+
+  // design.md: Delete asks first, with the one question, and red is only for Drop and Delete.
+  it('report a delete with no DeleteQuestion to ask first, and pass one that asks or a popup that names what goes', () => {
+    const run = `const run = () => w.run((x) => closeTask(x, id, 'deleted', clock));`;
+    expect(rules(tsxViolations('screens/a.tsx', run))).toEqual(["ask: closeTask(x, id, 'deleted'"]);
+    expect(rules(tsxViolations('screens/a.ts', 'const run = (w: Writer) => deleteTasks(w, ids, clock);'))).toEqual(['ask: deleteTasks(']);
+    expect(tsxViolations('screens/a.tsx', `${run} export const A = () => <DeleteQuestion what={title} onYes={run} onCancel={close} />;`)).toEqual([]);
+    expect(tsxViolations('screens/a.tsx', `${run} export const A = () => <PopupShell remove={{ label: 'Delete task…', what: title, run }} />;`)).toEqual([]);
+  });
+
+  it('report red on a button or a menu choice that neither drops nor deletes', () => {
+    const tsx = `export const A = () => <><Button variant="destructive">Reset plan</Button><Button variant="destructive" filled>Yes, delete</Button>
+      <Button variant="destructive">Drop{noun}</Button><Button variant="destructive">{props.yes}</Button></>;
+      const menu = [{ id: 'reset', label: "Reset this week's plan", tone: 'danger' }, { id: 'delete', label: 'Delete…', tone: 'danger' }];`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['red: Reset plan', "red: Reset this week's plan"]);
   });
 
   it('pass text and buttons that use the shared components', () => {

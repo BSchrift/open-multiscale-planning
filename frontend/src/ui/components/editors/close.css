@@ -66,8 +66,9 @@
   padding: 0 var(--space-4);
 }
 
+/* Side by side, as a question's answers are everywhere, and under one another where they don't fit. */
 [data-layout='phone'] .cldlg > .clfoot {
-  flex-direction: column;
+  flex-wrap: wrap;
   padding: var(--space-3) var(--space-4) max(var(--space-8), env(safe-area-inset-bottom));
   border-top: 1px solid var(--hairline);
 }
@@ -263,8 +264,11 @@
   margin-right: auto;
 }
 
+[data-layout='phone'] .cldlg .clfoot > .btn:not(.clback) {
+  flex: 1 1 auto;
+}
+
 [data-layout='phone'] .cldlg .clfoot .clback {
-  align-self: center;
   margin-inline: 0;
   padding-inline: var(--space-3);
 }

@@ -6,7 +6,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { openProject as openOnPlan, processTo } from '../journeys/journey';
-import { account, changeDay, go, goalCard, oneOffRow, openCards, openGoal, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
+import { account, changeDay, go, goalCard, oneOffRow, openCards, openGoal, openSeeded, pane, planStretch, readRecord, sayDelete, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -507,7 +507,8 @@ test.describe('one device', () => {
     await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Save' }).click();
     await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop.');
     await pane(page, 'Notes').getByRole('button', { name: /^Order more coffee beans/ }).click();
-    await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Delete note' }).click();
+    await page.getByRole('dialog', { name: /^Note: / }).getByRole('button', { name: 'Delete note…' }).click();
+    await sayDelete(page, 'Order more coffee beans');
     await expect(page.locator('.toast')).toContainText('Deleted Order more coffee beans.');
     // A photo another device added to it offline, as the sweep leaves it: deleted with the note.
     const gone = (await readRecord(page, 'memo', 'note:i2'))?.deleted_at;

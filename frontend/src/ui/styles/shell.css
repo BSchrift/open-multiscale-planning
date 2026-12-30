@@ -397,8 +397,8 @@ p {
 }
 
 [data-layout='phone'] .tabsearch[aria-current='page'] {
-  background: var(--accent-tint);
-  color: var(--accent-text);
+  background: linear-gradient(var(--wash), var(--wash)), var(--raised);
+  color: var(--ink);
 }
 
 [data-layout='phone'] .tabsearch svg {
@@ -1139,17 +1139,11 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    /* None at all: with any length, every element fades its colour as light and dark switch, each nested one after its
+       parent, and names kept the old one's for a moment. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* The phone's icon button centres its icon: as an inline svg on the text's baseline it sat low in its 44pt box, and at
-   the larger text sizes fell to the bottom of it. */
-[data-layout='phone'] .icbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* At the accessibility text sizes (data-text, Shell.tsx) a narrow phone has no room for two things on some lines, nor for

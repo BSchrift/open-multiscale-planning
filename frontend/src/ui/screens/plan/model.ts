@@ -19,6 +19,7 @@ import {
   plannedIds,
   planStretch,
   sortedMilestones,
+  withNoEstimate,
 } from '../../../core/plan';
 import type { CadenceSettings, PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
@@ -256,7 +257,7 @@ export function needsCall(data: PlanData, ctx: PlanContext): Call[] {
     .filter((p) => p.project.end < on)
     .map((plan): Call => {
       const left = status(plan, ctx).leftMin;
-      const sub = `Was due to end ${formatDate(plan.project.end)}.${left ? ` ${formatMinutes(left)} of tasks still open.` : ''}`;
+      const sub = `Was due to end ${formatDate(plan.project.end)}.${left ? ` ${formatMinutes(left)} of tasks still open${withNoEstimate(plan.tasks)}.` : ''}`;
       return { key: plan.project.id, plan, title: plan.project.title, sub, leftMin: left };
     });
   const late = active.flatMap((plan) =>
@@ -325,7 +326,7 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       const next = st.late
         ? { text: `${st.late.title}, ${days(diffDays(effectiveDue(plan, st.late, ctx), on))} late`, late: true }
         : st.ended
-          ? { text: `End date ${formatDate(project.end)} · ${formatMinutes(st.leftMin)} left`, late: true }
+          ? { text: `End date ${formatDate(project.end)} · ${st.tasksDone ?? st.leftWords}`, late: true }
           : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
       const marks: StretchRow['marks'] = live
         .filter((m) => inside(effectiveDue(plan, m, ctx)))

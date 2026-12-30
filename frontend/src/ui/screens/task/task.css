@@ -52,6 +52,12 @@
   flex: 1 1 min-content;
 }
 
+/* On its page on phone, Mark done is on the line too, so they go under the pill sooner: with less than 9em left, a long
+   status would run to a word or two a line. */
+[data-layout='phone'] .projstatus > .pillrow > :last-child:not(.pill) {
+  flex-basis: 9em;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;
@@ -160,6 +166,11 @@
 [data-layout] .taskpopdelete {
   margin-right: auto;
   color: var(--danger);
+}
+
+/* Delete's question, in place of the bar's buttons. */
+[data-layout] .taskpopbar > .delq {
+  flex: 1;
 }
 
 /* With nothing to save, as for planning, Close stands where Save would. */
@@ -291,4 +302,17 @@
 }
 [data-layout='phone'] .taskpopdates {
   font-size: var(--fs-label);
+}
+/* Its week: Add to is one more of its labels, and stands clear of Repeats' field, over it. Add day is on the pills' line,
+   under them at the larger text sizes. */
+[data-layout] .taskpopdates .weekpills > .weeklbl {
+  color: var(--ink-3);
+}
+[data-layout] .taskpopdates > .stack8 + :is(.weekpills, .whenadd:has(> .weekpills)) {
+  margin-top: var(--space-4);
+}
+[data-layout] .taskpopdates > .whenadd:has(> .weekpills) {
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space-2);
 }

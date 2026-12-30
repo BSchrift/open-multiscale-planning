@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, planStretch, readRecord, seed } from './seed';
+import { expectRowBeside, expectTapTarget, openSeeded, planStretch, readRecord, sayDelete, seed } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -53,6 +53,7 @@ test('the Goals step counts Later one offs on a block, whose sheet offers Keep, 
   // It comes back on its day, so it isn't asked about.
   await expect(sheet.getByText('Fix the fence')).toHaveCount(0);
   if (phone) {
+    for (const row of await sheet.locator('.strow').all()) await expectRowBeside(row);
     for (const target of [
       untouched.getByRole('button', { name: 'Keep, Learn to juggle' }),
       untouched.getByRole('button', { name: 'Delete Learn to juggle' }),
@@ -72,6 +73,7 @@ test('the Goals step counts Later one offs on a block, whose sheet offers Keep, 
   await expect.poll(async () => (await readRecord(page, 'task', 'juggle'))?.kept_at).toBeTruthy();
 
   await undated.getByRole('button', { name: 'Delete Sort the garage' }).click();
+  await sayDelete(page, 'Sort the garage');
   await expect.poll(async () => (await readRecord(page, 'task', 'garage'))?.deleted_at).toBeTruthy();
 
   await sheet.getByRole('button', { name: 'Close' }).click();

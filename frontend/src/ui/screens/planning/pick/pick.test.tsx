@@ -204,6 +204,29 @@ describe('Pick tasks: one list', () => {
     expect(within(cardOf('One offs')).getByRole('button', { name: 'Add 1h to this week: Fix the gate' })).toBeInTheDocument();
   });
 
+  it('a project past its end with nothing estimated says the tasks done in place of hours', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPastEnd(w);
+        await w.set('task', 'p1', { estimate_min: null });
+        await w.create('task', { kind: 'project', project_id: 'photos', title: 'Order prints', done_at: '2026-10-20T15:00:00Z' }, 'p2');
+      },
+    });
+    expect(await screen.findByText('Ended Oct 25, 1 of 2 tasks done')).toBeVisible();
+  });
+
+  it('a project past its end says after its hours how many open tasks have no estimate', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedPastEnd(w);
+        await w.create('task', { kind: 'project', project_id: 'photos', title: 'Order prints' }, 'p2');
+      },
+    });
+    expect(await screen.findByText('Ended Oct 25, 0m done and 3h left, 1 with no estimate')).toBeVisible();
+  });
+
   it('a project past its end is marked as a project, and asks to mark it done, change the end date or drop it', async () => {
     const t = await openPlanning({ step: 1, seed: seedPastEnd });
     expect(await screen.findByRole('button', { name: 'Mark project done' })).toBeInTheDocument();
@@ -748,7 +771,7 @@ describe('Pick tasks: select mode', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Bake a test loaf, in this week' }));
     await userEvent.click(within(bar()).getByRole('button', { name: 'Remove from this week' }));
     const ask = await screen.findByRole('dialog', { name: 'Remove 2 tasks from this week' });
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take their 2 blocks off too', 'Keep them']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep them', 'Take their 2 blocks off too']);
     await userEvent.click(within(ask).getByRole('button', { name: 'Take their 2 blocks off too' }));
     expect(await screen.findByText('Removed 2 tasks from this week, and removed their 2 blocks from the calendar.')).toBeInTheDocument();
     expect([await minutesOf(t, 't1'), await minutesOf(t, 'b1')]).toEqual([null, null]);
@@ -980,7 +1003,7 @@ describe('Pick tasks on phone', () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     await userEvent.click(await screen.findByRole('button', { name: 'Planned, 1 task' }));
     await userEvent.click(within(screen.getByRole('region', { name: 'In this week' })).getByRole('button', { name: 'Paint the fence' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Paint the fence' })).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(await screen.findByRole('dialog', { name: 'Paint the fence' })).getByRole('button', { name: 'Delete task…' })).toBeVisible();
   });
 
   it('shows the list under tabs, Tasks and Planned', async () => {
@@ -1022,7 +1045,7 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
     expect(ask).toHaveClass('sheet');
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep it']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Take its block off too']);
     expect(within(ask).getByRole('button', { name: 'Take its block off too' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
     expect(await screen.findByText('Removed Paint the fence from this week.')).toBeInTheDocument();
@@ -1906,7 +1929,7 @@ describe('Pick tasks: the row', () => {
     };
 
     const ask = await remove();
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its 2 blocks off too', 'Keep them']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep them', 'Take its 2 blocks off too']);
     expect(within(ask).getByRole('button', { name: 'Take its 2 blocks off too' })).toHaveClass('pri');
     expect(within(ask).getByRole('button', { name: 'Take its 2 blocks off too' })).toHaveFocus();
     // Esc changes nothing.

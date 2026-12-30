@@ -99,6 +99,8 @@ export function RepeatFields(props: {
   added?: number;
   estimate?: Minutes;
   onEstimate?(minutes: Minutes): void;
+  /** The task popup's week, beside Add day. It goes as a day is added, before one is chosen, so choosing one doesn't move the field. */
+  week?: ReactNode;
 }) {
   const { draft, put } = props;
   const estimate = props.estimate ?? draft.estimate;
@@ -158,6 +160,7 @@ export function RepeatFields(props: {
           </select>
         </div>
       )}
+      {(draft.type !== 'once' || !!draft.from) && props.week}
       {draft.type === 'once' &&
         (dayShown ? (
           <div className="stack8 whenfield oospan">
@@ -209,6 +212,7 @@ export function RepeatFields(props: {
           </div>
         ) : (
           <div className="whenadd">
+            {props.week}
             <Button
               ref={focusOn('addDay')}
               variant="quiet"
@@ -377,7 +381,7 @@ export function OneOffForm(props: {
 
   return (
     <form className={phone ? 'stack oneoffform' : 'panel mform oneoffform'} aria-label="Add a one off" onSubmit={submit} noValidate>
-      <h2 className={phone ? 'mhead' : undefined}>Add a one off</h2>
+      <h2>Add a one off</h2>
       {/* In a sheet the title takes focus, so typing can start at once. */}
       <TitleField
         wrapClassName="stack8"

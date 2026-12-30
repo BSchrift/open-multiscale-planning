@@ -171,9 +171,17 @@ test("Today opened from the current plan: from the edge the swipe goes back, and
   await screenStill(page);
   const heading = page.locator('.pane[aria-hidden="false"] .tdhead h1');
   await expect(heading).toHaveText('Today');
-  // Low enough on the day that it's clear of the strip over it, and above the tab bar.
-  const y = await page.locator('.pane[aria-hidden="false"] .tdpager').evaluate((el) => {
+  // It's drawn after the day, and moves the day down.
+  await expect(page.locator('.pane[aria-hidden="false"]').getByText('Plan your first stretch')).toBeVisible();
+  // Low enough on the day that it's clear of the strip over it, and above the tab bar, once the strip has shrunk.
+  const y = await page.locator('.pane[aria-hidden="false"] .tdpager').evaluate(async (el) => {
     el.scrollIntoView({ block: 'start' });
+    for (let top = NaN, still = 0; still < 5; ) {
+      await new Promise(requestAnimationFrame);
+      const now = el.getBoundingClientRect().top;
+      still = now === top ? still + 1 : 0;
+      top = now;
+    }
     const strip = el.closest('.pane')!.querySelector('.sfbg')!.getBoundingClientRect().bottom;
     return Math.min(Math.max(el.getBoundingClientRect().top, strip) + 60, innerHeight - 160);
   });

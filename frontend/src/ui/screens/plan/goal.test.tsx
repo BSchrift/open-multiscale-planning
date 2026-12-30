@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { RouteParams } from '../../app/registry';
-import { renderApp } from '../../app/testing';
+import { renderApp, sayDelete } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(() => {
@@ -136,7 +136,7 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     await choose('More for Learn to bake bread', 'Rename');
     expect(field()).toHaveValue('Learn to bake bread');
     expect(field()).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Delete goal' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Delete goal…' })).toBeVisible();
     await userEvent.type(field(), ' twice');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('textbox', { name: 'Goal name' })).toBeNull();
@@ -183,7 +183,7 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
       },
     });
     await openGoal('Learn to bake bread');
-    await choose('More for Learn to bake bread', 'Delete goal');
+    await choose('More for Learn to bake bread', 'Delete goal…');
     const ask = await screen.findByRole('dialog', { name: 'Delete Learn to bake bread?' });
     expect(ask).toHaveTextContent('1 project: Bake a sourdough loaf, with 2 milestones and 3 tasks');
     expect(ask).toHaveTextContent('1 practice: Stretch');
@@ -196,8 +196,8 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     expect((await record(t, 'objective', 'g1'))?.deleted_at).toBeUndefined();
     await waitFor(() => expect(screen.getByRole('button', { name: 'More for Learn to bake bread' })).toHaveFocus());
 
-    await choose('More for Learn to bake bread', 'Delete goal');
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, delete' }));
+    await choose('More for Learn to bake bread', 'Delete goal…');
+    await sayDelete('Learn to bake bread');
     expect(await screen.findByText('Deleted Learn to bake bread.')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Back on the cards, where it has gone, with focus on Undo.
@@ -220,7 +220,7 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete Learn to knit' }));
     const ask = await screen.findByRole('dialog', { name: 'Delete Learn to knit?' });
     expect(ask).toHaveTextContent('Nothing else is under it.');
-    await userEvent.click(within(ask).getByRole('button', { name: 'Yes, delete' }));
+    await sayDelete('Learn to knit');
     expect(await screen.findByText('Deleted Learn to knit.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Archived/ })).toBeNull();
     expect((await record(t, 'objective', 'g3'))?.deleted_at).toBeTruthy();
@@ -253,6 +253,8 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     await userEvent.click(add);
     await userEvent.type(field(), 'Write a book{Enter}');
     await openGoal('Write a book');
+    // By the title it's one of the page's buttons, outlined as they are, or on phone its icon.
+    expect(screen.getAllByRole('button', { name: 'Add to Write a book' })[0]!.className.trim()).toBe(layout === 'phone' ? 'btn btn-icon' : 'btn');
     await choose('Add to Write a book', 'Add project');
     const form = screen.getByRole('form', { name: 'Add project' });
     // Ends with the current stretch: the default cadence's quarter.
@@ -511,8 +513,8 @@ describe('changes to a goal in the undo history', () => {
     expect((await record(t, 'objective', 'g1'))?.title).toBe('Learn to bake bread');
 
     await screen.findByRole('button', { name: 'More for Learn to bake bread' });
-    await choose('More for Learn to bake bread', 'Delete goal');
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, delete' }));
+    await choose('More for Learn to bake bread', 'Delete goal…');
+    await sayDelete('Learn to bake bread');
     expect(await screen.findByText('Deleted Learn to bake bread.')).toBeVisible();
     expect(t.history.next().undo).toBe('Delete goal');
     expect((await t.history.undo()).kind).toBe('done');

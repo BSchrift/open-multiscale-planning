@@ -84,7 +84,7 @@ describe('Schedule on desktop', () => {
     const name = within(await screen.findByRole('region', { name: 'Now' })).getByRole('button', { name: 'Collect the sources' });
     await userEvent.click(name);
     const popup = await screen.findByRole('dialog', { name: 'Collect the sources' });
-    expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(name).toHaveFocus();
@@ -179,6 +179,7 @@ describe('Schedule on desktop', () => {
   it('a task placed in part and then left says when it is on and that the rest is unscheduled', async () => {
     const t = await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Collect the sources from this week' }));
+    expect(within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Remove']);
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(within(now()).getByRole('heading', { name: 'Write chapter one' })).toBeInTheDocument());
     await choose('Place here');
@@ -1097,7 +1098,7 @@ describe('Schedule on phone', () => {
   it("the dock's task name opens the task's popup", async () => {
     await phone();
     await userEvent.click(await screen.findByRole('button', { name: 'Collect the sources' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(await screen.findByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Delete task…' })).toBeVisible();
   });
 
   it('marks the current time on today', async () => {

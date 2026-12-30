@@ -47,7 +47,7 @@ export async function weekSheet(count: string | RegExp = /^(This|Next) week: \d+
 // The task's own popup, to read and change it, rather than a block's details, which on phone is a sheet of the same name.
 export const taskPopup = async (name: string) => {
   const popup = await dialog(name);
-  expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+  expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
   return popup;
 };
 export const slideTo = (slider: HTMLElement, minutes: number) => fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(minutes)) } });

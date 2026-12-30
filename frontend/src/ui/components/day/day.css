@@ -269,8 +269,6 @@
 
 .dlwaiting .giveday > .btn-icon {
   margin-inline-end: calc((var(--icon-md) - var(--tap)) / 2);
-  border-color: transparent;
-  background: transparent;
 }
 
 [data-layout='desktop'] .dlwaiting .giveday > .btn-icon {
@@ -442,6 +440,11 @@
 /* Under it on phone, as many to a line as their words fit. */
 [data-layout='phone'] .daybtns > .btn {
   flex: 1 1 auto;
+}
+
+[data-layout='phone'] .daybtns > .btn.plain {
+  flex-basis: 100%;
+  margin-inline: 0;
 }
 
 /* A week as a one-row calendar (WeekCalendar): each day's letter over its date in a circle, today ringed, the chosen day

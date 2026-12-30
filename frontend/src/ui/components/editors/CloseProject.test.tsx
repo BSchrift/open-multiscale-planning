@@ -45,6 +45,11 @@ async function place(dialog: HTMLElement, task: string, option: string) {
 }
 
 describe('Mark done or Drop with open tasks', () => {
+  it('says beside the total how many of the tasks have no estimate', async () => {
+    const { dialog } = await ask('Mark done', async (w) => (await kitchen(w), void (await w.create('task', { kind: 'project', project_id: 'p1', title: 'Choose a tap' }, 'tap'))));
+    expect(dialog).toHaveTextContent('5 open tasks, 5h, 1 with no estimate');
+  });
+
   it('opens a dialog in the popup\'s place, every task on Choose, its time and the total under the question', async () => {
     const { dialog, settings: behind } = await ask();
     // The settings dialog steps aside rather than holding this one over itself.
@@ -318,8 +323,8 @@ describe('Mark done or Drop with open tasks', () => {
 
   it('on phone, is a sheet whose rows open the list in a sheet of their own, named for the task', async () => {
     const { dialog } = await ask('Mark done', kitchen, 'phone');
-    // Yes first, then Cancel.
-    expect(within(dialog).getAllByRole('button', { name: /^(Yes, mark done|Cancel)$/ }).map((b) => b.textContent)).toEqual(['Yes, mark done', 'Cancel']);
+    // Cancel first, as in every question.
+    expect(within(dialog).getAllByRole('button', { name: /^(Yes, mark done|Cancel)$/ }).map((b) => b.textContent)).toEqual(['Cancel', 'Yes, mark done']);
     await userEvent.click(row(dialog, 'Measure the walls'));
     const sheet = screen.getByRole('dialog', { name: 'Measure the walls' });
     expect(within(sheet).getByRole('heading', { name: 'Measure the walls' })).toBeVisible();
@@ -327,8 +332,7 @@ describe('Mark done or Drop with open tasks', () => {
     expect(screen.queryByRole('dialog', { name: 'Measure the walls' })).toBeNull();
     expect(row(dialog, 'Measure the walls')).toHaveAccessibleName('Measure the walls, 1 hour, Delete');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-    // The follow-up's buttons stack: Yes, Drop 3 tasks, then Back.
-    expect(within(dialog).getAllByRole('button', { name: /^(Yes, mark done|Drop 3 tasks|Back)$/ }).map((b) => b.textContent)).toEqual(['Yes, mark done', 'Drop 3 tasks', 'Back']);
+    expect(within(dialog).getAllByRole('button', { name: /^(Yes, mark done|Drop 3 tasks|Back)$/ }).map((b) => b.textContent)).toEqual(['Back', 'Drop 3 tasks', 'Yes, mark done']);
   });
 });
 
@@ -355,6 +359,7 @@ describe('Mark done or Drop with no open tasks', () => {
     expect(question).toHaveTextContent('Drop Kitchen renovation?');
     expect(screen.queryByRole('dialog', { name: 'Drop Kitchen renovation?' })).toBeNull();
     expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(within(question).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Yes, drop']);
     await userEvent.click(within(question).getByRole('button', { name: 'Yes, drop' }));
     expect(await screen.findByText('Dropped Kitchen renovation.')).toBeVisible();
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('dropped');

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-// WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead.
+// WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead. The
+// screens' data modules load this with the week grid, and run with no page in the tests of a long history.
 let pressed: HTMLElement | null = null;
-document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
-document.addEventListener('keydown', () => void (pressed = null), true);
+globalThis.document?.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
+globalThis.document?.addEventListener('keydown', () => void (pressed = null), true);
 
 /** What has focus, or for an ⓘ's popover, which goes as focus leaves it, its button (ds/InfoTip.tsx). */
 const focused = () => {
@@ -23,9 +24,9 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
   const ref = useRef<E>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  // Read while rendering, before an autoFocus field inside can take focus. A menu's item goes as it's chosen, so a
-  // dialog it opens goes back to where the menu's opener put focus instead.
-  const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"]') ? pressed : focused()));
+  // Read while rendering, before an autoFocus field inside can take focus. A menu's item, or a block's card
+  // (crowd/Lift.tsx), goes as it's chosen, so a dialog it opens goes back to where its opener put focus instead.
+  const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"], .liftcards') ? pressed : focused()));
   useEffect(() => {
     const element = ref.current;
     if (!element) return;

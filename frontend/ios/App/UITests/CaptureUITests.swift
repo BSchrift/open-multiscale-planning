@@ -83,7 +83,7 @@ final class CaptureUITests: ShellTestCase {
         onTab("More", app.webButton(startingWith: "Notes"), in: app)
         app.tapWeb(startingWith: "Notes")
         app.tapWeb(startingWith: "Gate code at the allotment")
-        exists(app.webButton("Delete note"))
+        exists(app.webButton("Delete note…"))
         app.tapWeb("Cancel")
     }
 

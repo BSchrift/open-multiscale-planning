@@ -1,6 +1,6 @@
 // One offs' Later tasks in stretch planning's Goals step (core/later.ts): a card after the goals with one block that
 // counts them, opening a sheet that asks Keep or Delete of those untouched for six months, then Bring back or Delete of
-// those with no date. Those with a day come back on it, so the sheet leaves them out. Every change goes through act, so
+// those with no date. Delete asks first, in its row's place. Those with a day come back on it, so the sheet leaves them out. Every change goes through act, so
 // each has Undo. Each answer takes its row away, so focus moves to the same button on the next row, or to a heading.
 
 import { useId, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { plural } from '../../../core/words';
 import { Sheet } from '../../components/Sheet';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
+import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import type { Act } from './model';
 
 interface Props {
@@ -86,6 +87,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
   const { act, clock, on } = props;
   const land = useFocusLanding();
   const root = useRef<HTMLDivElement>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const untouchedId = useId();
   const undatedId = useId();
   const btn = { size: 'compact' as const };
@@ -108,7 +110,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
         root.current?.querySelector<HTMLElement>('h2'),
     );
     const text = how === 'keep' ? `Kept ${t.title}.` : how === 'back' ? `Brought ${t.title} back to One offs.` : `Deleted ${t.title}.`;
-    void act(`later-${t.id}`, text, (w) =>
+    return act(`later-${t.id}`, text, (w) =>
       how === 'keep'
         ? applyPlanChange(w, {
             writes: [
@@ -126,19 +128,19 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
   };
 
   const row = (t: Task, how: 'keep' | 'back', group: 'untouched' | 'undated') => (
-    <div key={t.id} className="between strow laterrow">
+    <div key={t.id} className="between strow">
       <span className="grow">
         <span className="lineblock">{t.title}</span>
         <span className="small quiet lineblock">{line(t)}</span>
       </span>
-      <span className="row laterrowbtns">
+      <span className="row">
         <Button
           {...btn}
           type="button"
           data-answer={`${how}-${group}`}
           data-task={t.id}
           aria-label={`${how === 'keep' ? 'Keep' : 'Bring back'}, ${t.title}`}
-          onClick={() => answer(t, how, group)}
+          onClick={() => void answer(t, how, group)}
         >
           {how === 'keep' ? 'Keep' : 'Bring back'}
         </Button>
@@ -150,11 +152,27 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
           data-answer={`delete-${group}`}
           data-task={t.id}
           label={`Delete ${t.title}`}
-          onClick={() => answer(t, 'delete', group)}
+          onClick={() => setDeleting(t.id)}
         />
       </span>
     </div>
   );
+
+  /** The row, or in its place the question its bin asks. */
+  const rowOrAsk = (t: Task, how: 'keep' | 'back', group: 'untouched' | 'undated') =>
+    deleting === t.id ? (
+      <DeleteQuestion
+        key={t.id}
+        what={t.title}
+        onYes={() => void answer(t, 'delete', group).then(() => setDeleting(null))}
+        onCancel={() => {
+          setDeleting(null);
+          land(() => root.current?.querySelector<HTMLElement>(`[data-answer="delete-${group}"][data-task="${t.id}"]`));
+        }}
+      />
+    ) : (
+      row(t, how, group)
+    );
 
   return (
     <Sheet label="One offs, Later" onClose={props.onClose}>
@@ -170,7 +188,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
             <h3 id={untouchedId} className="small strong" tabIndex={-1}>
               {`Untouched since ${formatDate(oldest!)}`}
             </h3>
-            {untouched.map((t) => row(t, 'keep', 'untouched'))}
+            {untouched.map((t) => rowOrAsk(t, 'keep', 'untouched'))}
           </div>
         )}
         {undated.length > 0 && (
@@ -178,7 +196,7 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
             <h3 id={undatedId} className="small strong" tabIndex={-1}>
               No date
             </h3>
-            {undated.map((t) => row(t, 'back', 'undated'))}
+            {undated.map((t) => rowOrAsk(t, 'back', 'undated'))}
           </div>
         )}
         {!untouched.length && !undated.length && <p className="small quiet">None without a date.</p>}

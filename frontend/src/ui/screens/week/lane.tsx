@@ -65,7 +65,7 @@ export function LaneActions(props: {
     <>
       <div>
         {/* Its name opens its popup, with no block yet. */}
-        <div className="strong mhead">
+        <div className="strong">
           <button className="taskname" type="button" onClick={() => openPractice({ practice: item.practice!.id })}>
             {item.title}
           </button>
@@ -87,7 +87,7 @@ export function LaneActions(props: {
       {canPlace && item.note && <p className="small quiet">{item.note}</p>}
       <div className="row">
         {canPlace && (
-          <Button {...btn} type="button" onClick={props.onChoose}>
+          <Button {...btn} variant="quiet" type="button" onClick={props.onChoose}>
             Choose a time
           </Button>
         )}

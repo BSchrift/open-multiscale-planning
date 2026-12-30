@@ -69,7 +69,7 @@ export function PlanCard(props: { card: Card }) {
       <div className="row planacts">
         {start}
         {card.before && (
-          <Button type="button" aria-label="Choose a time to plan next week" onClick={() => setChoosing(true)}>
+          <Button variant="quiet" type="button" aria-label="Choose a time to plan next week" onClick={() => setChoosing(true)}>
             Choose a time
           </Button>
         )}

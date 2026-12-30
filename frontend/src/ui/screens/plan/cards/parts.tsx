@@ -74,9 +74,12 @@ export function useGoalChanges(data: PlanData) {
 
 export type Adding = 'project' | 'practice' | 'task';
 
-/** Add in a goal's view, by its title and at its foot: a project, a practice or a task under it. With no goal, not a task. */
-export function AddButton(props: { goal: Objective | null; iconOnly?: boolean; onChoose(what: Adding): void }) {
-  const { goal } = props;
+/**
+ * Add in a goal's view: a project, a practice or a task under it. With no goal, not a task. By the title it's a page button,
+ * outlined, or on phone its icon; at the foot, quiet.
+ */
+export function AddButton(props: { goal: Objective | null; variant: 'secondary' | 'icon' | 'quiet'; onChoose(what: Adding): void }) {
+  const { goal, variant } = props;
   const name = goal ? `Add to ${goal.title}` : 'Add with no goal';
   return (
     <MenuButton
@@ -84,15 +87,11 @@ export function AddButton(props: { goal: Objective | null; iconOnly?: boolean; o
       entries={[{ id: 'project', label: 'Add project' }, { id: 'practice', label: 'Add practice' }, ...(goal ? [{ id: 'task', label: 'Add task' }] : [])]}
       onChoose={(id) => props.onChoose(id as Adding)}
     >
-      {(open, on) =>
-        props.iconOnly ? (
-          <Button variant="icon" icon="plus" label={name} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open} />
-        ) : (
-          <Button variant="quiet" icon="plus" type="button" aria-haspopup="menu" aria-expanded={on} aria-label={name} onClick={open}>
-            Add
-          </Button>
-        )
-      }
+      {(open, on) => (
+        <Button variant={variant} icon="plus" label={name} type="button" aria-haspopup="menu" aria-expanded={on} onClick={open}>
+          {variant !== 'icon' && 'Add'}
+        </Button>
+      )}
     </MenuButton>
   );
 }
@@ -198,8 +197,8 @@ export function Archived({ data, onProject }: { data: PlanData; onProject(id: st
               <Button size="compact" type="button" aria-label={`Restore ${g.title}`} onClick={() => void goals.restore(g)}>
                 Restore
               </Button>
-              <Button size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
-                Delete
+              <Button variant="destructive" size="compact" type="button" aria-label={`Delete ${g.title}`} onClick={() => setDeleting(g)}>
+                Delete…
               </Button>
             </span>
           </div>

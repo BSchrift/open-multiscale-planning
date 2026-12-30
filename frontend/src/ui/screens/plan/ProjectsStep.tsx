@@ -991,7 +991,7 @@ export function ProjectsStep(props: {
       return adds?.[i] ?? adds?.[i - 1] ?? looseRef.current ?? oneOffsHeadRef.current;
     });
   const oneOffsHead = (
-    <h3 ref={oneOffsHeadRef} className="mhead" tabIndex={-1}>
+    <h3 ref={oneOffsHeadRef} tabIndex={-1}>
       One offs
     </h3>
   );

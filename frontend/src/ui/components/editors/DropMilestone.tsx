@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
-import { dropMilestone, minutesLeft } from '../../../core/plan';
+import { dropMilestone, minutesLeft, withNoEstimate } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { fixSummary, withStatusLine } from '../../../core/status';
 import { isOpenTask } from '../../../core/tasks';
@@ -18,6 +18,7 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
   if (!m) return null;
   const f = fixSummary(plan, milestoneId, ctx);
   const open = plan.tasks.filter((t) => t.milestone_id === milestoneId && isOpenTask(t));
+  const left = open.reduce((sum, t) => sum + minutesLeft(t), 0);
   const openWhat = open.length === 1 ? open[0]!.title : `${open.length} open tasks`;
 
   const drop = async () => {
@@ -32,7 +33,7 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
       <div className="strong">{`Drop ${m.title}?`}</div>
       {open.length > 0 && (
         <fieldset className="stack8 plainset">
-          <legend className="small">{`${openWhat} (${formatMinutes(open.reduce((sum, t) => sum + minutesLeft(t), 0))}):`}</legend>
+          <legend className="small">{`${openWhat}${left ? ` (${formatMinutes(left)}${withNoEstimate(open)})` : ''}:`}</legend>
           <label className="taskrow small">
             <input type="radio" name={name} checked={!cancel} onChange={() => setCancel(false)} />
             <span>{f.keepLabel}</span>
@@ -44,11 +45,11 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
         </fieldset>
       )}
       <div className="row fixacts">
-        <Button variant="primary" size="compact" type="button" onClick={drop}>
-          Drop milestone
-        </Button>
         <Button size="compact" type="button" onClick={props.onBack}>
           Back
+        </Button>
+        <Button variant="primary" size="compact" type="button" onClick={drop}>
+          Drop milestone
         </Button>
       </div>
     </div>

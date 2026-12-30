@@ -287,6 +287,7 @@ test('renames a goal in place of its title, and deletes it after a warning, with
   await deleteGoal.click();
   await expect(ask).toContainText('1 project: Bake a sourdough loaf, with 2 milestones and 3 tasks');
   await page.screenshot({ path: info.outputPath('delete-goal.png') });
+  await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await ask.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(page.getByText('Deleted Bake good bread.')).toBeVisible();
   // Back on the cards, without it, with focus on Undo.

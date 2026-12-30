@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { backlogTitle } from '../../../core/backlog';
 import { addDays, addMonths, formatDate, formatMinutes, isDay, today } from '../../../core/dates';
-import { doneDateError, minutesLeft, moveDone } from '../../../core/plan';
+import { doneDateError, minutesLeft, moveDone, withNoEstimate } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { status } from '../../../core/status';
 import { closeProject, isOpenTask, taskHomes } from '../../../core/tasks';
@@ -111,11 +111,11 @@ export function DropQuestion(props: {
         {cost && ` and its ${cost} left`}?
       </div>
       <div className="row">
-        <Button variant="destructive" filled size="compact" className="grow" type="button" onClick={props.onYes}>
-          Yes, drop
-        </Button>
         <Button size="compact" type="button" autoFocus onClick={no}>
           Cancel
+        </Button>
+        <Button variant="destructive" filled size="compact" className="grow" type="button" onClick={props.onYes}>
+          Yes, drop
         </Button>
       </div>
     </div>
@@ -402,7 +402,7 @@ export function CloseDialog(props: {
         <h2 ref={heading} tabIndex={-1}>
           {title}
         </h2>
-        {!follow && <div className="clsub">{`${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'}${total ? `, ${formatMinutes(total)}` : ''}`}</div>}
+        {!follow && <div className="clsub">{`${tasks.length} open ${tasks.length === 1 ? 'task' : 'tasks'}${total ? `, ${formatMinutes(total)}${withNoEstimate(tasks)}` : ''}`}</div>}
       </div>
       <div className="clbody">
         {n > 1 && (
@@ -432,7 +432,7 @@ export function CloseDialog(props: {
           {rows.map((t) => row(t, !follow || n === 1))}
         </ul>
       </div>
-      <div className="clfoot">{phone ? [...buttons].reverse() : buttons}</div>
+      <div className="clfoot">{buttons}</div>
       {open && picking !== undefined && (
         <PlacePicker
           label={picking}

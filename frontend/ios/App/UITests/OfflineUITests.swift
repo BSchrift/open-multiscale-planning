@@ -277,7 +277,8 @@ extension SignedInUITests {
     /// have it deleted, so a deployment's test user keeps nothing live.
     private func delete(_ title: String, in app: XCUIApplication, from other: SecondDevice, file: StaticString = #filePath, line: UInt = #line) {
         app.tapWeb(title, file: file, line: line)
-        app.tapWeb("Delete task", until: app.webText("Deleted \(title)."), file: file, line: line)
+        app.tapWeb("Delete task…", until: app.webButton("Yes, delete"), file: file, line: line)
+        app.tapWeb("Yes, delete", until: app.webText("Deleted \(title)."), file: file, line: line)
         other.eventually("\(title) deleted") { $0["title"] as? String == title && $0["deleted_at"] is String }
     }
 }

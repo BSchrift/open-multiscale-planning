@@ -215,7 +215,7 @@ export function TaskActions(props: { task: Task }) {
             </Button>
           ))}
         {timed && (
-          <Button ref={scheduleButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
+          <Button ref={scheduleButton} variant="quiet" size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
             Schedule…
           </Button>
         )}

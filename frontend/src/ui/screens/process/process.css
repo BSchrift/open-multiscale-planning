@@ -517,7 +517,6 @@
 }
 
 [data-layout] .pkone {
-  color: var(--oneoff-ink);
   font-weight: var(--fw-strong);
 }
 
@@ -660,7 +659,7 @@
   padding: var(--space-3);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
-  background: var(--accent-tint);
+  background: var(--card);
 }
 
 [data-layout] .pxbacklogrows {
@@ -698,7 +697,9 @@
 
 [data-layout] .pxbacklogpick .pickrow[aria-pressed='true'] {
   background: var(--accent-tint);
-  box-shadow: inset 4px 0 0 var(--accent);
+  box-shadow: inset 0 0 0 var(--border-emphasis) var(--accent-text);
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
 }
 
 /* A hollow ring, as a goal's own tasks have, where a project has its filled square. */

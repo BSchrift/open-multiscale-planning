@@ -5,8 +5,10 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { finger } from './finger';
-import { openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
+import { deleteFromProcess } from './journeys/journey';
+import { deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
+import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -43,6 +45,26 @@ const go = async (page: Page, name: string) => {
 };
 const noSideways = async (page: Page, where: string) =>
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => (p as HTMLElement).checkVisibility()).map((p) => p.scrollWidth - p.clientWidth)), `${where} scrolls sideways`).toEqual([0]);
+
+/** Pressed where short blocks are in a row, the five cards they rise as are whole on the screen, with Cancel. */
+async function cardsFit(page: Page, phone: boolean) {
+  const block = page.locator(':is([data-block="row1"], [data-id="row1"])').filter({ visible: true });
+  await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const r = await box(block);
+  const press = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  await (phone ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
+  const cards = page.getByRole('dialog', { name: /^Which block\?/ });
+  await expect(cards.locator('.liftcard')).toHaveCount(5);
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.liftcard')].flatMap((c) => c.getAnimations()).map((a) => a.finished.catch(() => undefined))));
+  for (const b of await cards.getByRole('button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+  // The nearest is under the press, unless the cards have come up to the foot of the screen.
+  const foot = await box(cards.getByRole('button', { name: 'Cancel' }));
+  if (foot.y + foot.height < page.viewportSize()!.height - 16) {
+    expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y)?.closest('.liftcard') as HTMLElement | null)?.dataset.pick, press)).toBe('row1');
+  }
+  await page.keyboard.press('Escape');
+  await expect(cards).toHaveCount(0);
+}
 
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}`, async ({ page }, info) => {
@@ -270,6 +292,45 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Thing to do about the house 2' })).toHaveCount(0);
 
+    // A task's popup: This week and Next week whole inside it, each with its own press, and Save in reach.
+    await pane(page, 'One offs').getByRole('button', { name: 'Thing to do about the house 2', exact: true }).click();
+    const task = page.locator('.sheet.taskpop');
+    for (const name of ['Add to this week', 'Add to next week', 'Save']) {
+      const control = task.getByRole('button', { name });
+      await control.scrollIntoViewIfNeeded();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const [c, t] = [await box(control), await box(task)];
+      expect(c.x >= t.x && c.x + c.width <= t.x + t.width, `${name} is inside the popup`).toBe(true);
+      expect(await control.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), `${name} takes its own press`).toBe(true);
+    }
+    await task.getByRole('button', { name: 'Cancel' }).click();
+
+    // Delete's question, in a task's popup and in Process: whole and in reach, however long the name.
+    const long = 'Ask everyone on the street about the hedge '.repeat(12).trim();
+    await seed(page, [{ type: 'task', id: 'long', fields: { kind: 'one_off', title: long } }, { type: 'task', id: 'i0', fields: { kind: 'inbox', title: long } }]);
+    const popped = page.getByRole('dialog', { name: long, exact: true });
+    const answers = async (where: Locator) => {
+      const ask = deleteQuestion(page, long);
+      await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await screenStill(page);
+      await page.screenshot({ path: info.outputPath(`delete-${where === popped ? 'popup' : 'process'}.png`) });
+      for (const name of ['Cancel', 'Yes, delete']) await expect(ask.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      const [q, around] = [await box(ask), await box(where)];
+      expect(q.x >= around.x && q.x + q.width <= around.x + around.width && q.y >= around.y && q.y + q.height <= around.y + around.height + 1, `the delete question is outside ${await where.getAttribute('aria-label')}`).toBe(true);
+      await ask.getByRole('button', { name: 'Cancel' }).click();
+      await expect(ask).toHaveCount(0);
+    };
+    await pane(page, 'One offs').getByRole('button', { name: long, exact: true }).click();
+    await popped.getByRole('button', { name: 'Delete task…' }).click();
+    await answers(popped);
+    await popped.getByRole('button', { name: 'Cancel' }).click();
+    await go(page, 'Inbox');
+    await pane(page, 'Inbox').getByRole('button', { name: /^Process \d+ item/ }).click();
+    const process = page.getByRole('dialog', { name: 'Process Inbox' });
+    await deleteFromProcess(page);
+    await answers(process);
+    await process.getByRole('button', { name: 'Exit' }).click();
+
     // Planning a stretch: Add is at the top of its steps, in sight as the step opens.
     await go(page, 'Plan');
     await openCurrentPlan(page);
@@ -368,5 +429,24 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await expect(popup).toHaveCount(0);
       await expect(row).toBeFocused();
     }
+  });
+}
+
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`at ${width} by ${height}, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: BREAD_DAY });
+    await openSeeded(page, SHORT_BLOCKS);
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
+    // Friday's eight in a row, on the phone's Today or a computer's Week.
+    if (phone) await pressDay(page, /^Fri Dec 11/);
+    else await go(page, 'Week');
+    await screenStill(page);
+    await settled(page);
+    await cardsFit(page, phone);
+    await noSideways(page, 'the day');
   });
 }

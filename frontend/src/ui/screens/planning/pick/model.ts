@@ -25,6 +25,7 @@ import {
   projectCandidates,
   taskDue,
   weekMinutesByTask,
+  withNoEstimate,
 } from '../../../../core/plan';
 import type { Candidate, ProjectPlan } from '../../../../core/plan';
 import { leftWords } from '../../../../core/dayWords';
@@ -115,7 +116,7 @@ export interface PickReason {
   long: string;
   short: string;
   sr: string;
-  tone: 'red' | 'blue' | 'new' | '';
+  tone: 'red' | 'new' | '';
 }
 
 export interface PickProject {
@@ -166,7 +167,6 @@ export interface NeedYou {
 
 const join = (parts: string[]) => parts.filter(Boolean).join('. ');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const unestimated = (t: Task) => t.estimate_min == null && t.remaining_min == null;
 /** The pills that mean a project needs you, so it shows in place even outside this stretch. */
 const NEEDS_YOU = ['No tasks', 'Behind', 'Overdue', 'Past end date'];
 
@@ -174,8 +174,7 @@ const NEEDS_YOU = ['No tasks', 'Behind', 'Overdue', 'Past end date'];
 function counted(rows: readonly PickTask[]) {
   const open = rows.filter((r) => !r.done);
   const minutes = open.reduce((sum, r) => sum + minutesLeft(r.c.task), 0);
-  const none = open.filter((r) => unestimated(r.c.task)).length;
-  return { open: open.length, counts: [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : '', none ? `${none} with no estimate` : ''].filter(Boolean).join(', ') };
+  return { open: open.length, counts: [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : ''].filter(Boolean).join(', ') + withNoEstimate(open.map((r) => r.c.task)) };
 }
 
 /** The words for everything that needs you, by Continue: at 0 they say so, so the line is never just missing. next: what Continue says. */
@@ -388,8 +387,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     if (s.late) return { long: 'Overdue, from last stretch', short: 'Overdue, last stretch', sr: 'overdue from the last stretch, outside this stretch', tone: 'red' };
     if (whole) return { long: 'New since you planned this stretch', short: 'New', sr: 'new since you planned this stretch', tone: 'new' };
     if (rows.some((r) => r.dueDay != null)) return tag(`Due by ${formatWeekday(after)}, ${formatDate(after)}`, 'red', `due by ${formatWeekday(after)}, ${formatDate(after)}`);
-    if (inWeek) return tag('In this week', 'blue', `${plural(inWeek, 'task')} in this week`);
-    if (rows.some((r) => r.hint)) return tag('Suggested', 'blue');
+    if (inWeek) return tag('In this week', '', `${plural(inWeek, 'task')} in this week`);
+    if (rows.some((r) => r.hint)) return tag('Suggested');
     if (s.pill === 'Past end date') return tag('Past end date', 'red');
     if (s.pill === 'No tasks') return tag('No tasks');
     if (s.pill === 'Behind') return tag('Behind pace');

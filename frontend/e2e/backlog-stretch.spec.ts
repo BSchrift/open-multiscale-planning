@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, planStretch, readRecord, seed, textSize } from './seed';
+import { expectRowBeside, expectTapTarget, openSeeded, planStretch, readRecord, seed, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -47,6 +47,7 @@ test("the Goals step shows each goal's backlog as a block, whose preview offers 
   await expect(sheet.getByText('Watch a shaping video')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/stretch-backlog-${info.project.name}.png` });
   const keep = group.getByRole('button', { name: 'Keep Ask Sam for his focaccia recipe' });
+  if (phone) await expectRowBeside(group.locator('.strow'));
   if (phone) for (const target of [keep, group.getByRole('button', { name: 'Drop Ask Sam for his focaccia recipe' })]) await expectTapTarget(target);
   await keep.click();
   await expect(group).toHaveCount(0);

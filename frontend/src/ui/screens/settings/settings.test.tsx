@@ -574,6 +574,7 @@ describe('Settings', () => {
       const cal = await screen.findByRole('region', { name: 'Google Calendar' });
       await userEvent.click(await within(cal).findByRole('button', { name: 'Disconnect' }));
       expect(within(cal).getByText(/Time blocks calendar is removed from Google/)).toBeVisible();
+      expect(within(cal).getAllByRole('button', { name: /^(Cancel|Disconnect Google Calendar)$/ }).map((b) => b.textContent)).toEqual(['Cancel', 'Disconnect Google Calendar']);
       await userEvent.click(within(cal).getByRole('button', { name: 'Cancel' }));
       expect(sync.disconnectCalendar).not.toHaveBeenCalled();
       await userEvent.click(within(cal).getByRole('button', { name: 'Disconnect' }));

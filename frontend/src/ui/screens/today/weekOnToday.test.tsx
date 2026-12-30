@@ -590,7 +590,7 @@ describe("the week's blocks on Today's day", () => {
     expect(now).toHaveClass('s-now');
     await openFromDay(now);
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
     expect(within(popup).getByRole('button', { name: 'Start' })).toBeVisible();
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
     // Half an hour in and not started, Today asks once the popup is closed; asked again later, it goes.
@@ -620,7 +620,7 @@ describe("the week's blocks on Today's day", () => {
     await userEvent.click((await strip())[2]!);
     await openFromDay(await screen.findByRole('slider', { name: /^Piano practice, 7am to 7:30am/ }));
     const popup = await screen.findByRole('dialog', { name: 'Piano practice' });
-    expect(within(popup).queryByRole('button', { name: 'Delete task' })).toBeNull();
+    expect(within(popup).queryByRole('button', { name: 'Delete task…' })).toBeNull();
     expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByRole('button', { name: 'Move…' })).toBeVisible();
   });
 
@@ -670,7 +670,7 @@ describe("the week's blocks on Today's day", () => {
     await openFromDay(opener);
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
-    expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
     const section = within(popup).getByRole('region', { name: 'Time block' });
     expect(within(section).getByText('Tue Nov 3, 6pm to 7pm')).toBeVisible();
 
@@ -767,7 +767,7 @@ describe('blocks at the same time on another day of the week on Today', () => {
     expect(screen.queryByRole('button', { name: /more/ })).toBeNull();
     await openFromDay(call);
     const popup = await screen.findByRole('dialog', { name: 'Paint the fence' });
-    expect(within(popup).getByRole('button', { name: 'Delete task' })).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Delete task…' })).toBeVisible();
     expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByText('Fri Nov 6, 6pm to 6:30pm')).toBeVisible();
   });
 });

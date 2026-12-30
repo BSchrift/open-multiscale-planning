@@ -64,16 +64,16 @@ function BothQuestion(props: { title: string; on: readonly Landed[]; answer(a: B
     <>
       <p className="small">{`${props.title} overlaps ${names.format(props.on.map((x) => x.title))}.`}</p>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>
-        <Button variant="primary" size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" autoFocus onClick={() => props.answer('keep')}>
-          Keep both
+        <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => props.answer('cancel')}>
+          Cancel
         </Button>
         {canReplace && (
           <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => props.answer('replace')}>
             Replace
           </Button>
         )}
-        <Button size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" onClick={() => props.answer('cancel')}>
-          Cancel
+        <Button variant="primary" size="compact" className={layout === 'phone' ? 'grow' : undefined} type="button" autoFocus onClick={() => props.answer('keep')}>
+          Keep both
         </Button>
       </div>
       {canReplace && <p className="small quiet">{`Replace takes ${names.format(props.on.filter((x) => !x.fixed).map((x) => x.title))} off the calendar, to place again.`}</p>}

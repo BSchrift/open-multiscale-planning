@@ -1,0 +1,1 @@
+Every Delete now asks first, and Enter cancels.

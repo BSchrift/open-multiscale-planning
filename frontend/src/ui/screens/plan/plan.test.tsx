@@ -564,6 +564,8 @@ describe('Planning ahead', () => {
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('15m every weekday, around 6:30pm', { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'practice', 'pr1')).toMatchObject({ days: [0, 1, 2, 3, 4], preferred_times: [1110] });
+      // With the days that held until now, as its popup's Save keeps them.
+      expect((await record(t, 'practice', 'pr1'))?.was).toEqual([{ until: expect.any(String), days: [0, 1, 2, 3, 4, 5, 6] }]);
 
       await userEvent.click(screen.getByRole('button', { name: 'Edit Stretch' }));
       editor = screen.getByRole('group', { name: 'Edit Stretch' });

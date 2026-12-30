@@ -96,6 +96,10 @@ A task's Later mark, `later_on` and `later_until`, is two fields of the task. A 
 done or deleted like any other, and Back is read from `later_until`, so nothing about it is kept apart
 (`src/core/later.ts`).
 
+A practice is kept until it's deleted, and `was`, what held before each change of its days or count, each pause and each
+resume, keeps its last 8 entries. Whether a practice is being kept is read from the sessions and answers of the last
+eight weeks (`src/core/kept.ts`) and stored nowhere.
+
 The diagnostic log that **Settings > Diagnostics** exports is not synced data and none of these periods apply to it. Each
 device keeps its own in the page's local storage, never sent: the newest 2,000 entries from the last 7 days
 (`frontend/src/core/diagnosticLog.ts`). It holds errors, syncs and the app's comings and goings, and nothing anyone

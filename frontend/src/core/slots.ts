@@ -2,22 +2,25 @@
 // Everything works on local dates and minutes after midnight, so evenings stay put across daylight saving.
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
+import { isClock, parseClock } from './clock';
 import type { Clock } from './clock';
 import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
 import type { Sql } from './db';
 import { blocksInRange } from './queries';
 import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
-import { CALENDAR_ID, getRecord, getSettings, listRecords, sessionDay, weekPlanId } from './records';
+import { CALENDAR_ID, getRecord, getSettings, listRecords, same, sessionDay, weekPlanId } from './records';
 import type {
   AvailabilityBlock,
   AvoidedSlot,
   BlockResult,
   CalendarSource,
   CalendarState,
+  Fields,
   Instant,
   LocalDate,
   Minutes,
+  PastPlan,
   Practice,
   TaskKind,
   TimeOfDay,
@@ -535,6 +538,44 @@ export function whyNot(date: LocalDate, want: TimeOfDay, length: Minutes, ctx: S
 /** What takes a time on a day, the first event or block there, by its title. */
 export function takenBy(date: LocalDate, start: TimeOfDay, end: TimeOfDay, ctx: SlotContext): string | undefined {
   return [...ctx.busy, ...ctx.placed].find((x) => x.date === date && x.start < end && start < x.end)?.title ?? undefined;
+}
+
+/** What a practice's days or count ask for, whether it's paused or not. */
+export const practicePlan = (p: Practice): Omit<PastPlan, 'until'> =>
+  p.per === 'day' ? { days: [...practiceDays(p)].sort((a, b) => a - b) } : { sessions: weeklySessions(p) };
+
+const held = (p: Practice): Omit<PastPlan, 'until'> => (p.state === 'paused' ? { paused: true } : practicePlan(p));
+
+/** Whether the same held. Field by field, since a sync can bring an entry's back in another order. */
+export const samePlan = (a: Omit<PastPlan, 'until'>, b: Omit<PastPlan, 'until'>) => same(a.days, b.days) && same(a.sessions, b.sessions) && !!a.paused === !!b.paused;
+
+/** The entries a practice's `was` keeps. */
+const MAX_WAS = 8;
+
+/**
+ * The fields of a change to a practice as it stands, with `was` when they change its days or count, pause it or resume
+ * it. Every such write goes through here, so that Undo takes the entry off again. What held for part of a day held on no
+ * day, so a second change in a day adds nothing, and one back to what held before the first takes that entry off.
+ */
+export function withWas(p: Practice, fields: Fields<'practice'>, clock: Clock): Fields<'practice'> {
+  const before = held(p);
+  const after = held({ ...p, ...fields } as Practice);
+  if (samePlan(before, after)) return fields;
+  const until = today(clock);
+  const was = Array.isArray(p.was) ? p.was : [];
+  if (was[0]?.until !== until) return { ...fields, was: [{ until, ...before }, ...was].slice(0, MAX_WAS) };
+  return samePlan(was[0], after) ? { ...fields, was: was.slice(1) } : fields;
+}
+
+/**
+ * A practice's `was`, with the plan that held until a pause under way when an app from before `was` paused it. The
+ * state's clock is then later than `was`'s, and gives the day. Without it, all the time before would read as the pause.
+ */
+export function wasOf(p: Practice, clocks: { state?: string | null; was?: string | null }, zone: string): PastPlan[] {
+  const was = Array.isArray(p.was) ? p.was : [];
+  if (p.state !== 'paused' || !isClock(clocks.state) || clocks.state <= (clocks.was ?? '')) return was;
+  const until = localDate(parseClock(clocks.state).wall, zone);
+  return was[0] && was[0].until >= until ? was : [{ until, ...practicePlan(p) }, ...was];
 }
 
 export interface PracticeLeft {

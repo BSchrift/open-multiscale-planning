@@ -624,6 +624,36 @@ test.describe('one device', () => {
     expect(errors).toEqual([]);
   });
 
+  test("what held for a practice before a change, and Keep it as it is: the bundle before changes its days and pauses it, and keeps both", async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('new')]);
+    let page = await launch(context, 'new', errors);
+    // As the update stores them: three times a week, a pause to Oct 7, set days since, and Keep it as it is after that.
+    const kept = { was: [{ until: '2026-10-07', paused: true }, { until: '2026-10-01', sessions: 3 }], kept_as_is_at: '2026-10-20T16:00:00Z' };
+    await openSeeded(page, [...week, { type: 'practice', id: 'pr4', fields: { title: 'Evening stretch', target_min: 30, per: 'day', days: [0, 2], state: 'active', ...kept } }]);
+    const stored = () => readRecord(page, 'practice', 'pr4');
+    expect(await stored()).toMatchObject(kept);
+
+    page = await relaunch(page, 'old', errors);
+    await openLoosePractice(page, 'Evening stretch');
+    await page.getByRole('button', { name: 'Weekdays', exact: true }).click();
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    if (await save.isVisible()) await save.click();
+    await expect.poll(async () => (await stored())?.days).toEqual([0, 1, 2, 3, 4]);
+    expect(await stored()).toMatchObject(kept);
+    await openLoosePractice(page, 'Evening stretch');
+    await page.getByRole('button', { name: /^Pause( practice)?$/ }).click();
+    await expect.poll(async () => (await stored())?.state).toBe('paused');
+    await page.keyboard.press('Escape');
+    expect(await stored()).toMatchObject(kept);
+    await everyScreen(page);
+
+    page = await relaunch(page, 'new', errors);
+    expect(await stored()).toMatchObject({ days: [0, 1, 2, 3, 4], state: 'paused', ...kept });
+    await everyScreen(page);
+    expect(errors).toEqual([]);
+  });
+
   test('the update places a practice at its set times; the bundle before shows them, takes one off and moves one, and the update leaves both', async ({ context }) => {
     const errors: string[] = [];
     await context.addCookies([bundle('new')]);

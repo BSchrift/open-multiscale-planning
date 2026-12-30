@@ -2,13 +2,18 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from './clock';
+import type { Clock } from './clock';
+import { DAY_MS } from './dates';
 import { createDb, getMeta, META, openDb, setMeta } from './db';
 import type { Db, DbChange } from './db';
 import { sweepOrphans } from './attachments';
+import { keepAsIs } from './kept';
+import { applyPlanChange } from './plan';
 import { applyRemote, getRecord, transact } from './records';
+import { withWas } from './slots';
 import { apiRequest, createHttpSend, createRateLimit, retryAt, runSync, SyncError, syncStatus } from './sync';
 import { fakeSyncServer } from './sync-testing';
-import type { FieldChange, RecordChange } from './types';
+import type { FieldChange, Fields, RecordChange } from './types';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 
 const NOW = Date.parse('2026-11-02T15:00:00Z');
@@ -793,6 +798,36 @@ describe('two replicas', () => {
     expect(results[0]!.find((r) => r.id === 'shared-task')!.data).toMatchObject({ title: 'B wrote this later', remaining_min: 20, estimate_min: 30 });
     expect(results[0]!.find((r) => r.id === 'only-a')!.data).toMatchObject({ deleted_at: expect.any(String) });
     expect(results[0]!.find((r) => r.id === 'only-b')).toBeDefined();
+  });
+
+  it("keep a practice's was and kept_as_is_at, each changed on one of them", async () => {
+    const [a, b, s] = [await openTestDb(), await openTestDb(), server()];
+    const at = (days: number) => fixedClock(NOW + days * DAY_MS);
+    const change = (db: Db, clock: Clock, to: Fields<'practice'>) =>
+      transact(db, clock, async (w) => applyPlanChange(w, { writes: [{ type: 'practice', id: 'run', fields: withWas((await getRecord(w.sql, 'practice', 'run'))!, to, clock) }] }));
+    const settle = async () => {
+      for (const db of [a, b, a]) await runSync(db, s.send);
+      const [onA, onB] = [await getRecord(a, 'practice', 'run'), await getRecord(b, 'practice', 'run')];
+      expect(onA).toEqual(onB);
+      return onA;
+    };
+    clock.set(NOW + 3 * DAY_MS);
+    try {
+      await transact(a, at(0), (w) => w.create('practice', { title: 'Run', state: 'active', per: 'week', sessions: 3, target_min: 90 }, 'run'));
+      await settle();
+      await change(a, at(1), { sessions: 2, target_min: 60 });
+      const kept = await transact(b, at(1), (w) => keepAsIs(w, 'run', at(1)));
+      expect(await settle()).toMatchObject({ sessions: 2, was: [{ until: '2026-11-03', sessions: 3 }], kept_as_is_at: '2026-11-03T15:00:00Z' });
+      // Undone on the device that pressed it, the other device's change stays.
+      await transact(b, at(1.5), (w) => applyPlanChange(w, kept));
+      expect(await settle()).toMatchObject({ sessions: 2, was: [{ until: '2026-11-03', sessions: 3 }], kept_as_is_at: null });
+      // Both changed before either syncs: the later change and its list win, and the other's entry is lost.
+      await change(a, at(2), { sessions: 1, target_min: 30 });
+      await change(b, at(3), { sessions: 4, target_min: 120 });
+      expect(await settle()).toMatchObject({ sessions: 4, target_min: 120, was: [{ until: '2026-11-05', sessions: 2 }, { until: '2026-11-03', sessions: 3 }] });
+    } finally {
+      clock.set(NOW);
+    }
   });
 
   it('converge when server pages arrive in any order, with repeats', async () => {

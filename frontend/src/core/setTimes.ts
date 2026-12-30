@@ -27,9 +27,9 @@ import { blocksInRange, weekPractices } from './queries';
 import type { BlockRow } from './queries';
 import { dueBlockId, getRecord, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
-import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, weekContext, whyNot } from './slots';
+import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, wasOf, weekContext, whyNot, withWas } from './slots';
 import type { SlotContext, Span } from './slots';
-import type { LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
+import type { Fields, LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
 /** The days set times fill in by themselves: today to the end of this week, and next week once its planning appears. */
 export function setTimesDays(clock: Clock): LocalDate[] {
@@ -376,7 +376,9 @@ const SESSIONS_AHEAD = `
  * pause is written first, so Resume can tell what it took off from what was off before. Returns the exact reverse.
  */
 export async function pausePractice(w: Writer, practiceId: string, clock: Clock): Promise<PlanChange & { off: number }> {
-  const state = await applyPlanChange(w, { writes: [{ type: 'practice', id: practiceId, fields: { state: 'paused' } }] });
+  const practice = await getRecord(w.sql, 'practice', practiceId);
+  const paused: Fields<'practice'> = { state: 'paused' };
+  const state = await applyPlanChange(w, { writes: [{ type: 'practice', id: practiceId, fields: practice ? withWas(practice, paused, clock) : paused }] });
   const ahead = (await w.sql.all<{ id: string; cancelled: number | null }>(SESSIONS_AHEAD, { id: practiceId, now: nowInstant(clock) })).filter((b) => !b.cancelled);
   const off = await applyPlanChange(w, { writes: ahead.map((b): RecordWrite => ({ type: 'time_block', id: b.id, fields: { cancelled: true } })) });
   return { writes: [...off.writes, ...state.writes], off: ahead.length };
@@ -391,11 +393,12 @@ export async function resumePractice(w: Writer, practiceId: string, clock: Clock
   const zone = clock.zone();
   const practice = await getRecord(w.sql, 'practice', practiceId);
   if (!practice) return { writes: [], back: 0 };
-  const pausedAt = (await w.sql.get<{ clock: string | null }>("SELECT json_extract(clocks, '$.state') AS clock FROM records WHERE id = :id", { id: practiceId }))?.clock ?? '';
+  const clocks = await w.sql.get<{ state: string | null; was: string | null }>("SELECT json_extract(clocks, '$.state') AS state, json_extract(clocks, '$.was') AS was FROM records WHERE id = :id", { id: practiceId });
+  const pausedAt = clocks?.state ?? '';
   const ahead = (await w.sql.all<{ id: string; start: string; end: string; cancelled: number | null }>(SESSIONS_AHEAD, { id: practiceId, now: nowInstant(clock) })).filter(
     (b) => b.cancelled,
   );
-  const clocks = new Map(
+  const taken = new Map(
     (
       await w.sql.all<{ id: string; clock: string | null }>(
         `SELECT id, json_extract(clocks, '$.cancelled') AS clock FROM records WHERE id IN (${ahead.map((_, i) => `:id${i}`).join(', ') || "''"})`,
@@ -406,7 +409,7 @@ export async function resumePractice(w: Writer, practiceId: string, clock: Clock
   const live = { ...practice, state: 'active' as const };
   const reverse: RecordWrite[] = [];
   const contexts = new Map<LocalDate, SlotContext>();
-  for (const b of ahead.filter((x) => (clocks.get(x.id) ?? '') >= pausedAt)) {
+  for (const b of ahead.filter((x) => (taken.get(x.id) ?? '') >= pausedAt)) {
     const date = localDate(b.start, zone);
     const week = weekStart(date);
     const ctx = contexts.get(week) ?? (await weekContext(w.sql, week, clock)).ctx;
@@ -419,7 +422,8 @@ export async function resumePractice(w: Writer, practiceId: string, clock: Clock
     contexts.set(week, { ...ctx, placed: [...ctx.placed, { ...sessionSpan(live, b.id, date, start), end: start + blockMinutes(b) }] });
   }
   const placed = await placeSetTimes(w, clock, live);
-  const state = await applyPlanChange(w, { writes: [{ type: 'practice', id: practiceId, fields: { state: 'active' } }] });
+  const active = withWas({ ...practice, was: wasOf(practice, clocks ?? {}, zone) }, { state: 'active' }, clock);
+  const state = await applyPlanChange(w, { writes: [{ type: 'practice', id: practiceId, fields: active }] });
   return { writes: [...state.writes, ...placed.writes, ...reverse], back: reverse.length + placed.placed.length };
 }
 

@@ -55,6 +55,7 @@ export interface DbChange {
 }
 
 const tagVersions = new WeakMap<Sql, number>();
+const recordVersions = new WeakMap<Sql, number>();
 // Each Db.reading's database.
 const readingFrom = new WeakMap<Sql, Db>();
 
@@ -64,6 +65,11 @@ const readingFrom = new WeakMap<Sql, Db>();
  */
 export function tagsVersion(sql: Sql): number | undefined {
   return tagVersions.get(sql);
+}
+
+/** How many changes there have been to a database's records, for kept.loadKept. Undefined as tagsVersion is. */
+export function recordsVersion(sql: Sql): number | undefined {
+  return recordVersions.get(sql);
 }
 
 /** The database a Db.reading reads, for what screens share across reads; any other Sql as it is. */
@@ -187,7 +193,10 @@ export function createDb(driver: SqlDriver): Db {
     },
     notifyChanged(change) {
       // Counted before any listener runs, so a screen that reads tags for this change reads them again.
-      if (change.source !== 'status' && change.tags !== false) tagVersions.set(db, (tagVersions.get(db) ?? 0) + 1);
+      if (change.source !== 'status') {
+        recordVersions.set(db, (recordVersions.get(db) ?? 0) + 1);
+        if (change.tags !== false) tagVersions.set(db, (tagVersions.get(db) ?? 0) + 1);
+      }
       // The write has already committed, so a listener's bug must not make it look failed.
       for (const listener of [...listeners]) {
         try {
@@ -216,6 +225,7 @@ export function createDb(driver: SqlDriver): Db {
     close: () => read(() => driver.close()),
   };
   tagVersions.set(db, 0);
+  recordVersions.set(db, 0);
   return db;
 }
 
@@ -273,7 +283,7 @@ export const RECORD_FIELDS = {
   ],
   calendar: ['connected', 'calendar_id', 'events', 'synced_at', 'last_error', 'deleted_at'],
   calendar_source: ['google_id', 'name', 'mode', 'deleted_at'],
-  practice: ['objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'sessions', 'day_times', 'state', 'deleted_at'],
+  practice: ['objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'sessions', 'day_times', 'state', 'was', 'kept_as_is_at', 'deleted_at'],
   attachment: ['task_id', 'memo_id', 'kind', 'name', 'url', 'size', 'type', 'sha256', 'uploaded_at', 'deleted_at'],
   memo: ['title', 'body', 'saved_on', 'home', 'show_on', 'tags', 'deleted_at'],
 } as const satisfies { [K in RecordType]: readonly Exclude<keyof RecordMap[K], 'id'>[] };

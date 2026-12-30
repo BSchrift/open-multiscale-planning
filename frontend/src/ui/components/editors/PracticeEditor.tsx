@@ -11,10 +11,10 @@ import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, wee
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { weekPractices } from '../../../core/queries';
-import { newId, sessionDay } from '../../../core/records';
+import { getRecord, newId, sessionDay } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { atSetTime, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
-import { backupTimes } from '../../../core/slots';
+import { backupTimes, withWas } from '../../../core/slots';
 import { endPractice } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
@@ -257,7 +257,9 @@ export function usePracticeDraft(
     const text = scheduled ? `${first}${staysLine(ahead, next.schedule)}` : first;
     // Its sessions follow a new schedule in the same write, and the same toast says what they did.
     const build = async (w: Writer): Promise<SaidChange> => {
-      const back = await applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields }] });
+      // As the record stands now, for what held until this change.
+      const stored = (await getRecord(w.sql, 'practice', p.id)) ?? p;
+      const back = await applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields: withWas(stored, fields, clock) }] });
       if (!scheduled) return { ...back, said: text };
       const follow = await followSetTimes(w, p, { ...p, ...fields }, clock);
       const more = followMessage(follow);

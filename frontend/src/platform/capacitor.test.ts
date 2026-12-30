@@ -385,6 +385,21 @@ describe('notifications', () => {
     expect(LocalNotifications.removeAllDeliveredNotifications).toHaveBeenCalled();
   });
 
+  it('clear waits for a list still being set, so none of it outlives an erase', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    const setting = notifications.replaceAll([reminder()]);
+    await notifications.clear();
+    await setting;
+    expect(native.pending).toEqual([]);
+    // Nor does one that fails stop the next.
+    vi.mocked(LocalNotifications.schedule).mockRejectedValueOnce(new Error('Notification is missing a title.'));
+    const failing = notifications.replaceAll([reminder()]).catch(() => 'failed');
+    await notifications.clear();
+    expect(await failing).toBe('failed');
+    await notifications.replaceAll([reminder()]);
+    expect(pendingIds()).toHaveLength(1);
+  });
+
   it('reads back what is pending', async () => {
     native.pending = [{ id: 1, extra: { reminder: reminder() } }];
     const { notifications } = await createCapacitorPlatform();

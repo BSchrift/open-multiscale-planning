@@ -179,6 +179,12 @@ export function useReminders(): void {
 
   // One at a time and in order, so an older list can never land after a newer one.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+  // Gone from the screen, as on signing out, which may be erasing them: no list still waiting its turn is set.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   const asked = useRef(false);
   // What replaceAll was given, while it can still be showing.
   const sent = useRef<Reminder[]>([]);
@@ -212,10 +218,11 @@ export function useReminders(): void {
     chain.current = chain.current
       .then(async () => {
         // Asked once there's something to remind about, rather than at first launch with an empty plan.
-        if (list.length > 0 && !asked.current) {
+        if (list.length > 0 && !asked.current && !gone.current) {
           asked.current = true;
           await platform.notifications.requestPermission();
         }
+        if (gone.current) return;
         await platform.notifications.replaceAll(list);
         if (closing.length > 0) await platform.notifications.cancel(closing);
       })

@@ -80,8 +80,12 @@ export function createAuth(deps: AuthDeps) {
     return tokens.remove(SESSION_KEY);
   };
 
-  /** Forgets the tokens, and returns them for the rest of signing out. */
+  /**
+   * Forgets the tokens, and returns them for the rest of signing out. A sign-in under way goes too: one begun before a
+   * sign out and finished after it would bring the plan back.
+   */
   const forget = async () => {
+    await tokens.remove(PENDING_KEY);
     const session = await readSession();
     await expire();
     return session;

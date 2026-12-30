@@ -8,6 +8,10 @@
 // The press is kept in the meta table before anything else happens, and from then on only the page it was made in may
 // show the plan, until Cancel or a sign-in. So a tab closed part way never shows it again: the next page to open calls
 // finish instead (ui/screens/setup), which tries to sync what's left once more.
+//
+// A browser can hold two databases, one on OPFS and one in IndexedDB for a load where it refuses OPFS (platform/web.ts),
+// and signing out erases the one that's open. So the press is noted beside the sign-in too, which both share: a database
+// that opens without it, where the browser has it, was signed out of as well, and finish erases that one in its turn.
 
 import type { Auth } from './auth';
 import { getMeta, META, setMeta } from './db';
@@ -17,6 +21,8 @@ import type { SyncErrorCode } from './sync';
 
 /** How long the last sync may go without an answer from the server, or a file's bytes going, before it's given up. */
 const STALLED_MS = 10_000;
+/** The press, beside the sign-in. */
+export const SIGNED_OUT_KEY = 'signed-out';
 
 export type SigningOut = ReturnType<typeof createSigningOut>;
 
@@ -39,10 +45,12 @@ export function createSigningOut(deps: {
   home: string;
   /** Takes this tab to a URL. */
   goTo?(url: string): void;
-  /** Writes the database's last changes to disk, where they wait. */
+  /** Writes the database's last changes to disk, where they wait. Rejects when it can't. */
   save?(): Promise<void>;
+  /** Where the sign-in is kept, in a browser, whichever database is open. */
+  shared?: { get(key: string): Promise<string | null>; set(key: string, value: string): Promise<void>; remove(key: string): Promise<void> };
 }) {
-  const { db, auth } = deps;
+  const { db, auth, shared } = deps;
   /** The press this page is at, which may still ask, so it goes on showing the plan. */
   let asking: object | null = null;
   /** What the person agreed to lose, once they've gone ahead in this page. */
@@ -51,7 +59,14 @@ export function createSigningOut(deps: {
 
   const unsynced = async () => unsyncedIds(db, await deps.fileIds());
   const allAgreed = (ids: readonly string[]) => ids.every((id) => agreed?.includes(id));
+  /** This database missed a sign out: it does its part now. */
+  const opened = (async () => {
+    if ((await shared?.get(SIGNED_OUT_KEY)) && !(await getMeta(db, META.signingOut))) await setMeta(db, META.signingOut, 'pressed');
+  })().catch((error: unknown) => console.error('Reading whether this browser was signed out failed', error));
   const note = async (state: 'pressed' | 'done' | null) => {
+    await opened;
+    // The shared one first, so a page closed between the two is followed by one that finds it.
+    await (state ? shared?.set(SIGNED_OUT_KEY, '1') : shared?.remove(SIGNED_OUT_KEY));
     if (state) await setMeta(db, META.signingOut, state);
     else await db.run('DELETE FROM meta WHERE key = :key', { key: META.signingOut });
     await deps.save?.();
@@ -100,6 +115,8 @@ export function createSigningOut(deps: {
       return deps.erase(async (sql) => (await getMeta(sql, META.signingOut)) !== null && allAgreed(await unsyncedIds(sql, files)));
     });
     if (!erased) return false;
+    // Not done until the disk has it: until then this page, or the next, still has it to do.
+    await deps.save?.();
     await note('done');
     // Not from a page that opened to find it all but done: the sign-in service was told, or a sign-in there asks for the
     // password. Nor where the service can't be reached, as offline, where the tab would only show the browser's error.
@@ -113,7 +130,10 @@ export function createSigningOut(deps: {
 
   return {
     /** Null while the plan may show. Once Sign out has gone ahead, or a page closed part way: 'pressed', then 'done'. */
-    state: async (sql: Sql) => (asking ? null : ((await getMeta(sql, META.signingOut)) as 'pressed' | 'done' | null)),
+    async state(sql: Sql): Promise<'pressed' | 'done' | null> {
+      await opened;
+      return asking ? null : ((await getMeta(sql, META.signingOut)) as 'pressed' | 'done' | null);
+    },
     /** The ids of the records with changes that haven't synced, and of photos and files kept here that haven't uploaded. */
     unsynced,
     /** Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. */

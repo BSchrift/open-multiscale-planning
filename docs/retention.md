@@ -350,6 +350,9 @@ reserving here.
   many changes are waiting, with a sign-in or a button to erase them. Then the tab goes through the sign-in service's
   own sign-out and comes back to a fresh page. Offline that waits for the next sign-in there, which goes through it
   first.
+- **A browser can hold a second copy,** in IndexedDB beside the one on OPFS, from a load where it refused OPFS
+  ([web.ts](../frontend/src/platform/web.ts)). The press is noted beside the sign-in too, which both share, so the other
+  copy is erased, or asked about, the next time it's opened.
 - A browser whose sign-in ran out keeps its copy, since nobody chose to clear it. Settings and that page have a button
   that erases it.
 - Out of reach: files someone downloaded, passwords the browser saved, and copies of photos the browser itself cached

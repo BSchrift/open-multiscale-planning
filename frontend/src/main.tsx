@@ -42,10 +42,9 @@ createPlatform(__APP_CONFIG__.env).then(
           const loaded = await Promise.all(Object.values(AREAS).map((a) => a.Screen.preload?.() ?? true));
           if (loaded.includes(false)) throw new Error("A screen's code didn't load");
         },
-        // An old one has the lowest clock, as if written long ago, for what counts from when a field was.
-        multiscaleSeed: (records: readonly { type: RecordType; id?: string; fields: Fields<RecordType>; old?: true }[]) =>
+        multiscaleSeed: (records: readonly { type: RecordType; id?: string; fields: Fields<RecordType> }[]) =>
           transact(platform.db, systemClock, async (w) => {
-            for (const r of records) await (r.old ? w.automatic : w).create(r.type, r.fields, r.id);
+            for (const r of records) await w.create(r.type, r.fields, r.id);
           }),
         multiscaleRecord: (type: RecordType, id: string) => getRecord(platform.db, type, id),
         // A history straight into the database, as a sync would apply it, clocks and all (core/history-testing.ts).

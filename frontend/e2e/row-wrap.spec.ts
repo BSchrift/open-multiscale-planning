@@ -173,3 +173,19 @@ test('Done and One offs: a long name and a long link wrap inside the name, the t
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scroll').toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.screenshot({ path: info.outputPath(`oneoffs-${info.project.name}.png`), fullPage: !phone });
 });
+
+// With how many tasks have no estimate, a status can say more than fits between its pill and Mark done.
+test("on phone, a status with a lot to say goes under its pill, rather than a word or two to a line beside Mark done", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's page");
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    records[0]!,
+    { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Paint the fence', state: 'active', start: '2026-09-01', end: '2026-10-27' } },
+    task('t1', 'Buy paint', { estimate_min: 30 }),
+    ...Array.from({ length: 9 }, (_, i) => task(`n${i}`, `Panel ${i + 1}`, { estimate_min: null })),
+  ]);
+  await openProject(page, true, 'Keep the house', 'Paint the fence');
+  const words = pane(page, 'Plan').getByText('Should have ended 6 days ago; 30m left, 9 with no estimate');
+  await expect(words).toBeVisible();
+  expect((await lines(words)).count).toBeLessThanOrEqual(3);
+});

@@ -385,3 +385,7 @@
 [data-layout='phone'] .scrim:has(+ .sheet.plsheet) {
   z-index: calc(var(--z-overlay) + 2);
 }
+
+[data-layout='phone'] .sheet .pastacts .btn {
+  flex: 1 1 auto;
+}

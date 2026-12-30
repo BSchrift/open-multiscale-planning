@@ -60,7 +60,7 @@ async function open(fields: Partial<Practice> = {}, layout: 'desktop' | 'phone' 
 describe('the practice editor', () => {
   it('makes every weekday at 7am in two taps, stored as before', async () => {
     const e = await open();
-    expect(within(e.editor).getByRole('radio', { name: 'Set days' })).toBeChecked();
+    expect(within(e.editor).getByRole('button', { name: 'Set days' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(e.days()).getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Weekdays' }));
     expect(within(e.editor).getByText('30m every weekday, around 7am')).toBeVisible();
@@ -109,15 +109,15 @@ describe('the practice editor', () => {
 
   it('makes 3 times a week, any days, and switching back keeps the days', async () => {
     const e = await open({ days: [0, 1, 4] });
-    await userEvent.click(within(e.editor).getByRole('radio', { name: 'Times a week' }));
+    await userEvent.click(within(e.editor).getByRole('button', { name: 'Times a week' }));
     // The count starts at the number of days chosen, and the days stay as the ones to go first.
     expect(e.editor.querySelector('.stepval')).toHaveTextContent('3 times a week');
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
     expect(e.editor.querySelector('.stepval')!.lastChild).toHaveTextContent('times a week');
     expect(e.day('Friday')).toBeChecked();
-    await userEvent.click(within(e.editor).getByRole('radio', { name: 'Set days' }));
+    await userEvent.click(within(e.editor).getByRole('button', { name: 'Set days' }));
     expect(within(e.days()).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Tuesday', 'Friday']);
-    await userEvent.click(within(e.editor).getByRole('radio', { name: 'Times a week' }));
+    await userEvent.click(within(e.editor).getByRole('button', { name: 'Times a week' }));
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Every day' }));
     expect(within(e.editor).getByText(/^On any days\. Planning spreads them out, one a day at most\.$/)).toBeVisible();
     expect(within(e.editor).getByText('3 sessions, 1h 30m a week')).toBeVisible();
@@ -130,8 +130,8 @@ describe('the practice editor', () => {
 
   it('at any time but for Mondays, says so and keeps it through another change, until Any time is chosen afresh', async () => {
     const e = await open({ preferred_times: [], day_times: MON_8PM });
-    const pick = (name: string) => userEvent.click(within(e.editor).getByRole('radio', { name }));
-    expect(within(e.editor).getByRole('radio', { name: 'Any time' })).toBeChecked();
+    const pick = (name: string) => userEvent.click(within(e.editor).getByRole('button', { name }));
+    expect(within(e.editor).getByRole('button', { name: 'Any time' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(e.editor).getByText('30m every day: Mon around 8pm, other days any time')).toBeVisible();
     await userEvent.click(e.day('Sunday'));
     expect(within(e.editor).getByText('30m on Mon around 8pm, Tue, Wed, Thu, Fri and Sat any time')).toBeVisible();
@@ -148,7 +148,7 @@ describe('the practice editor', () => {
 
   it('a count can prefer some days, which planning tries first', async () => {
     const e = await open({ per: 'week', target_min: 90, sessions: 3 });
-    expect(within(e.editor).getByRole('radio', { name: 'Times a week' })).toBeChecked();
+    expect(within(e.editor).getByRole('button', { name: 'Times a week' })).toHaveAttribute('aria-pressed', 'true');
     for (const name of ['Tuesday', 'Thursday', 'Saturday', 'Sunday']) await userEvent.click(e.day(name));
     expect(within(e.editor).getByText(/^Mon, Wed and Fri first\. Planning spreads them out/)).toBeVisible();
     expect(within(e.editor).getByText('3 times a week, 30m each, preferably on Mon, Wed and Fri, around 7am')).toBeVisible();
@@ -181,7 +181,7 @@ describe('the practice editor', () => {
 
   it('opening an older weekly practice shows the sessions it works out to, and saving a new name rewrites nothing else', async () => {
     const e = await open({ per: 'week', target_min: 130, preferred_times: [420, 600] });
-    expect(within(e.editor).getByRole('radio', { name: 'Times a week' })).toBeChecked();
+    expect(within(e.editor).getByRole('button', { name: 'Times a week' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(e.editor).getByRole('slider', { name: 'Each session' })).toHaveAttribute('aria-valuetext', '45 minutes');
     await userEvent.click(within(e.editor).getByRole('button', { name: 'Rename Morning run' }));
     const name = within(e.editor).getByLabelText('Name');
@@ -269,7 +269,7 @@ describe('the practice editor', () => {
 
   it('on phone, the chips and fill-in buttons are in the popup, and Any time drops the time', async () => {
     const e = await open({}, 'phone');
-    await userEvent.click(within(e.editor).getByRole('radio', { name: 'Any time' }));
+    await userEvent.click(within(e.editor).getByRole('button', { name: 'Any time' }));
     expect(within(e.editor).queryByLabelText('Usual time')).toBeNull();
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Weekends' }));
     await e.save();
@@ -286,7 +286,7 @@ describe('Add practice', () => {
     const form = screen.getByRole('form', { name: 'Add practice' });
     expect(within(form).getByText('30m every day, around 7am')).toBeVisible();
     await userEvent.type(within(form).getByLabelText('Name'), 'Stretching');
-    await userEvent.click(within(form).getByRole('radio', { name: 'Times a week' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Times a week' }));
     for (let i = 0; i < 4; i++) await userEvent.click(within(form).getByRole('button', { name: 'One fewer time a week' }));
     await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
     const added = (await t.db.all<{ data: string }>("SELECT data FROM records WHERE type = 'practice'")).map((r) => JSON.parse(r.data) as Practice);

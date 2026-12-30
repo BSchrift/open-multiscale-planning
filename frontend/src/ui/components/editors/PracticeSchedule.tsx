@@ -11,6 +11,8 @@ import { practiceDays, practiceTime, sessionLength, storedDayTimes, usualTime, w
 import type { Fields, LocalDate, Minutes, Practice, TimeOfDay, Weekday } from '../../../core/types';
 import { DayChips } from '../DayChips';
 import { Button } from '../ds/Button';
+import { Segmented } from '../ds/Controls';
+import './editors.css';
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ALL: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
@@ -205,24 +207,20 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
     set({ count });
     setSaid(`${count} ${count === 1 ? 'time' : 'times'} a week`);
   };
-  const radio = (name: string, checked: boolean, label: string, pick: () => void) => (
-    <label className={checked ? 'seg on' : 'seg'}>
-      <input type="radio" name={`${id}-${name}`} checked={checked} onChange={pick} />
-      <span>{label}</span>
-    </label>
+  const choice = <T extends string>(label: string, options: readonly (readonly [T, string])[], value: T, pick: (to: T) => void) => (
+    <>
+      <div className="small quiet" aria-hidden="true">
+        {label}
+      </div>
+      <Segmented wide label={label} options={options} value={value} onChange={(to) => to !== value && pick(to)} />
+    </>
   );
   const chips = (legend: string) => <DayChips legend={legend} days={s.days} onChange={(days) => set({ days })} error={props.daysError} firstRef={props.mondayRef} />;
   const btn = { size: 'compact' as const };
 
   return (
     <div className="stack8 schedfields">
-      <fieldset className="plainset stack8">
-        <legend className="small quiet">How often</legend>
-        <div className="segrow">
-          {radio('mode', s.mode === 'days', 'Set days', () => set({ mode: 'days' }))}
-          {radio('mode', s.mode === 'times', 'Times a week', () => set({ mode: 'times', count: Math.min(7, Math.max(1, s.days.length)) }))}
-        </div>
-      </fieldset>
+      {choice('How often', [['days', 'Set days'], ['times', 'Times a week']], s.mode, (mode) => set(mode === 'days' ? { mode } : { mode, count: Math.min(7, Math.max(1, s.days.length)) }))}
       {s.mode === 'days' ? (
         chips('Days')
       ) : (
@@ -271,12 +269,8 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           {`${sessions} ${sessions === 1 ? 'session' : 'sessions'}, ${formatMinutes(sessions * s.length)} a week`}
         </div>
       </div>
-      <fieldset className="plainset stack8">
-        <legend className="small quiet">Time</legend>
-        <div className="segrow">
-          {radio('timed', s.timed, 'Around a time', () => setTimed(true))}
-          {radio('timed', !s.timed, 'Any time', () => setTimed(false))}
-        </div>
+      <div className="stack8">
+        {choice('Time', [['around', 'Around a time'], ['any', 'Any time']], s.timed ? 'around' : 'any', (to) => setTimed(to === 'around'))}
         {s.timed && (
           <>
             <div className="stack8">
@@ -335,7 +329,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
             )}
           </>
         )}
-      </fieldset>
+      </div>
       <p className="rulebox">
         <span aria-hidden="true">
           <span className="rulelabel">Summary</span> <span className="ruletext">{scheduleRule(s)}</span>

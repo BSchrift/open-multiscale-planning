@@ -22,6 +22,7 @@ import { NotesField } from '../../components/notes/NotesField';
 import { useToast } from '../../components/Toast';
 import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
+import './notes.css';
 import { PopupShell } from '../task/PopupShell';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';

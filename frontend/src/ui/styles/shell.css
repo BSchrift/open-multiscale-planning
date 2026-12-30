@@ -1227,7 +1227,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   padding-inline: var(--space-2);
 }
 
-[data-text='large'] :is(.seg:not(.segrow > .seg), .pillrow, .offer, .capbtns, .flowbot) {
+[data-text='large'] :is(.seg, .pillrow, .offer, .capbtns, .flowbot) {
   flex-wrap: wrap;
 }
 

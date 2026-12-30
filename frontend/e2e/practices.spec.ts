@@ -80,7 +80,7 @@ test('Times a week with a longer session and no set time saves as one line, and 
   const phone = info.project.name === 'phone';
   const { errors, open } = await openPractice(page);
   let editor = await open();
-  await editor.getByRole('radio', { name: 'Times a week' }).click();
+  await editor.getByRole('button', { name: 'Times a week' }).click();
   const fewer = editor.getByRole('button', { name: 'One fewer time a week' });
   const more = editor.getByRole('button', { name: 'One more time a week' });
   if (phone) for (const step of [fewer, more]) await expectTapTarget(step);
@@ -97,15 +97,15 @@ test('Times a week with a longer session and no set time saves as one line, and 
   await length.fill('30');
   await expect(length).toHaveAttribute('aria-valuetext', '30 minutes');
   await expect(editor.getByText('3 sessions, 1h 30m a week')).toBeVisible();
-  await editor.getByRole('radio', { name: 'Any time' }).click();
+  await editor.getByRole('button', { name: 'Any time' }).click();
   await expect(editor.getByLabel('Usual time')).toHaveCount(0);
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved Stretch: 3 times a week, 30m each, preferably on weekends, any time.')).toBeVisible();
 
   editor = await open();
-  await expect(editor.getByRole('radio', { name: 'Times a week' })).toBeChecked();
+  await expect(editor.getByRole('button', { name: 'Times a week' })).toHaveAttribute('aria-pressed', 'true');
   await expect(editor.getByRole('group', { name: 'How many times' })).toContainText('3 times a week');
-  await expect(editor.getByRole('radio', { name: 'Any time' })).toBeChecked();
+  await expect(editor.getByRole('button', { name: 'Any time' })).toHaveAttribute('aria-pressed', 'true');
   await expect(editor.getByRole('slider', { name: 'Each session' })).toHaveValue('30');
   await expect(editor.getByRole('group', { name: 'Preferred days' }).getByRole('checkbox', { checked: true })).toHaveCount(2);
   await editor.getByRole('button', { name: 'Cancel' }).click();

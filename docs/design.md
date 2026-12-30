@@ -288,6 +288,12 @@ One line says it on Today, Week's day headings, a day gone by on phone, More and
 `doneWords` in `core/done.ts`. Done counts what Done lists as finished, so a block answered Done whose task isn't finished
 only adds its time. Each part shows only when there is some, and with neither there's no line.
 
+### Esc on a page
+
+Esc closes what's open, then answers what the page is asking, then goes back a page (`app/goBack.ts`). A panel in the
+page that has no focus of its own, such as a block being placed or a question about one just moved, marks its Cancel,
+Close or No with `data-esc`, and Esc presses that button.
+
 ### Hours and zoom on desktop
 
 Today opens at 48px an hour. Week rests at 32px and edits at 40px, as planning's Schedule step does. Both keep the zoom

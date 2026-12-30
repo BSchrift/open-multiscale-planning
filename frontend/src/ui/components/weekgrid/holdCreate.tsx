@@ -230,6 +230,7 @@ export function useHoldToCreate(opts: {
             // No hold to wait for, so no ring or tap: the draft grows under the pointer.
             clearTimeout(timer);
             drawing = true;
+            heldPointers.add(event.pointerId);
             from = live.current.at(x0 - box.left, y0 - box.top, el);
             return draw(m.clientX, m.clientY);
           }

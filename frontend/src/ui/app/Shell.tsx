@@ -11,6 +11,7 @@ import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
 import type { Nav, Route } from './nav';
+import type { GoBack } from './goBack';
 import type { SwipeBack } from './swipeBack';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
 import { typing, useKeyboardInset } from './keyboard';
@@ -226,8 +227,44 @@ function useSwipeBack(): Nav['behind'] {
   return peek;
 }
 
+/** Esc on a computer, and the browser's own Back on the web, go back as the Back button does (goBack.ts), loaded once the app has drawn. */
+function useOtherWaysBack() {
+  const { layout, platform } = useApp();
+  const nav = useNav();
+  const latest = useRef(nav);
+  latest.current = nav;
+  const sync = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const on: GoBack = {
+      depth: () => latest.current.depth,
+      page: () => (latest.current.flow ? null : paneNow('shown')),
+      back: () => flushSync(() => latest.current.back()),
+    };
+    const stops: (() => void)[] = [];
+    let gone = false;
+    void import('./goBack').then(
+      (m) => {
+        if (gone) return;
+        if (layout === 'desktop') stops.push(m.escBack(on));
+        if (platform.kind !== 'web') return;
+        const browser = m.browserBack(on);
+        sync.current = browser.sync;
+        stops.push(browser.stop);
+      },
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+      sync.current = null;
+      for (const stop of stops) stop();
+    };
+  }, [layout, platform]);
+  useEffect(() => sync.current?.(), [nav.depth]);
+}
+
 function Panes() {
   const nav = useNav();
+  useOtherWaysBack();
   const flowFrame = useRef<HTMLDivElement>(null);
   // At the accessibility text sizes on phone, a flow's top and bottom bars would leave its step too little room, so the
   // whole flow scrolls, bars and all, as it does on desktop.

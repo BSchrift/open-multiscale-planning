@@ -54,6 +54,8 @@ export interface Nav {
   backLabel: string | null;
   /** The page back shows, at the top of its tab once this one has gone, with its own back label; null at a tab's root. */
   behind: { tab: TabId; depth: number; backLabel: string | null } | null;
+  /** How many times back goes back, one page after another. */
+  depth: number;
   /** Names the page these params opened, once its screen has read what it's called, and again as that changes. */
   nameRoute(params: RouteParams, title: string): void;
   openFlow(area: AreaId, params?: RouteParams): void;
@@ -106,6 +108,17 @@ function behind(state: NavState): { tab: TabId; stack: Route[] } | null {
   if (stack.length < 2) return null;
   const tab = stack[stack.length - 1]!.returnTab ?? state.tab;
   return { tab, stack: tab === state.tab ? stack.slice(0, -1) : stackOf(state, tab) };
+}
+
+const goneBack = (state: NavState): NavState => {
+  const to = behind(state);
+  return to ? { ...state, stacks: { ...state.stacks, [state.tab]: stackOf(state, state.tab).slice(0, -1) }, tab: to.tab } : state;
+};
+/** How many times back goes back. */
+function depthOf(state: NavState): number {
+  let depth = 0;
+  for (let s = state; behind(s); s = goneBack(s)) depth++;
+  return depth;
 }
 
 /**
@@ -186,10 +199,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   }, [layout, move]);
 
   const goBack = useCallback((byHand: boolean) => {
-    move((s) => {
-      const to = behind(s);
-      return to ? { ...s, stacks: { ...s.stacks, [s.tab]: stackOf(s, s.tab).slice(0, -1) }, tab: to.tab } : s;
-    }, false, byHand);
+    move(goneBack, false, byHand);
   }, [move]);
   const back = useCallback(() => goBack(false), [goBack]);
   const swipedBack = useCallback(() => goBack(true), [goBack]);
@@ -218,6 +228,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       swipedBack,
       backLabel: backLabel(stack),
       behind: under && { tab: under.tab, depth: under.stack.length - 1, backLabel: backLabel(under.stack) },
+      depth: depthOf(state),
       nameRoute,
       openFlow: (area, params = {}) => setState((s) => ({ ...s, flow: { area, params } })),
       closeFlow: () => setState((s) => ({ ...s, flow: null })),

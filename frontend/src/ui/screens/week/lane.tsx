@@ -113,7 +113,7 @@ export function LaneActions(props: {
           Remove from this week
         </Button>
         {layout !== 'phone' && (
-          <Button {...btn} type="button" onClick={props.onClose}>
+          <Button {...btn} type="button" data-esc onClick={props.onClose}>
             Close
           </Button>
         )}

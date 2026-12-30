@@ -754,7 +754,7 @@ export function Placing(props: {
         <Button variant="primary" size="compact" type="button" disabled={!!props.problem} onClick={props.onPlace}>
           {props.verb ?? 'Place here'}
         </Button>
-        <Button size="compact" type="button" onClick={props.onCancel}>
+        <Button size="compact" type="button" data-esc onClick={props.onCancel}>
           Cancel
         </Button>
       </div>

@@ -88,7 +88,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
       {!phone && (
         <div className="between">
           <h2>Shift days</h2>
-          <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
+          <Button variant="icon" icon="close" label="Close" type="button" data-esc onClick={onClose} />
         </div>
       )}
       <div className="shiftchips" role="group" aria-label="Days to shift">

@@ -117,6 +117,22 @@ describe('moving between screens', () => {
     expect(way()).toBe('back');
   });
 
+  it('counts the pages there are to go back from, tabs crossed included', () => {
+    render(<NavProvider layout="desktop"><Probe /></NavProvider>);
+    expect(nav.depth).toBe(0);
+    act(() => nav.go('done', { day: '2026-11-02' }));
+    expect(nav.depth).toBe(1);
+    act(() => nav.go('plan', { project: 'p1' }));
+    expect(nav.depth).toBe(2);
+    act(() => nav.go('plan', { project: 'p2' }));
+    expect(nav.depth).toBe(3);
+    act(() => nav.back());
+    act(() => nav.back());
+    expect([at(), nav.depth]).toEqual(['done: done day=2026-11-02', 1]);
+    act(() => nav.selectTab('settings'));
+    expect(nav.depth).toBe(0);
+  });
+
   it('a second tap while the page comes in shows the next one, coming in its own way', () => {
     render(<NavProvider layout="phone"><Probe /></NavProvider>);
     act(() => nav.go('plan', { project: 'p1' }));

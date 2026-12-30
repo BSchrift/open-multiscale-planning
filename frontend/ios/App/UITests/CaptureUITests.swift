@@ -158,7 +158,8 @@ final class CaptureUITests: ShellTestCase {
         let keyboard = app.keyboards.element
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
         let project = app.webButton("Project")
-        app.tapWeb(startingWith: "Make it a…", until: project)
+        // It opens a list, so iOS doesn't call it a button.
+        app.tapLabeled(startingWith: "Make it a…", until: project)
         // A tap in the half second after the list comes does nothing, as one meant for the button under it.
         sleep(1)
         project.tap()

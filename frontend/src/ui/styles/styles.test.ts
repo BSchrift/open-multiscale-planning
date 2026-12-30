@@ -102,7 +102,7 @@ describe('the stylesheets', () => {
           return sel.split(',').flatMap((one) => {
             const last = one.replace(/:has\([^)]*\)/g, '').trim().split(/[\s>+~]+/).pop()!;
             const want = layer[last.match(/^\.([\w-]+)/)?.[1] ?? ''];
-            const on = new RegExp(`^(var\\(--z-${want}\\)|calc\\(var\\(--z-${want}\\) \\+ \\d\\))$`);
+            const on = new RegExp(`^(var\\(--z-${want}\\)|calc\\(var\\(--z-${want}\\)( \\+ 4 \\* var\\(--over, 0\\))?( \\+ \\d)?\\))$`);
             return want && !on.test(z) ? [`${file}: ${one.trim()} { z-index: ${z} }`] : [];
           });
         }),

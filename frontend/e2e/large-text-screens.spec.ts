@@ -206,7 +206,8 @@ async function opens(page: Page, what: string, seen: Set<string>, also: (string 
     const menu = (await opened.getAttribute('role')) === 'menu';
     await fits(page, `${what}, ${said}`);
     await expect(opened, `${said} still open, and so what was checked`).toHaveCount(1);
-    if (!menu) await expectOneTop(opened, `${what}, ${said}`);
+    // Not an ⓘ's words, which are over what they explain and go with a press away.
+    if (await opened.evaluate((e) => e.matches('.sheet'))) await expectOneTop(opened, `${what}, ${said}`);
     if (depth === 0 && !menu) await opens(page, `${what}, ${said}`, seen, [], 1);
     // A popup that made way for a question about its project went with it, so there's nothing left to close.
     if (await over.first().isVisible()) await page.keyboard.press('Escape');

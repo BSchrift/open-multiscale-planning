@@ -262,7 +262,8 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
   await planned.click();
   await expect(planned).toHaveAttribute('aria-pressed', 'false');
   await tasks.getByRole('button', { name: 'Add', exact: true }).click();
-  await tasks.getByRole('button', { name: 'Close' }).click();
+  // On phone the × is its sheet's, above the form.
+  await (phone ? page.getByRole('dialog', { name: /^New task in / }) : tasks).getByRole('button', { name: 'Close' }).click();
   // By the stretch's end, or the project's when that's sooner.
   await expect(page.getByRole('heading', { name: phone ? 'Milestone: Print and bind, by Dec 31' : 'Milestone: Print and bind, by Dec 15' })).toBeVisible();
   await expect(row(page, 'Get a print quote')).toBeVisible();

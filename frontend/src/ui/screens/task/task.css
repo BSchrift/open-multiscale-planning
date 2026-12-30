@@ -178,7 +178,7 @@
 
 /* On phone, above the keyboard and above any sheet it opened from, such as a block's. */
 [data-layout='phone'] .sheet.taskpop {
-  z-index: calc(var(--z-overlay) + 3);
+  z-index: calc(var(--z-overlay) + 4 * var(--over, 0) + 3);
   max-height: min(70vh, var(--sheet-room));
   max-height: min(70dvh, var(--sheet-room));
   padding-bottom: 0;
@@ -186,17 +186,7 @@
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.taskpop) {
-  z-index: calc(var(--z-overlay) + 2);
-}
-
-/* And a sheet it opens, such as Tags, Belongs to or Later, above it: a page's are all drawn at the layout's root, in the
-   order they open. */
-[data-layout='phone'] .sheet.taskpop ~ .scrim {
-  z-index: calc(var(--z-overlay) + 4);
-}
-
-[data-layout='phone'] .sheet.taskpop ~ .sheet {
-  z-index: calc(var(--z-overlay) + 5);
+  z-index: calc(var(--z-overlay) + 4 * var(--over, 0) + 2);
 }
 
 [data-layout='phone'] .taskpoptop {

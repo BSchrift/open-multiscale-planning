@@ -1005,6 +1005,30 @@ describe('Sheet', () => {
     if (layout === 'phone') expect(document.querySelector('.scrim')).not.toBeVisible();
   });
 
+  it('on phone is over the sheets open before it, though it comes ahead of them in the page', async () => {
+    function Page() {
+      const [popup, setPopup] = useState(false);
+      return (
+        <>
+          {popup && <Sheet label="Write the report" onClose={() => setPopup(false)}>{null}</Sheet>}
+          <Sheet label="Unscheduled" onClose={() => undefined}>
+            <button onClick={() => setPopup(true)}>Open</button>
+          </Sheet>
+        </>
+      );
+    }
+    await inApp(<Page />, 'phone');
+    const over = (label: string) => Number(screen.getByRole('dialog', { name: label }).style.getPropertyValue('--over'));
+    for (let time = 0; time < 2; time++) {
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+      expect([over('Unscheduled'), over('Write the report')]).toEqual([0, 1]);
+      // What's behind it, which a press closes it by, is over them too.
+      expect(screen.getByRole('dialog', { name: 'Write the report' }).previousElementSibling).toHaveStyle({ '--over': '1' });
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Write the report' })).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull();
+    }
+  });
+
   describe('on phone, dragged down by its top', () => {
     /** A finger down on `el`, moved `dy` down and let go. jsdom runs no animation, so it closes or settles at once. */
     const drag = (el: Element, dy: number) => {

@@ -350,7 +350,8 @@ test('Add makes a goal from any step, Esc gives focus back to it, and Undo takes
   if (phone) await expectTapTarget(add);
   await add.click();
   const menu = page.getByRole('dialog', { name: 'Add' });
-  await expect(menu.getByRole('button').first()).toHaveText('Practice');
+  // After its ×, on phone.
+  await expect(menu.getByRole('button').nth(phone ? 1 : 0)).toHaveText('Practice');
   if (phone) await expectTapTarget(menu.getByRole('button', { name: 'Goal' }));
   await page.keyboard.press('Escape');
   await expect(add).toBeFocused();

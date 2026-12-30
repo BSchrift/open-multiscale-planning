@@ -512,7 +512,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   else its `label`, with `under` in Meta below it, and an × named Close in the corner, so nothing in it only closes it: no
   Close, no Done. Cancel stays where there's something to save, and in a question. The heading stays at the top as the
   sheet scrolls, with a hairline under it then, but for the accessibility text sizes. On phone the grabber and the heading
-  drag it down. A sheet that draws its own top, as a task's popup does, draws the × there, in **`SheetHead`** where it can.
+  drag it down. On phone each is over the ones open before it, wherever in the page it's drawn. A sheet that draws its own top, as a task's popup does, draws the × there, in **`SheetHead`** where it can.
   - Changes not saved keep it open on the ×, Esc, a press outside and a drag: it says so by the field, with focus on
     Save. An editor inside says when it has any with `useLeave`, and the sheet asks it by itself.
   - Capture keeps what's typed instead, for the next time it opens; its Cancel clears it.

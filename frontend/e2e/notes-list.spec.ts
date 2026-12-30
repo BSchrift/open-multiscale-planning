@@ -128,7 +128,7 @@ test("a note attached to a project shows on its goal's card and its page, and on
   await nav(page).getByRole('button', { name: 'Today' }).click();
   // On phone, a chip in the row of what's due today, which opens them.
   if (phone) await page.getByRole('group', { name: 'Due today' }).getByRole('button', { name: '1 note' }).click();
-  const today = page.getByRole('region', { name: 'Notes for today' });
+  const today = page.getByRole(phone ? 'dialog' : 'region', { name: 'Notes for today' });
   await expect(today.getByRole('button', { name: /^Tiles: 10x10 white, matt/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('today.png'), fullPage: true, animations: 'disabled' });
   if (phone) await page.keyboard.press('Escape');

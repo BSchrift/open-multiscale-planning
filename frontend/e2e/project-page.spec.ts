@@ -102,9 +102,12 @@ test('Add note writes one that belongs to the project, offline too, and it’s t
   const errors = await open(page, records.filter((r) => r.type !== 'memo'));
   await expect(notes(page)).toHaveCount(0);
   const add = shown(page).getByRole('button', { name: 'Add note' });
-  const [a, m] = [await box(add), await box(shown(page).getByRole('button', { name: 'Add milestone' }))];
-  expect(a.y).toBeCloseTo(m.y, 0);
-  if (info.project.name === 'phone') await expectTapTarget(add);
+  // After Add task and Add milestone: on their line, or at the start of the next where the three don't fit, as on phone.
+  const [a, t, m] = [await box(add), await box(shown(page).getByRole('button', { name: 'Add task', exact: true })), await box(shown(page).getByRole('button', { name: 'Add milestone' }))];
+  if (info.project.name === 'phone') {
+    expect([a.x, a.y >= t.y + t.height]).toEqual([t.x, true]);
+    await expectTapTarget(add);
+  } else expect(a.y).toBe(m.y);
   await context.setOffline(true);
   await add.click();
   const popup = page.getByRole('dialog', { name: 'Add note' });

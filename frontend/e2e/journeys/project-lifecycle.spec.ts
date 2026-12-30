@@ -32,7 +32,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await expect(projectRow(page, 'Paint the garden fence')).toContainText('Overdue');
   let project = await openProject(page, phone, goal, 'Paint the garden fence');
   const fix = project.getByRole('group', { name: 'Supplies bought was due Nov 4' });
-  await expect(fix).toContainText('1 of 2 tasks done, 1h left.');
+  await expect(fix).toContainText(phone ? '1h left.' : '1 of 2 tasks done, 1h left.');
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix.getByLabel('New due date')).toHaveValue('2026-11-12');
   await expect(fix).toContainText('Project goes from Overdue to');

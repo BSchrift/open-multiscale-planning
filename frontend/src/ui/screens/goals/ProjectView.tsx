@@ -392,7 +392,7 @@ export function ProjectBody(props: {
           </Button>
           {editing?.kind === 'addMilestone' && <MilestoneEditor plan={plan} ctx={ctx} onClose={close} />}
         </div>
-        {page?.addNote}
+        {page?.addNote && <div className="addrow">{page.addNote}</div>}
       </div>
     </>
   );

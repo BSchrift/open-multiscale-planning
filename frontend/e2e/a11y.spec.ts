@@ -10,6 +10,7 @@ import type { Locator, Page } from '@playwright/test';
 import { openInGoal, openProjectPopup, openSeeded, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
+import { firstStretchRow, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -97,6 +98,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.clock.install({ time: BREAD_DAY });
     await openSeeded(page, SHORT_BLOCKS);
+    // What comes in above the day moves the blocks down, so it's in before one is pressed.
+    await todayRead(page);
+    await firstStretchRow(page);
     await settled(page);
     const block = page.locator('[data-block="flour"]').filter({ visible: true });
     await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));

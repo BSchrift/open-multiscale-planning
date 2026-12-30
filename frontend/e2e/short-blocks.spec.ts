@@ -9,7 +9,7 @@ import type { Locator, Page } from '@playwright/test';
 import { go, openSeeded, release, screenStill, settled, startPlanningThenUndo, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { block, BLOCKS, NAMES, NOW, PLANNED, RECORDS, SAMPLE, ZONE } from './short-blocks-sample';
-import { phoneView, pressDay, todayRead } from './today';
+import { firstStretchRow, phoneView, pressDay, todayRead } from './today';
 
 test.use({ timezoneId: ZONE });
 
@@ -21,6 +21,7 @@ async function open(page: Page, records: readonly Seed[] = SAMPLE, now = NOW) {
   // What Today reads a moment later, above the day, and every screen's styles, which load after the first, can move
   // what's measured, so they're in before anything is pressed.
   await todayRead(page);
+  await firstStretchRow(page);
   await settled(page);
   return errors;
 }

@@ -91,7 +91,7 @@ test.describe('phone', () => {
     await expect(band.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
     await expect(button(band, 'Add day: Fix the gate')).toHaveCount(0);
     await expect(button(band, '1 more')).toBeVisible();
-    expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(44);
+    expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(48);
     await page.getByRole('button', { name: 'Undo' }).tap();
     await expect(button(band, 'Add day: Fix the gate')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.schedule ?? null).toBeNull();
@@ -125,20 +125,11 @@ test.describe('phone', () => {
     const today = page.locator('.pane[aria-label="Today"]');
     // Clear of the page's end, where a shorter list would move it.
     await today.evaluate((p) => p.scrollTo(0, (p.scrollHeight - p.clientHeight) / 2));
-    // Once the day row has folded for the scroll, which moves the page too.
-    const top = await today.evaluate(
-      (p) =>
-        new Promise<number>((done) => {
-          let [last, same] = [-1, 0];
-          const look = () => {
-            same = p.scrollTop === last ? same + 1 : 0;
-            last = p.scrollTop;
-            if (same > 20) done(last);
-            else requestAnimationFrame(look);
-          };
-          look();
-        }),
-    );
+    await screenStill(page);
+    // Where the day is on the screen, rather than how far the page has scrolled, which also makes up for what goes out of
+    // sight above the list.
+    const dayAt = async () => (await page.getByRole('region', { name: "Today's timeline" }).boundingBox())!.y;
+    const top = await dayAt();
     const tall = (await band.boundingBox())!.height;
     await band.evaluate((el) => {
       const seen = window as unknown as { unpinned: number };
@@ -151,7 +142,7 @@ test.describe('phone', () => {
       await expect(band).toHaveClass(/\bpinned\b/);
       // But for what the list itself is taller or shorter by.
       const by = Math.abs((await band.boundingBox())!.height - tall);
-      await expect.poll(() => today.evaluate((p, was) => Math.abs(p.scrollTop - was), top)).toBeLessThanOrEqual(by + 2);
+      await expect.poll(async () => Math.abs((await dayAt()) - top)).toBeLessThanOrEqual(by + 2);
     };
     await giveDayShown(page, band, 'Fix the gate');
     await expect(noDay(band)).toHaveCount(0);

@@ -28,6 +28,8 @@ declare const __E2E__: boolean;
 
 /** A custom event, so that the tray and tests take the same path as the key press. */
 const CAPTURE_EVENT = 'capture-shortcut';
+/** The capture shortcut's keys, pressed anywhere; an event of the app's own for the same reason. */
+const CAPTURE_KEY_EVENT = 'capture-key';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
@@ -283,6 +285,12 @@ function createCaptureWindow() {
     captureWindow = undefined;
   });
   void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
+}
+
+/** The capture shortcut: with the window in front, the page's own Capture, unless it leaves it to the panel; else the panel. */
+function pressCapture() {
+  if (pageReady && mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.webContents.send('capture:key');
+  else openCapture();
 }
 
 function openCapture() {
@@ -694,7 +702,9 @@ function start() {
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
-  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
+  (app as NodeJS.EventEmitter).on(CAPTURE_KEY_EVENT, pressCapture);
+  ipcMain.on('capture:panel', (event) => event.sender === mainWindow.webContents && openCapture());
+  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_KEY_EVENT));
   handleFrom(main, 'shortcut:get', () => hotkey.get());
   handleFrom(main, 'shortcut:set', (accelerator: unknown) => {
     const ok = hotkey.set(accelerator);

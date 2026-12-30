@@ -188,6 +188,48 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
 });
 
+test("the capture shortcut opens the app's own Capture with its window in front, and the window's from anywhere else or over a dialog", async () => {
+  const { app: running, page } = await launch();
+  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  const panel = running.windows().find((w) => w.url().endsWith('capture.html'))!.getByRole('textbox', { name: 'Capture' });
+  // In front or not, as macOS would say: a test can't count on taking the keyboard from whatever else is open.
+  const inFront = (on: boolean) => running.evaluate(({ BrowserWindow }, answer) => void (BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!.isFocused = () => answer), on);
+  // As the global shortcut's callback does.
+  const press = () => running.evaluate(({ app: a }) => void a.emit('capture-key'));
+  const own = page.getByRole('dialog', { name: 'Capture', exact: true });
+  // In setup there's no Capture to open yet.
+  await inFront(true);
+  await press();
+  await expect(panel).toBeFocused();
+  await panel.press('Escape');
+  await pastSetup(page);
+
+  await press();
+  await expect(own.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
+  // Pressed again, it's already there.
+  await press();
+  await expect(own).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(own).toHaveCount(0);
+
+  await inFront(false);
+  await press();
+  await expect(panel).toBeFocused();
+  await expect(own).toHaveCount(0);
+  await panel.press('Escape');
+
+  // Over a dialog, opening the app's own would close it and lose what's in it.
+  await inFront(true);
+  await page.keyboard.press('Meta+k');
+  const search = page.getByRole('dialog', { name: 'Search' });
+  await expect(search).toBeVisible();
+  await press();
+  await expect(panel).toBeFocused();
+  await expect(search).toBeVisible();
+  await expect(own).toHaveCount(0);
+});
+
 test("⌥Enter in the capture window opens the app's own Capture on its words, with Make it a…'s list open, and saves nothing itself", async () => {
   const { app: running, page } = await launch();
   const capture = await captureWindow(running);

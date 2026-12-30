@@ -142,6 +142,11 @@ export interface Platform {
   onFind?(listener: () => void): () => void;
   /** Only in the Mac app: ⌥Enter in its one line window, for the app's own Capture with what was typed. Returns an unsubscribe function. */
   onCaptureOpen?(listener: (words: string) => void): () => void;
+  /**
+   * Only in the Mac app: its capture shortcut, pressed with the window in front. The listener returns false to leave it to
+   * the one line window, as from any other app. Returns an unsubscribe function.
+   */
+  onCaptureKey?(listener: () => boolean): () => void;
   /** Only where a global shortcut exists. */
   readonly hotkey?: {
     /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */

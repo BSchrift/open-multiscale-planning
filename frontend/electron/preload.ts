@@ -22,6 +22,13 @@ ipcRenderer.on('edit:undo', () => {
   if (!undo?.()) ipcRenderer.send('edit:text-undo');
 });
 
+// The capture shortcut with the window in front goes to the page's listener, which returns false to leave it to the
+// panel. A page from before it sets none, and gets the panel.
+let captureKey: (() => boolean) | undefined;
+ipcRenderer.on('capture:key', () => {
+  if (!captureKey?.()) ipcRenderer.send('capture:panel');
+});
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
@@ -48,6 +55,12 @@ const bridge: ElectronBridge = {
   onFind: (listener) => subscribe('search:open', listener),
   onCapture: (listener) => subscribe('capture:save', listener),
   onCaptureOpen: (listener) => subscribe('capture:open', listener),
+  onCaptureKey: (listener) => {
+    captureKey = listener;
+    return () => {
+      if (captureKey === listener) captureKey = undefined;
+    };
+  },
   captureDone: (id, error) => ipcRenderer.send('capture:done', id, error),
   ready: () => ipcRenderer.send('app:ready'),
   setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),

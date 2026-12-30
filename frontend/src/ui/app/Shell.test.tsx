@@ -223,6 +223,28 @@ describe('shell on desktop', () => {
     expect(button).not.toHaveClass('pri');
   });
 
+  it("the Mac's capture shortcut opens what Capture's button does, and is left to its own window over a dialog", async () => {
+    let key = () => false;
+    await renderApp({ kind: 'electron', onCaptureKey: (listener) => ((key = listener), () => undefined) });
+    await showsPane('Today');
+    let took = false;
+    act(() => void (took = key()));
+    expect(took).toBe(true);
+    expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
+    // Pressed again, it's already open.
+    await waitFor(() => expect(document.documentElement.dataset.screen).toBe('capture'));
+    act(() => void (took = key()));
+    expect(took).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(within(main()).getByRole('button', { name: /^Search/ }));
+    expect(await screen.findByRole('dialog', { name: 'Search' })).toBeVisible();
+    act(() => void (took = key()));
+    expect(took).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+  });
+
   it('opens Capture over the page from the button and the keyboard, and returns focus on Esc', async () => {
     await renderApp();
     await showsPane('Today');

@@ -38,6 +38,8 @@ export interface ElectronBridge {
   onCapture(listener: (id: string, title: string) => void): () => void;
   /** ⌥Enter in the capture window asks for the app's own Capture, with what was typed. Done says it opened. Apps from before it lack it. */
   onCaptureOpen?(listener: (id: string, words: string) => void): () => void;
+  /** The capture shortcut, pressed with the window in front; the listener returns false to leave it to the panel. Apps from before it lack it. */
+  onCaptureKey?(listener: () => boolean): () => void;
   captureDone(id: string, error?: string): void;
   /** The page can now take captures and deep links. */
   ready(): void;

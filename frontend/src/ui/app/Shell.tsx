@@ -547,6 +547,18 @@ function Frame() {
     () => platform.onCaptureOpen?.((words) => nav.openOverlay('capture', { from: 'outside', list: 'open', id: `window${performance.now()}`, ...(words ? { words } : {}) })),
     [platform, nav.openOverlay],
   );
+  // The Mac's capture shortcut opens what Capture's button does. Over a dialog it's left to the one line window, since
+  // opening Capture there would close what's being done; over Capture itself there's nothing more to open.
+  useEffect(
+    () =>
+      platform.onCaptureKey?.(() => {
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return document.documentElement.dataset.screen === 'capture';
+        perf.start('capture.open');
+        nav.openOverlay('capture');
+        return true;
+      }),
+    [platform, nav.openOverlay],
+  );
   useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.

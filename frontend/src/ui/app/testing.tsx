@@ -64,6 +64,7 @@ export interface HarnessOptions {
   showMenu?: Platform['showMenu'];
   /** As in the Mac app, whose Edit › Undo asks the page first. */
   onUndo?: Platform['onUndo'];
+  onCaptureKey?: Platform['onCaptureKey'];
   /** As in the Mac app, whose Edit › Undo names what it would undo. */
   setUndoItem?: Platform['setUndoItem'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
@@ -106,6 +107,7 @@ async function prepare(options: HarnessOptions) {
     options.openFile ? { openFile: options.openFile } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
+    options.onCaptureKey ? { onCaptureKey: options.onCaptureKey } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );

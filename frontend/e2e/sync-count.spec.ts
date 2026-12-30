@@ -27,7 +27,7 @@ async function signedInAndStill(page: Page, baseURL: string) {
   await openSeeded(page);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   // Saved before the sign-in and the reload, as telemetry.spec.ts explains.
-  await saved(page, 'setup_done_at');
+  await saved(page, '"setup_done_at":"');
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();

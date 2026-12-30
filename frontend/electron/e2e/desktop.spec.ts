@@ -221,7 +221,7 @@ test("the capture shortcut opens the app's own Capture with its window in front,
 
   // Over a dialog, opening the app's own would close it and lose what's in it.
   await inFront(true);
-  await page.keyboard.press('Meta+k');
+  await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog', { name: 'Search' });
   await expect(search).toBeVisible();
   await press();

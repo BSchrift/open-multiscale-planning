@@ -363,8 +363,14 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   const report = page.getByRole('region', { name: 'Write the report' });
   if (phone) {
-    // Each project's adder line goes on phone: the bottom bar's + adds to the project under the sticky name.
-    await expect(report.getByRole('button', { name: 'Add task to Write the report' })).toHaveCount(0);
+    // Each project ends with its adder line, as One offs does, a thumb high, and its form opens there.
+    const foot = report.getByRole('button', { name: 'Add task to Write the report' });
+    expect((await foot.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await foot.click();
+    await expect(page.getByRole('form', { name: 'New task in Write the report' }).getByRole('combobox', { name: 'Title' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(foot).toBeFocused();
+    // The bottom bar's + adds to the project under the sticky name too.
     await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     const menu = page.getByRole('dialog', { name: 'Add' });
     await expect(menu.getByRole('button', { name: 'Task to Inbox' })).toBeVisible();

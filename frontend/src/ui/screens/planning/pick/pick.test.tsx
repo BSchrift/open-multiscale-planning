@@ -2363,13 +2363,13 @@ describe('Pick tasks: this stretch first', () => {
 });
 
 describe('Pick tasks on phone: this stretch first', () => {
-  it('leaves the dates to the header, names the tab Tasks, drops each project adder line, and keeps a one-line strip above the bottom bar', async () => {
+  it('leaves the dates to the header, names the tab Tasks, ends each project with its adder line, and keeps a one-line strip above the bottom bar', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedStretch });
     const head = (await screen.findByRole('heading', { name: 'Pick tasks' })).closest('.pkhead')!;
     expect(head).toHaveTextContent(/^Pick tasks/);
     expect(screen.getByRole('group', { name: 'Change week' })).toHaveTextContent('Nov 2 to 8');
     expect(screen.getByRole('button', { name: 'Tasks', pressed: true })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add task to Write the report' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Write the report' })).getByRole('button', { name: 'Add task to Write the report' })).toHaveTextContent('Add task');
     const strip = document.querySelector('.needstrip')!;
     expect(strip).toHaveTextContent('2 need you · 1 overdue, 1 due');
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.

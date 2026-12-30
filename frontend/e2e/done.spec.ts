@@ -146,6 +146,7 @@ test('Week’s day headings, or on phone the days gone by on Today, open Done on
     await nav.getByRole('button', { name: 'Week' }).click();
     await expect(page.getByRole('button', { name: /^(Tue Nov 10|Fri Nov 13):/ })).toHaveCount(0);
     const heading = page.getByRole('button', { name: 'Wed Nov 11: 1 done, 1h 30m worked' });
+    await expect(heading).toBeVisible();
     // Every heading is as tall, though this one says two things in a narrow column, so the days start level.
     const tops = await page.locator('.colbody').evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);

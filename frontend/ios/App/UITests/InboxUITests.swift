@@ -240,11 +240,12 @@ final class InboxUITests: ShellTestCase {
         exists(time)
         app.tapLabeled("Add details", until: app.labeled("Hide details"))
         // One list of places, in a sheet, with each project's milestones under it.
-        let sendTo = app.webButton(startingWith: "Send to, ")
+        // It opens a list, so iOS doesn't call it a button.
+        let sendTo = app.labeled(startingWith: "Send to, ")
         let milestone = app.webElement("A starter that rises, in Bake a sourdough loaf")
         app.tap(sendTo, until: milestone)
         app.tapWhenInReach(milestone)
-        exists(app.webButton("Send to, Bake a sourdough loaf, A starter that rises"))
+        exists(app.labeled("Send to, Bake a sourdough loaf, A starter that rises"))
         // The field's label says where it saves.
         let sending = field("Capture to Bake a sourdough loaf, A starter that rises", in: app)
         exists(sending)

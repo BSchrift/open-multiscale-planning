@@ -185,9 +185,7 @@ export function ProjectSection(props: ListProps & { s: PickProject; closes?: boo
         <Group key={g.key} {...props} group={g} head={head} />
       ))}
       {s.groups.length === 0 && <p className="small quiet emptyline">No open tasks.</p>}
-      {/* On phone the bottom bar's + adds to the project under the sticky name, which the last ones, under Other
-          projects, may never reach, so only those have the links there. */}
-      {!props.select.on && <CardAdder {...props} plan={s.plan} links={!phone || !!closes} folded={folded} toFold={toFold} />}
+      {!props.select.on && <CardAdder {...props} plan={s.plan} folded={folded} toFold={toFold} />}
     </>
   );
   const open = !closes || !out.closed(project.id);

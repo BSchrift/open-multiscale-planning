@@ -175,6 +175,22 @@ describe('signing out of a browser', () => {
     b.stop();
   });
 
+  it('pressed again as Cancel is still being noted, the plan stays while it asks again', async () => {
+    const b = await signedIn();
+    b.net.online = false;
+    const id = await b.write('Learn to bake bread');
+    await b.app.sync.signingOut.start();
+    const cancelled = b.app.sync.signingOut.cancel();
+    const again = b.app.sync.signingOut.start();
+    await cancelled;
+    expect(await out(b, b.app)).toBeNull();
+    expect((await again).left).toEqual([id]);
+    expect(await out(b, b.app)).toBeNull();
+    // Noted all the same, for a tab closed now.
+    expect(await getMeta(b.db, META.signingOut)).toBe('pressed');
+    b.stop();
+  });
+
   it('offline, once agreed, erases without going anywhere, and the page can sign in again', async () => {
     const b = await signedIn();
     b.net.online = false;

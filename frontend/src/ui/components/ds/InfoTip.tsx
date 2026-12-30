@@ -110,7 +110,7 @@ function Tip(props: { id: string; label: string; from: 'line' | 'button'; button
     place();
     return () => cancelAnimationFrame(frame);
   }, [button, from]);
-  useOver();
+  useOver(ref, () => onClose(true));
   useEffect(() => {
     const el = ref.current!;
     const home = button.closest<HTMLElement>('[tabindex]');

@@ -19,6 +19,7 @@ import { TagPill } from '../../components/ds/TagPill';
 import { NO_TAGS_YET, useTagFilter } from '../../components/ds/TagFilter';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { useOver } from '../../components/useDialogFocus';
 
 interface Counted {
   tag: string;
@@ -340,6 +341,8 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
   const { tag, current, phone, wrap, onPick, onClose } = props;
   const menu = useRef<HTMLDivElement>(null);
   const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
+  // On phone the sheet it's in says so.
+  useOver(menu, onClose, !phone);
 
   useEffect(() => {
     items()[TAG_COLOURS.indexOf(current)]?.focus({ preventScroll: phone });

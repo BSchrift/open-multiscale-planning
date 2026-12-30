@@ -14,8 +14,11 @@ export function typing(el: Element | null): boolean {
 /** What keeps Esc for itself while it's open. Not desktop's corner prompt, which has Esc only with focus inside it. */
 const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
 
+/** Whether it's in sight, rather than hidden with the tab or the page it opened from, where it stays as it was. */
+export const showing = (el: Element) => !el.closest('.pane[aria-hidden="true"]') && getComputedStyle(el).visibility !== 'hidden';
+
 /** Whether Esc is free, with focus here: not in a field, nor with something open that it would close. */
-export const escFree = (focus: Element | null) => !typing(focus) && !document.querySelector(OPEN);
+export const escFree = (focus: Element | null) => !typing(focus) && ![...document.querySelectorAll(OPEN)].some(showing);
 
 /**
  * takes: whether it wants this Esc, read before anything hears it. act: once nothing else took it. own: its own element,

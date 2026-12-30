@@ -2,9 +2,11 @@
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
+import { over, overChanged } from '../components/useDialogFocus';
+import { browserBack } from './goBack';
 import { renderApp } from './testing';
 
 const pane = (name: string) => screen.queryByRole('region', { name });
@@ -171,6 +173,168 @@ describe("the browser's Back", () => {
     expect(screen.queryByRole('dialog', { name: 'Call the bank' })).toBeNull();
     expect(pane('One offs')).toBeVisible();
     expect(depth()).toBe(0);
+  });
+
+  it('leaves out what a page out of sight still has open', async () => {
+    await renderApp({ seed: async (w) => (await seed(w), await w.create('milestone', { project_id: 'p1', title: 'First loaf', due: '2026-11-20' }, 'm1')), kind: 'web', initial: { area: 'plan', params: { project: 'p1' } } });
+    await act(() => import('./goBack').then(() => undefined));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add milestone' }));
+    // With something typed it stays open as its page goes out of sight.
+    await userEvent.type(within(screen.getByRole('dialog', { name: 'Add milestone' })).getByLabelText('Name'), 'Try rye');
+    await userEvent.click(within(main()).getByRole('button', { name: 'Today' }));
+    await userEvent.click(await screen.findByRole('button', { name: '1 done today' }));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    await waitFor(() => expect(depth()).toBe(1));
+    // Esc is for the page in sight too.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(back()).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: '1 done today' }));
+    await waitFor(() => expect(depth()).toBe(1));
+    await popped(() => history.back());
+    expect(back()).toBeNull();
+    expect(depth()).toBe(0);
+  });
+
+  it("closes a tag's colours in Settings", async () => {
+    await renderApp({ seed: (w) => w.create('task', { kind: 'one_off', title: 'Buy yeast', tags: ['errands'] }, 'yeast'), kind: 'web' });
+    await act(() => import('./goBack').then(() => undefined));
+    await userEvent.click(within(main()).getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('button', { name: /colour for tag errands/ }));
+    expect(screen.getByRole('menu', { name: 'Colour' })).toBeVisible();
+    await waitFor(() => expect(depth()).toBe(1));
+    await popped(() => history.back());
+    expect(screen.queryByRole('menu', { name: 'Colour' })).toBeNull();
+    expect(pane('Settings')).toBeVisible();
+  });
+
+  it("closes the list under a page's field before it leaves the page", async () => {
+    await renderApp({ seed: (w) => w.create('task', { kind: 'one_off', title: 'Buy yeast', tags: ['errands'] }, 'yeast'), kind: 'web' });
+    await act(() => import('./goBack').then(() => undefined));
+    await userEvent.click(within(main()).getByRole('button', { name: 'One offs' }));
+    await userEvent.type(within(await screen.findByRole('form', { name: 'Add a one off' })).getByLabelText('Title'), 'Buy paint #err');
+    expect(await screen.findByRole('listbox', { name: 'Tags' })).toBeVisible();
+    await waitFor(() => expect(depth()).toBe(1));
+    await popped(() => history.back());
+    expect(screen.queryByRole('listbox', { name: 'Tags' })).toBeNull();
+    expect(pane('One offs')).toBeVisible();
+  });
+
+  it("closes Process as Exit does, wherever focus is, and from Later's choices goes back to the card", async () => {
+    await renderApp({
+      seed: async (w) => {
+        await seed(w);
+        for (const [i, title] of ['Call the bank', 'Fix the gate'].entries()) await w.create('task', { kind: 'inbox', title }, `i${i}`);
+      },
+      kind: 'web',
+    });
+    await act(() => import('./goBack').then(() => undefined));
+    await userEvent.click(within(main()).getByRole('button', { name: /^Inbox/ }));
+    const open = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: /^Process 2 items/ }));
+      const card = await screen.findByRole('dialog', { name: 'Process Inbox' });
+      await waitFor(() => expect(depth()).toBe(1));
+      return within(card);
+    };
+    const gone = () => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull();
+    // Focus is in the place field, where Esc would go to the title first.
+    let card = await open();
+    expect(card.getByRole('combobox')).toHaveFocus();
+    await popped(() => history.back());
+    gone();
+    card = await open();
+    await userEvent.click(card.getByRole('button', { name: 'Later' }));
+    expect(card.getByRole('group', { name: 'Later, in One offs' })).toBeVisible();
+    await popped(() => history.back());
+    expect(card.queryByRole('group', { name: 'Later, in One offs' })).toBeNull();
+    expect(card.getByRole('heading', { name: 'Call the bank' })).toBeVisible();
+    await waitFor(() => expect(depth()).toBe(1));
+    await popped(() => history.back());
+    gone();
+  });
+
+  // Chrome skips every entry a page adds with no press since the last Back (browserBack).
+  describe('adds an entry only after a press', () => {
+    /** Something open, as a dialog that opens or closes itself would be. */
+    const opens = () => {
+      const el = document.body.appendChild(document.createElement('div'));
+      const mine = { el, back: () => close() };
+      const close = () => {
+        el.remove();
+        over.splice(over.indexOf(mine), 1);
+        overChanged.forEach((f) => f());
+      };
+      over.push(mine);
+      overChanged.forEach((f) => f());
+      return close;
+    };
+    const land = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
+    let stop: (() => void) | undefined;
+    afterEach(() => (stop?.(), over.splice(0), vi.restoreAllMocks()));
+
+    it('steps onto the entry Back left as something opens by itself, and waits for a press past the last there is', async () => {
+      let pages = 0;
+      const shown = browserBack({ depth: () => pages, page: () => null, back: () => undefined });
+      stop = shown.stop;
+      opens();
+      await land();
+      expect(depth()).toBe(1);
+      const push = vi.spyOn(history, 'pushState');
+      history.back();
+      await land();
+      expect(over).toHaveLength(0);
+      expect(depth()).toBe(0);
+      opens();
+      await land();
+      expect(depth()).toBe(1);
+      pages = 1;
+      shown.sync();
+      await land();
+      expect(depth()).toBe(1);
+      expect(push).not.toHaveBeenCalled();
+      // Esc isn't a press, to the browser either.
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(push).not.toHaveBeenCalled();
+      fireEvent.pointerUp(document.body);
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(2);
+    });
+
+    it('steps forward, rather than adding one, when Back closes one thing and another is still open', async () => {
+      stop = browserBack({ depth: () => 0, page: () => null, back: () => undefined }).stop;
+      opens();
+      opens();
+      await land();
+      expect(depth()).toBe(1);
+      const [push, go] = [vi.spyOn(history, 'pushState'), vi.spyOn(history, 'go')];
+      history.back();
+      await land();
+      expect(over).toHaveLength(1);
+      expect(depth()).toBe(1);
+      expect(push).not.toHaveBeenCalled();
+      expect(go.mock.calls).toEqual([[1]]);
+    });
+
+    it('leaves the history alone as one thing makes way for another, and takes its own entry up again for one that opens a moment later', async () => {
+      stop = browserBack({ depth: () => 0, page: () => null, back: () => undefined }).stop;
+      const menu = opens();
+      await land();
+      expect(depth()).toBe(1);
+      const [push, go] = [vi.spyOn(history, 'pushState'), vi.spyOn(history, 'go')];
+      // A menu whose choice opens a popup, in one change.
+      menu();
+      const popup = opens();
+      await land();
+      expect(depth()).toBe(1);
+      expect(go).not.toHaveBeenCalled();
+      popup();
+      await land();
+      expect(depth()).toBe(0);
+      opens();
+      await land();
+      expect(depth()).toBe(1);
+      expect(go.mock.calls).toEqual([[-1], [1]]);
+      expect(push).not.toHaveBeenCalled();
+    });
   });
 
   it("drops a page's entry at another tab's first page, and takes one up again as that tab shows again", async () => {

@@ -60,7 +60,6 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
   const { label, entries, at, onChoose, onClose, onType } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';
-  useOver();
   const main = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
   /** The item whose submenu is open, and whether focus goes into it. */
@@ -127,6 +126,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     from.current = open?.id ?? null;
     setOpen(null);
   };
+  useOver(main, () => (open ? closeSub() : onClose()));
   const choose = (e: MenuChoice) => {
     if (e.id === BACK) return closeSub();
     if (e.submenu) return setOpen({ id: e.id, focus: true });

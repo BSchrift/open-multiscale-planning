@@ -16,6 +16,7 @@ import type { TagColour } from '../../../core/tags';
 import { useApp } from '../../app/store';
 import { optionId, SearchList } from '../SearchList';
 import type { Choice } from '../SearchList';
+import { useOver } from '../useDialogFocus';
 import { Button } from './Button';
 import { Icon } from './Icon';
 import { AS_TYPED } from './TagChooser';
@@ -118,6 +119,7 @@ export function TagField(props: {
   const choices = tagChoices(typed, known, tags, props.colourOf);
   const open = choices.length > 0;
   const lit = Math.min(at, choices.length - 1);
+  useOver(input, () => setQ(''), open && !phone);
   const take = (c: Choice | undefined) => {
     if (c && put(c.key === NEW_TAG ? typed : c.key)) {
       setQ('');

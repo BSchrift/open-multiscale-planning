@@ -373,7 +373,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     else if ((addRef.current && document.activeElement === addRef.current) || document.activeElement?.closest('.pkms')) focusPicker();
     else if (isField(document.activeElement)) focusTitle();
     else close();
-  });
+  }, { onBack: () => (choosing ? closeChooser() : latering ? closeLater() : close()) });
   // Focus is passed on explicitly, once what it goes to is drawn: a key that opened a form left it on the card.
   useEffect(() => {
     const to = refocus.current;

@@ -308,8 +308,10 @@ only adds its time. Each part shows only when there is some, and with neither th
 Esc closes what's open, then answers what the page is asking, then goes back a page (`app/goBack.ts`). A panel in the
 page that has no focus of its own, such as a block being placed or a question about one just moved, marks its Cancel,
 Close or No with `data-esc`, and Esc presses that button. On the web the browser's Back closes what's open too, one
-thing at a time: `useDialogFocus` and `Menu` say when they open and close, and anything else that opens over the page
-calls `useOver`.
+popup or menu at a time: whatever opens over the page calls `useOver`, as `useDialogFocus` and `Menu` do for theirs, and
+`components/over.test.ts` finds one that doesn't. A list under a field in a page closes first; in a popup, Capture and
+Process included, it goes with the popup. Process closes as its Exit does, but from Later's choices or the backlogs,
+which go back to the card.
 
 ### Hours and zoom on desktop
 

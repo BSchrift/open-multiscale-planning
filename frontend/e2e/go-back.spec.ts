@@ -94,6 +94,27 @@ test("the browser's Back closes Capture and Search on a tab's first page, keepin
   expect(errors).toEqual([]);
 });
 
+test('a window made narrow enough for the phone as a menu closes keeps the app, its history in step', async ({ page }, info) => {
+  test.skip(onMac || info.project.name === 'phone', 'A browser window that changes layout');
+  await page.setViewportSize({ width: 700, height: 800 });
+  const errors = await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await page.getByRole('button', { name: 'More for Plan' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect.poll(() => depth(page)).toBe(1);
+  // The menu closes with the window's size, and the layout changes, while its step back is still landing.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(page.locator('[data-layout]')).toHaveAttribute('data-layout', 'phone');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect.poll(() => depth(page)).toBe(0);
+  await expect(heading(page, 'Plan')).toBeVisible();
+  await openGoal(page, 'Learn to bake bread');
+  await expect.poll(() => depth(page)).toBe(1);
+  await page.goBack();
+  await expect(heading(page, 'Plan')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('a page loaded again starts at the first page, with none of its history left to go back through', async ({ page }) => {
   test.skip(onMac, 'The Mac app has no browser around it');
   const errors = await open(page);

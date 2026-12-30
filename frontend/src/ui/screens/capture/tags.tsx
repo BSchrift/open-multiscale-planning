@@ -23,6 +23,7 @@ import { TagFills } from '../../components/ds/TagFills';
 import { filterShown, useTagFilter } from '../../components/ds/TagFilter';
 import { TagPill, TagPills } from '../../components/ds/TagPill';
 import { TagSheet } from '../../components/ds/TagSheet';
+import { useOver } from '../../components/useDialogFocus';
 import { count, optionId, SearchList } from '../../components/SearchList';
 import type { Choice } from '../../components/SearchList';
 import './tags.css';
@@ -136,6 +137,7 @@ export function useTitleTags(o: {
     event.stopPropagation();
     setShut(key);
   };
+  useOver(input, () => setShut(key), open);
 
   // What a screen reader hears in the field's live text once typing pauses: how many tags match while the list is open,
   // and, once, each word as it becomes a tag, until the next key.

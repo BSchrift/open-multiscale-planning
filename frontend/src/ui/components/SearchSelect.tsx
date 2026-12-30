@@ -9,6 +9,7 @@ import type { KeyboardEvent } from 'react';
 import { count, mark, optionId, RowName, SearchList, step } from './SearchList';
 import type { Choice } from './SearchList';
 import { Sheet } from './Sheet';
+import { useOver } from './useDialogFocus';
 import { Icon } from './ds/Icon';
 
 export interface SelectOption {
@@ -60,6 +61,7 @@ export function SearchSelect(props: {
     setAt(null);
     setOpen(true);
   };
+  useOver(inputRef, close, open && !phone);
   const choose = (c: Choice | undefined) => {
     if (!c || c.off) return;
     close();

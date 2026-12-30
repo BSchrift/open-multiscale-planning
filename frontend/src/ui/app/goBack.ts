@@ -3,9 +3,9 @@
 
 import { flushSync } from 'react-dom';
 import { asksFirst } from '../components/editors/useLeave';
-import { overChanged } from '../components/useDialogFocus';
+import { over, overChanged } from '../components/useDialogFocus';
 import { heldPointers } from '../components/weekgrid/drop';
-import { escFree, onLastEsc } from './lastEsc';
+import { escFree, onLastEsc, showing } from './lastEsc';
 
 export interface GoBack {
   /** How many pages there are to go back from, one after another, tabs crossed included. */
@@ -46,19 +46,29 @@ export const escBack = (on: GoBack): (() => void) =>
 
 const heldNow = () => Number((history.state as { navDepth?: unknown } | null)?.navDepth) || 0;
 
-/** What's open on top, such as Capture, a popup or a menu, or null: not one hidden with the tab it opened from, nor desktop's corner prompt. */
-const onTop = () => [...document.querySelectorAll<HTMLElement>('[role=dialog]:not(.prompt), [role=menu]')].filter((e) => getComputedStyle(e).visibility !== 'hidden').at(-1) ?? null;
+/** What's open on top, such as Capture, a popup or a menu: not one hidden with the page it opened from. */
+const onTop = () => over.filter(({ el }) => showing(el)).at(-1);
 
 /**
  * Keeps an entry in the browser's history for each page there is to go back from, and one more while something is open
- * over the page, so the browser's Back closes that as Esc does, or leaves one page, rather than the app. `sync` after the
- * app's own changes: what opens adds its entry, and what the app closes takes its entry with it. Forward has nothing to
- * open, as a page gone back from is gone, so it stays where the app is.
+ * over the page, so the browser's Back closes that, or leaves one page, rather than the app. `sync` after the app's own
+ * changes: what opens adds its entry, and what the app closes takes its entry with it. Forward has nothing to open, as a
+ * page gone back from is gone, so it stays where the app is.
+ *
+ * An entry is only added after a press on the page. Chrome takes entries a page adds with none since the last Back for a
+ * trap, and its Back then skips them all, and leaves the app. So what opens by itself takes up an entry Back just left,
+ * where there is one, and else waits for the next press: until then, Back leaves as if it weren't open.
  */
 export function browserBack(on: GoBack): { sync(): void; stop(): void } {
   // An app opened again on a page's entry, as a reload does, starts at a tab's first page, so it goes back to match.
   let held = heldNow();
-  /** A step this took through the history hasn't landed yet. What else changed is read once it has. */
+  /** The furthest entry there is ahead. */
+  let last = held;
+  /** Whether the page was pressed since the last Back. */
+  let pressed = navigator.userActivation?.hasBeenActive ?? true;
+  /** Something opened by itself and waits for a press to have its entry. */
+  let waiting = false;
+  /** A step this took through the history hasn't landed yet, or a Back is being answered. What else changed is read after. */
   let going = false;
   const go = (steps: number) => {
     going = true;
@@ -68,29 +78,58 @@ export function browserBack(on: GoBack): { sync(): void; stop(): void } {
   const sync = () => {
     if (going) return;
     const want = wanted();
-    while (held < want) history.pushState({ ...(history.state as object | null), navDepth: ++held }, '');
+    waiting = held < want && !pressed && last === held;
     if (held > want) go(want - held);
+    else if (held < want && !pressed && !waiting) go(Math.min(want, last) - held);
+    else if (held < want && pressed) {
+      while (held < want) history.pushState({ ...(history.state as object | null), navDepth: ++held }, '');
+      last = held;
+    }
+  };
+  /** Once the change is made, since one thing can make way for another in it, such as a menu for the popup it opens. */
+  let soon = false;
+  const later = () => {
+    if (soon) return;
+    soon = true;
+    queueMicrotask(() => {
+      if (soon) sync();
+      soon = false;
+    });
   };
   const popped = () => {
+    const was = held;
     held = heldNow();
-    if (going) {
-      going = false;
-      return sync();
+    // Chrome may count a step back this took as a Back.
+    if (!going || held < was) pressed = false;
+    if (!going) {
+      going = true;
+      const top = held < wanted() ? onTop() : undefined;
+      if (top) flushSync(top.back);
+      else while (held < on.depth() && leave(on));
     }
-    const top = held < wanted() ? onTop() : null;
-    if (top) flushSync(() => top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    else while (held < on.depth() && leave(on));
+    going = false;
     // It stayed, or something is still open, or it was Forward: the entries are still there to go to.
-    if (held !== wanted()) go(wanted() - held);
+    sync();
+  };
+  // As the browser counts a press: Esc isn't one.
+  const press = (event: Event) => {
+    if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+    pressed = true;
+    if (waiting) sync();
   };
   addEventListener('popstate', popped);
-  overChanged.add(sync);
+  addEventListener('pointerup', press, true);
+  addEventListener('keydown', press, true);
+  overChanged.add(later);
   sync();
   return {
     sync,
     stop() {
       removeEventListener('popstate', popped);
-      overChanged.delete(sync);
+      removeEventListener('pointerup', press, true);
+      removeEventListener('keydown', press, true);
+      overChanged.delete(later);
+      soon = false;
     },
   };
 }

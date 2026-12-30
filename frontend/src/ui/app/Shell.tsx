@@ -228,6 +228,19 @@ function useSwipeBack(): Nav['behind'] {
   return peek;
 }
 
+/** Runs this once goBack.ts has loaded, unless it's stopped first. Returns what stops it. */
+function loaded(run: (m: typeof import('./goBack')) => () => void): () => void {
+  let stop: (() => void) | null | undefined;
+  void import('./goBack').then(
+    (m) => void (stop === null || (stop = run(m))),
+    () => undefined,
+  );
+  return () => {
+    stop?.();
+    stop = null;
+  };
+}
+
 /** Esc on a computer, and the browser's own Back on the web, go back as the Back button does (goBack.ts), loaded once the app has drawn. */
 function useOtherWaysBack() {
   const { layout, platform } = useApp();
@@ -235,31 +248,24 @@ function useOtherWaysBack() {
   const latest = useRef(nav);
   latest.current = nav;
   const sync = useRef<(() => void) | null>(null);
+  const [on] = useState<GoBack>(() => ({
+    depth: () => latest.current.depth,
+    page: () => (latest.current.flow ? null : paneNow('shown')),
+    back: () => flushSync(() => latest.current.back()),
+  }));
+  useEffect(() => (layout === 'desktop' ? loaded((m) => m.escBack(on)) : undefined), [layout, on]);
+  // Apart from the layout, which can change while a step it took through the browser's history is still landing.
   useEffect(() => {
-    const on: GoBack = {
-      depth: () => latest.current.depth,
-      page: () => (latest.current.flow ? null : paneNow('shown')),
-      back: () => flushSync(() => latest.current.back()),
-    };
-    const stops: (() => void)[] = [];
-    let gone = false;
-    void import('./goBack').then(
-      (m) => {
-        if (gone) return;
-        if (layout === 'desktop') stops.push(m.escBack(on));
-        if (platform.kind !== 'web') return;
-        const browser = m.browserBack(on);
-        sync.current = browser.sync;
-        stops.push(browser.stop);
-      },
-      () => undefined,
-    );
-    return () => {
-      gone = true;
-      sync.current = null;
-      for (const stop of stops) stop();
-    };
-  }, [layout, platform]);
+    if (platform.kind !== 'web') return;
+    return loaded((m) => {
+      const browser = m.browserBack(on);
+      sync.current = browser.sync;
+      return () => {
+        sync.current = null;
+        browser.stop();
+      };
+    });
+  }, [platform, on]);
   useEffect(() => sync.current?.(), [nav.depth, nav.tab, nav.flow]);
 }
 

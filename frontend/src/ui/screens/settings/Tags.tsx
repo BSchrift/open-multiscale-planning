@@ -302,7 +302,7 @@ function TagRow(props: {
           ref={colourButton}
           type="button"
           className={`tagcolourbtn${props.colourOpen ? ' open' : ''}`}
-          aria-label={`${name}, colour for tag ${tag}`}
+          aria-label={`${name}, color for tag ${tag}`}
           aria-haspopup="menu"
           aria-expanded={props.colourOpen}
           onClick={() => props.onColour(!props.colourOpen)}
@@ -384,10 +384,10 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
   };
 
   const body = (
-    <div ref={menu} role="menu" aria-label="Colour" className="tagcolours" onKeyDown={onKey}>
+    <div ref={menu} role="menu" aria-label="Color" className="tagcolours" onKeyDown={onKey}>
       {!phone && (
         <div className="tagcolourshead" aria-hidden="true">
-          Colour
+          Color
         </div>
       )}
       {TAG_COLOURS.map((colour) => {
@@ -409,7 +409,7 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
 
   if (!phone) return <div ref={pop} className="tagcolourpop">{body}</div>;
   return (
-    <Sheet label="Colour" className="tagcoloursheet" onClose={onClose}>
+    <Sheet label="Color" className="tagcoloursheet" onClose={onClose}>
       {body}
     </Sheet>
   );

@@ -200,10 +200,10 @@ describe("the browser's Back", () => {
     await act(() => import('./goBack').then(() => undefined));
     await userEvent.click(within(main()).getByRole('button', { name: 'Settings' }));
     await userEvent.click(await screen.findByRole('button', { name: /colour for tag errands/ }));
-    expect(screen.getByRole('menu', { name: 'Colour' })).toBeVisible();
+    expect(screen.getByRole('menu', { name: 'Color' })).toBeVisible();
     await waitFor(() => expect(depth()).toBe(1));
     await popped(() => history.back());
-    expect(screen.queryByRole('menu', { name: 'Colour' })).toBeNull();
+    expect(screen.queryByRole('menu', { name: 'Color' })).toBeNull();
     expect(pane('Settings')).toBeVisible();
   });
 

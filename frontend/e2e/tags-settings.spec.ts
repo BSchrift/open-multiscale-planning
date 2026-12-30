@@ -89,21 +89,21 @@ test('renames a tag, then Undo; merges one into another; deletes one, then Undo'
 test("picks a tag's colour from its Colour menu, and the Inbox's pills take it", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
-  const button = settings(page).getByRole('button', { name: 'Yellow, colour for tag errands' });
+  const button = settings(page).getByRole('button', { name: 'Yellow, color for tag errands' });
   await button.click();
   if (phone) {
-    const sheet = page.getByRole('dialog', { name: 'Colour' });
+    const sheet = page.getByRole('dialog', { name: 'Color' });
     await expectTapTarget(sheet.getByRole('menuitemradio', { name: 'Teal' }));
     await sheet.getByRole('menuitemradio', { name: 'Teal' }).click();
     await expect(sheet).toHaveCount(0);
   } else {
-    const menu = page.getByRole('menu', { name: 'Colour' });
+    const menu = page.getByRole('menu', { name: 'Color' });
     await expect(menu.getByRole('menuitemradio', { name: 'Yellow' })).toBeFocused();
     await page.keyboard.press('t');
     await page.keyboard.press('Enter');
     await expect(menu).toHaveCount(0);
   }
-  await expect(settings(page).getByRole('button', { name: 'Teal, colour for tag errands' })).toBeFocused();
+  await expect(settings(page).getByRole('button', { name: 'Teal, color for tag errands' })).toBeFocused();
   await expect.poll(async () => (await readRecord(page, 'settings', 'settings'))?.tag_colours).toEqual({ errands: 'teal' });
 
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 4 to sort' : 'Inbox' }).click();

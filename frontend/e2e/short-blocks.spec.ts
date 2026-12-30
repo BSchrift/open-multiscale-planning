@@ -75,7 +75,8 @@ for (const where of ['Today', 'Week'] as const) {
       const at = await place(page, 'flour');
       await press(page, at, phone);
       await risen(page);
-      const beside = where === 'Week' ? [NAMES.doors] : [];
+      // Drawn smaller on a computer, the long block after them is within reach of the press too.
+      const beside = phone ? [] : [NAMES.doors];
       expect(await named(page)).toEqual([NAMES.starter, NAMES.flour, NAMES.yeast, ...beside]);
       await expect(card(page, NAMES.flour)).toContainText('11:15am to 11:30am');
       // The nearest is under the press, has the focus, and each is a whole target with its whole name.

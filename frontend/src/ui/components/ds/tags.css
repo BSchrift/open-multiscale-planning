@@ -325,8 +325,9 @@
   font-size: var(--fs-label);
 }
 
-/* With larger text it asks for Filter's width, so what comes after goes under the title rather than over it. */
-:root[data-textsize] [data-layout='desktop'] .tagslot {
+/* With larger text or in a narrow window it asks for Filter's width, so what comes after goes under the title rather than
+   over it. */
+:is(:root[data-textsize] [data-layout='desktop'], [data-layout='desktop'][data-room='narrow']) .tagslot {
   min-width: calc(88px * var(--text));
 }
 

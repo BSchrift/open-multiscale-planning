@@ -320,7 +320,7 @@
 }
 
 /* With why it's here as well, which goes over what gives it a day. */
-:root[data-textsize] :where([data-room='narrow']) .dlcols > .dlwaiting > .dlrow:has(.dlwhy):not(.dlbig *) > .dlend {
+[data-layout='desktop'][data-room='narrow'] .dlcols > .dlwaiting > .dlrow:has(.dlwhy):not(.dlbig *) > .dlend {
   grid-row: 4;
 }
 

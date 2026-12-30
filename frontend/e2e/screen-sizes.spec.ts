@@ -1070,17 +1070,17 @@ for (const [width, height] of [[1440, 900], [900, 600]] as const) {
 type Stop = [name: string, go: (page: Page) => Promise<unknown>];
 const planningStep = (page: Page, name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
 /** One that opens a popup or a menu, whose code or words can come a moment later. */
-const opens = (name: string, go: Stop[1]): Stop => [name, async (page) => (await go(page), await expect(page.locator(':is([role=dialog], [role=menu]):visible').first()).toBeVisible())];
+const popup = (name: string, go: Stop[1]): Stop => [name, async (page) => (await go(page), await expect(page.locator(':is([role=dialog], [role=menu]):visible').first()).toBeVisible())];
 const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
   ['Today and Week', planned, [
     ['Today', (page) => expect(pane(page, 'Today').getByRole('region', { name: 'Unscheduled' }).getByRole('listitem').first()).toBeVisible()],
     ["Today's calendar", (page) => pane(page, 'Today').locator('.tlhead').evaluate((e) => e.scrollIntoView({ block: 'start' }))],
-    opens("a block's popup", (page) => press(page, /^Visit the showroom, 4pm to 5pm/)),
+    popup("a block's popup", (page) => press(page, /^Visit the showroom, 4pm to 5pm/)),
     ['a day gone by', async (page) => (await go(page, 'Done'), await press(page, 'Previous day'))],
-    opens('Capture, its details open', async (page) => (await press(page, /^Capture/), await press(page, 'Add details'))),
-    opens('what Capture can make', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/))),
-    opens('a project from Capture', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/), await page.getByRole('menuitem', { name: 'Project', exact: true }).press('Enter'), await press(page, 'Change dates'))),
-    opens('Search', async (page) => (await press(page, /^Search/), await page.getByRole('combobox', { name: 'Search' }).fill('the'))),
+    popup('Capture, its details open', async (page) => (await press(page, /^Capture/), await press(page, 'Add details'))),
+    popup('what Capture can make', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/))),
+    popup('a project from Capture', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/), await page.getByRole('menuitem', { name: 'Project', exact: true }).press('Enter'), await press(page, 'Change dates'))),
+    popup('Search', async (page) => (await press(page, /^Search/), await page.getByRole('combobox', { name: 'Search' }).fill('the'))),
     ['Week', async (page) => (await go(page, 'Week'), await expect(pane(page, 'Week').getByRole('region', { name: 'Unscheduled' })).toBeVisible())],
     ["Week's days", (page) => pane(page, 'Week').locator('.wkgrid .grid').evaluate((e) => e.scrollIntoView({ block: 'start' }))],
     ['Shift days', (page) => press(page, 'Shift days')],
@@ -1092,20 +1092,20 @@ const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Add project', (page) => addTo(page, HOUSE, 'Add project')],
     ['Add practice', (page) => addTo(page, HOUSE, 'Add practice')],
     ['a project', (page) => openInGoal(page, HOUSE, 'Kitchen renovation')],
-    opens("a project's popup", (page) => openProjectPopup(page, 'Kitchen renovation')),
+    popup("a project's popup", (page) => openProjectPopup(page, 'Kitchen renovation')),
   ]],
   ['lists', [...planned, ...keptSample('2026-11-09')], [
     ['the Inbox', (page) => go(page, 'Inbox')],
     ['some chosen', async (page) => (await press(page, 'Select'), await press(page, 'Select all'))],
-    opens('Process', async (page) => (await press(page, 'Cancel'), await press(page, /^Process \d+ items/))),
+    popup('Process', async (page) => (await press(page, 'Cancel'), await press(page, /^Process \d+ items/))),
     ['One offs', (page) => go(page, 'One offs')],
-    opens("a one off's popup, a day added", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))),
-    opens("a task's Delete, asked first", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Delete task…'))),
+    popup("a one off's popup, a day added", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))),
+    popup("a task's Delete, asked first", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Delete task…'))),
     ['Notes', (page) => go(page, 'Notes')],
-    opens('a note', (page) => press(page, /^Shops on the high street/)),
+    popup('a note', (page) => press(page, /^Shops on the high street/)),
     ['Analytics', (page) => go(page, 'Analytics')],
     ['this stretch', (page) => press(page, 'This stretch')],
-    opens("a practice's popup", (page) => press(page, /^Strength, Partly kept/)),
+    popup("a practice's popup", (page) => press(page, /^Strength, Partly kept/)),
     ['Done', (page) => go(page, 'Done')],
     ['Done, All', (page) => press(page, 'All')],
     ['Settings', (page) => go(page, 'Settings')],
@@ -1136,33 +1136,36 @@ const small = (page: Page) =>
       .map(({ e, r }) => `${e.tagName.toLowerCase()}.${e.className} “${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)}” ${Math.round(r.width)} by ${Math.round(r.height)}`);
   });
 
-for (const size of ['large', 'larger'] as const) {
-  for (const [width, height] of [[1440, 900], [1280, 720], [900, 600]] as const) {
-    for (const [name, records, stops] of LARGER_TEXT) {
-      test(`Text size ${size} at ${width} by ${height}: ${name}`, async ({ page }, info) => {
-        test.skip(info.project.name === 'phone', "a computer's setting");
-        test.setTimeout(120_000);
-        await page.setViewportSize({ width, height });
-        await page.addInitScript((s) => localStorage.setItem('multiscale.textsize', s), size);
-        await start(page, records);
-        await page.addStyleTag({ content: ':is(.toast, .prompt) { display: none !important; }' });
-        const popup = page.locator(':is([role=dialog], [role=menu]):visible');
-        for (const [stop, open] of stops) {
-          await test.step(stop, async () => {
-            await open(page);
-            // Its words are read a moment after it opens.
-            await expect(page.locator(':is(.pane[aria-hidden="false"], .flowpane) :is(h1, h2, h3)').filter({ visible: true }).first()).toBeVisible();
-            await screenStill(page);
-            await fits(page, `${name}, ${stop}`);
-            expect.soft(await small(page), `${name}, ${stop}: under 24px`).toEqual([]);
-            if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${`${name}-${stop}`.replace(/[^a-z]+/gi, '-')}-${size}-${width}.png` });
-            await expect(async () => {
-              if (await popup.count()) await page.keyboard.press('Escape');
-              await expect(popup).toHaveCount(0, { timeout: 500 });
-            }).toPass();
-          });
-        }
-      });
-    }
+// At the usual size too in windows narrower than the Mac app's, where a browser still has a computer's layout.
+const NARROW = [['default', 744, 1133], ['default', 820, 1180]] as const;
+const LARGE = (['large', 'larger'] as const).flatMap((size) => ([[1440, 900], [1280, 720], [900, 600]] as const).map(([w, h]) => [size, w, h] as const));
+for (const [size, width, height] of [...NARROW, ...LARGE]) {
+  for (const [name, records, stops] of LARGER_TEXT) {
+    test(`Text size ${size} at ${width} by ${height}: ${name}`, async ({ page }, info) => {
+      test.skip(info.project.name === 'phone', "a computer's setting");
+      test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await page.addInitScript((s) => localStorage.setItem('multiscale.textsize', s), size);
+      await start(page, records);
+      await page.addStyleTag({ content: ':is(.toast, .prompt) { display: none !important; }' });
+      const popup = page.locator(':is([role=dialog], [role=menu]):visible');
+      for (const [stop, open] of stops) {
+        await test.step(stop, async () => {
+          await open(page);
+          // Its words are read a moment after it opens.
+          await expect(page.locator(':is(.pane[aria-hidden="false"], .flowpane) :is(h1, h2, h3)').filter({ visible: true }).first()).toBeVisible();
+          await screenStill(page);
+          await fits(page, `${name}, ${stop}`);
+          // The usual size has names and links a line tall, which these sizes draw larger.
+          if (size !== 'default') expect.soft(await small(page), `${name}, ${stop}: under 24px`).toEqual([]);
+          if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${`${name}-${stop}`.replace(/[^a-z]+/gi, '-')}-${size}-${width}.png` });
+          await expect(async () => {
+            if (await popup.count()) await page.keyboard.press('Escape');
+            await expect(popup).toHaveCount(0, { timeout: 500 });
+          }).toPass();
+        });
+      }
+    });
   }
 }

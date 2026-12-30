@@ -471,10 +471,10 @@
 /* Wide enough for a row's choices on one line, the day beside it giving way, but in a narrow window no wider
    than two fifths of it, nor narrower than the column it takes the place of. */
 [data-layout='desktop'] .wrap.today.dlgrid:has(> .ptpanel) { grid-template-columns: minmax(0, calc(760px * var(--text))) minmax(max(calc(280px * var(--text)), min(calc(396px * var(--text)), 40%)), 1fr); }
-/* With larger text in a small window there's room for one column: the day's list first, or Plan today in its place, then the
-   Now card and the timeline. */
-[data-layout='desktop'][data-text='large'] .wrap.today.dlgrid:is(.today, :has(> .ptpanel)) { grid-template-columns: minmax(0, 1fr); }
-[data-layout='desktop'][data-text='large'] .wrap.today.dlgrid > :is(.dlcol, .ptpanel) { grid-column: 1; grid-row: auto; position: static; max-height: none; }
+/* A narrow window has room for one column: the day's list first, or Plan today in its place, then the Now card and the
+   timeline. */
+[data-layout='desktop'][data-room='narrow'] .wrap.today.dlgrid:is(.today, :has(> .ptpanel)) { grid-template-columns: minmax(0, 1fr); }
+[data-layout='desktop'][data-room='narrow'] .wrap.today.dlgrid > :is(.dlcol, .ptpanel) { grid-column: 1; grid-row: auto; position: static; max-height: none; }
 /* Desktop's day while one is placed by hand is the drag day Week and the Schedule step draw on phone (DragDay.tsx),
    drawn as phone.css draws it there: blocks across the day, the one being placed in the placing colour with its grip
    and bottom edge, and closed and gone-by time washed. */

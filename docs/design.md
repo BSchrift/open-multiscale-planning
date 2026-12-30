@@ -138,11 +138,12 @@ and marked on the root as `data-textsize` before the first paint. `--text` is ho
 are, 1 at Default, and what holds words in px is multiplied by it: a column, a popup's width, a line's height. An hour on
 a calendar is too, by `useApp().text` in code, so a block holds the same words. A window with larger text has the room of
 one that many times narrower, so it takes that one's layout: `data-room` is `wide` from 1200px and `narrow` up to 880px,
-or as many times those, in place of a media query on the width. In a window as small as the Mac app's smallest there's
-room for one column, so it's laid out with `data-text="large"` as well, though its titles and buttons wrap as a
-computer's do; and a browser's window narrower than that takes the phone's layout. The sidebar widens with the text up to
+or as many times those, in place of a media query on the width. A narrow window has room for one column: Today's list is
+over the Now card, and a practice's weeks in Analytics are under its name. With larger text in a window as small as the
+Mac app's smallest, it's laid out with `data-text="large"` as well, though its titles and buttons wrap as a computer's do;
+and a browser's window narrower than that takes the phone's layout. The sidebar widens with the text up to
 24% of the window, and drops a shortcut that doesn't fit beside its button's word.
-`e2e/screen-sizes.spec.ts` looks at every page at both sizes in three windows.
+`e2e/screen-sizes.spec.ts` looks at every page at both sizes in three windows, and at the usual size in two narrower.
 
 ## Space, shape and depth
 

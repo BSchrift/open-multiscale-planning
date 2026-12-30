@@ -1,5 +1,5 @@
 // The block in progress with its countdown and time-spent ring, or the next one with Start early. The ring is also
-// Pause and Resume: a tap stops the countdown and the ring together, and the sign inside says which a tap will do. On
+// Pause and Resume, with the sign and the word of what a press does: it stops the countdown and the ring together. On
 // desktop, P does the same.
 // Until Start is pressed it says where to start, when the task has a line for it.
 // During a task's block the card also shows the first lines of its description, its links, which open in the browser,
@@ -65,29 +65,17 @@ function Sign(props: { paused: boolean }) {
 
 const R = 27;
 const C = 2 * Math.PI * R;
-/**
- * The ring in twelve segments, like a clock's hours, so it never reads as the week-fit meter's smooth ring. The track
- * draws them all; the fill as many as a share covers, the last one partly. Lengths rather than pathLength, which older
- * WebKit ignores on circles.
- */
-const SEGMENTS = 12;
-const gap = (length: number) => length / 48;
-const segments = (length: number) => `${(length / SEGMENTS - gap(length)).toFixed(2)} ${gap(length).toFixed(2)}`;
-function dash(share: number, length: number): string {
-  const step = length / SEGMENTS;
-  const filled = Math.max(0, Math.min(1, share)) * length;
-  const out: string[] = [];
-  for (let k = 0; k < SEGMENTS && filled > k * step; k++) {
-    const part = Math.min(step - gap(length), filled - k * step);
-    out.push(part.toFixed(2), (k === SEGMENTS - 1 || part < step - gap(length) ? length : gap(length)).toFixed(2));
-  }
-  return out.length ? out.join(' ') : `0 ${length.toFixed(2)}`;
+/** One arc on a thin track, from 12 o'clock. A round cap draws a dot at nothing spent, so there's no arc then. */
+function Arc(props: { share: number }) {
+  const share = Math.max(0, Math.min(1, props.share));
+  return (
+    <>
+      <circle className="rtrack" cx="32" cy="32" r={R} />
+      {share > 0 && <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={`${(share * C).toFixed(2)} ${C.toFixed(2)}`} />}
+    </>
+  );
 }
 
-/**
- * The ring, which fills toward the block's end, and the control that pauses and resumes it. It never disables while
- * saving, which would drop its focus to the page; a tap that lands meanwhile finds Pause or Resume already done.
- */
 /**
  * The ring alone, small and silent, beside the same said in words: the block in progress on the phone's Today, drawn
  * within its own times until a tap shows its actions.
@@ -95,21 +83,25 @@ function dash(share: number, length: number): string {
 export function MiniRing(props: { block: BlockRow; now: number }) {
   return (
     <svg className={`miniring${isPaused(props.block) ? ' paused' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
-      <circle className="rtrack" cx="32" cy="32" r={R} strokeDasharray={segments(C)} />
-      <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(ringFill(props.block, props.now), C)} />
+      <Arc share={ringFill(props.block, props.now)} />
     </svg>
   );
 }
 
+/**
+ * Pause and Resume, as the ring of time spent, which fills toward the block's end: the sign of what a press does inside
+ * it, and the word under it. It never disables while saving, which would drop its focus to the page; a press that lands
+ * meanwhile finds Pause or Resume already done.
+ */
 export function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
   const [keysOn] = useProcessKeys();
   const { block, now } = props;
   const paused = isPaused(block);
   const spent = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
   const fill = ringFill(block, now);
-  const percent = Math.round(fill * 100);
-  // The name says what a tap does first, then the time spent, which the ring doesn't show, and the percent it does.
-  const label = `${paused ? 'Resume' : 'Pause'}, ${spoken(spent)} spent, ${percent}% of the block`;
+  const word = paused ? 'Resume' : 'Pause';
+  // The word it shows, then what the ring draws.
+  const label = `${word}, ${spoken(spent)} spent, ${Math.round(fill * 100)}% of the block`;
   return (
     <button
       type="button"
@@ -118,14 +110,13 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
       aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)}
       onClick={props.onToggle}
     >
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <circle className="rtrack" cx="32" cy="32" r={R} strokeDasharray={segments(C)} />
-        <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(fill, C)} />
-      </svg>
-      <span className="rmid" aria-hidden="true">
-        {percent}%
+      <span className="ringface">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <Arc share={fill} />
+        </svg>
         <Sign paused={paused} />
       </span>
+      {word}
     </button>
   );
 }
@@ -142,9 +133,8 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
       <InfoTip label="What the ring means" className="nowinfo" from="button">
         <div className="infokey nowkey">
           <div>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle className="rtrack" cx="8" cy="8" r="6" strokeDasharray={segments(2 * Math.PI * 6)} />
-              <circle className="rfill" cx="8" cy="8" r="6" strokeDasharray={dash(0.38, 2 * Math.PI * 6)} />
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <Arc share={0.38} />
             </svg>
             Time spent, filling toward the end
           </div>

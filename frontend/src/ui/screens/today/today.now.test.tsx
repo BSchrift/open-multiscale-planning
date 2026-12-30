@@ -111,21 +111,21 @@ describe('the Now card', () => {
     const later = (t: Harness, minutes: number) => act(() => t.clock.set(Date.parse(NOW) + minutes * 60_000));
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
-    it('shows the percent of the block spent once started, and tapping it pauses: the countdown stops and the card says when it ends', async () => {
+    it('fills as the block is spent once started, says Pause under it, and tapping it pauses: the countdown stops and the card says when it ends', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      // The middle shows the percent; the name says both it and the time spent.
+      // It shows what a tap does; the name goes on to the time spent and the share the arc draws.
       const pause = within(now).getByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' });
-      expect(pause).toHaveTextContent(/^50%$/);
-      // Twelve segments, like a clock's hours, so it never looks like the week-fit ring: half the block fills six.
-      const dashes = (cls: string) => pause.querySelector(`.${cls}`)!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
-      expect(dashes('rtrack')).toHaveLength(2);
-      expect(dashes('rtrack')[0]! / dashes('rtrack')[1]!).toBeCloseTo(3);
-      expect(dashes('rfill')).toHaveLength(12);
+      expect(pause).toHaveTextContent(/^Pause$/);
+      // One arc on a whole track: half the block is half the way round.
+      const [filled, around] = pause.querySelector('.rfill')!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
+      expect(filled! / around!).toBeCloseTo(0.5);
+      expect(pause.querySelector('.rtrack')).not.toHaveAttribute('stroke-dasharray');
       await userEvent.click(pause);
       const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour spent, 50% of the block' });
       // Focus stays on the ring, which now resumes, and a toast says what happened.
       expect(ring).toHaveFocus();
+      expect(ring).toHaveTextContent(/^Resume$/);
       expect(await screen.findByText('Paused Write the report')).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
       expect(within(now).getByText('Ends at 3pm unless you resume.')).toBeVisible();

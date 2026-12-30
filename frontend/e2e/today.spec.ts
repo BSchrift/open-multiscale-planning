@@ -131,8 +131,8 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
 
   const ring = now.getByRole('button', { name: 'Pause, 22 minutes spent, 37% of the block' });
   await expect(ring).toBeVisible();
-  // The middle shows the percent; the name says the time spent as well.
-  await expect(ring).toHaveText('37%');
+  // The word under it says what a press does; the name says the time spent and the percent as well.
+  await expect(ring).toHaveText('Pause');
   await shot('ring-under-way');
   if (phone) {
     await expect(now.getByText('38 min left')).toBeVisible();

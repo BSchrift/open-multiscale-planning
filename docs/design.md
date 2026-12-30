@@ -231,6 +231,10 @@ and at every sheet and popup on the narrower.
   toast itself goes at once: Undo can be pressed until then, and what fades is a still copy (`fadeAway` in `motion.ts`)
   that nothing presses, focuses or reads, over whatever took its place. One that takes another's place is there at once,
   as the old one fades off it. With `prefers-reduced-motion` a toast is there and gone at once.
+- **The ring of time spent** (`SpentRing`, `screens/today/NowCard.tsx`) is Pause and Resume for the block under way, on the
+  Now card and the phone's raised block: one arc on a thin track, filling toward the block's end, the sign of what a press
+  does in the middle, and its word under it. Paused, the arc is `--ink-3`. Its name goes on to the time spent and the share
+  of the block. On a block not raised, the same arc is small and silent beside the words (`MiniRing`).
 - **The week-fit ring as you add in planning** (`FitRing`, `FitPop`): the small ring beside Does it fit? sweeps to every
   change. When the person here adds to the week planned, a larger one, 1.5 times `--mark` across on a `--raised` disc
   with `--shadow-2`, also grows out of it in `--dur-fast`, sweeps in `--dur-slow` once it has had `--dur-medium` to be

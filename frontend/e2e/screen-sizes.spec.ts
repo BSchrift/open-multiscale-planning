@@ -980,3 +980,35 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     }
   });
 }
+
+// The block under way: Pause is the ring in its card's corner, with its word under it, clear of the block's name, on the
+// phone at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Pause at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [...records, { type: 'time_block', id: 'now', fields: { task_id: 'pt1', start: at(4, 14), end: at(4, 16), started_at: at(4, 14), tz: 'America/Chicago' } }]);
+    await settled(page);
+    for (const text of phone ? [17, 53] : [17]) {
+      if (text > 17) await textSize(page, text);
+      const card = await showNow(page, phone);
+      const ring = card.getByRole('button', { name: /^Pause, 40 minutes spent, 33% of the block$/ });
+      await expect(ring).toHaveText('Pause');
+      await ring.scrollIntoViewIfNeeded();
+      const [c, r, face] = [await box(card), await box(ring), await box(ring.locator('.ringface'))];
+      expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(face.width - face.height), 'the ring is round').toBeLessThanOrEqual(1);
+      expect(r.x >= c.x && r.x + r.width <= c.x + c.width && r.y >= c.y, `Pause is inside the card at ${text}pt`).toBe(true);
+      expect(await ring.evaluate((e) => e.scrollWidth <= e.clientWidth), 'its word fits it').toBe(true);
+      const name = await card.getByText('Next step 2').first().evaluate((e) => {
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        return Math.max(...[...words.getClientRects()].map((x) => x.right));
+      });
+      expect(name, `the name is clear of Pause at ${text}pt`).toBeLessThanOrEqual(r.x);
+    }
+  });
+}

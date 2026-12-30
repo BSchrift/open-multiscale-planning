@@ -279,8 +279,8 @@
 
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlmeta {
   grid-row: 2;
+  align-self: center;
   margin-left: 0;
-  padding-bottom: var(--space-3);
 }
 
 /* Its tags, under both. */
@@ -292,26 +292,22 @@
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlwhy {
   grid-row: 2;
   grid-column: 4;
-  padding-bottom: var(--space-3);
+  align-self: center;
 }
 
-/* As tall as a finger needs, so its middle is by the words beside it and its top reaches up beside the name's last line. */
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlend {
   grid-row: 2;
   grid-column: 5;
-  height: var(--lh-meta);
-  margin-bottom: var(--space-3);
 }
 
-/* In columns a time is outlined beside it, which needs its own height, with the words at its middle. */
-.dlcols > .dlwaiting > .dlrow:not(.dlbig *) > .dlend {
-  height: auto;
-  margin-bottom: var(--space-1);
-}
-
-.dlcols > .dlwaiting > .dlrow:not(.dlbig *) :is(.dlmeta, .dlwhy) {
-  align-self: center;
-  padding-bottom: var(--space-1);
+/* On a tablet held upright the list is narrower than a column, beside For today, so what gives a day goes under the words. */
+@media (max-width: 880px) {
+  .dlcols > .dlwaiting > .dlrow:not(.dlbig *) > .dlend {
+    grid-row: 4;
+    grid-column: 3 / -1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
 }
 
 /* Over the name's reach, with no z-index of its own: the calendar it opens is drawn over the rows below. */

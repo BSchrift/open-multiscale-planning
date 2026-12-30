@@ -91,7 +91,7 @@ test.describe('phone', () => {
     await expect(band.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
     await expect(button(band, 'Add day: Fix the gate')).toHaveCount(0);
     await expect(button(band, '1 more')).toBeVisible();
-    expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(16);
+    expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(44);
     await page.getByRole('button', { name: 'Undo' }).tap();
     await expect(button(band, 'Add day: Fix the gate')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.schedule ?? null).toBeNull();

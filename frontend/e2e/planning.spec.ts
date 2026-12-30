@@ -175,7 +175,7 @@ test("Review's Unscheduled lists each task to tick off or give a day, which Toda
     await expectTapTarget(circle.locator('xpath=..'));
     await expectTapTarget(addDay);
     // The name's target is its whole row, the time under it too.
-    await expectTapTarget(list.getByRole('listitem').filter({ has: circle }));
+    await expectTapTarget(list.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Collect the sources done' }) }));
     const time = (await list.getByText('2h', { exact: true }).boundingBox())!;
     await page.mouse.click(time.x + time.width / 2, time.y + time.height / 2);
     await expect(page.getByRole('dialog', { name: 'Collect the sources' })).toBeVisible();

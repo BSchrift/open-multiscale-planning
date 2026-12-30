@@ -60,6 +60,8 @@ describe('switching accounts', () => {
       expect(dialog).toHaveFocus();
       expect(dialog).toHaveAccessibleDescription(`${QUESTION} 2 changes haven't synced and will be lost.`);
       expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Cancel', 'Erase and sign in']);
+      // Red, as what erases a device is.
+      expect(within(dialog).getByRole('button', { name: 'Erase and sign in' })).toHaveClass('pri', 'danger');
     });
 
     it('says one change in the singular, and nothing about changes when there are none', async () => {

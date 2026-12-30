@@ -89,7 +89,7 @@ test('Keep it as it is takes the suggestion away and leaves the verdict, still a
   await toast(page, 'Keeping Stretching as it is.');
   await expect(row(page, 'Stretching')).toBeFocused();
   await expect(card(page).getByRole('button', { name: /^Keep it as it is/ })).toHaveCount(1);
-  await saved(page, 'kept_as_is_at');
+  await saved(page, '"kept_as_is_at":"');
   await page.reload();
   await settled(page);
   await fromPlan(page);

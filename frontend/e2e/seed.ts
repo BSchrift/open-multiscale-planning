@@ -119,7 +119,7 @@ export async function savedFile(page: Page): Promise<Buffer | null> {
 /**
  * Waits until the database file the app keeps has this text in it, so a reload keeps it. The app's own writes
  * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
- * seconds.
+ * seconds. For a field, look for '"name":"': its bare name is in the file from the start, among the columns.
  */
 export async function saved(page: Page, text: string): Promise<void> {
   await expect.poll(async () => (await savedFile(page))?.toString('utf8').includes(text) ?? false, { timeout: SAVED_TIMEOUT_MS }).toBe(true);

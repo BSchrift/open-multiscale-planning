@@ -458,10 +458,24 @@ describe("the week's strip and figures on Today", () => {
     const day = screen.getByRole('region', { name: "Today's timeline" });
     expect(await within(day).findByRole('slider', { name: 'Draft the summary, 6pm to 7pm, Project. Conflicts with Quiz night.' })).toBeVisible();
     expect(within(day).getByText('Quiz night').closest('.cev')).toHaveClass('k-event');
-    // Today stays marked with another day chosen.
+    // Today's number stays on its disc with another day chosen.
     expect(days[0]).toHaveAttribute('aria-current', 'date');
-    expect(days[0]).toHaveClass('today');
+    expect(days.map((d) => d.querySelector('.todayfig')?.textContent ?? '')).toEqual(['2', '', '', '', '', '', '']);
     expect(days[1]).not.toHaveAttribute('aria-current');
+  });
+
+  it('a clock marks a day with work waiting for a time on that day alone, beside its tasks, and the name counts it', async () => {
+    await open({
+      seed: async (w) => {
+        await w.set('practice', 'pr', { days: [3], preferred_times: [420] });
+        // On Thursday's list, so it counts there, not in Unscheduled.
+        await w.create('task', { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05', to: '2026-11-05' }, next_due: '2026-11-05' }, 'passport');
+      },
+    });
+    const days = await strip();
+    await waitFor(() => expect(days.map((d) => d.querySelectorAll('.wmarks [data-icon="clock"]').length)).toEqual([0, 0, 0, 1, 0, 0, 0]));
+    expect(days[3]!.querySelector('.wmarks')).toHaveTextContent('1');
+    expect(days[3]).toHaveAccessibleName(/^Thu Nov 5, T 5, 1, .*, 1 task, .*1 unscheduled$/);
   });
 
   it('a day gone by has a row that opens Done on that day; today and a later day have none', async () => {
@@ -490,7 +504,7 @@ describe("the week's strip and figures on Today", () => {
     expect(days[2]).toHaveClass('tight');
     expect(screen.getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(screen.getByText('30m free of 5h available that day.')).toBeVisible();
-    expect(days[3]).toHaveAccessibleName('Thu Nov 5, T 5, 7h free');
+    expect(days[3]).toHaveAccessibleName('Thu Nov 5, T 5, 7h free, 1 unscheduled');
     // Monday was full, but it has gone by, so it says only what was planned.
     expect(days[0]).toHaveAccessibleName('Mon Nov 2, M 2, 6h planned');
     expect(days[0]).not.toHaveClass('tight');

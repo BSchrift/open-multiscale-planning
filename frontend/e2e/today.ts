@@ -157,7 +157,8 @@ export async function giveDayShown(page: Page, rows: Locator, title: string, day
  * done among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
  */
 export async function waitingSheet(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: /\d+ unscheduled|missed blocks? to check in on/ }).click();
+  // Not a day on the strip, which says how many are for it alone.
+  await page.getByRole('button', { name: /(^| week: )\d+ unscheduled|missed blocks? to check in on/ }).click();
   const plan = page.getByRole('dialog', { name: 'Plan today' });
   const sheet = page.getByRole('dialog', { name: 'Unscheduled' });
   await expect(plan.or(sheet)).toBeVisible();

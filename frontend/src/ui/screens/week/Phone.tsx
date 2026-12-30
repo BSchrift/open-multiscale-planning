@@ -498,6 +498,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       const tagged = stripTags ? stripTags.say(date) : '';
       return { text: mins ? formatMinutes(mins) : '', say: [mins ? `${formatMinutes(mins)} planned` : '', tagged].filter(Boolean).join(', ') };
     };
+    // What waits for a time on that day alone, such as a set day's practice session. A task on a day's list counts there.
+    const waitingOn = (date: LocalDate) => stripModel.cards.filter((x) => x.dates?.from === date && x.dates.to === date).length;
     const beside = stripModel !== model;
     const gated = props.gated && !beside;
     const stripCtx = beside ? stripModel.ctx : ctx;
@@ -534,7 +536,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 ctx={stripCtx}
                 placed={stripCtx.placed}
                 draft={placing ? at : null}
-                hint={(date) => ({ noFit: noFit(date), waiting: 0 })}
+                hint={(date) => ({ noFit: noFit(date), waiting: waitingOn(date) })}
                 {...(gated ? {} : { under: plannedOn })}
                 {...(stripTags ? { veiled: stripTags.veiled } : {})}
                 {...(host.count ? { tasks: host.count } : {})}

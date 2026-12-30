@@ -69,7 +69,7 @@ test("work that didn't get done is unscheduled: a suggested time places it with 
     notDone('b3', october(28, '10:00')),
   ]);
   // On phone, in the sheet behind the strip's count; on desktop, above the day.
-  if (phone) await expect(page.getByRole('button', { name: '1 unscheduled' })).toBeVisible();
+  if (phone) await expect(page.getByRole('button', { name: 'This week: 1 unscheduled' })).toBeVisible();
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'Unscheduled' });
   const reportRow = lane.getByRole('button', { name: 'Write the report, Project, 1 hour, Not done today' });
   await expect(reportRow).toBeVisible();

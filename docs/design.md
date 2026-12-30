@@ -98,8 +98,9 @@ One look each, on every screen, and never by colour alone.
 - **A row ticked in a list** needs no edge, since its box is ticked: the tint alone, or in the Inbox the box alone.
 - **A kind's colour marks only work:** a block, a row's edge, a bar, a project's mark. A page's title, a heading, a row
   in Settings and a frame, such as Capture's, have none.
-- **Days** keep marks of their own, since a ring already marks today: the day shown on phone takes the tint without its
-  edge, and a day picked in the one-row calendar is filled.
+- **Days** on the phone's strip: the day shown is where you are, and today's number is on a disc of `--ink` whichever day
+  is shown. A clock beside a day's count of tasks marks work waiting for a time on that day alone. A day picked in the
+  one-row calendar is filled.
 
 ## Type
 
@@ -119,10 +120,10 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 Phone sizes are set under `[data-layout='phone']`. In the iPhone app they're in points that follow the phone's text-size
 setting: the root takes Body's size from the phone (`font: -apple-system-body`, 17pt at the default setting) and every
 style keeps its ratio to it, so at the default each matches its Apple text style. Layouts must survive text at 200%.
-Bars of fixed columns, the tab bar, the days of a week strip, and the months, weeks or hours along a chart, a day or a
-slider, take Caption only as far as its size at 23pt Body, the largest of the usual sizes, as iOS's own bars do, and
-less on a phone narrower than 385pt; past it their words would run into each other. Each of their controls' names says
-its words in full.
+Bars of fixed columns, the tab bar, the phone's week strip with its head and foot, and the months, weeks or hours along
+a chart, a day or a slider, take Caption only as far as its size at 23pt Body, the largest of the usual sizes, as iOS's
+own bars do, and less on a phone narrower than 385pt; past it their words would run into each other. Each of their
+controls' names says its words in full.
 
 Past 23pt, at the accessibility sizes, the root says `data-text="large"`, and the shared parts give way there once for
 every screen (the end of `styles/shell.css`): the second of two on a line goes under the first, at the line's end, once

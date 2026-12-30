@@ -11,7 +11,7 @@ import { account, dayBox, deleteQuestion, openCurrentPlan, openGoal, openProject
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
-import { pressDay, showNow } from './today';
+import { openStrip, pressDay, showNow } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
 
@@ -113,10 +113,23 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
           return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1).map((b) => `${a.name} and ${b.name}`));
         });
       expect(await covered(), 'today').toEqual([]);
+      // Today's number is on a round disc beside its letter, inside its day, and stays there with another day shown.
+      const strip = await openStrip(page);
+      const disc = async () => {
+        const [round, letter, day] = [await box(strip.locator('.todayfig')), await box(strip.locator('[aria-current="date"] > span:first-child > span:first-child')), await box(strip.locator('[aria-current="date"]'))];
+        expect(Math.abs(round.width - round.height)).toBeLessThanOrEqual(1);
+        expect(letter.x + letter.width).toBeLessThanOrEqual(round.x + 1);
+        expect(Math.abs(letter.y + letter.height / 2 - (round.y + round.height / 2))).toBeLessThanOrEqual(2);
+        expect([round.x >= day.x, round.x + round.width <= day.x + day.width, round.y >= day.y]).toEqual([true, true, true]);
+      };
+      await disc();
       await pressDay(page, /^Tue Nov 3/);
       await expect(pane(page, 'Today').getByRole('heading', { level: 1, name: 'Yesterday' })).toBeVisible();
       await screenStill(page);
       expect(await covered(), 'yesterday').toEqual([]);
+      await openStrip(page);
+      await expect(strip.locator('[aria-pressed="true"]')).toHaveAccessibleName(/^Tue Nov 3/);
+      await disc();
       await noSideways(page, 'yesterday');
     } else {
       // Week: days gone by are darker whole, today down to now, and nothing after.

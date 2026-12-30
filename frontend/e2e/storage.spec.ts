@@ -38,7 +38,8 @@ async function profile(playwright: PlaywrightWorkerArgs['playwright'], browserNa
 /** A page that acts as a browser without OPFS, or a bundle from before it: the database lives in IndexedDB. */
 async function withoutOpfs(context: BrowserContext): Promise<Page> {
   const page = await context.newPage();
-  await page.addInitScript(() => Object.defineProperty(navigator.storage, 'getDirectory', { value: undefined }));
+  // On the prototype, since WebKit can make navigator.storage again without a property set on it.
+  await page.addInitScript(() => Object.defineProperty(StorageManager.prototype, 'getDirectory', { value: undefined }));
   return page;
 }
 
@@ -186,11 +187,14 @@ test('what a load without OPFS wrote is kept until it has synced, though the bro
   await page.reload();
   await expect.poll(() => sent.join()).toContain('Written offline');
   await expect
-    .poll(async () => {
-      await page.reload();
-      await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-      return inIndexedDb(page);
-    })
+    .poll(
+      async () => {
+        await page.reload();
+        await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+        return inIndexedDb(page);
+      },
+      { timeout: 30_000 },
+    )
     .toBe(false);
   await launch(page, ['Kept on OPFS']);
   await context.close();

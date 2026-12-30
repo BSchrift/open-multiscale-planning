@@ -152,18 +152,71 @@ describe('Sign out in a browser', () => {
     expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
   });
 
+  // Gone on to something else, which may hold words not saved yet, so nothing is erased or asked over it.
   it.each([
-    ['nothing is left', [], 'confirm'],
-    ['something is left, with nobody to ask', ['a'], 'cancel'],
-  ] as const)('leaving Settings while it syncs, it goes ahead only when %s', async (_, left, does) => {
+    ['another tab, with nothing left', 'tab', []],
+    ['another tab, with something left', 'tab', ['a']],
+    ['Capture over Settings, with nothing left', 'capture', []],
+    ['Capture over Settings, with something left', 'capture', ['a']],
+  ] as const)('stays signed in, and says so, when the last sync ends on %s', async (_, where, left) => {
     const s = signingOut({ left: [...left], error: null });
+    const t = await renderApp({ kind: 'web', sync: s.sync, initial: { area: 'settings', params: {} } });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    if (where === 'tab') await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Notes' }));
+    else {
+      await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
+      await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), 'Call the school');
+    }
+    await s.ended();
+    expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog', { name: 'Sign out' })).toBeNull();
+    expect(await screen.findByText("You're still signed in.")).toBeVisible();
+    if (where === 'capture') {
+      expect(screen.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('Call the school');
+      expect(screen.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
+    }
+  });
+
+  it("doesn't say so when the last sync found that the sign-in has run out", async () => {
+    const s = signingOut({ left: ['a'], error: 'sign_in_expired' });
+    const t = await renderApp({ kind: 'web', sync: s.sync, initial: { area: 'settings', params: {} } });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Notes' }));
+    await s.ended();
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+    expect(screen.queryByText("You're still signed in.")).toBeNull();
+  });
+
+  it('leaving Settings for good while it syncs stays signed in', async () => {
+    const s = signingOut({ left: [], error: null });
     const t = await renderScreen('settings', { kind: 'web', sync: s.sync });
     await note(t, SYNCED);
     await userEvent.click(await button('Sign out'));
     t.unmount();
     await s.ended();
-    expect(s.sync.signingOut.confirm).toHaveBeenCalledTimes(does === 'confirm' ? 1 : 0);
-    expect(s.sync.signingOut.cancel).toHaveBeenCalledTimes(does === 'cancel' ? 1 : 0);
+    expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('still asks when the last sync finds that the sign-in has run out', async () => {
+    const s = signingOut({ left: ['a'], error: 'sign_in_expired' });
+    const t = await renderScreen('settings', { kind: 'web', sync: s.sync });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    // As the sync leaves it, before it says how it went.
+    await note(t, EXPIRED);
+    await s.ended();
+    const ask = await screen.findByRole('dialog', { name: 'Sign out' });
+    expect(ask).toHaveAccessibleDescription("Sign out and lose 1 change? It hasn't synced.");
+    expect(s.sync.signingOut.cancel).not.toHaveBeenCalled();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+    // Then the card is as it is for anyone whose sign-in has run out.
+    expect(await button('Sign in')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
   it('a sign out that fails says so and leaves everything as it was', async () => {

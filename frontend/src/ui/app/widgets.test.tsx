@@ -68,6 +68,23 @@ describe('the widget snapshot, written by the app', () => {
     await waitFor(() => expect(last(widgets).syncedAt).toBe(at('20:05')), { timeout: 3000 });
   });
 
+  it('is left alone once the plan has gone from the screen, as on signing out, by one still waiting its turn', async () => {
+    const widgets = memoryWidgets();
+    const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone' });
+    await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
+    let release = () => {};
+    const write = vi.spyOn(widgets, 'write').mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    // One being written as another change's comes up behind it.
+    act(() => t.platform.lifecycle.background());
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await t.write((w) => w.create('task', { kind: 'inbox', title: 'Buy flour' }));
+    await act(async () => await new Promise((resolve) => setTimeout(resolve, 1500)));
+    t.unmount();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('is rewritten when iOS wakes the app to refresh the widgets, after a sync', async () => {
     const widgets = memoryWidgets();
     const order: string[] = [];

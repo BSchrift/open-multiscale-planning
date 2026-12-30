@@ -541,14 +541,9 @@ export function isSignedIn(status: SyncStatus): boolean {
   return !signedOut && !!(status.lastSyncAt || status.lastError);
 }
 
-/** How many records have changes this device hasn't sent yet. */
-export async function unsyncedChanges(sql: Sql): Promise<number> {
-  return (await sql.get<{ n: number }>('SELECT COUNT(DISTINCT record_id) AS n FROM outbox'))?.n ?? 0;
-}
-
 /**
- * The same records by id, with the photos and files among `kept`, those this device holds, that haven't uploaded: all
- * that would be lost if this device's copy were erased.
+ * The records with changes this device hasn't sent yet, by id, and the photos and files among `kept`, those it holds, that
+ * haven't uploaded: all that would be lost if its copy were erased.
  */
 export async function unsyncedIds(sql: Sql, kept: readonly string[]): Promise<string[]> {
   const rows = await sql.all<{ id: string; file: number }>(

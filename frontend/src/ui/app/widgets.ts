@@ -87,12 +87,15 @@ export default function WidgetSync(): null {
 
   // One write at a time and in order, so an older snapshot never lands after a newer one.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const gone = useRef(false);
   const write = useCallback(
     (fresh?: WidgetData | null) => {
       if (!widgets) return chain.current;
       chain.current = chain.current
         .then(async () => {
           const source = fresh ?? (await loadWidgetData(db, clock));
+          // Gone from the screen, as on signing out, which may be erasing it.
+          if (gone.current) return;
           const snapshot = buildWidgetSnapshot(source, { clock, fromWidget: recentStarts(readWidgetHistory(), clock.now()) });
           await widgets.write(JSON.stringify(snapshot));
         })
@@ -121,7 +124,13 @@ export default function WidgetSync(): null {
       }),
     [platform, write],
   );
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      clearTimeout(timer.current);
+    };
+  }, []);
 
   useEffect(
     () =>

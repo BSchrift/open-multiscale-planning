@@ -143,9 +143,20 @@ function capacitorNotifications(): Notifications {
     responses.emit({ reminder_id: reminder.id, block_id: reminder.block_id, action_id: actionId === 'tap' ? null : actionId });
   });
 
+  // Setting a list takes several calls, and clearing two, so each waits for the one before: a list being set as the
+  // device is erased would otherwise finish after it.
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn =
+    <A extends unknown[]>(work: (...args: A) => Promise<void>) =>
+    (...args: A): Promise<void> => {
+      const mine = last.then(() => work(...args));
+      last = mine.catch(() => undefined);
+      return mine;
+    };
+
   return {
     requestPermission: async () => (await LocalNotifications.requestPermissions()).display === 'granted',
-    async replaceAll(reminders) {
+    replaceAll: inTurn(async (reminders) => {
       // Scheduling asks for permission by itself when undecided, and the first run decides when that happens.
       if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
       // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
@@ -179,17 +190,17 @@ function capacitorNotifications(): Notifications {
           extra: { reminder },
         })),
       });
-    },
-    async cancel(ids) {
+    }),
+    cancel: inTurn(async (ids) => {
       const native = ids.map(nativeId);
       await LocalNotifications.cancel({ notifications: native.map((id) => ({ id })) });
       await LocalNotifications.removeDeliveredNotificationsById({ ids: native });
-    },
-    async clear() {
+    }),
+    clear: inTurn(async () => {
       const { notifications: pending } = await LocalNotifications.getPending();
       if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
       await LocalNotifications.removeAllDeliveredNotifications();
-    },
+    }),
     scheduled: async () => (await LocalNotifications.getPending()).notifications.flatMap((n) => (n.extra as { reminder?: Reminder } | null)?.reminder ?? []),
     onResponse: responses.on,
   };

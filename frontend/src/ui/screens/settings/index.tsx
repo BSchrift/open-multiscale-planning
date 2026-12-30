@@ -83,6 +83,8 @@ function Account(props: { layout: Layout }) {
   useDrawn('nav.settings', !!status);
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
+  // A sign out under way keeps its button, though its last sync may find that the sign-in has run out.
+  const [leaving, setLeaving] = useState(false);
   if (!status) return null;
   // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
@@ -109,7 +111,7 @@ function Account(props: { layout: Layout }) {
         </div>
         {sync && (
           <div className="row">
-            {signedOut ? (
+            {signedOut && !leaving ? (
               <>
                 <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
                   Sign in
@@ -117,7 +119,7 @@ function Account(props: { layout: Layout }) {
                 {status.lastSyncAt && <EraseButton size="compact" />}
               </>
             ) : platform.kind === 'web' ? (
-              <SignOutButton>{syncNow}</SignOutButton>
+              <SignOutButton onBusy={setLeaving}>{syncNow}</SignOutButton>
             ) : (
               <>
                 {syncNow}

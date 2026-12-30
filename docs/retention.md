@@ -351,6 +351,9 @@ reserving here.
   many changes are waiting, with a sign-in or a button to erase them. Then the tab goes through the sign-in service's
   own sign-out and comes back to a fresh page. Offline that waits for the next sign-in there, which goes through it
   first.
+- **A browser can hold a second copy,** in IndexedDB beside the one on OPFS, from a load where it refused OPFS
+  ([web.ts](../frontend/src/platform/web.ts)). The press is noted beside the sign-in too, which both share, so the other
+  copy is erased, or asked about, the next time it's opened.
 - **Signing out of a Mac or an iPhone asks** whether to keep the plan there or erase it. Erasing is the same steps, from
   the question on: text shared to it, its widgets and its reminders go too, and it starts over as a new device.
 - A device whose sign-in ran out keeps its copy, since nobody chose to clear it, as does one that was signed out and kept

@@ -36,13 +36,12 @@ async function browser({ app = false } = {}) {
   const kept = await createTestPlatform();
   const clock = fixedClock(NOW);
   const servers = { a: fakeSyncServer({ now: () => clock.now() }), b: fakeSyncServer({ now: () => clock.now() }) };
-  const net = { online: true, who: 'a' as 'a' | 'b', slow: null as null | (() => Promise<void>), uploads: true, body: null as null | Promise<void> };
+  const net = { online: true, who: 'a' as 'a' | 'b', slow: null as null | (() => Promise<void>), uploads: true, body: null as null | Promise<void>, link: null as null | Promise<void> };
   const requests: { url: string; body: string }[] = [];
   const went: string[] = [];
   const pages: AppSync[] = [];
   /** An answer whose headers come at once, and its body once the test says, where it does. */
-  const late = (text: string) => {
-    const waits = net.body;
+  const late = (text: string, waits = net.body) => {
     if (!waits) return new Response(text);
     return new Response(new ReadableStream({ start: (body) => void waits.then(() => (body.enqueue(new TextEncoder().encode(text)), body.close())) }));
   };
@@ -59,7 +58,7 @@ async function browser({ app = false } = {}) {
       return net.uploads ? new Response(JSON.stringify({ url: 'https://files.example.test/put', headers: {} })) : new Response(JSON.stringify({ error: 'quota_exceeded' }), { status: 403 });
     }
     if (url === 'https://files.example.test/put') return new Response(null);
-    if (url === `${API}/files/download`) return new Response(JSON.stringify({ files: [{ id: 'photo-2', url: 'https://files.example.test/get' }] }));
+    if (url === `${API}/files/download`) return late(JSON.stringify({ files: [{ id: 'photo-2', url: 'https://files.example.test/get' }] }), net.link);
     if (url === 'https://files.example.test/get') return late('a photo');
     const who = (init.headers as Record<string, string>).authorization === `Bearer ${jwt({ sub: 'user-a' })}` ? 'a' : 'b';
     return new Response(JSON.stringify(await servers[who].send(JSON.parse(init.body as string))));
@@ -364,13 +363,16 @@ describe('signing out of a browser', () => {
     b.stop();
   });
 
-  it('a photo still downloading as it erases is not kept', async () => {
+  it.each([
+    ['downloading', 'body', 'https://files.example.test/get'],
+    ['being asked for', 'link', `${API}/files/download`],
+  ] as const)('a photo still %s as it erases is not kept', async (_, waits, at) => {
     const b = await signedIn();
     let release = () => {};
-    b.net.body = new Promise((resolve) => (release = resolve));
+    b.net[waits] = new Promise((resolve) => (release = resolve));
     const opened = b.app.sync.files.open('photo-2').catch(() => null);
     await flush();
-    expect(b.requests.at(-1)!.url).toBe('https://files.example.test/get');
+    expect(b.requests.at(-1)!.url).toBe(at);
     await b.app.sync.signingOut.confirm([]);
     void b.app.sync.signingOut.finish();
     await flush();
@@ -380,6 +382,35 @@ describe('signing out of a browser', () => {
     await flush();
     await expectCleared(b);
     b.stop();
+  });
+
+  it.each([
+    ['while the tab waits on the sign-in service', true],
+    ['on the next page, signed out offline', false],
+  ])('a sign-in begun before it that comes back %s signs nobody in', async (_, online) => {
+    const b = await signedIn();
+    // As Sign in again opens, for deleting the account, in a tab of its own.
+    await b.app.sync.signIn({ again: true });
+    const state = new URL(b.kept.opened.at(-1)!).searchParams.get('state');
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    b.net.online = online;
+    await b.app.sync.signingOut.confirm([]);
+    void b.app.sync.signingOut.finish();
+    await flush();
+    await expectCleared(b);
+    b.net.online = true;
+    if (!online) {
+      b.stop();
+      b.app.close();
+      b.open();
+      await flush();
+    }
+    b.kept.openDeepLink(`${HOME}auth/callback?code=c&state=${state}`);
+    await flush();
+    await expectCleared(b);
+    expect(await getMeta(b.db, META.signingOut)).toBe('done');
+    b.stop();
+    quiet.mockRestore();
   });
 
   describe('a tab closed part way', () => {
@@ -416,13 +447,11 @@ describe('signing out of a browser', () => {
         steps = Math.max(steps, closeAfter);
         b.stop();
 
-        const pressed = (await getMeta(b.db, META.signingOut)) !== null;
-        // The first step is the press itself, on disk before anything else.
-        expect(pressed).toBe(true);
         // The change is on the server, or still here, unless it was agreed to go.
         const safe = async () => !id || !!b.servers.a.record(id) || (await b.titles()).includes('Learn to bake bread');
         if (!agree) expect(await safe()).toBe(true);
 
+        // The first step is the press itself, on disk before anything else.
         const next = b.open();
         expect(await out(b, next)).not.toBeNull();
         if ((await out(b, next)) === 'pressed') void next.sync.signingOut.finish();

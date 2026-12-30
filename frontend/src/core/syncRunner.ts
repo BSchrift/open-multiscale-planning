@@ -33,7 +33,7 @@ import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
 import type { Diagnostics, Energy, NativeApp, Reports } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
-import { createSigningOut } from './signOut';
+import { createSigningOut, SIGNED_OUT_KEY } from './signOut';
 import { pruneTagColours } from './tags';
 import type { Updater } from './updates';
 
@@ -383,17 +383,12 @@ export function startAppSync(
     // The page's own request where there is one, for the progress a row shows; fetch, with no progress, elsewhere.
     put: options.fetch || typeof XMLHttpRequest === 'undefined' ? fetchPut(fetchFn) : whileHere(xhrPut),
     get: async (url) => {
-      const since = erases;
       // The app keeps its own copy, which signing out erases, so the browser needn't keep one it can't.
       const res = await fetchFn(url, { cache: 'no-store' });
       if (!res.ok) throw new SyncError('error');
-      const file = await res.blob();
-      if (since !== erases) throw new SyncError('offline');
-      return file;
+      return res.blob();
     },
   };
-  /** How many times this device's copy has been erased, so a file asked for before one isn't kept after it. */
-  let erases = 0;
   const files = createFiles({ db: platform.db, clock, store: platform.files, api: filesApi });
   // The page's online event, which browsers, Electron and iPhone's web view all fire. Tests of this file run without one.
   const onOnline = (listener: () => void) => {
@@ -425,8 +420,10 @@ export function startAppSync(
       return true;
     });
     if (!erased) return false;
+    // Not a sign out, so whoever uses this browser next isn't signed out by an earlier one.
+    if (!may && platform.goTo) await platform.tokens.remove(SIGNED_OUT_KEY);
     db.notifyChanged({ source: 'remote' });
-    erases++;
+    files.erasing();
     await platform.files.clear();
     const share = platform.shareImport;
     if (share) await share.remove((await share.peek()).map((item) => item.id));
@@ -499,7 +496,7 @@ export function startAppSync(
       return erased;
     },
     home: new URL('/', platform.signInRedirectUri).href,
-    ...(platform.goTo ? { goTo: platform.goTo } : {}),
+    ...(platform.goTo ? { goTo: platform.goTo, shared: platform.tokens } : {}),
     ...(platform.saveNow ? { save: platform.saveNow } : {}),
   });
   const calendarPost = async (path: string, body?: unknown) => {

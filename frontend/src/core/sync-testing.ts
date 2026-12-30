@@ -138,5 +138,6 @@ export function noFiles(): Files {
     usage: async () => null,
     open: async () => Promise.reject(new OpenError('offline')),
     sweep: async () => 0,
+    erasing: () => undefined,
   };
 }

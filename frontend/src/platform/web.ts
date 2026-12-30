@@ -96,11 +96,11 @@ async function openInIndexedDb() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const saveNow = async () => {
     clearTimeout(timer);
-    await put({ [FILE]: capi.sqlite3_js_db_export(sqlite) }).catch(() => undefined);
+    await put({ [FILE]: capi.sqlite3_js_db_export(sqlite) });
   };
   db.subscribe(() => {
     clearTimeout(timer);
-    timer = setTimeout(() => void saveNow(), 200);
+    timer = setTimeout(() => void saveNow().catch(() => undefined), 200);
   });
   return { db, saveNow };
 }

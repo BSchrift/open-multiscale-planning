@@ -2,11 +2,12 @@
 // Mac or an iPhone, which asks whether to keep the plan there. And the button that erases a device signed out already, on
 // Settings and on the Signed out page.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { UploadState } from '../../../core/files';
 import type { SyncErrorCode } from '../../../core/sync';
 import type { PlatformKind } from '../../../platform/types';
+import { PaneShown, useOverlay } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { Sheet } from '../../components/Sheet';
@@ -59,10 +60,12 @@ type Left = { left: string[]; error: SyncErrorCode | null };
 
 /**
  * Sign out, in a browser: syncs one last time, asks if something is left, then erases (Shell shows the page that does).
- * Cancel takes the place of what's before it meanwhile, so a second press where Sign out was doesn't press Cancel.
+ * Cancel takes the place of what's before it meanwhile, so a second press where Sign out was doesn't press Cancel. onBusy
+ * says when a press begins and ends: the button stays for all of it, whatever the sync finds.
  */
-export function SignOutButton(props: { children: ReactNode }) {
+export function SignOutButton(props: { onBusy(busy: boolean): void; children: ReactNode }) {
   const { sync, history } = useApp();
+  const { onBusy } = props;
   const toast = useToast();
   const [at, setAt] = useState<'syncing' | Left | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -70,12 +73,17 @@ export function SignOutButton(props: { children: ReactNode }) {
   const press = useRef<object | null>(null);
   const asked = useRef(false);
   const shown = useRef(true);
-  // Focus goes back to the button once Cancel, which had it, has gone.
+  // Another tab, or something open over Settings, such as Capture.
+  const [pane, overlay] = [useContext(PaneShown), useOverlay()];
+  const elsewhere = useRef(false);
+  elsewhere.current = pane === false || !!overlay;
+  // Focus goes back to the button once Cancel, which had it, has gone, but never from something else in use by then.
   const began = useRef(false);
   useEffect(() => {
-    if (at === null && began.current) button.current?.focus();
+    if (at === null && began.current && !elsewhere.current) button.current?.focus();
     began.current = at !== null;
-  }, [at]);
+    onBusy(at !== null);
+  }, [at, onBusy]);
   // The page left with the question open: nobody answered it.
   useEffect(() => {
     shown.current = true;
@@ -113,8 +121,13 @@ export function SignOutButton(props: { children: ReactNode }) {
     setAt('syncing');
     const result = await sync.signingOut.start();
     if (press.current !== mine) return;
+    // Gone on to something else, which may hold words not saved yet: nothing is erased, nor asked over it.
+    if (!shown.current || elsewhere.current) {
+      await stay();
+      if (result.error !== 'sign_in_expired') toast.show("You're still signed in.");
+      return;
+    }
     if (!result.left.length) return goAhead([]);
-    if (!shown.current) return stay();
     asked.current = true;
     setAt(result);
   };

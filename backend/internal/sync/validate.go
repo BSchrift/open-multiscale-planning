@@ -353,8 +353,9 @@ func realDay(value any) bool {
 	return isText && err == nil
 }
 
-// validatePlannedFor checks when a task with a deadline is planned for: none, or a real day, with the last day of a run
-// after it, a set time or a time range's ends each none or real. It's one value, so its parts arrive together.
+// validatePlannedFor checks when a task with a deadline is planned for: none, or a real day, with the last day of a run, a
+// set time and a time range's ends each none or real. It's one value, so its parts arrive together. The apps read a run
+// that ends before it starts as its first day.
 func validatePlannedFor(change Change) error {
 	field, ok := change.Fields["planned_for"]
 	if change.Type != "task" || !ok || field.V == nil {

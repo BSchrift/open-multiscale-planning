@@ -116,8 +116,8 @@ test.describe('phone', () => {
   });
 
   test('open with one task and still pinned, the day scrolled, a task given today or ticked there leaves the page where it is', async ({ page }) => {
-    await page.setViewportSize({ width: 393, height: 852 });
-    // One row for today, and one with no day.
+    // One row for today, and one with no day, which together keep to a third of the biggest phone.
+    await page.setViewportSize({ width: 440, height: 956 });
     await open(page, [...DAY.filter((s) => s.id !== 't-email' && s.id !== 't-stamps'), ...picked('n-gate', 'Fix the gate', 30)]);
     const band = list(page);
     await openNoDay(band);

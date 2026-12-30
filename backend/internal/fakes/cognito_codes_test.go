@@ -18,13 +18,13 @@ func TestFiveWrongCodesInARowMakeEveryCodeWait(t *testing.T) {
 		}
 		return code
 	}
-	wrong := func(at time.Time) string { return account.take(&account.app, "not-it", at) }
+	wrong := func(at time.Time) string { return account.signInCode("not-it", at) }
 	for n := range 5 {
 		if got := wrong(start); got != "CodeMismatchException" {
 			t.Fatalf("wrong code %d: %s", n+1, got)
 		}
 	}
-	if got := account.take(&account.app, right(start), start); got != "NotAuthorizedException" {
+	if got := account.signInCode(right(start), start); got != "NotAuthorizedException" {
 		t.Fatalf("the right code during the wait: %q", got)
 	}
 	// Twice as long after each more, but never past about 15 minutes.
@@ -40,7 +40,7 @@ func TestFiveWrongCodesInARowMakeEveryCodeWait(t *testing.T) {
 		t.Fatalf("before the longest wait is over: %q", got)
 	}
 	at = at.Add(15 * time.Minute)
-	if got := account.take(&account.app, right(at), at); got != "" || account.failures != 0 {
+	if got := account.signInCode(right(at), at); got != "" || account.failures != 0 {
 		t.Fatalf("the right code after the longest wait: %q, %d failures still counted", got, account.failures)
 	}
 }

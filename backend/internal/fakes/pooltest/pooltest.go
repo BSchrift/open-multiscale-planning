@@ -75,7 +75,7 @@ func (p Pool) offered(t *testing.T, account Account) (Tokens, *Authenticator) {
 	p.mustLetIn(t, b, "the server's client can't sign the person in")
 	server := b.Tokens()
 	key, _ := p.must(t, "AssociateSoftwareToken", map[string]any{"AccessToken": server.Access})["SecretCode"].(string)
-	return server, &Authenticator{Key: key, pool: p}
+	return server, p.Authenticator(key)
 }
 
 // verified shows the pool a code from the key, which it takes before codes can be turned on.

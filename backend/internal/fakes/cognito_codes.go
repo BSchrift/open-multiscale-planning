@@ -228,7 +228,7 @@ func (c *Cognito) takeCode(w http.ResponseWriter, r *http.Request) {
 	}
 	c.mu.Lock()
 	account := c.account(waiting.username)
-	refused := account.take(&account.app, r.PostFormValue("code"), c.now())
+	refused := account.signInCode(r.PostFormValue("code"), c.now())
 	c.mu.Unlock()
 	if refused != "" {
 		c.form(w, "mfa", c.wait(waiting.signInRequest, waiting.username), "Invalid code. Try again.", codeFields)
@@ -237,13 +237,9 @@ func (c *Cognito) takeCode(w http.ResponseWriter, r *http.Request) {
 	c.letIn(w, r, waiting.signInRequest, waiting.username, c.now())
 }
 
-// take uses a code of an app's, or says why not, by the pool's names for it. The code before and the one after are taken
-// too, for a phone whose clock is a little out. As AWS documents, five wrong ones in a row make every code wait, the
-// right one too: a second, then twice as long after each more, to about 15 minutes.
-func (a *poolAccount) take(app *authenticatorApp, code string, now time.Time) string {
-	if now.Before(a.lockedUntil) {
-		return "NotAuthorizedException"
-	}
+// use is a code of the app's used up, or why it can't be, by the pool's names for it. The code before and the one after
+// are taken too, for a phone whose clock is a little out.
+func (app *authenticatorApp) use(code string, now time.Time) string {
 	for _, out := range []time.Duration{0, -CodeEvery, CodeEvery} {
 		at := now.Add(out)
 		if want, err := AuthenticatorCode(app.key, at); err != nil || want != code {
@@ -252,14 +248,28 @@ func (a *poolAccount) take(app *authenticatorApp, code string, now time.Time) st
 		if codeStep(at) <= app.usedStep {
 			return "ExpiredCodeException"
 		}
-		app.usedStep, a.failures = codeStep(at), 0
+		app.usedStep = codeStep(at)
+		return ""
+	}
+	return "CodeMismatchException"
+}
+
+// signInCode is use at sign-in. As AWS documents, five wrong ones in a row make every code wait, the right one too: a
+// second, then twice as long after each more, to about 15 minutes.
+func (a *poolAccount) signInCode(code string, now time.Time) string {
+	if now.Before(a.lockedUntil) {
+		return "NotAuthorizedException"
+	}
+	refused := a.app.use(code, now)
+	if refused == "" {
+		a.failures = 0
 		return ""
 	}
 	a.failures++
 	if over := a.failures - freeAttempts; over >= 0 {
 		a.lockedUntil = now.Add(min(time.Second<<min(over, 20), longestWait))
 	}
-	return "CodeMismatchException"
+	return refused
 }
 
 func (c *Cognito) forgotPassword(w http.ResponseWriter, r *http.Request) {
@@ -304,12 +314,12 @@ func (c *Cognito) newPassword(w http.ResponseWriter, r *http.Request) {
 
 // poolCall is the fields of every call to the pool's API that the stand-in answers.
 type poolCall struct {
-	Filter, Username         string
-	AccessToken, UserCode    string
-	AttributeName, Code      string
-	AuthFlow, ClientID       string
-	AuthParameters           map[string]string
-	SoftwareTokenMfaSettings *struct{ Enabled bool }
+	Filter, Username, Password string
+	AccessToken, UserCode      string
+	AttributeName, Code        string
+	AuthFlow, ClientID         string
+	AuthParameters             map[string]string
+	SoftwareTokenMfaSettings   *struct{ Enabled bool }
 }
 
 // codeCall answers the calls that set up, use and turn off an authenticator app.
@@ -337,6 +347,10 @@ func (c *Cognito) codeCall(w http.ResponseWriter, operation string, body poolCal
 			}
 			answer(map[string]any{"AuthenticationResult": map[string]any{"AccessToken": access, "IdToken": id, "TokenType": "Bearer", "ExpiresIn": int(accessTokenTTL.Seconds())}})
 		}
+		return
+	case "AdminSetUserPassword":
+		c.MakeAccount(body.Username, body.Password)
+		answer(map[string]any{})
 		return
 	case "AdminSetUserMFAPreference":
 		c.mu.Lock()
@@ -370,7 +384,7 @@ func (c *Cognito) codeCall(w http.ResponseWriter, operation string, body poolCal
 		account.offered = authenticatorApp{key: base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(key)}
 		answer(map[string]any{"SecretCode": account.offered.key})
 	case "VerifySoftwareToken":
-		if account.take(&account.offered, body.UserCode, c.now()) != "" {
+		if account.offered.use(body.UserCode, c.now()) != "" {
 			refuse("EnableSoftwareTokenMFAException")
 			return
 		}

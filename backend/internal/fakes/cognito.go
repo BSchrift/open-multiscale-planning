@@ -212,7 +212,10 @@ func (c *Cognito) letIn(w http.ResponseWriter, r *http.Request, request signInRe
 func (c *Cognito) logout(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	back := q.Get("logout_uri")
-	if q.Get("client_id") != c.clientID || back == "" && q.Get("redirect_uri") == "" {
+	c.mu.Lock()
+	_, known := c.clients[q.Get("client_id")]
+	c.mu.Unlock()
+	if !known || back == "" && q.Get("redirect_uri") == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
 		return
 	}

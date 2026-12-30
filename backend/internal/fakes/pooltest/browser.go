@@ -64,8 +64,9 @@ type Browser struct {
 	fields   []field
 	action   string
 	links    []string
-	// State is where the sign-in has got to, and Problem why it was refused.
+	// State is where the sign-in has got to, Problem why it was refused, and Back what it came back to the client with.
 	State, Problem string
+	Back           url.Values
 	code           string
 }
 
@@ -97,6 +98,13 @@ func (b *Browser) Open(client Client, scope string, extra ...string) *Browser {
 		q.Set(extra[i], extra[i+1])
 	}
 	return b.load(http.NewRequest("GET", b.pool.Pages+"/oauth2/authorize?"+q.Encode(), nil))
+}
+
+// Follow goes to an address the server gave, until it comes back to the client.
+func (b *Browser) Follow(client Client, address string) *Browser {
+	b.t.Helper()
+	b.client = client
+	return b.load(http.NewRequest("GET", address, nil))
 }
 
 // Password gives the page that asks for it an account's email and password.
@@ -185,7 +193,7 @@ func (b *Browser) submit(text, password string) *Browser {
 // load follows a request to the next page, or back to the client.
 func (b *Browser) load(req *http.Request, err error) *Browser {
 	b.t.Helper()
-	b.State, b.Problem, b.code, b.fields, b.action, b.links = "", "", "", nil, "", nil
+	b.State, b.Problem, b.Back, b.code, b.fields, b.action, b.links = "", "", nil, "", nil, "", nil
 	for range 10 {
 		if err != nil {
 			b.t.Fatal(err)
@@ -201,10 +209,10 @@ func (b *Browser) load(req *http.Request, err error) *Browser {
 			next := b.resolve(location)
 			if strings.HasPrefix(next, b.client.Redirect) {
 				back, _ := url.Parse(next)
-				if b.code = back.Query().Get("code"); b.code != "" {
-					b.State = LetIn
-				} else {
-					b.State, b.Problem = Refused, back.Query().Get("error")
+				b.Back = back.Query()
+				b.State, b.Problem, b.code = LetIn, b.Back.Get("error"), b.Back.Get("code")
+				if b.Problem != "" {
+					b.State = Refused
 				}
 				return b
 			}
@@ -401,6 +409,9 @@ type Authenticator struct {
 	pool Pool
 	used string
 }
+
+// Authenticator is an authenticator app given a key.
+func (p Pool) Authenticator(key string) *Authenticator { return &Authenticator{Key: key, pool: p} }
 
 // Shown is the code the app shows at a time.
 func (a *Authenticator) Shown(t *testing.T, at time.Time) string {

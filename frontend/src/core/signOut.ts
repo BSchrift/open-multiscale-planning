@@ -172,11 +172,15 @@ export function createSigningOut(deps: {
     },
     /** The ids of the records with changes that haven't synced, and of photos and files kept here that haven't uploaded. */
     unsynced,
-    /** Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. */
-    async start(): Promise<{ left: string[]; error: SyncErrorCode | null }> {
+    /**
+     * Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. onNoted
+     * is called in between: from then on, a tab closed is followed by a page that finishes it.
+     */
+    async start(onNoted?: () => void): Promise<{ left: string[]; error: SyncErrorCode | null }> {
       asking = {};
       presses++;
       await note('pressed');
+      onNoted?.();
       const error = await lastSync();
       return { left: await unsynced(), error };
     },

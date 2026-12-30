@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { FlowFrame } from '../app/nav';
 import { useApp } from '../app/store';
 import { asksFirst } from './editors/useLeave';
-import { cutter, keepIn } from './keepIn';
+import { cutter, keepIn, placed } from './keepIn';
 import { Sheet } from './Sheet';
 import type { Heading } from './Sheet';
 import { useDialogFocus } from './useDialogFocus';
@@ -42,12 +42,11 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   // The room left below it in the window, for one that must fit there, such as Pick's in the sticky This week column,
   // which the page can't scroll into view. One that doesn't fit below but fits above its anchor opens above it instead,
   // so its Save is never off the bottom of the window. Measured again as its contents grow, such as once what it edits
-  // has loaded; the room is the anchor's, so opening above doesn't change it.
-  // shortcut: resizing the window while it's open keeps the old room; measure on resize if someone hits that.
+  // has loaded, and as the page changes size; the room is the anchor's, so opening above doesn't change it.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
+    return placed(el, () => {
       // First, since moving in can make it narrower, and so taller.
       keepIn(el);
       const anchor = el.offsetParent?.getBoundingClientRect();
@@ -56,11 +55,7 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
       const up = el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
       el.style.setProperty('--room', `${up ? above : below}px`);
-    };
-    measure();
-    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    sized?.observe(el);
-    return () => sized?.disconnect();
+    });
   }, [ref]);
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>

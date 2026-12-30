@@ -181,6 +181,7 @@ final class GoalsUITests: ShellTestCase {
         // Its sheet to add a milestone, dragged down by its heading, which is just above its first field's label. The point
         // is fixed to the screen, as a finger is.
         let name = app.page.textFields["Name"]
+        app.scrollClearOfTheBar(app.webButton("Add milestone"))
         app.tapWeb("Add milestone", until: name)
         app.hideKeyboard()
         let heading = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: name.frame.midX, dy: name.frame.minY - 44))
@@ -199,12 +200,13 @@ final class GoalsUITests: ShellTestCase {
 
     func testAPracticeWithNoGoalKeepsFridayAtItsOwnTimeWhenReopenedThenLinksToAGoalWithUndo() {
         let app = launchApp(seed: "Seed goals practice", toastsStay: true)
-        let noGoal = app.webButton(startingWith: "No goal. ")
+        let noGoal = app.webButton("No goal")
         let weekdays = app.webButton("Weekdays")
         onTab("Plan", noGoal, in: app)
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         let stretch = app.labeled(startingWith: "Stretch, ")
-        app.tap(noGoal, until: stretch)
+        // No goal's card names it too, and either opens it.
+        app.tap(noGoal, until: app.webButton("Back to Plan"))
         app.tap(stretch, until: weekdays)
 
         // Monday, Tuesday and Friday, then Friday at 9:30 from the system's time picker.
@@ -281,6 +283,8 @@ final class GoalsUITests: ShellTestCase {
         let day = appDate(nextFifteenth)
         let addDay = app.webButton("Add day")
         app.tapWeb("Tidy the shed", until: addDay)
+        // Under Next time, start with, Belongs to and Repeats, it starts behind the popup's Save on this phone.
+        app.scrollClearOfTheBar(addDay, foot: app.webButton("Save"))
         app.tap(addDay)
         app.pickFifteenthOfNextMonth(for: app.control(labeled: "Day"), focusedOnOpen: true)
         app.tapWeb("Save")

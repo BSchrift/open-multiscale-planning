@@ -379,7 +379,8 @@ final class TodayUITests: ShellTestCase {
         let noDay = app.webButton("No day yet, 2 tasks this week")
         exists(noDay)
         XCTAssertGreaterThanOrEqual(noDay.frame.height, 44, "No day yet is under 44pt")
-        let addDay = app.webButton("Add day: Feed the starter")
+        // It opens the week, so iOS gives it the pop-up button type rather than button: match by label alone.
+        let addDay = app.webElement("Add day: Feed the starter")
         XCTAssertFalse(addDay.exists, "No day yet opened by itself")
         noDay.tap()
         exists(addDay)

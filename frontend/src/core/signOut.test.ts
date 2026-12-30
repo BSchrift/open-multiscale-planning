@@ -539,6 +539,23 @@ describe('signing out of a browser', () => {
       expect(steps).toBeGreaterThan(online || agree ? 10 : 5);
     });
 
+    it('writes the erase to disk before the photos go, where the database is saved a moment later', async () => {
+      const b = await signedIn();
+      b.app.sync.stop();
+      b.app.close();
+      const order: string[] = [];
+      Object.assign(b.kept, { saveNow: async () => void order.push((await b.titles()).length ? 'the plan' : 'nothing') });
+      vi.spyOn(b.kept.files, 'clear').mockImplementationOnce(async () => void order.push('photos go'));
+      const app = b.open();
+      await flush();
+      await app.sync.signingOut.start();
+      await app.sync.signingOut.confirm([]);
+      void app.sync.signingOut.finish();
+      await flush();
+      expect(order.slice(0, order.indexOf('photos go') + 1).slice(-2)).toEqual(['nothing', 'photos go']);
+      b.stop();
+    });
+
     it('brings nothing back down once erased, though it closed before it had signed out', async () => {
       const b = await signedIn();
       await b.app.sync.signingOut.start();

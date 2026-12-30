@@ -3,7 +3,7 @@
 /* Milestone heads are headings and rows a list, for VoiceOver; neither looks any different. */
 :where([data-layout]) .planning .picklist{margin:0;padding:0;list-style:none}
 /* The done circle's grey edge is under 3:1 on a tint, so it takes the quiet ink there, and on every row here. */
-:where([data-layout]) :is(.mband,.added,.oo,.is-maint,.tk) .checkcircle:not(:checked){border-color:var(--ink-3)}
+:where([data-layout]) :is(.added,.oo,.is-maint,.tk) .checkcircle:not(:checked){border-color:var(--ink-3)}
 
 /* One list of every project's tasks, the week's shape beside it, or under it in a window without room for both. */
 :where([data-layout='desktop']) .planning .colC{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}

@@ -258,7 +258,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 
 | State | Looks like |
 | --- | --- |
-| Planned | The kind's tint, with its edge on the leading side: solid for a project, double for a practice, dotted for a one off. |
+| Planned | The kind's tint, with its edge on the leading side: solid for a project, double for a practice, dotted for a one off. So wherever a kind is told by its edge, as in planning's Schedule list and Analytics. |
 | In progress | A 2px ink frame, a live dot and the word Now, on every kind. Never the project blue. |
 | Done | The fill drops to the card with a hairline, the title is struck through, and a filled tick badge. |
 | Partly | Half filled with the kind's tint, showing how much got done, a half-circle badge and the word Partly. |
@@ -600,7 +600,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   and the chevrons go, and a row's state is under its name. The current plan's **`NamedBars`** are a project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
   wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar with
-  its name is a button too, over the card's, that opens its project; the slim ones are the card's. On phone each is 24px
+  its name is a button too, over the card's, that opens its project; the slim ones are the card's. Each is 24px
   tall, the least a target may be, since 44 would make a card of ten projects taller than the screen. A bar is
   12% of its state's colour, 26% as far as its work is done, inside an outline that's 3:1 with the card. What's going on
   as it should has no sign: late has the warning triangle, behind the clock, no tasks a dashed outline and paused two

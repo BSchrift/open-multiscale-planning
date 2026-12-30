@@ -106,7 +106,7 @@
 :where([data-layout='phone']) .daywrap{padding:var(--space-2) 0 var(--space-2) var(--space-12);touch-action:pan-y}
 :where([data-layout='phone']) .dayhr{white-space:nowrap;position:absolute;left:-48px;width:42px;text-align:right;font-size:var(--fs-caption);color:var(--ink-3);transform:translateY(-50%)}
 :where([data-layout='phone']) .cev{position:absolute;left:4px;right:0;padding:var(--space-1) var(--space-2);border-radius:var(--radius-block);font-size:var(--fs-caption);line-height:1.3;overflow:hidden}
-:where([data-layout='phone']) .mhead{padding-left:var(--space-3);border-left:4px solid var(--oneoff)}
+:where([data-layout='phone']) .mhead{padding-left:var(--space-3);border-left:4px dotted var(--oneoff)}
 :where([data-layout='phone']) .zoomgroup{display:flex;gap:var(--space-1);padding:var(--space-1);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout='phone']) .zoombtn{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--radius-control);background:transparent}
 :where([data-layout='phone']) .zoombtn svg{width:var(--icon-lg);height:var(--icon-lg)}

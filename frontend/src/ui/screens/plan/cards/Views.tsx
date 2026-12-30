@@ -155,7 +155,7 @@ function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: s
   );
 }
 
-/** A project in the stretch: its status, its next milestone and its track. */
+/** A project in the stretch: its status, its next milestone, any in the plan that are due after it, and its track. */
 function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | undefined; open: boolean; onToggle(): void }) {
   const { row, goal, open } = props;
   const { st, on, wk, phone } = props.plan;
@@ -166,7 +166,8 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
   // The words shown, in their order, then what only the timeline shows (WCAG 2.5.3 Label in Name).
   // With none open its state says so already.
   const tasks = lookOf(row) === 'is-idle' ? '' : plural(row.tasks, 'task');
-  const name = `${project.title}, ${row.st.pill}. ${row.next.text}. ${tasks && `${tasks}. `}${goal ? `${goal}. ` : ''}${aim ? `${aim.text}. ` : ''}${row.span}`;
+  const early = row.early.map((m) => `${m.title}, due ${m.due}`);
+  const name = `${project.title}, ${row.st.pill}. ${[row.next.text, ...early].filter(Boolean).join('. ')}. ${tasks && `${tasks}. `}${goal ? `${goal}. ` : ''}${aim ? `${aim.text}. ` : ''}${row.span}`;
   return (
     <div className="pcproj" data-project={project.id}>
       <button
@@ -181,7 +182,13 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
             <span className="strong grow">{project.title}</span> <Pill tone={row.st.tone}>{row.st.pill}</Pill>
           </span>{' '}
           <span className="pcrowline small quiet">
-            <span className={`grow${row.next.late ? ' latetext' : ''}`}>{row.next.text}</span> {tasks && <span className="pcrowtasks">{tasks}</span>}
+            <span className="grow">
+              {row.next.text && <span className={row.next.late ? 'latetext' : undefined}>{row.next.text}</span>}
+              {row.next.text && early.length > 0 && '. '}
+              {/* A day never breaks from its month. */}
+              {early.join('. ').replace(/ (?=\d+(\.|$))/g, '\u00a0')}
+            </span>{' '}
+            {tasks && <span className="pcrowtasks">{tasks}</span>}
           </span>{' '}
           {goal && <span className="small quiet">{goal}</span>}{' '}
           {aim && (

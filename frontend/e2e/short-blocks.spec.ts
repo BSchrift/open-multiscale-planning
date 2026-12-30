@@ -21,7 +21,7 @@ async function open(page: Page, records: readonly Seed[] = SAMPLE, now = NOW) {
   // What Today reads a moment later, above the day, and every screen's styles, which load after the first, can move
   // what's measured, so they're in before anything is pressed.
   await todayRead(page);
-  await firstStretchRow(page);
+  if (records === SAMPLE) await firstStretchRow(page);
   await settled(page);
   return errors;
 }

@@ -4,8 +4,10 @@
 //
 //   <SheetSays>            around the sheet and what changes things in it
 //     <Sheet …>…<Said /></Sheet>
+//
+// Around a whole screen, whose sheet is one part of it, on says whether that sheet is open.
 
-import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useApp } from '../app/store';
 import { Button } from './ds/Button';
@@ -20,7 +22,8 @@ interface Line {
 
 const SaidContext = createContext<{ line: Line | null; clear(): void }>({ line: null, clear: () => undefined });
 
-export function SheetSays(props: { children: ReactNode }) {
+export function SheetSays(props: { on?: boolean; children: ReactNode }) {
+  const { on = true } = props;
   const { layout } = useApp();
   const toast = useToast();
   const [line, setLine] = useState<Line | null>(null);
@@ -29,9 +32,13 @@ export function SheetSays(props: { children: ReactNode }) {
     const show: Say = (message, options = {}) => setLine({ message, key: ++key.current, undo: toast.undoOf(message, options, show) });
     return { ...toast, show };
   }, [toast]);
+  // Closed, its line is over, not the next one's first.
+  useEffect(() => {
+    if (!on) setLine(null);
+  }, [on]);
   const said = useMemo(() => ({ line, clear: () => setLine(null) }), [line]);
   return (
-    <ToastHere value={layout === 'phone' ? here : toast}>
+    <ToastHere value={layout === 'phone' && on ? here : toast}>
       <SaidContext.Provider value={said}>{props.children}</SaidContext.Provider>
     </ToastHere>
   );

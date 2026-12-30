@@ -5,7 +5,7 @@
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
 //   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
-//   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
+//   toast.check('Inbox clear', '12 items processed', true);
 //   toast.undo(); // Cmd+Z
 //   toast.next(); // 'Move': what Cmd+Z would undo, for the Mac's Edit › Undo
 
@@ -68,17 +68,16 @@ interface ToastApi {
   show(message: string, options?: ToastOptions): void;
   /** What a message's Undo runs, its step recorded in the undo history. `say` hears it if the undo is refused. */
   undoOf(message: string, options: ToastOptions, say: (message: string) => void): ToastOptions['undo'];
-  /**
-   * The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. With
-   * an anchor, a selector for the page's own check, it's placed so its check lands on that one, when the page has it.
-   */
-  check(title: string, detail: string, done: boolean, anchor?: string): void;
+  /** The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. */
+  check(title: string, detail: string, done: boolean): void;
   /** Cmd+Z: the toast's Undo while it shows one, else the newest change in the undo history, saying what it undid. */
   undo(): void;
   /** The name of the change Cmd+Z would undo; '' for a toast's Undo that isn't in the undo history, null for nothing. */
   next(): string | null;
   /** Calls back when what Cmd+Z would undo may have changed. Returns what stops it. */
   watch(listener: () => void): () => void;
+  /** Takes the toast showing off the screen, for the sheet that what said it was over to say instead. */
+  take(): { message: string; undo?: ToastOptions['undo'] } | null;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -153,13 +152,16 @@ export function useToastOr(say?: Say): ToastApi {
 /**
  * A toast's words, keyed by their message, so each is a new element that screen readers announce even when it repeats the
  * last. As they go, whether by time, Undo, a tap, Esc, the next message or the screen they're on going, the toast that
- * holds them fades out where it was.
+ * holds them fades out where it was, unless `gone` says it's not to.
  */
-export function ToastWords(props: { id?: string; children: ReactNode }) {
+export function ToastWords(props: { id?: string; gone?: RefObject<boolean>; children: ReactNode }) {
+  const { gone } = props;
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const words = ref.current!;
-    return () => fadeAway(words.parentElement!, words);
+    return () => {
+      if (!gone?.current) fadeAway(words.parentElement!, words);
+    };
   }, []);
   return (
     <span ref={ref} id={props.id}>
@@ -179,7 +181,6 @@ interface Check {
   title: string;
   detail: string;
   done: boolean;
-  anchor?: string;
   /** Fading out, by itself or put away sooner. */
   leaving: boolean;
 }
@@ -193,9 +194,10 @@ export function ToastProvider(props: { children: ReactNode }) {
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
+  // Set as a sheet takes the toast, which then goes without a fade: it may never have been painted.
+  const gone = useRef(false);
   const focusedAt = useRef(0);
   const messageId = useId();
-  const cardEl = useRef<HTMLDivElement>(null);
   const history = useUndoHistory();
   // The toast showing, for Cmd+Z: not one waiting for the check.
   const shown = useRef<Current | null>(null);
@@ -219,12 +221,13 @@ export function ToastProvider(props: { children: ReactNode }) {
         options.undo = undo;
         if (fromKeys.current) options.stay = true;
       }
+      gone.current = false;
       setCurrent({ ...options, ...(step && history ? { name: step.name } : {}), message, key: ++counter.current });
     };
     return {
       show,
       undoOf,
-      check: (title, detail, done, anchor) => setCheck({ title, detail, done, anchor, leaving: false }),
+      check: (title, detail, done) => setCheck({ title, detail, done, leaving: false }),
       undo: () => {
         const undo = shown.current?.undo;
         if (undo) {
@@ -240,6 +243,14 @@ export function ToastProvider(props: { children: ReactNode }) {
       watch: (listener) => {
         watchers.current.add(listener);
         return () => void watchers.current.delete(listener);
+      },
+      take: () => {
+        const taken = shown.current;
+        if (taken) {
+          gone.current = true;
+          setCurrent(null);
+        }
+        return taken;
       },
     };
   }, [history]);
@@ -270,40 +281,6 @@ export function ToastProvider(props: { children: ReactNode }) {
     return () => {
       clearTimeout(timer);
       document.removeEventListener('keydown', onKey, true);
-    };
-  }, [check]);
-
-  // Over the page's own check, when it has one in view, so the card's lands on it and fades onto it; else centred. The
-  // page may draw it a moment after Process has closed, as its list catches up, and settle a frame after that, as with
-  // less motion every change is a transition of a hundredth of a millisecond, so it's looked for as the page changes.
-  useLayoutEffect(() => {
-    const card = cardEl.current;
-    const anchor = check?.anchor;
-    if (!card || !anchor) return;
-    const place = () => {
-      const target = [...document.querySelectorAll(anchor)].find((el) => el.getClientRects().length);
-      const veil = card.offsetParent;
-      if (!target || !veil) return card.style.removeProperty('--land');
-      // From where the card is laid out in the veil, untouched by its pop-in's scale or by being moved already, and its
-      // check's offset from its centre, unscaled, so a second look puts it in the same place.
-      const c = card.getBoundingClientRect();
-      const m = card.querySelector('.doneck')!.getBoundingClientRect();
-      const t = target.getBoundingClientRect();
-      const v = veil.getBoundingClientRect();
-      const scale = card.offsetWidth ? c.width / card.offsetWidth : 1;
-      const x = v.left + card.offsetLeft + card.offsetWidth / 2 + (m.left + m.width / 2 - (c.left + c.width / 2)) / scale;
-      const y = v.top + card.offsetTop + card.offsetHeight / 2 + (m.top + m.height / 2 - (c.top + c.height / 2)) / scale;
-      card.style.setProperty('--land', `${t.left + t.width / 2 - x}px ${t.top + t.height / 2 - y}px`);
-    };
-    place();
-    const watch = new MutationObserver(place);
-    watch.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener('resize', place);
-    document.addEventListener('transitionend', place, true);
-    return () => {
-      watch.disconnect();
-      window.removeEventListener('resize', place);
-      document.removeEventListener('transitionend', place, true);
     };
   }, [check]);
 
@@ -456,7 +433,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         {check && (
           // The tap that puts it away lands on it, so nothing under it is pressed, and keeps focus where it was.
           <div className={`clearveil${check.leaving ? ' leaving' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={leave}>
-            <div ref={cardEl} className="clearcard">
+            <div className="clearcard">
               <DoneCheck />
               <p className="cleartitle">{check.title}</p>
               <p className={check.done ? 'clearcount' : 'clearmore'}>{check.detail}</p>
@@ -472,7 +449,7 @@ export function ToastProvider(props: { children: ReactNode }) {
               if (!e.currentTarget.contains(e.relatedTarget)) setHeld((h) => ({ ...h, focus: false }));
             }}
           >
-            <ToastWords key={current.key} id={messageId}>
+            <ToastWords key={current.key} id={messageId} gone={gone}>
               {current.message}
               {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
             </ToastWords>

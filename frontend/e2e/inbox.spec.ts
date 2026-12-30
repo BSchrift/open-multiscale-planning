@@ -72,8 +72,8 @@ test('Capture finds the tasks you have as you type, practices last, and picking 
   await expect(list).toHaveCount(0);
   await page.keyboard.type('stretch');
   const labels = (role: 'group' | 'option') => list.getByRole(role).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await expect.poll(() => labels('group')).toEqual(['Inbox', 'Paint the fence', 'Practices']);
-  expect(await labels('option')).toEqual(['New Inbox task: stretch', 'Stretch, Inbox', 'Stretch the canvas, Paint the fence, Project · 1h', 'Stretch, Practice, 20m every day, any time']);
+  await expect.poll(() => labels('group')).toEqual(['Inbox', 'Paint the fence · Next stretch', 'Practices']);
+  expect(await labels('option')).toEqual(['New Inbox task: stretch', 'Stretch, Inbox', 'Stretch the canvas, Paint the fence, Next stretch, Project · 1h', 'Stretch, Practice, 20m every day, any time']);
   await expect(field).toHaveAttribute('aria-expanded', 'true');
   await expect(capture.locator('[aria-live="polite"]')).toHaveText('3 matches');
   for (const scheme of ['light', 'dark'] as const) {
@@ -292,9 +292,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(toast).toContainText('Deleted Buy stamps.');
 });
 
-const centre = (box: { x: number; y: number; width: number; height: number }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
-test('an empty Inbox shows its quiet check and Inbox clear, centred in what is visible of the page', async ({ page }, info) => {
+test('an empty Inbox says Inbox clear where its list would start, in line with its title', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, []);
@@ -304,7 +302,7 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
   await expect(inboxPane(page).getByText(/Inbox is empty|Anything you capture/)).toHaveCount(0);
   await screenStill(page);
   const mark = (await clear.locator('.doneck').boundingBox())!;
-  expect(mark.width).toBe(64);
+  expect(mark.width).toBe(24);
   // The ring quiet, the tick green.
   const role = (name: string) =>
     page.evaluate((n) => {
@@ -316,18 +314,18 @@ test('an empty Inbox shows its quiet check and Inbox clear, centred in what is v
     }, name);
   await expect(clear.locator('.doneck circle')).toHaveCSS('stroke', await role('--ink-3'));
   await expect(clear.locator('.doneck path')).toHaveCSS('stroke', await role('--ok'));
-  // Between what's above it, the title on phone and the intro line on desktop, and the foot of what's visible: on phone
-  // the top of the Capture button, on desktop the window's foot. In the page column on desktop.
-  const words = (await clear.locator('p').boundingBox())!;
-  const above = (await inboxPane(page).locator(phone ? 'h1' : '.inboxintro').boundingBox())!;
-  const foot = phone ? (await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y : page.viewportSize()!.height;
-  expect(Math.abs((mark.y + words.y + words.height) / 2 - (above.y + above.height + foot) / 2)).toBeLessThanOrEqual(12);
-  if (!phone) expect(Math.abs(centre(mark).x - centre(above).x - (760 - above.width) / 2)).toBeLessThanOrEqual(1);
+  // The title, the intro line on desktop and the check start at one edge, each close under the last.
+  const title = (await inboxPane(page).getByRole('heading', { level: 1 }).boundingBox())!;
+  const above = phone ? title : (await inboxPane(page).locator('.inboxintro').boundingBox())!;
+  expect(above.x).toBeCloseTo(title.x, 0);
+  expect(mark.x).toBeCloseTo(title.x, 0);
+  expect(mark.y - (above.y + above.height)).toBeGreaterThan(0);
+  expect(mark.y - (above.y + above.height)).toBeLessThanOrEqual(24);
   // Nothing to scroll.
   expect(await inboxPane(page).evaluate((p) => p.scrollHeight - p.clientHeight)).toBeLessThanOrEqual(0);
 });
 
-test('phone at the largest text: the check grows to 96 points and Inbox clear stays clear of the Capture button', async ({ page }, info) => {
+test('phone at the largest text: the check grows with Inbox clear, both whole on the screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'text size is a phone setting');
   await page.clock.install({ time: NOW });
   await openSeeded(page, []);
@@ -336,20 +334,17 @@ test('phone at the largest text: the check grows to 96 points and Inbox clear st
   const clear = inboxPane(page).locator('.inboxclear');
   await expect(clear).toHaveText('Inbox clear');
   await screenStill(page);
-  expect((await clear.locator('.doneck').boundingBox())!.width).toBe(96);
+  expect((await clear.locator('.doneck').boundingBox())!.width).toBeGreaterThanOrEqual(50);
   const words = (await clear.locator('p').boundingBox())!;
-  expect(words.y + words.height).toBeLessThanOrEqual((await page.getByRole('button', { name: 'Capture a task' }).boundingBox())!.y);
+  expect(words.x + words.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
-// The Inbox clear card lands on the page's quiet check, which waits hidden under it and shows as the card fades.
-for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, true], [', at 28pt text', 28, false]] as const) {
-  test(`Process ends on Inbox clear with the card's check over the page's, which shows as it fades; Undo puts focus on Process${how}`, async ({ page }, info) => {
+for (const [how, reduced] of [['', false], [', with Reduce motion', true]] as const) {
+  test(`Process ends on the Inbox clear card in the middle of the window, then the page's own line; Undo puts focus on Process${how}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
-    test.skip(body > 0 && !phone, 'text size is a phone setting');
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install({ time: NOW });
     await openSeeded(page, [{ type: 'task', fields: { kind: 'inbox', title: 'Call the bank' } }]);
-    if (body) await textSize(page, body);
     await nav(page).getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
     const inbox = inboxPane(page);
     await inbox.getByRole('button', { name: 'Process 1 item' }).click();
@@ -370,31 +365,19 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
     const veil = page.locator('.clearveil');
     await expect.poll(async () => (await page.clock.runFor(10), await veil.count())).toBe(1);
     await expect(veil).toHaveText('Inbox clear1 item processed');
-    // The list catches up a moment after Process has closed, and the page draws its check.
+    // The list catches up a moment after Process has closed, and the page says so too.
     const clear = inbox.locator('.inboxclear');
     await expect.poll(async () => (await page.clock.runFor(10), await clear.count())).toBe(1);
     await expect(clear).toHaveText('Inbox clear');
-    // Under the card, the page's check and words wait hidden.
-    await expect(clear).toHaveCSS('opacity', '0');
-    // Once the card has popped in, its check sits on the page's, to the pixel.
     await veil.evaluate((v) => Promise.all(v.getAnimations({ subtree: true }).map((a) => a.finished)));
-    const [ours, theirs] = [(await veil.locator('.doneck').boundingBox())!, (await clear.locator('.doneck').boundingBox())!];
-    expect(Math.abs(centre(ours).x - centre(theirs).x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(centre(ours).y - centre(theirs).y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(ours.width - theirs.width)).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: info.outputPath('inbox-clear-landed.png') });
-    // As the card goes, the page's check shows where the card's was: over --dur-medium, or at once with Reduce motion.
+    const box = (await veil.locator('.clearcard').boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y + box.height / 2 - page.viewportSize()!.height / 2)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath('inbox-clear-card.png') });
     await page.keyboard.press('Escape');
-    await expect(veil).toHaveClass(/leaving/);
-    const fade = await clear.evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration));
-    if (reduced) expect(fade).toBeLessThan(0.001);
-    else expect(fade).toBe(0.2);
-    await expect(clear).toHaveCSS('opacity', '1');
     await page.clock.runFor(400);
     await expect(veil).toHaveCount(0);
     await page.clock.resume();
-    // Nothing on the page moved.
-    expect(await clear.locator('.doneck').boundingBox()).toEqual(theirs);
     await expect(inbox.getByRole('heading', { name: 'Inbox', level: 1 })).toBeFocused();
     // Undo on the last toast brings the item back and takes the check away, and focus goes to Process.
     await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
@@ -497,7 +480,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
 
   if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
-  const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, due after the project ends (Jan 31)' });
+  const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, Next stretch, due after the project ends (Jan 31)' });
   await expect(option.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
   await page.screenshot({ path: info.outputPath('process-late.png') });
   // It only warns: the item is added, date and all.
@@ -601,7 +584,7 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   await pane.getByRole('checkbox', { name: 'Call the bank' }).check();
   await pane.getByText('Buy stamps').click();
   await expect(pane.getByRole('status')).toHaveText('2 selected');
-  await pane.getByRole('combobox', { name: 'Project to add to' }).selectOption({ label: 'Paint the fence' });
+  await pane.getByRole('combobox', { name: 'Project to add to' }).selectOption({ label: 'Paint the fence · Next stretch' });
   await pane.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Added 2 items to Paint the fence.')).toBeVisible();
   await expect(rows).toHaveCount(1);
@@ -661,7 +644,7 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await expect(picker).toHaveValue('');
   await expect(card(page).getByRole('button', { name: 'Choose where it goes', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('option', { name: 'Paint the fence, same as last' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('option', { name: 'Paint the fence, Next stretch, same as last' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   // No button shows a key: the line under the choices does, with Option or Alt until Settings makes them work alone.
   await expect(card(page).locator('.pxlegend')).toContainText(/(⌥|Alt\+)SSkip/);

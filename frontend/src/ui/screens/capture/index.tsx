@@ -53,7 +53,6 @@ import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
-import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -68,6 +67,7 @@ import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
+import { titleWhen, useProjectWhens } from '../../components/useProjectWhens';
 import { addedToWeek } from '../../components/week/ownAdd';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
@@ -222,6 +222,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     perf.stopAfterPaint('capture.key');
   };
   const [details, setDetails] = useState(false);
+  const whens = useProjectWhens(details);
   const [where, setWhere] = useState('');
   const [milestone, setMilestone] = useState<string | null>(null);
   // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
@@ -625,7 +626,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         <optgroup label="Projects">
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.title}
+              {titleWhen(p, whens)}
             </option>
           ))}
         </optgroup>
@@ -896,10 +897,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   if (phone) {
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
-      <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+      <Sheet label="Capture" ownTop onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}${big ? ' big' : ''}`} onSubmit={submit}>
           {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
-          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
+          <div className="capgrab">
             <div className="capgrabber" aria-hidden="true" />
             <label className="strong" htmlFor={ids.field}>
               {`Capture to ${place}`}

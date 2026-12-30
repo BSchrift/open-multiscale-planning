@@ -55,7 +55,6 @@ import type { UndoStep } from '../../app/undoHistory';
 import { HomeForm } from '../../components/editors';
 import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
-import { INBOX_CHECK } from '../../components/inbox/InboxClear';
 import { LateWarning, lateText } from '../../components/LateWarning';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -591,7 +590,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
     else {
       reached('app.inbox.emptied');
-      toast.check('Inbox clear', items, true, INBOX_CHECK);
+      toast.check('Inbox clear', items, true);
     }
     close();
   };

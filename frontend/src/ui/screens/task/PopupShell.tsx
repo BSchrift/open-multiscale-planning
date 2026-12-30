@@ -59,12 +59,18 @@ export function PopupShell(props: {
   const tie = props.tie ?? own;
   const head = useRef<HTMLHeadingElement>(null);
 
+  // What's wrong is said at the end of the fields, which may be out of sight, as when it's swiped down by its top.
+  const wrong = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Returns nothing: in Chromium this scroll returns a promise, which React would take for the effect's clean-up.
+    wrong.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [props.error]);
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} onClose={props.onClose ?? props.leave}>
+    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} ownTop onClose={props.onClose ?? props.leave}>
       {props.before}
       <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">
@@ -103,7 +109,7 @@ export function PopupShell(props: {
             <PopupSaves.Provider value={!!props.save}>{props.children}</PopupSaves.Provider>
           </LeavePopup.Provider>
           {props.error && (
-            <div className="fielderr" {...tie.message} role="alert">
+            <div ref={wrong} className="fielderr" {...tie.message} role="alert">
               {props.error}
             </div>
           )}

@@ -57,6 +57,8 @@ export function EstimateSlider(props: {
   kind?: 'estimate' | 'aim';
   /** The longest time that can be typed, 99h 55m unless given. */
   max?: Minutes;
+  /** The least it goes to, such as what's already on the calendar: the thumb stops there. */
+  min?: Minutes;
 }) {
   const id = useId();
   const value = props.value ?? 0;
@@ -84,9 +86,10 @@ export function EstimateSlider(props: {
   // first opens, so it's there before it has anything to say, and a slider never opened adds none to the page.
   const [said, setSaid] = useState<string | null>(null);
   const max = props.max ?? MAX_TYPED_MIN;
+  const least = (minutes: Minutes) => Math.max(minutes, props.min ?? 0);
   const parse = (text: string) => {
     const minutes = parseMinutes(text, { bare: props.kind === 'aim' ? 'hours' : 'split' });
-    return minutes === null ? null : Math.min(minutes, max);
+    return minutes === null ? null : least(Math.min(minutes, max));
   };
   const typed = draft === null ? null : parse(draft);
   // A value between steps, such as a block's length, reads as it is until the thumb moves.
@@ -115,7 +118,8 @@ export function EstimateSlider(props: {
     onChange.current(minutes);
   };
   /** Shows the time the thumb has moved to, and tells what follows it. */
-  const show = (minutes: Minutes) => {
+  const show = (to: Minutes) => {
+    const minutes = least(to);
     if (minutes === on.current.now) return;
     on.current.now = minutes;
     setMoving({ minutes, from: on.current.rest });
@@ -166,7 +170,7 @@ export function EstimateSlider(props: {
       if (editing.current) return;
       latest.current.take(el);
       const { rest, drag } = on.current;
-      const now = drag?.seen.length ? drag.shown : on.current.now;
+      const now = least(drag?.seen.length ? drag.shown : on.current.now);
       on.current.drag = null;
       if (now === rest) return;
       // Back on the resting value's own step, it reads as that value again.
@@ -247,7 +251,7 @@ export function EstimateSlider(props: {
   const wheel = useAppIfAny()?.platform.pickDuration;
   const turn = async (button: HTMLButtonElement) => {
     const { x, y, width, height } = button.getBoundingClientRect();
-    await wheel!({ minutes: resting, max, anchor: { x, y, width, height } }, (minutes) => send(Math.min(minutes, max)));
+    await wheel!({ minutes: resting, max, anchor: { x, y, width, height } }, (minutes) => send(least(Math.min(minutes, max))));
     button.focus();
   };
 
@@ -278,7 +282,7 @@ export function EstimateSlider(props: {
           const by = KEYS[event.key];
           if (by === undefined) return;
           event.preventDefault();
-          const to = nudged(resting, by);
+          const to = least(nudged(resting, by));
           if (to === resting) return;
           props.onMove?.(to);
           send(to);

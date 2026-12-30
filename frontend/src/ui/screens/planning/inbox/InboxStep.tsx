@@ -74,7 +74,7 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
           </div>
         )}
         {rows.length === 0 ? (
-          <InboxClear inline />
+          <InboxClear />
         ) : filter && shown.length === 0 ? (
           <p className="quiet">{nothingTagged('the Inbox', filter)}</p>
         ) : (

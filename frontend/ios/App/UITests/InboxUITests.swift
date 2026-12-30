@@ -341,10 +341,10 @@ final class InboxUITests: ShellTestCase {
         reads(last(label, in: app, file: file, line: line), choice, file: file, line: line)
     }
 
-    /// An option of a select, as iOS lists it in its menu.
+    /// An option of a select, as iOS lists it in its menu. A project's says when it is after its name.
     private func option(_ label: String, of app: XCUIApplication) -> XCUIElement {
         let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
-        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", label, types)).firstMatch
+        return app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR label BEGINSWITH %@) AND elementType IN %@", label, "\(label) · ", types)).firstMatch
     }
 
     /**

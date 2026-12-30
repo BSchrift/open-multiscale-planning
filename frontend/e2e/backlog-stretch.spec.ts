@@ -36,6 +36,7 @@ test("the Goals step shows each goal's backlog as a block, whose preview offers 
   const phone = info.project.name === 'phone';
   await openGoalsStep(page);
   const card = page.getByRole('region', { name: 'Learn to bake bread' });
+  await card.getByRole('button', { name: '1 project, 2 tasks with no project, Learn to bake bread' }).click();
   const block = card.getByRole('button', { name: 'Open Learn to bake bread, No project' });
   await expect(block).toContainText('2 tasks, 1h 20m, 1 untouched since Apr 2');
   if (phone) await expectTapTarget(block);
@@ -76,6 +77,7 @@ test('make a project from these: tick tasks in the backlog preview, name the pro
   const phone = info.project.name === 'phone';
   await openGoalsStep(page);
   const card = page.getByRole('region', { name: 'Learn to bake bread' });
+  await card.getByRole('button', { name: '1 project, 2 tasks with no project, Learn to bake bread' }).click();
   await card.getByRole('button', { name: 'Open Learn to bake bread, No project' }).click();
   const sheet = page.getByRole('dialog', { name: 'Learn to bake bread, No project' });
   const toggle = sheet.getByRole('button', { name: 'Make a project from these' });

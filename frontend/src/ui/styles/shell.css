@@ -231,6 +231,12 @@ p {
   scroll-padding-bottom: calc(60px + var(--barfoot) + 76px);
 }
 
+/* A page back leaves goes back with a swipe from the left edge (app/swipeBack.ts), so the browser leaves sideways drags
+   on it be. A row that scrolls sideways still does. */
+[data-layout='phone'] .pane:has(> .backbtn) {
+  touch-action: pan-y pinch-zoom;
+}
+
 /* A flow covers everything, tab bar included, and brings its own bottom bar. */
 [data-layout='phone'] .flowpane {
   position: fixed;
@@ -451,6 +457,38 @@ p {
   --sheet-room: calc(var(--viewport, 100vh) - env(safe-area-inset-top) - var(--space-2));
 }
 
+/* Every phone sheet's top, its grabber and its heading's row, drags it down to close it (components/dragToClose.ts, which
+   names the same ones): the browser never scrolls the sheet instead. The strip fills the sheet's top padding, so nothing
+   under it moves, and stays at the top as the sheet scrolls. A sheet that draws its own top has the same grabber there. */
+[data-layout='phone'] .sheetgrab {
+  position: sticky;
+  top: calc(-1 * var(--space-4));
+  z-index: var(--z-raised);
+  flex: none;
+  height: var(--space-4);
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding-top: var(--space-1);
+  background: var(--raised);
+}
+
+[data-layout='phone'] .sheetgrab::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: var(--radius-block);
+  background: var(--line);
+}
+
+[data-layout='phone'] .pksheet > .sheetgrab {
+  margin-bottom: calc(-1 * var(--space-3));
+}
+
+[data-layout='phone'] :is(.sheetgrab, .sheetgrab + :is(button, img, h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)), .sheetgrab + * > :is(h2, p, label, .small, .strong, .between, .tagsheethead, .ovhead, div:not(.stack, .stack8):has(> h2)):first-child, .taskpoptop) {
+  touch-action: none;
+}
+
 [data-layout='phone'] .sheet {
   max-height: min(86vh, var(--sheet-room));
   max-height: min(86dvh, var(--sheet-room));
@@ -642,8 +680,6 @@ p {
   box-shadow: var(--shadow-3);
   text-align: center;
   animation: ck-in var(--dur-slow) var(--ease) both;
-  /* Moved so its check lands on the page's, where Toast.tsx found one. */
-  translate: var(--land, none);
 }
 
 /* The card's DoneCheck: the ring draws, then the tick. */
@@ -805,6 +841,64 @@ p {
 [data-layout='desktop'] .qpop.popover.up {
   top: auto;
   bottom: 100%;
+}
+
+/* One that points at the row it's about, beside it, or under or over it where there's no room beside (Popover.tsx): over
+   the sticky bars and under a question asked in it. */
+.pointpop {
+  position: fixed;
+  z-index: calc(var(--z-raised) + 6);
+  box-sizing: border-box;
+  width: 360px;
+  max-width: calc(100vw - 2 * var(--space-4));
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+.pointpop:focus {
+  outline: none;
+}
+
+.pointin {
+  max-height: var(--room);
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+/* A square on its corner, half out past the edge, whose two outer sides carry on the popover's own line. */
+.pointarrow {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border: var(--border-hairline) solid var(--line);
+  background: var(--raised);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+[data-side='left'] > .pointarrow {
+  top: var(--point);
+  left: 100%;
+  border-width: 1px 1px 0 0;
+}
+
+[data-side='right'] > .pointarrow {
+  top: var(--point);
+  left: 0;
+  border-width: 0 0 1px 1px;
+}
+
+[data-side='below'] > .pointarrow {
+  top: 0;
+  left: var(--point);
+  border-width: 1px 0 0 1px;
+}
+
+[data-side='above'] > .pointarrow {
+  top: 100%;
+  left: var(--point);
+  border-width: 0 1px 1px 0;
 }
 
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed, over the page (BothAsk.tsx). */

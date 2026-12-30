@@ -10,6 +10,7 @@ import { getRecord, transact } from '../../core/records';
 import { recorded } from '../../core/undo';
 import { createTestPlatform } from '../../platform/testing';
 import { PaneShown } from '../app/nav';
+import { UNSAVED, useLeave } from './editors/useLeave';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, EstimateSlider } from './EstimateSlider';
@@ -132,56 +133,6 @@ describe('Toast', () => {
     await inApp(<Saver />);
     await userEvent.click(screen.getByText('save'));
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
-  });
-
-  it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
-    const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} }) as DOMRect;
-    // The card centred, its check near its top; the page's check lower down and to the left.
-    const at = (el: Element) => (el.matches('.clearcard') ? box(500, 300, 300, 200) : el.matches('.clearcard .doneck') ? box(618, 328, 64, 64) : el.matches('.pagecheck') ? box(200, 500, 64, 64) : box(0, 0, 0, 0));
-    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return at(this);
-    });
-    const rects = vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
-      return (at(this).width ? [at(this)] : []) as unknown as DOMRectList;
-    });
-    // Laid out in the veil, which fills the window, where it's drawn.
-    const laid = (name: 'offsetLeft' | 'offsetTop' | 'offsetWidth' | 'offsetHeight', card: number) =>
-      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
-        return this.matches('.clearcard') ? card : 0;
-      });
-    const offsets = [laid('offsetLeft', 500), laid('offsetTop', 300), laid('offsetWidth', 300), laid('offsetHeight', 200)];
-    const parent = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.matches('.clearcard') ? this.parentElement : null;
-    });
-    function Check(props: { anchor?: string }) {
-      const toast = useToast();
-      return <button onClick={() => toast.check('Inbox clear', '2 items processed', true, props.anchor)}>clear {props.anchor ?? 'centred'}</button>;
-    }
-    try {
-      await inApp(
-        <>
-          <Check anchor=".pagecheck" />
-          <Check />
-        </>,
-      );
-      const card = () => document.querySelector<HTMLElement>('.clearcard')!;
-      fireEvent.click(screen.getByText('clear .pagecheck'));
-      // Process has closed, but the page hasn't drawn its check yet: centred, as it always was.
-      expect(card().style.getPropertyValue('--land')).toBe('');
-      const page = document.createElement('div');
-      page.className = 'pagecheck';
-      act(() => void document.body.append(page));
-      // Drawn, the card moves so the centres meet: 232,532 from 650,360.
-      await waitFor(() => expect(card().style.getPropertyValue('--land')).toBe('-418px 172px'));
-      fireEvent.keyDown(document, { key: 'Escape' });
-      await waitFor(() => expect(document.querySelector('.clearcard')).toBeNull());
-      // Without an anchor it stays centred, whatever the page has.
-      fireEvent.click(screen.getByText('clear centred'));
-      expect(card().style.getPropertyValue('--land')).toBe('');
-      page.remove();
-    } finally {
-      for (const spy of [rect, rects, parent, ...offsets]) spy.mockRestore();
-    }
   });
 
   it('records a change in the undo history, undoes it from there, and says when it changed since', async () => {
@@ -1001,6 +952,106 @@ describe('Sheet', () => {
     if (layout === 'phone') expect(document.querySelector('.scrim')).not.toBeVisible();
   });
 
+  describe('on phone, dragged down by its top', () => {
+    /** A finger down on `el`, moved `dy` down and let go. jsdom runs no animation, so it closes or settles at once. */
+    const drag = (el: Element, dy: number) => {
+      fireEvent.pointerDown(el, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      for (let i = 1; i <= 4; i++) fireEvent.pointerMove(window, { clientY: 200 + (dy * i) / 4, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerUp(window, { clientY: 200 + dy, pointerId: 1, pointerType: 'touch' });
+    };
+    const strip = () => document.querySelector('.sheetgrab')!;
+
+    it('closes from its strip, its heading and a button beside that, and from nothing under them', async () => {
+      const [onClose, pressed] = [vi.fn(), vi.fn()];
+      await inApp(
+        <Sheet label="Edit" onClose={onClose}>
+          <div className="between">
+            <h2>Edit</h2>
+            <button onClick={pressed}>Done</button>
+          </div>
+          <p>Under it</p>
+          <h2>Further down</h2>
+        </Sheet>,
+        'phone',
+      );
+      for (const [i, el] of [strip(), screen.getByRole('heading', { name: 'Edit' }), screen.getByText('Done')].entries()) {
+        drag(el, 12);
+        expect(onClose).toHaveBeenCalledTimes(i);
+        drag(el, 120);
+        expect(onClose).toHaveBeenCalledTimes(i + 1);
+      }
+      for (const el of [screen.getByText('Under it'), screen.getByText('Further down')]) drag(el, 300);
+      expect(onClose).toHaveBeenCalledTimes(3);
+      // A tap there that wobbles is still a tap.
+      const done = screen.getByText('Done');
+      fireEvent.pointerDown(done, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerMove(window, { clientY: 206, pointerId: 1, pointerType: 'touch' });
+      expect(screen.getByRole('dialog').style.transform).toBe('');
+      fireEvent.pointerUp(window, { clientY: 206, pointerId: 1, pointerType: 'touch' });
+      expect(onClose).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks before it drops changes not saved, and stays', async () => {
+      const onClose = vi.fn();
+      function Editor() {
+        const [name, setName] = useState('First loaf');
+        const [error, setError] = useState('');
+        const { saveRef, leave } = useLeave(name !== 'First loaf', onClose, setError);
+        return (
+          <Sheet label="Edit" onClose={leave}>
+            <form>
+              <h2>Edit</h2>
+              <input aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <p>{error}</p>
+              <button ref={saveRef}>Save</button>
+            </form>
+          </Sheet>
+        );
+      }
+      await inApp(<Editor />, 'phone');
+      const top = screen.getByRole('heading', { name: 'Edit' });
+      await userEvent.type(screen.getByLabelText('Name'), '!');
+      drag(top, 200);
+      expect(screen.getByText(UNSAVED)).toBeVisible();
+      expect(screen.getByText('Save')).toHaveFocus();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog').style.transform).toBe('');
+      await userEvent.type(screen.getByLabelText('Name'), '{Backspace}');
+      drag(top, 200);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('a sheet opened inside another takes its own drag, and the one under it stays put', async () => {
+      const [outer, inner] = [vi.fn(), vi.fn()];
+      await inApp(
+        <Sheet label="Capture" onClose={outer}>
+          <h2>Capture</h2>
+          <Sheet label="Tags" onClose={inner}>
+            <h2>Tags</h2>
+          </Sheet>
+        </Sheet>,
+        'phone',
+      );
+      const tags = screen.getByRole('heading', { name: 'Tags' });
+      fireEvent.pointerDown(tags, { clientY: 200, button: 0, pointerId: 1, pointerType: 'touch' });
+      // Not even readied to move, which would shift what's fixed inside it from under the finger.
+      expect(screen.getByRole('dialog', { name: 'Capture' }).style.willChange).toBe('');
+      fireEvent.pointerUp(window, { clientY: 200, pointerId: 1, pointerType: 'touch' });
+      drag(tags, 200);
+      expect(inner).toHaveBeenCalledOnce();
+      expect(outer).not.toHaveBeenCalled();
+    });
+
+    it("a sheet that draws its own top has no second strip, and desktop's dialog has none", async () => {
+      const view = await inApp(<Sheet label="Edit" ownTop onClose={() => undefined}><div className="capgrab">Edit</div></Sheet>, 'phone');
+      expect(document.querySelector('.sheetgrab')).toBeNull();
+      view.unmount();
+      await inApp(<Host layout="desktop" />);
+      await userEvent.click(screen.getByText('open'));
+      expect(document.querySelector('.sheetgrab')).toBeNull();
+    });
+  });
+
   it('closes from the backdrop but not from inside', async () => {
     const onClose = vi.fn();
     const view = await inApp(
@@ -1066,6 +1117,44 @@ describe('Popover', () => {
     );
     await userEvent.click(screen.getByText('on the card'));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('given a row, points at it from beside it, and leaves a press on the row to the row', async () => {
+    const onClose = vi.fn();
+    function Row() {
+      const [at, setAt] = useState<HTMLElement | null>(null);
+      return (
+        <>
+          <button ref={setAt}>the row</button>
+          <button>outside</button>
+          {at && (
+            <Popover label="Kitchen renovation" at={at} onClose={onClose}>
+              <button>inside</button>
+            </Popover>
+          )}
+          <div role="dialog" aria-label="A question asked in it">
+            <button>an answer</button>
+          </div>
+        </>
+      );
+    }
+    const box = { left: 700, right: 1000, top: 300, bottom: 336, width: 300, height: 36 };
+    const at = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ ...box, x: box.left, y: box.top, toJSON: () => box }));
+    await inApp(<Row />);
+    const popup = screen.getByRole('dialog', { name: 'Kitchen renovation' });
+    expect(popup).toHaveFocus();
+    expect(popup).toHaveAttribute('data-side', 'left');
+    for (const name of ['the row', 'an answer', 'inside']) await userEvent.click(screen.getByText(name));
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('outside'));
+    expect(onClose).toHaveBeenCalledOnce();
+    // With no room to its left it's on the other side, and in a window with none beside, under it.
+    box.left = 8;
+    box.right = 300;
+    await waitFor(() => expect(popup).toHaveAttribute('data-side', 'right'));
+    box.right = window.innerWidth;
+    await waitFor(() => expect(popup).toHaveAttribute('data-side', 'below'));
+    at.mockRestore();
   });
 
   it("keeps Tab inside when a hidden field, such as a file picker's, comes last", async () => {

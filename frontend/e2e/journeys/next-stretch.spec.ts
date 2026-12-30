@@ -67,7 +67,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await jumpTo(page, chicago('2026-12-26', '10:00'));
   await openCards(page);
   // On phone a finger presses it, as a person's does. A mouse left resting where the button was holds the toast that
-  // starting brings over that spot, and over + New goal under it.
+  // starting brings over that spot, and over what's under it.
   const planNow = plan.getByRole('button', { name: /^(Plan now|Plan the next stretch)/ }).first();
   await (phone ? planNow.tap() : planNow.click());
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
@@ -78,9 +78,9 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByText('1 of 1 milestones due in this time were done.')).toBeVisible();
   const bread = page.getByRole('region', { name: goal });
   await expect(bread).toContainText('30m this stretch');
-  await expect(bread.getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
+  await expect(bread.getByRole('button', { name: `1 project, 1 practice, ${goal}` })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+\d+h\s+Your pace\s+\d+h/);
-  await page.getByRole('button', { name: 'New goal', exact: true }).click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill('Keep fit');
   await page.getByRole('button', { name: 'Add goal' }).click();
   await expect(page.getByRole('region', { name: 'Keep fit' })).toBeVisible();
@@ -134,7 +134,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(rye.getByLabel('Ends')).toHaveValue('2027-03-31');
   await rye.getByLabel('Name').fill('Bake rye');
   await rye.getByRole('button', { name: 'Add project' }).click();
-  await page.getByRole('button', { name: 'Goal for Bake rye: No goal. Change' }).click();
+  await page.getByRole('button', { name: 'Goal for Bake rye: None. Change' }).click();
   const picker = page.getByRole('dialog', { name: 'Goal for Bake rye' });
   await picker.getByRole('button', { name: 'New goal', exact: true }).click();
   await picker.getByRole('textbox', { name: 'New goal name' }).fill('Bake for friends');

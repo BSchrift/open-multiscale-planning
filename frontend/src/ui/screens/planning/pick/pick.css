@@ -39,7 +39,6 @@
 :where([data-layout]) .planning .pother{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-height:44px;padding:var(--space-2) var(--space-4);color:var(--ink-3)}
 :where([data-layout]) .planning .pother .pn{font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .pmr{margin-left:auto;display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-meta);color:var(--ink-2)}
-:where([data-layout]) .planning .wsr .mmeter{flex:none;width:100px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
 :where([data-layout]) .planning .addline{display:flex}
 /* This stretch first: the lede, which is the toggle, why nothing's filtered, folds in place, and the toggle again. */
 :where([data-layout]) .planning .plede{display:flex;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--space-3) var(--space-2) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card)}
@@ -145,7 +144,6 @@
 :where([data-layout]) .sglist{display:flex;flex-direction:column;gap:var(--space-3)}
 :where([data-layout]) .sggroup{border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card);overflow:hidden}
 :where([data-layout]) .sghead{display:flex;align-items:center;min-height:44px;padding:var(--space-2) var(--space-3);background:var(--wash);font-weight:var(--fw-strong);color:var(--ink)}
-:where([data-layout]) .sghead .projmark.oo{background:var(--oneoff)}
 :where([data-layout]) .sgrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-2);min-height:56px;padding:var(--space-1) var(--space-3) var(--space-1) 0}
 :where([data-layout]) .sgrow>input{justify-self:center}
 :where([data-layout]) .sgrow .tkw{display:flex;flex-direction:column;min-width:0}
@@ -178,12 +176,46 @@
 :where([data-layout]) .planning .capbar .pale{opacity:.45}
 :where([data-layout]) .planning .wkshape .legend{font-size:var(--fs-caption)}
 :where([data-layout]) .planning .wkshape .legend .swatch{display:inline-block;width:10px;height:10px;border-radius:var(--radius-block)}
-:where([data-layout]) .planning .wsrows{display:flex;flex-direction:column;padding-top:var(--space-1);border-top:1px solid var(--hairline)}
-:where([data-layout]) .planning .wsr{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;align-items:center;gap:var(--space-1) var(--space-3);min-height:30px;font-size:var(--fs-meta)}
-:where([data-layout]) .planning .wsr .mmeter{width:84px}
-:where([data-layout]) .planning .wsr .wn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
-:where([data-layout]) .planning .wsr>:last-child{color:var(--ink-2);white-space:nowrap;text-align:right}
-:where([data-layout]) .planning .wsr.oo .wn{color:var(--oneoff-ink)}
+/* What the week's time is for: a button each, under its kind, with its kind's mark. A name is never cut: it wraps, and one
+   too long for its line has its meter under it. */
+:where([data-layout]) .planning .wsrows{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
+:where([data-layout]) .planning .wsh{margin:0;font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
+:where([data-layout]) .planning .wsr{display:grid;grid-template-columns:var(--icon-sm) minmax(0,1fr) auto var(--icon-sm);align-items:start;column-gap:var(--space-2);width:calc(100% + 2 * var(--space-2));min-height:var(--tap-compact);margin-inline:calc(-1 * var(--space-2));padding:var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink);font-size:var(--fs-meta);line-height:var(--lh-meta);text-align:left}
+:where([data-layout='desktop']) .planning .wsr:hover,:where([data-layout]) .planning .wsr[aria-expanded='true']{background:var(--wash)}
+:where([data-layout]) .planning .wsm,:where([data-layout]) .planning .wsr>.ico{display:flex;align-items:center;height:var(--lh-meta)}
+:where([data-layout]) .planning .wsm .projmark{margin:0}
+:where([data-layout]) .planning .wsm,:where([data-layout]) .planning .wsr>.ico{color:var(--ink-3)}
+:where([data-layout]) .planning .wsn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);min-width:0}
+:where([data-layout]) .planning .wn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+:where([data-layout]) .planning .wsr .mmeter{flex:none;width:84px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+:where([data-layout]) .planning .wsr .wv{color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+:where([data-layout='phone']) .planning .wsr{min-height:var(--tap);padding-block:var(--space-3)}
+:where([data-layout='phone']) .planning .wsr .mmeter{width:64px;height:6px}
+/* What a row opens: a task a line, its time, which opens its slider under it, and × to take it out of the week. */
+:where([data-layout]) .planning .pdhead{flex-wrap:nowrap;align-items:flex-start}
+:where([data-layout]) .planning .pdhead h2{display:flex;align-items:baseline;margin:0;font-size:var(--fs-heading);line-height:var(--lh-heading);overflow-wrap:anywhere}
+:where([data-layout]) .planning .pdhead h2>.ico{flex:none;align-self:center;margin-right:var(--space-2);color:var(--ink-3)}
+:where([data-layout]) .planning .pdrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:var(--space-2);min-height:var(--tap);border-top:1px solid var(--hairline);font-size:var(--fs-label);line-height:var(--lh-label)}
+:where([data-layout]) .planning button.pdtime{display:flex;align-items:center;min-height:var(--tap-compact);padding:0;border:0;background:transparent}
+:where([data-layout='phone']) .planning button.pdtime{min-height:var(--tap)}
+:where([data-layout]) .planning span.pdtime{color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+:where([data-layout]) .planning .pdrow>.foldbox{grid-column:1/-1}
+:where([data-layout]) .planning .pdtime .tp{height:auto;min-height:var(--space-8)}
+/* Quiet, since every row has one. */
+:where([data-layout]) .planning .pdrow>.btn-icon{border-color:transparent;background:transparent;color:var(--ink-3)}
+:where([data-layout='desktop']) .planning .pdrow>.btn-icon:hover{background:var(--wash)}
+:where([data-layout]) .planning .pdrow>.plain{padding-right:0}
+:where([data-layout]) .planning .pdedit{padding-bottom:var(--space-3)}
+/* At the accessibility sizes the figure, or the time and ×, go under the name, which takes the row's width. */
+:where([data-layout='phone']) .flowpane.big .planning .wsr{grid-template-columns:var(--icon-sm) minmax(0,1fr) var(--icon-sm)}
+:where([data-layout='phone']) .flowpane.big .planning .wsr .wv{grid-area:2/2;white-space:normal}
+:where([data-layout='phone']) .flowpane.big .planning .pdrow{grid-template-columns:minmax(0,1fr) auto;padding-block:var(--space-2)}
+:where([data-layout='phone']) .flowpane.big .planning .pdrow>.rowname{grid-column:1/-1}
+:where([data-layout='phone']) .flowpane.big .planning .pdrow>.pdtime{justify-self:start}
+[data-text='large'] .planning span.pdtime{white-space:normal}
+:where([data-layout='phone']) .flowpane.big .planning .pi{grid-template-columns:minmax(0,1fr) 44px;padding-block:var(--space-2)}
+:where([data-layout='phone']) .flowpane.big .planning .pi .pit{grid-column:1/-1}
+:where([data-layout='phone']) .flowpane.big .planning .pi .pim{justify-self:start}
 :where([data-layout]) .planning .wkshape>.btn{align-self:flex-start}
 :where([data-layout]) .planning .wkshape>.editrow{display:flex;align-items:flex-start}
 :where([data-layout]) .planning .wkshape>.btn.pri{align-self:stretch}
@@ -242,13 +274,12 @@
 :where([data-layout='phone']) .planning :is(.msl,.tk) .acts .btn{flex:1 1 0;padding-inline:var(--space-2);font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .msl .msub{flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-1))}
 :where([data-layout='phone']) .planning .wkshape{padding:var(--space-4)}
-:where([data-layout='phone']) .planning .wsr{grid-template-columns:minmax(0,1fr) 64px auto;font-size:var(--fs-meta)}
-:where([data-layout='phone']) .planning .wsr .mmeter{width:64px;height:6px}
 :where([data-layout='phone']) .planning .wklist{padding:var(--space-1) var(--space-4) var(--space-3)}
-:where([data-layout='phone']) .planning .pig{margin:0;padding:var(--space-2) 0 var(--space-1);font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
+:where([data-layout='phone']) .planning .pig{display:flex;align-items:center;margin:0;padding:var(--space-2) 0 var(--space-1);font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
+:where([data-layout='phone']) .planning .pig>.ico{flex:none;margin-right:var(--space-1)}
 :where([data-layout='phone']) .planning .pi{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:var(--space-1);min-height:44px;font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .pi.oo{padding-left:var(--space-2);box-shadow:inset 3px 0 0 var(--oneoff)}
-:where([data-layout='phone']) .planning .pi .pit{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+:where([data-layout='phone']) .planning .pi .pit{display:flex;align-items:center;min-width:0}
 :where([data-layout='phone']) .planning .pi .pim{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-1);border:0;background:transparent;color:var(--ink-2);text-decoration:underline dotted;text-underline-offset:3px;white-space:nowrap}
 :where([data-layout='phone']) .planning .pi .pix{width:var(--tap);height:var(--tap);padding:0;border:0;background:transparent;color:var(--ink-3);font-size:var(--fs-body)}
 /* Select's bar takes the bottom bar's place. */

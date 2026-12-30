@@ -296,7 +296,6 @@ describe('the Inbox step', () => {
     await openPlanning();
     await userEvent.click(await screen.findByRole('button', { name: '1. Inbox, nothing to decide' }));
     const clear = (await screen.findByText('Inbox clear')).closest('.inboxclear')!;
-    expect(clear).toHaveClass('inline');
     expect(clear.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByText(/Inbox is empty/)).toBeNull();
   });

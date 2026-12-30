@@ -145,11 +145,13 @@ and at every sheet and popup on the narrower.
   which reads the unit with the number: a build writes `200ms` as `.2s`. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
-  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
-  phone sheet dragged down by its grabber follows the finger too, and the scrim lightens as it goes, each on a layer of
-  its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
-  let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
-  finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
+  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches.
+  Every phone sheet has a grabber, and is dragged down by its top, the grabber's strip and its heading's row. It follows
+  the finger, and the scrim lightens as it goes, each on a layer of its own so a move paints nothing. Let go past 80px,
+  or flicked down from 16px, it carries on out of sight and closes; let go short of that, or while pushing it back up, it
+  springs back. Both go on the day swipe's spring from the finger's speed. Changes not saved ask first, and it springs
+  back. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`). `Sheet` does all of
+  this; one that draws its own top, such as Capture's, says so with `ownTop`.
 - **Sections and screens:** one way each, in `styles/motion.css`, for every screen.
   - A section that opens in place (`Fold`, below) eases its height open from nothing and back in `--dur-slow`, the
     duration of larger surfaces, its content fading in `--dur-medium`, both on `--ease`. The content keeps its own
@@ -175,6 +177,14 @@ and at every sheet and popup on the narrower.
     - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
       Process button, moving with it. It's out of reach and read by nothing; a page that back takes away stays as a
       still copy.
+    - On phone, a page that pushed in also goes back with a swipe from the left edge of the screen, starting within 24px
+      of it (`app/swipeBack.ts`). The finger moves Back's own motion on both pages, held at how far it has gone, so the
+      page leaving stays under it. Let go past halfway or with speed, by the day swipe's rule, it goes back; let go short
+      of that, pushed back, or with the finger taken away, it springs back, both on the day swipe's spring from the
+      finger's speed. The scroll and focus come back as with a tap on Back, once it's there. Changes not saved ask first,
+      by the swipe and by Back, and the page stays. With `prefers-reduced-motion` nothing follows the finger, and the
+      page changes as it lifts. Tabs don't swipe. A slider, a row scrolled sideways, the field being typed in and what
+      drags by hand (`touch-action: none`) keep their own drags; the day's swipe starts further in.
     - A page whose code or data is still loading, which draws nothing, comes in once it has drawn something, the page
       left holding still meanwhile. If that takes longer than `--dur-medium`, the page is just there.
     - A change made while pages still move, such as a second tap, carries each page on from where it has got to: a tab
@@ -261,7 +271,9 @@ tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, 
 named in full for screen readers.
 
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
-inline before the name, wherever a project's own row sits among tasks and milestones, as in planning.
+inline before the name, wherever a project's own row sits among tasks and milestones, as in planning. Where practices and
+One offs sit among projects, as in planning's Planned and Review's Aims, theirs is the same mark in their own colour,
+`projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon.
 
 ## Components
 
@@ -288,8 +300,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`AnswerBadge`**: `<AnswerBadge answer="done" small />`, the round badge on its own, for anywhere else an answer
   shows.
 - **`DoneCheck`**: the clear check, a ring and a tick at `--mark`, larger than the icon sizes. Green on the Inbox clear
-  card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, which the
-  card lands on and fades onto. Hidden from screen readers; the words beside it say it.
+  card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, at 24pt
+  before its words. Hidden from screen readers; the words beside it say it.
+- **An empty page** says so in one line where its list would start, at the title's left edge, as Inbox clear, No notes yet
+  and No one offs yet do. Nothing is centred in the room left over, and no empty card is drawn.
 - **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
   not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
   once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on
@@ -411,7 +425,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the end, six before Show N more, and a mouse drags one onto the calendar. Week's times say their day, Tue 5pm.
 - **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
   Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
-  toast over one goes unheard. Around the sheet and what changes things in it; on desktop the toast says it.
+  toast over one goes unheard. Around the sheet and what changes things in it, or around a whole screen with `on` while
+  its sheet is open; on desktop the toast says it.
 - **A task's row in a list of its own** (`TaskRow`, in `components`): a project's milestones, a goal's own tasks, One
   offs, their Later groups and Done tasks. The plain day row's anatomy, on a card with hairlines between rows: the kind's
   edge, the check circle, the name, then what's known about the task in Meta (`Nov 12, 1h`, and nothing for what isn't
@@ -431,6 +446,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
     and `Not done` for its meta, until the list is left.
   - The list's head is the card's first line: its count and hours on the left, Select at its end. Add task is its last
     line, on phone with the plus under the circles and its words under the names, with Show N done at that line's end.
+- **When a project is** (`projectWhen`, in `core`): wherever a project is picked from a list or found by a search, a few
+  quiet words after its name tell it from others with names alike. This stretch, by the rule Plan and its goal's page list
+  it by, else Next stretch, else Starts Apr 5, or Ends Aug 1 once it has started; or Paused, whatever its dates. Someone
+  who plans in no stretches gets the dates. While a stretch is planned, This stretch means that one, and under Process's
+  In this stretch heading the words are left out.
+  - In a search's list (`SearchList`) a row's name is a **`RowName`**, a column of its own beside its mark however many
+    lines it takes, with the words in Meta and `--ink-3` at the end of its last line, or under it where they don't fit.
+    They follow a goal's name after a middle dot, and a milestone listed under its project leaves them to the project.
+  - In Search they end the project's meta line; in Capture's list and the add forms', the project's heading; in a menu,
+    its item (`note`). A list the system draws has them after a middle dot: Garden shed · This stretch.
+  - A screen reader hears them after the name.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
@@ -442,7 +468,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   column of fixed width: on desktop it looks like text, with a wash and a text cursor on hover; on phone it sits in a
   quiet capsule. It opens a field in its place, the same size, that takes "5h 20m", "5:20", "320m" or "1.5h"; a number
   on its own is hours under 10 and minutes from 10, or always hours with `kind="aim"`. Enter, Tab or a click away sets
-  it, rounded to 5 minutes and up to 99h 55m (`max`), with the thumb at the end past 16h; Esc puts the old value back.
+  it, rounded to 5 minutes, up to 99h 55m (`max`) and no less than `min`, such as what's on the calendar already, where
+  the thumb stops too, with the thumb at the end past 16h; Esc puts the old value back.
   Esc and Enter stop at the field, and focus goes back to the slider. Text that isn't a time gets a red edge and "Not a
   time" laid over the space below, so nothing moves. In the iPhone app the value opens the system's hours and minutes
   wheel instead, in a popover at the value (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99
@@ -456,6 +483,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   element the content was in. `as="span"` draws it in spans, for a line inside a button that shows only while its
   section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
   focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
+- **`Popover`** (`components/Popover.tsx`), also built before the folder: a small editor in place, below what it's in on
+  desktop and a sheet on phone. Given the row it's about, `<Popover label="Kitchen renovation" at={row}>`, it's beside
+  that row with an arrow at it, so the list's other rows stay in sight, and one press on another row goes on to that
+  one's. It's on the row's left, or its right with no room there, or in a window with room for neither, under or over it;
+  it keeps 16px from the window's edges and scrolls inside when it's taller. It's 360px wide, `--raised` edged in
+  `--line`, since its arrow is over a card, with `--shadow-2`, and the arrow is a square on its corner, 8px out. It takes
+  focus, and Esc, a press outside or the row closes it and gives focus back. What it says on phone is in the sheet
+  (`SheetSays`). The rows in planning's Planned open one: a task a line, its name, its time in Pick's pill, which opens
+  its slider under it, and × to take it out of the week.
 - **`InfoTip`**: the ⓘ, for what something on the screen means or does, never opened in place, which would push what's
   below it down: `<InfoTip label="What pausing does">One or two short sentences.</InfoTip>`. The label names the button
   and its popover. The button is the `info` icon in `--ink-2`, 36px on desktop and 44pt on phone. The popover is

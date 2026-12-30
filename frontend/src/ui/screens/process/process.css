@@ -516,15 +516,6 @@
   box-shadow: var(--shadow-3);
 }
 
-[data-layout] .pkopt .pkgoal {
-  margin-left: auto;
-  font-size: var(--fs-meta);
-}
-
-[data-layout] .pkopt .pkgoal + .pktag {
-  margin-left: var(--space-3);
-}
-
 [data-layout] .pkone {
   color: var(--oneoff-ink);
   font-weight: var(--fw-strong);
@@ -659,10 +650,6 @@
 
 [data-layout='phone'] .pksheet .pkfield::after {
   display: none;
-}
-
-[data-layout='phone'] .pkopt .pkgoal {
-  font-size: var(--fs-meta);
 }
 
 /* A goal's backlog: the goals in place of the picker on desktop, numbered for their keys, and a sheet of them on phone. */

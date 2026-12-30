@@ -83,7 +83,6 @@ describe('Inbox on desktop', () => {
   it('shows the quiet clear check and Inbox clear when it is empty, under the intro line', async () => {
     await renderScreen('inbox');
     const clear = await screen.findByText('Inbox clear');
-    expect(clear.closest('.inboxclear')).toHaveClass('centred');
     expect(clear.closest('.inboxclear')!.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
     // Plain text, outside any live region: what's heard as Process ends is the card's own message.
     expect(clear.closest('[aria-live]')).toBeNull();
@@ -131,7 +130,7 @@ describe('Inbox on phone', () => {
 
   it('shows Inbox clear when it is empty, the same before anything has ever been captured', async () => {
     await renderScreen('inbox', { layout: 'phone' });
-    expect((await screen.findByText('Inbox clear')).closest('.inboxclear')).toHaveClass('centred');
+    expect(await screen.findByText('Inbox clear')).toBeInTheDocument();
     expect(screen.queryByText(/Inbox is empty|Anything you capture lands here/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Process/ })).toBeNull();
   });
@@ -353,7 +352,7 @@ describe('Inbox select mode', () => {
     // Nothing on the page says send: the select bar adds.
     const picker = screen.getByRole('combobox', { name: 'Project to add to' });
     // Active and paused projects, as Process offers.
-    expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a project', 'Japan trip', 'Paint the house (Paused)']);
+    await waitFor(() => expect(within(picker).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a project', 'Japan trip', 'Paint the house · Paused']));
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
     await userEvent.selectOptions(picker, 'Japan trip');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));

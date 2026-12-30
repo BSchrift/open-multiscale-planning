@@ -79,7 +79,11 @@ export function createSigningOut(deps: {
     const noted = await gone();
     const [account, user] = [(await getMeta(db, META.account)) ?? '', await auth.account()];
     const how = noted[account] ?? (user ? undefined : noted['']);
-    if (!how) return;
+    if (!how) {
+      // Nobody's gone, so a press noted here is from before they came back, on the other.
+      if (shared && (await getMeta(db, META.signingOut))) await db.run('DELETE FROM meta WHERE key = :key', { key: META.signingOut });
+      return;
+    }
     if (how === 'out' && (!user || user === account || (await unsynced()).length)) {
       if (!(await getMeta(db, META.signingOut))) await setMeta(db, META.signingOut, 'pressed');
       return;
@@ -172,11 +176,15 @@ export function createSigningOut(deps: {
     },
     /** The ids of the records with changes that haven't synced, and of photos and files kept here that haven't uploaded. */
     unsynced,
-    /** Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. */
-    async start(): Promise<{ left: string[]; error: SyncErrorCode | null }> {
+    /**
+     * Sign out was pressed: notes it, then syncs one last time. Resolves to what's left, and why if a sync failed. onNoted
+     * is called in between: from then on, a tab closed is followed by a page that finishes it.
+     */
+    async start(onNoted?: () => void): Promise<{ left: string[]; error: SyncErrorCode | null }> {
       asking = {};
       presses++;
       await note('pressed');
+      onNoted?.();
       const error = await lastSync();
       return { left: await unsynced(), error };
     },

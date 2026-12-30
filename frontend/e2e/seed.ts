@@ -81,9 +81,19 @@ export async function savedFile(page: Page): Promise<Buffer | null> {
         // No OPFS here, or none in use.
       }
       if (pool) {
+        // A write between opening a file here and reading it makes the read fail, in a profile on disk, so it's read again.
+        const read = async (handle: FileSystemFileHandle): Promise<Uint8Array> => {
+          for (let tries = 1; ; tries++) {
+            try {
+              return new Uint8Array(await (await handle.getFile()).arrayBuffer());
+            } catch (error) {
+              if (tries === 20 || (error as Error).name !== 'NotReadableError') throw error;
+            }
+          }
+        };
         // Each file in the pool names the file it holds at its start.
         for await (const handle of (pool as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
-          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+          const bytes = await read(handle);
           if (new TextDecoder().decode(bytes.subarray(0, 512)).split('\0')[0] === '/multiscale.sqlite') return encode(bytes.subarray(4096));
         }
         return null;

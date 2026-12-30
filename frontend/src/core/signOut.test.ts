@@ -187,6 +187,24 @@ describe('signing out of a browser', () => {
     b.stop();
   });
 
+  it('says a press is noted only once the next page would find it, wherever the tab closes', async () => {
+    const said: boolean[] = [];
+    for (let steps = 1; !said.at(-1) && steps < 40; steps++) {
+      const b = await signedIn();
+      b.net.slow = never;
+      b.app.page.closeAfter = b.app.page.steps + steps;
+      const noted = vi.fn();
+      void b.app.sync.signingOut.start(noted);
+      await flush();
+      b.app.close();
+      said.push(noted.mock.calls.length > 0);
+      if (said.at(-1)) expect(await out(b, b.open())).toBe('pressed');
+      b.stop();
+    }
+    expect(said.at(-1)).toBe(true);
+    expect(said).toContain(false);
+  });
+
   it('pressed again as Cancel is still being noted, the plan stays while it asks again', async () => {
     const b = await signedIn();
     b.net.online = false;
@@ -901,6 +919,22 @@ describe("the browser's other copy of a plan", () => {
     await b.signIn(page.sync);
     expect((await next(b, b.db)).state).toBeNull();
     expect(await b.titles()).toContain('Never sent');
+    b.stop();
+  });
+
+  it('signed out before they came back on the other copy, is just theirs, and keeps them signed in', async () => {
+    const b = await twoCopies(null);
+    // The press noted here, on a page closed before it erased anything.
+    await setMeta(b.db, META.signingOut, 'pressed');
+    await b.page.sync.signingOut.start();
+    await b.page.sync.signingOut.confirm([]);
+    void b.page.sync.signingOut.finish();
+    await flush();
+    const back = b.open({ db: b.second });
+    await b.signIn(back.sync);
+    const { state } = await next(b, b.db);
+    expect(state).toBeNull();
+    expect(await session(b)).toBe(true);
     b.stop();
   });
 

@@ -11,7 +11,7 @@ import type { SqlDriver } from '../core/db';
 import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle, memoryNotifications } from './memory';
 import type { OpfsCall, OpfsResponse } from './opfs.worker';
-import { sqliteWasmDriver } from './sqlite-wasm-driver';
+import { databaseFrom, sqliteWasmDriver } from './sqlite-wasm-driver';
 import type { Notifications, Platform } from './types';
 import { FILE, get, openStore, put, STORE } from './web-file';
 import { webNotifications } from './web-notifications';
@@ -55,7 +55,8 @@ async function openOpfs(): Promise<SqlDriver | undefined> {
   } catch (err) {
     // One that couldn't open the database is a failure. One that never ran, such as a module worker this browser
     // can't load, keeps the database in IndexedDB, as a browser without OPFS does. Where the worker ran before, that
-    // starts empty and fills from the server: the database it moved to OPFS stays there for its next run.
+    // starts empty and fills from the server: the database it moved to OPFS stays there for its next run, which comes once
+    // what's written here has synced (opfs.worker.ts).
     if (!stopped) throw err;
     console.warn('Keeping the database in IndexedDB:', stopped.message);
   }
@@ -80,15 +81,9 @@ async function openInIndexedDb() {
   const { default: init } = await import('@sqlite.org/sqlite-wasm');
   // The bundler's URL for the WebAssembly, as in opfs.worker.ts.
   const sqlite3 = await (init as unknown as (module: { locateFile(): string }) => Promise<Sqlite3Static>)({ locateFile: () => wasmUrl });
-  const { capi, wasm } = sqlite3;
-  const sqlite = new sqlite3.oo1.DB(':memory:');
+  const { capi } = sqlite3;
   // Private windows can block IndexedDB; the app then simply starts empty on reload.
-  const file = await get<Uint8Array>(FILE).catch(() => undefined);
-  if (file?.byteLength) {
-    // SQLite frees the copy in its memory when the database closes, and grows it as the database does.
-    const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
-    sqlite.checkRc(capi.sqlite3_deserialize(sqlite, 'main', wasm.allocFromTypedArray(file), file.byteLength, file.byteLength, flags));
-  }
+  const sqlite = databaseFrom(sqlite3, await get<Uint8Array>(FILE).catch(() => undefined));
   const db = await openDb(sqliteWasmDriver(sqlite));
 
   // shortcut: a reload or a closed tab within 200ms of an edit loses it, since a browser drops a write started as the page
@@ -196,7 +191,8 @@ export async function createWebPlatform(): Promise<Platform> {
   }
 
   const opfs = await openOpfs();
-  const { db, ...file } = opfs ? { db: await openDb(opfs) } : await openInIndexedDb();
+  // A copy left in IndexedDB beside it (second-copy.ts) may be waiting to upload photos of its own.
+  const { db, ...file } = opfs ? { db: await openDb(opfs), copyLeft: !!(await get(FILE).catch(() => undefined)) } : await openInIndexedDb();
 
   const lifecycle = memoryLifecycle();
   document.addEventListener('visibilitychange', () => {

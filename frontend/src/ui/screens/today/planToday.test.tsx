@@ -30,7 +30,7 @@ const timeOf = (sheet: HTMLElement, title: string) => within(sheet).getByRole('b
 /** The lines of a list's rows, each its name, how long it takes and why it's here: 'Renew the passport, 45m, Not done Nov 1'. */
 const rows = (sheet: HTMLElement, name: 'Unscheduled' | 'For today') =>
   [...list(sheet, name).querySelectorAll('.dlrow')].map((li) =>
-    ['.dlname', '.dlmeta', '.dlwhy'].map((part) => li.querySelector(part)?.textContent).filter(Boolean).join(', '),
+    ['.dlname', '.dlmeta', '.dlwhy'].map((part) => li.querySelector(part)?.textContent?.replace(/\u00a0/g, ' ')).filter(Boolean).join(', '),
   );
 const plants = async (w: Writer) => {
   await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-28' }, next_due: '2026-11-04' }, 'plants');

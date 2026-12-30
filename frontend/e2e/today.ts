@@ -21,7 +21,7 @@ export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   else await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
-/** The row that todayRead can't wait for has come in too: only for a Today with no stretch planned, which always gets it. */
+/** The row that todayRead can't wait for has come in too: only for a Today that offers to plan the first stretch. */
 export async function firstStretchRow(page: Page): Promise<void> {
   await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
 }

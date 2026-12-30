@@ -26,6 +26,11 @@ const DURATION = /(?<![\w.-])\d*\.?\d+m?s\b/g;
 // change of screen, the styles of all that any other :has() could change: 3,800 elements over eight changes, not 130.
 const HAS = /:has\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g;
 const READS_THE_PAGE = /\[(?:aria-hidden|inert|data-enter|data-leave)\b/;
+// A :has() whose last part, further down, names nothing: `*` or `:first-child`. The browser can't tell what it changes, so
+// anything added or taken away works out the whole page's styles again.
+const PARENS = String.raw`\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
+const NAMES_NOTHING = new RegExp(String.raw`(?<![+~])[\s>](?=[*:])\*?(?:::?(?!is\b|where\b)[\w-]+(?:${PARENS})?)*$`);
+const restylesAll = (selector: string) => NAMES_NOTHING.test(selector) && selector.replace(NAMES_NOTHING, '').includes(':has(');
 
 /** The rule a declaration breaks, if any. */
 function ruleFor(prop: string, value: string): string | null {
@@ -135,7 +140,7 @@ export function cssViolations(file: string, css: string): Violation[] {
       for (const one of selectorsOf(selector)) unreduced.push({ selector: one, line });
     }
   }
-  for (const { head, start } of blocks) if (head.match(HAS)?.some((has) => READS_THE_PAGE.test(has))) found.push({ file, line: lineOf(start), rule: 'restyle', text: head.trim().replace(/\s+/g, ' ') });
+  for (const { head, start } of blocks) if (head.match(HAS)?.some((has) => READS_THE_PAGE.test(has)) || selectorsOf(head).some(restylesAll)) found.push({ file, line: lineOf(start), rule: 'restyle', text: head.trim().replace(/\s+/g, ' ') });
   // In the shared motion stylesheet, each rule that moves something says how it goes with reduced motion.
   const reduced = new Set(blocks.filter((b) => around(b.start).some((a) => REDUCED.test(a.head))).flatMap((b) => selectorsOf(b.head)));
   const said = new Set<string>();

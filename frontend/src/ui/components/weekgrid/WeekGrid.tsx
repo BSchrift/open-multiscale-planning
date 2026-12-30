@@ -24,6 +24,8 @@ import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
 import { bandAt, clearLane, holdToDrag, overLane, timeDrop } from './drop';
 import type { useHoldToCreate } from './holdCreate';
+import '../day/day.css';
+import './hold.css';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
 import { BlockTags, blockTagLook } from '../blocks/BlockTags';

@@ -203,6 +203,8 @@ DoneUITests and AnalyticsUITests are both in ReviewUITests.swift.
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
 | `testAnalyticsReadsAWeekMovesBetweenWeeksAndStopsSuggestingAPatternWithUndo` | `e2e/analytics.spec.ts` "reads a week, moves between weeks…" | Nothing native beyond real taps in WKWebView and the SQLite plugin. |
+| `testAPracticesPopupHasItsWeeksByDayAndASuggestionThatActsWithUndo` | `e2e/kept.spec.ts` "Plan’s line opens Analytics, where a suggestion acts at once…" | Nothing native beyond real taps in WKWebView and the SQLite plugin, though it alone measures the suggestion's button on an iPhone. |
+| `testAPracticesWeeksAreAListAtTheLargestText` | `e2e/large-text-screens.spec.ts` "practices with weeks behind them" | It sets iOS's own largest text size, where the browser tests set the size the app reads from it, and checks each button is whole on the screen. |
 
 ### SettingsUITests
 

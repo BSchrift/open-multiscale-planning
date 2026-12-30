@@ -21,6 +21,7 @@ import { useLift } from '../../components/crowd/useLift';
 import type { ByCard } from '../../components/crowd/useLift';
 import { DraftCapture } from '../capture/DraftCapture';
 import type { WeekModel } from './data';
+import './week.css';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 const HOUR_PX = 48;

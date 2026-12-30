@@ -13,3 +13,11 @@
 .planacts{margin-top:var(--space-1)}
 .plancard.big .planacts > .btn{flex:1 1 100%}
 [data-layout] .plancard.planskip{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4)}
+/* A planning time's length, as wide as its sheet. */
+[data-layout] .wkrange { width: 100%; }
+/* On phone a length slider is a whole tap target tall, as the estimate sliders are. */
+[data-layout='phone'] .wkrange { min-height: var(--tap); }
+/* What came in since the plan (SincePlanned): its rows, and the heading over them. */
+[data-layout='phone'] .tdrow { font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: left; }
+[data-layout='phone'] .tdrow .chev { flex: none; color: var(--ink-3); }
+[data-layout='phone'] .tdsh { margin: 0; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); }

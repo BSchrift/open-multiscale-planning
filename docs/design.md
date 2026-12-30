@@ -370,7 +370,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   In the task popup it's on Add day's line, for a task with a home and no day, and saves with Save.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List, on a `--wash` track: the one shown takes the
+- **`Segmented`**: two or three views of one thing, such as Calendar and List, or a form's choice of two or three
+  short answers, such as Set days or Times a week (`wide`), on a `--wash` track: the one shown takes the
   chosen look, and the others are plain text. `wide` makes it as wide as the fields
   around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.

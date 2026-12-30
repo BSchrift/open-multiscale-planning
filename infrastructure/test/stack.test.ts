@@ -80,10 +80,16 @@ describe('sign-in', () => {
       AllowedOAuthFlowsUserPoolClient: true,
       AllowedOAuthScopes: ['openid', 'email'],
       CallbackURLs: ['multiscale://auth/callback'],
+      LogoutURLs: ['multiscale://auth/callback'],
       ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
       RefreshTokenValidity: 60 * 24 * 365,
       TokenValidityUnits: Match.objectLike({ RefreshToken: 'minutes' }),
     });
+  });
+
+  it('signing out can end on the page of a web app run on this Mac, which has no zone', () => {
+    const local = Template.fromStack(build('staging', '/nonexistent', false, { ...config, auth: { ...config.auth, signInCallbackUrls: ['http://localhost:5199/auth/callback'] } }));
+    local.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', LogoutURLs: ['http://localhost:5199/auth/callback', 'http://localhost:5199/'] });
   });
 
   it('test client signs in by password so that the integration suite has real tokens, and has no hosted flow', () => {
@@ -1446,6 +1452,8 @@ describe('DNS', () => {
       // The zone's own name, which Cognito needs to resolve, is the app.
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${zone}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
       z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', CallbackURLs: Match.arrayWith([`https://${zone}/auth/callback`]) });
+      // Signing out can end on the app's own page, or where sign-in comes back, as apps and pages already open ask.
+      z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', LogoutURLs: ['multiscale://auth/callback', `https://${zone}/auth/callback`, `https://${zone}/`] });
       // And a Google consent started there goes back there.
       z.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: Match.objectLike({ APP_RETURN_URLS: `multiscale://auth/callback,https://${zone}/auth/callback` }) } });
       z.hasOutput('WebUrl', { Value: `https://${zone}` });

@@ -101,53 +101,7 @@
   padding: var(--space-3);
 }
 
-/* A practice's schedule (PracticeSchedule): two radio options drawn as bordered choices, the count's stepper, the
-   per-day switch and rows, and the summary. The choices are only those in a .segrow: the shared segmented control,
-   such as Today's Calendar | List, is also .seg, and this stylesheet loads with Process's code after Today has drawn. */
-[data-layout] .segrow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-[data-layout] .segrow > .seg {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  cursor: pointer;
-}
-
-/* At the accessibility text sizes one over the other. */
-[data-text='large'] .segrow {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-[data-layout] .segrow > .seg input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-[data-layout] .segrow > .seg.on {
-  border-color: var(--accent-text);
-  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .segrow > .seg:has(input:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
+/* A practice's schedule (PracticeSchedule): the count's stepper, the per-day switch and rows, and the summary. */
 [data-layout] .stepper {
   display: flex;
   align-items: center;

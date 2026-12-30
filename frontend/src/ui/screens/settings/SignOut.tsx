@@ -2,7 +2,7 @@
 // Mac or an iPhone, which asks whether to keep the plan there. And the button that erases a device signed out already, on
 // Settings and on the Signed out page.
 
-import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { UploadState } from '../../../core/files';
 import type { SyncErrorCode } from '../../../core/sync';
@@ -41,8 +41,9 @@ function reason(left: readonly string[], error: SyncErrorCode | null, upload: (i
 function Question(props: { asks: string; line?: string | null; onCancel(): void; children: ReactNode }) {
   const id = useId();
   const cancel = useRef<HTMLButtonElement>(null);
-  // Without scrolling to it, so at the larger text sizes the question is read from its top.
-  useEffect(() => cancel.current?.focus({ preventScroll: true }), []);
+  // Without scrolling to it, so at the larger text sizes the question is read from its top. Before the sheet takes focus
+  // itself, after which WebKit scrolls to whatever has it by then.
+  useLayoutEffect(() => cancel.current?.focus({ preventScroll: true }), []);
   return (
     <Sheet label={props.asks} {...(props.line ? { describedBy: id } : {})} onClose={props.onCancel}>
       {props.line && <p id={id}>{props.line}</p>}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import './editors.css';
 import { useApp } from '../../app/store';
 import { Sheet } from '../Sheet';
 import type { Heading } from '../Sheet';

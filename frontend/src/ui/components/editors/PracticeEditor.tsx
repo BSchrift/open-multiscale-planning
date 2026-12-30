@@ -28,6 +28,7 @@ import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import './editors.css';
 
 export { practiceRule };
 

@@ -115,7 +115,8 @@ export class MultiscaleStack extends Stack {
         flows: { authorizationCodeGrant: true },
         scopes: [OAuthScope.OPENID, OAuthScope.EMAIL],
         callbackUrls: signInCallbackUrls,
-        logoutUrls: signInCallbackUrls,
+        // A web app signs out in its own tab, which ends on its own page. The apps end where sign-in comes back.
+        logoutUrls: [...signInCallbackUrls, ...signInCallbackUrls.filter((url) => /^https?:/.test(url)).map((url) => new URL('/', url).href)],
       },
       supportedIdentityProviders: [UserPoolClientIdentityProvider.COGNITO],
       refreshTokenValidity: Duration.days(365),

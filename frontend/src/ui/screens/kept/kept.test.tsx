@@ -330,7 +330,7 @@ describe("the practice's popup", () => {
     expect(within(popup).getByText('Choose its days. It was 3 times a week, 45m each, any time.')).toBeVisible();
     expect(within(popup).queryByText('Last four weeks')).toBeNull();
     expect(within(popup).getByRole('checkbox', { name: 'Monday' })).toHaveFocus();
-    expect(within(popup).getByRole('radio', { name: 'Set days' })).toBeChecked();
+    expect(within(popup).getByRole('button', { name: 'Set days' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

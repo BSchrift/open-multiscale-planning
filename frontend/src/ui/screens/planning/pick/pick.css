@@ -5,8 +5,6 @@
 /* The done circle's grey edge is under 3:1 on a tint, so it takes the quiet ink there, and on every row here. */
 :where([data-layout]) :is(.mband,.added,.oo,.is-maint,.tk) .checkcircle:not(:checked){border-color:var(--ink-3)}
 
-:where([data-layout='phone']) .sheet .pastacts .btn{flex:1 1 auto}
-
 /* One list of every project's tasks, the week's shape beside it, or under it in a window without room for both. */
 :where([data-layout='desktop']) .planning .colC{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}
 :where([data-layout='desktop']) .planning .cleft{flex:999 1 360px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
@@ -359,7 +357,7 @@
 /* What needs you has its answer under it. */
 [data-text='large'] .needrow{grid-template-columns:minmax(0,1fr);justify-items:start}
 /* And a time wider than what's beside the check wraps inside its pill. */
-[data-text='large'] .tp{max-width:100%;white-space:normal}
+[data-text='large'] :is(.planning,.needrow) .tp{max-width:100%;white-space:normal}
 /* What's planned: a name takes its line, with its meter and figure, or its time and ×, on the next. */
 [data-text='large'] .planning .wsr:has(>.wn){grid-template-columns:64px minmax(0,1fr)}
 [data-text='large'] .planning .wsr>.wn{grid-column:1/-1;white-space:normal}

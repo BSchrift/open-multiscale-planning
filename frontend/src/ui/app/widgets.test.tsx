@@ -6,6 +6,7 @@ import type { Writer } from '../../core/records';
 import type { WidgetSnapshot } from '../../core/widgetSnapshot';
 import { memoryWidgets } from '../../platform/memory';
 import type { AppSync } from '../../core/syncRunner';
+import { noSigningOut } from '../../core/sync-testing';
 import { renderApp } from './testing';
 
 // The harness's Monday, Nov 2, 2pm in Chicago. One block began at 1:30pm and hasn't been started; one is at 4pm.
@@ -70,7 +71,7 @@ describe('the widget snapshot, written by the app', () => {
   it('is rewritten when iOS wakes the app to refresh the widgets, after a sync', async () => {
     const widgets = memoryWidgets();
     const order: string[] = [];
-    const sync = { syncNow: vi.fn(async () => void order.push('sync')), onCalendarConnect: () => () => {} } as unknown as AppSync;
+    const sync = { syncNow: vi.fn(async () => void order.push('sync')), onCalendarConnect: () => () => {}, signingOut: noSigningOut() } as unknown as AppSync;
     await renderApp({ seed, widgets, kind: 'ios', layout: 'phone', sync });
     await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
     const write = widgets.write;
@@ -126,7 +127,7 @@ describe('what the widget’s buttons queued', () => {
   it('is applied when the app comes back to the front, after a sync', async () => {
     const rev = await firstRev('now');
     const widgets = memoryWidgets();
-    const sync = { syncNow: vi.fn(async () => undefined), onCalendarConnect: () => () => {} } as unknown as AppSync;
+    const sync = { syncNow: vi.fn(async () => undefined), onCalendarConnect: () => () => {}, signingOut: noSigningOut() } as unknown as AppSync;
     const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone', sync });
     await waitFor(() => expect(widgets.written.length).toBe(1), { timeout: 3000 });
     sync.syncNow = vi.fn(async () => undefined);

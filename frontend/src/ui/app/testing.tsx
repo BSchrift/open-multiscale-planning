@@ -33,7 +33,7 @@ import { createUndoHistory } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
-import { noFiles } from '../../core/sync-testing';
+import { noFiles, noSigningOut } from '../../core/sync-testing';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -350,6 +350,7 @@ export function fakeSync({ email = null }: { email?: string | null } = {}) {
     deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
     deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
     files: noFiles(),
+    signingOut: noSigningOut(),
   } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 

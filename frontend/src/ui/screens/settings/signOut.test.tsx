@@ -1,0 +1,294 @@
+// Sign out in a browser, on screen: the last sync, what it asks, and the page left behind. What it erases, and closing the
+// tab part way, is core/signOut.test.ts's.
+
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { META, setMeta } from '../../../core/db';
+import type { UploadState } from '../../../core/files';
+import type { SyncErrorCode } from '../../../core/sync';
+import { fakeSync, renderApp, renderScreen } from '../../app/testing';
+import type { Harness } from '../../app/testing';
+
+afterEach(cleanup);
+
+const LAYOUTS = ['desktop', 'phone'] as const;
+type Left = { left: string[]; error: SyncErrorCode | null };
+
+/** Sync signed in, whose sign out answers in turn, each once told to. */
+function signingOut(...answers: Left[]) {
+  const sync = fakeSync();
+  const waiting: (() => void)[] = [];
+  const start = vi.fn(() => new Promise<Left>((resolve) => waiting.push(() => resolve(answers[start.mock.calls.length - 1] ?? answers.at(-1)!))));
+  Object.assign(sync.signingOut, { start, cancel: vi.fn(async () => undefined), confirm: vi.fn(async () => undefined), finish: vi.fn(async () => true) });
+  return { sync, start, ended: () => act(async () => waiting.splice(0).forEach((end) => end())) };
+}
+
+async function note(t: Harness, values: Partial<Record<keyof typeof META, string | null>>) {
+  await act(async () => {
+    for (const [name, value] of Object.entries(values)) {
+      const key = META[name as keyof typeof META];
+      if (value) await setMeta(t.db, key, value);
+      else await t.db.run('DELETE FROM meta WHERE key = :key', { key });
+    }
+    t.db.notifyChanged({ source: 'status' });
+  });
+}
+
+const SYNCED = { lastSyncAt: '2026-11-02T19:30:00Z' };
+const EXPIRED = { ...SYNCED, lastSyncError: 'sign_in_expired' };
+const button = (name: string) => screen.findByRole('button', { name });
+
+describe('Sign out in a browser', () => {
+  describe.each(LAYOUTS)('on %s', (layout) => {
+    it('says it is signing out while it syncs, then goes ahead without asking when everything has synced', async () => {
+      const s = signingOut({ left: [], error: null });
+      const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
+      await note(t, SYNCED);
+      t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
+      await userEvent.click(await button('Sign out'));
+      expect(await button('Signing out…')).toBeDisabled();
+      expect(screen.getByText('Signing out', { exact: true })).toHaveAttribute('role', 'status');
+      expect(await button('Cancel')).toHaveFocus();
+      // In place of Sync now, so a double click on Sign out doesn't press it.
+      expect(within(screen.getByRole('region', { name: 'Account' })).getAllByRole('button').slice(0, 2).map((b) => b.textContent)).toEqual(['Cancel', 'Signing out…']);
+      expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+      await s.ended();
+      expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith([]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // Undo would write the account's data back.
+      expect(t.history.next().undo).toBeNull();
+      // Today's sign out, which keeps the plan, is Switch accounts' alone.
+      expect(s.sync.signOut).not.toHaveBeenCalled();
+    });
+
+    it('Cancel while it syncs stays signed in, whatever the sync then comes to', async () => {
+      const s = signingOut({ left: [], error: null });
+      const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
+      await note(t, SYNCED);
+      await userEvent.click(await button('Sign out'));
+      await userEvent.click(await button('Cancel'));
+      expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+      expect(await button('Sign out')).toHaveFocus();
+      await s.ended();
+      expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('offline, asks with how many changes would be lost and why, and can only go ahead or Cancel', async () => {
+      const s = signingOut({ left: ['a', 'b', 'c', 'd'], error: 'offline' });
+      const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
+      await note(t, SYNCED);
+      await userEvent.click(await button('Sign out'));
+      await s.ended();
+      const ask = await screen.findByRole('dialog', { name: 'Sign out' });
+      // Read out with the dialog's name, which has focus, so Enter answers nothing.
+      expect(ask).toHaveFocus();
+      expect(ask).toHaveAccessibleDescription("Sign out and lose 4 changes? You're offline, so they haven't synced.");
+      expect(within(ask).queryByRole('button', { name: 'Try again' })).toBeNull();
+      await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+      expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+      expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+      expect(await button('Sign out')).toHaveFocus();
+
+      await userEvent.click(await button('Sign out'));
+      await s.ended();
+      await userEvent.click(await button('Sign out anyway'));
+      expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith(['a', 'b', 'c', 'd']);
+    });
+
+    it('online, tries again, and says the new count when that fails', async () => {
+      const s = signingOut({ left: ['a', 'b'], error: 'error' }, { left: ['b'], error: 'error' }, { left: [], error: null });
+      const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
+      await note(t, SYNCED);
+      await userEvent.click(await button('Sign out'));
+      await s.ended();
+      expect(await screen.findByRole('dialog')).toHaveAccessibleDescription("Sign out and lose 2 changes? They haven't synced.");
+      await userEvent.click(await button('Try again'));
+      expect(await button('Signing out…')).toBeDisabled();
+      await s.ended();
+      const ask = await screen.findByRole('dialog');
+      expect(ask).toHaveFocus();
+      expect(ask).toHaveAccessibleDescription("Sign out and lose 1 change? It hasn't synced.");
+      await userEvent.click(await button('Try again'));
+      await s.ended();
+      expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith([]);
+    });
+  });
+
+  it.each([
+    ['too_large', null, 'One item is too long to sync.', false],
+    ['clock_ahead', null, "This device's clock is ahead. Set the right time to sync.", true],
+    ['update_required', null, 'Update Multiscale to sync.', false],
+    ['sign_in_expired', null, "They haven't synced.", false],
+    [null, 'full', 'Your storage is full.', false],
+    [null, 'refused', "They couldn't upload.", false],
+    [null, 'waiting', "They haven't synced.", true],
+  ] as const)('says why for %s %s, with Try again only where that can help', async (error, upload, why, again) => {
+    const s = signingOut({ left: ['a', 'b'], error });
+    if (upload) Object.assign(s.sync.files, { state: (): UploadState => ({ kind: upload }) });
+    const t = await renderScreen('settings', { kind: 'web', sync: s.sync });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    await s.ended();
+    expect(await screen.findByText(why)).toBeVisible();
+    expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(again ? 1 : 0);
+  });
+
+  it('leaving Settings with the question open answers it with Cancel', async () => {
+    const s = signingOut({ left: ['a'], error: 'offline' });
+    const t = await renderScreen('settings', { kind: 'web', sync: s.sync });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    await s.ended();
+    await screen.findByRole('dialog');
+    t.unmount();
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+    expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['nothing is left', [], 'confirm'],
+    ['something is left, with nobody to ask', ['a'], 'cancel'],
+  ] as const)('leaving Settings while it syncs, it goes ahead only when %s', async (_, left, does) => {
+    const s = signingOut({ left: [...left], error: null });
+    const t = await renderScreen('settings', { kind: 'web', sync: s.sync });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    t.unmount();
+    await s.ended();
+    expect(s.sync.signingOut.confirm).toHaveBeenCalledTimes(does === 'confirm' ? 1 : 0);
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledTimes(does === 'cancel' ? 1 : 0);
+  });
+
+  it('a sign out that fails says so and leaves everything as it was', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const s = signingOut({ left: [], error: null });
+    s.start.mockRejectedValueOnce(new Error('disk I/O error'));
+    const t = await renderScreen('settings', { kind: 'web', sync: s.sync });
+    await note(t, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    expect(await screen.findByText("That didn't work. Try again.")).toBeVisible();
+    expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+    expect(await button('Sign out')).toBeEnabled();
+    quiet.mockRestore();
+  });
+});
+
+describe('a browser whose sign-in has run out', () => {
+  it.each(LAYOUTS)('on %s, can erase the plan from Settings, once asked', async (layout) => {
+    const s = signingOut();
+    s.sync.signingOut.unsynced = async () => ['a', 'b', 'c', 'd'];
+    const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
+    await note(t, EXPIRED);
+    await userEvent.click(await button('Erase from this browser'));
+    const ask = await screen.findByRole('dialog', { name: 'Erase' });
+    expect(ask).toHaveAccessibleDescription("Erase your plan from this browser? 4 changes haven't synced and will be lost.");
+    await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+
+    s.sync.signingOut.unsynced = async () => [];
+    await userEvent.click(await button('Erase from this browser'));
+    expect(await screen.findByRole('dialog', { name: 'Erase' })).toHaveAccessibleDescription('Erase your plan from this browser?');
+    await userEvent.click(await button('Yes, erase'));
+    expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it('that never synced has nothing to erase, and the apps keep their own Sign out', async () => {
+    const t = await renderScreen('settings', { kind: 'web', sync: fakeSync() });
+    await note(t, { lastSyncError: 'sign_in_expired' });
+    await button('Sign in');
+    expect(screen.queryByRole('button', { name: 'Erase from this browser' })).toBeNull();
+    cleanup();
+    const sync = fakeSync();
+    const u = await renderScreen('settings', { kind: 'electron', sync });
+    await note(u, SYNCED);
+    await userEvent.click(await button('Sign out'));
+    expect(sync.signOut).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the page a signed out browser shows', () => {
+  const PLAN = 'Learn to bake bread';
+  const seed = (w: Parameters<NonNullable<Parameters<typeof renderApp>[0]>['seed'] & object>[0]) => w.create('task', { kind: 'inbox', title: PLAN });
+
+  describe.each(LAYOUTS)('on %s', (layout) => {
+    it('says Signed out, on its title, and offers only a sign-in that asks for the password', async () => {
+      const sync = fakeSync();
+      const t = await renderApp({ layout, kind: 'web', sync, seed });
+      await note(t, { ...EXPIRED, signingOut: 'done' });
+      const title = await screen.findByRole('heading', { level: 1, name: 'Signed out' });
+      expect(title).toHaveFocus();
+      expect(screen.queryByText(/^Step /)).toBeNull();
+      expect(screen.queryByText('Sign in to sync your plans between your devices.')).toBeNull();
+      expect(screen.queryByRole('navigation')).toBeNull();
+      expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign in']);
+      await userEvent.click(await button('Sign in'));
+      expect(sync.signIn).toHaveBeenCalledExactlyOnceWith({ again: true });
+    });
+
+    it('finishes a sign out from a tab closed part way, then says what is left, which it can erase once asked', async () => {
+      const s = signingOut();
+      let finished: (erased: boolean) => void = () => {};
+      const finish = vi.fn(() => new Promise<boolean>((resolve) => (finished = resolve)));
+      Object.assign(s.sync.signingOut, { finish, unsynced: async () => ['a', 'b', 'c', 'd'] });
+      const t = await renderApp({ layout, kind: 'web', sync: s.sync, seed });
+      await note(t, { ...SYNCED, lastSyncError: 'offline', signingOut: 'pressed' });
+      expect((await screen.findByText('Signing out…')).closest('[role=status]')).toBeVisible();
+      expect(screen.queryByRole('heading')).toBeNull();
+      await act(async () => finished(false));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Signed out' })).toHaveFocus();
+      expect(screen.getByText("4 changes haven't synced.")).toBeVisible();
+
+      const before = finish.mock.calls.length;
+      await userEvent.click(await button('Erase from this browser'));
+      expect(await screen.findByRole('dialog', { name: 'Erase' })).toHaveAccessibleDescription("Erase your plan from this browser? 4 changes haven't synced and will be lost.");
+      await userEvent.click(await button('Yes, erase'));
+      expect(s.sync.signingOut.confirm).toHaveBeenCalledExactlyOnceWith(['a', 'b', 'c', 'd']);
+      await waitFor(() => expect(finish.mock.calls.length).toBe(before + 1));
+      expect(await screen.findByText('Signing out…')).toBeVisible();
+    });
+  });
+
+  it('finishes by itself once what was left has synced', async () => {
+    const s = signingOut();
+    let left = ['a'];
+    const finish = vi.fn(async () => false);
+    Object.assign(s.sync.signingOut, { finish, unsynced: async () => left });
+    const t = await renderApp({ kind: 'web', sync: s.sync });
+    await note(t, { ...SYNCED, signingOut: 'pressed' });
+    expect(await screen.findByText("1 change hasn't synced.")).toBeVisible();
+    const before = finish.mock.calls.length;
+    left = [];
+    await note(t, SYNCED);
+    await waitFor(() => expect(finish.mock.calls.length).toBeGreaterThan(before));
+  });
+
+  it('draws nothing until it knows whether the browser is signed out', async () => {
+    const sync = fakeSync();
+    let know: (state: 'done') => void = () => {};
+    sync.signingOut.state = () => new Promise((resolve) => (know = resolve));
+    await renderApp({ kind: 'web', sync, seed });
+    await act(async () => undefined);
+    expect(document.body.textContent).toBe('');
+    sync.signingOut.state = async () => 'done';
+    await act(async () => know('done'));
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeVisible();
+    expect(screen.queryByText(PLAN)).toBeNull();
+  });
+
+  it("asks someone else signing in about the first person's plan, over the page rather than the plan", async () => {
+    const s = signingOut();
+    Object.assign(s.sync.signingOut, { finish: async () => false, unsynced: async () => ['a'] });
+    s.sync.email.mockResolvedValue('reader@example.com');
+    const t = await renderApp({ kind: 'web', sync: s.sync, seed });
+    await note(t, { ...SYNCED, lastSyncError: 'other_account', signingOut: 'pressed' });
+    const ask = await screen.findByRole('dialog', { name: 'Switch accounts' });
+    expect(screen.getByRole('heading', { name: 'Signed out' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(s.sync.signOut).toHaveBeenCalledOnce();
+    expect(s.sync.eraseAndSignIn).not.toHaveBeenCalled();
+    expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();
+  });
+});

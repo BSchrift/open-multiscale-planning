@@ -59,6 +59,22 @@ export async function standInApi(context: BrowserContext, baseURL: string, isApi
   return api;
 }
 
+/** Takes the browser build's sign-in away, as one that has run out. It holds from the next sync or load. */
+export async function loseSignIn(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('multiscale-dev', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('files', 'readwrite');
+          tx.objectStore('files').delete('token:auth.session');
+          tx.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+  );
+}
+
 /**
  * Signs the app in as the account the token names, as a sign-in leaves it: the browser build's session in IndexedDB, the
  * Mac app's in its keychain. It holds from the next load.

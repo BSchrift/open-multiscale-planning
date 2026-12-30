@@ -546,6 +546,18 @@ export async function unsyncedChanges(sql: Sql): Promise<number> {
   return (await sql.get<{ n: number }>('SELECT COUNT(DISTINCT record_id) AS n FROM outbox'))?.n ?? 0;
 }
 
+/**
+ * The same records by id, with the photos and files among `kept`, those this device holds, that haven't uploaded: all
+ * that would be lost if this device's copy were erased.
+ */
+export async function unsyncedIds(sql: Sql, kept: readonly string[]): Promise<string[]> {
+  const rows = await sql.all<{ id: string; file: number }>(
+    `SELECT DISTINCT record_id AS id, 0 AS file FROM outbox
+     UNION ALL SELECT id, 1 FROM attachment WHERE kind IN ('photo', 'file') AND uploaded_at IS NULL AND deleted_at IS NULL`,
+  );
+  return [...new Set(rows.filter((row) => !row.file || kept.includes(row.id)).map((row) => row.id))];
+}
+
 /** What Settings shows. Re-read through useQuery: a finished sync announces a change. */
 export async function syncStatus(sql: Sql): Promise<SyncStatus> {
   return {

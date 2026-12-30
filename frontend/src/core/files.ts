@@ -165,6 +165,8 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
 
   return {
     run,
+    /** Resolves once the uploads under way, if any, have finished or failed. */
+    settled: (): Promise<void> => running ?? Promise.resolve(),
     /** This device's upload state for a row, or null when there's nothing to say. */
     state: (id: string): UploadState | null => states.get(id) ?? null,
     subscribe(listener: () => void): () => void {

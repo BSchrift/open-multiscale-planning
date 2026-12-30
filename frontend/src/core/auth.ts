@@ -13,6 +13,8 @@ const PENDING_KEY = 'auth.pending';
 /** A token this close to expiring could lapse on its way to the server. */
 const EXPIRY_MARGIN_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
+/** Shorter where someone waits for the sign-in service only to leave for it. */
+const CANCEL_TIMEOUT_MS = 10_000;
 
 interface Session {
   access_token: string;
@@ -46,6 +48,7 @@ const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).rep
 const randomString = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 export { tokenSubject };
+export type Auth = ReturnType<typeof createAuth>;
 
 export function createAuth(deps: AuthDeps) {
   const { tokens, clock } = deps;
@@ -71,6 +74,24 @@ export function createAuth(deps: AuthDeps) {
   };
 
   const expire = () => tokens.remove(SESSION_KEY);
+
+  /** Forgets the tokens, and returns them for the rest of signing out. */
+  const forget = async () => {
+    const session = await readSession();
+    await expire();
+    return session;
+  };
+
+  /** The address that ends the sign-in page's own session in the browser, then comes back to `to`. */
+  const logoutUrl = (to: string) => `${deps.authUrl}/logout?${new URLSearchParams({ client_id: deps.clientId, logout_uri: to })}`;
+
+  const revoke = (token: string, init: RequestInit) =>
+    deps.fetch(`${deps.authUrl}/oauth2/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token, client_id: deps.clientId }).toString(),
+      ...init,
+    });
 
   /** Stores what the token endpoint returned, or throws with the response's status for the caller to judge. */
   async function requestTokens(form: Record<string, string>, previous: Session | null): Promise<string> {
@@ -198,19 +219,22 @@ export function createAuth(deps: AuthDeps) {
      * time online if that matters.
      */
     async signOut(): Promise<void> {
-      const session = await readSession();
-      await expire();
-      const logout = new URLSearchParams({ client_id: deps.clientId, logout_uri: deps.redirectUri });
-      await deps.openExternal(`${deps.authUrl}/logout?${logout}`).catch(() => undefined);
-      if (!session?.refresh_token) return;
-      await deps
-        .fetch(`${deps.authUrl}/oauth2/revoke`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ token: session.refresh_token, client_id: deps.clientId }).toString(),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        })
-        .catch(() => undefined);
+      const session = await forget();
+      await deps.openExternal(logoutUrl(deps.redirectUri)).catch(() => undefined);
+      if (session?.refresh_token) await revoke(session.refresh_token, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => undefined);
     },
+
+    // The same, a step at a time, for signing out of a browser in its own tab (signOut.ts).
+    forget,
+    logoutUrl,
+    /**
+     * Revokes a forgotten session's refresh token. Resolves to whether the sign-in service could be reached, which it
+     * finds out with no session too: no-cors, since any answer will do, even one the page may not read.
+     */
+    cancel: (session: Session | null): Promise<boolean> =>
+      revoke(session?.refresh_token ?? '', { mode: 'no-cors', signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS) }).then(
+        () => true,
+        () => false,
+      ),
   };
 }

@@ -392,6 +392,8 @@ export const META = {
   lastSyncError: 'last_sync_error',
   /** Set while a sign-in back from the browser waits for its first sync, so screens show it's under way. */
   signingIn: 'signing_in',
+  /** Set once Sign out is pressed in a browser, until Cancel or a sign-in, so no page shows the plan (signOut.ts). */
+  signingOut: 'signing_out',
   /** Set during a first sync: the server's counter when it began, so records deleted by then are left out. */
   snapshot: 'snapshot',
   /** Set once expiries are filled in, until a sync has sent them and they've been worked out again (expiry.ts). */

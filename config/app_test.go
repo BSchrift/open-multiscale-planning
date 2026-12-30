@@ -198,9 +198,11 @@ func TestRules(t *testing.T) {
 		{"no telemetry", []string{"maxBatchEvents: 200", "maxBatchEvents: 0"}, []string{"telemetry.maxBatchEvents must be positive"}},
 		{"notes past a record", []string{"maxNotesChars: 20000", "maxNotesChars: 25600"}, []string{"records.maxNotesChars is 25600"}},
 		{"no tags", []string{"maxTags: 20", "maxTags: 0"}, []string{"records.maxTags must be positive"}},
-		{"a note's tags past a record", []string{"maxTags: 20", "maxTags: 40"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 101860 bytes"}},
+		{"a note's tags past a record", []string{"maxTags: 20", "maxTags: 40"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxStartWithChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 103060 bytes"}},
 		{"no link offers", []string{"maxLinkOffers: 100", "maxLinkOffers: 0"}, []string{"records.maxLinkOffers must be positive"}},
-		{"a task's link offers past a record", []string{"maxLinkOfferChars: 32", "maxLinkOfferChars: 64"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 99880 bytes"}},
+		{"a task's link offers past a record", []string{"maxLinkOfferChars: 32", "maxLinkOfferChars: 64"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxStartWithChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 101080 bytes"}},
+		{"no line on where to start", []string{"maxStartWithChars: 300", "maxStartWithChars: 0"}, []string{"records.maxStartWithChars must be positive"}},
+		{"a line on where to start past a record", []string{"maxStartWithChars: 300", "maxStartWithChars: 500"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxStartWithChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 98680 bytes"}},
 		{"picked colours past a record", []string{"maxTagColours: 200", "maxTagColours: 300"}, []string{"records.maxTagColours is 300"}},
 		{"no colour names", []string{"maxTagColourChars: 16", "maxTagColourChars: 0"}, []string{"records.maxTagColourChars must be positive"}},
 		{"an empty content type", []string{"    - text/csv\n", "    - ''\n"}, []string{"attachments.contentTypes[", "must be set"}},
@@ -239,6 +241,14 @@ func TestTagLimits(t *testing.T) {
 func TestLinkOfferLimits(t *testing.T) {
 	r := Protocol.Records
 	if r.MaxLinkOffers != 100 || r.MaxLinkOfferChars != 32 {
+		t.Errorf("protocol: %+v", r)
+	}
+}
+
+// The server takes a longer line on where to start than the apps write (200), so a later app can allow more without a
+// server release.
+func TestStartWithLimit(t *testing.T) {
+	if r := Protocol.Records; r.MaxStartWithChars != 300 {
 		t.Errorf("protocol: %+v", r)
 	}
 }

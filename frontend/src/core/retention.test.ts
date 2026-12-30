@@ -167,6 +167,17 @@ describe('expiryFor', () => {
     }
   });
 
+  // Where to start next time is a field of its task too, so it goes with it, and never changes when it goes.
+  it('gives a task with a line on where to start the expiry it has without it', () => {
+    for (const data of [
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'one_off', title: 'x' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, start_with: 'The gate end' })).toBe(expiry('task', data));
+    }
+  });
+
   // A day, a deadline and a time range are fields of their task, and a day's list stores nothing, so an open task long
   // past its day is kept as any open task is, and a finished one goes when it would without them.
   it('gives a task with a day, a deadline or a time range the expiry it has without them', () => {

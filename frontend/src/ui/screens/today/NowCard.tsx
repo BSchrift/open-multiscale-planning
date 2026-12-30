@@ -1,6 +1,7 @@
 // The block in progress with its countdown and time-spent ring, or the next one with Start early. The ring is also
 // Pause and Resume: a tap stops the countdown and the ring together, and the sign inside says which a tap will do. On
 // desktop, P does the same.
+// Until Start is pressed it says where to start, when the task has a line for it.
 // During a task's block the card also shows the first lines of its description, its links, which open in the browser,
 // and how many photos and files it has. The block's name opens its popup: a task's, or a practice's with the block's section at
 // its top.
@@ -25,6 +26,7 @@ import { busy } from '../../components/blocks/BlockPrompts';
 import { formatRange } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { BlockName } from '../../components/blocks/BlockName';
+import { StartLine } from '../../components/blocks/StartWith';
 import { capText, keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
@@ -227,6 +229,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
         <h2 ref={head} tabIndex={-1}>
           <BlockName block={cur} />
         </h2>
+        <StartLine block={cur} />
         {glance.length > 0 && <p className="nownotes">{glance.join('\n')}</p>}
         {links.length > 0 && (
           <ul className="nowlinks">
@@ -293,6 +296,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           {!phone && 'Next: '}
           <BlockName block={next} />
         </h2>
+        <StartLine block={next} />
         <div className="row">
           <Button variant={phone ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>
             Start early

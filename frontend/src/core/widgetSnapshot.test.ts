@@ -257,6 +257,12 @@ describe('privacy in the widget snapshot', () => {
     expect(json).not.toContain('Standup');
   });
 
+  it('never says where to start, which anyone near a Lock Screen could read', async () => {
+    const line = 'Describe the steps down to the harbour';
+    const s = await snapshotOf('now', (d) => ({ ...d, blocks: d.blocks.map((b) => ({ ...b, start_with: line })) }));
+    expect(JSON.stringify(s)).not.toContain(line);
+  });
+
   it('never holds the name of a project or practice in an encrypted space, in This week’s aims and practices', async () => {
     const s = await snapshotOf('now', (d) => ({
       ...d,

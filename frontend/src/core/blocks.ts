@@ -108,6 +108,8 @@ export interface BlockAnswer {
   result: BlockResult;
   /** Partly: the time still to do. */
   remaining_min?: Minutes | null;
+  /** Where to start next time, for the task to keep. Left out, the task's own stays. */
+  start_with?: string | null;
   /** A practice: the minutes done. Left out, analytics counts the block's span. */
   logged_min?: Minutes | null;
 }
@@ -157,9 +159,11 @@ export async function answerBlock(w: Writer, blockId: string, answer: BlockAnswe
     reverse.push({ type: 'block_outcome', id, fields: { deleted_at: now } });
   }
   if (block.task_id && answer.result === 'done') reverse.unshift(...(await finishTask(w, block, clock)).writes);
-  if (block.task_id && answer.result === 'partly' && answer.remaining_min != null) {
-    reverse.unshift(...(await change(w, 'task', block.task_id, { remaining_min: answer.remaining_min })).writes);
-  }
+  const kept = {
+    ...(answer.result === 'partly' && answer.remaining_min != null ? { remaining_min: answer.remaining_min } : {}),
+    ...(answer.start_with !== undefined ? { start_with: answer.start_with } : {}),
+  };
+  if (block.task_id && Object.keys(kept).length) reverse.unshift(...(await change(w, 'task', block.task_id, kept)).writes);
   return { writes: reverse };
 }
 

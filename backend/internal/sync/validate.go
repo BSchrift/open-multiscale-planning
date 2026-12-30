@@ -33,6 +33,8 @@ var (
 	MaxNotesChars = config.Protocol.Records.MaxNotesChars
 	// MaxTitleChars is the longest a note's title may be, in code points.
 	MaxTitleChars = config.Protocol.Records.MaxTitleChars
+	// MaxStartWithChars is the longest a task's line on where to start may be, in code points.
+	MaxStartWithChars = config.Protocol.Records.MaxStartWithChars
 	// MaxTags is the most tags a task or a note may have, and MaxTagChars the longest a tag may be, in code points.
 	MaxTags     = config.Protocol.Records.MaxTags
 	MaxTagChars = config.Protocol.Records.MaxTagChars
@@ -158,6 +160,9 @@ func validateChange(change Change, latestClock int64) error {
 	if err := validateNotes(change); err != nil {
 		return err
 	}
+	if err := validateStartWith(change); err != nil {
+		return err
+	}
 	if err := validateMemo(change); err != nil {
 		return err
 	}
@@ -198,6 +203,23 @@ func validateNotes(change Change) error {
 	}
 	if utf8.RuneCountInString(notes) > MaxNotesChars {
 		return rejected("notes_too_long")
+	}
+	return nil
+}
+
+// validateStartWith checks a task's line on where to start next time. Like validateNotes, its code names the problem and
+// never carries the text.
+func validateStartWith(change Change) error {
+	field, ok := change.Fields["start_with"]
+	if change.Type != "task" || !ok || field.V == nil {
+		return nil
+	}
+	line, isText := field.V.(string)
+	if !isText {
+		return rejected("invalid_value")
+	}
+	if utf8.RuneCountInString(line) > MaxStartWithChars {
+		return rejected("start_with_too_long")
 	}
 	return nil
 }

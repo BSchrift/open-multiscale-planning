@@ -452,6 +452,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   three rows at most, the third "N more", which opens the day's whole list.
   A row can hold a control at its end (`actions.end`), in a column of its own so the meta before it lines up, and under
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
+- **Where to start** (`StartLine` and `StartWithField`, in `components/blocks`): the person's own line, "Start with: " and
+  their words in Meta and `--ink`, under a block's name until its Start is pressed, whole however many lines it takes. The
+  field, Next time, start with, is under How much is left? and in the task's popup. With no line there's nothing in its
+  place, and nothing says one is missing.
 - **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
   a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
   day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
@@ -572,8 +576,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   says exactly what it does acts at once, with Undo; one that ends in … opens the popup with the change filled in.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
-  its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
-  or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
+  its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong,
+  it has no open tasks or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
   by their end, then the ones after the stretch by their start. What holds a goal with nothing in the stretch, such as Not
   now, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
   the cards are 320px or wider, as many across as fit, each as tall as its list. At the accessibility text sizes the mark
@@ -584,7 +588,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   tall, the least a target may be, since 44 would make a card of ten projects taller than the screen. A bar is
   12% of its state's colour, 26% as far as its work is done, inside an outline that's 3:1 with the card. What's going on
   as it should has no sign: late has the warning triangle, behind the clock, no tasks a dashed outline and paused two
-  small bars, each beside a count in words, so colour never says it alone. Past 18 projects only what needs a look keeps
+  small bars, each beside a count in words, so colour never says it alone. One with no open tasks may be waiting on
+  somebody, so it has no sign, a grey pill and a quiet count, and is among what needs a look. Past 18 projects only what needs a look keeps
   its name, and the rest are slim bars under how many they are. At the accessibility text sizes every bar is slim and
   what's wrong is named under them. Not on the reference page, since where names go needs a plan: `e2e/plan-cards.spec.ts`
   measures them, their contrast and what they open.

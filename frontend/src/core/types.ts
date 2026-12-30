@@ -153,6 +153,11 @@ export interface Task extends BaseRecord {
   moved_from?: string | null;
   /** Its description: plain text with a little Markdown (notes.ts), up to MAX_NOTES. */
   notes?: string | null;
+  /**
+   * Where to start next time, in the person's words (startWith.ts), up to MAX_START_WITH. Apps from before it keep it and
+   * don't show it.
+   */
+  start_with?: string | null;
   /** A planning task's plans, such as ['week:2026-11-16']. */
   plans?: string[] | null;
   /**

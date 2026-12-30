@@ -23,8 +23,13 @@ const block = (id: string, task: string, day: number, from: number, to: number, 
 });
 const HOUSE = 'Look after the house and everything in it';
 const GOALS: Record<string, string> = { bread: 'goal1', cookbook: 'goal1', kitchen: 'goal2', shed: 'goal2', photo: 'goal2', guitar: 'goal3' };
+// Where to start next time, on the block under way and the next.
+const LINES: Record<string, string> = { r1: 'The interviews from the second week', k1: 'Take the paint samples and the measurements, then ask what delivery costs' };
 const unplanned: Seed[] = [
-  ...SAMPLE.map((s) => (s.type === 'project' && GOALS[s.id!] ? { ...s, fields: { ...s.fields, objective_id: GOALS[s.id!] } } : s)),
+  ...SAMPLE.map((s) => (s.type === 'project' && GOALS[s.id!] ? { ...s, fields: { ...s.fields, objective_id: GOALS[s.id!] } } : LINES[s.id!] ? { ...s, fields: { ...s.fields, start_with: LINES[s.id!] } } : s)),
+  // One with no open tasks.
+  { type: 'project', id: 'talk', fields: { title: 'Give a talk at the library', state: 'active', start: '2026-10-05', end: '2026-12-18', objective_id: 'goal3' } },
+  { type: 'task', id: 'tk1', fields: { kind: 'project', project_id: 'talk', title: 'Agree a date', estimate_min: 30, done_at: at(13, 9) } },
   { type: 'objective', id: 'goal1', fields: { title: 'Learn to bake bread', state: 'active' } },
   { type: 'objective', id: 'goal2', fields: { title: HOUSE, state: 'active' } },
   { type: 'objective', id: 'goal3', fields: { title: 'Play more music', state: 'active' } },
@@ -254,10 +259,14 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     // A button in the largest text's list, and a slider on the usual size's hours.
     ['a block chosen', (page) => page.getByLabel(/^Visit the showroom, 4pm to 5pm/).first().press('Enter'), ['Move', 'Details']],
     ['a block to answer', (page) => press(page, /^Bake a test loaf, 9am to 10am/)],
+    ['how much is left, and where to start next time', async (page) => (await page.getByLabel(/^Now, Collect the sources/).first().press('Enter'), await press(page, 'Stop for now'))],
     ['tasks with no day', (page) => press(page, /^No day yet/)],
     // From another day its count opens Unscheduled rather than Plan today.
     ['another day', (page) => pressDay(page, /^Wed Nov 18/), [/^This week: \d+ unscheduled/]],
     ['Capture, its details open', async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'))],
+  ]],
+  ['a block not started', planned.map((s) => (s.id === 'x1' ? { ...s, fields: { ...s.fields, start: '2026-11-16T19:50:00Z', started_at: null } } : s)), [
+    ['whether it has', (page) => expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible()],
   ]],
   ['Plan', planned, [
     ['Plan', (page) => tab(page, 'Plan')],

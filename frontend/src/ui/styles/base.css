@@ -29,6 +29,8 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .ico.chev{display:block;width:var(--icon-md);height:var(--icon-md)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .quiet{color:var(--ink-3)}
+/* Where to start, in the person's own words, which may be one long one. */
+.startline{color:var(--ink);overflow-wrap:anywhere}
 /* A hint to hold a block before dragging it is for a finger: a mouse drags at once (holdToDrag), so it goes there. */
 @media (pointer:fine){[data-layout] .holdhint{display:none}}
 .strong{font-weight:var(--fw-strong)}

@@ -1,7 +1,8 @@
 // A task's popup: everything about one task, to read and change, opened by tapping the task wherever it shows, the same
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
-// block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its week, its dates,
+// block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where to start
+// next time, where it belongs, its week, its dates,
 // Tags, Description, Attachments, then Save, Cancel and Delete task…. A task that opens with any has its
 // Attachments under the actions instead, in view as it opens, and they stay there while it's open. A web address in its
 // name or description is offered first in Attachments, to add as a link. Where it opens from changes only which actions
@@ -27,6 +28,7 @@ import { tidyTitle } from '../../../core/linkOffers';
 import { inputTime, perf } from '../../../core/perf';
 import { taskAttachments } from '../../../core/queries';
 import { getRecord, getSettings } from '../../../core/records';
+import { startWithOf } from '../../../core/startWith';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
@@ -38,6 +40,7 @@ import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../..
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
+import { StartWithField } from '../../components/blocks/StartWith';
 import { useLeave } from '../../components/editors/useLeave';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { NotesField } from '../../components/notes/NotesField';
@@ -247,6 +250,7 @@ function TaskPopup(props: {
   const [estimate, setEstimate] = useState(task.estimate_min ?? 0);
   const [place, setPlace] = useState(placeOf(task));
   const [notes, setNotes] = useState(task.notes ?? '');
+  const [startWith, setStartWith] = useState(task.start_with ?? '');
   // Its dates and repeat, as the one off form holds them; only those fields of the draft are used.
   const [opened, setOpened] = useState<OneOffDraft>(() => draftOf(task, today));
   const [draft, setDraft] = useState(opened);
@@ -283,6 +287,7 @@ function TaskPopup(props: {
     ...(name !== task.title ? { title: name } : {}),
     ...((estimate || null) !== (task.estimate_min ?? null) ? { estimate_min: estimate || null } : {}),
     ...(notesValue !== (task.notes || null) ? { notes: notesValue } : {}),
+    ...(startWithOf(startWith) !== (task.start_with ?? null) ? { start_with: startWithOf(startWith) } : {}),
   };
   const dates = datesFor(place);
   const fields: Fields<'task'> = {
@@ -399,6 +404,7 @@ function TaskPopup(props: {
       {props.block || <TaskActions task={task} />}
       {attachedFirst && attachments}
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
+      {isOpenTask(task) && <StartWithField value={startWith} onChange={setStartWith} />}
       <SearchSelect
         className="popfield"
         label="Belongs to"

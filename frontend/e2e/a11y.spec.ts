@@ -11,7 +11,7 @@ import { keptSample } from './kept-sample';
 import { namedProject, openCards, openInGoal, openProjectPopup, openSeeded, pane as paneOf, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
-import { firstStretchRow, todayRead } from './today';
+import { firstStretchRow, showNow, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -185,6 +185,43 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, 'Analytics, with practices, at the largest text');
     await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
     expect(errors).toEqual([]);
+  });
+
+  test(`where to start next time and a project with no open tasks pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.clock.install({ time: NOW });
+    const line = { start_with: 'The rye from the mill' };
+    await openSeeded(page, [
+      ...WEEK.filter((s) => s.type !== 'time_block').map((s) => (s.id === 't2' ? { ...s, fields: { ...s.fields, ...line } } : s)),
+      block('b1', 't2', 4, '14:00', '15:00'),
+      { type: 'project', id: 'p3', fields: { objective_id: 'g1', title: 'Teach a class', state: 'active', start: '2026-10-20', end: '2026-12-20' } },
+      { type: 'task', id: 't5', fields: { kind: 'project', project_id: 'p3', title: 'Ask the hall', estimate_min: 15, done_at: at(3, '09:00') } },
+    ]);
+    await page.clock.setFixedTime(NOW);
+    await settled(page);
+    const asks = page.getByRole('dialog', { name: 'Have you started?' });
+    await expect(asks.getByText('Start with: The rye from the mill')).toBeVisible();
+    await check(page, 'Have you started?, with where to start');
+    if (phone) await page.keyboard.press('Escape');
+    else await asks.getByRole('button', { name: 'Ask again in 10 minutes' }).click();
+    const now = await showNow(page, phone);
+    await expect(now.getByText('Start with: The rye from the mill')).toBeVisible();
+    await check(page, 'a block with where to start');
+    await now.getByRole('button', { name: 'Start', exact: true }).click();
+    await now.getByRole('button', { name: 'Stop for now' }).click();
+    await expect(page.getByRole('textbox', { name: 'Next time, start with' })).toBeVisible();
+    await check(page, 'How much is left?, with where to start next time');
+    await page.keyboard.press('Escape');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan', exact: true }).click();
+    await screenStill(page);
+    await expect(namedProject(page, 'Teach a class')).toHaveAccessibleName('Teach a class, No open tasks');
+    await check(page, 'Plan, with a project with no open tasks');
+    if (phone) {
+      await textSize(page, 53);
+      await expect(page.locator('.pcwrong')).toContainText('No open tasks');
+      await check(page, 'Plan at the largest text, with a project with no open tasks');
+    }
   });
 
   test(`what Plan's cards open pass axe's WCAG A and AA rules, the cards at the largest text too, ${scheme}`, async ({ page }, info) => {

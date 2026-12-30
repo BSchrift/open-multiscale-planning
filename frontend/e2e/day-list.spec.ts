@@ -381,7 +381,7 @@ test.describe('phone', () => {
     await pressDay(page, /^Thu/);
     const tomorrow = list(page, 'For tomorrow');
     await expect(tomorrow.getByRole('button', { name: 'Order a present, One off, 30 minutes' })).toBeVisible();
-    await expect(tomorrow.getByRole('button', { name: 'Pay the gas bill, One off, due Friday' })).toBeVisible();
+    await expect(tomorrow.getByRole('button', { name: 'Pay the gas bill, One off, 10 minutes, due Friday' })).toBeVisible();
     await expect(tomorrow.getByRole('checkbox', { name: 'Return the library books done' })).toHaveCount(0);
     await tomorrow.getByRole('button', { name: 'Add task for tomorrow' }).click();
     await expect(page.getByRole('dialog', { name: 'Capture' }).getByLabel('Day', { exact: true })).toHaveValue('2026-12-10');

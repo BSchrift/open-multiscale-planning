@@ -389,9 +389,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **A task's deadline** (`DeadlineField`, `AddDeadline`): the day it must be done by, a date of its own with its own
   Clear button, apart from the day it's planned for. Either can be there without the other, and with any time. A deadline
   never plans a task, hides it or stops it being planned: only a planned day counts as planned time, and giving, moving or
-  taking off a day leaves the deadline where it is. Its words follow the plan's, "Wed Nov 4, 3pm, due Fri Nov 13", and
-  start a line with a capital, "Due Nov 13". A day after the deadline is allowed, and warned of in amber
-  (`LateWarning`), "Planned after its deadline (Nov 13)". A repeat has a switch instead, since its days are its
+  taking off a day leaves the deadline where it is. Its words follow the plan's, "Nov 4, due Nov 13", and start a line
+  with a capital, "Due Nov 13"; on a day's list and in its menus a deadline in the next six days is its weekday, "Due
+  Fri". A day after the deadline is allowed, and warned of in amber (`LateWarning`), "Planned after its deadline (Nov
+  13)", as it's chosen and on the lists it's in; Week's chip shows the icon. A repeat has a switch instead, since its days are its
   schedule's. In code, `planOf` and `deadlineOf` read the two and `whenSet` writes them (`core/schedule.ts`).
 - **`DeleteQuestion`**: what every delete asks first, `<DeleteQuestion what="Buy milk" onYes={remove} onCancel={close}>Its
   block comes off the calendar.</DeleteQuestion>`: Delete Buy milk? as its heading, what goes with it where anything does,

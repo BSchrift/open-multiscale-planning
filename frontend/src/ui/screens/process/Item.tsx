@@ -15,7 +15,7 @@ import { countLine } from '../../../core/attachments';
 import { answerOffer, tidyTitle } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
-import { dayLine, dayWhen } from '../../../core/schedule';
+import { dayLine, dayWhen, deadlineOf, planOf } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
@@ -132,6 +132,7 @@ export function Item(props: {
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
   const when = dayWhen(task);
+  const came = planOf(task) && deadlineOf(task) ? 'It came with these dates.' : 'It came with this date.';
   // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
   const hadDate = useRef(!!when);
   useLayoutEffect(() => {
@@ -291,7 +292,7 @@ export function Item(props: {
   const dateForm = (
     <Fold open={editing === 'date'} id={ids.date} className="pxdateform stack8">
       <OneOffDateForm task={task} commit={(fields) => props.save(fields)} pending={props.pending} onClose={(saved) => setEditing(null, saved)} />
-      {when && props.dated && <span className="pxdatenote">It came with this date.</span>}
+      {when && props.dated && <span className="pxdatenote">{came}</span>}
     </Fold>
   );
 
@@ -324,7 +325,7 @@ export function Item(props: {
       {/* Read with the date chip: where its date came from. */}
       {when && props.dated && (
         <span id={ids.came} hidden>
-          It came with this date.
+          {came}
         </span>
       )}
     </div>

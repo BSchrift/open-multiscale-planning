@@ -89,7 +89,7 @@ describe('a task with a deadline', () => {
       await task(w, 'near', '2026-11-04');
       for (const id of ['far', 'near']) await setWeekPick(w, MON, id, 60);
     });
-    expect(model.waiting.map((x) => [x.id, 'due' in x && x.due]).sort()).toEqual([['far', 'Due Mon Nov 23'], ['near', 'Due Wed']]);
+    expect(model.waiting.map((x) => [x.id, 'due' in x && x.due]).sort()).toEqual([['far', 'Due Nov 23'], ['near', 'Due Wed']]);
   });
 
   it('comes back to the week when its block is missed', async () => {

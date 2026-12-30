@@ -579,7 +579,8 @@ export function projectCandidates(plan: ProjectPlan, week: WeekInput, ctx: PlanC
   const key = (c: Candidate) => {
     if (c.carried) return -1;
     const due = taskDue(c.task, plan, week.weekStart, ctx);
-    if (due.by && due.dueDay != null) return dayNumber(due.by);
+    // Its own deadline, when that's what it's due by: taskDue leaves out one after its milestone's date.
+    if (due.by && due.dueDay != null && diffDays(week.weekStart, due.by) <= due.dueDay) return dayNumber(due.by);
     if (due.milestone) {
       const inPlan = msInPlan(plan, due.milestone, st) || due.dueDay != null;
       return (inPlan ? 0 : 2e9) + dayNumber(effectiveDue(plan, due.milestone, ctx));

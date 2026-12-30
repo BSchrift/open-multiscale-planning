@@ -6,7 +6,7 @@ import type { Ref } from 'react';
 import { isDay } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
 import { Button } from './ds/Button';
-import { LateWarning, plannedLateText } from './LateWarning';
+import { LateStatus, plannedLateText } from './LateWarning';
 
 export function DeadlineField(props: {
   /** As an <input type="date"> value: '' while none is chosen. */
@@ -23,7 +23,7 @@ export function DeadlineField(props: {
   const id = useId();
   const late = isDay(props.value) && props.planned > props.value;
   return (
-    <div className="stack8 whenfield">
+    <div className="stack8 whenfield whendue">
       <label className="small quiet" htmlFor={id}>
         Deadline
       </label>
@@ -40,11 +40,7 @@ export function DeadlineField(props: {
         />
         <Button variant="icon" {...(props.compact ? { size: 'compact' as const } : {})} icon="close" label="Clear deadline" type="button" onClick={props.onClear} />
       </div>
-      {late && (
-        <div id={`${id}-late`} className="whenlate small">
-          <LateWarning text={plannedLateText(props.value as LocalDate)} />
-        </div>
-      )}
+      <LateStatus id={`${id}-late`} text={late ? plannedLateText(props.value as LocalDate) : null} />
     </div>
   );
 }
@@ -52,7 +48,7 @@ export function DeadlineField(props: {
 /** What brings it: + Add deadline. */
 export function AddDeadline(props: { buttonRef?: Ref<HTMLButtonElement>; onClick(): void }) {
   return (
-    <div className="whenadd">
+    <div className="whenadd whendue">
       <Button ref={props.buttonRef} variant="quiet" size="compact" type="button" icon="plus" onClick={props.onClick}>
         Add deadline
       </Button>

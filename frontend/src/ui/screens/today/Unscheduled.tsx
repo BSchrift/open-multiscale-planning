@@ -129,7 +129,8 @@ export function Unscheduled(props: {
   const waiting = useWaitingRows({
     rows: noDayRows(tasks, props.blocks, day ?? props.today).map((r, i) => {
       const { meta, why } = rowLines(tasks[i]!, day);
-      return { ...r, news: meta, why: [why, r.why].filter(Boolean).join(' · ') };
+      // Its deadline goes on from why it's here: "Not done Nov 3, due Nov 23".
+      return { ...r, news: meta, why: why && r.why ? `${why}, ${r.why.charAt(0).toLowerCase()}${r.why.slice(1)}` : why || r.why };
     }),
     day,
     week: props.week,

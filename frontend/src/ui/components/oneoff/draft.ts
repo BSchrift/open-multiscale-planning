@@ -1,7 +1,7 @@
 // What the one off form holds while it's being filled in, and the task it becomes. The rules for dates live in
 // core/schedule.ts; this only turns the form's choices into a schedule.
 
-import { isTime, weekday } from '../../../core/dates';
+import { isDay, isTime, weekday } from '../../../core/dates';
 import { validateBetween } from '../../../core/dayList';
 import { deadlineOf, firstDue, hasOneDate, isRepeating, planOf, setOnceDates, validateSchedule, whenSet } from '../../../core/schedule';
 import type { Plan, WhenFields } from '../../../core/schedule';
@@ -202,7 +202,7 @@ export function draftError(d: OneOffDraft): string | null {
 
 /** Why the draft's dates and repeat can't be saved yet, or null, for a form whose title is its own. */
 export function scheduleError(d: OneOffDraft): string | null {
-  if (d.type === 'once' && d.ranged && d.to && !d.from) return 'Pick a date.';
+  if (d.type === 'once' && ((d.ranged && d.to && !d.from) || (d.due && !isDay(d.due)))) return 'Pick a date.';
   if (d.type === 'recurring' && d.unit === 'week' && d.days?.length === 0) return 'Choose at least one day.';
   const between = d.type === 'once' ? draftPlan(d)?.between : null;
   const wrong = between && validateBetween(between);
@@ -245,7 +245,7 @@ export function oneOffFields(d: OneOffDraft, today: LocalDate, item: Task | null
     milestone_id: null,
     title: d.title.trim(),
     estimate_min: d.estimate || null,
-    ...(d.type === 'once' ? { time: null, ...whenSet(item, draftPlan(d), d.due || null) } : { schedule, next_due: firstDue(schedule, today), ...repeatWhen(d, schedule) }),
+    ...(d.type === 'once' ? { ...(item?.time == null ? { time: null } : {}), ...whenSet(item, draftPlan(d), d.due || null) } : { schedule, next_due: firstDue(schedule, today), ...repeatWhen(d, schedule) }),
     ...(d.notes === undefined ? {} : { notes: d.notes.trim() ? d.notes : null }),
   };
 }

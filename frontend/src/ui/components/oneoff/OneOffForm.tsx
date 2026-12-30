@@ -345,7 +345,11 @@ export function RepeatFields(props: {
               value={draft.due}
               planned={draft.ranged && draft.to ? draft.to : draft.from}
               inputRef={focusOn('due')}
-              onChange={(due) => put({ due })}
+              onChange={(due) => {
+                // Being typed again it's empty for a moment, and stays.
+                setDueAdded(true);
+                put({ due });
+              }}
               onClear={() => {
                 focusNext.current = 'addDue';
                 setDueAdded(false);

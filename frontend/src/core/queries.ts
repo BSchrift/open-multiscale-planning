@@ -55,12 +55,12 @@ const DUE_ONLY = (r: string) => `(json_extract(${r}.data, '$.deadline') IS 1 AND
 
 /**
  * A task's data as Later reads it, from a query on records (later.ts): with later_on and later_until left out when
- * something written since says it's for now. A date given or taken off moves next_due's clock past the mark's, a plan
- * beside a deadline has a clock of its own, and a
- * pick from :this_week on or a block not yet started at :now is a record of its own. Only marked tasks look further.
+ * something written since says it's for now. A date given or taken off moves next_due's clock past the mark's, unless the
+ * day it's back was written with it, as for a deadline moved or taken off. A plan beside a deadline has a clock of its own,
+ * and a pick from :this_week on or a block not yet started at :now is a record of its own. Only marked tasks look further.
  */
 const laterData = (r: string) => `CASE WHEN json_extract(${r}.data, '$.later_on') IS NOT NULL AND (
-        (COALESCE(json_extract(${r}.clocks, '$.next_due'), '') > json_extract(${r}.clocks, '$.later_on') AND NOT ${DUE_ONLY(r)})
+        (COALESCE(json_extract(${r}.clocks, '$.next_due'), '') > max(json_extract(${r}.clocks, '$.later_on'), COALESCE(json_extract(${r}.clocks, '$.later_until'), '')) AND NOT ${DUE_ONLY(r)})
         OR (json_extract(${r}.data, '$.planned_for') IS NOT NULL AND json_extract(${r}.clocks, '$.planned_for') > json_extract(${r}.clocks, '$.later_on'))
         OR EXISTS (SELECT 1 FROM week_pick lp WHERE lp.task_id = ${r}.id AND lp.week_start >= :this_week AND lp.deleted_at IS NULL)
         OR EXISTS (SELECT 1 FROM time_block lb WHERE lb.task_id = ${r}.id AND lb.start > :now
@@ -778,7 +778,7 @@ export async function searchRows(sql: Sql, ids?: readonly string[]): Promise<Sea
       done_at: text(done),
       cancelled_at: text(cancelled),
       // The day it's planned for, else its deadline.
-      day: (deadline === true ? text(planned) : null) ?? text(due) ?? text(from) ?? text(saved),
+      day: (deadline === true && from ? text(planned) : null) ?? text(due) ?? text(from) ?? text(saved),
       deleted: deleted != null,
     };
   });

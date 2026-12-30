@@ -745,6 +745,29 @@ describe("the popup's day, deadline and time of day", () => {
     expect(await record(t, 'o1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-20' }, deadline: true, planned_for: { from: '2026-11-21' } });
   });
 
+  it('keeps its day and its deadline when it moves to the Inbox, and the field stays while the deadline is typed again', async () => {
+    const { t } = await open('o1', { seed: due({ planned_for: { from: '2026-11-07' } }) });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    fireEvent.change(within(popup).getByLabelText('Deadline'), { target: { value: '' } });
+    expect(within(popup).getByLabelText('Deadline')).toBeInTheDocument();
+    fireEvent.change(within(popup).getByLabelText('Deadline'), { target: { value: '2026-11-20' } });
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Moved Return the drill to Inbox.');
+    expect(await record(t, 'o1')).toMatchObject({ kind: 'inbox', next_due: '2026-11-20', deadline: true, planned_for: { from: '2026-11-07' } });
+  });
+
+  it('refuses a deadline that is no real day', async () => {
+    const { t } = await open('o1', { seed: due({ planned_for: { from: '2026-11-07' } }) });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    const field = within(popup).getByLabelText('Deadline');
+    field.setAttribute('type', 'text');
+    fireEvent.change(field, { target: { value: '20266-11-20' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(within(popup).getByText('Pick a date.')).toBeVisible();
+    expect(await record(t, 'o1')).toMatchObject({ next_due: '2026-11-20', planned_for: { from: '2026-11-07' } });
+  });
+
   it('Clear day leaves the deadline, and Clear deadline leaves the day', async () => {
     const seed = due({ planned_for: { from: '2026-11-07' } });
     const { t } = await open('o1', { seed });

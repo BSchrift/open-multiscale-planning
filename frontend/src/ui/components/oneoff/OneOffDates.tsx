@@ -1,14 +1,14 @@
 // A one off's date, or dates, and its deadline apart from them, edited in place: the plan opens it from its own date
 // controls, and Process's card from its Date. On One offs a task's date is in its popup.
 
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { isDay } from '../../../core/dates';
 import { deadlineOf, planOf, setOnceDates, validateSchedule, whenSet } from '../../../core/schedule';
 import type { Fields, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { DATE_UNSET, useLeave } from '../editors/useLeave';
-import { LateWarning, plannedLateText } from '../LateWarning';
+import { LateStatus, plannedLateText } from '../LateWarning';
 import './oneoff.css';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
@@ -39,6 +39,7 @@ export function OneOffDateForm(props: {
   const [plan, due] = [planOf(task), deadlineOf(task)];
   const [ed, setEd] = useState<Editing>({ from: plan?.from ?? '', to: plan?.to ?? '', ranged: !!plan?.to, due: due ?? '', error: null });
   const phone = layout === 'phone';
+  const dueRef = useRef<HTMLInputElement>(null);
   const put = (patch: Partial<Editing>) => setEd((e) => ({ ...e, error: null, ...patch }));
   const dated = ed.from !== (plan?.from ?? '') || (ed.ranged ? ed.to : '') !== (plan?.to ?? '');
   const changed = dated || ed.due !== (due ?? '');
@@ -52,6 +53,9 @@ export function OneOffDateForm(props: {
   };
   const to = ed.ranged && ed.to ? ed.to : null;
   const by = isDay(ed.due) ? ed.due : null;
+  const lateId = useId();
+  const late = !!by && (to ?? ed.from) > by;
+  const warned = late ? { 'aria-describedby': lateId } : {};
   const invalid = ed.from ? validateSchedule(setOnceDates(ed.from, to).schedule!) : by || ed.due !== (due ?? '') ? null : 'Pick a date.';
   // A day on its own keeps the time or time range it had.
   const fields = () => whenSet(task, dated ? (ed.from ? { from: ed.from, to, time: to ? null : (plan?.time ?? null), between: to ? null : (plan?.between ?? null) } : null) : plan, by);
@@ -96,10 +100,25 @@ export function OneOffDateForm(props: {
       <div className={phone ? 'stack8' : 'row small'}>
         <label className={phone ? 'stack8 small quiet' : 'popfield'}>
           Deadline
-          <input className="field oodatefield" type="date" value={ed.due} onChange={(e) => put({ due: e.target.value })} />
+          <input ref={dueRef} className="field oodatefield" {...warned} type="date" value={ed.due} onChange={(e) => put({ due: e.target.value })} />
         </label>
+        {ed.due && (
+          <div>
+            <Button
+              variant="quiet"
+              size="compact"
+              type="button"
+              onClick={() => {
+                put({ due: '' });
+                dueRef.current?.focus();
+              }}
+            >
+              Clear deadline
+            </Button>
+          </div>
+        )}
       </div>
-      {by && (to ?? ed.from) > by && <LateWarning text={plannedLateText(by)} />}
+      <LateStatus id={lateId} text={late ? plannedLateText(by!) : null} />
       {ed.error && (
         <div className="fielderr" {...tie.message} role="alert">
           {ed.error}

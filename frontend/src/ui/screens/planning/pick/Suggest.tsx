@@ -8,9 +8,13 @@
 
 import { useState } from 'react';
 import { formatMinutes, formatTimeOfDay, formatWeekday } from '../../../../core/dates';
+import { dueWords } from '../../../../core/dayWords';
 import { taskDue, taskWork } from '../../../../core/plan';
+import { deadlineOf } from '../../../../core/schedule';
 import { otherOffers, placeRest } from '../../../../core/slots';
 import type { Slot } from '../../../../core/slots';
+import type { Task } from '../../../../core/types';
+import { useToday } from '../../../app/store';
 import { dayName } from '../../../components/blocks/describe';
 import type { BlockKind } from '../../../components/blocks/describe';
 import { Sheet } from '../../../components/Sheet';
@@ -45,6 +49,8 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
     return Object.fromEntries(rows.map(({ r }) => [r.c.task.id, placed.filter((p) => p.id === r.c.task.id).map(({ date, start, end }) => ({ date, start, end }))]));
   });
   const [off, setOff] = useState<readonly string[]>(() => props.back?.unticked ?? []);
+  const on = useToday();
+  const dueShown = (t: Task) => ((by) => (by ? dueWords(by, on).shown : ''))(deadlineOf(t));
   const [times, setTimes] = useState<string | null>(null);
   const [needs, setNeeds] = useState(false);
   const ticked = rows.filter(({ r }) => !off.includes(r.c.task.id));
@@ -79,7 +85,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
                   />
                   <span className="tkw">
                     <span className="tt">{r.title}</span>
-                    <span className="tm">{r.adds < r.c.left ? `${formatMinutes(r.adds)} of ${formatMinutes(r.c.left)}` : formatMinutes(r.adds)}</span>
+                    <span className="tm">{[r.adds < r.c.left ? `${formatMinutes(r.adds)} of ${formatMinutes(r.c.left)}` : formatMinutes(r.adds), dueShown(r.c.task)].filter(Boolean).join(' · ')}</span>
                   </span>
                   {first ? (
                     <button

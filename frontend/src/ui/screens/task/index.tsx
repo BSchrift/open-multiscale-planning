@@ -126,10 +126,10 @@ async function loadTask(sql: Sql, id: string, clock: Clock) {
 
 /**
  * The fields that move a task to a place. Fields merge one by one, so each kind clears the others'. Its dates go as
- * the popup's dates say, a day or a range to a project, but a repeat stays with One offs, and the Inbox holds none.
+ * the popup's dates say, but a repeat stays with One offs.
  */
 function moveFields(place: Place): Fields<'task'> {
-  if (place.value === INBOX) return { kind: 'inbox', project_id: null, milestone_id: null, schedule: null, next_due: null };
+  if (place.value === INBOX) return { kind: 'inbox', project_id: null, milestone_id: null };
   if (place.value === ONE_OFFS) return { kind: 'one_off', project_id: null, milestone_id: null };
   return { kind: 'project', project_id: place.projectId!, milestone_id: place.milestoneId ?? null, moved_from: null };
 }

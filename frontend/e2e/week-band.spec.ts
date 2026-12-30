@@ -51,7 +51,7 @@ test.describe('desktop', () => {
       await openWeek(page);
       await expect(band(page, '2026-12-09').getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Return the library books, One off, 20 minutes, missed' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Pay the gas bill, One off, due Friday' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Pay the gas bill, One off, 10 minutes, due Friday' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Buy a birthday card, Inbox' })).toBeVisible();
       // Wednesday has four: two show, then "2 more".
       await expect(band(page, '2026-12-09').getByRole('button', { name: '2 more on Wednesday' })).toBeVisible();

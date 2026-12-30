@@ -72,7 +72,9 @@ export async function saveTask(w: Writer, taskId: string, fields: Fields<'task'>
   if (task?.later_on && !('later_on' in fields) && ['next_due', 'planned_for'].some((f) => f in fields)) {
     const marked = await laterTask(w.sql, { id: taskId, this_week: thisWeek(clock), now: nowInstant(clock) });
     const waits = !day && !!marked && isLater(marked, today(clock));
-    writes[0]!.fields = { ...fields, ...(waits ? { later_until: laterUntil({ ...after, later_until: marked.later_until ?? null }) } : { later_on: null, later_until: null }) };
+    // Back by its old deadline, it's back by the new one, or on no day once that's gone; back on a day chosen, it still is.
+    const chosen = marked?.later_until === laterUntil({ ...task, later_until: null }) ? null : (marked?.later_until ?? null);
+    writes[0]!.fields = { ...fields, ...(waits ? { later_until: laterUntil({ ...after, later_until: chosen }) } : { later_on: null, later_until: null }) };
   }
   return applyPlanChange(w, { writes });
 }
@@ -125,9 +127,9 @@ export async function taskHomes(sql: Sql, keep: { goal?: string | undefined; pro
  */
 export type TaskGoes = 'backlog' | 'oneoffs' | 'inbox' | 'done' | 'delete' | { project: string; milestone: string | null };
 
-/** The fields that move a task, as Belongs to writes them: One offs keeps a dated task's date, the Inbox holds none. */
+/** The fields that move a task, as Belongs to writes them: its day and its deadline go with it. */
 function movedTo(goes: 'oneoffs' | 'inbox' | { project: string; milestone: string | null }): Fields<'task'> {
-  if (goes === 'inbox') return { kind: 'inbox', project_id: null, milestone_id: null, schedule: null, next_due: null };
+  if (goes === 'inbox') return { kind: 'inbox', project_id: null, milestone_id: null };
   if (goes === 'oneoffs') return { kind: 'one_off', project_id: null, milestone_id: null };
   return { kind: 'project', project_id: goes.project, milestone_id: goes.milestone, moved_from: null };
 }

@@ -1688,6 +1688,27 @@ describe('Pick tasks: a day for a task', () => {
     expect(await screen.findByText('Collect the sources, no time.')).toBeInTheDocument();
   });
 
+  it('shows the time range of a task that has a deadline too, and warns of a day after it as it is chosen', async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        const due = { schedule: { type: 'once' as const, from: '2026-11-06', to: null }, next_due: '2026-11-06', deadline: true };
+        await w.set('task', 't1', { ...due, planned_for: { from: '2026-11-04', between_from: 840, between_to: 960 } });
+        await setWeekPick(w, WEEK, 't1', 120);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    expect(within(pop).getByLabelText('Start time')).toHaveValue('14:00');
+    expect(within(pop).getByLabelText('End time')).toHaveValue('16:00');
+    expect(within(pop).getByText('Due Fri')).toBeVisible();
+    await userEvent.click(within(pop).getByRole('radio', { name: 'Saturday, November 7' }));
+    expect(within(pop).getByRole('status')).toHaveTextContent('Planned after its deadline (Nov 6)');
+    expect(within(pop).queryByText('Due Fri')).toBeNull();
+  });
+
   it('keeps the popover open and says so when the end time is before the start', async () => {
     const t = await openPlanning({
       step: 1,

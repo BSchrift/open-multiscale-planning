@@ -66,7 +66,7 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     expect(names(list)).toContain('Pay the gas bill done');
     await userEvent.click(turn);
     expect(names(rowsOf(turn))).not.toContain('Pay the gas bill done');
-    expect(within(rowsOf(turn)).getByText('Due Fri Nov 20')).toBeVisible();
+    expect(within(rowsOf(turn)).getByText('Due Nov 20')).toBeVisible();
     // Given today from the list, it's planned for it, and still due then.
     await give(list, 'Pay the gas bill');
     await waitFor(() => expect(within(list).queryByRole('button', { name: 'Add day: Pay the gas bill' })).toBeNull());

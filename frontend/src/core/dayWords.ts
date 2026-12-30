@@ -64,9 +64,10 @@ export function rowWords(row: DayListRow, today: LocalDate): RowWords {
   return due ? { ...words, meta: [words.meta, due.shown].filter(Boolean).join(' · '), said: [words.said, due.said].filter(Boolean).join(', ') } : words;
 }
 
-/** 'Due today', 'Due Fri' in the six days ahead, else 'Due Fri Nov 20', and once it has gone, 'Was due Mon Nov 2'; said in full. */
+/** 'Due today', 'Due Fri' in the six days ahead, else 'Due Nov 20', and once it has gone, 'Was due Nov 2'; said in full. */
 export function dueWords(due: LocalDate, today: LocalDate): { shown: string; said: string } {
-  const day = due === today ? { shown: 'today', said: 'today' } : due > today && due < addDays(today, 7) ? { shown: formatWeekday(due), said: formatWeekdayLong(due) } : dayWords(due, today);
+  const soon = due > today && due < addDays(today, 7);
+  const day = due === today ? { shown: 'today', said: 'today' } : soon ? { shown: formatWeekday(due), said: formatWeekdayLong(due) } : { shown: formatDate(due), said: dayWords(due, today).said };
   return due < today ? { shown: `Was due ${day.shown}`, said: `was due ${day.said}` } : { shown: `Due ${day.shown}`, said: `due ${day.said}` };
 }
 
@@ -82,8 +83,11 @@ function whyWords(row: DayListRow, today: LocalDate): RowWords {
       const h = hours(row.between!);
       return { meta: capital(h.shown), said: h.said, overdue: false, clock: true };
     }
-    case 'deadline':
-      return row.day === today ? { meta: 'Due today', said: 'due today', ...none } : { meta: `Due ${formatWeekday(row.day)}`, said: `due ${formatWeekdayLong(row.day)}`, ...none };
+    case 'deadline': {
+      const minutes = minutesOf(row);
+      const due = dueWords(row.day, today);
+      return { meta: [minutes ? formatMinutes(minutes) : '', due.shown].filter(Boolean).join(' · '), said: [minutes ? minutesSaid(minutes) : '', due.said].filter(Boolean).join(', '), ...none };
+    }
     case 'carried':
       return { meta: `From ${formatWeekday(row.day)}`, said: `carried from ${formatWeekdayLong(row.day)}`, ...none };
     case 'run':

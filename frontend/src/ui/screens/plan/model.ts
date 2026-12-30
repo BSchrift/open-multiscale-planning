@@ -26,7 +26,7 @@ import type { Writer } from '../../../core/records';
 import { missedBlocks } from '../../../core/reminders';
 import { spansAhead } from '../../../core/slots';
 import { aimMinutes } from '../../../core/weekNumbers';
-import { dayWhen, deadlineOf, soonestDay, onceOverlaps, planOf } from '../../../core/schedule';
+import { dayWhen, deadlineOf, onceOverlaps, soonestDay } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
 import type { ProjectStatus } from '../../../core/status';
@@ -271,10 +271,10 @@ export function needsCall(data: PlanData, ctx: PlanContext): Call[] {
   return [...ended, ...late];
 }
 
-/** The one offs planned for a stretch, or due in it with no day of their own, soonest first. They add no hours to a plan. */
+/** The one offs planned for a stretch or due in it, soonest first. They add no hours to a plan. */
 export function oneOffsIn(tasks: readonly Task[], st: Stretch): Task[] {
   const dueIn = (t: Task) => {
-    const due = planOf(t) || t.done_at ? null : deadlineOf(t);
+    const due = t.done_at ? null : deadlineOf(t);
     return !!due && st.start <= due && due <= st.end;
   };
   const from = (t: Task) => soonestDay(t) ?? '';

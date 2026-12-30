@@ -27,7 +27,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { addWeeks, formatDate, formatMinutes, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
-import { setLater } from '../../../core/later';
+import { canWait, setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import { inputNow, perf } from '../../../core/perf';
@@ -35,7 +35,7 @@ import type { InboxRow } from '../../../core/queries';
 import { reached } from '../../../core/reached';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { dayWhen, isRepeating, projectDates } from '../../../core/schedule';
+import { dayWhen, isRepeating, planOf, projectDates, whenSet } from '../../../core/schedule';
 import { saveAsNote } from '../../../core/memos';
 import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange, TagFilter as Filter } from '../../../core/tags';
@@ -316,7 +316,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
   const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
   // Later sends the item to One offs, so not while a project or a note is chosen for it.
-  const canLater = laterOn && !!item && !note && !shown;
+  const canLater = laterOn && !!item && !note && !shown && (!current || canWait(current, today));
   useEffect(() => setLatering(false), [item?.id]);
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
@@ -780,13 +780,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     refocus.current = 'pick';
   };
 
-  /** Adds the item to One offs as Later, back on `until` or with no date. Later takes off a date it came with, and its block. */
+  /** Adds the item to One offs as Later, back on `until` or with no date. Later takes off a day it came with, and its block, and keeps its deadline. */
   const toLater = (until: LocalDate | null) => {
     if (!item) return;
     setLatering(false);
     const run = closing(async (w: Writer): Promise<PlanChange> => {
       const latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
-      const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields: oneOffFields({ ...emptyDraft(today), title: latest?.title ?? name, estimate: est }, today) }] });
+      const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields: oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null) }] });
       const marked = await setLater(w, [item.id], until, clock);
       return { writes: [...marked.writes, ...filed.writes] };
     });
@@ -983,6 +983,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
   const dateOff = whenOf(current) || null;
+  // Later takes off its day, and not its deadline.
+  const dayOff = (current && !isRepeating(current) && dayWhen({ ...current, ...whenSet(null, planOf(current), null), planned_for: null })) || null;
   const ownRow: HomeOption = { key: 'own', label: 'On its own', type: 'In Notes, no home', home: null };
   const attachList = item && homes && (
     <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} value={note?.key} onChoose={chooseNote} onCancel={closeNoting} />
@@ -1002,7 +1004,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     <BacklogChooser key={item.id} goals={data.backlogs} dateOff={dateOff} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
   );
   const laterChooser = !phone && latering && item && (
-    <LaterChooser key={item.id} settings={data.settings} today={today} dateOff={dateOff} keysOn={keysOn} cap={keycap} onLater={toLater} onBack={closeLater} />
+    <LaterChooser key={item.id} settings={data.settings} today={today} dateOff={dayOff} keysOn={keysOn} cap={keycap} onLater={toLater} onBack={closeLater} />
   );
   const homeForm = form && item && (
     <HomeForm
@@ -1259,7 +1261,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               )}
             </div>
             {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
-            {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
+            {latering && <LaterSheet settings={data.settings} today={today} dateOff={dayOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
                 {attachList}

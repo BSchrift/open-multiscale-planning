@@ -16,6 +16,25 @@ export const plannedLateText = (due: LocalDate) => `Planned after its deadline (
 /** The same words, as they go on at the end of a row's name: ", due after …". */
 export const lateSaid = (text: string | null) => (text ? `, ${text.charAt(0).toLowerCase()}${text.slice(1)}` : '');
 
+/**
+ * The warning under a day or a deadline being chosen: said by a screen reader as it comes, and read with the field that
+ * `id` describes. Nothing while text is null.
+ */
+export function LateStatus(props: { id?: string; text: string | null }) {
+  return (
+    <>
+      <span id={props.id} className="sr" role="status">
+        {props.text}
+      </span>
+      {props.text && (
+        <div className="whenlate small" aria-hidden="true">
+          <LateWarning text={props.text} />
+        </div>
+      )}
+    </>
+  );
+}
+
 export function LateWarning(props: { text: string }) {
   return (
     <span className="latewarn">

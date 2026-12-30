@@ -490,6 +490,27 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect((await blocks(t.db)).map((b) => b.id)).toEqual([`due:${task!.id}:2026-12-02`]);
     });
 
+    it('takes a day and then a deadline from the name, and puts each one’s words back as it is cleared', async () => {
+      await open();
+      await userEvent.type(field(), 'Call Sam tomorrow 3pm');
+      await userEvent.click(await screen.findByRole('button', { name: /^Add this day and time: / }));
+      await waitFor(() => expect(field()).toHaveValue('Call Sam'));
+      await userEvent.type(field(), ' by Friday');
+      await userEvent.click(await screen.findByRole('button', { name: /^Add this deadline: / }));
+      await waitFor(() => expect(deadline()).toHaveValue('2026-12-04'));
+      await userEvent.click(clearDay());
+      expect(field()).toHaveValue('Call Sam tomorrow 3pm');
+    });
+
+    it('goes to the name when Clear deadline brings its offer back in place of Add deadline', async () => {
+      await open();
+      await userEvent.type(field(), 'Renew the car insurance by Friday');
+      await userEvent.click(await screen.findByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));
+      await waitFor(() => expect(deadline()).toHaveValue('2026-12-04'));
+      await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
+      await waitFor(() => expect(field()).toHaveFocus());
+    });
+
     it('warns of a day after the deadline and saves it, and Clear day leaves the deadline', async () => {
       const t = await open();
       await userEvent.click(addDay());

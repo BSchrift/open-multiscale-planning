@@ -28,7 +28,7 @@ import type { BlockRow } from './queries';
 import { dueBlockId, getRecord, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
 import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, wasOf, weekContext, whyNot, withWas } from './slots';
-import { planOf } from './schedule';
+import { isRepeating, planOf } from './schedule';
 import type { SlotContext, Span } from './slots';
 import type { Fields, LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
@@ -348,7 +348,7 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
   const b = was && (await getRecord(w.sql, 'time_block', dueBlockId(before.id, was.date)));
   const sits =
     !!b && !!was && !b.deleted_at && !b.cancelled && !b.started_at && instantMs(b.start) > clock.now() && localDate(b.start, zone) === was.date && localMinutes(b.start, zone) === existingTime(was.date, was.time, zone);
-  const cleared = !isTime(after.time);
+  const cleared = !isTime(isRepeating(after) ? after.time : planOf(after)?.time);
   if (b && sits && !cleared) {
     const set = async (fields: Record<string, unknown>) => reverse.unshift({ type: 'time_block', id: b.id, fields: await w.set('time_block', b.id, fields) });
     const { ctx } = await weekContext(w.sql, weekStart(was!.date), clock);

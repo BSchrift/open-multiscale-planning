@@ -360,6 +360,15 @@ describe('a day planned apart from the deadline', () => {
 describe('bandRows', () => {
   const band = (tasks: Task[], day: string, blocks: DayBlock[] = []) => bandRows(tasks, blocks, day, clockAt()).map((r) => [r.task.id, r.reason, r.day]);
 
+  it("keeps a task on the day it's planned for once its deadline has gone, and counts none that's only due once its plan has", () => {
+    const due = (day: string, from: string): Partial<Task> => ({ ...on(day), deadline: true, planned_for: { from } });
+    const now = clockAt();
+    // Planned for today, it was due yesterday.
+    expect(bandRows([task('late', due(TUE, WED))], [], WED, now).map((r) => [r.reason, r.day, r.unplanned])).toEqual([['overdue', TUE, undefined]]);
+    // Planned for Monday, which has gone, and due on Friday: only due then.
+    expect(bandRows([task('missed', due(FRI, MON))], [], FRI, now).map((r) => [r.reason, r.unplanned])).toEqual([['deadline', true]]);
+  });
+
   it("keeps each task to its own days: no leftovers on Today, no deadline's lead days, no ticked rows", () => {
     const tasks = [
       task('stamps', on(MON)),

@@ -58,12 +58,12 @@ test('a task due weeks away waits in the week it was added to, and takes a day w
   await open(page);
   const list = await unscheduled(page, phone);
   const row = list.getByRole('listitem').filter({ hasText: 'File the tax return' });
-  await expect(row).toContainText('Due Fri Nov 20');
+  await expect(row).toContainText('Due Nov 20');
   const menu = page.getByRole('dialog', { name: 'Day for File the tax return' });
   const planned = async () => readRecord(page, 'task', 'tax');
 
   await row.getByRole('button', { name: /^Add day/ }).click();
-  await expect(menu).toContainText('Due Fri Nov 20');
+  await expect(menu).toContainText('Due Nov 20');
   await menu.getByRole('radio', { name: 'Thursday, November 5' }).click();
   await menu.getByRole('button', { name: 'Add to Thursday' }).click();
   await expect.poll(planned).toMatchObject({ ...DUE, planned_for: { from: '2026-11-05' } });

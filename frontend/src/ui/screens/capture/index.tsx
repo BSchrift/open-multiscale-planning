@@ -288,7 +288,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [rowSetTime, setRowSetTime] = useState(false);
   // A day and time, or a deadline, taken from the name: the name as typed, the name without those words, and the words,
   // which Clear day or Clear deadline puts back.
-  const [taken, setTaken] = useState<{ was: string; now: string; words: string; due: boolean } | null>(null);
+  const [taken, setTaken] = useState<{ [K in 'when' | 'due']?: { was: string; now: string; words: string } }>({});
   // What a screen reader hears of a change to the name it didn't type: a day and time taken out, or put back.
   const [notice, setNotice] = useState('');
   // With a time, Time estimate is the block's length, which the calendar keeps, never under a quarter hour; so it is with
@@ -475,7 +475,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   useEffect(() => {
     if (!focusTo || (focusTo === 'row' && !weekKnown)) return;
     const row = (phone ? whenRef.current : (refs.starts.current ?? refs.from.current)) ?? refs.day.current ?? dueRef.current;
-    ({ row, day: refs.day.current, starts: refs.starts.current, addTime: refs.addTime.current, addDay: addDayRef.current, due: dueRef.current, addDue: addDueRef.current })[focusTo]?.focus();
+    // An offer that came back with the name takes the Add buttons' place, so focus goes to the name.
+    (({ row, day: refs.day.current, starts: refs.starts.current, addTime: refs.addTime.current, addDay: addDayRef.current, due: dueRef.current, addDue: addDueRef.current })[focusTo] ?? nameRef.current)?.focus();
     setFocusTo(null);
   });
 
@@ -514,15 +515,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setFocusTo('due');
   };
   /** The words taken from the name go back: in their place if the name is as it was left, or after it once added to. */
-  const putBack = (what: string) => {
-    const back = taken && (text === taken.now ? taken.was : `${text.trimEnd()} ${taken.words}`);
+  const putBack = (which: 'when' | 'due') => {
+    const [what, words] = [which === 'due' ? 'Deadline' : 'Day and time', taken[which]];
+    const back = words && (text === words.now ? words.was : `${text.trimEnd()} ${words.words}`);
     if (back) type(back);
     setNotice(back ? `${what} removed. Name changed to ${back}.` : `${what} removed.`);
-    setTaken(null);
+    setTaken({ ...taken, [which]: undefined });
   };
   const clearDue = () => {
     setDue(null);
-    if (taken?.due) putBack('Deadline');
+    putBack('due');
     say(0);
     setFocusTo('addDue');
   };
@@ -531,7 +533,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
    * range on Time range, or a deadline on Deadline.
    */
   const takeWhen = (from: FoundWhen) => {
-    setTaken({ was: text, now: from.name, words: from.words, due: !!from.deadline });
+    setTaken({ ...taken, [from.deadline ? 'due' : 'when']: { was: text, now: from.name, words: from.words } });
     type(from.name);
     setNotice(`Name changed to ${from.name}.`);
     if (from.deadline) {
@@ -552,8 +554,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     sayIn.current = null;
     setSched(null);
     fromStartsAt();
-    if (taken && !taken.due) putBack('Day and time');
-    else setNotice('Day and time removed.');
+    putBack('when');
     setFocusTo('addDay');
   };
   /** As the fields are typed in or turned, the line follows; once a change settles, the fields show what gets placed. */

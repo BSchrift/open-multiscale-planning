@@ -228,6 +228,8 @@ export function deadlineOf(task: WhenFields): LocalDate | null {
  */
 export function planOf(task: WhenFields): Plan | null {
   if (deadlineOf(task) === null) return ownDay(task);
+  // shortcut: an app from before planned_for that takes a deadline off and later puts one on again brings the old plan
+  // back with it, since it knows nothing of the field. Compare the two fields' clocks if anyone meets it.
   // A set time is when to do it, so one beside a deadline from before the two were apart is the plan, on that day.
   return readPlan(task.planned_for ?? {}) ?? (task.time == null ? null : ownDay(task));
 }

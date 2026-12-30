@@ -32,13 +32,14 @@ import {
 } from '../../../core/plan';
 import type { PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { newId } from '../../../core/records';
-import { dayWhen, deadlineOf, movePlan, onceWhen, planOf, whenSet } from '../../../core/schedule';
+import { dayWhen, deadlineOf, movePlan, onceWhen, pastDeadline, planOf, whenSet } from '../../../core/schedule';
 import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, saveTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { CloseDialog, DateForm, DropQuestion, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
 import type { Closing } from '../../components/editors';
+import { LateWarning, plannedLateText } from '../../components/LateWarning';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { PauseInfo } from '../../components/planning/PauseInfo';
@@ -878,6 +879,8 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
       />
     </Track>
   );
+  const past = task.done_at ? null : pastDeadline(task);
+  const late = past && <LateWarning text={plannedLateText(past)} />;
   return (
     <>
       {phone ? (
@@ -888,6 +891,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
             </span>
             {dateButton}
           </div>
+          {late}
           {track}
         </div>
       ) : (
@@ -897,6 +901,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
               <TaskName id={task.id} title={task.title} />
             </span>
             {dateButton}
+            {late}
           </div>
           {track}
         </div>

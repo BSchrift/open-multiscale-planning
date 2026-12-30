@@ -453,11 +453,19 @@ function asSaved(type: string, fields: Record<string, unknown>): Record<string, 
   return typeof value === 'string' ? { ...fields, [field!]: notesText(value) || null } : fields;
 }
 
+/**
+ * A task's fields that say what another holds: whether its own day is a deadline, and when a Later task whose date
+ * changes is back. One written with a change of the other counts as changed with it, so on two devices the last to change
+ * the date says what it is too, and never leaves its own day as the deadline another device added.
+ */
+const SAYS: Partial<Record<string, string>> = { deadline: 'schedule', later_until: 'next_due' };
+
 /** The fields a write changes on a record as stored. An explicit null is a value, and can override a default or another device's write. */
 function changedFields(data: Record<string, unknown>, fields: Record<string, unknown>): string[] {
+  const changed = (f: string) => fields[f] !== undefined && (!(f in data) || !same(data[f], fields[f]));
   return Object.keys(fields).filter((f) => {
     if (f === 'id') throw new Error('A record id cannot be changed');
-    return fields[f] !== undefined && (!(f in data) || !same(data[f], fields[f]));
+    return changed(f) || (fields[f] !== undefined && !!SAYS[f] && changed(SAYS[f]!));
   });
 }
 

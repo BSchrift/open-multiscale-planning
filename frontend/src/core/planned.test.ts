@@ -134,13 +134,13 @@ describe('on two devices, one of them maybe with an app from before the two were
   const NOW = Date.parse('2026-11-02T20:00:00Z');
 
   /** Both devices' changes to the same task, whichever syncs first and whichever was made last. */
-  async function both(here: Fields<'task'>, there: Fields<'task'>) {
+  async function both(here: Fields<'task'>, there: Fields<'task'>, was: Fields<'task'> = PLANNED) {
     const ends = [];
     for (const later of [-60_000, 60_000]) {
       for (const first of [true, false]) {
         const clock = fixedClock(new Date(NOW).toISOString(), 'America/Chicago');
         const db = await openTestDb();
-        await applyRemote(db, [{ type: 'task', id: 't', fields: Object.fromEntries(Object.entries(PLANNED).map(([k, v]) => [k, { v, c: formatClock({ wall: NOW - 3_600_000, counter: 0, device: 'other' }) }])) }]);
+        await applyRemote(db, [{ type: 'task', id: 't', fields: Object.fromEntries(Object.entries(was).map(([k, v]) => [k, { v, c: formatClock({ wall: NOW - 3_600_000, counter: 0, device: 'other' }) }])) }]);
         const remote = () => applyRemote(db, [{ type: 'task', id: 't', fields: Object.fromEntries(Object.entries(there).map(([k, v]) => [k, { v, c: formatClock({ wall: NOW + later, counter: 0, device: 'other' }) }])) }]);
         if (first) await remote();
         await transact(db, clock, (w) => w.set('task', 't', here));
@@ -170,6 +170,17 @@ describe('on two devices, one of them maybe with an app from before the two were
     // Taken off after the move was seen, or made last. Moved last instead, the deadline stands without the plan, which
     // went back to the task's own day as it was taken off.
     expect(await both(off, moved)).toEqual([[WED, null], [WED, null], [WED, null], [null, FRI]]);
+    expect(await both(moved, off)).toEqual([[null, FRI], [null, FRI], [null, FRI], [WED, null]]);
+  });
+
+  it("never makes one's day the other's deadline, when one adds a deadline as the other moves or clears the day", async () => {
+    const plain = { kind: 'one_off' as const, title: 'Renew the passport', ...on(WED), deadline: null, planned_for: null };
+    const t = task(plain);
+    const [added, moved, cleared] = [whenSet(t, planOf(t), NOV20), whenSet(t, day(THU), null), whenSet(t, null, null)];
+    // The last to change either says both. The other device's change comes last only in the fourth of these.
+    expect(await both(added, moved, plain)).toEqual([[WED, NOV20], [WED, NOV20], [WED, NOV20], [THU, null]]);
+    expect(await both(moved, added, plain)).toEqual([[THU, null], [THU, null], [THU, null], [WED, NOV20]]);
+    expect(await both(added, cleared, plain)).toEqual([[WED, NOV20], [WED, NOV20], [WED, NOV20], [null, null]]);
   });
 });
 

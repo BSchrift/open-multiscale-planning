@@ -145,7 +145,7 @@ function reasonOn({ plan, due }: When, day: LocalDate, todayDate: LocalDate, at:
 }
 
 /** A row's day, and what else the list says of it, from why it's there. */
-function rowOf(task: Task, { plan, due }: When, reason: DayReason): Omit<DayListRow, 'done'> {
+function rowOf(task: Task, { plan, due }: When, reason: DayReason, on: LocalDate): Omit<DayListRow, 'done'> {
   const forDue = !!due && (reason === 'deadline' || (reason === 'overdue' && !plan?.between));
   return {
     task,
@@ -154,7 +154,7 @@ function rowOf(task: Task, { plan, due }: When, reason: DayReason): Omit<DayList
     ...(!forDue && plan!.from !== plan!.to ? { from: plan!.from } : {}),
     ...(!forDue && plan!.between ? { between: plan!.between } : {}),
     ...(!forDue && due ? { due } : {}),
-    ...(forDue && !plan && !isRepeating(task) ? { unplanned: true as const } : {}),
+    ...(forDue && !(plan && plan.from <= on && on <= plan.to) && !isRepeating(task) ? { unplanned: true as const } : {}),
   };
 }
 
@@ -231,7 +231,7 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
     const reason = reasonOn(when, day, todayDate, at, zone);
     if (!reason || held(blocksOf.get(task.id), task, firstDay(when), now, zone)) continue;
     const row: DayListRow = {
-      ...rowOf(task, when, reason),
+      ...rowOf(task, when, reason, day),
       done: !!doneAt,
       ...(finish ? { completion: finish } : {}),
     };
@@ -245,11 +245,16 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
 
 /**
  * A day's open rows as Week's band draws them: each task on its own days only, so a leftover, an earlier must Overdue on
- * Today, or a deadline's lead days aren't drawn twice across the week. A missed plan stays on its day.
+ * Today, or a deadline's lead days aren't drawn twice across the week. A missed plan stays on its day, and a plan for a day
+ * after its deadline on that one, Overdue or not.
  */
 export function bandRows(tasks: readonly Task[], blocks: readonly DayBlock[], day: LocalDate, clock: Clock): DayListRow[] {
-  return dayList(tasks, blocks, [], day, clock).filter((r) => !r.done && r.reason !== 'carried' && (r.day === day || r.reason === 'run' || r.reason === 'own'));
+  const its = (r: DayListRow) => r.day === day || r.reason === 'run' || r.reason === 'own' || (r.reason === 'overdue' && !r.unplanned && !isRepeating(r.task) && !!planOn(r.task, day));
+  return dayList(tasks, blocks, [], day, clock).filter((r) => !r.done && r.reason !== 'carried' && its(r));
 }
+
+/** Whether a day is one a one-time task is planned for. */
+const planOn = (task: Task, day: LocalDate): boolean => ((p) => !!p && p.from <= day && day <= (p.to ?? p.from))(planOf(task));
 
 /** A time range as a timeline draws it: its rail across its hours, missed once its end has gone and it isn't done. */
 export interface DayRange {
@@ -329,7 +334,7 @@ export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock
     // Planned from then on, or due then with no day gone by, it isn't left over.
     if ((plan?.to ?? due!) >= week) continue;
     if (held(blocksOf.get(task.id), task, firstDay(when), now, zone)) continue;
-    rows.push({ ...rowOf(task, when, plan?.between || (due && due < week) ? 'overdue' : 'carried'), done: false });
+    rows.push({ ...rowOf(task, when, plan?.between || (due && due < week) ? 'overdue' : 'carried', todayDate), done: false });
   }
   return rows.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.task.id < b.task.id ? -1 : 1));
 }

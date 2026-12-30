@@ -9,14 +9,14 @@
 
 import { useId, useState } from 'react';
 import { addDays, formatMinutes, today } from '../../../../core/dates';
-import { betweenOf, validateBetween } from '../../../../core/dayList';
+import { validateBetween } from '../../../../core/dayList';
 import type { Between } from '../../../../core/dayList';
 import { minutesLeft } from '../../../../core/plan';
 import { dueWords } from '../../../../core/dayWords';
 import { deadlineOf, isRepeating, planOf } from '../../../../core/schedule';
 import type { LocalDate, Minutes } from '../../../../core/types';
 import { useApp } from '../../../app/store';
-import { LateWarning, plannedLateText } from '../../../components/LateWarning';
+import { LateStatus, plannedLateText } from '../../../components/LateWarning';
 import { WeekCalendar } from '../../../components/day/WeekCalendar';
 import { useLeave } from '../../../components/editors';
 import { EstimateSlider } from '../../../components/EstimateSlider';
@@ -61,7 +61,7 @@ export function TimePopover(props: {
   const day = ownDay ?? had;
   // Add day shows the calendar before one is chosen, and it stays when the chosen day is tapped again.
   const [dayOpen, setDayOpen] = useState(false);
-  const hadBetween = betweenOf(row.c.task);
+  const hadBetween = planOf(row.c.task)?.between ?? null;
   // null for no time, until Add time, then each end as typed.
   const [ownRange, setRange] = useState<{ from: string; to: string } | null>();
   const range = ownRange !== undefined ? ownRange : hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) };
@@ -186,7 +186,8 @@ export function TimePopover(props: {
                 edit();
               }}
             />
-            {due && (day > due ? <LateWarning text={plannedLateText(due)} /> : <span className="small quiet">{dueWords(due, todayDate).shown}</span>)}
+            {due && day <= due && <span className="small quiet">{dueWords(due, todayDate).shown}</span>}
+            <LateStatus text={due && day > due ? plannedLateText(due) : null} />
           </div>
         ) : (
           <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'day'} onClick={() => setDayOpen(true)}>

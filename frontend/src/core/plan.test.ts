@@ -486,6 +486,16 @@ describe('the candidates for a week', () => {
     expect(ids).toEqual(['t5', 't2', 't3', 't4', 't7', 't6']);
   });
 
+  it("keeps a task in its milestone's place when its own deadline is later, and moves it up when it's sooner", () => {
+    const p = reportPlan();
+    const order = (id: string, by: string) =>
+      projectCandidates({ ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, schedule: { type: 'once' as const, from: by, to: null }, deadline: true } : t)) }, week(), ctx).map((c) => c.task.id);
+    const plain = projectCandidates(p, week(), ctx).map((c) => c.task.id);
+    expect(order(plain[0]!, '2027-02-10')).toEqual(plain);
+    const last = plain.at(-1)!;
+    expect(order(last, '2026-11-04').indexOf(last)).toBeLessThan(plain.length - 1);
+  });
+
   it('leaves out closed tasks and ones fully placed, but keeps tasks with no estimate pickable', () => {
     const p = reportPlan();
     p.tasks.push(task('none', null, 0, { estimate_min: null }), task('gone', null, 1, { cancelled_at: NOW }));

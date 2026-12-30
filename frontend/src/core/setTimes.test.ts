@@ -25,6 +25,7 @@ import {
   whySaid,
 } from './setTimes';
 import type { SetTimeWhy } from './setTimes';
+import { setOnceDates, whenSet } from './schedule';
 import { keepDaysFree } from './shiftDays';
 import { practicesLeft, slotContext } from './slots';
 import { runSync } from './sync';
@@ -566,6 +567,22 @@ describe('a one off whose time or date changes', () => {
     expect(done.said).toBe('Placed Renew passport at its set time, Thu 9am.');
     expect((await block(t))?.cancelled).toBe(true);
     expect(await block(t, 'due:pass:2026-12-03')).toMatchObject({ start: at('2026-12-03', '09:00') });
+  });
+
+  it('follows its planned time beside a deadline, on the same day and to a new one, and stays put when its time is cleared', async () => {
+    const plan = (from: string, time: number | null) => whenSet({ schedule: { type: 'once', from: '2026-12-18' }, deadline: true, planned_for: null }, { from, to: null, time, between: null }, '2026-12-18');
+    const due = async (w: Writer) => {
+      await passport(w);
+      await w.set('task', 'pass', { ...setOnceDates('2026-12-18', null), deadline: true, time: null, ...plan('2026-12-02', 9 * 60) });
+    };
+    const t = await setup(FRI, due);
+    await t.place();
+    expect((await change(t, plan('2026-12-02', 10 * 60))).said).toBe('Moved Renew passport to Wed 10am.');
+    expect(await block(t)).toMatchObject({ start: at('2026-12-02', '10:00') });
+    expect((await change(t, plan('2026-12-03', 10 * 60))).said).toBe('Placed Renew passport at its set time, Thu 10am.');
+    expect((await block(t))?.cancelled).toBe(true);
+    await change(t, plan('2026-12-03', null));
+    expect((await block(t, 'due:pass:2026-12-03'))?.cancelled).toBeFalsy();
   });
 
   it('waits when the new time is taken, and stays put when its time is cleared', async () => {

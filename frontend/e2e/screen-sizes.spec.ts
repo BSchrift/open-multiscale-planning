@@ -730,7 +730,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         expect(await field.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${where}: ${name} is cut`).toBe(true);
         if (phone) expect(Math.min(c.width, c.height), `${where}: Clear ${name}`).toBeGreaterThanOrEqual(43.5);
       }
-      const warned = sheet.getByText('Planned after its deadline (Nov 27)', { exact: true });
+      const warned = sheet.locator('.latewarn').filter({ hasText: 'Planned after its deadline (Nov 27)' });
       await warned.scrollIntoViewIfNeeded();
       await expect(warned).toBeInViewport({ ratio: 0.98 });
       expect(await sheet.evaluate((e) => [e, ...e.querySelectorAll('*')].every((x) => getComputedStyle(x).overflowX !== 'auto' || x.scrollWidth <= x.clientWidth + 1)), `${where} scrolls sideways`).toBe(true);

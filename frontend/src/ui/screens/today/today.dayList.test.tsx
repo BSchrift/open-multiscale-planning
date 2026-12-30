@@ -47,7 +47,7 @@ describe("Today's list on phone", () => {
     expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done', 'Book a haircut done', 'Buy stamps done', 'Renew the passport done']);
     expect(within(list).getByRole('checkbox', { name: 'Book a haircut done' })).toHaveFocus();
     expect(within(list).getByRole('button', { name: 'Book a haircut, Inbox' })).toBeVisible();
-    expect(within(list).getByRole('button', { name: 'Renew the passport, One off, due Wednesday' })).toBeVisible();
+    expect(within(list).getByRole('button', { name: 'Renew the passport, One off, 30 minutes, due Wednesday' })).toBeVisible();
     // It isn't planned for today, so it ends in Add day, and nothing planned does.
     expect(within(list).getAllByRole('button', { name: /^Add day: / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Add day: Renew the passport']);
     expect(within(list).queryByRole('button', { name: /more$/ })).toBeNull();

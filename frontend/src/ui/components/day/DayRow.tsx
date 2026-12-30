@@ -5,6 +5,7 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { rowWords, timesSaid } from '../../../core/dayWords';
+import { pastDeadline } from '../../../core/schedule';
 import type { TaskKind } from '../../../core/types';
 import { useOpenTask } from '../task/TaskName';
 import { Icon } from '../ds/Icon';
@@ -141,7 +142,7 @@ export function SessionRow(props: {
 
 /**
  * A day's row as a chip on Week's band, one line across the days it's for: the kind's edge, the circle and the name,
- * with Due on a deadline's day. Missed, it's drawn gone by, as a block whose time passed is.
+ * with Due on a deadline's day, and the warning icon on a day after it. Missed, it's drawn gone by, as a block whose time passed is.
  */
 export function DayChip(props: {
   row: DayListRow;
@@ -165,10 +166,12 @@ export function DayChip(props: {
         {task.kind === 'inbox' && <Icon name="inbox" size={16} className="dlinbox" />}
         {task.title}
       </button>
-      {row.reason === 'deadline' && (
+      {row.reason === 'deadline' ? (
         <span className="dlmeta" aria-hidden="true">
           Due
         </span>
+      ) : (
+        pastDeadline(task) && <Icon name="warning" size={16} className="dlwarn" />
       )}
     </div>
   );

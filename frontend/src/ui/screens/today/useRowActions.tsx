@@ -70,9 +70,12 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
       ? [{ id: 'move', label: 'Move to', icon: 'week' as const, submenu: [...daysOf(task), 'separator' as const, { id: 'pick', label: 'Pick a day…' }] }]
       : []),
   ];
+  const rowAt = (id: string) => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`);
+  // On to the row after one that goes, or the one before, or with neither the list's heading, a button on phone.
   const onward = (li: Element | null) => {
     const next = li?.nextElementSibling ?? li?.previousElementSibling;
-    if (next) land(() => next.querySelector<HTMLElement>('.dlname'));
+    const head = li?.closest('.dlcol, .dlband')?.querySelector<HTMLElement>('.dlfold, .dlt');
+    land(() => next?.querySelector<HTMLElement>('.dlname') ?? head);
   };
   const choose = (row: DayListRow, id: string, from: HTMLElement) => {
     const { task } = row;
@@ -104,7 +107,8 @@ export function useRowActions(date: LocalDate, blocks: readonly DayBlock[]) {
           week={weekStart(date)}
           today={on}
           day={date}
-          onGive={(to) => to !== date && onward(document.querySelector(`[data-row="${CSS.escape(row.task.id)}"]`))}
+          onGive={(to) => (to === date ? land(() => rowAt(row.task.id)?.querySelector<HTMLElement>('.dlname')) : onward(rowAt(row.task.id)))}
+          onUndone={() => land(() => rowAt(row.task.id)?.querySelector<HTMLElement>('.giveday button'))}
         />
       ) : null,
     /** The week's tasks with no day, for the end of the list (useNoDay). */

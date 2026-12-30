@@ -285,7 +285,11 @@ describe('closeProject', () => {
       await w.create('milestone', { project_id: 'p', title: 'Cabinets', due: '2026-10-20' }, 'm1');
       await w.set('task', 't', { milestone_id: 'm1', schedule: { type: 'once', from: '2026-11-10' }, next_due: '2026-11-10' });
       await w.create('task', { kind: 'project', title: 'Order tiles', project_id: 'p', milestone_id: 'm1' }, 'tiles');
-      await w.create('task', { kind: 'project', title: 'Measure the walls', project_id: 'p' }, 'walls');
+      await w.create(
+        'task',
+        { kind: 'project', title: 'Measure the walls', project_id: 'p', schedule: { type: 'once', from: '2026-11-20' }, next_due: '2026-11-20', deadline: true, planned_for: { from: '2026-11-10' } },
+        'walls',
+      );
       await w.create('project', { objective_id: 'home', title: 'Build the garden shed', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'q');
       await w.create('milestone', { project_id: 'q', title: 'Lay the base', due: '2026-12-01' }, 'qm');
     });
@@ -314,10 +318,10 @@ describe('closeProject', () => {
       }),
     );
 
-    // One offs keeps a dated task's date, as Belongs to does.
+    // Each keeps its day and its deadline, as Belongs to does.
     expect(await getRecord(db, 'task', 't')).toMatchObject({ kind: 'one_off', project_id: null, milestone_id: null, next_due: '2026-11-10' });
     expect(await getRecord(db, 'task', 'tiles')).toMatchObject({ kind: 'project', project_id: 'backlog:home', milestone_id: null, moved_from: 'm1' });
-    expect(await getRecord(db, 'task', 'walls')).toMatchObject({ kind: 'inbox', project_id: null, milestone_id: null, schedule: null, next_due: null });
+    expect(await getRecord(db, 'task', 'walls')).toMatchObject({ kind: 'inbox', project_id: null, milestone_id: null, next_due: '2026-11-20', deadline: true, planned_for: { from: '2026-11-10' } });
     expect(await getRecord(db, 'task', 'sink')).toMatchObject({ kind: 'project', project_id: 'q', milestone_id: 'qm', moved_from: null });
     expect(await getRecord(db, 'task', 'plumber')).toMatchObject({ kind: 'project', project_id: 'q', milestone_id: null });
     expect((await getRecord(db, 'task', 'paint'))?.done_at).toBe(NOW);

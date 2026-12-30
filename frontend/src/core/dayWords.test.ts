@@ -51,8 +51,10 @@ describe('rowWords', () => {
     expect(rowWords(row({ reason: 'deadline', day: WED }), WED)).toMatchObject({ meta: 'Due today', said: 'due today' });
     // Planned for the day, its estimate and then its deadline.
     expect(rowWords(row({ day: WED, due: '2026-12-11' }, { estimate_min: 20 }), WED)).toMatchObject({ meta: '20m · Due Fri', said: '20 minutes, due Friday' });
-    expect(rowWords(row({ reason: 'carried', day: '2026-12-07', due: '2026-12-18' }), WED)).toMatchObject({ meta: 'From Mon · Due Fri Dec 18', said: 'carried from Monday, due Friday Dec 18' });
+    expect(rowWords(row({ reason: 'carried', day: '2026-12-07', due: '2026-12-18' }), WED)).toMatchObject({ meta: 'From Mon · Due Dec 18', said: 'carried from Monday, due Friday Dec 18' });
     expect(rowWords(row({ reason: 'deadline', day: '2026-12-11' }), WED)).toMatchObject({ meta: 'Due Fri', said: 'due Friday' });
+    // Only due, it says how long it takes, as doing it early depends on that.
+    expect(rowWords(row({ reason: 'deadline', day: '2026-12-11' }, { estimate_min: 90 }), WED)).toMatchObject({ meta: '1h 30m · Due Fri', said: '1 hour 30 minutes, due Friday' });
     expect(rowWords(row({ reason: 'run', from: '2026-12-08', day: '2026-12-10' }), WED)).toMatchObject({ meta: 'Tue to Thu', said: 'any day Tuesday to Thursday' });
   });
 

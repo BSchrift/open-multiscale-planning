@@ -9,7 +9,7 @@ import { PlacePicker } from './PlacePicker';
 import type { PlaceGroup } from './PlacePicker';
 import '../pickfield.css';
 
-export function PlaceField(props: { label: string; groups: readonly PlaceGroup[]; value: string; onChange(key: string): void }) {
+export function PlaceField(props: { label: string; groups: readonly PlaceGroup[]; value: string; onChange(key: string): void; /** As its list shuts with nothing chosen. */ onShut?(): void }) {
   const { label, groups, value } = props;
   const id = useId();
   const field = useRef<HTMLButtonElement>(null);
@@ -49,7 +49,10 @@ export function PlaceField(props: { label: string; groups: readonly PlaceGroup[]
               setAt(null);
               props.onChange(key);
             }}
-            onClose={() => setAt(null)}
+            onClose={() => {
+              setAt(null);
+              props.onShut?.();
+            }}
           />,
           field.current!.closest<HTMLElement>('[data-layout]') ?? document.body,
         )}

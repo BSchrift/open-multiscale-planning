@@ -275,9 +275,9 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     // From another day its count opens Unscheduled rather than Plan today.
     ['another day', (page) => pressDay(page, /^Wed Nov 18/), [/^This week: \d+ unscheduled/]],
     ['Capture, its details open', async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'))],
-    ['its list of places', (page) => press(page, /^Send to, /)],
-    ['what Capture can make', async (page) => (await page.getByRole('dialog', { name: 'Send to' }).getByRole('button', { name: 'Close' }).click(), await press(page, /^Make it a…/))],
-    ['a project from Capture', async (page) => (await page.waitForTimeout(600), await press(page, 'Project'), await press(page, 'Change dates'))],
+    ["Capture's list of places", async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'), await press(page, /^Send to, /))],
+    ['what Capture can make', async (page) => (await press(page, 'Capture a task'), await press(page, /^Make it a…/))],
+    ['a project from Capture', async (page) => (await press(page, 'Capture a task'), await press(page, /^Make it a…/), await press(page, 'Project'), await press(page, 'Change dates'))],
   ]],
   ['a block not started', planned.map((s) => (s.id === 'x1' ? { ...s, fields: { ...s.fields, start: '2026-11-16T19:50:00Z', started_at: null } } : s)), [
     ['whether it has', (page) => expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible()],

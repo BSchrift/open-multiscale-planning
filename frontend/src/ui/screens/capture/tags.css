@@ -27,7 +27,7 @@
   border-top: 1px solid var(--hairline);
 }
 
-[data-layout='desktop'] .capsheet .capsaves ~ .capgrid {
+[data-layout='desktop'] .capsheet .capsaves ~ .capbody {
   padding-top: 0;
   border-top: 0;
 }

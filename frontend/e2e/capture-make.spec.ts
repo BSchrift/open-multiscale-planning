@@ -48,12 +48,12 @@ async function choose(page: Page, phone: boolean, row: string) {
 async function press(page: Page, button: string) {
   await sheet(page).getByRole('button', { name: button, exact: true }).click();
 }
-/** What Search finds of the name, as it says it: nothing before it's made, and one thing after. */
+/** What Search finds with the name, as it says it. */
 async function found(page: Page, title: string): Promise<string[]> {
   await page.getByRole('button', { name: /^Search/ }).click();
   await page.getByRole('combobox', { name: /^Search/ }).fill(title);
   const results = page.getByRole('listbox', { name: 'Search results' }).getByRole('option').filter({ hasText: title });
-  await expect(page.getByText(/^No matches|^Nothing matches/).or(results.first())).toBeVisible();
+  await expect(results.first()).toBeVisible();
   return results.evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!));
 }
 
@@ -153,7 +153,7 @@ test('desktop, by keyboard alone: ⌥Enter, the arrows and Enter make each, Esc 
 
   await start('Repaint the hallway');
   for (const key of ['Alt+Enter', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);
-  await expect(toast(page)).toContainText('Added project Repaint the hallway');
+  await expect(toast(page)).toContainText('Added project Repaint the hallway, Dec 1 to Dec 31.');
 
   await start('Stretch');
   for (const key of ['Alt+Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);

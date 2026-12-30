@@ -2,7 +2,7 @@
 // On desktop it's a button that opens the calendar, so a day can't be typed. On phone the date input itself lies over the
 // words, so a tap opens the system's picker, and VoiceOver reads the input, day and all.
 
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { isDay } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
@@ -18,8 +18,11 @@ export function DayField(props: {
   today: LocalDate;
   /** As the phone's picker turns, or once the calendar gives a day. */
   onChange(value: string): void;
-  /** Once it's settled: the calendar's day at once, or the phone's as its picker is left. */
+  /** Once it's settled: a day picked in desktop's calendar, or the phone's as its picker is left. */
   onSettle?: ((value: string) => void) | undefined;
+  /** On desktop, once a day is picked, with it in words, "Day, Tomorrow", for focus to go on from the button, which Enter
+   *  would open again. */
+  onPick?: ((said: string) => void) | undefined;
   min?: LocalDate | undefined;
   /** What takes focus: the button, or on phone the input. */
   fieldRef?: Ref<HTMLElement> | undefined;
@@ -40,6 +43,20 @@ export function DayField(props: {
       <Icon name="calendar" size={16} />
     </>
   );
+  // The calendar's day follows its arrows, each an input event, and the browser's own change says when one is picked. React's
+  // onChange tells of the first alone.
+  const picked = useRef<(value: string) => void>(undefined);
+  picked.current = (value) => {
+    if (phone) return;
+    onSettle?.(value);
+    if (isDay(value)) props.onPick?.(`${label}, ${dayWord(value, props.today)}`);
+  };
+  useEffect(() => {
+    const el = input.current;
+    const onPicked = () => picked.current?.(el!.value);
+    el?.addEventListener('change', onPicked);
+    return () => el?.removeEventListener('change', onPicked);
+  }, []);
   const open = () => {
     try {
       input.current!.showPicker();
@@ -79,10 +96,7 @@ export function DayField(props: {
             type="date"
             min={props.min}
             value={value}
-            onChange={(e) => {
-              props.onChange(e.target.value);
-              if (!phone) onSettle?.(e.target.value);
-            }}
+            onChange={(e) => props.onChange(e.target.value)}
             {...(phone ? { id, ...said, onBlur: (e) => onSettle?.(e.target.value) } : { tabIndex: -1, 'aria-hidden': true, 'aria-label': label })}
           />
         </div>

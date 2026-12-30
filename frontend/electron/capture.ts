@@ -15,6 +15,7 @@ async function send(to: 'save' | 'open') {
     field.value = '';
   } catch {
     // The text stays in the field, so nothing is lost.
+    problem.textContent = to === 'open' ? "Couldn't open" : "Couldn't save";
     problem.hidden = false;
   } finally {
     saving = false;

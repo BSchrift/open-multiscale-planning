@@ -22,6 +22,8 @@ export function DeadlineField(props: {
   compact?: boolean;
   /** Today, for Capture's, which shows the day in words and only picks it from a calendar. */
   today?: LocalDate;
+  /** With today, on desktop: once a day is picked (DayField). */
+  onPick?(said: string): void;
 }) {
   const id = useId();
   const late = isDay(props.value) && props.planned > props.value;
@@ -30,7 +32,7 @@ export function DeadlineField(props: {
   return (
     <div className="stack8 whenfield whendue">
       {props.today ? (
-        <DayField label="Deadline" value={props.value} today={props.today} fieldRef={props.inputRef} describedBy={described} onChange={props.onChange}>
+        <DayField label="Deadline" value={props.value} today={props.today} fieldRef={props.inputRef} describedBy={described} onChange={props.onChange} onPick={props.onPick}>
           {clear}
         </DayField>
       ) : (

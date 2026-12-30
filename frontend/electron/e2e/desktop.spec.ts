@@ -190,10 +190,16 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
 
 test("⌥Enter in the capture window opens the app's own Capture on its words, with Make it a…'s list open, and saves nothing itself", async () => {
   const { app: running, page } = await launch();
-  await begin(page);
   const capture = await captureWindow(running);
   const field = capture.getByRole('textbox', { name: 'Capture' });
   await field.fill('Repaint the hallway');
+  // In setup there's no Capture to open yet: the window says so and keeps the words.
+  await field.press('Alt+Enter');
+  await expect(capture.getByRole('alert')).toHaveText("Couldn't open");
+  await expect(field).toHaveValue('Repaint the hallway');
+  await field.press('Escape');
+  await pastSetup(page);
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
   await field.press('Alt+Enter');
   const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
   await expect(sheet.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('Repaint the hallway');

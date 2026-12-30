@@ -48,6 +48,7 @@ export const noFields: MakeFields = { goal: '', newGoal: null, start: '', end: '
 /** The dates a project gets: from today to the stretch's end until changed. */
 export const makeDates = (f: MakeFields, today: LocalDate, end: LocalDate) => ({ start: f.start || today, end: f.end || end });
 
+export const NAME_IT = 'Give it a name.';
 export const NAME_GOAL = 'Give the new goal a name.';
 export const ENDS_BEFORE = 'Pick an end date on or after the start.';
 
@@ -82,21 +83,29 @@ export function MakeFieldset(props: {
   /** Why it isn't made yet. */
   error: string;
   onChange(fields: MakeFields): void;
+  /** On desktop, once Ends is picked, the last of them. */
+  onDone(said: string): void;
 }) {
   const { kind, fields, dates, today, error } = props;
   const id = useId();
   const tie = useFieldError(error);
-  const [changing, setChanging] = useState(false);
-  // An end that has gone by since it was chosen shows where to change it.
-  const open = changing || error === ENDS_BEFORE;
+  const [open, setOpen] = useState(false);
+  // An end that has gone by since it was chosen shows where to change it, and stays shown as it's changed.
+  if (error === ENDS_BEFORE && !open) setOpen(true);
   const change = (part: Partial<MakeFields>) => props.onChange({ ...fields, ...part });
   // Change goes as its fields show, so focus goes to the first; a new goal's name, or the choice back, takes it too.
   const box = useRef<HTMLDivElement>(null);
   const goalRef = useRef<HTMLSelectElement & HTMLInputElement>(null);
   const goalMoved = useRef(false);
+  const field = (which: 0 | -1) => [...(box.current?.querySelectorAll<HTMLElement>('input:not([tabindex="-1"]), button') ?? [])].at(which)?.focus();
   useEffect(() => {
-    if (changing) box.current?.querySelector<HTMLElement>('input:not([tabindex="-1"]), button')?.focus();
-  }, [changing]);
+    if (open && !error) field(0);
+  }, [open]);
+  // And to the field an error is about: the end, or the new goal's name.
+  useEffect(() => {
+    if (error === ENDS_BEFORE) field(-1);
+    if (error === NAME_GOAL) goalRef.current?.focus();
+  }, [error]);
   useEffect(() => {
     if (goalMoved.current) goalRef.current?.focus();
     goalMoved.current = false;
@@ -110,7 +119,7 @@ export function MakeFieldset(props: {
       <span className="small quiet">{label}</span>
       <span className="makeline">
         <span>{said}</span>
-        <button className="link" type="button" aria-label={named} onClick={() => setChanging(true)}>
+        <button className="link" type="button" aria-label={named} onClick={() => setOpen(true)}>
           Change
         </button>
       </span>
@@ -163,7 +172,7 @@ export function MakeFieldset(props: {
         (open ? (
           <div className="makedates" ref={box}>
             <DayField label="Starts" value={dates.start} today={today} onChange={(start) => change({ start })} />
-            <DayField label="Ends" value={dates.end} today={today} onChange={(end) => change({ end })} describedBy={error === ENDS_BEFORE ? tie.message.id : undefined} invalid={error === ENDS_BEFORE} />
+            <DayField label="Ends" value={dates.end} today={today} onChange={(end) => change({ end })} onPick={props.onDone} describedBy={error === ENDS_BEFORE ? tie.message.id : undefined} invalid={error === ENDS_BEFORE} />
           </div>
         ) : (
           assumed('Dates', `${dates.start === today ? 'Today' : formatDate(dates.start)} to ${formatDate(dates.end)}`, 'Change dates')

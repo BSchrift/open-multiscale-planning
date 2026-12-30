@@ -1333,6 +1333,10 @@ describe('Menu', () => {
     expect(chose).not.toHaveBeenCalled();
     await userEvent.keyboard('{Enter}');
     expect(chose).toHaveBeenCalledWith('one');
+    // Once the arrows have moved, Space chooses.
+    await userEvent.keyboard('{ArrowDown} ');
+    expect(chose).toHaveBeenLastCalledWith('two');
+    expect(typed).toHaveBeenCalledTimes(2);
   });
 
   it('lights nothing under a mouse at rest where it opens, only once the mouse moves', async () => {

@@ -21,17 +21,21 @@ async function seed(w: Writer) {
 }
 const NOW = '2026-12-01T19:40:00Z'; // Tuesday, 1:40pm in Chicago.
 
-// Half a second and more goes by between what a person does, but where a test says otherwise.
-let now = 0;
+// Half a second and more goes by between one press and the next, as for a person, but where a test says otherwise.
+let skew = 0;
+let quick = false;
+const goesBy = () => void (skew += quick ? 0 : 1000);
 beforeEach(() => {
-  now = Date.now();
-  vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
+  quick = false;
+  const real = performance.now.bind(performance);
+  vi.spyOn(performance, 'now').mockImplementation(() => real() + skew);
+  window.addEventListener('pointerdown', goesBy, true);
 });
 afterEach(() => {
+  window.removeEventListener('pointerdown', goesBy, true);
   cleanup();
   vi.restoreAllMocks();
 });
-const atOnce = () => vi.spyOn(Date, 'now').mockImplementation(() => now);
 
 const open = async (layout: Layout = 'desktop', params: RouteParams = {}, options: Partial<HarnessOptions> = {}) => {
   const close = vi.fn();
@@ -206,13 +210,13 @@ describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
   it('a second tap, meant for what was there, does nothing to what has just come', async () => {
     const t = await open(layout);
     await userEvent.type(field(), 'Repaint the hallway');
-    atOnce();
+    quick = true;
     const mouse = userEvent.setup();
     await mouse.pointer([{ target: makeButton(), keys: '[MouseLeft]' }]);
     const row = screen.getByText('Goal');
     await mouse.pointer([{ target: row, keys: '[MouseLeft]' }]);
     expect(says()).toBe('Make it a…');
-    now += 600;
+    skew += 600;
     await mouse.pointer([{ target: row, keys: '[MouseLeft]' }]);
     expect(says()).toBe('Goal');
     // On Add goal, on Back, or on the space around it.
@@ -222,7 +226,7 @@ describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
     expect(says()).toBe('Goal');
     expect(t.close).not.toHaveBeenCalled();
     expect(await added(t.db, 'objective')).toEqual([]);
-    now += 600;
+    skew += 600;
     await mouse.pointer([{ target: button('Add goal'), keys: '[MouseLeft]' }]);
     await waitFor(async () => expect(await added(t.db, 'objective')).toMatchObject([{ title: 'Repaint the hallway' }]));
   });
@@ -271,6 +275,103 @@ describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
     await userEvent.click(makeButton());
     expect(screen.queryByText('Task in a project…')).toBeNull();
     expect(screen.getByText('Practice')).toBeVisible();
+  });
+});
+
+describe('What Make it a… keeps', () => {
+  it("a project made before the settings are read still ends with the stretch", async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Repaint the hallway');
+    // Every key at once, with nothing read between them.
+    act(() => {
+      fireEvent.keyDown(field(), { key: 'Enter', altKey: true });
+    });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Project' }));
+    fireEvent.submit(field().form!);
+    await screen.findByText('Added project Repaint the hallway, Dec 1 to Dec 31.');
+    expect(await added(t.db, 'project')).toMatchObject([{ end: '2026-12-31' }]);
+  });
+
+  it("the date fields stay open as an end that has gone by is changed, from Ends and back to the name, where Enter adds it", async () => {
+    localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Repaint the hallway', notes: '', where: '', milestone: null, links: [], step: { kind: 'project', before: { where: '', milestone: null, week: null } }, making: { goal: '', newGoal: null, start: '', end: '2026-11-20', target: 30, per: 'day' } }));
+    await open();
+    await press('Add project');
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick an end date on or after the start.');
+    const ends = screen.getByRole('button', { name: /^Ends, / });
+    expect(ends).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: '2027-01-15' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Ends, Fri Jan 15/ })).toBeVisible();
+    expect(field()).toHaveFocus();
+  });
+
+  it('Back brings back the week chosen with the place, and says what it saves now, as focus stays in the name', async () => {
+    await open();
+    await userEvent.type(field(), 'Repaint the hallway');
+    await press('Add details');
+    await sendTo('Quarterly report');
+    await press('Add to next week');
+    await press('Hide details');
+    await makeIn('Kitchen renovation');
+    expect(says()).toBe('Kitchen renovation');
+    await userEvent.keyboard('{Escape}');
+    expect(says()).toBe('Quarterly report, next week');
+    await waitFor(() => expect(sheet().querySelector('.sr[aria-live="polite"]')).toHaveTextContent('Capture to Quarterly report.'), { timeout: 2000 });
+  });
+
+  it('a deadline and a day taken from the name go back into the words kept, which are all that is', async () => {
+    await open();
+    await userEvent.type(field(), 'Call mum by Friday');
+    await userEvent.click(await screen.findByRole('button', { name: /^Add this deadline: / }));
+    await waitFor(() => expect(field()).toHaveValue('Call mum'));
+    fireEvent.mouseDown(document.querySelector('.capoverlay')!);
+    cleanup();
+    await open();
+    expect(field()).toHaveValue('Call mum by Friday');
+  });
+
+  it("a day's Add task leaves the choice kept as it was, for the next Capture on its own", async () => {
+    await open();
+    await userEvent.type(field(), 'Repaint the hallway');
+    await make('Project');
+    cleanup();
+    await open('desktop', { day: '2026-12-03' });
+    expect(button('Save to Inbox')).toBeInTheDocument();
+    cleanup();
+    await open();
+    expect(says()).toBe('Project');
+  });
+
+  it("a press outside Send to's list shuts the list and not Capture", async () => {
+    const t = await open();
+    await press('Add details');
+    await userEvent.click(button('Send to, Inbox'));
+    quick = true;
+    const outside = document.querySelector('.capoverlay')!;
+    await userEvent.pointer([{ target: outside, keys: '[MouseLeft]' }]);
+    expect(screen.queryByRole('dialog', { name: 'Send to' })).toBeNull();
+    expect(t.close).not.toHaveBeenCalled();
+    skew += 600;
+    await userEvent.pointer([{ target: outside, keys: '[MouseLeft]' }]);
+    expect(t.close).toHaveBeenCalledOnce();
+  });
+
+  it.each(['', '#errand '])('with no name but “%s”, Add goal says it needs one, with focus in it, and typing one clears that', async (typed) => {
+    const t = await open('desktop', {}, {
+      seed: async (w) => {
+        await seed(w);
+        await w.create('task', { kind: 'one_off', title: 'Post the letter', tags: ['errand'], schedule: { type: 'once' } }, 't1');
+      },
+    });
+    if (typed) await userEvent.type(field(), typed);
+    await make('Goal');
+    await press('Add goal');
+    expect(screen.getByRole('alert')).toHaveTextContent('Give it a name.');
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveAccessibleDescription(typed ? 'Give it a name. Leaves out #errand' : 'Give it a name.');
+    await nothingSaved(t.db);
+    await userEvent.type(field(), 'Run', { initialSelectionStart: 0, initialSelectionEnd: 0 });
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -352,6 +453,14 @@ describe('Make it a… by keyboard alone', () => {
     expect(says()).toBe('Make it a…');
     await waitFor(() => expect(sheet().querySelector('.sr[aria-live="polite"]')).toHaveTextContent('List closed. Name: Buy paint and get.'), { timeout: 2000 });
     await nothingSaved(t.db);
+  });
+
+  it('Space chooses the row the arrows are on', async () => {
+    await open();
+    await userEvent.type(field(), 'Repaint the hallway');
+    await userEvent.keyboard(`${OPTION_ENTER}{ArrowUp} `);
+    expect(says()).toBe('Goal');
+    expect(field()).toHaveValue('Repaint the hallway');
   });
 
   it('a key held down does nothing more: Enter takes the row and saves nothing, and Esc goes back one step', async () => {

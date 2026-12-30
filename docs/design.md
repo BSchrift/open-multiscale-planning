@@ -386,12 +386,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
-  Capture's Add day and Add deadline stay links in its foot, beside Add details; at the larger text sizes, while the
-  list of tasks you have shows, Add deadline is in the details, as Time estimate is.
+  Capture's Add day and Add deadline stay links in its foot, beside Add details; on phone, while the list of tasks you
+  have shows, Add deadline is in the details, as Time estimate is.
 - **`DayField`** (`components/DayField.tsx`): a day in words, Tomorrow or Wed Dec 2, picked from the platform's own
   calendar and never typed, as every day in Capture is: Day, Deadline, and a project's Starts and Ends. On desktop it's a
   button that opens the calendar, named "Day, Tomorrow"; on phone the date input itself lies unseen over the words, so a
-  tap opens the system's picker. With no day it says Choose a day.
+  tap opens the system's picker. With no day it says Choose a day. Once a day is picked on desktop, `onPick` lets focus go
+  on from the button, which Enter would open again: Capture's goes back to the name, where Enter saves.
 - **`PlaceField`** (`components/editors/PlaceField.tsx`): where a task goes, as one field over the one list of places,
   `PlacePicker`: Capture's Send to. It holds the whole place, "Kitchen renovation, Order the cabinets". The list has a
   search, then the Inbox and One offs, each goal over its projects and No project, and No goal, with a project's milestones

@@ -304,7 +304,6 @@
 
 [data-layout='desktop'] .capacts > .chosen {
   flex: 0 1 auto;
-  order: -1;
 }
 
 [data-layout='desktop'] .capacts > .chosen:not(:only-child) {
@@ -356,6 +355,12 @@
   margin: 0 calc(-1 * var(--space-4));
   overflow-y: auto;
   border-block: 1px solid var(--hairline);
+}
+
+/* At the accessibility sizes each action under it has a line of its own, so it gives way only down to a task's name and
+   where it is, and the sheet scrolls to the last of them. */
+[data-layout='phone'] .capform.big > .pkopts {
+  min-height: calc(var(--lh-label) + var(--lh-meta) + var(--space-6));
 }
 
 /* A title wraps rather than being cut short, so it can be read whole at the larger text sizes. */

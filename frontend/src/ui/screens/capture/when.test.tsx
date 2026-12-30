@@ -129,6 +129,23 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.getByRole('button', { name: 'Undo' })).not.toHaveFocus();
   });
 
+  it('a day picked from the calendar on desktop gives focus back to the name, saying it, so Enter saves', async () => {
+    if (layout === 'phone') return;
+    const t = await open();
+    await userEvent.type(field(), 'Call mum');
+    await userEvent.click(addDay());
+    // As the calendar's arrows move, then as Enter picks one there.
+    fireEvent.input(day(), { target: { value: '2026-12-02' } });
+    expect(dayWords()).toBe('Tomorrow');
+    expect(field()).not.toHaveFocus();
+    fireEvent(day(), new Event('change', { bubbles: true }));
+    expect(field()).toHaveFocus();
+    await waitFor(() => expect(heard()).toHaveTextContent('Day, Tomorrow.'), { timeout: 2000 });
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText('Saved to Inbox, tomorrow')).toBeVisible();
+    expect(await tasks(t.db)).toMatchObject([{ title: 'Call mum' }]);
+  });
+
   it('Add day shows Day, empty and focused, with Clear day, and Add time once a day is chosen', async () => {
     await open();
     await userEvent.click(addDay());
@@ -716,7 +733,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(addTime()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
       expect(field()).toHaveValue('Call mum');
-      await waitFor(() => expect(dayField()).toHaveFocus());
+      // On desktop Enter on Day would open its calendar, so focus is in the name, where it saves, and the day is said.
+      await waitFor(() => expect(layout === 'desktop' ? field() : dayField()).toHaveFocus());
+      if (layout === 'desktop') await waitFor(() => expect(heard()).toHaveTextContent('Fri Dec 4 added. Name changed to Call mum.'), { timeout: 2000 });
     });
 
     it('offers nothing for words it doesn’t know, nor for a repeat', async () => {

@@ -66,6 +66,8 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
   const parent = open ? entries.find((e): e is MenuChoice => e !== 'separator' && e.id === open.id) : undefined;
   const [root] = useState(() => document.querySelector<HTMLElement>('[data-layout]') ?? document.body);
 
+  /** Whether the arrows or the mouse have moved from the item it opened on. */
+  const moved = useRef(false);
   const items = (panel: HTMLElement | null) => [...(panel?.querySelectorAll<HTMLElement>(':scope > [role="menuitem"]') ?? [])];
   /** Focuses the panel's first item, or the one with this id. */
   const focusIn = (panel: HTMLElement | null, id?: string) => {
@@ -125,7 +127,8 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     onChoose(e.id);
   };
   const onKey = (inSub: boolean) => (event: KeyboardEvent<HTMLDivElement>) => {
-    const typed = onType && event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
+    // Space chooses once the arrows have moved, and until then it's typed like the rest.
+    const typed = onType && event.key.length === 1 && !(event.key === ' ' && moved.current) && !event.metaKey && !event.ctrlKey && !event.altKey;
     // Enter held down would press the item that takes focus as this opens, and then the next.
     if (typed || (event.repeat && ['Enter', ' ', 'Escape'].includes(event.key))) {
       event.preventDefault();
@@ -151,6 +154,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     };
     const act = keys[event.key];
     if (!act) return;
+    moved.current = true;
     event.preventDefault();
     event.stopPropagation();
     act();
@@ -179,6 +183,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
               ? undefined
               : (event) => {
                   if (document.activeElement === event.currentTarget && (list !== entries || open?.id === (e.submenu ? e.id : undefined))) return;
+                  moved.current = true;
                   event.currentTarget.focus({ preventScroll: true });
                   if (list === entries) setOpen(e.submenu ? { id: e.id, focus: false } : null);
                 }

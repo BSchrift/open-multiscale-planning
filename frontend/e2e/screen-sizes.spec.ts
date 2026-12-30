@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { account, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
+import { account, dayBox, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
@@ -795,9 +795,9 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     const late = { schedule: { type: 'once', from: '2026-11-27', to: null }, next_due: '2026-11-27', deadline: true, planned_for: { from: '2026-11-28' } };
     await openSeeded(page, [...records, { type: 'task', id: 'late', fields: { kind: 'inbox', title: 'Send the forms back', estimate_min: 30, ...late } }]);
 
-    const fits = async (sheet: Locator, where: string) => {
+    const fits = async (sheet: Locator, where: string, shown = (name: string) => sheet.getByLabel(name, { exact: true })) => {
       for (const name of ['Day', 'Deadline']) {
-        const [field, clear] = [sheet.getByLabel(name, { exact: true }), sheet.getByRole('button', { name: `Clear ${name.toLowerCase()}` })];
+        const [field, clear] = [shown(name), sheet.getByRole('button', { name: `Clear ${name.toLowerCase()}` })];
         await field.scrollIntoViewIfNeeded();
         await expect(field).toBeInViewport({ ratio: 0.98 });
         await expect(clear).toBeInViewport({ ratio: 0.98 });
@@ -837,7 +837,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     for (const size of texts) {
       if (phone) await textSize(page, size);
       await screenStill(page);
-      await fits(sheet, `Capture at ${size}`);
+      await fits(sheet, `Capture at ${size}`, (name) => dayBox(sheet, name));
     }
   });
 }
@@ -878,7 +878,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await expect(rows).toHaveCount(4);
       for (const r of await rows.all()) await expect(r, where).toBeInViewport({ ratio: 1 });
       await page.clock.runFor(550);
-      await rows.filter({ hasText: row }).first().click();
+      await list.getByRole(phone ? 'button' : 'menuitem', { name: row, exact: true }).click();
       await page.clock.runFor(550);
     };
     const button = (name: string) => sheet.getByRole('button', { name, exact: true });

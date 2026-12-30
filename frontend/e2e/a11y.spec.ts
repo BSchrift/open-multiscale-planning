@@ -320,29 +320,29 @@ for (const scheme of ['light', 'dark'] as const) {
     const phone = info.project.name === 'phone';
     const { nav, errors } = await start(page, scheme, phone);
     await dialog(page, 'Capture', () => (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click());
-    // Make it a…'s list, the projects, a project's own fields with its dates, and what it leaves out.
-    const capture = async () => {
-      await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click();
-      await page.getByRole('dialog', { name: 'Capture', exact: true }).locator('.capmake').click();
-      await page.waitForTimeout(600);
-    };
-    const row = (name: string) => page.getByRole(phone ? 'button' : 'menuitem', { name, exact: true });
-    await capture();
+    // Make it a…'s list, the projects, and a project's own fields with its dates and what it leaves out. By keyboard, as a
+    // press on a list just opened does nothing for half a second.
+    const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
+    await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click();
+    await sheet.getByRole('slider', { name: 'Time estimate' }).press('PageUp');
+    await sheet.locator('.capmake').press('Enter');
     await screenStill(page);
     await check(page, "Make it a…'s list");
-    await row('Task in a project…').click();
+    const row = (name: string) => page.getByRole(phone ? 'button' : 'menuitem', { name, exact: true });
+    await row('Task in a project…').press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Task in a project' })).toBeVisible();
     await screenStill(page);
     await check(page, "Make it a…'s projects");
     await page.keyboard.press('Escape');
-    await page.getByRole('dialog', { name: 'Capture', exact: true }).getByRole('slider', { name: 'Time estimate' }).press('PageUp');
-    await page.getByRole('dialog', { name: 'Capture', exact: true }).locator('.capmake').click();
-    await page.waitForTimeout(600);
-    await row('Project').click();
-    await page.getByRole('button', { name: 'Change dates' }).click();
+    await sheet.locator('.capmake').press('Enter');
+    await row('Project').press('Enter');
+    await expect(sheet.getByText('Leaves out')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Change dates' }).press('Enter');
     await screenStill(page);
     await check(page, 'A project in Capture');
-    for (let i = 0; i < 2; i++) await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Capture', exact: true })).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+    await sheet.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await expect(sheet).toHaveCount(0);
 
     const inbox = nav.getByRole('button', { name: /^Inbox/ });
     await inbox.click();

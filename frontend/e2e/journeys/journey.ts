@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { chooseFromMenu, home, onMac } from '../platform';
 import { addTo, openCards, openGoal, openInGoal, pane, projectOpener, projectRow, taskRow, unfold } from '../seed';
+import { pastSetup } from '../setup';
 
 export { openCards, openGoal, pane };
 
@@ -28,17 +29,16 @@ export async function start(page: Page, when: Date) {
   return errors;
 }
 
-/** First-run setup: skip sign-in, keep the default unavailable hours, start with a goal. */
+/** First-run setup: skip sign-in, keep the default unavailable hours, and start with a goal on Plan. */
 export async function firstRun(page: Page, goal: string) {
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('group', { name: 'Unavailable, 10pm to 7am' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('textbox', { name: 'A goal or a thought' }).fill(goal);
-  await page.getByRole('button', { name: 'Add goal' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await pastSetup(page, true);
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await page.getByRole('textbox', { name: 'New goal' }).fill(goal);
+  await page.getByRole('textbox', { name: 'New goal' }).press('Enter');
+  await expect(page.getByText(goal).first()).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
 }
-
 
 /**
  * Opens a main area: a tab on desktop, a tab or a More row on phone. The phone has no Week, since its Today draws the

@@ -9,6 +9,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import electronPath from 'electron';
 import { captureLoaded } from '../../e2e/platform';
+import { pastSetup } from '../../e2e/setup';
 import type { ElectronBridge } from '../bridge';
 
 declare global {
@@ -45,14 +46,6 @@ const inbox = (page: Page) =>
   page.evaluate(() =>
     (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox'", []),
   );
-
-/** Through first-run setup without answering anything. */
-async function pastSetup(page: Page) {
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-}
 
 const visibleWindows = (electronApp: ElectronApplication) =>
   electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
@@ -112,12 +105,7 @@ test('runs a downloaded web bundle only when its signed release checks out', asy
 
 test('data survives a restart', async () => {
   let { app: first, page } = await launch();
-  // Through first-run setup without answering anything.
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { name: 'Start with one thing' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await pastSetup(page);
   await page.evaluate(() =>
     (window.multiscaleElectron as ElectronBridge).db.run("INSERT INTO meta (key, value) VALUES ('e2e', 'kept')", []),
   );
@@ -627,9 +615,7 @@ test('Appearance in Settings sets the native theme and the window background, an
       source: nativeTheme.themeSource,
       background: BrowserWindow.fromId(1)!.getBackgroundColor().toLowerCase(),
     }));
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await pastSetup(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
   const appearance = page.getByRole('group', { name: 'Appearance' });
   expect((await native(running)).source).toBe('system');

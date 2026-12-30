@@ -144,7 +144,7 @@ for (const [size, width] of [['largest', 390], ['largest', 320], ['usual', 390],
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     if (size === 'largest') await atLargest(page);
-    for (const [title, next] of [['Welcome', 'Skip'], ['Unavailable hours', 'Next'], ['Start with one thing', null]] as const) {
+    for (const [title, next] of [['Welcome', 'Skip'], ['Calendar and hours', 'Continue'], ["What's on your mind?", null]] as const) {
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
       await fits(page, title);
       if (next) await press(page, next);

@@ -165,7 +165,8 @@ Each feature area has its own page, so changes to different areas don't touch th
 - **Phone in the stack layer.** Two-device sync, photos and Google Calendar run at desktop size only; the phone's screens for them are the same components.
 - **Over-the-air updates and the Updates prompt** only appear in builds with a release feed, which the local layer doesn't have. `electron/updates.test.ts` and `src/core/updates.test.ts` cover the logic.
 - **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
-- **First run's Calendar step** needs a sign-in, so it's for the stack layer.
+- **Connecting Google Calendar in first run** is tested with stand-ins for Google and the server. The real consent needs a
+  sign-in, so it's for the stack layer.
 - **The phone's "future weeks" question** after moving a practice session in Schedule needs a touch drag of a session,
   or a tap on a suggested time on its day. On a 393×852 iPhone neither is in reach: with a session chosen, the sticky
   week with Compare days and the dock cover the whole day, so `PlanningUITests` moves the session by Compare days instead.

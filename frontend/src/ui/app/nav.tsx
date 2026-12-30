@@ -9,7 +9,7 @@
 // Each tab keeps its page and scroll: panes stay mounted but hidden. Tapping the tab you're on goes to its root.
 // Going to a tab, into a page and back out of it slides the screen the way the change went (motion.ts).
 
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { areaOn, DESKTOP_TABS, PHONE_TABS, tabForArea, tabLabel } from './registry';
 import type { AreaId, Layout, RouteParams, TabId } from './registry';
@@ -141,13 +141,17 @@ export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[
 
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;
+  // Where setup asked to go next, read once: planning, with what was typed, or Plan, for somebody setting up their own goals.
+  const then = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('setup.then');
+  useEffect(() => sessionStorage.removeItem('setup.then'), []);
   const [state, setState] = useState<NavState>(() => {
-    const opened = initial && { ...initial, area: areaOn(initial.area, layout) };
+    const first = then === 'goals' ? { area: 'plan' as AreaId, params: {} } : initial;
+    const opened = first && { ...first, area: areaOn(first.area, layout) };
     const tab = opened ? tabForArea(opened.area, layout) : 'today';
     return {
       tab,
       stacks: { [tab]: opened && opened.area !== tab ? [root(tab), opened] : [opened ?? root(tab)] },
-      flow: null,
+      flow: then === 'planning' ? { area: 'planning', params: {} } : null,
       topSignal: 0,
     };
   });

@@ -18,6 +18,19 @@ extension XCUIApplication {
         tap(webButton(startingWith: prefix), until: effect, file: file, line: line)
     }
 
+    /// Past first-run setup, signed out, with nothing typed.
+    func pastSetup() {
+        toCalendarAndHours()
+        tapWeb("Continue")
+        // The last step's field brings the keyboard up as it opens, which moves Skip, so a tap that missed goes again.
+        tapWeb("Skip", until: webButton("More"))
+    }
+
+    /// From Welcome to setup's second page.
+    func toCalendarAndHours() {
+        tapWeb("Skip", until: webButton("Continue"))
+    }
+
     /// Captures to the Inbox from the + button. Capture closes once the item is saved.
     func capture(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = captureField
@@ -244,9 +257,7 @@ extension SignedInUITests {
         }
         try XCTSkipIf(extensionsEnabled, "the network tests run once, with the extensions off")
         let app = launchApp()
-        app.tapWeb("Skip", until: app.webText("Unavailable hours"))
-        app.tapWeb("Next")
-        app.tapWeb("Skip", until: app.webButton("More"))
+        app.pastSetup()
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")

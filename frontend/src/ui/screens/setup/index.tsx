@@ -1,27 +1,32 @@
-// First run: sign in, connect Google Calendar, unavailable hours, then a first goal or capture. Finishing sets
-// setup_done_at, which syncs, so a second device that signs in here skips the rest.
+// First run: sign in, then the calendar and the hours nothing is planned in, so Does it fit? is right from the first task,
+// then what's on your mind, which opens week planning with those items. Finishing sets setup_done_at, which syncs, so a
+// second device that signs in here skips the rest.
 //
 // Its first page is also what a browser shows once signed out, to whoever opens the app there next, until someone signs
 // in. It's where the signing out finishes, begun in Settings or in a tab closed part way.
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { captureTitle } from '../../../core/captureTitle';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
 import { reached } from '../../../core/reached';
-import { CALENDAR_ID, getRecord, updateSettings } from '../../../core/records';
+import { updateSettings } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
-import { UnavailableList } from '../settings/Availability';
 import { EraseButton, notSynced } from '../settings/SignOut';
-import { useCalendarCall } from '../settings/useCalendarCall';
 import { Button } from '../../components/ds/Button';
+import { ListRow } from '../../components/ds/Layout';
+import { CalendarHours } from './CalendarHours';
+import './setup.css';
 
-type Step = 'welcome' | 'calendar' | 'hours' | 'start';
+type Step = 'welcome' | 'hours' | 'mind';
+const STEPS: readonly Step[] = ['welcome', 'hours', 'mind'];
+
+/** Where first run goes once setup is done, read once by the shell's navigation (app/nav.tsx). */
+export const AFTER_SETUP_KEY = 'setup.then';
 
 /**
  * Finishes signing out of a browser, and again once what was left has synced, but never during a sign-in, which it would
@@ -58,13 +63,11 @@ export default function Screen(props: ScreenProps) {
   const canSkip = platform.kind !== 'web' || import.meta.env.DEV;
   // Kept on this device, since signing in and connecting leave for the browser and the OS may close the app meanwhile.
   const [saved, setStep] = useStickyState<Step>('setup.at', 'welcome');
-  const { busy, call } = useCalendarCall();
   const { data } = useQuery(
     async (sql) => {
       const out = (await sync?.signingOut.state(sql)) ?? null;
       return {
         status: await syncStatus(sql),
-        calendar: await getRecord(sql, 'calendar', CALENDAR_ID),
         signingIn: !!(await getMeta(sql, META.signingIn)),
         out,
         left: sync && out ? (await sync.signingOut.unsynced()).length : 0,
@@ -76,12 +79,16 @@ export default function Screen(props: ScreenProps) {
   const out = data?.out ?? null;
   const signingOut = useSigningOut(out, data?.left ?? 0, !!data?.signingIn);
   const signedIn = !!data && !out && isSignedIn(data.status);
-  // Connecting needs a sign-in. Once it's connected, here or on another device, the step goes.
-  const steps: Step[] = ['welcome', ...(sync && signedIn && !data?.calendar?.connected ? (['calendar'] as const) : []), 'hours', 'start'];
-  // A step that went gives way to the one after it.
-  const step = out ? 'welcome' : !data || steps.includes(saved) ? saved : 'hours';
-  const index = steps.indexOf(step);
-  const [title, setTitle] = useState('');
+  // One kept from before the steps were these gives way to the hours.
+  const step = out ? 'welcome' : STEPS.includes(saved) ? saved : 'hours';
+  const index = STEPS.indexOf(step);
+  // Kept too, as connecting Google Calendar can leave the page and come back to it.
+  const [title, setTitle] = useStickyState('setup.typed', '');
+  const [items, setItems] = useStickyState<{ id: number; text: string }[]>('setup.items', []);
+  // Each item keeps its key when another is removed, so the rows below it don't rebuild.
+  const nextId = useRef(items.reduce((most, item) => Math.max(most, item.id + 1), 0));
+  const [said, setSaid] = useState('');
+  const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   // Focus follows the step, so keyboards and screen readers land on the new one. The last step focuses its field.
@@ -94,27 +101,39 @@ export default function Screen(props: ScreenProps) {
   useEffect(() => {
     if (signedOut) heading.current?.focus();
   }, [signedOut]);
-  const finish = useMutation(async (w, kind: 'goal' | 'capture' | null) => {
-    const text = title.trim();
-    const captured = captureTitle(title);
-    if (kind === 'goal' && text) await w.create('objective', { title: text, state: 'active' });
-    if (kind === 'capture' && captured) await w.create('task', { kind: 'inbox', title: captured });
+  const finish = useMutation(async (w, all: readonly string[]) => {
+    for (const line of all) {
+      const captured = captureTitle(line);
+      if (captured) await w.create('task', { kind: 'inbox', title: captured });
+    }
     await updateSettings(w, { setup_done_at: nowInstant(clock) });
     return true;
   });
-  const done = (kind: 'goal' | 'capture' | null) => {
+  const linesOf = (text: string) => text.split('\n').flatMap((line) => line.trim() || []);
+  // A pasted list becomes one item per line.
+  const addLines = (text: string) => {
+    const lines = linesOf(text);
+    if (!lines.length) return;
+    setItems([...items, ...lines.map((line) => ({ id: nextId.current++, text: line }))]);
+    setSaid(lines.length === 1 ? `Added ${lines[0]}` : `${lines.length} added`);
+  };
+  const add = () => {
+    addLines(title);
+    setTitle('');
+    field.current?.focus();
+  };
+  const done = (then: 'planning' | 'goals' | null) => {
+    const all = [...items.map((item) => item.text), ...linesOf(title)];
+    if (then) sessionStorage.setItem(AFTER_SETUP_KEY, then);
     setStep('welcome');
-    void finish.run(kind).then((saved) => saved && reached('app.setup.finished'));
+    setItems([]);
+    setTitle('');
+    void finish.run(then === 'planning' ? all : []).then((saved) => saved && reached('app.setup.finished'));
   };
   if (!data) return null;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
-  const back = (
-    <Button {...btn} type="button" onClick={() => setStep(steps[index - 1]!)}>
-      Back
-    </Button>
-  );
-  const next = (primary: boolean, label = 'Next') => (
-    <Button {...btn} variant={primary ? 'primary' : 'secondary'} type="button" onClick={() => setStep(steps[index + 1]!)}>
+  const go = (label: string, primary = true) => (
+    <Button {...btn} variant={primary ? 'primary' : 'secondary'} type="button" onClick={() => setStep('hours')}>
       {label}
     </Button>
   );
@@ -131,8 +150,8 @@ export default function Screen(props: ScreenProps) {
     );
   }
   return (
-    <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : ''}`}>
-      {!out && <p className="small quiet">{`Step ${index + 1} of ${steps.length}`}</p>}
+    <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : step === 'mind' ? ' mindstep' : ''}`}>
+      {!out && <p className="small quiet">{`Step ${index + 1} of ${STEPS.length}`}</p>}
       {step === 'welcome' && (
         <>
           <h1 ref={heading} tabIndex={-1}>
@@ -157,74 +176,97 @@ export default function Screen(props: ScreenProps) {
                 <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn({ again: !!out })}>
                   Sign in
                 </Button>
-                {!out && canSkip && next(false, 'Skip')}
+                {!out && canSkip && go('Skip', false)}
                 {out === 'pressed' && <EraseButton onErase={signingOut.finish} />}
               </>
             ) : (
-              next(true)
+              go('Next')
             )}
           </div>
         </>
       )}
-      {step === 'calendar' && sync && (
-        <>
-          <h1 ref={heading} tabIndex={-1}>
-            Google Calendar
-          </h1>
-          <p>Connect it to plan around your events and see your blocks in Google.</p>
-          <div className="row">
-            {back}
-            <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
-              Connect
-            </Button>
-            {next(false, 'Skip')}
-          </div>
-        </>
-      )}
-      {step === 'hours' && (
-        <>
-          <h1 ref={heading} tabIndex={-1}>
-            Unavailable hours
-          </h1>
-          <p className="quiet">Planning keeps these times free.</p>
-          <div className="card stack8">
-            <UnavailableList />
-          </div>
-          <div className="row">
-            {back}
-            {next(true)}
-          </div>
-        </>
-      )}
-      {step === 'start' && (
+      {step === 'hours' && <CalendarHours layout={layout} heading={heading} onBack={() => setStep('welcome')} onDone={() => setStep('mind')} />}
+      {step === 'mind' && (
         <form
           className="stack"
-          onSubmit={(event: FormEvent) => {
+          onSubmit={(event) => {
             event.preventDefault();
-            if (title.trim()) done('goal');
+            add();
           }}
         >
-          <h1>Start with one thing</h1>
-          <p className="quiet">A goal you're working toward, or anything on your mind.</p>
-          <input
-            className="field"
-            aria-label="A goal or a thought"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            autoFocus
-          />
-          <div className="row">
-            <Button {...btn} variant="primary" type="submit" disabled={!title.trim()}>
-              Add goal
-            </Button>
-            <Button {...btn} type="button" disabled={!title.trim()} onClick={() => done('capture')}>
-              Capture
+          {/* The last step focuses its field, which the question names. */}
+          <h1 id="mind-q">
+            What's on your mind?
+          </h1>
+          <div className="mindadd">
+            <input
+              ref={field}
+              className="field"
+              aria-labelledby="mind-q"
+              value={title}
+              enterKeyHint="enter"
+              onChange={(event) => setTitle(event.target.value)}
+              // Return in an empty field starts planning, as the filled button suggests; the form's Add is disabled then.
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing || title.trim() || !items.length) return;
+                event.preventDefault();
+                done('planning');
+              }}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData('text');
+                if (!text.includes('\n')) return;
+                event.preventDefault();
+                addLines(text);
+              }}
+              autoFocus
+            />
+            <Button type="submit" disabled={!title.trim()}>
+              Add
             </Button>
           </div>
+          {items.length > 0 && (
+            // WebKit drops a list's role when its bullets are hidden, so the role is given back.
+            <ul className="card mindlist" role="list" aria-label="On your mind">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <ListRow
+                    title={item.text}
+                    trailing={
+                      <Button
+                        variant="icon"
+                        className="plain"
+                        icon="close"
+                        type="button"
+                        label={`Remove ${item.text}`}
+                        onClick={() => {
+                          setItems(items.filter((x) => x.id !== item.id));
+                          setSaid(`Removed ${item.text}`);
+                          field.current?.focus();
+                        }}
+                      />
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="sr" role="status" aria-live="polite">
+            {said}
+          </div>
           <div className="row">
-            {back}
-            <Button {...btn} type="button" onClick={() => done(null)}>
+            <Button {...btn} type="button" onClick={() => setStep('hours')}>
+              Back
+            </Button>
+            <Button {...btn} variant="primary" type="button" disabled={!items.length && !title.trim()} onClick={() => done('planning')}>
+              Start planning
+            </Button>
+          </div>
+          <div className="row mindother">
+            <Button variant="quiet" type="button" onClick={() => done(null)}>
               Skip
+            </Button>
+            <Button variant="quiet" type="button" onClick={() => done('goals')}>
+              Set up goals myself
             </Button>
           </div>
         </form>

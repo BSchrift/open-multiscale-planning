@@ -22,11 +22,12 @@ const click = async (name: string) => userEvent.click(await screen.findByRole('b
 
 describe('first-run setup', () => {
   describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
-    it('signs in, sets unavailable hours, then starts with a goal', async () => {
+    it('signs in, says what the week has in it already, then plans from what is on their mind', async () => {
       const sync = fakeSync();
       const t = await renderScreen('setup', { layout, firstRun: true, sync });
       await syncState(t, null, 'sign_in_expired');
       expect(await heading('Welcome')).toBeVisible();
+      expect(screen.getByText('Step 1 of 3')).toBeVisible();
       await click('Sign in');
       expect(sync.signIn).toHaveBeenCalledOnce();
 
@@ -34,23 +35,25 @@ describe('first-run setup', () => {
       expect(await screen.findByText('Signed in')).toBeVisible();
       await click('Next');
 
-      expect(await heading('Google Calendar')).toBeVisible();
-      expect(screen.getByText('Step 2 of 4')).toBeVisible();
-      await click('Skip');
-
-      expect(await heading('Unavailable hours')).toBeVisible();
+      expect(await heading('Calendar and hours')).toHaveFocus();
+      expect(screen.getByText('Step 2 of 3')).toBeVisible();
+      // Today's own card waits until next week, and nothing in setup asks again.
+      await click('Skip for now');
+      expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+      expect(JSON.parse(localStorage.getItem('multiscale.today.skippedCalendar')!)).toBe('2026-11-02');
       const night = await screen.findByRole('group', { name: 'Unavailable, 10pm to 7am' });
       fireEvent.change(within(night).getByRole('slider', { name: 'To' }), { target: { value: '360' } });
       expect(await screen.findByRole('group', { name: 'Unavailable, 10pm to 6am' })).toBeVisible();
-      await click('Next');
+      await click('Continue');
 
-      expect(await heading('Start with one thing')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Add goal' })).toBeDisabled();
-      await userEvent.type(screen.getByRole('textbox'), 'Learn to bake bread');
-      await click('Add goal');
+      expect(await heading("What's on your mind?")).toBeVisible();
+      expect(screen.getByText('Step 3 of 3')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Start planning' })).toBeDisabled();
+      await userEvent.type(screen.getByRole('textbox'), 'Learn to bake bread{Enter}Buy flour');
+      await click('Start planning');
 
       await waitFor(async () => expect((await getSettings(t.db)).setup_done_at).toBe('2026-11-02T20:00:00Z'));
-      expect(await listRecords(t.db, 'objective')).toMatchObject([{ title: 'Learn to bake bread', state: 'active' }]);
+      expect((await listRecords(t.db, 'task')).map((x) => x.title)).toEqual(['Learn to bake bread', 'Buy flour']);
       expect((await getSettings(t.db)).availability[0]).toMatchObject({ from: 22 * 60, to: 6 * 60 });
     });
   });
@@ -65,11 +68,14 @@ describe('first-run setup', () => {
   it('can skip sign-in, and go back a step', async () => {
     await renderScreen('setup', { firstRun: true, sync: fakeSync() });
     await click('Skip');
-    // Connecting needs a sign-in, so there's no calendar step.
-    expect(await heading('Unavailable hours')).toHaveFocus();
-    expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    expect(await heading('Calendar and hours')).toHaveFocus();
+    // Connecting needs a sign-in, so there are the hours alone.
+    expect(screen.queryByText('Google Calendar')).toBeNull();
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
     expect(screen.getByText('Step 2 of 3').childNodes).toHaveLength(1);
+    await click('Continue');
+    expect(await heading("What's on your mind?")).toBeVisible();
+    await click('Back');
     await click('Back');
     expect(await heading('Welcome')).toBeVisible();
   });
@@ -102,38 +108,40 @@ describe('first-run setup', () => {
     }
   });
 
-  it('connects Google Calendar, and moves on once the connection arrives', async () => {
+  it('connects Google Calendar, and is there with it connected after the page has gone to Google and come back', async () => {
     const sync = fakeSync();
     const t = await renderScreen('setup', { firstRun: true, sync });
     await syncState(t, '2026-11-02T20:00:00Z', null);
     await click('Next');
-    expect(await heading('Google Calendar')).toHaveFocus();
+    await click('Continue');
+    await userEvent.type(await screen.findByRole('textbox'), 'Paint the fence{Enter}Call Sam');
+    await click('Back');
     await click('Connect');
     expect(sync.connectCalendar).toHaveBeenCalledOnce();
+    cleanup();
 
-    await act(() => t.write((w) => w.create('calendar', { connected: true }, CALENDAR_ID)));
-    expect(await heading('Unavailable hours')).toBeVisible();
-    expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    // The page loads again, as on the way back from Google.
+    const again = await renderScreen('setup', { firstRun: true, sync: fakeSync(), seed: (w) => w.create('calendar', { connected: true }, CALENDAR_ID) });
+    await syncState(again, '2026-11-02T20:00:00Z', null);
+    expect(await heading('Calendar and hours')).toBeVisible();
+    expect(screen.getByText('Connected')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+    await click('Continue');
+    expect(await screen.findByText('Paint the fence')).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('Call Sam');
+    await click('Start planning');
+    await waitFor(async () => expect(await listRecords(again.db, 'task')).toHaveLength(2));
+    expect(localStorage.getItem('multiscale.setup.items')).toBe('[]');
   });
 
-  it('skips the calendar step when it is already connected', async () => {
-    const t = await renderScreen('setup', { firstRun: true, sync: fakeSync(), seed: (w) => w.create('calendar', { connected: true }, CALENDAR_ID) });
-    await syncState(t, '2026-11-02T20:00:00Z', null);
-    await click('Next');
-    expect(await heading('Unavailable hours')).toBeVisible();
-  });
-
-  it('a capture goes to the Inbox', async () => {
+  it('counts setup finished and a first task, each once', async () => {
     const before = [timesReached('app.setup.finished'), timesReached('app.task.first')];
     const t = await renderScreen('setup', { firstRun: true });
     await click('Next');
-    await click('Next');
-    await userEvent.type(await screen.findByRole('textbox'), 'Paint the fence');
-    await click('Capture');
-    await waitFor(async () => expect((await getSettings(t.db)).setup_done_at).toBeTruthy());
-    expect(await listRecords(t.db, 'task')).toMatchObject([{ kind: 'inbox', title: 'Paint the fence' }]);
-    expect(await listRecords(t.db, 'objective')).toHaveLength(0);
-    // Both milestones, each once.
+    await click('Continue');
+    await userEvent.type(await screen.findByRole('textbox'), 'Paint the fence{Enter}Call Sam{Enter}');
+    await click('Start planning');
+    await waitFor(async () => expect(await listRecords(t.db, 'task')).toHaveLength(2));
     await waitFor(() => expect(timesReached('app.setup.finished') - before[0]!).toBe(1));
     expect(timesReached('app.task.first') - before[1]!).toBe(1);
   });
@@ -141,30 +149,20 @@ describe('first-run setup', () => {
   it('keeps a pasted capture to a length that syncs, as the capture field does', async () => {
     const t = await renderScreen('setup', { firstRun: true });
     await click('Next');
-    await click('Next');
+    await click('Continue');
     await userEvent.click(await screen.findByRole('textbox'));
     await userEvent.paste('word '.repeat(1000));
-    await click('Capture');
+    await click('Start planning');
     await waitFor(async () => expect(await listRecords(t.db, 'task')).toMatchObject([{ title: 'word '.repeat(400).trim() }]));
-  });
-
-  it('Enter in the field adds it as a goal', async () => {
-    const t = await renderScreen('setup', { firstRun: true });
-    await click('Next');
-    await click('Next');
-    await userEvent.type(await screen.findByRole('textbox'), 'Learn to bake bread{Enter}');
-    await waitFor(async () => expect(await listRecords(t.db, 'objective')).toHaveLength(1));
   });
 
   it('skipping the last step finishes with nothing added, and the app opens', async () => {
     const t = await renderApp({ firstRun: true });
     await click('Next');
-    await click('Next');
+    await click('Continue');
     await click('Skip');
+    await waitFor(async () => expect((await getSettings(t.db)).setup_done_at).toBeTruthy());
+    expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toEqual([]);
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
-    expect((await getSettings(t.db)).setup_done_at).toBeTruthy();
-    expect(await listRecords(t.db, 'objective')).toHaveLength(0);
-    // Today, as it draws, makes the task to plan the first stretch. Nothing else is there.
-    expect((await listRecords(t.db, 'task')).filter((task) => task.kind !== 'planning')).toHaveLength(0);
   });
 });

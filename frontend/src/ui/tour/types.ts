@@ -10,7 +10,7 @@ export interface Step {
   id: string;
   /** Light every part with the name as one, such as a row's two buttons. Otherwise the first in sight. */
   together?: boolean;
-  /** Other data-tour names to have in the same light, where one light can hold them. The first goes first if it can't. */
+  /** Other data-tour names to have in the same light, where one light can hold them. The first goes first if it can't, and the last is scrolled to with it. */
   with?: readonly string[];
   /** The side of the part to try first for the card. */
   side?: Side;

@@ -44,6 +44,9 @@ export const escBack = (on: GoBack): (() => void) =>
     },
   });
 
+/** A step through the history hasn't landed yet, whichever screen's Back took it: signing out goes from the app's to setup's. */
+let landing = false;
+
 const heldNow = () => Number((history.state as { navDepth?: unknown } | null)?.navDepth) || 0;
 
 /** What's open on top, such as Capture, a popup or a menu: not one hidden with the page it opened from. */
@@ -69,9 +72,10 @@ export function browserBack(on: GoBack): { sync(): void; stop(): void } {
   /** Something opened by itself and waits for a press to have its entry. */
   let waiting = false;
   /** A step this took through the history hasn't landed yet, or a Back is being answered. What else changed is read after. */
-  let going = false;
+  let going = landing;
   const go = (steps: number) => {
-    going = true;
+    going = landing = true;
+    addEventListener('popstate', () => void (landing = false), { once: true, capture: true });
     history.go(steps);
   };
   const wanted = () => on.depth() + (onTop() ? 1 : 0);

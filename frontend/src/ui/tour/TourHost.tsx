@@ -8,8 +8,9 @@ import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useOptionalNav } from '../app/nav';
 import { useApp } from '../app/store';
+import { useOver } from '../components/useDialogFocus';
 import { keepBy } from './keepBy';
-import { boxOf, clearOf, componentsOf, litBox, onShow, scrollerOf, settled, textSize, viewOf } from './find';
+import { boxOf, clearOf, componentsOf, litBox, onShow, scrollerOf, settled, showsWhole, textSize, viewOf } from './find';
 import { shutMenu, tell } from './menu';
 import { Card } from './Card';
 import { place, scrollFor } from './place';
@@ -407,6 +408,8 @@ function Running(props: { run: Run; onEnd(): void }) {
     text.current = textSize();
     const els = componentsOf(step.id, step.together);
     const scroller = els[0] && scrollerOf(els[0]);
+    // With the last of what's lit with it, such as the time over the button that takes it.
+    const near = step.with?.length ? componentsOf(step.with.at(-1)!).filter((el) => scrollerOf(el) === scroller) : [];
     const come = async () => {
       if (scroller && els[0]) {
         const from = scroller.scrollTop;
@@ -414,7 +417,7 @@ function Running(props: { run: Run; onEnd(): void }) {
         const most = scroller.scrollHeight - scroller.clientHeight;
         const view = viewOf(dialog.current!);
         const tall = tallIn(view, text.current);
-        const by = scrollFor(boxOf(els), clearOf(els[0], scroller), size, view, (tall ? roomFor(step.id as StepId, 'gap', tall) : GAP) + PAD, from, most - from);
+        const by = scrollFor(boxOf([...els, ...near]), clearOf(els[0], scroller), size, view, (tall ? roomFor(step.id as StepId, 'gap', tall) : GAP) + PAD, from, most - from);
         if (Math.abs(by) >= 1) {
           const passed = clock(scroller, GLIDE);
           for (let t = 0; t < 1; await frame()) {
@@ -485,8 +488,11 @@ function Running(props: { run: Run; onEnd(): void }) {
     tourOver(tour.id, 'skipped');
     void close(() => undefined);
   };
-  const keys = useRef({ next, back, skip, asking, last });
-  keys.current = { next, back, skip, asking, last };
+  /** Escape and Back: to the question, and from it back to the step. */
+  const away = () => (asking ? setAsking(false) : skip());
+  useOver(dialog, away);
+  const keys = useRef({ next, back, away, asking, last });
+  keys.current = { next, back, away, asking, last };
 
   // Before anything under it hears them: the app's own keys, such as undo's, wait for the tour.
   useEffect(() => {
@@ -498,8 +504,7 @@ function Running(props: { run: Run; onEnd(): void }) {
       if (event.repeat && ['Escape', 'Enter', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return event.preventDefault();
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (now.asking) setAsking(false);
-        else now.skip();
+        now.away();
       } else if (event.metaKey || event.ctrlKey || event.altKey) return;
       else if (event.key === 'Enter' && document.activeElement === tip.current) {
         event.preventDefault();
@@ -529,8 +534,7 @@ function Running(props: { run: Run; onEnd(): void }) {
       // Android's Back, which a browser may tell of only this way. Escape is a key, and never gets here.
       onCancel={(event) => {
         event.preventDefault();
-        if (asking) setAsking(false);
-        else skip();
+        away();
       }}
       // A browser closes it whatever's said, at a second Back with nothing pressed between. The page is the person's then.
       onClose={() => {
@@ -640,15 +644,15 @@ function Beside(props: { run: Run; onEnd(): void; onSkip(): void }) {
       const tall = tallIn(room, text.current);
       const guided = (high: number): Standing | null => (high ? { tall: high, room: (on) => roomFor(id, on, high), stand: (on, edge, aim) => standOn(id, on, edge, aim, room, high) } : null);
       let placed: { spot: Spot; guide: Place | null } | null = null;
+      // Until it's been drawn as a line, that's taken to fit, and it's measured as it is.
+      high.current[tip.current!.dataset.short ? 'least' : 'full'] = size.h;
+      const { full, least } = high.current;
       if (layout === 'phone') {
         // All of it's always on screen, above the keyboard if that's up: under the last row, with Mosa if there's the
         // height, at the foot of the screen with the rows scrolling over it, or where that would leave too few of them,
         // over the menu's own title.
         const seen = window.visualViewport;
         const floor = Math.min(room.h - room.bottom, seen ? seen.offsetTop + seen.height - room.top : Infinity);
-        // Until it's been drawn as a line, that's taken to fit, and it's measured as it is.
-        high.current[tip.current!.dataset.short ? 'least' : 'full'] = size.h;
-        const { full, least } = high.current;
         const under = (g: Standing | null) => foot + el.scrollTop + (g ? g.room('gap') : 8);
         const ways: [Standing | null, number][] = [...(tall ? [guided(tall), guided(Math.min(tall, 60))] : []).map((g): [Standing | null, number] => [g, full]), [null, full], [null, least]];
         const way = ways.find(([g, h]) => under(g) + h <= floor);
@@ -672,8 +676,11 @@ function Beside(props: { run: Run; onEnd(): void; onSkip(): void }) {
           const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)];
           return { ...a, x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
         });
-        // Clear of all of it, with Mosa or without. Where it can't be, the words on the rows are enough.
-        placed = [guided(tall), null].map((g) => place(all, size, room, GAP, step.side, g)).find(({ light, spot }) => spot.side && light.h === all.h) ?? null;
+        // Clear of all of it, with Mosa or without, or else as a line. Where even that can't be, the words on the rows are enough.
+        const ways: [Standing | null, number][] = [[guided(tall), full], [null, full], [null, least]];
+        const way = ways.map(([g, h]) => ({ ...place(all, { ...size, h }, room, GAP, step.side, g), h })).find(({ light, spot }) => spot.side && light.h === all.h);
+        setShort(!way || way.h < full);
+        placed = way ?? null;
       }
       const { r } = list;
       setBox(same(from(layout === 'phone' ? { ...shown, y: shown.y, h: Math.min(shown.h + PAD, list.h), r } : litBox([el], PAD))));
@@ -747,9 +754,9 @@ function Beside(props: { run: Run; onEnd(): void; onSkip(): void }) {
 const Light = ({ box }: { box: Box | null }) =>
   box ? <div className="tour-light" style={{ left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: box.r }} /> : <div className="tour-dark" />;
 
-/** The component with the others it's lit with, all of them first, then fewer. */
+/** The component with the others it's lit with, all of them first, then fewer. Only those that show whole count, such as a block on a calendar scrolled to it. */
 const withOthers = (step: Step, els: readonly HTMLElement[]): HTMLElement[][] =>
-  (step.with ?? []).map((_, i) => step.with!.slice(i).map((name) => componentsOf(name))).flatMap((others) => (others.every((o) => o.length) ? [[...els, ...others.flat()]] : []));
+  (step.with ?? []).map((_, i) => step.with!.slice(i).map((name) => componentsOf(name).filter(showsWhole))).flatMap((others) => (others.every((o) => o.length) ? [[...els, ...others.flat()]] : []));
 
 /** One light over them all, where it's no more than a part of the window and the card still has room beside it. */
 function together(box: Box, size: Size, room: View, side?: Step['side'], guide?: Standing | null) {

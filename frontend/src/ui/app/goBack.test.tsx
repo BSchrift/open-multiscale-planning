@@ -103,6 +103,32 @@ describe("the browser's Back", () => {
     expect(depth()).toBe(0);
   });
 
+  it('starts again on another screen, as setup does once signed out, without leaving the app over a step still landing', async () => {
+    let pages = 1;
+    const on = { depth: () => pages, page: () => document.body, back: () => void pages-- };
+    const first = browserBack(on);
+    fireEvent.pointerUp(document.body);
+    first.sync();
+    const [entry, go] = [depth(), vi.spyOn(history, 'go')];
+    let second: typeof first | undefined;
+    await popped(() => {
+      pages = 0;
+      first.sync();
+      first.stop();
+      second = browserBack(on);
+    });
+    const [steps, landed] = [go.mock.calls, depth()];
+    go.mockRestore();
+    // It's its own from there.
+    pages = 1;
+    fireEvent.pointerUp(document.body);
+    second!.sync();
+    const next = depth();
+    second!.stop();
+    // One step for the one entry. A browser takes a second as well, off the app.
+    expect({ entry, steps, landed, next }).toEqual({ entry: 1, steps: [[-1]], landed: 0, next: 1 });
+  });
+
   it('closes what is open over the page first, and the page after', async () => {
     await onDone('web');
     await waitFor(() => expect(depth()).toBe(1));

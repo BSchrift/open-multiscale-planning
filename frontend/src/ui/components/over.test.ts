@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 const UI = join(import.meta.dirname, '..');
 const ROLES = 'dialog|alertdialog|menu|listbox';
-const DRAWN = new RegExp(`(?<!\\[)role=("(${ROLES})"|\\{[^}]*'(${ROLES})')|<SearchList\\b`);
+const DRAWN = new RegExp(`(?<!\\[)role=("(${ROLES})"|\\{[^}]*'(${ROLES})')|<SearchList\\b|<dialog\\b`);
 const SAYS = /\b(useOver|useDialogFocus)(<\w+>)?\(/;
 /** Lists that are part of what holds them, which is what Back closes, and which has its own say. */
 const PART: Record<string, string> = {
@@ -25,7 +25,7 @@ describe('what opens over the page', () => {
   const drawing = files.map((f) => ({ f, text: readFileSync(join(UI, f), 'utf8') })).filter(({ text }) => DRAWN.test(text));
 
   it("says so, for the browser's Back to close", () => {
-    expect(drawing.map(({ f }) => f)).toEqual(expect.arrayContaining(['components/Menu.tsx', 'components/Sheet.tsx', 'components/SearchSelect.tsx', 'screens/settings/Tags.tsx']));
+    expect(drawing.map(({ f }) => f)).toEqual(expect.arrayContaining(['components/Menu.tsx', 'components/Sheet.tsx', 'components/SearchSelect.tsx', 'tour/TourHost.tsx', 'screens/settings/Tags.tsx']));
     expect(drawing.filter(({ f, text }) => !PART[f] && !SAYS.test(text)).map(({ f }) => f)).toEqual([]);
   });
 

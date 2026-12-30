@@ -318,7 +318,7 @@ Close or No with `data-esc`, and Esc presses that button. On the web the browser
 popup or menu at a time: whatever opens over the page calls `useOver`, as `useDialogFocus` and `Menu` do for theirs, and
 `components/over.test.ts` finds one that doesn't. A list under a field in a page closes first; in a popup, Capture and
 Process included, it goes with the popup. Process closes as its Exit does, but from Later's choices or the backlogs,
-which go back to the card.
+which go back to the card. In setup Back goes back a page of setup.
 
 ### Hours and zoom on desktop
 
@@ -714,7 +714,7 @@ is planned; and the first stretch. They're in `src/ui/tour`: what's lit and in w
 - **One part of the page is lit** and the rest dims. A card by it says what it's for and why. A press on Next goes on, and
   at a page's last step the tour steps aside for the person to do the page.
 - **Nothing it draws covers what's lit, its own words or a button**, and all of the card is on the screen, at every size
-  and the largest text (`e2e/tour/sizes.spec.ts`). Where the words don't fit, they scroll and the buttons stay.
+  and text (`e2e/tour/sizes.spec.ts`). Where the words don't fit, they scroll and the buttons stay.
 - **Something being used isn't covered or held up.** Beside an open menu the words go on the menu's own rows, the menu
   keeps its keys and every press, and choosing a row is what goes on. On a phone the card has focus there, so the keyboard
   waits until the field is pressed. Closed with nothing chosen, the menu is pointed out once more, then that item is left
@@ -725,7 +725,8 @@ is planned; and the first stretch. They're in `src/ui/tour`: what's lit and in w
   edge, does one thing in under five seconds, keeps still, and drops behind the edge as the person goes on. She never
   holds up a press, never speaks, and is hidden from screen readers. No two steps running have the same move. With
   reduced motion she's a held pose, and at the accessibility text sizes the words have her room.
-- **Skip is always there** and asks first, saying what's missed. Settings, Tutorials, shows any of the three again.
+- **Skip is always there** and asks first, saying what's missed. Escape and the browser's Back ask it too. Settings,
+  Tutorials, shows any of the three again.
 - **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
   signs in part way through setup.
 

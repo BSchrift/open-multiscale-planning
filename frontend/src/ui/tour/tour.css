@@ -2,7 +2,7 @@
    Mosa. The card is drawn behind its words, so it can come in while she's already on her way. */
 
 .tour {
-  --tour-width: 340px;
+  --tour-width: calc(340px * var(--text));
   --tour-pointer: 14px;
 
   position: fixed;
@@ -24,7 +24,7 @@
 }
 
 [data-layout='phone'] .tour {
-  --tour-width: 358px;
+  --tour-width: calc(358px * var(--text));
 }
 
 .tour::backdrop {

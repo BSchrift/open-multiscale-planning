@@ -122,6 +122,12 @@ export function onShow(name: string): HTMLElement | null {
   return seen(el, { left, top, right, bottom }) ? el : null;
 }
 
+/** All of its height is in sight, to a pixel or two. */
+export function showsWhole(el: HTMLElement): boolean {
+  const [box, clip] = [boxOf([el]), clipOf(el)];
+  return box.y >= clip.top - 2 && box.y + box.h <= clip.bottom + 2;
+}
+
 /** Nothing it's in is part way through moving, such as a page sliding in. */
 export const settled = (el: HTMLElement) =>
   !document.getAnimations().some((a) => {

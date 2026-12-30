@@ -6,6 +6,8 @@
 // in. It's where the signing out finishes, begun in Settings or in a tab closed part way.
 
 import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
 import { reached } from '../../../core/reached';
@@ -13,6 +15,7 @@ import { newId, updateSettings } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import { AT, goAfterSetup, linesOf, saveThoughts, TYPED, TYPING } from '../../app/afterSetup';
 import type { Thought } from '../../app/afterSetup';
+import { browserBack } from '../../app/goBack';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
@@ -26,6 +29,20 @@ import './setup.css';
 
 type Step = 'welcome' | 'hours' | 'mind';
 const STEPS: readonly Step[] = ['welcome', 'hours', 'mind'];
+
+/** On the web, the browser's Back goes back a page of setup, as its own Back does, rather than leaving the app. */
+function useBrowserBack(page: RefObject<HTMLElement | null>, depth: number, back: () => void) {
+  const { platform } = useApp();
+  const latest = useRef({ depth, back });
+  latest.current = { depth, back };
+  const history = useRef<ReturnType<typeof browserBack> | null>(null);
+  useEffect(() => {
+    if (platform.kind !== 'web') return;
+    const kept = (history.current = browserBack({ depth: () => latest.current.depth, page: () => page.current, back: () => flushSync(() => latest.current.back()) }));
+    return () => kept.stop();
+  }, [platform, page]);
+  useEffect(() => history.current?.sync(), [depth]);
+}
 
 /**
  * Finishes signing out of a browser, and again once what was left has synced, but never during a sign-in, which it would
@@ -81,6 +98,8 @@ export default function Screen(props: ScreenProps) {
   // One kept from before the steps were these gives way to the hours.
   const step = out ? 'welcome' : STEPS.includes(saved) ? saved : 'hours';
   const index = STEPS.indexOf(step);
+  const page = useRef<HTMLDivElement>(null);
+  useBrowserBack(page, index, () => setStep(STEPS[index - 1]!));
   // Kept too, as connecting Google Calendar can leave the page and come back to it.
   const [title, setTitle] = useStickyState(TYPING, '');
   const [items, setItems] = useStickyState<Thought[]>(TYPED, []);
@@ -152,7 +171,7 @@ export default function Screen(props: ScreenProps) {
     );
   }
   return (
-    <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : step === 'mind' ? ' mindstep' : ''}`}>
+    <div ref={page} className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : step === 'mind' ? ' mindstep' : ''}`}>
       {!out && <p className="small quiet">{`Step ${index + 1} of ${STEPS.length}`}</p>}
       {step === 'welcome' && (
         <>

@@ -375,6 +375,53 @@ test("asks at Back as at Escape, goes on at the next, and is over if it's closed
   await gone(page);
 });
 
+test("the browser's Back asks as Escape does, goes on at the next, and is only the app's own once it has gone", async ({ page }) => {
+  await planning(page);
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await at(page, 'skip');
+  await page.goBack();
+  await at(page, 'week-steps');
+  await main(page).click();
+  await at(page, 'inbox-process');
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await at(page, 'skip');
+  await page.waitForTimeout(400);
+  await tip(page).getByRole('button', { name: 'Skip it' }).click();
+  await gone(page);
+  // What's open over the page after it is closed as ever, and the page stays.
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  await expect(page.getByRole('dialog', { name: 'Process Inbox' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'Process Inbox' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Process 1 item' })).toBeVisible();
+});
+
+test("in setup, the browser's Back asks while a step is up, then goes back a page, with what was typed still there", async ({ page }) => {
+  await mind(page);
+  await page.waitForTimeout(400);
+  await page.goBack();
+  await at(page, 'skip');
+  await page.waitForTimeout(400);
+  await tip(page).getByRole('button', { name: 'Skip it' }).click();
+  await gone(page);
+  await page.keyboard.type('Book the boiler service');
+  await page.keyboard.press('Enter');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Calendar and hours' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Book the boiler service', { exact: true })).toBeVisible();
+  // The app after it has its own history to go back in.
+  await page.getByRole('button', { name: 'Set up goals myself' }).click();
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('button', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect.poll(() => page.evaluate(() => (history.state as { navDepth?: number } | null)?.navDepth ?? 0)).toBe(0);
+});
+
 /** Process open on two things, with the tutorial at where the first goes. */
 async function processing(page: Page, others = false) {
   await page.emulateMedia({ reducedMotion: 'reduce' });

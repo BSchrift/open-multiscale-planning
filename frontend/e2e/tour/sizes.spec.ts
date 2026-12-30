@@ -86,9 +86,16 @@ async function covered(page: Page) {
   return found;
 }
 
+/** The phone's largest text, or a computer's Large or Larger, and light or dark. */
+interface Look {
+  largest: boolean;
+  scheme: 'light' | 'dark';
+  text?: 'large' | 'larger';
+}
+
 /** A page of one size, and a check of each step as it's up: what she covers, and whether its words fit. */
-async function sized(page: Page, info: { phone: boolean; width: number; height: number; largest: boolean; scheme: 'light' | 'dark' }) {
-  const { phone, width, height, largest } = info;
+async function sized(page: Page, info: { phone: boolean; width: number; height: number } & Look) {
+  const { phone, width, height, largest, text } = info;
   test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
   test.skip(largest && !phone, "the phone's text size");
   test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
@@ -99,9 +106,11 @@ async function sized(page: Page, info: { phone: boolean; width: number; height: 
   await page.clock.setFixedTime(NOW);
   // From the start, as the phone's own setting is.
   if (largest) await page.addInitScript((css) => document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: css }))), LARGEST);
+  if (text) await page.addInitScript((size) => localStorage.setItem('multiscale.textsize', size), text);
   await page.goto('/');
   const found: string[] = [];
   const seen: string[] = [];
+  const shot = `${process.env.SHOTS_DIR}/${width}x${height}${largest ? '-largest' : text ? `-${text}` : ''}${info.scheme === 'dark' ? '-dark' : ''}`;
   const check = async (step: string) => {
     await at(page, step);
     await page.waitForTimeout(150);
@@ -115,12 +124,20 @@ async function sized(page: Page, info: { phone: boolean; width: number; height: 
     const next = (await tip(page).locator('.tour-main').boundingBox())!;
     if (next.y + next.height > height || next.x < 0 || next.x + next.width > width) found.push(`${step}: its button is off the screen`);
     await whole(step);
+    // The time a block would have is lit with the button that takes it only where all of it's there to see.
+    if (step === 'schedule-place') {
+      const [light, block] = await Promise.all([page.locator('.tour-light'), page.locator('[data-tour="schedule-block"]')].map(async (l) => (await l.first().boundingBox())!));
+      const time = (await page.locator('[data-tour="schedule-time"]').first().boundingBox())!;
+      // A small phone, or the largest text, has room only for the button.
+      if (!phone && (time.y < light!.y || time.y + time.height > light!.y + light!.height)) found.push(`${step}: the time isn't lit`);
+      if (block!.x < light!.x + light!.width && block!.x + block!.width > light!.x && light!.y + light!.height > height - 4 && block!.y > height) found.push(`${step}: it lights as far as a block that's off the screen`);
+    }
     // What the words say to press is in the light.
     if (step === 'stretch-dates' && !largest) {
       const [light, change] = await Promise.all([page.locator('.tour-light'), page.getByRole('button', { name: 'Change', exact: true })].map(async (l) => (await l.first().boundingBox())!));
       if (change!.x < light!.x || change!.y < light!.y || change!.x + change!.width > light!.x + light!.width || change!.y + change!.height > light!.y + light!.height) found.push(`${step}: Change isn't lit`);
     }
-    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${width}x${height}${largest ? '-largest' : ''}${info.scheme === 'dark' ? '-dark' : ''}-${step}.png` });
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${shot}-${step}.png` });
     await on(page);
   };
   /** All of the card, its buttons too, is on the screen. */
@@ -133,6 +150,7 @@ async function sized(page: Page, info: { phone: boolean; width: number; height: 
     await at(page, 'process-kinds');
     await page.waitForTimeout(300);
     await whole('process-kinds');
+    if (!(await tip(page).isVisible())) found.push('process-kinds: the card has no room');
     if (phone && !(await tip(page).evaluate((el) => el === document.activeElement))) found.push('process-kinds: the card has no focus, and the keyboard may be up');
     const { over } = await covered(page);
     for (const [name, n] of Object.entries(over)) found.push(`process-kinds: ${n}px over ${name}`);
@@ -156,10 +174,10 @@ async function sized(page: Page, info: { phone: boolean; width: number; height: 
     await page.waitForTimeout(100);
     await whole('process-kinds, scrolled');
     if (process.env.SHOTS_DIR) {
-      await page.screenshot({ path: `${process.env.SHOTS_DIR}/${width}x${height}${largest ? '-largest' : ''}${info.scheme === 'dark' ? '-dark' : ''}-process-kinds-end.png` });
+      await page.screenshot({ path: `${shot}-process-kinds-end.png` });
       if (phone) await page.locator('[data-tour="process-kinds"]').evaluate((el) => el.scrollTo(0, 0));
       await page.waitForTimeout(100);
-      await page.screenshot({ path: `${process.env.SHOTS_DIR}/${width}x${height}${largest ? '-largest' : ''}${info.scheme === 'dark' ? '-dark' : ''}-process-kinds.png` });
+      await page.screenshot({ path: `${shot}-process-kinds.png` });
     }
     await page.getByRole('option', { name: /^One offs/ }).click();
   };
@@ -195,14 +213,16 @@ const press = (l: Locator) => l.click();
 
 for (const [width, height] of [...PHONES, ...WIDER]) {
   // In dark at one size of each, since what's where is the same in both.
-  const dark = width === 393 || width === 1280 ? ([{ largest: false, scheme: 'dark' }] as const) : [];
-  for (const { largest, scheme } of [{ largest: false, scheme: 'light' }, { largest: true, scheme: 'light' }, ...dark] as const) {
-    const size = `${width} by ${height}${largest ? ', at the largest text' : ''}${scheme === 'dark' ? ', in dark' : ''}`;
+  const dark: Look[] = width === 393 || width === 1280 ? [{ largest: false, scheme: 'dark' }] : [];
+  const text: Look[] = width === 900 || width === 1440 ? (['large', 'larger'] as const).map((size) => ({ largest: false, scheme: 'light', text: size })) : [];
+  const looks: Look[] = [{ largest: false, scheme: 'light' }, { largest: true, scheme: 'light' }, ...dark, ...text];
+  for (const look of looks) {
+    const size = `${width} by ${height}${look.largest ? ', at the largest text' : look.text ? `, at ${look.text === 'large' ? 'Large' : 'Larger'}` : ''}${look.scheme === 'dark' ? ', in dark' : ''}`;
 
     test(`covers nothing in the first week, ${size}`, async ({ page }, info) => {
       test.skip(onMac, "the Mac app's build can't be made to look signed in");
       await signedIn(page);
-      const { check, menu, steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, largest, scheme });
+      const { check, menu, steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, ...look });
       await press(page.getByRole('button', { name: 'Next', exact: true }));
       await steps('hours-calendar', 'hours-free');
       await press(page.getByRole('button', { name: 'Skip for now' }));
@@ -222,7 +242,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     });
 
     test(`covers nothing as the week is planned, ${size}`, async ({ page }, info) => {
-      const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, largest, scheme });
+      const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, ...look });
       const left: Seed[] = [
         { type: 'task', id: 'left', fields: { kind: 'one_off', title: 'Fix the bathroom light', estimate_min: 45 } },
         { type: 'week_pick', id: `pick:${WEEK}:left`, fields: { week_start: WEEK, task_id: 'left', minutes: 45 } },
@@ -244,7 +264,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     });
 
     test(`covers nothing around the app, ${size}`, async ({ page }, info) => {
-      const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, largest, scheme });
+      const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, ...look });
       await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: [], over: 'skipped' })));
       await seed(page, [
         SET_UP,
@@ -257,7 +277,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     });
 
     test(`covers nothing in the first stretch, ${size}`, async ({ page }, info) => {
-      const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, largest, scheme });
+      const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, ...look });
       await opened(page, [
         SET_UP,
         { type: 'week_plan', id: `week:${WEEK}`, fields: { week_start: WEEK, finished_at: '2026-11-02T14:00:00.000Z' } },
@@ -298,11 +318,11 @@ async function around(page: Page) {
 }
 const her = (page: Page) => page.locator('.mosa');
 const drawing = (page: Page) => her(page).evaluate((e) => e.innerHTML);
-/** She's done what she does here, and is keeping still. */
+/** She's done what she does here, and is keeping still: for longer than she ever does part way through a move, which is under 0.9s. */
 const rests = (page: Page) =>
   expect(async () => {
     const was = await drawing(page);
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(1000);
     expect(was.length).toBeGreaterThan(1000);
     expect(await drawing(page)).toBe(was);
   }).toPass({ timeout: 12_000 });

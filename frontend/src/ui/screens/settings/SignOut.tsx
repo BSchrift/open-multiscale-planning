@@ -40,11 +40,14 @@ function reason(left: readonly string[], error: SyncErrorCode | null, upload: (i
 /** Asks as Delete does (DeleteQuestion.tsx): the question heads its sheet, and Cancel comes first, with focus. */
 function Question(props: { asks: string; line?: string | null; onCancel(): void; children: ReactNode }) {
   const id = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
+  // Without scrolling to it, so at the larger text sizes the question is read from its top.
+  useEffect(() => cancel.current?.focus({ preventScroll: true }), []);
   return (
     <Sheet label={props.asks} {...(props.line ? { describedBy: id } : {})} onClose={props.onCancel}>
       {props.line && <p id={id}>{props.line}</p>}
       <div className="delqacts">
-        <Button type="button" autoFocus onClick={props.onCancel}>
+        <Button ref={cancel} type="button" onClick={props.onCancel}>
           Cancel
         </Button>
         {props.children}

@@ -124,6 +124,7 @@ export function noSigningOut(): SigningOut {
     confirm: async () => undefined,
     finish: async () => true,
     signedIn: async () => undefined,
+    mark: async () => undefined,
   };
 }
 

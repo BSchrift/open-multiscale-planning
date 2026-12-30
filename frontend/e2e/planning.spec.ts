@@ -174,9 +174,8 @@ test("Review's Unscheduled lists each task to tick off or give a day, which Toda
   if (phone) {
     await expectTapTarget(circle.locator('xpath=..'));
     await expectTapTarget(addDay);
-    // The name's target takes in the time under it.
-    const name = list.getByRole('button', { name: 'Collect the sources, Project, 2 hours' });
-    await expectTapTarget(name.locator('xpath=..'));
+    // The name's target is its whole row, the time under it too.
+    await expectTapTarget(list.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Collect the sources done' }) }));
     const time = (await list.getByText('2h', { exact: true }).boundingBox())!;
     await page.mouse.click(time.x + time.width / 2, time.y + time.height / 2);
     await expect(page.getByRole('dialog', { name: 'Collect the sources' })).toBeVisible();
@@ -195,9 +194,10 @@ test("Review's Unscheduled lists each task to tick off or give a day, which Toda
   await expect(cal).toBeInViewport({ ratio: 1 });
   if (phone) await expectTapTarget(cal.getByRole('radio', { name: 'Monday, November 2' }));
   await cal.getByRole('radio', { name: 'Monday, November 2' }).click();
+  await cal.getByRole('button', { name: 'Add to today' }).click();
   await expect(cal).toHaveCount(0);
   await expect(list.getByRole('listitem').nth(1)).toContainText(long);
-  await expect(list.getByRole('button', { name: `Mon, change day: ${long}` })).toBeVisible();
+  await expect(list.getByRole('button', { name: `Today, change day: ${long}` })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button', { name: 'Mon Nov 2: 1h planned, 1 day task' })).toBeVisible();
   await circle.click();
   await expect(page.getByText('Marked Collect the sources done.')).toBeVisible();

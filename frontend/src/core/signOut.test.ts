@@ -7,9 +7,11 @@ import { getMeta, META, setMeta } from './db';
 import type { Db } from './db';
 import { transact } from './records';
 import { syncStatus } from './sync';
+import { SIGNED_OUT_KEY } from './signOut';
 import { fakeSyncServer } from './sync-testing';
 import { startAppSync } from './syncRunner';
 import type { AppSync } from './syncRunner';
+import { openTestDb } from '../platform/node-sqlite';
 import { createTestPlatform } from '../platform/testing';
 
 const NOW = '2026-11-02T15:00:00Z';
@@ -34,9 +36,12 @@ afterEach(() => {
 /** A browser: what it keeps, the server it syncs with, and each page the app opens in it. */
 async function browser({ app = false } = {}) {
   const kept = await createTestPlatform();
+  /** The browser's other database, for a load where it refuses the first (platform/web.ts). Everything else is shared. */
+  const second = await openTestDb();
   const clock = fixedClock(NOW);
   const servers = { a: fakeSyncServer({ now: () => clock.now() }), b: fakeSyncServer({ now: () => clock.now() }) };
   const net = { online: true, who: 'a' as 'a' | 'b', slow: null as null | (() => Promise<void>), uploads: true, body: null as null | Promise<void>, link: null as null | Promise<void> };
+  const deleted = new Set<string>();
   const requests: { url: string; body: string }[] = [];
   const went: string[] = [];
   const pages: AppSync[] = [];
@@ -61,11 +66,13 @@ async function browser({ app = false } = {}) {
     if (url === `${API}/files/download`) return late(JSON.stringify({ files: [{ id: 'photo-2', url: 'https://files.example.test/get' }] }), net.link);
     if (url === 'https://files.example.test/get') return late('a photo');
     const who = (init.headers as Record<string, string>).authorization === `Bearer ${jwt({ sub: 'user-a' })}` ? 'a' : 'b';
+    if (url === `${API}/account/delete`) return deleted.add(who), new Response(JSON.stringify({ state: 'deleting' }), { status: 202 });
+    if (deleted.has(who)) return new Response(JSON.stringify({ error: 'account_deleted' }), { status: 401 });
     return new Response(JSON.stringify(await servers[who].send(JSON.parse(init.body as string))));
   }
 
   /** Opens the app. closeAfter ends the page once that many reads and writes of what the browser keeps have run. */
-  function open(options: { closeAfter?: number } = {}) {
+  function open(options: { closeAfter?: number; db?: Db } = {}) {
     const page = { live: true, steps: 0, closeAfter: options.closeAfter ?? Infinity };
     // Once the page has closed, nothing it was doing goes on, though the step under way finishes.
     const step = <T>(work: () => Promise<T>): Promise<T> => {
@@ -79,7 +86,7 @@ async function browser({ app = false } = {}) {
     const sync = startAppSync(
       {
         ...kept,
-        db: gated(kept.db, ['all', 'get', 'run', 'transaction']),
+        db: gated(options.db ?? kept.db, ['all', 'get', 'run', 'transaction']),
         tokens: gated(kept.tokens, ['get', 'set', 'remove']),
         files: gated(kept.files, ['get', 'put', 'remove', 'ids', 'clear']),
         signInRedirectUri: `${HOME}auth/callback`,
@@ -100,10 +107,10 @@ async function browser({ app = false } = {}) {
     kept.openDeepLink(`${HOME}auth/callback?code=c&state=${state}`);
     await flush();
   }
-  const write = (title: string) => transact(kept.db, clock, (w) => w.create('task', { kind: 'inbox', title }));
-  const titles = async () => (await kept.db.all<{ title: string }>("SELECT json_extract(data, '$.title') AS title FROM records WHERE type = 'task'")).map((r) => r.title).sort();
+  const write = (title: string, db: Db = kept.db) => transact(db, clock, (w) => w.create('task', { kind: 'inbox', title }));
+  const titles = async (db: Db = kept.db) => (await db.all<{ title: string }>("SELECT json_extract(data, '$.title') AS title FROM records WHERE type = 'task'")).map((r) => r.title).sort();
   const stop = () => pages.splice(0).forEach((p) => p.stop());
-  return { kept, db: kept.db as Db, clock, servers, net, requests, went, open, signIn, write, titles, stop };
+  return { kept, db: kept.db as Db, second, clock, servers, net, requests, went, open, signIn, write, titles, stop };
 }
 
 /** One signed in, with a task that synced. */
@@ -298,7 +305,7 @@ describe('signing out of a browser', () => {
 
   it('gives up 10 seconds after the last sync stops moving, and goes on for as long as it moves', async () => {
     const b = await signedIn();
-    const ids = await Promise.all(['Write the report', 'Learn to bake bread'].map(b.write));
+    const ids = await Promise.all(['Write the report', 'Learn to bake bread'].map((title) => b.write(title)));
     b.net.slow = never;
     let done: Awaited<ReturnType<AppSync['signingOut']['start']>> | undefined;
     void b.app.sync.signingOut.start().then((answer) => (done = answer));
@@ -490,8 +497,13 @@ describe('signing out of a browser', () => {
         const safe = async () => !id || !!b.servers.a.record(id) || (await b.titles()).includes('Learn to bake bread');
         if (!agree) expect(await safe()).toBe(true);
 
-        // The first step is the press itself, on disk before anything else.
+        // Closed before it was noted, which comes after two reads, it was never pressed.
         const next = b.open();
+        if (closeAfter <= 2) {
+          expect(await out(b, next)).toBeNull();
+          b.stop();
+          continue;
+        }
         expect(await out(b, next)).not.toBeNull();
         if ((await out(b, next)) === 'pressed') void next.sync.signingOut.finish();
         await flush();
@@ -671,5 +683,288 @@ describe('signing out of a Mac or an iPhone, and erasing it', () => {
     await expectCleared(b);
     expect(b.kept.opened).toHaveLength(opened);
     b.stop();
+  });
+});
+
+// A browser refuses its first database on some loads, and the app then fills the second from the server. What happens to an
+// account on one happens to the other when it next opens, before anything of it is drawn.
+describe("the browser's other copy of a plan", () => {
+  /** The only title in b's plan. */
+  const THEIRS = 'Water the garden';
+  /** a's plan in both databases, with one change that never synced in the first if asked. The second is open. */
+  async function twoCopies(unsent: string | null) {
+    const b = await signedIn();
+    // b's, with more since than a wrote, so a pull that went on from a's place would miss the first.
+    await b.servers.b.send({ cursor: 0, changes: [{ ...fromPhone, id: 'b-first', fields: { ...fromPhone.fields, title: { v: THEIRS, c: other } } }] });
+    for (let i = 1; i <= 12; i++) await b.servers.b.send({ cursor: 0, changes: [{ type: 'memo', id: 'b-note', fields: { title: { v: `Draft ${i}`, c: `${1793631600000 + i}-000000-other` } } }] });
+    b.servers.b.requests.length = 0;
+    for (const title of ['one', 'two', 'three']) await b.write(title);
+    await b.app.sync.syncNow();
+    if (unsent) await b.write(unsent);
+    b.stop();
+    b.app.close();
+    const page = b.open({ db: b.second });
+    await page.sync.syncNow();
+    expect(await b.titles(b.second)).toContain('Paint the fence');
+    return { ...b, page };
+  }
+  type Two = Awaited<ReturnType<typeof twoCopies>>;
+
+  /** Opens a copy as the next load does, and reads whether its plan may show, then what it holds. */
+  async function next(b: Two, db: Db) {
+    b.stop();
+    const page = b.open({ db });
+    const state = await page.sync.signingOut.state(db);
+    const held = await b.titles(db);
+    await flush();
+    return { page, state, held };
+  }
+  const session = async (b: Two) => (await b.kept.tokens.get('auth.session')) !== null;
+
+  /** What each way of a's plan leaving does, on the open copy, with b signed in at the end but for a deletion. */
+  const leaving = {
+    'the account deleted': async (b: Two) => void (await b.page.sync.deleteAccount()),
+    'erased by Switch accounts': async (b: Two) => {
+      await b.kept.tokens.remove('auth.session');
+      await b.signIn(b.page.sync, 'b');
+      expect((await syncStatus(b.second)).lastError).toBe('other_account');
+      await b.page.sync.eraseAndSignIn();
+      await flush();
+    },
+    'signed out, and someone else signed in': async (b: Two) => {
+      const { left } = await b.page.sync.signingOut.start();
+      await b.page.sync.signingOut.confirm(left);
+      void b.page.sync.signingOut.finish();
+      await flush();
+      const back = b.open({ db: b.second });
+      await b.signIn(back.sync, 'b');
+      b.page = back;
+    },
+  };
+
+  it.each(['erased by Switch accounts', 'signed out, and someone else signed in'] as const)('%s, goes before anything shows, and what comes is theirs', async (how) => {
+    const b = await twoCopies(null);
+    await leaving[how](b);
+    expect(await b.titles(b.second)).toEqual([THEIRS]);
+    const { state, held } = await next(b, b.db);
+    expect(state).toBeNull();
+    expect(held.filter((title) => title !== THEIRS)).toEqual([]);
+    expect(await b.titles()).toEqual([THEIRS]);
+    expect(await session(b)).toBe(true);
+    // Nothing of a's went to b.
+    expect(b.servers.b.requests.flatMap((r) => r.changes)).toEqual([]);
+    b.stop();
+  });
+
+  it.each(['erased by Switch accounts', 'signed out, and someone else signed in'] as const)('%s, with a change that never synced, is asked about out of sight, and Cancel leaves it alone', async (how) => {
+    const b = await twoCopies('Never sent');
+    await leaving[how](b);
+    const { page, state } = await next(b, b.db);
+    // The page a signed out browser shows, with the Switch accounts question over it (ui/app/Shell.tsx).
+    expect(state).toBe('pressed');
+    expect((await syncStatus(b.db)).lastError).toBe('other_account');
+    expect(await page.sync.signingOut.unsynced()).toHaveLength(1);
+    expect(await b.titles()).toContain('Never sent');
+    // As that page does as it opens.
+    expect(await page.sync.signingOut.finish()).toBe(false);
+    expect(await session(b)).toBe(true);
+    await page.sync.signOut();
+    expect(await page.sync.signingOut.state(b.db)).toBe('pressed');
+    expect(await b.titles()).toContain('Never sent');
+
+    await b.signIn(page.sync, 'b');
+    await page.sync.eraseAndSignIn();
+    await flush();
+    expect(await page.sync.signingOut.state(b.db)).toBeNull();
+    expect(await b.titles()).toEqual([THEIRS]);
+    // And it's theirs on every load after.
+    expect((await next(b, b.db)).state).toBeNull();
+    expect(await b.titles()).toEqual([THEIRS]);
+    expect(await session(b)).toBe(true);
+    b.stop();
+  });
+
+  it('a sync that had read its place before it was erased brings all of theirs all the same', async () => {
+    const b = await twoCopies(null);
+    await leaving['erased by Switch accounts'](b);
+    b.stop();
+    // The sign-in is read twice as a page opens: to see whose it is, and by the sync, which has read a's place by then.
+    let release = () => {};
+    const get = b.kept.tokens.get;
+    let reads = 0;
+    b.kept.tokens.get = async (key) => {
+      if (key === 'auth.session' && ++reads === 2) await new Promise<void>((resolve) => (release = resolve));
+      return get(key);
+    };
+    const page = b.open({ db: b.db });
+    await flush();
+    release();
+    await flush();
+    expect(await page.sync.signingOut.state(b.db)).toBeNull();
+    expect(await b.titles()).toEqual([THEIRS]);
+    b.kept.tokens.get = get;
+    b.stop();
+  });
+
+  it("a plan taken over by Switch accounts is that person's: their sign-in running out later keeps it", async () => {
+    // One copy alone, signed out with a change left, where b then signs in and erases it.
+    const b = await signedIn();
+    b.net.online = false;
+    await b.write('Never sent');
+    await b.app.sync.signingOut.start();
+    b.app.close();
+    b.stop();
+    b.net.online = true;
+    const page = b.open();
+    await b.signIn(page.sync, 'b');
+    await page.sync.eraseAndSignIn();
+    await flush();
+    await b.write(THEIRS);
+    await page.sync.syncNow();
+    b.stop();
+    await b.kept.tokens.remove('auth.session');
+    const after = b.open();
+    expect(await out(b, after)).toBeNull();
+    expect(await b.titles()).toEqual([THEIRS]);
+    b.stop();
+  });
+
+  it('someone signed out here before, who takes the browser over by Switch accounts, stays signed in', async () => {
+    const b = await twoCopies(null);
+    // b signs in and out on an empty copy first.
+    await b.kept.tokens.remove('auth.session');
+    b.stop();
+    const empty = await openTestDb();
+    const once = b.open({ db: empty });
+    await b.signIn(once.sync, 'b');
+    await once.sync.signingOut.confirm([]);
+    void once.sync.signingOut.finish();
+    await flush();
+    b.stop();
+
+    const page = b.open({ db: b.second });
+    await b.signIn(page.sync, 'b');
+    await page.sync.eraseAndSignIn();
+    await flush();
+    expect(await b.titles(b.second)).toEqual([THEIRS]);
+    const { state } = await next(b, b.second);
+    expect(state).toBeNull();
+    expect(await session(b)).toBe(true);
+    b.stop();
+  });
+
+  it('the account deleted, goes without asking, unsent change and all', async () => {
+    const b = await twoCopies('Never sent');
+    await leaving['the account deleted'](b);
+    expect((await syncStatus(b.second)).lastError).toBe('account_deleted');
+    expect(await b.titles(b.second)).toEqual([]);
+    const { state, held } = await next(b, b.db);
+    expect({ state, held }).toEqual({ state: null, held: [] });
+    expect(await b.db.all('SELECT record_id FROM outbox')).toEqual([]);
+    expect(await getMeta(b.db, META.account)).toBeNull();
+    b.stop();
+  });
+
+  it('signed out itself before, but closed before it was erased, is caught up the same way', async () => {
+    for (const [unsent, how] of [[null, 'erased by Switch accounts'], ['Never sent', 'the account deleted']] as const) {
+      const b = await twoCopies(unsent);
+      await setMeta(b.db, META.signingOut, 'pressed');
+      await leaving[how](b);
+      const { state, held } = await next(b, b.db);
+      expect({ how, state, held: held.filter((title) => title !== THEIRS) }).toEqual({ how, state: null, held: [] });
+      // b stays signed in.
+      expect(await session(b)).toBe(how === 'erased by Switch accounts');
+      b.stop();
+    }
+  });
+
+  it("a deletion that can't be noted still erases the copy that's open", async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const b = await twoCopies(null);
+    const set = b.kept.tokens.set;
+    b.kept.tokens.set = async (key, value) => (key === SIGNED_OUT_KEY ? Promise.reject(new Error('QuotaExceededError')) : set(key, value));
+    await leaving['the account deleted'](b);
+    expect(await b.titles(b.second)).toEqual([]);
+    expect(await session(b)).toBe(false);
+    b.stop();
+    quiet.mockRestore();
+  });
+
+  it('noted by the first release that did, which said only that someone signed out, is signed out too', async () => {
+    const b = await twoCopies('Never sent');
+    await b.kept.tokens.remove('auth.session');
+    await b.kept.tokens.set(SIGNED_OUT_KEY, '1');
+    expect((await next(b, b.db)).state).toBe('pressed');
+    // Until someone signs in.
+    b.stop();
+    const page = b.open({ db: b.db });
+    await b.signIn(page.sync);
+    expect((await next(b, b.db)).state).toBeNull();
+    expect(await b.titles()).toContain('Never sent');
+    b.stop();
+  });
+
+  it("another account deleted meanwhile leaves this one's unsent change to be asked about", async () => {
+    const b = await twoCopies('Never sent');
+    await leaving['signed out, and someone else signed in'](b);
+    await b.page.sync.deleteAccount();
+    const { page, state } = await next(b, b.db);
+    expect(state).toBe('pressed');
+    expect(await page.sync.signingOut.finish()).toBe(false);
+    expect(await b.titles()).toContain('Never sent');
+    b.stop();
+  });
+
+  it('the same person signed back in, is there as they left it, and sends its unsent change', async () => {
+    const b = await twoCopies('Never sent');
+    await b.page.sync.signingOut.start();
+    await b.page.sync.signingOut.confirm([]);
+    void b.page.sync.signingOut.finish();
+    await flush();
+    const back = b.open({ db: b.second });
+    await b.signIn(back.sync);
+    const { state } = await next(b, b.db);
+    expect(state).toBeNull();
+    expect(await b.titles()).toContain('Paint the fence');
+    expect(Object.values(b.servers.a.values()).map((r) => r.title)).toContain('Never sent');
+    b.stop();
+  });
+
+  it.each([
+    ['the account deleted', null],
+    ['the account deleted', 'Never sent'],
+    ['erased by Switch accounts', null],
+    ['erased by Switch accounts', 'Never sent'],
+  ] as const)('%s, by a page closed after any step (%s), shows neither copy once it was noted', async (how, unsent) => {
+    let noted = 0;
+    // Whichever opens next, after the page closed at each step.
+    for (let step = 2; ; step++) {
+      const closeAfter = Math.floor(step / 2);
+      const b = await twoCopies(unsent);
+      if (how === 'erased by Switch accounts') {
+        await b.kept.tokens.remove('auth.session');
+        await b.signIn(b.page.sync, 'b');
+      }
+      b.page.page.steps = 0;
+      b.page.page.closeAfter = closeAfter;
+      void (how === 'the account deleted' ? b.page.sync.deleteAccount() : b.page.sync.eraseAndSignIn());
+      await flush();
+      const closed = !b.page.page.live;
+      // Noted, or erased from the copy that was open, which must not come first.
+      if ((await b.kept.tokens.get(SIGNED_OUT_KEY))?.includes('user-a') || !(await b.titles(b.second)).includes('Paint the fence')) {
+        noted++;
+        for (const db of step % 2 ? [b.second, b.db] : [b.db, b.second]) {
+          const { state, held } = await next(b, db);
+          // The plan may show only where it's not a's.
+          if (state === null) expect(held.filter((title) => title !== THEIRS)).toEqual([]);
+          // What never synced is kept until it's asked about, unless its account is gone.
+          if (db === b.db && unsent && how === 'erased by Switch accounts') expect(held).toContain(unsent);
+          if (how === 'the account deleted') expect(await b.titles(db)).toEqual([]);
+        }
+      }
+      b.stop();
+      if (!closed && step % 2) break;
+    }
+    expect(noted).toBeGreaterThan(10);
   });
 });

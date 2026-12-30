@@ -144,6 +144,8 @@ export interface WeekGridProps {
   editing?: boolean;
   /** How far its hours are zoomed in, as Week's Zoom in and Zoom out step them: a multiple of the usual hour. */
   zoom?: number;
+  /** In the corner over the hours, beside the days' headings: Week's zoom. The hours' column is then as wide as it. */
+  corner?: ReactNode;
   /** Time before ctx.earliest is greyed, its blocks stay put, and nothing moves into it. */
   lockPast?: boolean;
   /**
@@ -187,13 +189,15 @@ export const COLUMN_GAP = 4;
 // Shorter than this, a block draws no edge to change its length: the edge, at least 4px, would take more than a quarter
 // of it, and most presses would change its length instead of moving it. Shift and the arrow keys still do.
 const EDGE_MIN = 16;
+/** Shorter than this, a block has no room for two lines of its name, so it keeps to one, cut with "…". */
+const TWO_LINES = 36;
 const LANE_ROW = 28;
 /** A day's band shows this many rows at most, the last saying how many more there are. */
 const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
 /** An hour's height: taller while editing, and at the zoom chosen. */
-export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 26, zoom);
+export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 32, zoom);
 
 export function WeekGrid(props: WeekGridProps) {
   const { ctx, blocks, info = [], ghosts = [], lane = [], editing = false, lockPast = false } = props;
@@ -368,13 +372,16 @@ export function WeekGrid(props: WeekGridProps) {
 
   return (
     <div className="gridbox">
-      <div ref={grid} className={held ? 'grid drafting' : 'grid'} role="group" aria-label="Week calendar">
-        <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
-          {hours.map((h) => (
-            <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
-              {formatTimeOfDay(h * 60)}
-            </span>
-          ))}
+      <div ref={grid} className={`grid${props.corner ? ' cornered' : ''}${held ? ' drafting' : ''}`} role="group" aria-label="Week calendar">
+        <div className="gridgutter">
+          {props.corner && <div className="gridcorner">{props.corner}</div>}
+          <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
+            {hours.map((h) => (
+              <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
+                {formatTimeOfDay(h * 60)}
+              </span>
+            ))}
+          </div>
         </div>
         {days.map((date) => {
           const base = dayBaseAhead(date, 'project', ctx);
@@ -515,7 +522,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const lead = blockLead(state, b.result);
                   const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${alsoOf(b)}`;
                   // Under two lines tall, the title stays on one line rather than being cut through.
-                  const short = h < 30;
+                  const short = h < TWO_LINES;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const pills = props.tags && tagged.shown.length > 0;
                   const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${tagged.veiled ? ' veiled' : ''}${pills ? ' tagged' : ''}${railed ? ' railclear' : ''}${lift.risen(b.id)}`;
@@ -618,7 +625,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {held?.date === date && (
                   <div
                     ref={holdNew!.draftRef}
-                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
+                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < TWO_LINES })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
                     style={{ top: y(held.start), height: Math.max(13, y(held.end) - y(held.start)) }}
                     title={slotRange(held)}
                     aria-hidden="true"

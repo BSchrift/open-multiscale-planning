@@ -11,13 +11,13 @@ describe("a calendar's zoom", () => {
   it("has Today's four steps, as multiples of a calendar's usual hour", () => {
     // Today's hour is 30px: 30, 48, 72 and 96px an hour.
     expect(ZOOM.map((z) => hourHeight(30, z))).toEqual([30, 48, 72, 96]);
-    // Week's is 26px, or 40 while editing: each to a whole pixel.
-    expect(ZOOM.map((z) => hourHeight(26, z))).toEqual([26, 42, 62, 83]);
+    // Week's is 32px, or 40 while editing: each to a whole pixel.
+    expect(ZOOM.map((z) => hourHeight(32, z))).toEqual([32, 51, 77, 102]);
     expect(ZOOM.map((z) => hourHeight(40, z))).toEqual([40, 64, 96, 128]);
   });
 
   it('labels every other hour until an hour is drawn 48px tall, then every hour', () => {
-    expect(hourLabelStep(26)).toBe(2);
+    expect(hourLabelStep(32)).toBe(2);
     expect(hourLabelStep(47)).toBe(2);
     expect(hourLabelStep(48)).toBe(1);
     expect(hourLabelStep(128)).toBe(1);

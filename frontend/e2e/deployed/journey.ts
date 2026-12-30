@@ -117,9 +117,9 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // Once the times are worked out, which comes after the rows and moves them: the first with one has the week's first gap.
   await expect(lane.getByRole('button', { name: /\d[ap]m: / }).first()).toBeVisible();
   const time = lane.getByRole('button', { name: new RegExp(`\\d[ap]m: ${title}$`) });
-  // On the last day, at 7pm, 13 hours down a 26px-an-hour day from 6am.
+  // On the last day, at 7pm: 13 hours down the 17 a day has, from 6am, however tall the release draws them.
   const dragToLastDay = () =>
-    dragTo(page, card, () => ({ x: 20, y: 10 }), page.locator('[data-drop-date]').last(), (d) => ({ x: d.x + d.width / 2, y: d.y + 26 * 13 + 2 }));
+    dragTo(page, card, () => ({ x: 20, y: 10 }), page.locator('[data-drop-date]').last(), (d) => ({ x: d.x + d.width / 2, y: d.y + (d.height * 13) / 17 + 2 }));
   if (await time.count()) await time.click();
   else await dragToLastDay();
   // The toast with Undo shows once the change is saved, and goes after 5 seconds. Week takes the card away only once it

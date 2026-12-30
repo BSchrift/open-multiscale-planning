@@ -281,6 +281,12 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
 
+### Hours and zoom on desktop
+
+Today opens at 48px an hour. Week rests at 32px and edits at 40px, as planning's Schedule step does. Both keep the zoom
+chosen on the device. Its two buttons are quiet icons: at the end of Today's calendar heading, and in the corner over
+Week's hours, beside the days' headings.
+
 ### Short blocks close together
 
 - **A press counts for the block it's on.** A block is drawn at least 13px tall, 24px where it's dragged on phone, but

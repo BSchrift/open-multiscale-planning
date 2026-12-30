@@ -102,6 +102,8 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`the cards short blocks rise as pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.clock.install({ time: BREAD_DAY });
+    // At the smallest zoom, where blocks this short are too close to press one at a time.
+    await page.addInitScript(() => localStorage.setItem('multiscale.today.desktopZoom', '30'));
     await openSeeded(page, SHORT_BLOCKS);
     // What comes in above the day moves the blocks down, so it's in before one is pressed.
     await todayRead(page);

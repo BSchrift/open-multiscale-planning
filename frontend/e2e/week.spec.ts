@@ -3,7 +3,7 @@
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectOnTop, expectTapTarget, grabMouse, openSeeded, overNowLine, screenStill, textSize, touchDrag } from './seed';
+import { expectOnTop, expectTapTarget, grabMouse, openSeeded, overNowLine, saved, screenStill, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { isPhone, nowCard, openBlock, openStrip, pressDay, todayRead, waitingSheet } from './today';
 
@@ -259,14 +259,16 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   const summary = page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
   await expect(summary).toBeVisible();
   await expect(zoomOut).toBeDisabled();
-  expect(await drawn(summary)).toEqual({ top: 12 * 26, height: 26 });
+  expect(await drawn(summary)).toEqual({ top: 12 * 32, height: 32 });
+  // An hour's block keeps its name to one line, whole or ending in "…", never cut through a second.
+  expect(await summary.evaluate((b) => b.scrollHeight - b.clientHeight)).toBeLessThanOrEqual(0);
   // 1.6, 2.4 and 3.2 times the usual hour, as Today's 30, 48, 72 and 96px.
-  for (const hr of [42, 62, 83]) {
+  for (const hr of [51, 77, 102]) {
     await zoomIn.click();
     await expect.poll(() => drawn(summary)).toEqual({ top: 12 * hr, height: hr });
   }
   await expect(zoomIn).toBeDisabled();
-  for (const hr of [62, 42, 26]) {
+  for (const hr of [77, 51, 32]) {
     await zoomOut.click();
     await expect.poll(() => drawn(summary)).toEqual({ top: 12 * hr, height: hr });
   }
@@ -288,7 +290,14 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Move here' }).click();
-  await expect(page.getByRole('button', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
+  const moved = page.getByRole('button', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ });
+  await expect(moved).toBeVisible();
+  // The zoom is kept on this device: the app opened again draws the hours as they were left.
+  await expect.poll(() => drawn(moved)).toEqual({ top: 13 * 77, height: 77 });
+  await saved(page, 'Draft the summary');
+  await page.reload();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
+  await expect.poll(async () => Math.round((await tuesday.boundingBox())!.height)).toBe(17 * 77);
   expect(errors).toEqual([]);
 });
 
@@ -648,11 +657,11 @@ test('unscheduled: picked work waits above the week, a suggestion places it, Und
   await expect(card).toBeVisible();
 
   if (!phone) {
-    // Dragged by the mouse onto Thursday, 26px an hour from 6am: 8am.
+    // Dragged by the mouse onto Thursday, 32px an hour from 6am: 8am.
     const thu = (await page.locator('[data-drop-date="2026-11-05"]').boundingBox())!;
     const from = (await card.boundingBox())!;
     await grabMouse(page, { x: from.x + 20, y: from.y + 10 });
-    await page.mouse.move(thu.x + thu.width / 2, thu.y + 26 * 2 + 1, { steps: 8 });
+    await page.mouse.move(thu.x + thu.width / 2, thu.y + 32 * 2 + 1, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByRole('button', { name: /^Draft the summary, Thu Nov 5, 8am to 10am, Project\./ })).toBeVisible();
     await expect(card).toHaveCount(0);

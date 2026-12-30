@@ -126,6 +126,19 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       const tall = await columns.evaluateAll((all) => all.map((c) => (c.querySelector('.pasttime')?.getBoundingClientRect().height ?? 0) / c.getBoundingClientRect().height));
       expect(tall.map((t) => (t > 0.99 ? 'all' : t > 0 ? 'part' : 'none'))).toEqual(['all', 'all', 'part', 'none', 'none', 'none', 'none']);
       await noSideways(page, 'Week');
+      // Zoom out and Zoom in are over the hours: clear of the first day, and of the first hour under them.
+      const weekZoom = await box(pane(page, 'Week').getByRole('group', { name: 'Calendar zoom' }));
+      expect(weekZoom.x + weekZoom.width).toBeLessThanOrEqual((await box(pane(page, 'Week').locator('.colhead').first())).x);
+      expect(weekZoom.y + weekZoom.height).toBeLessThanOrEqual((await box(pane(page, 'Week').locator('.hours span').first())).y);
+      // Today's are at the end of its calendar's heading and inside it, on one line with Calendar and List where there's room.
+      await go(page, 'Today');
+      const head = pane(page, 'Today').locator('.tlhead');
+      const [headAt, view, dayZoom] = [await box(head), await box(head.getByRole('group', { name: 'Timeline view' })), await box(head.getByRole('group', { name: 'Calendar zoom' }))];
+      if (headAt.width >= 300) {
+        expect(Math.abs(view.y + view.height / 2 - (dayZoom.y + dayZoom.height / 2))).toBeLessThanOrEqual(1);
+        expect(view.x + view.width).toBeLessThanOrEqual(dayZoom.x);
+      }
+      expect(dayZoom.x + dayZoom.width).toBeLessThanOrEqual(headAt.x + headAt.width);
     }
 
     // An empty Inbox, its items moved to One offs, reads down one edge, from its title.

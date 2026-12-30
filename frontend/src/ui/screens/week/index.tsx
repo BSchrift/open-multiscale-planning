@@ -15,7 +15,7 @@ import type { LocalDate } from '../../../core/types';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
-import { useApp, useQuery, useToday } from '../../app/store';
+import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
 import { loadPlanCard } from '../today/data';
@@ -94,8 +94,9 @@ export default function WeekScreen(props: ScreenProps) {
   // above the list, and coming later it would move the list from under the mouse.
   const cardInput = useQuery((sql, c) => loadPlanCard(sql, c), []).data;
   const shared = useWeekScreen(props, 'week', undefined, !!cardInput);
-  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week. Phone pinches its day instead.
-  const [zoom, setZoom] = useState(ZOOM[0]!);
+  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week, and kept on this
+  // device. Phone pinches its day instead.
+  const [zoom, setZoom] = useStickyState('week.desktopZoom', ZOOM[0]!);
   if (!shared || !cardInput) return null;
   // Keyed by week, so what's open on one week doesn't carry to the next. On phone, Week is Today's (areaOn), so this is
   // never reached there.

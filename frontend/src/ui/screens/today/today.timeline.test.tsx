@@ -412,12 +412,24 @@ describe('the timeline', () => {
     await taskPopup('Write the report');
   });
 
-  it('zooms in and out', async () => {
-    await open(day);
+  it('opens at 48px an hour, labelled every hour, zooms in and out, and keeps the zoom chosen on this device', async () => {
+    const { unmount } = await open(day);
+    const day9 = () => document.querySelector<HTMLElement>('.day')!;
+    const px = () => parseFloat(day9().style.height) / 15;
     const out = await screen.findByRole('button', { name: 'Zoom out' });
+    // The day drawn is 15 hours, 7am to 10pm.
+    expect(px()).toBe(48);
+    expect(screen.getByText('8am')).toBeInTheDocument();
+    await userEvent.click(out);
+    expect(px()).toBe(30);
     expect(out).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(out).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(px()).toBe(72);
+    unmount();
+    await open(day);
+    await screen.findByRole('button', { name: 'Zoom out' });
+    expect(px()).toBe(72);
   });
 
   it("on phone, the zoom and the list are in Today's menu, so nothing sits over the day", async () => {
@@ -439,7 +451,7 @@ describe('the timeline', () => {
     expect(await screen.findByRole('slider', { name: /^Write the report, 4pm to 5pm/ })).toBeVisible();
   });
 
-  it('on desktop, the zoom buttons sit beside Calendar and List, out of the calendar, and only with it', async () => {
+  it('on desktop, the zoom buttons end the timeline heading, after Calendar and List, out of the calendar, and only with it', async () => {
     const layout = 'desktop';
     await open(day, { layout });
     const zoom = await screen.findByRole('group', { name: 'Calendar zoom' });
@@ -448,6 +460,7 @@ describe('the timeline', () => {
     const view = screen.getByRole('group', { name: 'Timeline view' });
     expect(zoom.closest('.tlhead')).not.toBeNull();
     expect(zoom.closest('.tlhead')).toBe(view.closest('.tlhead'));
+    expect(view.compareDocumentPosition(zoom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('.day')).not.toContainElement(zoom);
     await userEvent.click(within(view).getByRole('button', { name: 'List' }));
     expect(screen.queryByRole('group', { name: 'Calendar zoom' })).toBeNull();

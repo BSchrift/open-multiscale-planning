@@ -3,8 +3,8 @@
 // planning's, with the block's section at its top. A planned week's plan changes in planning, opened on Schedule. One
 // thing at a time waits on the grid to drag, resize or move with the keys, with Place here or Move here above it: a
 // task from Find a time, a card's Choose a time, a block's Move… Choose a time, or planning from Choose another time,
-// which the week arrows carry to another week. Zoom out and Zoom in above the grid step its hours as Today's calendar
-// does.
+// which the week arrows carry to another week. Zoom out and Zoom in, in the corner over the hours, step them as
+// Today's calendar does.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
@@ -580,13 +580,10 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
                 />
               </section>
             )}
-            {/* Above the grid's right corner, as Today's are above its calendar, so they never cover a block. */}
-            <div className="wkzoom">
-              <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
-            </div>
             <HoldWeekGrid
               ctx={model.ctx}
               zoom={props.zoom}
+              corner={<ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />}
               blocks={gridBlocks}
               tags={cal}
               info={model.info}

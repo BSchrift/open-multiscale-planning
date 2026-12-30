@@ -74,6 +74,8 @@ export const PHONE_ZOOM = 72;
 const HOUR_PX = 30;
 /** An hour's height at each of the zoom buttons' steps: 30, 48, 72 and 96px. */
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
+/** Desktop's hour until a zoom is chosen: each hour labelled, and half an hour tall enough for a block's name. */
+const OPEN_ZOOM = ZOOM[1]!;
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
  * changes it, where today opens, and Start something.
@@ -155,7 +157,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const phone = layout === 'phone';
   const pd = phone ? props.phoneDay : undefined;
   const [stickyView, setView] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
-  const [localPh, setLocalPh] = useState(ZOOM[0]!);
+  // Its own key: the phone's pinch keeps 'today.zoom', as a multiple.
+  const [localPh, setLocalPh] = useStickyState('today.desktopZoom', OPEN_ZOOM);
   const view = pd?.view ?? stickyView;
   const ph = pd?.ph ?? localPh;
   const setPh = pd?.setPh ?? setLocalPh;
@@ -751,6 +754,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const box = boxOf(i);
           const height = box.bottom - box.top;
           const compact = height < 24 ? ' compact' : '';
+          // Half an hour at desktop's first size is 23px, room on its one line for its time, and an edge to drag.
+          const roomy = height >= (phone ? 24 : 23);
           const apart = overlaps(i);
           const lane = laneOf.get(i.id);
           const shape = lane && shapes.get(lane.group);
@@ -775,7 +780,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           // Its press area on phone, and the button's on it.
           const past = phone && i.block ? reach(box, boxes) : null;
           const area = past && { '--up': `${past.up}px`, '--down': `${past.down}px`, '--tall': `${height}px` };
-          const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
+          const time = (pd ? height >= SECOND_LINE[layout] : !phone && roomy) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
               <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${filtering ? ' veiled' : ''}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
@@ -817,7 +822,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               title={i.time}
               style={{ ...style, ...area }}
               aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
-              aria-describedby={helpOf(move, resize, !!compact)}
+              aria-describedby={helpOf(move, resize, !roomy)}
               // The release after a drag also clicks the block; press() stops that click before it gets here.
               onClick={clicked(i)}
               onPointerDown={move ? press(i, 'move') : phone && menuOf(i) ? hold(i) : undefined}
@@ -836,7 +841,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               </span>{' '}
               {said}
               {pills(i)}
-              {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
+              {resize && !phone && roomy && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
               {resize && phone && !compact && (
                 <span className="rz" aria-hidden="true" onPointerDown={press(i, 'resize')}>
                   <i />
@@ -1106,9 +1111,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         <div className="between tlhead">
           <h3>Timeline</h3>
           <div className="row">
-            {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
-            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
             <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+            {/* Last, so Calendar and List stay put as they come and go. */}
+            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
           </div>
         </div>
       )}

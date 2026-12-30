@@ -50,8 +50,8 @@ describe('Notes', () => {
     // The search comes before every list.
     expect(search.compareDocumentPosition(screen.getByRole('heading', { level: 2, name: 'All notes' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const paint = row(/^Paint for the hall/);
-    expect(paint).toHaveAccessibleDescription('From the tin in the garage. Saved Nov 2 · 1 photo');
-    expect(row(/^Bike tyres/)).toHaveAccessibleDescription('700x28c, 85 psi Saved Dec 1');
+    expect(paint).toHaveAccessibleName('Paint for the hall: Pale Oat, eggshell From the tin in the garage. Saved Nov 2 · 1 photo');
+    expect(row(/^Bike tyres/)).toHaveAccessibleName('Bike tyres 700x28c, 85 psi Saved Dec 1');
     // No checkbox and no count: nothing here is ticked or due.
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
@@ -222,7 +222,7 @@ describe('a note open', () => {
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Bike tyres.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('tyres'))).toMatchObject({ home: { type: 'project', id: 'p1' }, show_on: '2026-11-20' });
-    expect(screen.getByRole('button', { name: /^Bike tyres/ })).toHaveAccessibleDescription('700x28c, 85 psi Saved Dec 1 · Kitchen redo · On Today Nov 20');
+    expect(screen.getByRole('button', { name: /^Bike tyres/ })).toHaveAccessibleName('Bike tyres 700x28c, 85 psi Saved Dec 1 · Kitchen redo · On Today Nov 20');
   });
 
   it("finds a home in Belongs to by each word's start, ignoring accents, never from inside a word", async () => {

@@ -27,6 +27,8 @@ import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };
+/** Takes Delete note off a note that isn't made yet. */
+const NOTHING_TO_DELETE: object = { remove: undefined };
 const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task', home: null, inbox: true };
 
 /** close's refocus is false once the note has left where it was opened from, as after Delete note, for Undo to take focus. */
@@ -193,8 +195,9 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       hideForm={picking && phone}
       top={<p className="small quiet">{adding ? 'New note' : memo.saved_on ? `Note · saved ${formatDate(memo.saved_on)}` : 'Note'}</p>}
       error={error}
-      {...(adding ? {} : { remove: { label: 'Delete note', run: deleteIt } })}
+      remove={{ label: 'Delete note', run: deleteIt }}
       save={{ ref: saveRef, submit }}
+      {...(adding ? NOTHING_TO_DELETE : {})}
     >
       <div className="popfield">
         <span id={ids.belongs}>Belongs to</span>

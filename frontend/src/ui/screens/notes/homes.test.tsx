@@ -62,8 +62,8 @@ describe('a note outlives its home', () => {
     });
     const tiles = await screen.findByRole('button', { name: /^Tiles: 10x10 white/ }, { timeout: 5000 });
     // Only once the homes are read does the goal's name show on its note.
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Paint for the hall/ })).toHaveAccessibleDescription('Saved Nov 2 · Home'));
-    expect(tiles).toHaveAccessibleDescription('Saved Nov 2');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Paint for the hall/ })).toHaveAccessibleName('Paint for the hall: Pale Oat Saved Nov 2 · Home'));
+    expect(tiles).toHaveAccessibleName('Tiles: 10x10 white Saved Nov 2');
     await userEvent.click(tiles);
     const popup = await screen.findByRole('dialog', { name: 'Note: Tiles: 10x10 white' });
     expect(within(popup).getByRole('button', { name: 'Belongs to Notes · On its own' })).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('Today', () => {
     });
     const card = await screen.findByRole('region', { name: 'Notes for today' }, { timeout: 5000 });
     expect(within(card).getAllByRole('button').map((b) => b.querySelector('.ntitle')?.textContent)).toEqual(['Shoe size 44']);
-    expect(within(card).getByRole('button', { name: /^Shoe size 44/ })).toHaveAccessibleDescription('Saved Nov 2 · Morning run · On Today now');
+    expect(within(card).getByRole('button', { name: /^Shoe size 44/ })).toHaveAccessibleName('Shoe size 44 Saved Nov 2 · Morning run · On Today now');
     expect(within(card).queryByRole('checkbox')).toBeNull();
     expect(screen.queryByText('Gate code')).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: /^Shoe size 44/ }));

@@ -1,4 +1,4 @@
-// A note's row, read as its title with its first line and saved line as its description, and a list of them that opens
+// A note's row, named with the words on it, its title first, then its first line and saved line, and a list of them that opens
 // each in its popup: Notes draws the rows, and the places a note's home shows it draw the list. Given colourOf, a row's
 // tags show as pills at the end of its saved line.
 
@@ -73,8 +73,7 @@ export function NoteRowButton(props: {
       ref={props.rowRef}
       className="nrow"
       type="button"
-      aria-labelledby={`${id}t`}
-      aria-describedby={`${line ? `${id}b ` : ''}${id}m`}
+      aria-labelledby={`${id}t ${line ? `${id}b ` : ''}${id}m`}
       onClick={(event) => props.onOpen(event.currentTarget)}
     >
       <span className="nmark">
@@ -83,12 +82,12 @@ export function NoteRowButton(props: {
       <span className="nwhat">
         <span className="ntitle" id={`${id}t`}>
           <Marked text={note.title} term={term} />
-        </span>
+        </span>{' '}
         {line && (
           <span className="nbody" id={`${id}b`}>
             <Marked text={line} term={term} />
           </span>
-        )}
+        )}{' '}
         <span className="nmeta" id={`${id}m`}>
           {savedLine(note, props.homes, props.today)}
           {colourOf && tags.length > 0 && (
@@ -195,7 +194,7 @@ export function GoalNotes(props: { goal: Objective; homes: readonly { home: Memo
             <Icon name="note" size={16} />
           </span>
           <span className="row grow">
-            <span className="strong">Notes</span>
+            <span className="strong">Notes</span>{' '}
             <span className="small quiet">{plural(count, 'note')}</span>
           </span>
         </button>

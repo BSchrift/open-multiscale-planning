@@ -652,7 +652,7 @@ export function ProjectPage(props: {
           settings={props.settings}
           close={() => {
             // The first note takes the button that asked for it away, to the head of the notes' card.
-            land(() => box.current?.querySelector<HTMLElement>('.ppadd'));
+            land(() => box.current?.querySelector<HTMLElement>('.ppnotes .ppadd'));
             setAdding(false);
           }}
         />

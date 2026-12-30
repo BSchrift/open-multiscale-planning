@@ -108,6 +108,13 @@ describe('a click whose mouse slides off a short block', () => {
     expect(t.onOpen).not.toHaveBeenCalled();
   });
 
+  it('counts from where it was pressed, though the browser has it end on the same block', () => {
+    draw();
+    // 4px up is on the block before by where they're drawn, but a browser rounds, and can still have it on this one.
+    slide(blockNamed(/^Weigh the flour/), blockNamed(/^Weigh the flour/), [-4]);
+    expect(within(cards()!).getByRole('button', { name: /^Weigh the flour/ })).toHaveFocus();
+  });
+
   it('opens a block with nothing near it, once', () => {
     const t = draw({ blocks: [...bread, alone] });
     slide(blockNamed(/^Shape the loaves/), blockNamed(/^Shape the loaves/).closest('.colbody')!, [5, 8], LOAVES);

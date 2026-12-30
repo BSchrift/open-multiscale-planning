@@ -150,8 +150,8 @@ for (const where of ['Today', 'Week'] as const) {
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await away();
       await expect(page.locator('.holddraft')).toHaveCount(0);
-      // From empty time onto a block, nothing, as before.
-      await slide({ x: loaves.x, y: loaves.top - 3 }, loaves);
+      // From empty time onto a block, nothing, as before: too short to draw a new task, which takes 6px.
+      await slide({ x: loaves.x, y: loaves.top - 2 }, { x: loaves.x, y: loaves.top + 2 });
       await page.waitForTimeout(300);
       await nothingOpen(page);
       await expect(page.locator('.holddraft')).toHaveCount(0);

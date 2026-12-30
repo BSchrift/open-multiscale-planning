@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { clickWherePressed } from '../weekgrid/drop';
+import { clickWherePressed, GRAB_PX } from '../weekgrid/drop';
 import { Lift } from './Lift';
 import type { Card } from './Lift';
 import { pressed } from './press';
@@ -36,6 +36,8 @@ export function useLift(host: {
   /** Each press's cards are their own, so one made while the last ones still go back brings up new ones. */
   const presses = useRef(0);
   const [up, setUp] = useState<{ press: number; day: Element; near: string; at: { x: number; y: number }; ids: string[]; held?: boolean; picked?: string } | null>(null);
+  /** Where the last press on a block began, which is where its click counts from. */
+  const began = useRef<{ block: Element; clientX: number; clientY: number } | null>(null);
   const cards = up ? up.ids.flatMap((id) => host.card(id) ?? []) : [];
   const empty = !!up && !cards.length;
   useEffect(() => {
@@ -62,12 +64,18 @@ export function useLift(host: {
       onPointerDownCapture: (e: ReactPointerEvent<HTMLElement>) => {
         // The block, not a button inside it, such as its × or Start early, which has a press of its own.
         const block = (e.target as Element).closest<HTMLElement>('button, [data-block], [data-id], [data-raised]');
-        if (block?.matches('[data-block], [data-id], [data-raised]')) clickWherePressed(e, block);
+        if (!block?.matches('[data-block], [data-id], [data-raised]')) return;
+        began.current = { block, clientX: e.clientX, clientY: e.clientY };
+        clickWherePressed(e, block);
       },
     },
     press,
     /** The same for a click, which from the keys or a screen reader is on the one block. */
-    click: (e: MouseEvent) => e.detail > 0 && press(e.currentTarget, e),
+    click: (e: MouseEvent) => {
+      const from = began.current;
+      const its = from?.block === e.currentTarget && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) < GRAB_PX;
+      return e.detail > 0 && press(e.currentTarget, its ? from : e);
+    },
     /** The class of a block whose card is up, for the place it left. */
     risen: (id: string) => (up && !up.held && up.picked !== id && up.ids.includes(id) ? ' risen' : ''),
     layer: up && cards.length > 0 && (

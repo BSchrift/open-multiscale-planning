@@ -52,6 +52,12 @@
   flex: 1 1 min-content;
 }
 
+/* On its page on phone, Mark done is on the line too, so they go under the pill sooner: with less than 9em left, a long
+   status would run to a word or two a line. */
+[data-layout='phone'] .projstatus > .pillrow > :last-child:not(.pill) {
+  flex-basis: 9em;
+}
+
 [data-layout] .taskpopname {
   display: flex;
   align-items: center;

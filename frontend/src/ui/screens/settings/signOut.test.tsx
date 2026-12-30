@@ -64,11 +64,16 @@ describe('Sign out in a browser', () => {
 
     it('Cancel while it syncs stays signed in, whatever the sync then comes to', async () => {
       const s = signingOut({ left: [], error: null });
+      let noted = () => {};
+      s.sync.signingOut.cancel = vi.fn(() => new Promise<void>((resolve) => (noted = resolve)));
       const t = await renderScreen('settings', { layout, kind: 'web', sync: s.sync });
       await note(t, SYNCED);
       await userEvent.click(await button('Sign out'));
       await userEvent.click(await button('Cancel'));
       expect(s.sync.signingOut.cancel).toHaveBeenCalledOnce();
+      // Back as it was only once that's noted, so a tab closed after it opens signed in.
+      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+      await act(async () => noted());
       expect(await button('Sign out')).toHaveFocus();
       await s.ended();
       expect(s.sync.signingOut.confirm).not.toHaveBeenCalled();

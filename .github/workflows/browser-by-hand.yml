@@ -1,0 +1,62 @@
+# Some of the browser's tests on a branch, before it has a pull request: for a run too long for the Mac it's written on.
+#   gh workflow run browser-by-hand.yml -f ref=<branch> -f tests="e2e/today.spec.ts e2e/plan.spec.ts --project=phone"
+# It runs from main, so an older branch doesn't need this file. A workflow of its own, for ios-by-hand.yml's reason: its
+# check is browser-by-hand, a name no required check has, so its result never stands in for one of CI's.
+name: Browser tests by hand
+run-name: Browser tests on ${{ inputs.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch or commit to test
+        required: true
+      tests:
+        description: What to give playwright test, such as spec files and --project=phone
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # On the runner and in the image of ci.yml's e2e-browser-shard, which says why each value is what it is.
+  # infrastructure/test/ci-changes.test.ts keeps the two the same.
+  browser-by-hand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      options: --ipc=host --privileged
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      # Read into words, never run as a command.
+      - run: |
+          read -ra tests <<<"$TESTS"
+          npx playwright test "${tests[@]}"
+        shell: bash
+        working-directory: frontend
+        env:
+          TESTS: ${{ inputs.tests }}
+          # Where a spec that takes pictures or films puts them.
+          SHOTS_DIR: ${{ github.workspace }}/frontend/shots
+      # Passed or not, since the pictures are what some runs are for.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-by-hand
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            frontend/shots
+            frontend/playwright-report
+            frontend/test-results

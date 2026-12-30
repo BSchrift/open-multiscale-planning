@@ -86,6 +86,7 @@ describe('scripts/ci-changes.sh', () => {
       'site/index.html',
       '.github/workflows/mac-release.yml',
       '.github/workflows/ios-by-hand.yml',
+      '.github/workflows/browser-by-hand.yml',
       'compose.yaml',
     ]) {
       assert.ok(!runsIos('pull_request', [path]), path);
@@ -483,6 +484,34 @@ describe('the iPhone tests started by hand, .github/workflows/ios-by-hand.yml', 
 
   it("run once per branch, a newer start taking the older one's Macs", () => {
     assert.deepEqual(byHand.concurrency, { group: 'ios-by-hand-${{ github.ref }}', 'cancel-in-progress': true });
+  });
+});
+
+describe('the browser tests started by hand, .github/workflows/browser-by-hand.yml', () => {
+  const byHand = workflow('browser-by-hand.yml');
+
+  it('start only by hand', () => {
+    assert.deepEqual(Object.keys(byHand.on), ['workflow_dispatch']);
+  });
+
+  it("run on CI's runner, in its image, with its packages", () => {
+    const pick = (job: Workflow['jobs'][string]) => {
+      const { 'runs-on': runner, container } = job as unknown as Record<string, unknown>;
+      return { runner, container, setup: job.steps.slice(1, 4) };
+    };
+    const shard = pick(workflow('ci.yml').jobs['e2e-browser-shard']!);
+    assert.ok(shard.container && shard.setup.length === 3);
+    assert.deepEqual(pick(byHand.jobs['browser-by-hand']!), shard);
+  });
+
+  it("report under a name that is no other workflow's", () => {
+    const others = readdirSync(join(repo, '.github/workflows')).filter((file) => file !== 'browser-by-hand.yml');
+    const names = others.flatMap((file) => Object.entries(workflow(file).jobs).flatMap(([id, job]) => [id, job.name ?? id]));
+    assert.deepEqual(names.filter((name) => name.startsWith('browser-by-hand')), []);
+  });
+
+  it('never put what was typed into a command', () => {
+    for (const step of byHand.jobs['browser-by-hand']!.steps) assert.doesNotMatch((step as { run?: string }).run ?? '', /\$\{\{/);
   });
 });
 

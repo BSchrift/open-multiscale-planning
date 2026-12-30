@@ -228,8 +228,11 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
   it('Drop milestone asks in place of the fields, under the sheet\'s heading on phone', async () => {
     const { editor } = await open();
     expect(within(editor()).getByRole('heading')).toHaveTextContent('Edit milestone');
+    // Red, as every Drop is: outlined where it asks, and filled as the answer.
+    expect(within(editor()).getByRole('button', { name: 'Drop milestone' })).toHaveClass('danger');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Drop milestone' }));
     expect(within(editor()).getByText('Drop Buy the paint?')).toBeVisible();
+    expect(within(editor()).getByRole('button', { name: 'Drop milestone' })).toHaveClass('pri', 'danger');
     expect(within(editor()).queryAllByRole('heading').map((h) => h.textContent)).toEqual(layout === 'phone' ? ['Edit milestone'] : []);
   });
 

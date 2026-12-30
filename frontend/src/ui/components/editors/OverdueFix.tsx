@@ -58,7 +58,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
             <Button variant="primary" size="compact" type="button" onClick={() => setMode('move')}>
               Update date
             </Button>
-            <Button size="compact" type="button" onClick={() => setMode('drop')}>
+            <Button variant="destructive" size="compact" type="button" onClick={() => setMode('drop')}>
               Drop milestone
             </Button>
             <Button

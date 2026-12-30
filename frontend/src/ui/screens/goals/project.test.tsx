@@ -293,6 +293,7 @@ describe('A project’s page', () => {
   it('drops an overdue milestone, moving its open task to the next one, and undoes', async () => {
     const t = await project();
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
+    expect(within(fix).getByRole('button', { name: 'Drop milestone' })).toHaveClass('danger');
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(within(fix).getByText('Drop Make a starter?')).toBeVisible();
     expect(within(fix).getAllByRole('button', { name: /^(Back|Drop milestone)$/ }).map((b) => b.textContent)).toEqual(['Back', 'Drop milestone']);

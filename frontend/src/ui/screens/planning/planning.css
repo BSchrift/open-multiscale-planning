@@ -37,6 +37,8 @@
 :where([data-layout]) .planning .wkdates{font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
 /* At the accessibility text sizes the week has the line to itself, its dates wrapping between the arrows. */
 :where([data-text='large']) .planning .flowhead .wkarrows{flex:1 0 100%;justify-content:space-between;margin-inline:calc(-1 * var(--space-3))}
+/* The arrow at the end stands out by its own padding. This week, after it once another week shows, has an edge to line up. */
+:where([data-layout='phone']) .planning .flowhead .wkarrows:has(>.btn:not(.btn-icon)){margin-right:0}
 :where([data-text='large']) .planning .flowhead .btn.plain{text-align:start}
 :where([data-text='large']) .planning .flowhead .wkdates{max-width:calc(100% - 2 * var(--tap));white-space:normal;text-align:center}
 :where([data-layout='desktop']) .planning .wkarrows{align-items:center;gap:var(--space-2)}

@@ -48,7 +48,7 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
         <Button size="compact" type="button" onClick={props.onBack}>
           Back
         </Button>
-        <Button variant="primary" size="compact" type="button" onClick={drop}>
+        <Button variant="destructive" filled size="compact" type="button" onClick={drop}>
           Drop milestone
         </Button>
       </div>

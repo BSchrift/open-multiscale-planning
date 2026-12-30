@@ -250,7 +250,7 @@ function Fields(props: {
               </Button>
             )}
             {!met && (
-              <Button size="compact" type="button" onClick={props.onDrop}>
+              <Button variant="destructive" size="compact" type="button" onClick={props.onDrop}>
                 Drop milestone
               </Button>
             )}

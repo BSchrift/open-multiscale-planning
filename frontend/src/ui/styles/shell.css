@@ -172,6 +172,11 @@ p {
   background: var(--ground);
 }
 
+/* A sheet opened in a flow is drawn in it (Sheet.tsx), so the flow comes over the corner card, as a page's sheet does. */
+[data-layout='desktop'] .flowpane:has(> * > .overlay) {
+  z-index: calc(var(--z-nav) + 1);
+}
+
 [data-layout='desktop'] .ptrack .gdia {
   top: 3px;
 }

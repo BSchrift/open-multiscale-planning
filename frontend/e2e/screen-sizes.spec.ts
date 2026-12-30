@@ -447,6 +447,64 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   });
 }
 
+// Weekly planning, with a block that ended still asking in a computer's corner: on phone, This week keeps to the page's
+// margin once next week shows; on a computer, Add suggested is over that corner card, and the aims are over the bar at the
+// top, each named on lines of its own above its slider.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`planning's week, suggestions and aims at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [...records.filter((r) => r.type !== 'week_plan'), ...NAMES.map((_, i): Seed => ({ type: 'project', id: `p${i}`, fields: { weekly_aim: 120 } }))]);
+    await startPlanningOnToday(page);
+    if (phone) {
+      await page.getByRole('button', { name: 'Next week' }).click();
+      const back = await box(page.getByRole('button', { name: 'This week', exact: true }));
+      expect(back.x).toBeGreaterThanOrEqual(16);
+      expect(back.x + back.width).toBeCloseTo(width - 16, 0);
+      await page.screenshot({ path: info.outputPath('next-week.png') });
+      return;
+    }
+    /** What a press at the middle of it reaches is in it. */
+    const pressed = (l: Locator) => l.evaluate((e) => ((r) => e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))(e.getBoundingClientRect()));
+    const corner = page.getByRole('dialog', { name: /^Block ended/ });
+    await expect(corner).toBeVisible();
+    // From the keyboard, since the corner card can be over the button in a small window.
+    await page.getByRole('button', { name: /^Add suggested/ }).press('Enter');
+    const suggested = page.getByRole('dialog', { name: 'Add suggested' });
+    const add = suggested.getByRole('button', { name: /^Add \d+$/ });
+    await add.scrollIntoViewIfNeeded();
+    expect(await pressed(add), 'the corner card is over Add').toBe(true);
+    expect(await pressed(corner), 'the corner card is over the sheet').toBe(false);
+    await page.screenshot({ path: info.outputPath('suggested.png') });
+    await page.keyboard.press('Escape');
+    await expect(suggested).toHaveCount(0);
+    expect(await pressed(corner), 'the corner card is back').toBe(true);
+    await corner.getByRole('button', { name: 'Answer later' }).click();
+
+    await page.getByRole('button', { name: 'Change aims for this week' }).click();
+    const aims = page.getByRole('dialog', { name: 'Aims for this week' });
+    expect(await pressed(aims.getByRole('heading')), 'something is over its heading').toBe(true);
+    await page.screenshot({ path: info.outputPath('aims.png') });
+    const all = await box(aims);
+    expect(all.x >= 0 && all.x + all.width <= width && all.y >= 0 && all.y + all.height <= height + 1, 'the aims are off the screen').toBe(true);
+    const drawn = await aims.locator('.estslider').evaluateAll((rows) =>
+      rows.map((row) => {
+        const [r, name, slider] = [row, row.querySelector('label')!, row.querySelector('input[type="range"]')!].map((e) => e.getBoundingClientRect());
+        return { above: name!.bottom <= slider!.top + 1, lines: Math.round(name!.height / parseFloat(getComputedStyle(row.querySelector('label')!).lineHeight)), wide: slider!.width / r!.width };
+      }),
+    );
+    expect(drawn).toHaveLength(NAMES.length);
+    for (const d of drawn) {
+      expect(d.above, 'its name is above its slider').toBe(true);
+      expect(d.lines).toBeLessThanOrEqual(3);
+      expect(d.wide).toBeGreaterThan(0.95);
+    }
+  });
+}
+
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';

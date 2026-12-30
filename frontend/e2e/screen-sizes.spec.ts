@@ -5,6 +5,7 @@
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { finger } from './finger';
+import { deleteFromProcess } from './journeys/journey';
 import { deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
@@ -307,8 +308,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: /^Process \d+ item/ }).click();
     const process = page.getByRole('dialog', { name: 'Process Inbox' });
-    await process.getByRole('button', { name: /^More for / }).click();
-    await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+    await deleteFromProcess(page);
     await answers(process);
     await process.getByRole('button', { name: 'Exit' }).click();
 

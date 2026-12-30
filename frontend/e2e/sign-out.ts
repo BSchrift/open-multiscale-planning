@@ -42,6 +42,8 @@ export async function standInFor(context: BrowserContext, kind: 'electron' | 'io
     const body = (await response.text()).replace(/kind: ["']web["']/, `kind: '${kind}'`).replace('goTo: (url)', 'unused: (url)');
     await route.fulfill({ response, body });
   });
+  // What's new shows on the iPhone alone, over the page, once setup is done as fast as a test does it.
+  await context.route('**/src/ui/app/WhatsNew.tsx*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const WhatsNew = () => null;\nexport const markAllSeen = () => {};' }));
 }
 
 /** Opens the app past setup with these records, signed in and synced, on Settings. */

@@ -36,16 +36,22 @@ async function browser() {
   const kept = await createTestPlatform();
   const clock = fixedClock(NOW);
   const servers = { a: fakeSyncServer({ now: () => clock.now() }), b: fakeSyncServer({ now: () => clock.now() }) };
-  const net = { online: true, who: 'a' as 'a' | 'b', slow: null as null | (() => Promise<void>), uploads: true };
+  const net = { online: true, who: 'a' as 'a' | 'b', slow: null as null | (() => Promise<void>), uploads: true, body: null as null | Promise<void> };
   const requests: { url: string; body: string }[] = [];
   const went: string[] = [];
   const pages: AppSync[] = [];
+  /** An answer whose headers come at once, and its body once the test says, where it does. */
+  const late = (text: string) => {
+    const waits = net.body;
+    if (!waits) return new Response(text);
+    return new Response(new ReadableStream({ start: (body) => void waits.then(() => (body.enqueue(new TextEncoder().encode(text)), body.close())) }));
+  };
 
   async function answer(url: string, init: RequestInit): Promise<Response> {
     if (!net.online) throw new TypeError('Failed to fetch');
     requests.push({ url, body: String(init.body ?? '') });
     if (url === `${AUTH}/oauth2/token`) {
-      return new Response(JSON.stringify({ access_token: jwt({ sub: `user-${net.who}` }), refresh_token: `refresh-${net.who}`, expires_in: 3600 }));
+      return late(JSON.stringify({ access_token: jwt({ sub: `user-${net.who}` }), refresh_token: `refresh-${net.who}`, expires_in: 3600 }));
     }
     if (url === `${AUTH}/oauth2/revoke`) return new Response(null);
     await net.slow?.();
@@ -53,6 +59,8 @@ async function browser() {
       return net.uploads ? new Response(JSON.stringify({ url: 'https://files.example.test/put', headers: {} })) : new Response(JSON.stringify({ error: 'quota_exceeded' }), { status: 403 });
     }
     if (url === 'https://files.example.test/put') return new Response(null);
+    if (url === `${API}/files/download`) return new Response(JSON.stringify({ files: [{ id: 'photo-2', url: 'https://files.example.test/get' }] }));
+    if (url === 'https://files.example.test/get') return late('a photo');
     const who = (init.headers as Record<string, string>).authorization === `Bearer ${jwt({ sub: 'user-a' })}` ? 'a' : 'b';
     return new Response(JSON.stringify(await servers[who].send(JSON.parse(init.body as string))));
   }
@@ -320,6 +328,60 @@ describe('signing out of a browser', () => {
       await expectCleared(b);
       b.stop();
     }
+  });
+
+  it.each([
+    // Asked for by something other than a sync, such as the storage figure, so no wait for syncs waits for it.
+    ['a refresh', async (b: Awaited<ReturnType<typeof signedIn>>) => {
+      b.clock.set(Date.parse(NOW) + 2 * 60 * 60 * SECOND);
+      void b.app.sync.files.usage().catch(() => undefined);
+    }],
+    // Sign in again, as deleting the account asks for.
+    ['a new sign-in', async (b: Awaited<ReturnType<typeof signedIn>>) => {
+      await b.app.sync.signIn({ again: true });
+      const state = new URL(b.kept.opened.at(-1)!).searchParams.get('state');
+      b.kept.openDeepLink(`${HOME}auth/callback?code=c&state=${state}`);
+    }],
+  ])('%s still reading its answer as it erases signs nobody back in', async (_, begin) => {
+    const b = await signedIn();
+    let release = () => {};
+    b.net.body = new Promise((resolve) => (release = resolve));
+    const asked = () => b.requests.filter((r) => r.url === `${AUTH}/oauth2/token`).length;
+    const before = asked();
+    await begin(b);
+    await flush();
+    expect(asked()).toBe(before + 1);
+    await b.app.sync.signingOut.confirm([]);
+    void b.app.sync.signingOut.finish();
+    await flush();
+    expect(b.went).toHaveLength(1);
+    await expectCleared(b);
+    b.requests.length = 0;
+    release();
+    await flush();
+    await vi.advanceTimersByTimeAsync(10 * 60 * SECOND);
+    await expectCleared(b);
+    expect(await getMeta(b.db, META.signingOut)).toBe('done');
+    expect(b.requests).toEqual([]);
+    b.stop();
+  });
+
+  it('a photo still downloading as it erases is not kept', async () => {
+    const b = await signedIn();
+    let release = () => {};
+    b.net.body = new Promise((resolve) => (release = resolve));
+    const opened = b.app.sync.files.open('photo-2').catch(() => null);
+    await flush();
+    expect(b.requests.at(-1)!.url).toBe('https://files.example.test/get');
+    await b.app.sync.signingOut.confirm([]);
+    void b.app.sync.signingOut.finish();
+    await flush();
+    expect(b.went).toHaveLength(1);
+    release();
+    await opened;
+    await flush();
+    await expectCleared(b);
+    b.stop();
   });
 
   describe('a tab closed part way', () => {

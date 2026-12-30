@@ -264,6 +264,24 @@ describe('the page a signed out browser shows', () => {
     await waitFor(() => expect(finish.mock.calls.length).toBeGreaterThan(before));
   });
 
+  it('waits for a sign-in on its way back from the browser, which finishing would cut short', async () => {
+    const s = signingOut();
+    let left = ['a'];
+    const finish = vi.fn(async () => false);
+    Object.assign(s.sync.signingOut, { finish, unsynced: async () => left });
+    const t = await renderApp({ kind: 'web', sync: s.sync });
+    await note(t, { ...SYNCED, signingOut: 'pressed' });
+    await screen.findByText("1 change hasn't synced.");
+    const before = finish.mock.calls.length;
+    left = [];
+    await note(t, { signingIn: '1' });
+    expect(await screen.findByText('Signing in…')).toBeVisible();
+    expect(finish.mock.calls.length).toBe(before);
+    // It came to nothing.
+    await note(t, { signingIn: null });
+    await waitFor(() => expect(finish.mock.calls.length).toBeGreaterThan(before));
+  });
+
   it('draws nothing until it knows whether the browser is signed out', async () => {
     const sync = fakeSync();
     let know: (state: 'done') => void = () => {};

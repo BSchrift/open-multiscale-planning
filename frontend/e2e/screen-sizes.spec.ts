@@ -498,7 +498,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         return { above: name!.bottom <= slider!.top + 1, lines: Math.round(name!.height / parseFloat(getComputedStyle(row.querySelector('label')!).lineHeight)), wide: slider!.width / r!.width };
       }),
     );
-    expect(drawn).toHaveLength(NAMES.length);
+    // One offs has one too.
+    expect(drawn).toHaveLength(NAMES.length + 1);
     for (const d of drawn) {
       expect(d.above, 'its name is above its slider').toBe(true);
       expect(d.lines).toBeLessThanOrEqual(3);
@@ -623,6 +624,17 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await unsynced(page, api, ['Buy stamps']);
     const fits = holds(page, phone);
     const [card, dialog] = [account(page), page.getByRole('dialog')];
+    if (phone) {
+      // Opened at the largest text, it starts at its question, though Cancel has focus below.
+      await textSize(page, 53);
+      await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(1, { timeout: 20_000 });
+      await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+      await textSize(page, 17);
+    }
     await card.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(dialog.getByText(`Keep your plan on this ${device}?`)).toBeVisible();
     await expect(dialog.getByText("1 change hasn't synced. Erasing loses it.")).toBeVisible();

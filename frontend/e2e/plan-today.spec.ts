@@ -1,5 +1,5 @@
 // Plan today: on phone from the strip footer's count, on desktop from Today's header. Its rows are a day list's: a circle
-// ticks one off, a time shown places it, Today gives it today, and the calendar has another day or a time by hand, whose
+// ticks one off, a time shown places it, and Add day gives it today or another day, or a time by hand, whose
 // block waits on the day to drag until Place here brings Plan today back. On phone the rows are one height, and at the
 // largest text it scrolls as one list, with no sideways scroll, its words inside its controls and its targets whole.
 
@@ -7,6 +7,7 @@ import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
+import { giveDayShown } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -103,10 +104,10 @@ test('a row places at the time shown, is given today, or is ticked off, each wit
     await expect(passport).toBeVisible();
   }
 
-  const give = plan.getByRole('button', { name: 'Today, add day: Buy rye flour' });
+  const give = plan.getByRole('button', { name: 'Add day or time: Buy rye flour' });
   if (phone) await expectTapTarget(give);
   await later();
-  await give.click();
+  await giveDayShown(page, plan, 'Buy rye flour');
   await expect(forToday.getByText('Buy rye flour')).toBeVisible();
   await expect(unscheduled.getByText('Buy rye flour')).toHaveCount(0);
   await undo.click();
@@ -122,7 +123,7 @@ test('a row places at the time shown, is given today, or is ticked off, each wit
   expect(errors).toEqual([]);
 });
 
-/** Choose a time, behind the calendar at a row's end. */
+/** Choose a time, behind the day at a row's end. */
 async function choose(page: Page, plan: Locator, title: string) {
   await plan.getByRole('button', { name: new RegExp(`day or time: ${title}$`) }).click();
   await page.getByRole('dialog', { name: `Day for ${title}` }).getByRole('button', { name: 'Choose a time' }).click();
@@ -170,7 +171,7 @@ test('Cancel brings Plan today back with nothing placed', async ({ page }, info)
   await choose(page, plan, 'Buy stamps');
   await page.getByRole('button', { name: 'Cancel' }).click();
   plan = phone ? page.getByRole('dialog', { name: 'Plan today' }) : page.getByRole('region', { name: 'Plan today' });
-  await expect(plan.getByRole('button', { name: 'Thu, change day or time: Buy stamps' })).toBeFocused();
+  await expect(plan.getByRole('button', { name: 'Today, change day or time: Buy stamps' })).toBeFocused();
   await expect(timeOf(plan, 'Buy stamps')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -200,7 +201,7 @@ for (const { said, width } of [{ said: '' }, { said: ' on a 375pt phone', width:
     expect(rows[0]!.height).toBeLessThanOrEqual(90);
     for (const { name, buttons } of rows) {
       expect(new Set(buttons.map((b) => b.top)).size, `${name}'s buttons are on one line`).toBe(1);
-      expect(buttons.at(-1)!.right, `${name}'s calendar is in its column`).toBe(rows[0]!.buttons.at(-1)!.right);
+      expect(buttons.at(-1)!.right, `${name}'s day is in its column`).toBe(rows[0]!.buttons.at(-1)!.right);
       for (const b of buttons) expect(b.wraps).toBe(false);
     }
     expect(errors).toEqual([]);

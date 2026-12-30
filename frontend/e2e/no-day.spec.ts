@@ -1,12 +1,12 @@
 // No day yet, at the end of a day's list: the week's tasks with neither a time nor a day. Closed on phone it shares Add
-// task's line, so the pinned list keeps its height; opened, the list unpins past a third of the screen. One press gives a
-// task the day shown, and the week's calendar another. Also at the end of Week's day sheet.
+// task's line, so the pinned list keeps its height; opened, the list unpins past a third of the screen. A row's Add day
+// opens on the day shown, and its button gives it, or another day chosen in the week. Also at the end of Week's day sheet.
 
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectOnTop, expectTapTarget, openSeeded, readRecord, screenStill, seed, touchDrag } from './seed';
 import type { Seed } from './seed';
-import { pressDay } from './today';
+import { giveDayShown, pressDay } from './today';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
 
@@ -55,7 +55,7 @@ const shots = (name: string) => `${process.env.SHOTS_DIR ?? test.info().outputDi
 test.describe('phone', () => {
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's list"));
 
-  test("closed, it takes no row's place and adds no height; opened, the list unpins in view, and one press moves a task up", async ({ page }) => {
+  test("closed, it takes no row's place and adds no height; opened, the list unpins in view, and a task given today moves up", async ({ page }) => {
     await open(page, DAY);
     const band = list(page);
     await expect(button(band, '1 more')).toBeVisible();
@@ -78,22 +78,22 @@ test.describe('phone', () => {
     await expect.poll(async () => (await fold.boundingBox())!.y - (slim.y + slim.height)).toBeGreaterThanOrEqual(0);
     expect((await fold.boundingBox())!.y).toBeLessThan(slim.y + slim.height + 24);
     await expect(band.locator('.foldbox[data-moving]')).toHaveCount(0);
-    for (const name of ['Today, add day: Fix the gate', 'Add day: Fix the gate']) await expectTapTarget(button(band, name));
+    await expectTapTarget(button(band, 'Add day: Fix the gate'));
     await page.screenshot({ path: shots('no-day-open-phone-light') });
 
     // Its row goes from one list to the other, and what's below it stays where it was, but for its second line, which only
     // a row here has.
     const last = band.getByRole('checkbox', { name: 'Put up the shelf in the hall done' });
     const lastAt = (await last.boundingBox())!.y;
-    await button(band, 'Today, add day: Fix the gate').tap();
-    await expect(page.getByText('Moved Fix the gate to today, no set time')).toBeVisible();
+    await giveDayShown(page, band, 'Fix the gate');
+    await expect(page.getByText('Added Fix the gate to today, no set time')).toBeVisible();
     await expect(turn).toHaveAccessibleName('No day yet, 2 tasks this week');
     await expect(band.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
-    await expect(button(band, 'Today, add day: Fix the gate')).toHaveCount(0);
+    await expect(button(band, 'Add day: Fix the gate')).toHaveCount(0);
     await expect(button(band, '1 more')).toBeVisible();
     expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(16);
     await page.getByRole('button', { name: 'Undo' }).tap();
-    await expect(button(band, 'Today, add day: Fix the gate')).toBeVisible();
+    await expect(button(band, 'Add day: Fix the gate')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.schedule ?? null).toBeNull();
     expect(await page.locator('.pane[aria-label="Today"]').evaluate((p) => p.scrollWidth <= p.clientWidth + 1)).toBe(true);
   });
@@ -139,13 +139,13 @@ test.describe('phone', () => {
       const by = Math.abs((await band.boundingBox())!.height - tall);
       await expect.poll(() => today.evaluate((p, was) => Math.abs(p.scrollTop - was), top)).toBeLessThanOrEqual(by + 2);
     };
-    await button(band, 'Today, add day: Fix the gate').tap();
+    await giveDayShown(page, band, 'Fix the gate');
     await expect(noDay(band)).toHaveCount(0);
     await expect(band.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
     await expect(band.getByRole('button', { name: /^For today/ })).toBeFocused();
     await held();
     await page.getByRole('button', { name: 'Undo' }).tap();
-    await expect(button(band, 'Today, add day: Fix the gate')).toBeVisible();
+    await expect(button(band, 'Add day: Fix the gate')).toBeVisible();
     await held();
     await band.getByRole('checkbox', { name: 'Fix the gate done' }).tap();
     await expect(page.getByText('Marked Fix the gate done.')).toBeVisible();
@@ -176,15 +176,20 @@ test.describe('phone', () => {
     await pressDay(page, /^Fri/);
     const fri = list(page, 'For Fri');
     await openNoDay(fri);
-    await button(fri, 'Friday, add day: Fix the gate').tap();
+    await giveDayShown(page, fri, 'Fix the gate', 'Friday');
     await expect(fri.getByRole('button', { name: 'For Fri, 1 task, 30 minutes' })).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.next_due).toBe('2026-12-11');
     // Another day from the week's calendar, in a sheet.
     await button(fri, 'Add day: Read the chapter 2 notes').tap();
     const sheet = page.getByRole('dialog', { name: 'Day for Read the chapter 2 notes' });
     await expect(sheet.getByRole('radio', { name: 'Tuesday, December 8' })).toBeDisabled();
+    await expect(sheet.getByRole('radio', { name: 'Friday, December 11' })).toBeChecked();
     await sheet.getByRole('radio', { name: 'Thursday, December 10' }).tap();
-    await expect(page.getByText('Moved Read the chapter 2 notes to Thursday, no set time')).toBeVisible();
+    const add = sheet.getByRole('button', { name: 'Add to tomorrow' });
+    await expectTapTarget(add);
+    expect((await readRecord(page, 'task', 'n-notes'))?.next_due ?? null).toBeNull();
+    await add.tap();
+    await expect(page.getByText('Added Read the chapter 2 notes to tomorrow, no set time')).toBeVisible();
     await expect(fri.getByRole('checkbox', { name: 'Read the chapter 2 notes done' })).toHaveCount(0);
   });
 
@@ -207,7 +212,7 @@ test.describe('phone', () => {
     await expect(fri).not.toHaveClass(/\bpinned\b/);
   });
 
-  test('at the largest text its button and each row fit the screen, the days under the name', async ({ page }) => {
+  test('at the largest text its button and each row fit the screen, the day under the name', async ({ page }) => {
     await page.addInitScript(() =>
       addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
@@ -221,11 +226,10 @@ test.describe('phone', () => {
     await band.getByRole('button', { name: /^For today/ }).tap();
     await expectTapTarget(noDay(band));
     await openNoDay(band);
-    const today = button(band, 'Today, add day: Put up the shelf in the hall');
-    await expectOnTop(today);
-    await expectOnTop(button(band, 'Add day: Put up the shelf in the hall'));
+    const addDay = button(band, 'Add day: Put up the shelf in the hall');
+    await expectOnTop(addDay);
     const name = band.getByRole('button', { name: /^Put up the shelf in the hall, / });
-    expect((await today.boundingBox())!.y).toBeGreaterThanOrEqual((await name.boundingBox())!.y + (await name.boundingBox())!.height - 1);
+    expect((await addDay.boundingBox())!.y).toBeGreaterThanOrEqual((await name.boundingBox())!.y + (await name.boundingBox())!.height - 1);
     expect(await band.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: shots('no-day-open-phone-light-largest') });
   });
@@ -263,9 +267,9 @@ test.describe('desktop', () => {
     const sheet = page.getByRole('dialog', { name: 'For today' });
     await openNoDay(sheet);
     await page.screenshot({ path: shots('no-day-week-sheet-desktop-light') });
-    await button(sheet, 'Today, add day: Fix the gate').click();
+    await giveDayShown(page, sheet, 'Fix the gate');
     await expect(sheet.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
-    await expect(button(sheet, 'Today, add day: Fix the gate')).toHaveCount(0);
+    await expect(button(sheet, 'Add day: Fix the gate')).toHaveCount(0);
   });
 });
 
@@ -301,9 +305,9 @@ test('phone: a row dragged onto the day is placed there, and a press held on its
     const [from, to] = await day.evaluate((el) => [Number((el as HTMLElement).dataset.dropFrom), Number((el as HTMLElement).dataset.dropTo)]);
     return { x: r.x + r.width / 2, y: r.y + ((8 * 60 - from!) / (to! - from!)) * r.height + 2 };
   };
-  const today = button(box, 'Today, add day: Fix the gate');
+  const addDay = button(box, 'Add day: Fix the gate');
   await expect(row).toBeInViewport();
-  await touchDrag(page, today, await eightAm(), 600);
+  await touchDrag(page, addDay, await eightAm(), 600);
   await expect(page.locator('.cardghost')).toHaveCount(0);
   expect(await readRecord(page, 'task', 'n-gate')).toBeTruthy();
   await expect(row).toBeVisible();

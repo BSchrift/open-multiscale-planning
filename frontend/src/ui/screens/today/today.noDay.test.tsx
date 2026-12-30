@@ -36,12 +36,10 @@ const names = (box: HTMLElement) => within(box).queryAllByRole('checkbox').map((
 /** What the section's button opens. */
 const rowsOf = (turn: HTMLElement) => document.getElementById(turn.getAttribute('aria-controls')!)!;
 const press = (box: HTMLElement, name: string) => userEvent.click(within(box).getByRole('button', { name }));
-/** A moment on, past the time a second press is taken as the same one. */
-const realNow = performance.now.bind(performance);
-let ahead = 0;
-const later = () => {
-  ahead += 1000;
-  vi.spyOn(performance, 'now').mockImplementation(() => realNow() + ahead);
+/** Opens a row's day and gives it the one it opens on, the day shown. */
+const give = async (box: HTMLElement, title: string, to = 'today') => {
+  await press(box, `Add day: ${title}`);
+  await press(await dialog(`Day for ${title}`), `Add to ${to}`);
 };
 const day = async (name: RegExp) => userEvent.click(within(screen.getByRole('group', { name: 'Choose a day' })).getByRole('button', { name }));
 
@@ -72,19 +70,19 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     expect(await noDay(await region())).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('gives one the day shown in one press: it moves up into the list, focus goes to the next one, and Undo puts it back', async () => {
+  it('gives one the day shown, which its day opens on: it moves up into the list, focus goes to the next one, and Undo puts it back', async () => {
     const t = await open(week, { layout });
     const list = await region();
     const turn = await noDay(list);
     await userEvent.click(turn);
     const [first, second] = names(rowsOf(turn)).map((n) => n!.replace(/ done$/, '')) as [string, string];
-    await press(list, `Today, add day: ${first}`);
-    expect(await screen.findByText(`Moved ${first} to today, no set time`)).toBeVisible();
+    await give(list, first);
+    expect(await screen.findByText(`Added ${first} to today, no set time`)).toBeVisible();
     await waitFor(() => expect(names(rowsOf(turn))).toHaveLength(2));
     expect(names(rowsOf(turn))).not.toContain(`${first} done`);
     expect(names(list)).toContain(`${first} done`);
     expect(turn).toHaveAccessibleName('No day yet, 2 tasks this week');
-    await waitFor(() => expect(within(list).getByRole('button', { name: `Today, add day: ${second}` })).toHaveFocus());
+    await waitFor(() => expect(within(list).getByRole('button', { name: `Add day: ${second}` })).toHaveFocus());
     const given = (await listRecords(t.db, 'task')).find((x) => x.title === first)!;
     expect(given.schedule).toEqual({ type: 'once', from: DAY, to: null });
 
@@ -93,7 +91,7 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     expect((await getRecord(t.db, 'task', given.id))?.schedule ?? null).toBeNull();
   });
 
-  it('takes a second press in the same place, or Enter held down, as the same one, and passes over a task with no day to give', async () => {
+  it('gives them all today by Enter alone, twice for each, and Enter held down gives only the one', async () => {
     const t = await open(
       async (w) => {
         await week(w);
@@ -107,25 +105,19 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     const turn = await noDay(list);
     await userEvent.click(turn);
     const given = async () => (await listRecords(t.db, 'task')).filter((x) => x.id !== 'stamps' && x.next_due).length;
-    const buttons = () => within(list).getAllByRole('button', { name: /^Today, add day: / });
-    // Another row's button, and the section's own, can come to where the press was.
-    await userEvent.click(buttons()[0]!);
-    await waitFor(() => expect(buttons()).toHaveLength(2));
-    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Today, add day: /));
-    fireEvent.click(buttons()[0]!);
-    fireEvent.click(turn);
-    expect(turn).toHaveAttribute('aria-expanded', 'true');
-    expect(await given()).toBe(1);
-    // Focus never lands on the circle of the task that can't have a day, but passes over it.
-    expect(fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true })).toBe(false);
-    for (const left of [1, 0]) {
-      later();
-      await userEvent.click(document.activeElement!);
+    const days = () => within(list).queryAllByRole('button', { name: /^Add day: / });
+    days()[0]!.focus();
+    for (const left of [2, 1, 0]) {
+      await userEvent.keyboard('{Enter}{Enter}');
       await waitFor(async () => expect(await given()).toBe(3 - left));
-      if (left) await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Today, add day: /));
+      await waitFor(() => expect(days()).toHaveLength(left));
+      if (!left) break;
+      await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Add day: /));
+      expect(fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true })).toBe(false);
     }
-    await waitFor(() => expect(turn).toHaveFocus());
+    // Never a circle or the last one's Remove, where Enter would do something else.
     expect(names(rowsOf(turn))).toEqual(['Draft the slides done']);
+    await waitFor(() => expect(turn).toHaveFocus());
   });
 
   it("gives another day through the week's calendar, and it leaves the list, with Undo", async () => {
@@ -133,12 +125,72 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     const list = await region();
     await userEvent.click(await noDay(list));
     await press(list, 'Add day: Fix the gate');
-    await userEvent.click(within(await dialog('Day for Fix the gate')).getByRole('radio', { name: 'Thursday, November 5' }));
-    expect(await screen.findByText('Moved Fix the gate to Thursday, no set time')).toBeVisible();
+    const calendar = await dialog('Day for Fix the gate');
+    expect(within(calendar).getByRole('radio', { checked: true })).toHaveAccessibleName('Monday, November 2');
+    await userEvent.click(within(calendar).getByRole('radio', { name: 'Thursday, November 5' }));
+    expect(names(list)).toContain('Fix the gate done');
+    await press(calendar, 'Add to Thursday');
+    expect(await screen.findByText('Added Fix the gate to Thursday, no set time')).toBeVisible();
     await waitFor(() => expect(names(list)).not.toContain('Fix the gate done'));
     expect((await getRecord(t.db, 'task', 'gate'))?.next_due).toBe('2026-11-05');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(names(list)).toContain('Fix the gate done'));
+  });
+
+  it('takes one out of the week, focus going on to the next, and Undo puts it back', async () => {
+    const t = await open(week, { layout });
+    const list = await region();
+    const turn = await noDay(list);
+    await userEvent.click(turn);
+    const before = names(rowsOf(turn)).map((n) => n!.replace(/ done$/, ''));
+    await press(list, `Add day: ${before[0]}`);
+    await press(await dialog(`Day for ${before[0]}`), 'Remove from this week');
+    expect(await screen.findByText(`Removed ${before[0]} from this week`)).toBeVisible();
+    await waitFor(() => expect(names(rowsOf(turn))).toEqual(before.slice(1).map((n) => `${n} done`)));
+    await waitFor(() => expect(within(list).getByRole('button', { name: `Add day: ${before[1]}` })).toHaveFocus());
+    expect(await listRecords(t.db, 'week_pick')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(names(rowsOf(turn))).toHaveLength(3));
+    await waitFor(() => expect(within(list).getByRole('button', { name: `Add day: ${before[0]}` })).toHaveFocus());
+    expect(await listRecords(t.db, 'week_pick')).toHaveLength(3);
+  });
+
+  it('asks about a block still to come before taking its task out of the week, and Undo puts back both', async () => {
+    const t = await open(
+      async (w) => {
+        await week(w);
+        await task(w, 'slides', 'Draft the slides');
+        await setWeekPick(w, DAY, 'slides', 180);
+        await block(w, 'b', 'slides', '15:00', '17:00');
+      },
+      { layout },
+    );
+    const list = await region();
+    await userEvent.click(await noDay(list, 'No day yet, 4 tasks this week'));
+    const out = () => press(list, 'Remove from this week: Draft the slides');
+    const blockOff = async () => !!(await getRecord(t.db, 'time_block', 'b'))!.cancelled;
+    const picked = async () => (await listRecords(t.db, 'week_pick')).some((x) => x.task_id === 'slides');
+    await out();
+    await press(await dialog('Remove Draft the slides from this week'), 'Cancel');
+    expect(await picked()).toBe(true);
+    await waitFor(() => expect(within(list).getByRole('button', { name: 'Remove from this week: Draft the slides' })).toHaveFocus());
+
+    // Past the moment a second press is taken as the same one.
+    let now = performance.now();
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
+    await out();
+    await press(await dialog('Remove Draft the slides from this week'), 'Take its block off too');
+    expect(await screen.findByText('Removed Draft the slides from this week, and its block from the calendar')).toBeVisible();
+    await waitFor(() => expect(names(list)).not.toContain('Draft the slides done'));
+    expect([await picked(), await blockOff()]).toEqual([false, true]);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(names(list)).toContain('Draft the slides done'));
+    expect([await picked(), await blockOff()]).toEqual([true, false]);
+
+    await out();
+    await press(await dialog('Remove Draft the slides from this week'), 'Keep its block');
+    expect(await screen.findByText('Removed Draft the slides from this week')).toBeVisible();
+    await waitFor(async () => expect([await picked(), await blockOff()]).toEqual([false, false]));
   });
 
   it('ticks one done, which fades where it was, focus going on to the next, and Undo puts it back', async () => {
@@ -183,7 +235,7 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     const list = await region();
     const turn = await noDay(list, 'No day yet, 1 task this week');
     await userEvent.click(turn);
-    await press(list, 'Today, add day: Fix the gate');
+    await give(list, 'Fix the gate');
     await waitFor(() => expect(within(list).queryByRole('button', { name: /^No day yet/ })).toBeNull());
     expect(names(list)).toEqual(['Fix the gate done']);
     await waitFor(() => expect(layout === 'phone' ? within(list).getByRole('button', { name: /^For today/ }) : within(list).getByRole('heading', { name: 'For today' })).toHaveFocus());
@@ -224,7 +276,7 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     expect(within(list).queryByText('Sort the photos')).toBeNull();
   });
 
-  it('a task with part of its time on the calendar, or that repeats, says so and has no day to give', async () => {
+  it('a task with part of its time on the calendar, or that repeats, says so and has no day to give, only its week to leave', async () => {
     await open(
       async (w) => {
         await week(w);
@@ -237,11 +289,11 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
     const list = await region();
     await userEvent.click(await noDay(list, 'No day yet, 4 tasks this week'));
     expect(within(list).getByRole('button', { name: 'Draft the slides, Project, 1 hour of 3 hours left' })).toBeVisible();
-    expect(within(list).queryByRole('button', { name: 'Today, add day: Draft the slides' })).toBeNull();
     expect(within(list).queryByRole('button', { name: 'Add day: Draft the slides' })).toBeNull();
+    expect(within(list).getByRole('button', { name: 'Remove from this week: Draft the slides' })).toHaveTextContent(/^Remove from this week$/);
   });
 
-  it('a press on a row drags it onto the day, and one on its day controls never does', async () => {
+  it('a press on a row drags it onto the day, and one on its day never does', async () => {
     const pointAt = (el: () => Element | null) => Object.defineProperty(document, 'elementFromPoint', { value: () => el(), configurable: true });
     const pointerType = layout === 'phone' ? 'touch' : 'mouse';
     const t = await open(week, { layout });
@@ -261,7 +313,6 @@ describe.each(['phone'] as const)("No day yet on today's list, on %s", (layout) 
       return ghost;
     };
     try {
-      expect(drag(within(list).getByRole('button', { name: 'Today, add day: Fix the gate' }))).toBeNull();
       expect(drag(within(list).getByRole('button', { name: 'Add day: Fix the gate' }))).toBeNull();
       // The calendar it opens is drawn over the page, but is the row's in React.
       await press(list, 'Add day: Fix the gate');
@@ -292,22 +343,19 @@ describe('No day yet on phone', () => {
     const before = names(list);
     const turn = await noDay(list);
     await userEvent.click(turn);
-    await press(list, 'Today, add day: Put up the shelf');
+    await give(list, 'Put up the shelf');
     await waitFor(() => expect(names(rowsOf(turn))).toHaveLength(2));
     expect(names(list)).toEqual(expect.arrayContaining([...before, 'Put up the shelf done']));
     expect(within(list).getByRole('button', { name: '2 more' })).toBeVisible();
     // Closed, the list goes back to its two rows, and stays so opened again.
-    later();
     await userEvent.click(turn);
     await waitFor(() => expect(names(list)).toHaveLength(2));
     expect(within(list).getByRole('button', { name: '3 more' })).toBeVisible();
     await userEvent.click(turn);
     // With the last one given, the section goes and the list is back to its two rows, which fit pinned.
-    later();
-    await press(list, 'Today, add day: Fix the gate');
+    await give(list, 'Fix the gate');
     await waitFor(() => expect(names(list)).toHaveLength(4));
-    later();
-    await press(list, 'Today, add day: Read the chapter 2 notes');
+    await give(list, 'Read the chapter 2 notes');
     await waitFor(() => expect(within(list).queryByRole('button', { name: /^No day yet/ })).toBeNull());
     expect(names(list)).toHaveLength(2);
     expect(within(list).getByRole('button', { name: '5 more' })).toBeVisible();
@@ -319,7 +367,7 @@ describe('No day yet on phone', () => {
     await day(/^Fri/);
     const list = await region('For Fri');
     await userEvent.click(await noDay(list, 'No day yet, 3 tasks this week'));
-    await press(list, 'Friday, add day: Fix the gate');
+    await give(list, 'Fix the gate', 'Friday');
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'gate'))?.next_due).toBe('2026-11-06'));
     await waitFor(() => expect(names(list)).toContain('Fix the gate done'));
     await day(/^Mon/);
@@ -342,9 +390,9 @@ describe("No day yet on Week's day sheet", () => {
     await userEvent.click(await screen.findByRole('button', { name: /more/ }));
     const sheet = await dialog('For tomorrow');
     await userEvent.click(await noDay(sheet));
-    await press(sheet, 'Tomorrow, add day: Fix the gate');
+    await give(sheet, 'Fix the gate', 'tomorrow');
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'gate'))?.next_due).toBe(TUE));
-    await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Tomorrow, add day: Fix the gate' })).toBeNull());
+    await waitFor(() => expect(within(sheet).queryByRole('button', { name: 'Add day: Fix the gate' })).toBeNull());
     expect(names(sheet)).toContain('Fix the gate done');
   });
 });

@@ -497,7 +497,8 @@ describe('the Review step', () => {
     await rowsBecome(waiting, ['Bake a test loaf 3h Add day', 'Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed']);
     await userEvent.click(within(waiting).getByRole('button', { name: 'Add day: Bake a test loaf' }));
     await userEvent.click(screen.getByRole('radio', { name: 'Tuesday, November 3' }));
-    expect(await screen.findByText('Moved Bake a test loaf to Tuesday, no set time')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Add to tomorrow' }));
+    expect(await screen.findByText('Added Bake a test loaf to tomorrow, no set time')).toBeVisible();
     await rowsBecome(waiting, ['Collect the sources 2h Add day', 'Bake a test loaf 3h Tue', 'Paint the fence 1h 30m Wed']);
     expect(within(waiting).getByText('3 tasks · 6h 30m')).toBeInTheDocument();
     // On to the next one with no day.
@@ -510,6 +511,29 @@ describe('the Review step', () => {
     expect(await getRecord(t.db, 'task', 'b1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-03' }, next_due: '2026-11-03' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(rowsOf(waiting)[0]).toBe('Bake a test loaf 3h Add day'));
+  });
+
+  it('takes a task out of the week from its day, focus going on to the next, with Undo', async () => {
+    const t = await openPlanning({
+      step: 3,
+      seed: async (w) => {
+        await review(w);
+        await setWeekPick(w, '2026-11-02', 'b1', 180);
+      },
+    });
+    const waiting = await screen.findByRole('region', { name: 'Unscheduled' });
+    const all = ['Bake a test loaf 3h Add day', 'Collect the sources 2h Add day', 'Paint the fence 1h 30m Wed'];
+    await rowsBecome(waiting, all);
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Add day: Bake a test loaf' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove from this week' }));
+    expect(await screen.findByText('Removed Bake a test loaf from this week')).toBeVisible();
+    // It goes at once: only one marked done fades.
+    await rowsBecome(waiting, all.slice(1));
+    expect(within(waiting).queryByRole('checkbox', { checked: true })).toBeNull();
+    await focusOn(() => within(waiting).getByRole('button', { name: 'Add day: Collect the sources' }));
+    expect((await getRecord(t.db, 'task', 'b1'))?.done_at ?? null).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await rowsBecome(waiting, all);
   });
 
   it('shows 12 rows, then the rest from Show more, and keeps a row given a day in view under them', async () => {
@@ -534,6 +558,7 @@ describe('the Review step', () => {
     const again = await screen.findByRole('region', { name: 'Unscheduled' });
     await userEvent.click(within(again).getByRole('button', { name: 'Add day: Chapter 10' }));
     await userEvent.click(screen.getByRole('radio', { name: 'Friday, November 6' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to Friday' }));
     await waitFor(() => expect(rowsOf(again).at(-1)).toBe('Chapter 10 1h Fri'));
     // The next one with no day takes its place, and the rest stay folded.
     expect(rowsOf(again)).toHaveLength(13);

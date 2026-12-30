@@ -257,7 +257,8 @@ merge", below). The bundle bytes above block from the first day.
 **Each PR** (`.github/workflows/perf.yml`, the `perf` check): desktop Chromium and the 4× slower phone, each in its own
 Linux job, time the PR's merge with its base beside the commit it merged into on the same runner, 100 samples per KPI
 after 20 thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides,
-which takes about 2 minutes more on desktop and 8 on the phone; a PR that isn't slower takes no longer. One
+which takes about 2 minutes more on desktop and 8 on the phone, or 16 on a slow runner, so each job has 45 minutes for
+both; a PR that isn't slower takes no longer. One
 comment on the PR, updated on each push, says what's slower, faster and unchanged, with the bundle note; the raw
 samples are the run's artifacts. A fork's PR can't comment, so its numbers are in the run's summary. The perf check
 fails when the timing couldn't run, or when a KPI in `BLOCKING` is clearly slower and the slowdown isn't accepted

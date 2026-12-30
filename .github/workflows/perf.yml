@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 # A fetch that stalls gives up after a minute, and checkout tries again (it tries three times). One hung for 29 of the
-# speed check's 30 minutes.
+# 30 minutes this check had then.
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
@@ -34,7 +34,9 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
       # The runner's shared memory, not Docker's 64 MB, which slowed Chromium.
       options: --ipc=host
-    timeout-minutes: 30
+    # Two rounds on a slow runner: the phone's take about 16 minutes each there, and the second is the one that decides.
+    # At 30 it was cut off, and the check failed a change on the first round alone.
+    timeout-minutes: 45
     steps:
       # The merge of the PR into its base, whose first parent is the same code without the PR. The event's base.sha can be
       # an older commit, and then what main gained since would count as the PR's.

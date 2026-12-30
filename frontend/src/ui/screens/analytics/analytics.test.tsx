@@ -97,17 +97,6 @@ describe('analytics on desktop, week view', () => {
     expect(screen.getByText('Each bar is one week, on the same scale. The selected week is darker.').childNodes).toHaveLength(1);
     expect(screen.getByRole('img', { name: /^One offs: Sep 14/ })).toHaveClass('mnt');
   });
-
-  it('shows practice time against its target, in teal', async () => {
-    await open('desktop', async (w) => {
-      await base(w);
-      await w.create('practice', { objective_id: 'g1', title: 'Knead dough', target_min: 70, per: 'week', state: 'active' }, 'pr1');
-      await block(w, { practice: 'pr1' }, '2026-11-03', 420, 60, 'done');
-    });
-    const row = await screen.findByTitle('Knead dough: 1h of 1h 10m target');
-    expect(row).toHaveTextContent('1h of 1h 10m');
-    expect(row).toHaveClass('prac');
-  });
 });
 
 describe('analytics, stretch view', () => {

@@ -35,7 +35,7 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   const errors = await open(page);
   await expect(goalCard(page, 'Learn Spanish')).toHaveAccessibleName('Learn Spanish. Still a goal?');
   // A goal with work under it isn't asked, however long it has been quiet.
-  await expect(goalCard(page, 'Run a 10k')).toHaveAccessibleName('Run a 10k. 1 practice');
+  await expect(goalCard(page, 'Run a 10k')).toHaveAccessibleName('Run a 10k');
 
   await openGoal(page, 'Learn Spanish');
   const notNow = page.getByRole('button', { name: 'Yes, not now' });

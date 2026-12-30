@@ -182,9 +182,10 @@ const toMinutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.
 
 /**
  * The schedule's controls. One live region speaks the stepper; the summary isn't live, so it never talks over the
- * chips, and has a spoken form. daysError shows under the chips, tied to Monday, which mondayRef reaches.
+ * chips, and has a spoken form. daysError shows under the chips, tied to Monday, which mondayRef reaches, as timeRef
+ * does the usual time.
  */
-export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: ScheduleDraft): void; daysError?: string; mondayRef?: Ref<HTMLInputElement> }) {
+export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: ScheduleDraft): void; daysError?: string; mondayRef?: Ref<HTMLInputElement>; timeRef?: Ref<HTMLInputElement> }) {
   const s = props.value;
   const id = useId();
   const [said, setSaid] = useState('');
@@ -283,7 +284,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
               <label className="small quiet" htmlFor={`${id}-time`}>
                 Usual time
               </label>
-              <input id={`${id}-time`} className="field tfield" type="time" value={hhmm(s.time)} onChange={(event) => event.target.value && set({ time: toMinutes(event.target.value) })} />
+              <input ref={props.timeRef} id={`${id}-time`} className="field tfield" type="time" value={hhmm(s.time)} onChange={(event) => event.target.value && set({ time: toMinutes(event.target.value) })} />
             </div>
             <label className="switchrow">
               <input type="checkbox" role="switch" checked={s.perDay} onChange={() => set({ perDay: !s.perDay })} />

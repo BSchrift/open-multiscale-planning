@@ -380,7 +380,8 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     // What has no goal still has its page, empty.
     expect(await title('No goal')).toBeVisible();
     await back();
-    expect(await tile('Run a 10k')).toHaveAccessibleName('Run a 10k. 1 practice');
+    expect(await tile('Run a 10k')).toHaveAccessibleName('Run a 10k');
+    expect(document.querySelector('[data-card="g2"] [data-practice="pr1"]')).toHaveAccessibleName('Stretch, practice');
     await waitFor(() => expect(screen.queryByRole('button', { name: /^No goal/ })).toBeNull());
   });
 
@@ -395,7 +396,8 @@ describe.each(['desktop', 'phone'] as const)('a goal on %s', (layout) => {
     await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
     expect(await screen.findByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
     expect(await t.db.all("SELECT objective_id, target_min FROM practice WHERE title = 'Juggling'")).toEqual([{ objective_id: null, target_min: 30 }]);
-    expect(await tile('No goal')).toHaveAccessibleName('No goal. 1 practice');
+    expect(await tile('No goal')).toHaveAccessibleName('No goal');
+    expect(await screen.findByRole('button', { name: 'Juggling, practice' })).toBeVisible();
     // No goal has its own Add then.
     expect(screen.queryByRole('button', { name: 'Add practice' })).toBeNull();
   });

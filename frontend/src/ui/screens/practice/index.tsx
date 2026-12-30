@@ -8,10 +8,11 @@
 // they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
 // the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
+import type { KeptPractice } from '../../../core/kept';
 import { planningWeekOf } from '../../../core/planning';
 import { blockRow } from '../../../core/queries';
 import { getRecord, listRecords } from '../../../core/records';
@@ -22,21 +23,49 @@ import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { GoalSelect, usePracticeActions, usePracticeDraft } from '../../components/editors/PracticeEditor';
-import { ScheduleFields } from '../../components/editors/PracticeSchedule';
+import type { Filled } from '../../components/editors/PracticeEditor';
+import { practiceRule, ScheduleFields } from '../../components/editors/PracticeSchedule';
+import { KeptRecord, useKept } from '../kept/Kept';
+import { suggestionWords } from '../kept/words';
 import { HomeNotes } from '../notes/NoteList';
 import { TaskPopupFor } from '../task';
 import { PopupShell } from '../task/PopupShell';
 
 /** Over the page: params block, for a session or planning, with practice or planning; or practice alone, with no block. */
 export default function Screen(props: ScreenProps) {
-  const { block, practice, planning } = props.params;
+  const { practice, answer } = props.params;
+  return practice && answer ? <AnswerThrough id={practice} close={props.close} /> : <Opened {...props} />;
+}
+
+function Opened(props: ScreenProps) {
+  const { block, practice, planning, button } = props.params;
   const data = useQuery(async (sql) => ({ row: block ? await blockRow(sql, block) : undefined }), [block]).data;
   // Drawn once the block is read, so its section doesn't take the place of the practice's actions as it opens.
   if (!data) return null;
   const section = data.row && <BlockSection block={data.row} />;
-  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} />;
+  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} {...(button ? { button: Number(button) } : {})} />;
   if (planning) return <PlanningPopupFor id={planning} close={props.close} block={section} />;
   return null;
+}
+
+/**
+ * A practice's sessions with no answer, one at a time from the oldest: its popup on each, whose section asks how it went,
+ * and the next once it's answered, until there are none.
+ */
+function AnswerThrough({ id, close }: { id: string; close(): void }) {
+  const asking = useKept()?.practices.find((k) => k.practice.id === id)?.asking;
+  const next = asking?.[0];
+  const row = useQuery(async (sql) => (next ? await blockRow(sql, next) : undefined), [next]).data;
+  useEffect(() => {
+    if (asking && !next) close();
+  }, [asking, next]);
+  // The question answered goes, with focus, which the next one takes.
+  const first = useRef(row?.id);
+  useEffect(() => {
+    if (first.current && row) document.querySelector<HTMLElement>('.taskpop .blocksec')?.focus();
+    first.current = row?.id;
+  }, [row?.id]);
+  return row ? <PracticePopupFor id={id} close={close} block={<BlockSection key={row.id} block={row} />} /> : null;
 }
 
 /** The popup a calendar's block opens, drawn by the calendar so the block's section can reach back into it, as Move does. */
@@ -57,21 +86,39 @@ async function loadPractice(sql: Sql, id: string) {
   return { practice: await getRecord(sql, 'practice', id), goals: await listRecords(sql, 'objective') };
 }
 
-export function PracticePopupFor(props: { id: string; close(): void; block?: ReactNode }) {
+/** With no block, its last weeks are at the top; `button` opens it filled in by its suggestion's button in that place. */
+export function PracticePopupFor(props: { id: string; close(): void; block?: ReactNode; button?: number }) {
   const { id, close } = props;
   const data = useQuery((sql) => loadPractice(sql, id), [id]).data;
+  const list = useKept();
   // Deleted, here or on another device, it has nothing left to show.
   const gone = !!data && (!data.practice || !!data.practice.deleted_at);
   useEffect(() => {
     if (gone) close();
   }, [gone, close]);
-  if (!data?.practice || gone) return null;
-  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} />;
+  // Drawn once its weeks are read, so nothing under them moves down as it opens.
+  if (!data?.practice || gone || !list) return null;
+  const kept = props.block ? undefined : list.practices.find((k) => k.practice.id === id);
+  return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} kept={kept} button={props.button} />;
 }
 
-function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(): void; block?: ReactNode }) {
-  const { practice: p, close } = props;
-  const draft = usePracticeDraft(p, { onClose: close });
+/** What a suggestion's button fills in, if it leaves a choice. */
+function filledBy(kept: KeptPractice | undefined, button: number | undefined): Filled | undefined {
+  if (!kept?.suggestion || button === undefined) return undefined;
+  const act = suggestionWords(kept.practice, kept.suggestion).buttons[button]?.act;
+  return act?.do === 'open' ? act : undefined;
+}
+
+function PracticePopup(props: { practice: Practice; goals: readonly Objective[]; close(): void; block?: ReactNode; kept: KeptPractice | undefined; button: number | undefined }) {
+  const { practice: p, close, kept } = props;
+  const [start] = useState(() => filledBy(kept, props.button));
+  const draft = usePracticeDraft(p, { filled: start, onClose: close });
+  const time = useRef<HTMLInputElement>(null);
+  const { filled } = draft;
+  // To the choice it leaves, after the dialog has taken focus.
+  useEffect(() => {
+    if (filled) (filled.focus === 'time' ? time : draft.monday).current?.focus();
+  }, [filled]);
   const { paused, pause, end } = usePracticeActions(p, close);
   if (p.state === 'ended') {
     return (
@@ -98,7 +145,9 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
         },
       }}
     >
-      {props.block || (
+      {kept && !filled && <KeptRecord kept={kept} onFill={draft.fill} onSaved={draft.unedit} />}
+      {/* Not where its suggestion has the same button. */}
+      {props.block || (!paused && !filled && kept?.suggestion?.rule === 'little') || (
         <section className="taskacts" aria-label="Actions">
           <div className="row blocksecacts">
             <Button size="compact" type="button" onClick={() => void pause()}>
@@ -108,7 +157,8 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
         </section>
       )}
       <GoalSelect goals={props.goals} value={draft.form.objective_id ?? ''} onChange={(id) => draft.edit({ objective_id: id || null })} />
-      <ScheduleFields value={draft.form.schedule} onChange={(schedule) => draft.edit({ schedule })} daysError={draft.daysError} mondayRef={draft.monday} />
+      {filled && <p className="strong kfilled">{`${filled.line} It was ${practiceRule(p)}.`}</p>}
+      <ScheduleFields value={draft.form.schedule} onChange={(schedule) => draft.edit({ schedule })} daysError={draft.daysError} mondayRef={draft.monday} timeRef={time} />
       <HomeNotes home={{ type: 'practice', id: p.id }} />
     </PopupShell>
   );

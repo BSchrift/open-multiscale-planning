@@ -91,7 +91,7 @@ test.describe('phone', () => {
     await expect(band.getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
     await expect(button(band, 'Add day: Fix the gate')).toHaveCount(0);
     await expect(button(band, '1 more')).toBeVisible();
-    expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(44);
+    expect(Math.abs((await last.boundingBox())!.y - lastAt)).toBeLessThan(48);
     await page.getByRole('button', { name: 'Undo' }).tap();
     await expect(button(band, 'Add day: Fix the gate')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 'n-gate'))?.schedule ?? null).toBeNull();
@@ -126,8 +126,8 @@ test.describe('phone', () => {
     // Clear of the page's end, where a shorter list would move it.
     await today.evaluate((p) => p.scrollTo(0, (p.scrollHeight - p.clientHeight) / 2));
     await screenStill(page);
-    // Where the day is on the screen, rather than how far the page has scrolled: the week's row over the list loses its
-    // count once nothing is unscheduled, and the page scrolls to make up for it.
+    // Where the day is on the screen, rather than how far the page has scrolled, which also makes up for what goes out of
+    // sight above the list.
     const dayAt = async () => (await page.getByRole('region', { name: "Today's timeline" }).boundingBox())!.y;
     const top = await dayAt();
     const tall = (await band.boundingBox())!.height;

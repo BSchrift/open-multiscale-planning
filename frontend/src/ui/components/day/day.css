@@ -258,7 +258,7 @@
 
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *)::before,
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > :is(.checktarget, .dlnocheck) {
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
 }
 
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlrt {
@@ -285,19 +285,23 @@
 
 /* Its tags, under both. */
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlmeta ~ .dlmeta {
-  grid-row: 3;
+  grid-row: 4;
   grid-column: 3 / -1;
 }
 
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) .dlwhy {
-  grid-row: 2;
-  grid-column: 4;
-  align-self: center;
+  grid-row: 3;
+  grid-column: 3 / 5;
 }
 
 .dlwaiting:not(.dltimes) > .dlrow:not(.dlbig *) > .dlend {
   grid-row: 2;
   grid-column: 5;
+}
+
+/* With both, one goes over the other, no taller than the buttons beside them. */
+.dlwaiting:not(.dltimes) > .dlrow:has(.dlwhy):not(.dlbig *) > .dlend {
+  grid-row: 2 / span 2;
 }
 
 /* A row's day (GiveDay): on desktop its calendar hangs from the row's end. */
@@ -483,6 +487,10 @@
 /* What else it does, under the button that gives the day: one starts the line, a second ends it. */
 .daybtns {
   justify-content: space-between;
+}
+
+.daybtns > .btn {
+  text-align: start;
 }
 
 .daybtns > .btn.plain + .btn.plain {

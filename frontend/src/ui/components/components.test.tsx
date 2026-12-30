@@ -21,6 +21,7 @@ import { Pill } from './Pill';
 import { Popover } from './Popover';
 import { cellId, optionId, SearchList } from './SearchList';
 import type { ChoiceGroup } from './SearchList';
+import { PopupShell } from '../screens/task/PopupShell';
 import { Sheet } from './Sheet';
 import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
@@ -1005,28 +1006,24 @@ describe('Sheet', () => {
     if (layout === 'phone') expect(document.querySelector('.scrim')).not.toBeVisible();
   });
 
-  it('on phone is over the sheets open before it, though it comes ahead of them in the page', async () => {
-    function Page() {
-      const [popup, setPopup] = useState(false);
-      return (
-        <>
-          {popup && <Sheet label="Write the report" onClose={() => setPopup(false)}>{null}</Sheet>}
-          <Sheet label="Unscheduled" onClose={() => undefined}>
-            <button onClick={() => setPopup(true)}>Open</button>
-          </Sheet>
-        </>
-      );
-    }
-    await inApp(<Page />, 'phone');
-    const over = (label: string) => Number(screen.getByRole('dialog', { name: label }).style.getPropertyValue('--over'));
-    for (let time = 0; time < 2; time++) {
-      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
-      expect([over('Unscheduled'), over('Write the report')]).toEqual([0, 1]);
-      // What's behind it, which a press closes it by, is over them too.
-      expect(screen.getByRole('dialog', { name: 'Write the report' }).previousElementSibling).toHaveStyle({ '--over': '1' });
-      await userEvent.click(within(screen.getByRole('dialog', { name: 'Write the report' })).getByRole('button', { name: 'Close' }));
-      expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull();
-    }
+  it("is over a popup it opened from, and a page's own under it, wherever each is drawn", async () => {
+    const nothing = () => undefined;
+    await inApp(
+      <>
+        <PopupShell label="Write the report" name="Write the report" leave={() => true} close={nothing}>
+          <Sheet label="Tags" onClose={nothing}>{null}</Sheet>
+        </PopupShell>
+        <Sheet label="Unscheduled" onClose={nothing}>{null}</Sheet>
+      </>,
+      'phone',
+    );
+    const over = (label: string) => {
+      const sheet = screen.getByRole('dialog', { name: label });
+      return [sheet, sheet.previousElementSibling!].map((e) => e.classList.contains('overpop'));
+    };
+    expect(over('Tags')).toEqual([true, true]);
+    expect(over('Unscheduled')).toEqual([false, false]);
+    expect(over('Write the report')).toEqual([false, false]);
   });
 
   describe('on phone, dragged down by its top', () => {

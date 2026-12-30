@@ -44,9 +44,8 @@ function ruleFor(prop: string, value: string): string | null {
     const parts = v.split(/,(?![^(]*\))/).map((p) => p.trim());
     return v === 'none' || parts.every((p) => /^var\(--shadow-\d\)$/.test(p) || RING.test(p)) ? null : 'shadow';
   }
-  // calc(var(--z-raised) + 1) lifts one thing over its neighbour within a layer, and 4 * var(--over, 0) a phone's sheet
-  // over those open before it (Sheet.tsx).
-  if (prop === 'z-index') return /^(var\(--z-[\w-]+\)|calc\(var\(--z-[\w-]+\)( \+ 4 \* var\(--over, 0\))?( [+-] \d{1,2})?\)|0|auto)$/.test(v) ? null : 'layer';
+  // calc(var(--z-raised) + 1) lifts one thing over its neighbour within a layer.
+  if (prop === 'z-index') return /^(var\(--z-[\w-]+\)|calc\(var\(--z-[\w-]+\) [+-] \d{1,2}\)|0|auto)$/.test(v) ? null : 'layer';
   if (/^(transition|animation)(-duration|-delay|-timing-function)?$/.test(prop)) {
     // One curve, the token: a keyword or a curve of its own moves unlike everything else. Linear, as a loop's, is none.
     if (/(?<![\w-])(ease(-in|-out|-in-out)?|cubic-bezier\()/.test(v)) return 'motion';

@@ -2,8 +2,8 @@
 // an × at the end, named Close, on both. The ×, Esc and the backdrop close it, unless something in it has changes not
 // saved: it stays open then and says so (useLeave). Focus stays inside until it returns to where it was.
 
-import { useContext, useLayoutEffect, useState } from 'react';
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import { createContext, useContext, useState } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { FlowFrame, PaneShown } from '../app/nav';
 import { useApp } from '../app/store';
@@ -35,8 +35,8 @@ export function SheetHead(props: Heading & { onClose(): void }) {
   );
 }
 
-/** The sheets open, each by its place above the ones open before it. */
-const open = new Set<number>();
+/** True inside a `popup`. */
+const InPopup = createContext(false);
 
 export function Sheet(props: Partial<Heading> & {
   /** Its name, and its heading unless `title` says it another way. */
@@ -50,6 +50,8 @@ export function Sheet(props: Partial<Heading> & {
   hidden?: boolean;
   /** Its content draws its top itself, with a grabber (dragToClose.ts names it) and a SheetHead, as a task's popup does. */
   ownTop?: boolean;
+  /** A task's popup or its like (PopupShell): the sheets it opens are over it, wherever in the page they're drawn. */
+  popup?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
@@ -60,6 +62,8 @@ export function Sheet(props: Partial<Heading> & {
   const ref = useDialogFocus<HTMLDivElement>(leave);
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
+  const inPopup = useContext(InPopup);
+  const over = inPopup ? ' overpop' : '';
   // Opened from a page, it's drawn at the layout's root, so no sticky header or other stacking context there can hold
   // it under the tab bar or the + button, and the layout's styles still reach it. In a flow, it's drawn at the top of
   // the flow's screen, for the same reason: opened from a sticky column, such as Pick's This week, it was held under
@@ -68,39 +72,31 @@ export function Sheet(props: Partial<Heading> & {
   const [root] = useState(() =>
     shown !== null ? document.querySelector<HTMLElement>('[data-layout]') : ((flow?.current?.firstElementChild as HTMLElement | null | undefined) ?? null),
   );
-  // On phone it's over the sheets open before it, wherever in the page each is drawn: a task's popup is drawn by the
-  // shell, ahead of the page's sheet it opened from.
-  const [over] = useState(() => Math.max(-1, ...open) + 1);
-  useLayoutEffect(() => {
-    open.add(over);
-    return () => void open.delete(over);
-  }, [over]);
   // Out of sight with the pane it opened from, as it was when it was drawn inside it.
-  const hide: CSSProperties | undefined = shown === false || props.hidden ? { visibility: 'hidden' } : undefined;
-  const placed = phone && over ? ({ ...hide, '--over': over } as CSSProperties) : hide;
+  const hide = shown === false || props.hidden ? { visibility: 'hidden' as const } : undefined;
   const sheet = (
     <div
       ref={ref}
-      className={`sheet stack8${props.tall ? ' tall' : ''}${props.className ? ` ${props.className}` : ''}`}
+      className={`sheet stack8${props.tall ? ' tall' : ''}${props.className ? ` ${props.className}` : ''}${over}`}
       role="dialog"
       aria-modal="true"
       aria-label={props.label}
       aria-describedby={props.describedBy}
       tabIndex={-1}
-      style={placed}
+      style={hide}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={phone ? (event) => dragToClose(event, leave) : undefined}
       onScroll={(event) => event.target === event.currentTarget && event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
     >
       {phone && !props.ownTop && <div className="sheetgrab" aria-hidden="true" />}
       {!props.ownTop && <SheetHead title={props.title || props.label} under={props.under} headRef={props.headRef} onClose={leave} />}
-      {props.children}
+      <InPopup.Provider value={inPopup || !!props.popup}>{props.children}</InPopup.Provider>
     </div>
   );
   const drawn =
     phone ? (
       <>
-        <button className="scrim" type="button" aria-label="Close" tabIndex={-1} style={placed} onClick={leave} />
+        <button className={`scrim${over}`} type="button" aria-label="Close" tabIndex={-1} style={hide} onClick={leave} />
         {sheet}
       </>
     ) : (

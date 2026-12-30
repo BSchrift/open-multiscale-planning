@@ -21,7 +21,7 @@ describe('the stylesheet rules', () => {
   });
 
   it('pass a step within a layer, a looping animation, mixed corners, a fluid size between two styles, and a solid shape drawn as a shadow', () => {
-    const css = `.b { z-index: calc(var(--z-overlay) + 4 * var(--over, 0) + 3); } .a { z-index: calc(var(--z-raised) + 2); animation: spin .8s linear infinite; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    const css = `.a { z-index: calc(var(--z-raised) + 2); animation: spin .8s linear infinite; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
       font-size: clamp(var(--fs-title), 4vw, var(--fs-display)); box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card); }
       .b { box-shadow: inset 0 0 0 100px var(--wash), inset 3px 0 0 var(--oneoff); }`;
     expect(rules(cssViolations('a.css', css))).toEqual([]);

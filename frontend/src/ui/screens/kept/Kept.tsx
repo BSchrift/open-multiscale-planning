@@ -122,13 +122,16 @@ function Week({ week: w, now }: { week: KeptWeek; now?: boolean }) {
 function Row(props: { kept: KeptPractice; suggests: boolean; bars: boolean; onOpen(more?: { button?: number; answer?: true }): void; onActed(): void }) {
   const { kept, onOpen } = props;
   const p = kept.practice;
+  // The button lies over the whole row, and what's drawn is outside it, so the word on it, the practice's name, starts its
+  // own name, which goes on to say what's drawn but the weeks, which the popup has.
   return (
     <li className="krow">
-      <button type="button" className="kopen" data-kept={p.id} aria-haspopup="dialog" aria-label={rowName(kept, KEPT.weeks)} onClick={() => onOpen()}>
+      <div className="kdrawn">
         <PracticeMark />
-        {/* Its name says all of this in words, but for the weeks, which the popup has. */}
         <span className="kname">
-          <span>{p.title}</span>
+          <button type="button" className="kopen" data-kept={p.id} aria-haspopup="dialog" aria-label={rowName(kept, KEPT.weeks)} onClick={() => onOpen()}>
+            {p.title}
+          </button>
           {[practiceRule(p), ...notes(kept, KEPT.weeks)].map((line) => (
             <span key={line} className="small quiet" aria-hidden="true">
               {line}
@@ -151,7 +154,7 @@ function Row(props: { kept: KeptPractice; suggests: boolean; bars: boolean; onOp
           </span>
         )}
         <Icon name="chevron-right" size={16} />
-      </button>
+      </div>
       {kept.verdict === 'unanswered' && kept.asking.length > 0 && (
         <div className="kadvice">
           <AnswerThem kept={kept} onOpen={() => onOpen({ answer: true })} />
@@ -274,7 +277,7 @@ export function PracticeNamed({ practice: p, list }: { practice: Practice; list:
   const says = verdict && verdict !== 'early' && verdict !== 'few' ? VERDICT[verdict] : null;
   return (
     <li>
-      <button type="button" className="pcproject" data-practice={p.id} aria-haspopup="dialog" aria-label={[p.title, says?.word, 'practice'].filter(Boolean).join(', ')} onClick={() => open(p.id)}>
+      <button type="button" className="pcproject kpractice" data-practice={p.id} aria-haspopup="dialog" aria-label={[p.title, says?.word, 'practice'].filter(Boolean).join(', ')} onClick={() => open(p.id)}>
         <PracticeMark /> <span className="grow">{p.title}</span> {says && (verdict === 'kept' ? <span className="small quiet">{says.word}</span> : <Pill tone={says.tone}>{says.word}</Pill>)}
       </button>
     </li>
@@ -302,8 +305,8 @@ export function KeptRecord(props: { kept: KeptPractice; onFill(filled: Filled): 
   const lines = notes(kept, KEPT.weeks);
   const drawn = MARKS.filter(({ mark }) => weeks.some((w) => w.marks.includes(mark)));
   return (
-    <section className="krecord" aria-label="Last four weeks">
-      <div className="between">
+    <section className={`krecord${large ? ' big' : ''}`} aria-label="Last four weeks">
+      <div className="between ktop">
         <h3>Last four weeks</h3>
         <span className="row">
           <span className="small">{sum(kept)}</span>

@@ -53,6 +53,8 @@ async function some(w: Writer) {
 const open = (area: 'analytics' | 'plan', seed: (w: Writer) => Promise<unknown>, layout: Layout = 'desktop', now = NOW) => renderScreen(area, { layout, now, zone: LA, seed });
 const rows = () => [...document.querySelectorAll<HTMLElement>('.kopen')];
 const row = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}, (Kept|Partly kept|Not kept|Not enough answers|Too early|Too few weeks|Paused)`) });
+/** All a row draws, which is beside its button. */
+const drawn = async (name: string) => (await row(name)).closest<HTMLElement>('.kdrawn')!;
 const read = (t: Awaited<ReturnType<typeof open>>, id: string) => getRecord(t.db, 'practice', id);
 
 describe('Analytics, the Practices card', () => {
@@ -63,9 +65,9 @@ describe('Analytics, the Practices card', () => {
       expect(screen.getByText('Oct 19 to Nov 15. Not counted: 1 without enough answers, 1 paused.')).toBeVisible();
       expect(rows().map((r) => r.dataset.kept)).toEqual(['Stretch', 'Scales', 'Strength', 'Money', 'Read', 'Swim']);
       expect(await row('Read')).toHaveAccessibleName('Read, Kept, 24 and a half of 28, 1 not answered, 45 minutes every day, any time');
-      expect(await row('Strength')).toHaveTextContent('Strength3 times a week, 45m each, any timePartly kept8 of 122 of 32 of 32 of 32 of 30 of 3');
-      expect(within(await row('Money review')).getAllByText('No answer')).toHaveLength(3);
-      expect((await row('Swim')).querySelector('.kweeks')).toBeNull();
+      expect(await drawn('Strength')).toHaveTextContent('Strength3 times a week, 45m each, any timePartly kept8 of 122 of 32 of 32 of 32 of 30 of 3');
+      expect(within(await drawn('Money review')).getAllByText('No answer')).toHaveLength(3);
+      expect((await drawn('Swim')).querySelector('.kweeks')).toBeNull();
       // The practices come first, and what was here stays under Time and tasks.
       expect(screen.getAllByRole('heading').map((h) => h.textContent).slice(0, 3)).toEqual(['Analytics', 'Practices', 'Time and tasks']);
     });
@@ -82,16 +84,16 @@ describe('Analytics, the Practices card', () => {
     await open('analytics', (w) => w.create('practice', { title: 'Run', state: 'active', ...times(1) }, 'Run'));
     expect(await screen.findByText('Too early to say.')).toBeVisible();
     expect(screen.getByText('Oct 19 to Nov 15. A practice needs two full weeks, and three sessions in them.')).toBeVisible();
-    expect(await row('Run')).toHaveTextContent('New since Nov 18');
+    expect(await drawn('Run')).toHaveTextContent('New since Nov 18');
     cleanup();
 
     await open('analytics', async (w) => {
       await practice(w, 'Run', times(3), ['DDD....', '', '', '']);
       await w.create('away_period', { start: '2026-10-26', end: '2026-11-15' });
     });
-    expect(await row('Run')).toHaveTextContent('Away 3 of the four weeks');
-    expect(within(await row('Run')).getAllByText('Away')).toHaveLength(3);
-    expect(within(await row('Run')).getByText('Too few weeks')).toBeVisible();
+    expect(await drawn('Run')).toHaveTextContent('Away 3 of the four weeks');
+    expect(within(await drawn('Run')).getAllByText('Away')).toHaveLength(3);
+    expect(within(await drawn('Run')).getByText('Too few weeks')).toBeVisible();
     cleanup();
 
     await open('analytics', (w) => practice(w, 'Run', times(3), ['DDD....', 'DDD....', '???....', '']));
@@ -120,7 +122,7 @@ describe('Analytics, the Practices card', () => {
     await waitFor(() => expect(suggested()).toEqual(['Scales']));
     // The verdict stays, and so does the row, which has focus.
     expect(await row('Stretch')).toHaveFocus();
-    expect(await row('Stretch')).toHaveTextContent('Not kept');
+    expect(await drawn('Stretch')).toHaveTextContent('Not kept');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(suggested()).toEqual(['Stretch', 'Scales']));
     expect((await read(t, 'Stretch'))?.kept_as_is_at).toBeNull();
@@ -146,8 +148,8 @@ describe('Analytics, the Practices card', () => {
     await waitFor(() => expect(screen.queryByText(/^You plan 3 a week/)).toBeNull());
     expect(await row('Strength')).toHaveFocus();
     // The weeks before are still judged by 3 a week, and this one by the smaller.
-    expect(await row('Strength')).toHaveTextContent('Partly kept8 of 12');
-    expect(await row('Strength')).toHaveTextContent('Changed Nov 18, from 3 times a week');
+    expect(await drawn('Strength')).toHaveTextContent('Partly kept8 of 12');
+    expect(await drawn('Strength')).toHaveTextContent('Changed Nov 18, from 3 times a week');
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText('You plan 3 a week and do 2. Set days for it, or make it 2?')).toBeVisible();
@@ -165,7 +167,7 @@ describe('Analytics, the Practices card', () => {
     await waitFor(() => expect(rows().map((r) => r.dataset.kept)).toEqual(['Strength', 'Cook']));
     await waitFor(async () => expect(await row('Cook')).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect(await row('Cook')).toHaveTextContent('Not kept'));
+    await waitFor(async () => expect(await drawn('Cook')).toHaveTextContent('Not kept'));
     expect(await read(t, 'Cook')).toMatchObject({ state: 'active', was: null });
   });
 
@@ -203,6 +205,19 @@ describe('a button that ends in …', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await read(t, 'Scales')).toEqual(before);
 
+    // Esc closes it with only what was filled in, and asks once something was chosen.
+    await userEvent.click(await screen.findByRole('button', { name: /^Choose another day/ }));
+    popup = await screen.findByRole('dialog', { name: 'Scales' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: /^Choose another day/ }));
+    popup = await screen.findByRole('dialog', { name: 'Scales' });
+    await userEvent.click(day('Friday'));
+    await userEvent.keyboard('{Escape}');
+    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved.");
+    await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
     await userEvent.click(await screen.findByRole('button', { name: /^Choose another day/ }));
     popup = await screen.findByRole('dialog', { name: 'Scales' });
     await userEvent.click(day('Friday'));
@@ -210,7 +225,7 @@ describe('a button that ends in …', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await read(t, 'Scales')).toMatchObject({ days: [1, 4], was: [{ until: '2026-11-18', days: [1, 3] }] });
     await waitFor(async () => expect(await row('Scales')).toHaveFocus());
-    expect(await row('Scales')).toHaveTextContent('Changed Nov 18, from Tue and Thu');
+    expect(await drawn('Scales')).toHaveTextContent('Changed Nov 18, from Tue and Thu');
   });
 
   it('sets a time: a count’s days are the ones done most, at the hour they’re done', async () => {
@@ -248,7 +263,7 @@ describe('Answer 3 sessions', () => {
     }
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await t.db.all("SELECT id FROM block_outcome WHERE result = 'done'")).toHaveLength(4);
-    await waitFor(async () => expect(await row('Money review')).toHaveTextContent('Kept4 of 4'));
+    await waitFor(async () => expect(await drawn('Money review')).toHaveTextContent('Kept4 of 4'));
     expect(await row('Money review')).toHaveFocus();
     expect(screen.queryByRole('button', { name: /^Answer/ })).toBeNull();
   });
@@ -301,7 +316,8 @@ describe('Plan', () => {
       const t = await open('plan', some, layout);
       await userEvent.click(await screen.findByRole('button', { name: 'Practices 1 not kept, 2 partly kept' }));
       expect(t.nav().route.area).toBe('analytics');
-      expect(t.nav().backLabel).toBe('Plan');
+      // Back returns to the tab it was opened from, which here, with a page on its own, is the one the app starts on.
+      expect(t.nav().backLabel).toBe('Today');
       expect(screen.getByRole('button', { name: 'Keep fit' })).toBeVisible();
       expect(await screen.findByRole('button', { name: 'Strength, Partly kept, practice' })).toBeVisible();
       const names = within(document.querySelector<HTMLElement>('[data-card="none"], [data-card]:last-of-type')!.parentElement!);

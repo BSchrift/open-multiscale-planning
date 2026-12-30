@@ -261,7 +261,9 @@ export function usePracticeDraft(
   };
   const next: Draft = { ...form, title: form.title.trim() };
   const changed = (Object.keys(next) as (keyof Draft)[]).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(live[k]));
-  const { saveRef, leave } = useLeave(changed.length > 0, () => options.onClose(), setError);
+  // What a suggestion filled in, and nobody has touched, is nothing to lose.
+  const untouched = changed.join() === 'schedule' && JSON.stringify(next.schedule) === JSON.stringify(filled?.schedule);
+  const { saveRef, leave } = useLeave(changed.length > 0 && !untouched, () => options.onClose(), setError);
   // A goal made and linked at once, beside the select, replaces one picked here.
   useEffect(
     () =>

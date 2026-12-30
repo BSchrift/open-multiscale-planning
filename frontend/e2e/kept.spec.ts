@@ -11,6 +11,8 @@ test.use({ timezoneId: 'America/Chicago' });
 const NOW = new Date('2026-11-18T20:00:00Z'); // Wednesday 2pm in Chicago: the last four weeks are Oct 19 to Nov 15.
 const card = (page: Page) => pane(page, 'Analytics').getByRole('region', { name: 'Practices' });
 const row = (page: Page, name: string) => card(page).getByRole('button', { name: new RegExp(`^${name}, (Kept|Partly|Not|Too|Paused)`) });
+/** All a row draws, which is beside its button. */
+const drawn = (page: Page, name: string) => card(page).locator('.kdrawn').filter({ has: row(page, name) });
 const toast = (page: Page, text: string | RegExp) => expect(page.getByText(text)).toBeVisible();
 
 async function open(page: Page) {
@@ -67,9 +69,9 @@ test('Plan’s line opens Analytics, where a suggestion acts at once, and the ro
   await expect(twice).toHaveCount(0);
   await popup.getByRole('button', { name: phone ? 'Cancel' : 'Close' }).click();
   await expect(row(page, 'Strength')).toBeFocused();
-  await expect(row(page, 'Strength')).toContainText('Changed Nov 18, from 3 times a week');
+  await expect(drawn(page, 'Strength')).toContainText('Changed Nov 18, from 3 times a week');
   // Its weeks before are judged by the plan they had.
-  await expect(row(page, 'Strength')).toContainText('8 of 12');
+  await expect(drawn(page, 'Strength')).toContainText('8 of 12');
   expect(errors).toEqual([]);
 });
 
@@ -84,7 +86,7 @@ test('Keep it as it is takes the suggestion away and leaves the verdict, still a
   await page.reload();
   await settled(page);
   await fromPlan(page);
-  await expect(row(page, 'Stretching')).toContainText('Not kept');
+  await expect(drawn(page, 'Stretching')).toContainText('Not kept');
   // Opened again, the next one that has a suggestion has its place.
   await expect(card(page).getByRole('button', { name: /^Keep it as it is/ })).toHaveCount(2);
   await expect(card(page).getByRole('button', { name: 'Keep it as it is, Stretching' })).toHaveCount(0);
@@ -113,7 +115,7 @@ test('Choose another day… fills in the popup, saves nothing until a day is cho
   await popup.locator('.daychip', { hasText: 'Fri' }).click();
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(row(page, LONG_NAME)).toContainText('Changed Nov 18, from Tue and Thu');
+  await expect(drawn(page, LONG_NAME)).toContainText('Changed Nov 18, from Tue and Thu');
   await expect(row(page, LONG_NAME)).toBeFocused();
   expect(await readRecord(page, 'practice', 'k-scales')).toMatchObject({ days: [1, 4], was: [{ until: '2026-11-18', days: [1, 3] }] });
 });
@@ -128,8 +130,8 @@ test('Answer 3 sessions goes through them, the oldest first, and then there is a
     await popup.getByRole('button', { name: 'Did it' }).click();
   }
   await expect(popup).toHaveCount(0);
-  await expect(row(page, 'Weekly money review')).toContainText('4 of 4');
-  await expect(row(page, 'Weekly money review')).toContainText('Kept');
+  await expect(drawn(page, 'Weekly money review')).toContainText('4 of 4');
+  await expect(drawn(page, 'Weekly money review')).toContainText('Kept');
 });
 
 test('Analytics opened on a week from Week starts at that week, with the practices above it', async ({ page }, info) => {

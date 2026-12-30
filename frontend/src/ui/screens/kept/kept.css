@@ -19,6 +19,26 @@
   display: none;
 }
 
+/* On a goal's card: a verdict with no room beside the name goes under it. */
+[data-layout] .kpractice {
+  flex-wrap: wrap;
+}
+
+[data-layout] .kpractice > .grow {
+  flex-basis: 50%;
+}
+
+[data-layout] .kpractice > :last-child:not(.grow) {
+  margin-left: auto;
+}
+
+/* At the accessibility text sizes a verdict is wider than the screen, so it wraps in its pill. */
+[data-layout] :is(.pcbig .kpractice, .kcard.big, .krecord.big) .pill {
+  max-width: 100%;
+  border-radius: var(--radius-card);
+  white-space: normal;
+}
+
 /* The short form wraps under Practices where it has to, a long name included. */
 [data-layout] .kline .pcwhen {
   min-width: 0;
@@ -65,12 +85,17 @@
   border-top: var(--border-hairline) solid var(--hairline);
 }
 
-[data-layout] .kopen {
+/* A row, with its button over all of it. */
+[data-layout] .kdrawn {
+  position: relative;
   display: grid;
   align-items: center;
-  width: 100%;
   min-height: var(--tap);
-  padding: var(--space-2) 0;
+  padding-block: var(--space-2);
+}
+
+[data-layout] .kopen {
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -78,11 +103,27 @@
   font: inherit;
 }
 
-[data-layout='desktop'] .kopen:hover {
+[data-layout] .kopen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-block);
+}
+
+[data-layout] .kopen:focus-visible {
+  outline: none;
+}
+
+[data-layout] .kopen:focus-visible::after {
+  outline: var(--border-emphasis) solid var(--focus);
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] .kdrawn:hover {
   background: var(--wash);
 }
 
-[data-layout] .kopen > .ico {
+[data-layout] .kdrawn > .ico {
   color: var(--ink-3);
 }
 
@@ -154,12 +195,12 @@
   margin: 0;
 }
 
-[data-layout='desktop'] .kopen {
+[data-layout='desktop'] .kdrawn {
   grid-template-columns: var(--kmark) minmax(0, 1fr) calc(5 * var(--kweek) + 4 * var(--space-2)) var(--ksum) var(--icon-sm);
   gap: var(--border-emphasis) var(--space-3);
 }
 
-[data-layout='desktop'] .kopen > :is(.prmark, .kname, .kweeks, .ico) {
+[data-layout='desktop'] .kdrawn > :is(.prmark, .kname, .kweeks, .ico) {
   grid-row: 1 / 3;
 }
 
@@ -175,7 +216,7 @@
   grid-column: 4;
 }
 
-[data-layout='desktop'] .kopen > .ico {
+[data-layout='desktop'] .kdrawn > .ico {
   grid-column: 5;
 }
 
@@ -185,13 +226,13 @@
   margin-left: auto;
 }
 
-[data-layout='phone'] .kopen {
+[data-layout='phone'] .kdrawn {
   grid-template-rows: auto 1fr auto;
   grid-template-columns: var(--kmark) minmax(0, 1fr) auto var(--icon-sm);
   gap: var(--border-emphasis) var(--space-2);
 }
 
-[data-layout='phone'] .kopen > .prmark {
+[data-layout='phone'] .kdrawn > .prmark {
   grid-area: 1 / 1;
   align-items: center;
   align-self: start;
@@ -213,7 +254,7 @@
   align-self: start;
 }
 
-[data-layout='phone'] .kopen > .ico {
+[data-layout='phone'] .kdrawn > .ico {
   grid-area: 1 / 4 / 3 / 5;
 }
 
@@ -234,13 +275,13 @@
 }
 
 /* The accessibility text sizes: one thing under another. */
-[data-layout] .kcard.big .kopen {
+[data-layout] .kcard.big .kdrawn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
 
-[data-layout] .kcard.big .kopen > :is(.ico, .prmark) {
+[data-layout] .kcard.big .kdrawn > :is(.ico, .prmark) {
   display: none;
 }
 
@@ -264,6 +305,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+[data-layout] .krecord.big .ktop {
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 [data-layout] .krecord > .btn {

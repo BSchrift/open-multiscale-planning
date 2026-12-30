@@ -146,11 +146,19 @@ for (const scheme of ['light', 'dark'] as const) {
     await screenStill(page);
     await check(page, 'Analytics, with practices');
     await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click());
-    if (phone) {
-      await textSize(page, 53);
-      await check(page, 'Analytics, with practices, at the largest text');
-      await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
-    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`how practices are going passes axe's WCAG A and AA rules at the largest text, ${scheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', "the phone's text sizes");
+    const { errors } = await start(page, scheme, true);
+    await seed(page, keptSample('2026-10-26'));
+    await openCards(page);
+    await textSize(page, 53);
+    await paneOf(page, 'Plan').getByRole('button', { name: /^Practices \d/ }).click();
+    await screenStill(page);
+    await check(page, 'Analytics, with practices, at the largest text');
+    await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
     expect(errors).toEqual([]);
   });
 

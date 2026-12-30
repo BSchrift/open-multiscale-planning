@@ -4,7 +4,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectNoSideways, openSeeded, pane, readRecord, textSize } from './seed';
+import { openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
 
@@ -42,19 +42,18 @@ test('Capture takes a day, a start and a deadline together, and places the block
   if (phone) {
     await textSize(page, 53);
     await deadline.scrollIntoViewIfNeeded();
-    await expectNoSideways(sheet);
+    expect(await sheet.evaluate((e) => [e, ...e.querySelectorAll('*')].every((x) => getComputedStyle(x).overflowX !== 'auto' || x.scrollWidth <= x.clientWidth + 1)), 'Capture scrolls sideways').toBe(true);
     await textSize(page, 17);
   }
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('.toast')).toContainText('due Fri Nov 13');
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Wed Nov 4, 10am to 10:30am, due Fri Nov 13');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await pane(page, 'Inbox').getByRole('button', { name: 'Renew the passport', exact: true }).click();
   const popup = page.locator('.sheet.taskpop');
-  await expect(popup.getByLabel('Day', { exact: true })).toHaveValue('2026-11-04');
   await expect(popup.getByLabel('Deadline', { exact: true })).toHaveValue('2026-11-13');
 });
 
-test('a task due weeks away waits in the week it was added to, and its day moves and goes without its deadline', async ({ page }, info) => {
+test('a task due weeks away waits in the week it was added to, and takes a day without its deadline moving, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
   const list = await unscheduled(page, phone);
@@ -69,11 +68,10 @@ test('a task due weeks away waits in the week it was added to, and its day moves
   await menu.getByRole('button', { name: 'Add to Thursday' }).click();
   await expect.poll(planned).toMatchObject({ ...DUE, planned_for: { from: '2026-11-05' } });
 
-  await row.getByRole('button', { name: /^Thursday, change day/ }).click();
-  await menu.getByRole('button', { name: 'Remove from Thursday' }).click();
-  await expect.poll(planned).toMatchObject({ ...DUE, planned_for: null });
+  await expect(row).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect.poll(planned).toMatchObject({ ...DUE, planned_for: { from: '2026-11-05' } });
+  await expect.poll(planned).toMatchObject({ ...DUE, planned_for: null });
+  await expect(row).toBeVisible();
 });
 
 test('Choose a time opens on the day chosen beside it', async ({ page }, info) => {

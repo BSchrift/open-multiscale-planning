@@ -56,8 +56,8 @@ test.describe('phone', () => {
       'Return the library books done',
     ]);
     const fold = band.getByRole('button', { name: /^For today/ });
-    await expect(fold).toHaveAccessibleName('For today, 6 tasks, 1 hour, 2 not estimated');
-    await expect(band.getByText('6 · 1h+')).toBeVisible();
+    await expect(fold).toHaveAccessibleName('For today, 6 tasks, 50 minutes, 2 not estimated');
+    await expect(band.getByText('6 · 50m+')).toBeVisible();
     await expect(band.getByRole('button', { name: '4 more' })).toBeVisible();
     const add = band.getByRole('button', { name: 'Add task for today' });
     await expect(band.getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toBeVisible();
@@ -95,7 +95,7 @@ test.describe('phone', () => {
     await band.getByRole('checkbox', { name: 'Return the library books done' }).click();
     await expect(page.getByText('Marked Return the library books done.')).toBeVisible();
     await expect(band.getByRole('checkbox', { name: 'Email Sam the figures done' })).toBeFocused();
-    await expect(band.getByText('5 · 40m+')).toBeVisible();
+    await expect(band.getByText('5 · 30m+')).toBeVisible();
     await expect.poll(async () => (await readRecord(page, 'task', 't-books'))?.done_at).toBeTruthy();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(band.getByRole('checkbox', { name: 'Return the library books done' })).not.toBeChecked();
@@ -554,8 +554,8 @@ test.describe('phone', () => {
     const band = list(page);
     const fold = band.getByRole('button', { name: /^For today/ });
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(band.getByText('6 · 1h+')).toHaveCount(0);
-    await expect(fold).toHaveAccessibleName('For today, 6 tasks, 1 hour, 2 not estimated');
+    await expect(band.getByText('6 · 50m+')).toHaveCount(0);
+    await expect(fold).toHaveAccessibleName('For today, 6 tasks, 50 minutes, 2 not estimated');
     await expect(band).not.toHaveClass(/\bpinned\b/);
     await page.screenshot({ path: shots('phone-largest-text-folded-light') });
     // Today opens with the list just under the day row, or as near as the page's end lets it come.
@@ -600,7 +600,7 @@ test.describe('desktop', () => {
       const column = list(page);
       await expect(column.getByRole('heading', { name: 'For today' })).toBeVisible();
       await expect(circles(column)).toHaveCount(6);
-      await expect(column.getByText('6 · 1h+')).toBeVisible();
+      await expect(column.getByText('6 · 50m+')).toBeVisible();
       await expect(column.getByRole('button', { name: '1 done' })).toBeVisible();
       await expect(page.getByRole('region', { name: 'One offs today' })).toHaveCount(0);
       // Beside the day: right of the timeline, from about the Now card's top.

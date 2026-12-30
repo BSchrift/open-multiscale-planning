@@ -704,8 +704,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   });
 }
 
-// A day and a deadline side by side in the task popup and in Capture: each date whole in its field, its Clear button beside
-// it, the warning of a day after the deadline read in full, and nothing sideways, at the largest text too.
+// A day and a deadline side by side in the task popup and in Capture: each date whole in its field, its Clear button by it,
+// the warning of a day after the deadline read in full, and nothing sideways, at the largest text too.
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`A day and a deadline at ${width} by ${height}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
@@ -723,7 +723,10 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         await expect(field).toBeInViewport({ ratio: 0.98 });
         await expect(clear).toBeInViewport({ ratio: 0.98 });
         const [f, c] = [await box(field), await box(clear)];
-        expect(c.x >= f.x + f.width - 1 && Math.abs(c.y + c.height / 2 - f.y - f.height / 2) <= 1, `${where}: Clear ${name} beside its field`).toBe(true);
+        // On its field's line, or where that has no room for both, on one of its own at the end.
+        const beside = c.x >= f.x + f.width - 1 && Math.abs(c.y + c.height / 2 - f.y - f.height / 2) <= 1;
+        const under = c.y >= f.y + f.height - 1 && Math.abs(c.x + c.width - f.x - f.width) <= 1;
+        expect(width > 320 && where.endsWith('17') ? beside : beside || under, `${where}: Clear ${name} by its field`).toBe(true);
         expect(await field.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${where}: ${name} is cut`).toBe(true);
         if (phone) expect(Math.min(c.width, c.height), `${where}: Clear ${name}`).toBeGreaterThanOrEqual(43.5);
       }

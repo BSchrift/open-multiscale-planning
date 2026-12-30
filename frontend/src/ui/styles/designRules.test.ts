@@ -46,6 +46,13 @@ describe('the stylesheet rules', () => {
     expect(rules(cssViolations('a.css', css))).toEqual(["restyle: .a:has(.pane:is([aria-hidden='false'], [data-leave]) :is(.tray, .srdock)) .b", 'restyle: .c:has(> .pane[inert])']);
   });
 
+  // A project's page asked one of its first child, and a task picked in Plan took 26 ms longer on desktop.
+  it('report a :has() with nothing named after it, and pass one that names what it changes', () => {
+    const css = `.a:has(> .b) > :first-child { top: 0; } .c:has(.d) * { top: 0; } .e:has(.f) > :not(.g) { top: 0; }
+      .h:has(> .b) > .i { top: 0; } .j:has(.d) button { top: 0; } .k:has(.d) { top: 0; } .l > :first-child:has(.d) { top: 0; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['restyle: .a:has(> .b) > :first-child', 'restyle: .c:has(.d) *', 'restyle: .e:has(.f) > :not(.g)']);
+  });
+
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;

@@ -183,6 +183,17 @@ func TestFilesAreTestedWhereTheDeploymentStoresThem(t *testing.T) {
 	}
 }
 
+// The checks of the real sign-in service run only where the stack made what they need, which its outputs say.
+func TestSignInCodesAreCheckedWhereTheStackHasThrowawayAccounts(t *testing.T) {
+	made := strings.Replace(goodOutputs, `"Region"`, `"ThrowawayFunction":"throwaway","Region"`, 1)
+	for outputs, want := range map[string]bool{goodOutputs: false, made: true} {
+		cfg, err := loadConfig("staging", "", configFolder(t, "staging", goodStaging, outputs), "", passwords("staging").get)
+		if err != nil || cfg.has(signInCodes) != want {
+			t.Errorf("throwaway accounts %v: %v %v", want, cfg, err)
+		}
+	}
+}
+
 func TestMissingFilesSayWhatToDo(t *testing.T) {
 	dir := configFolder(t, "staging", "", "")
 	_, err := loadConfig("staging", "", dir, "", passwords("staging").get)

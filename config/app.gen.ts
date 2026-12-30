@@ -66,7 +66,8 @@ export const envs = {
       "canaryPercent": 5,
       "canaryMinutes": 10,
       "throttleReleaseAlarm": false,
-      "performanceDashboard": false
+      "performanceDashboard": false,
+      "authenticatorCodes": false
     },
     "attachments": {
       "defaultQuotaBytes": 20971520,
@@ -86,7 +87,8 @@ export const envs = {
       "canaryPercent": 5,
       "canaryMinutes": 10,
       "throttleReleaseAlarm": false,
-      "performanceDashboard": true
+      "performanceDashboard": true,
+      "authenticatorCodes": true
     },
     "attachments": {
       "defaultQuotaBytes": 20971520,
@@ -106,7 +108,8 @@ export const envs = {
       "canaryPercent": 10,
       "canaryMinutes": 5,
       "throttleReleaseAlarm": true,
-      "performanceDashboard": false
+      "performanceDashboard": false,
+      "authenticatorCodes": false
     },
     "attachments": {
       "defaultQuotaBytes": 1073741824,

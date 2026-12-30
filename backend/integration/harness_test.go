@@ -69,6 +69,11 @@ var (
 // has it when its <env>.yaml has the files section make files-key writes, as the local stack always does.
 const filesStored = "filesStored"
 
+// signInCodes is a deployment whose user pool takes codes from an authenticator app, with throwaway accounts to check
+// them on: config/env's stack.authenticatorCodes, where the environment has a zone. It isn't listed either, since the
+// stack's outputs say so.
+const signInCodes = "signInCodes"
+
 type testUser struct{ Username, Password string }
 
 // Config says where a run points and what that target can do.
@@ -83,6 +88,9 @@ type Config struct {
 	SecondUser   *testUser
 	Capabilities []string
 	cognitoURL   string
+	// file and outputs are the deployment's own, for authenticator_test.go. Empty on the local stack.
+	file    appconfig.Environment
+	outputs map[string]string
 }
 
 func (c *Config) has(capability string) bool { return slices.Contains(c.Capabilities, capability) }
@@ -131,7 +139,7 @@ func loadConfig(env, confirm, dir, localAPI string, secret secretReader) (*Confi
 	if err := json.Unmarshal(raw, &outputs); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	cfg := &Config{Env: env, APIURL: outputs["ApiUrl"], APIOrigin: outputs["ApiOrigin"], Region: file.AWS.Region, ClientID: outputs["TestClientId"], Capabilities: file.Integration.Capabilities}
+	cfg := &Config{Env: env, APIURL: outputs["ApiUrl"], APIOrigin: outputs["ApiOrigin"], Region: file.AWS.Region, ClientID: outputs["TestClientId"], Capabilities: file.Integration.Capabilities, file: *file, outputs: outputs}
 	if !strings.HasPrefix(cfg.APIURL, "https://") {
 		return nil, fmt.Errorf("%s: ApiUrl must be https", name)
 	}
@@ -148,6 +156,9 @@ func loadConfig(env, confirm, dir, localAPI string, secret secretReader) (*Confi
 	}
 	if file.Files != nil {
 		cfg.Capabilities = append(cfg.Capabilities, filesStored)
+	}
+	if outputs["ThrowawayFunction"] != "" {
+		cfg.Capabilities = append(cfg.Capabilities, signInCodes)
 	}
 	// Passwords come last, so a wrong file never reaches AWS.
 	user := func(username, parameter string) (*testUser, error) {

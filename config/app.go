@@ -78,6 +78,9 @@ type Stack struct {
 	// PerformanceDashboard is whether the stack has the performance KPIs' dashboard, and lets the release role publish
 	// CI's results to it.
 	PerformanceDashboard bool `yaml:"performanceDashboard" json:"performanceDashboard"`
+	// AuthenticatorCodes is whether the user pool takes codes from an authenticator app, for the people who turn one on,
+	// with the server's own sign-in client and what the checks of the pool need: throwaway accounts and their mailbox.
+	AuthenticatorCodes bool `yaml:"authenticatorCodes" json:"authenticatorCodes"`
 }
 
 // check is what positive can't see: the limits CodeDeploy and CloudFormation put on a Lambda canary.

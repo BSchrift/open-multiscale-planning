@@ -102,6 +102,102 @@ describe('sign-in', () => {
   });
 });
 
+describe('codes from an authenticator app', () => {
+  const zoned = (envName: 'staging' | 'prod') => new MultiscaleStack(new App(), `Multiscale-${envName}`, {
+    envName, config: { ...config, dns: { zone: `${envName}.example.net` } }, control, backendDist: '/nonexistent', requireBinaries: false, pipelineAccount: '333333333333',
+  });
+  let staging: Template;
+  let resources: Record<string, Resource>;
+  before(() => {
+    staging = Template.fromStack(zoned('staging'));
+    resources = staging.toJSON().Resources;
+  });
+  const only = (type: string, prefix = '') => {
+    const found = Object.keys(resources).filter((id) => id.startsWith(prefix) && resources[id].Type === type);
+    assert.equal(found.length, 1, `${type} ${prefix}: ${found}`);
+    return found[0]!;
+  };
+  const statementsOf = (functionPrefix: string) => {
+    const role = resources[only('AWS::Lambda::Function', functionPrefix)].Properties.Role['Fn::GetAtt'][0];
+    return Object.values(resources).filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === role))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+  };
+
+  it("are optional on staging, from an app only, and prod's pool, clients, roles and records are as they were", () => {
+    staging.hasResourceProperties('AWS::Cognito::UserPool', { MfaConfiguration: 'OPTIONAL', EnabledMfas: ['SOFTWARE_TOKEN_MFA'] });
+    const prod = Template.fromStack(zoned('prod'));
+    prod.hasResourceProperties('AWS::Cognito::UserPool', { MfaConfiguration: Match.absent(), EnabledMfas: Match.absent(), SmsConfiguration: Match.absent() });
+    prod.resourceCountIs('AWS::Cognito::UserPoolClient', 2);
+    for (const type of ['Custom::ClientSecret', 'AWS::SES::EmailIdentity', 'AWS::SES::ReceiptRuleSet', 'AWS::SES::ReceiptRule']) prod.resourceCountIs(type, 0);
+    assert.doesNotMatch(JSON.stringify(prod.toJSON()), /check-mail|server-client-secret|[Tt]hrowaway/);
+  });
+
+  it("are set up through the server's own client, which has a secret and comes back only to the API", () => {
+    staging.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+      ClientName: 'server',
+      GenerateSecret: true,
+      AllowedOAuthFlows: ['code'],
+      AllowedOAuthScopes: ['openid', 'aws.cognito.signin.user.admin'],
+      CallbackURLs: ['https://api.staging.example.net/account/authenticator/callback'],
+      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
+      PreventUserExistenceErrors: 'ENABLED',
+    });
+    // Nobody else's may ask for that permission.
+    for (const client of Object.values(resources).filter((r) => r.Type === 'AWS::Cognito::UserPoolClient' && r.Properties.ClientName !== 'server')) {
+      assert.ok(!(client.Properties.AllowedOAuthScopes ?? []).includes('aws.cognito.signin.user.admin'), client.Properties.ClientName);
+    }
+    // Its tokens, which carry it, aren't the API's.
+    const audiences = JSON.stringify(Object.values(resources).filter((r) => r.Type === 'AWS::ApiGatewayV2::Authorizer').map((r) => r.Properties.JwtConfiguration.Audience));
+    assert.ok(!audiences.includes(only('AWS::Cognito::UserPoolClient', 'UserPoolServerClient')), audiences);
+  });
+
+  it("keep the server's client's secret in SSM, copied there by the deploy and never in the template", () => {
+    const { ServiceToken, ...properties } = resources[only('Custom::ClientSecret')].Properties;
+    assert.ok(ServiceToken);
+    assert.deepEqual(properties, {
+      UserPoolId: { Ref: only('AWS::Cognito::UserPool') },
+      ClientId: { Ref: only('AWS::Cognito::UserPoolClient', 'UserPoolServerClient') },
+      Parameter: '/multiscale/staging/sign-in/server-client-secret',
+    });
+    assert.ok(!JSON.stringify(resources).includes('"ClientSecret"'));
+    const [describePool, put] = statementsOf('ClientSecretFunction');
+    assert.deepEqual([describePool.Action, put.Action], ['cognito-idp:DescribeUserPoolClient', 'ssm:PutParameter']);
+    assert.match(JSON.stringify(put.Resource), /:parameter\/multiscale\/staging\/sign-in\/server-client-secret"/);
+  });
+
+  it('are checked on throwaway accounts, whose emails are kept for a day', () => {
+    const pool = { 'Fn::GetAtt': [only('AWS::Cognito::UserPool'), 'Arn'] };
+    for (const s of statementsOf('SignInChecksThrowaway')) {
+      assert.deepEqual(s.Resource, pool);
+      assert.ok([s.Action].flat().every((a: string) => a.startsWith('cognito-idp:')), JSON.stringify(s.Action));
+    }
+    const mailbox = only('AWS::S3::Bucket', 'SignInChecksMailbox');
+    const { LifecycleConfiguration, PublicAccessBlockConfiguration } = resources[mailbox].Properties;
+    assert.equal(LifecycleConfiguration.Rules[0].ExpirationInDays, 1);
+    assert.ok(Object.values(PublicAccessBlockConfiguration).every(Boolean));
+    staging.hasResourceProperties('AWS::SES::ReceiptRule', { Rule: { Enabled: true, Recipients: ['check-mail.staging.example.net'], Actions: [{ S3Action: { BucketName: { Ref: mailbox } } }] } });
+    staging.hasResourceProperties('AWS::Route53::RecordSet', { Type: 'MX', Name: 'check-mail.staging.example.net.', ResourceRecords: ['10 inbound-smtp.us-west-2.amazonaws.com'] });
+  });
+
+  it("let the release role on staging read those emails and the server's client's secret, and call that one function, and nothing more", () => {
+    const role = Object.keys(resources).find((id) => resources[id].Properties?.RoleName === 'multiscale-release')!;
+    const statements = Object.values(resources).filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === role))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+    const invoke = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('lambda:')));
+    assert.equal(invoke.length, 1);
+    assert.deepEqual([...new Set([invoke[0].Resource].flat().map((r: any) => JSON.stringify(r).match(/"(SignInChecksThrowaway\w*)"/)?.[1]))], [only('AWS::Lambda::Function', 'SignInChecksThrowaway')]);
+    const mailbox = statements.filter((s) => JSON.stringify(s.Resource).includes('SignInChecksMailbox')).flatMap((s) => [s.Action].flat());
+    assert.ok(mailbox.length > 0 && mailbox.every((a: string) => /^s3:(Get|List)/.test(a)), mailbox.join());
+    assert.ok(!statements.some((s) => [s.Action].flat().some((a: string) => a.startsWith('cognito-idp:'))));
+    assert.ok(statements.some((s) => s.Action === 'ssm:GetParameter' && JSON.stringify(s.Resource).includes('sign-in/server-client-secret')));
+  });
+
+  it("leave a staging with no zone without the checks' accounts and mailbox, since there's nowhere to send the mail", () => {
+    t.resourceCountIs('AWS::SES::EmailIdentity', 0);
+    t.hasResourceProperties('AWS::Cognito::UserPool', { MfaConfiguration: 'OPTIONAL' });
+  });
+});
+
 describe('the second test user', () => {
   const withSecond = (envName: 'staging' | 'prod', capabilities: string[]) => {
     const integration = { testUser: 'test@example.net', secondTestUser: 'second-test@example.net', capabilities };
@@ -238,8 +334,9 @@ describe('API', () => {
 });
 
 describe('Lambdas', () => {
-  // The deploy's one invoke of the expiry backfill is CDK's own custom resource function, apart from these.
-  const goFunctions = () => ofType('AWS::Lambda::Function').filter(([id]) => !id.startsWith('AWS'));
+  // Apart from the deploy's own: CDK's custom resource function, for its one invoke of the expiry backfill, and the two
+  // that copy the server's sign-in client's secret to SSM.
+  const goFunctions = () => ofType('AWS::Lambda::Function').filter(([id]) => !id.startsWith('AWS') && !id.startsWith('ClientSecret'));
   it('are exactly five arm64 Go functions', () => {
     const fns = goFunctions();
     assert.equal(fns.length, 5);
@@ -924,9 +1021,9 @@ describe('the backend canary', () => {
 });
 
 describe('observability', () => {
-  it('sets 30-day retention on all seven log groups but the daily totals, and every function uses its own', () => {
+  it('sets 30-day retention on all nine log groups but the daily totals, and every function uses its own', () => {
     const groups = ofType('AWS::Logs::LogGroup').filter(([id]) => !id.startsWith('DailyTotalsLogs'));
-    assert.equal(groups.length, 7);
+    assert.equal(groups.length, 9);
     for (const [, g] of groups) assert.equal(g.Properties.RetentionInDays, 30);
     // CloudWatch's 13 months, as the privacy policy says (site/privacy.html).
     const [[, totals]] = ofType('AWS::Logs::LogGroup').filter(([id]) => id.startsWith('DailyTotalsLogs'));
@@ -1390,7 +1487,9 @@ describe('DNS', () => {
 
     it(`${envName} serves releases on downloads.${zone} and release.${zone}, from one private bucket`, () => {
       const z = zoned(envName, zone);
-      z.resourceCountIs('AWS::S3::Bucket', 1);
+      // Beside the mailbox of staging's sign-in checks.
+      const releases = Object.keys(z.findResources('AWS::S3::Bucket')).filter((id) => !id.startsWith('SignInChecks'));
+      assert.equal(releases.length, 1);
       z.hasResourceProperties('AWS::S3::Bucket', {
         PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true },
       });

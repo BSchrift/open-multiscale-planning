@@ -21,6 +21,10 @@ stack:
   # results to it. Here: the nightly that publishes them runs on staging, and its request mix is what the per-route
   # targets are for.
   performanceDashboard: true
+  # Whether the user pool takes codes from an authenticator app, for the people who turn one on, with the server's own
+  # sign-in client and what the checks of the pool need (docs/testing/sign-in-sync.md): throwaway accounts and a mailbox
+  # for them. Here alone, so what we count on the real pool for is tried before prod's changes.
+  authenticatorCodes: true
 
 attachments:
   # What one person may store, unless make storage-quota raised theirs in meta#quota: 20 MiB, so the

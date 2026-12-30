@@ -989,6 +989,11 @@ case "$command" in
     # to its performance dashboard (docs/performance.md). Neither stops the suites.
     ENV=staging MULTISCALE_REQUEST_MIX=1 INTEGRATION_RUN='^TestNightlyRequestMix$' "$root/scripts/integration.sh" ||
       echo "The request mix failed, above. The suites go on." >&2
+    # What we count on the real sign-in service for once codes from an authenticator app are on, on throwaway accounts,
+    # about 11 minutes: one check leaves a setup for ten (docs/testing/sign-in-sync.md). Not yet a reason to stop the
+    # suites, since nothing is built on the answers.
+    ENV=staging MULTISCALE_SIGN_IN_CHECKS=1 INTEGRATION_RUN='^TestNightlySignInCodes$' "$root/scripts/integration.sh" ||
+      echo "The checks of the real sign-in service failed, above. The suites go on." >&2
     if PERF_SYNC=staging PERF_PLATFORMS=none "$root/scripts/test-perf.sh"; then
       (
         read -r _ _ profile <<<"$(target staging)"

@@ -22,6 +22,9 @@ stack:
   # Whether the stack has the performance KPIs' dashboard (docs/performance.md). Only staging's: CI's results are
   # published there.
   performanceDashboard: false
+  # Whether the user pool takes codes from an authenticator app, for the people who turn one on. Not here until the
+  # feature ships: staging tries it first.
+  authenticatorCodes: false
 
 attachments:
   # What one person may store, unless make storage-quota raised theirs in meta#quota: 1 GiB.

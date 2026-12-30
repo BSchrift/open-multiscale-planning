@@ -97,7 +97,7 @@ if (command === 'record') {
   writeFileSync(join(s.root, 'scripts/test-deployed.sh'), '#!/bin/sh\necho "test-deployed ENV=$ENV EXPECT_VERSION=$EXPECT_VERSION EXPECT_FEEDS=$EXPECT_FEEDS SKIP_IOS=$SKIP_IOS SKIP_HISTORY=$SKIP_HISTORY SKIP_RETENTION=$SKIP_RETENTION DEPLOYED_BEFORE_PUBLISH=$DEPLOYED_BEFORE_PUBLISH WEB_ONLY=$WEB_ONLY" >> "$LOG"\n[ -z "$DEPLOYED_FAILS" ] && { [ -z "$PUBLISHED_FAILS" ] || [ -z "$EXPECT_VERSION" ]; }\n');
   chmodSync(join(s.root, 'scripts/test-deployed.sh'), 0o755);
   writeFileSync(join(s.root, 'scripts/perf-publish.sh'), '#!/bin/sh\necho "perf-publish AWS_PROFILE=$AWS_PROFILE $*" >> "$LOG"\n[ -z "$PUBLISH_FAILS" ]\n');
-  writeFileSync(join(s.root, 'scripts/integration.sh'), '#!/bin/sh\necho "integration ENV=$ENV MULTISCALE_REQUEST_MIX=$MULTISCALE_REQUEST_MIX INTEGRATION_RUN=$INTEGRATION_RUN" >> "$LOG"\n[ -z "$MIX_FAILS" ]\n');
+  writeFileSync(join(s.root, 'scripts/integration.sh'), '#!/bin/sh\necho "integration ENV=$ENV MULTISCALE_REQUEST_MIX=$MULTISCALE_REQUEST_MIX INTEGRATION_RUN=$INTEGRATION_RUN${MULTISCALE_SIGN_IN_CHECKS:+ MULTISCALE_SIGN_IN_CHECKS=$MULTISCALE_SIGN_IN_CHECKS}" >> "$LOG"\n[ -z "$MIX_FAILS" ]\n');
   writeFileSync(join(s.root, 'scripts/test-perf.sh'), '#!/bin/sh\necho "test-perf PERF_SYNC=$PERF_SYNC PERF_PLATFORMS=$PERF_PLATFORMS" >> "$LOG"\n[ -z "$PERF_FAILS" ]\n');
   writeFileSync(join(s.root, 'scripts/test-retention.sh'), '#!/bin/sh\necho "test-retention ENV=$ENV" >> "$LOG"\n[ -z "$RETENTION_FAILS" ]\n');
   // The lease on staging's test users logs who took it, then runs the step holding it (staging-lease.stack.test.ts tests
@@ -1437,6 +1437,17 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       assert.equal(r.status, 0, r.stderr);
       assert.match(s.log(), /perf-publish AWS_PROFILE=ms-staging \n(.*\n)*test-deployed ENV=staging/);
       if (fails) assert.match(r.stderr, /Publishing the performance results failed, above\. The suites go on\./);
+    }
+  });
+
+  it('checks the real sign-in service each night, on throwaway accounts, and goes on if it fails', () => {
+    for (const fails of ['', '1']) {
+      const s = configured();
+      kept(s);
+      const r = s.run(['nightly'], { MIX_FAILS: fails });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(s.log(), /integration ENV=staging MULTISCALE_REQUEST_MIX= INTEGRATION_RUN=\^TestNightlySignInCodes\$ MULTISCALE_SIGN_IN_CHECKS=1\n(.*\n)*test-deployed ENV=staging/);
+      if (fails) assert.match(r.stderr, /The checks of the real sign-in service failed, above\. The suites go on\./);
     }
   });
 

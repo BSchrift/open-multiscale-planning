@@ -20,7 +20,7 @@ import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { Alarm, CfnInsightRule, ComparisonOperator, Dashboard, GraphWidget, LogQueryVisualizationType, LogQueryWidget, MathExpression, Metric, TextWidget, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { CfnDeploymentGroup, LambdaApplication, LambdaDeploymentConfig, LambdaDeploymentGroup, TimeBasedCanaryTrafficRouting } from 'aws-cdk-lib/aws-codedeploy';
-import { CfnUserPoolClient, FeaturePlan, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
+import { CfnUserPoolClient, FeaturePlan, Mfa, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
 import { AttributeType, BillingMode, ContributorInsightsMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { AccountPrincipal, AccountRootPrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import type { Rule } from 'aws-cdk-lib/aws-events';
@@ -46,6 +46,7 @@ import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
 import { PIPELINE_ROLE_NAME, PUBLISH_ROLE_NAME, PUBLISHER_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
+import { SignInChecks } from './sign-in-checks.ts';
 
 export interface MultiscaleStackProps {
   envName: EnvName;
@@ -97,10 +98,13 @@ export class MultiscaleStack extends Stack {
 
     // Sign-in
 
+    const codes = forEnv(envName).stack.authenticatorCodes;
     const userPool = new UserPool(this, 'UserPool', {
       selfSignUpEnabled: false,
       signInAliases: { email: true },
       featurePlan: FeaturePlan.ESSENTIALS,
+      // Codes from an authenticator app, asked only of the people who turn one on. Never by text message.
+      ...(codes ? { mfa: Mfa.OPTIONAL, mfaSecondFactor: { otp: true, sms: false } } : {}),
       deletionProtection: true,
       removalPolicy: RemovalPolicy.RETAIN,
     });
@@ -282,6 +286,49 @@ export class MultiscaleStack extends Stack {
     const apiHost = config.dns?.zone ? `api.${config.dns.zone}` : undefined;
     const apiUrl = apiHost ? `https://${apiHost}` : httpApi.apiEndpoint;
     const authHost = config.dns?.zone ? `auth.${config.dns.zone}` : undefined;
+    // What the server itself signs a person in through to set up their authenticator app. Only this client may ask for the
+    // permission that takes, and only with its secret, so a stolen password alone can't turn codes on through the app's
+    // client and lock the person out. The API's authorizer doesn't take its tokens.
+    const serverSecretParameter = `${ssmPrefix}/sign-in/server-client-secret`;
+    const serverClient = codes ? userPool.addClient('ServerClient', {
+      userPoolClientName: 'server',
+      generateSecret: true,
+      oAuth: {
+        flows: { authorizationCodeGrant: true },
+        scopes: [OAuthScope.OPENID, OAuthScope.COGNITO_ADMIN],
+        callbackUrls: [`${apiUrl}/account/authenticator/callback`],
+      },
+      supportedIdentityProviders: [UserPoolClientIdentityProvider.COGNITO],
+      // The least Cognito takes. The server ends each one as setup ends, and never renews one.
+      refreshTokenValidity: Duration.hours(1),
+      preventUserExistenceErrors: true,
+    }) : undefined;
+    if (serverClient) {
+      // As the app's client: the sign-in page is the only way in.
+      (serverClient.node.defaultChild as CfnUserPoolClient).explicitAuthFlows = ['ALLOW_REFRESH_TOKEN_AUTH'];
+      const secretFunction = new LambdaFunction(this, 'ClientSecretFunction', {
+        runtime: Runtime.NODEJS_26_X,
+        architecture: Architecture.ARM_64,
+        code: Code.fromAsset(join(import.meta.dirname, '../client-secret')),
+        handler: 'index.handler',
+        logGroup: new LogGroup(this, 'ClientSecretLogs', { retention: RetentionDays.ONE_MONTH }),
+        timeout: Duration.seconds(30),
+      });
+      secretFunction.addToRolePolicy(new PolicyStatement({ actions: ['cognito-idp:DescribeUserPoolClient'], resources: [userPool.userPoolArn] }));
+      secretFunction.addToRolePolicy(new PolicyStatement({
+        actions: ['ssm:PutParameter'],
+        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: serverSecretParameter.slice(1) })],
+      }));
+      const provider = new Provider(this, 'ClientSecretProvider', {
+        onEventHandler: secretFunction,
+        logGroup: new LogGroup(this, 'ClientSecretProviderLogs', { retention: RetentionDays.ONE_MONTH }),
+      });
+      new CustomResource(this, 'ServerClientSecret', {
+        serviceToken: provider.serviceToken,
+        resourceType: 'Custom::ClientSecret',
+        properties: { UserPoolId: userPool.userPoolId, ClientId: serverClient.userPoolClientId, Parameter: serverSecretParameter },
+      });
+    }
     const downloadsHost = config.dns?.zone ? `downloads.${config.dns.zone}` : undefined;
     const releaseHost = config.dns?.zone ? `release.${config.dns.zone}` : undefined;
     const stage = new HttpStage(this, 'Stage', {
@@ -1108,6 +1155,7 @@ export class MultiscaleStack extends Stack {
     let apiOrigin: string | undefined;
     let zone: PublicHostedZone | undefined;
     let delegation: CrossAccountZoneDelegationRecord | undefined;
+    let signInChecks: SignInChecks | undefined;
 
     // DNS: this environment's own zone, delegated from the domain in the control account, serving the API on api.<zone>
     // and sign-in on auth.<zone>.
@@ -1123,6 +1171,7 @@ export class MultiscaleStack extends Stack {
         parentHostedZoneId: control!.dns!.hostedZoneId,
         delegationRole: Role.fromRoleArn(this, 'DelegationRole', `arn:${this.partition}:iam::${control!.aws.account}:role/${DELEGATION_ROLE_NAME}`),
       });
+      if (codes) signInChecks = new SignInChecks(this, 'SignInChecks', { userPool, zone, delegation });
       // ACM checks its record over public DNS, which only reaches the zone once it's delegated.
       const certificate = new Certificate(this, 'ApiCertificate', { domainName: apiHost!, validation: CertificateValidation.fromDns(zone) });
       certificate.node.addDependency(delegation);
@@ -1345,6 +1394,16 @@ export class MultiscaleStack extends Stack {
         actions: ['ssm:GetParameter'],
         resources: ['test', 'second-test', 'history'].map((user) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/${user}-user-password` })),
       }));
+      // The checks of the real sign-in service: throwaway accounts, through a function that touches no others, the emails
+      // they're sent, and the server's client's secret, to sign them in as the server will.
+      if (signInChecks) {
+        signInChecks.throwaway.grantInvoke(release);
+        signInChecks.mailbox.grantRead(release);
+        release.addToPolicy(new PolicyStatement({
+          actions: ['ssm:GetParameter'],
+          resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: serverSecretParameter.slice(1) })],
+        }));
+      }
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
       release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:GetMetricStatistics'], resources: ['*'] }));
@@ -1375,6 +1434,9 @@ export class MultiscaleStack extends Stack {
       UserPoolId: userPool.userPoolId,
       AppClientId: appClient.userPoolClientId,
       TestClientId: testClient.userPoolClientId,
+      ...(serverClient ? { ServerClientId: serverClient.userPoolClientId } : {}),
+      // For the integration suite's checks of the real sign-in service.
+      ...(signInChecks ? { ThrowawayFunction: signInChecks.throwaway.functionName, CheckMailbox: signInChecks.mailbox.bucketName } : {}),
       CognitoDomain: authHost ? `https://${authHost}` : domain.baseUrl(),
       ApiLogGroup: apiLogs.logGroupName,
       CalendarLogGroup: calendarLogs.logGroupName,

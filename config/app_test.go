@@ -104,6 +104,15 @@ func TestPerformanceDashboardOnlyOnStaging(t *testing.T) {
 	}
 }
 
+func TestAuthenticatorCodesOnlyOnStaging(t *testing.T) {
+	// Tried on staging's real pool before anything is built on them. Prod's pool doesn't change until the feature ships.
+	for name, want := range map[string]bool{"local": false, "staging": true, "prod": false} {
+		if env, _ := ForEnv(name); env.Stack.AuthenticatorCodes != want {
+			t.Errorf("%s: authenticatorCodes %v", name, env.Stack.AuthenticatorCodes)
+		}
+	}
+}
+
 func TestOnlyProdsUserImpactingAlarmsPage(t *testing.T) {
 	// The rest email, as they always have. Staging's would only reach the pager's silent test route.
 	want := map[string][]string{"local": {}, "staging": {}, "prod": {"Api5xxRate", "ApiLatency", "LambdaErrorRate", "CanaryFailures", "UpdatesBroken"}}

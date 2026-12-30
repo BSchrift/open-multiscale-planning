@@ -326,7 +326,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
   `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size, its
-  hover and focus ring reaching as far before its words as after), `destructive` (red, for Drop and Delete alone: outlined, or
+  hover and focus ring reaching as far before its words as after), `destructive` (red, for Drop, Delete and erasing a device alone: outlined, or
   `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`, with no outline) and `link` (an underlined action inside a
   line of text).
   `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
@@ -652,8 +652,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,
   deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
-  Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
-  destructive, in red. Reset, Disconnect and Remove aren't: their question's Yes is the primary button.
+  Project end. Done is never a button that only closes. Mark done is a plain button; only Drop, Delete and what erases
+  the plan from a device, as signing out can, are drawn as destructive, in red. Reset, Disconnect and Remove aren't: their
+  question's Yes is the primary button.
 - **Unscheduled is what this week has with no time:** picked for it, missed since it was planned, or until it's planned,
   left from the last. Work passed over when the week was planned isn't in it: Pick tasks' Needs a new time, One offs or
   its project has it.
@@ -706,7 +707,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   no tag colour read outside `components/ds/tags.css`; the accent's tint only on a value picked, and no fill under the
   pointer in a list of places (States);
   no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no delete in a file
-  that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop and Delete; no plain
+  that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop, Delete and erasing a device; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,
   which slows every change of screen. A failure names

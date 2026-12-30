@@ -173,7 +173,7 @@ const ASKED_FOR = /(^|\/)components\/planning\/usePlanning\.ts$/;
 
 /**
  * Text glyphs used as icons, buttons built by hand with the btn class outside components/ds, the system's own checkboxes,
- * durations read from the styles anywhere but app/motion.ts, a delete that doesn't ask, and red on anything but Drop and Delete.
+ * durations read from the styles anywhere but app/motion.ts, a delete that doesn't ask, and red on anything but Drop, Delete and erasing a device.
  */
 export function tsxViolations(file: string, source: string): Violation[] {
   const found: (Violation & { start: number })[] = [];
@@ -212,14 +212,14 @@ export function tsxViolations(file: string, source: string): Violation[] {
         found.push({ file, line: at(node.start), rule: 'duration', text: `getPropertyValue(${source.slice(name.start, (name as { end?: number }).end)})`, start: node.start });
       }
     }
-    // Red is only for Drop and Delete (design.md, Words). Words read from elsewhere, such as props, have none here to check.
+    // Red is only for Drop, Delete and what erases the plan from a device (design.md, Words). Words read from elsewhere, such as props, have none here to check.
     const button = node.type === 'JSXElement' && (node.openingElement as Node);
     const attrs = button && (button.name as { name?: string }).name === 'Button' ? (button.attributes as Node[]) : [];
     const props = node.type === 'ObjectExpression' ? (node.properties as Node[]) : [];
     const of = (list: Node[], name: string) => strings(list.find((x) => ((x.name ?? x.key) as { name?: string } | undefined)?.name === name)?.value);
     if (of(attrs, 'variant').includes('destructive') || of(props, 'tone').includes('danger')) {
       const words = button ? (node.children as Node[]).flatMap((c) => (c.type === 'JSXText' ? String(c.value) : strings(c))).join('').trim() : of(props, 'label').join('');
-      if (words && !/\b(drop|delete)/i.test(words)) found.push({ file, line: at(node.start), rule: 'red', text: words, start: node.start });
+      if (words && !/\b(drop|delete|erase|sign out anyway)/i.test(words)) found.push({ file, line: at(node.start), rule: 'red', text: words, start: node.start });
     }
     // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).
     if (node.type === 'JSXOpeningElement') {

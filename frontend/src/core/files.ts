@@ -82,6 +82,8 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
   };
   let running: Promise<void> | null = null;
   let again = false;
+  // How many times this device's files have been erased, so one asked for before isn't kept after.
+  let erased = 0;
   // Past this hour's uploads, until then: every row waits for it.
   let limitedUntil: Instant | null = null;
 
@@ -165,6 +167,8 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
 
   return {
     run,
+    /** Resolves once the uploads under way, if any, have finished or failed. */
+    settled: (): Promise<void> => running ?? Promise.resolve(),
     /** This device's upload state for a row, or null when there's nothing to say. */
     state: (id: string): UploadState | null => states.get(id) ?? null,
     subscribe(listener: () => void): () => void {
@@ -185,6 +189,7 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
     },
     /** A photo's or file's bytes, from this device, or downloaded the first time and kept. Throws OpenError. */
     async open(id: string): Promise<Blob> {
+      const since = erased;
       const kept = await store.get(id);
       if (kept) return kept;
       let res: Response;
@@ -203,9 +208,12 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
       } catch {
         throw new OpenError('offline');
       }
+      if (since !== erased) throw new OpenError('gone');
       await store.put(id, file);
       return file;
     },
+    /** This device's files are about to be erased: none on its way down is kept. */
+    erasing: () => void erased++,
     /**
      * Removes the files kept here whose attachment this device no longer holds: expired, or left out of a pull of
      * everything. A removed attachment's record stays until it expires, and its file with it, so Undo brings back both.

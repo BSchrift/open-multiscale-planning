@@ -1,7 +1,7 @@
 // Browser devices of one user, signing in to the backend target() names, and the steps the signed-in specs share.
 
 import { expect } from '@playwright/test';
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from '@playwright/test';
 import { account, go, openSeeded, pane } from '../seed';
 import { target } from './target';
 
@@ -45,8 +45,28 @@ export async function device(browser: Browser, user: string, options: BrowserCon
 /** Signs in from Settings: the sign-in page opens in its own tab, which returns here and closes. */
 export async function startSignIn(page: Page) {
   await go(page, 'Settings');
+  await signInWith(page, account(page).getByRole('button', { name: 'Sign in' }));
+}
+
+/** The page a browser shows once signed out, by its title. */
+export const signedOut = (page: Page) => page.getByRole('heading', { level: 1, name: 'Signed out' });
+
+/** Signs out from Settings, which clears the browser and ends on a page that says so. */
+export async function signOut(page: Page) {
+  await go(page, 'Settings');
+  await account(page).getByRole('button', { name: 'Sign out' }).click();
+  await expect(signedOut(page)).toBeVisible(NETWORK);
+}
+
+/** Signs in from the page a signed out browser shows. The app opens once the account's data has come. */
+export async function signBackIn(page: Page) {
+  await signInWith(page, page.getByRole('button', { name: 'Sign in' }));
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible(NETWORK);
+}
+
+async function signInWith(page: Page, button: Locator) {
   const opened = page.waitForEvent('popup');
-  await account(page).getByRole('button', { name: 'Sign in' }).click();
+  await button.click();
   const popup = await opened;
   // The local stand-in never asks.
   if (t.user && (await asksToSignIn(popup))) {

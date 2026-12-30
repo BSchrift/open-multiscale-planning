@@ -4,11 +4,13 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
+import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
+import { account, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
+import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
 import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -521,5 +523,111 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await settled(page);
     await cardsFit(page, phone);
     await noSideways(page, 'the day');
+  });
+}
+
+/** Every button but a sheet's × is on the screen and holds its words, and nothing scrolls sideways. In a question, all of it shows. */
+const holds = (page: Page, phone: boolean) => async (scope: Locator, what: string, names: string[]) => {
+  for (const body of phone ? [17, 53] : [17]) {
+    await textSize(page, body);
+    await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(body === 53 ? 1 : 0, { timeout: 20_000 });
+    await expect(scope.locator('button:not([aria-label="Close"])')).toHaveText(names);
+    await screenStill(page);
+    const at = `${what} at ${body}`;
+    for (const name of names) {
+      const button = scope.getByRole('button', { name, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button, `${at}: ${name}`).toBeInViewport({ ratio: 0.99 });
+      expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${at}: ${name} holds its words`).toBe(true);
+    }
+    const wide = await scope.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 1 && (x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < -1)).map((x) => x.className));
+    expect(wide, `${at}: past the screen's edge`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} scrolls sideways`).toBeLessThanOrEqual(0);
+  }
+  await textSize(page, 17);
+};
+
+// Signing out of a browser: each question, the Account card and the Signed out page, on a phone at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`signing out at ${width} by ${height}`, async ({ page, context, baseURL }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac, 'The Mac app keeps the plan on the Mac.');
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    const api = await backend(context, baseURL!);
+    await openSignedIn(page, api);
+
+    const fits = holds(page, phone);
+    const card = account(page);
+    const dialog = page.getByRole('dialog');
+    const out = page.locator('.setup');
+
+    await unsynced(page, api, ['Buy stamps', 'Call the bank', 'Book the dentist', 'Water the plants'], 'hangs');
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    const [stop, busy] = [card.getByRole('button', { name: 'Cancel' }), card.getByRole('button', { name: 'Signing out…' })];
+    await expect(busy).toBeVisible();
+    expect((await box(stop)).y, 'Cancel is beside it').toBe((await box(busy)).y);
+    await stop.click();
+    await expect(card.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+
+    api.sync = 'error';
+    await page.reload();
+    await settled(page);
+    await openSettings(page);
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await fits(dialog, 'a sync that failed', ['Cancel', 'Try again', 'Sign out anyway']);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    api.sync = 'offline';
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await fits(dialog, 'offline', ['Cancel', 'Sign out anyway']);
+
+    // Left at the question, the next page says so.
+    await page.reload();
+    await fits(out, 'signed out with changes waiting', ['Sign in', 'Erase from this browser']);
+    await out.getByRole('button', { name: 'Erase from this browser' }).click();
+    await fits(dialog, 'the question to erase', ['Cancel', 'Yes, erase']);
+    await dialog.getByRole('button', { name: 'Yes, erase' }).click();
+    await fits(out, 'signed out', ['Sign in']);
+
+    // A sign-in that ran out, in a browser of its own.
+    api.sync = 'ok';
+    const other = await context.browser()!.newContext({ ...info.project.use, baseURL: baseURL! });
+    try {
+      const lapsed = await other.newPage();
+      await lapsed.setViewportSize({ width, height });
+      await openSignedIn(lapsed, await backend(other, baseURL!));
+      await loseSignIn(lapsed);
+      await lapsed.reload();
+      await openSettings(lapsed);
+      const [button, box] = [account(lapsed).getByRole('button', { name: 'Erase from this browser' }), account(lapsed).locator('.card')];
+      const [b, c] = [(await button.boundingBox())!, (await box.boundingBox())!];
+      expect(b.x >= c.x && b.x + b.width <= c.x + c.width, 'the button is in its card').toBe(true);
+    } finally {
+      await other.close();
+    }
+  });
+}
+
+// What the Mac app and the iPhone ask instead, drawn by the browser build standing in for each.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  const device = PHONES.some(([w]) => w === width) ? 'iPhone' : 'Mac';
+  test(`the ${device}'s Sign out at ${width} by ${height}`, async ({ page, context, baseURL }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== (device === 'iPhone'), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac || (!phone && width < 900), "electron/e2e/sync.spec.ts signs the Mac app out, whose window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await standInFor(context, phone ? 'ios' : 'electron');
+    const api = await backend(context, baseURL!);
+    await openSignedIn(page, api);
+    await unsynced(page, api, ['Buy stamps']);
+    const fits = holds(page, phone);
+    const [card, dialog] = [account(page), page.getByRole('dialog')];
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(dialog.getByText(`Keep your plan on this ${device}?`)).toBeVisible();
+    await expect(dialog.getByText("1 change hasn't synced. Erasing loses it.")).toBeVisible();
+    await fits(dialog, 'keep or erase', ['Cancel', 'Sign out and keep it', 'Sign out and erase it']);
+    await dialog.getByRole('button', { name: 'Sign out and erase it' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
   });
 }

@@ -310,6 +310,9 @@ code (`scripts/pipeline.sh`).
 | The Mac or iPhone apps, to take a version back | Revert on main and let it release: a newer build with the old code | Every device, at its next check after that run reaches it |
 | A Mac app that's spreading | Switch the desktop feed to the version before, then revert on main | Macs that haven't got the bad app get the version before's, and `downloads/Multiscale.dmg` is that app's disk image again |
 
+A web version from before Sign out cleared the browser doesn't know a browser was signed out, so switched back to one, a
+browser signed out with changes still waiting to sync shows its plan again.
+
 A feed switch only stops a bad version spreading, because the apps never take an older bundle than the one they have:
 the page skips a release whose build isn't newer (`frontend/src/core/updates.ts`), and the Mac and iPhone install only
 a newer bundle and always run the newest they have. A device that already took the bad one keeps it, unless it failed

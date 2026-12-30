@@ -174,7 +174,7 @@ describe('the component rules', () => {
     expect(tsxViolations('app/motion.ts', ts)).toEqual([]);
   });
 
-  // design.md: Delete asks first, with the one question, and red is only for Drop and Delete.
+  // design.md: Delete asks first, with the one question, and red is only for Drop, Delete and erasing a device.
   it('report a delete with no DeleteQuestion to ask first, and pass one that asks or a popup that names what goes', () => {
     const run = `const run = () => w.run((x) => closeTask(x, id, 'deleted', clock));`;
     expect(rules(tsxViolations('screens/a.tsx', run))).toEqual(["ask: closeTask(x, id, 'deleted'"]);
@@ -183,9 +183,10 @@ describe('the component rules', () => {
     expect(tsxViolations('screens/a.tsx', `${run} export const A = () => <PopupShell remove={{ label: 'Delete task…', what: title, run }} />;`)).toEqual([]);
   });
 
-  it('report red on a button or a menu choice that neither drops nor deletes', () => {
+  it('report red on a button or a menu choice that neither drops, deletes nor erases', () => {
     const tsx = `export const A = () => <><Button variant="destructive">Reset plan</Button><Button variant="destructive" filled>Yes, delete</Button>
-      <Button variant="destructive">Drop{noun}</Button><Button variant="destructive">{props.yes}</Button></>;
+      <Button variant="destructive">Drop{noun}</Button><Button variant="destructive">{props.yes}</Button>
+      <Button variant="destructive">Erase from this Mac</Button><Button variant="destructive">Sign out anyway</Button></>;
       const menu = [{ id: 'reset', label: "Reset this week's plan", tone: 'danger' }, { id: 'delete', label: 'Delete…', tone: 'danger' }];`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['red: Reset plan', "red: Reset this week's plan"]);
   });

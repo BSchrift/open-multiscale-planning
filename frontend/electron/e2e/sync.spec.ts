@@ -252,6 +252,61 @@ test('what one device enters reaches the other, offline edits converge, and a re
   expect(again.errors).toEqual([]);
 });
 
+test('Sign out asks whether to keep the plan on this Mac: kept, it is all there after a restart; erased, nothing is, nor its reminders', async () => {
+  const run = randomUUID().slice(0, 8);
+  const user = `e2e-${run}`;
+  const bread = `Learn to bake bread ${run}`;
+  const report = `Write the report ${run}`;
+  const a = await launch();
+  await firstRun(a, user, bread);
+  await expectSynced(a.page);
+  const ask = (d: Device) => d.page.getByRole('dialog', { name: 'Keep your plan on this Mac?' });
+  const signOut = async (d: Device) => {
+    await go(d.page, 'Settings');
+    await account(d.page).getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(ask(d).getByText('Keep your plan on this Mac?')).toBeVisible();
+  };
+  await signOut(a);
+  await ask(a).getByRole('button', { name: 'Cancel' }).click();
+  await expect(account(a.page).getByRole('button', { name: 'Sign out', exact: true })).toBeFocused();
+  await signOut(a);
+  await ask(a).getByRole('button', { name: 'Sign out and keep it' }).click();
+  await expect(account(a.page).getByText('Signed out', { exact: true })).toBeVisible();
+  await expect.poll(() => a.app.evaluate(() => globalThis.browserUrls.length)).toBe(1);
+  await quit(a);
+  const b = await launch(a.dir);
+  await go(b.page, 'Inbox');
+  await expect(pane(b.page, 'Inbox').getByText(bread)).toBeVisible();
+
+  // Signed in again, with a change the server never gets.
+  await go(b.page, 'Settings');
+  await signIn(b, user, account(b.page).getByRole('button', { name: 'Sign in' }));
+  await expectSynced(b.page);
+  await blockApi(b);
+  await captureByShortcut(b, report);
+  await b.page.evaluate(() => localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Buy a brush' })));
+  await signOut(b);
+  await expect(ask(b).getByText("1 change hasn't synced. Erasing loses it.")).toBeVisible();
+  await ask(b).getByRole('button', { name: 'Sign out and erase it' }).click();
+  await expect(b.page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  const left = () => b.page.evaluate(async () => (await (window.multiscaleElectron as ElectronBridge).db.all('SELECT id FROM records UNION ALL SELECT record_id FROM outbox', [])).length);
+  expect(await left()).toBe(0);
+  expect(await b.page.evaluate(() => localStorage.getItem('multiscale.captureDraft')), "Capture's half-typed text").toBeNull();
+  expect(await b.page.evaluate(() => (window.multiscaleElectron as ElectronBridge).tokens.get('auth.session'))).toBeNull();
+  expect(await b.page.evaluate(() => (window.multiscaleElectron as ElectronBridge).notifications.scheduled())).toEqual([]);
+  // The browser it signs in with is told, so the next sign-in there asks who it is.
+  await expect.poll(() => b.app.evaluate(() => globalThis.browserUrls.at(-1) ?? '')).toContain('/logout?');
+  await quit(b);
+  for (const word of [bread, report]) expect(readFileSync(join(b.dir, 'multiscale.sqlite')).includes(word)).toBe(false);
+
+  const c = await launch(b.dir);
+  await joinRun(c, user);
+  await go(c.page, 'Inbox');
+  await expect(pane(c.page, 'Inbox').getByText(bread)).toBeVisible();
+  await expect(pane(c.page, 'Inbox').getByText(report)).toHaveCount(0);
+  for (const d of [a, b, c]) expect(d.errors).toEqual([]);
+});
+
 test('dragging and resizing a block moved by hand on the Week grid moves it on the other device, on the 15-minute grid', async () => {
   const run = randomUUID().slice(0, 8);
   const user = `e2e-${run}`;

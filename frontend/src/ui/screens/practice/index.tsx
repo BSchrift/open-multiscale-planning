@@ -2,9 +2,9 @@
 // opens one from a practice's session or a planning block, with the block's own section at its top, as a task's block
 // opens the task's popup (BlockPopup). Where a session is named away from a calendar, such as the Now card, Done and the
 // prompts, it opens over the page with the same section (BlockName), and a practice's card in Unscheduled and its row on
-// Plan open it with no block. Top to bottom: its name, which a tap renames; the block's section, or Pause or Resume practice with no
-// block; its goal, its schedule (how often, each session's length and its time) and its notes; then Drop practice,
-// Cancel and Save. The fields save together on Save, with Undo, as the form that adds one does; the actions save as
+// Plan open it with no block. Top to bottom: its name, which a tap renames; the block's section, or with no block its last
+// weeks, with a suggestion where there's one (screens/kept), then Pause or Resume practice; its goal, its schedule (how
+// often, each session's length and its time) and its notes; then Drop practice, Cancel and Save. The fields save together on Save, with Undo, as the form that adds one does; the actions save as
 // they go, each with its own Undo. A dropped practice shows its block and says so. Planning has no fields: it's
 // the app's own task, finished by finishing the plan, so its popup has its block's section and Close.
 
@@ -43,7 +43,7 @@ function Opened(props: ScreenProps) {
   // Drawn once the block is read, so its section doesn't take the place of the practice's actions as it opens.
   if (!data) return null;
   const section = data.row && <BlockSection block={data.row} />;
-  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} {...(button ? { button: Number(button) } : {})} />;
+  if (practice) return <PracticePopupFor id={practice} close={props.close} block={section} weeks={!block} {...(button ? { button: Number(button) } : {})} />;
   if (planning) return <PlanningPopupFor id={planning} close={props.close} block={section} />;
   return null;
 }
@@ -86,8 +86,8 @@ async function loadPractice(sql: Sql, id: string) {
   return { practice: await getRecord(sql, 'practice', id), goals: await listRecords(sql, 'objective') };
 }
 
-/** With no block, its last weeks are at the top; `button` opens it filled in by its suggestion's button in that place. */
-export function PracticePopupFor(props: { id: string; close(): void; block?: ReactNode; button?: number }) {
+/** `weeks`, where it's opened with no session, puts its last weeks at the top, and `button` fills it in as its suggestion's button in that place does. */
+export function PracticePopupFor(props: { id: string; close(): void; block?: ReactNode; weeks?: boolean; button?: number }) {
   const { id, close } = props;
   const data = useQuery((sql) => loadPractice(sql, id), [id]).data;
   const list = useKept();
@@ -97,8 +97,8 @@ export function PracticePopupFor(props: { id: string; close(): void; block?: Rea
     if (gone) close();
   }, [gone, close]);
   // Drawn once its weeks are read, so nothing under them moves down as it opens.
-  if (!data?.practice || gone || !list) return null;
-  const kept = props.block ? undefined : list.practices.find((k) => k.practice.id === id);
+  if (!data?.practice || gone || (props.weeks && !list)) return null;
+  const kept = props.weeks ? list?.practices.find((k) => k.practice.id === id) : undefined;
   return <PracticePopup key={id} practice={data.practice} goals={data.goals} close={close} block={props.block} kept={kept} button={props.button} />;
 }
 

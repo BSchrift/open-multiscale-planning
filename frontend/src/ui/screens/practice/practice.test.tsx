@@ -209,6 +209,22 @@ describe("a practice's popup", () => {
     expect(await screen.findByText('Piano practice: logged 15m.')).toBeVisible();
   });
 
+  it('has its last weeks at the top with no block, and none on a session, even once that comes off the calendar', async () => {
+    await open('today', later);
+    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
+    let popup = await popupOf('Piano practice');
+    expect(within(popup).queryByRole('region', { name: 'Last four weeks' })).toBeNull();
+    await userEvent.click(within(sectionOf(popup)).getByRole('button', { name: 'Remove from calendar' }));
+    await waitFor(() => expect(sections(popup)).toEqual(['Actions', ...FIELDS]));
+    expect(within(popup).queryByRole('region', { name: 'Last four weeks' })).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Practice, / }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Piano practice' }));
+    popup = await popupOf('Piano practice');
+    expect(within(popup).getByRole('region', { name: 'Last four weeks' })).toBeVisible();
+    expect(within(popup).getByText('New since Nov 2')).toBeVisible();
+  });
+
   it('saves its name, goal and schedule together, with Undo, and Cancel drops them', async () => {
     const t = await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));

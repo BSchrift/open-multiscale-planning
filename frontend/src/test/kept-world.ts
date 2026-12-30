@@ -1,18 +1,18 @@
-// A practice and its sessions over the weeks kept.ts judges, for its tests and its suggestions'. Tests import this file;
-// the app never does.
+// A practice and its sessions over the weeks kept.ts judges, for its tests and its suggestions'. Beside the shared harness,
+// since core imports nothing from outside it.
 
 import { openTestDb } from '../platform/node-sqlite';
-import { fixedClock } from './clock';
-import { addDays, addWeeks, localToInstant } from './dates';
-import { loadKept } from './kept';
-import type { KeptPractice } from './kept';
-import { applyPlanChange } from './plan';
-import type { PlanChange } from './plan';
-import { getRecord, outcomeId, practiceSessionId, transact } from './records';
-import type { Writer } from './records';
-import { pausePractice, resumePractice } from './setTimes';
-import { withWas } from './slots';
-import type { BlockOutcome, Fields, LocalDate, Practice } from './types';
+import { fixedClock } from '../core/clock';
+import { addDays, addWeeks, localToInstant } from '../core/dates';
+import { loadKept } from '../core/kept';
+import type { KeptPractice } from '../core/kept';
+import { applyPlanChange } from '../core/plan';
+import type { PlanChange } from '../core/plan';
+import { getRecord, outcomeId, practiceSessionId, transact } from '../core/records';
+import type { Writer } from '../core/records';
+import { pausePractice, resumePractice } from '../core/setTimes';
+import { withWas } from '../core/slots';
+import type { BlockOutcome, Fields, LocalDate, Practice } from '../core/types';
 
 // Wednesday, so the last four finished weeks are Oct 19 to Nov 15, with the clocks going back on Nov 1.
 export const NOW = '2026-11-18T20:00:00Z';

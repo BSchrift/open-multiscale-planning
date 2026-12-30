@@ -3,7 +3,7 @@ import { moveBlock, skipPractice, skipSession } from './blocks';
 import { fixedClock } from './clock';
 import { addDays, localToInstant } from './dates';
 import { keepAsIs } from './kept';
-import { EVERY_DAY, LA, on, times, WEEKS, world } from './kept-testing';
+import { EVERY_DAY, LA, on, times, WEEKS, world } from '../test/kept-world';
 import type { Suggestion } from './keptSuggest';
 import { applyPlanChange } from './plan';
 import { practiceSessionId } from './records';

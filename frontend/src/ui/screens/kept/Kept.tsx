@@ -126,23 +126,24 @@ function Row(props: { kept: KeptPractice; suggests: boolean; bars: boolean; onOp
     <li className="krow">
       <button type="button" className="kopen" data-kept={p.id} aria-haspopup="dialog" aria-label={rowName(kept, KEPT.weeks)} onClick={() => onOpen()}>
         <PracticeMark />
+        {/* Its name says all of this in words, but for the weeks, which the popup has. */}
         <span className="kname">
           <span>{p.title}</span>
           {[practiceRule(p), ...notes(kept, KEPT.weeks)].map((line) => (
-            <span key={line} className="small quiet">
+            <span key={line} className="small quiet" aria-hidden="true">
               {line}
             </span>
           ))}
         </span>
-        <span className="kpill">
+        <span className="kpill" aria-hidden="true">
           <Pill tone={VERDICT[kept.verdict].tone}>{VERDICT[kept.verdict].word}</Pill>
         </span>
-        <span className="ksum">
+        <span className="ksum" aria-hidden="true">
           <span>{sum(kept)}</span>
           {kept.unanswered > 0 && <span className="small quiet">{`${kept.unanswered} not answered`}</span>}
         </span>
         {props.bars && kept.verdict !== 'paused' && (
-          <span className="kweeks">
+          <span className="kweeks" aria-hidden="true">
             {kept.weeks.slice(-KEPT.weeks).map((w) => (
               <Week key={w.week} week={w} />
             ))}

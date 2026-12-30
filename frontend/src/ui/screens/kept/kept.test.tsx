@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { addDays, localToInstant } from '../../../core/dates';
-import { EVERY_DAY, LA, NOW, on, times, WEEKS } from '../../../core/kept-testing';
+import { EVERY_DAY, LA, NOW, on, times, WEEKS } from '../../../test/kept-world';
 import { getRecord, outcomeId, practiceSessionId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Fields, Practice } from '../../../core/types';
@@ -20,7 +20,7 @@ afterEach(() => {
 const LOGGED = { D: 45, S: 20, K: 0 } as const;
 
 /**
- * A practice there for a long time, and its sessions in the weeks to Nov 9, as core/kept-testing writes them: D did it, S
+ * A practice there for a long time, and its sessions in the weeks to Nov 9, as test/kept-world writes them: D did it, S
  * some, K skipped, ? no answer. The lowest clock stands for long ago.
  */
 async function practice(w: Writer, id: string, fields: Partial<Practice>, weeks: readonly string[]) {

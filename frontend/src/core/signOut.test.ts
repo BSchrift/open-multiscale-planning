@@ -198,6 +198,45 @@ describe('signing out of a browser', () => {
     b.stop();
   });
 
+  it('a screen reading whether it may show the plan, just as Sign out is pressed or cancelled, is told it may', async () => {
+    const b = await signedIn();
+    b.net.online = false;
+    await b.write('Learn to bake bread');
+    for (const press of ['start', 'cancel'] as const) {
+      for (let turns = 0; turns < 40; turns++) {
+        if (press === 'cancel') await b.app.sync.signingOut.start();
+        // Writes go ahead of a read still waiting, so the read can find the press that came after it.
+        const reads = Array.from({ length: 5 }, () => out(b, b.app));
+        for (let i = 0; i < turns; i++) await Promise.resolve();
+        const pressed = b.app.sync.signingOut[press]();
+        reads.push(out(b, b.app));
+        expect(await Promise.all(reads)).toEqual(Array(6).fill(null));
+        await pressed;
+        if (press === 'start') await b.app.sync.signingOut.cancel();
+      }
+    }
+    b.stop();
+  });
+
+  it('tells the screens once it has finished where it stays on the page, as offline', async () => {
+    const b = await signedIn();
+    b.net.online = false;
+    await b.app.sync.signingOut.confirm([]);
+    const told: (string | null)[] = [];
+    b.db.subscribe((change) => change.source !== 'local' && void out(b, b.app).then((state) => told.push(state)));
+    // Not by the sync after the erase, whose end may come before: this one never gets that far.
+    const [remove, get] = [b.kept.tokens.remove, b.kept.tokens.get];
+    b.kept.tokens.remove = async (key) => {
+      if (key === 'auth.session') b.kept.tokens.get = never;
+      return remove(key);
+    };
+    expect(await b.app.sync.signingOut.finish()).toBe(true);
+    await flush();
+    expect(told.at(-1)).toBe('done');
+    Object.assign(b.kept.tokens, { remove, get });
+    b.stop();
+  });
+
   it('offline, once agreed, erases without going anywhere, and the page can sign in again', async () => {
     const b = await signedIn();
     b.net.online = false;

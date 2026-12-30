@@ -731,7 +731,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop, Delete and erasing a device; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,
-  which slows every change of screen. A failure names
+  which slows every change of screen, nor one that ends in `*` or `:first-child` further down, which works out the whole
+  page's styles again whenever anything is added. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;

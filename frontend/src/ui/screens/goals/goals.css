@@ -136,7 +136,8 @@
     align-items: start;
   }
 
-  [data-layout='desktop'] .projectbody:has(> .ppnotes) > :first-child {
+  /* Of any project's page, as it does nothing without the columns: asked with :has(), it slowed every screen. */
+  [data-layout='desktop'] .projectbody > :first-child {
     grid-column: 1 / -1;
   }
 

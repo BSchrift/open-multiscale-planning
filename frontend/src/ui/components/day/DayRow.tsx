@@ -87,7 +87,8 @@ export function DayRow(props: {
         {props.pills && <span className="dlmeta">{props.pills}</span>}
         {row.why && (
           <span className="dlwhy" aria-hidden="true">
-            {row.why}
+            {/* It wraps between its parts, never inside a date. */}
+            {row.why.replace(/ (?=\d)/g, '\u00a0')}
           </span>
         )}
       </span>

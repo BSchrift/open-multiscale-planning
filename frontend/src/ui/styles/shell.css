@@ -631,7 +631,8 @@ p {
 }
 
 /* The deadline stands clear of the day and time over it, which it's apart from. */
-.stack8 > :is(.whenfield, .whenadd) + :is(.whendue, .oospan:has(> .whendue)) {
+.stack8 > :is(.whenfield, .whenadd) + .whendue,
+.oowhen + :is(.whendue, .oospan:has(> .whendue)) {
   margin-top: var(--space-4);
 }
 

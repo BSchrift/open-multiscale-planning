@@ -31,9 +31,10 @@ const faults = (page: Page, phone: boolean) =>
       if (!el.checkVisibility() || el.closest('[inert], .sr')) continue;
       // The current plan's card is pressed anywhere on it: its button lies over all of it.
       const r = (el.matches('.pcnamed .pcopen') ? el.closest('.pccard')! : el).getBoundingClientRect();
-      // A bar on it is as tall as its row, which is the least a target may be.
-      const least = el.matches('.pcqopen') ? 23.9 : 43.9;
-      if (phone && el.matches('button') && (r.height < least || r.width < least)) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)}: ${el.getAttribute('aria-label') ?? el.textContent}`);
+      // A bar on it is as tall as its row, which is the least a target may be, on a computer too.
+      const bar = el.matches('.pcqopen, .pcqname');
+      const least = bar ? 23.9 : 43.9;
+      if ((phone || bar) && el.matches('button') && (r.height < least || r.width < least)) out.push(`small target ${Math.round(r.width)}x${Math.round(r.height)}: ${el.getAttribute('aria-label') ?? el.textContent}`);
       if (el.closest('.pcchart, .pcmonths, .pcqrow')) continue;
       if (r.width && r.right > edge) out.push(`past the edge: ${el.className} ${el.textContent?.slice(0, 30)}`);
       for (const node of el.childNodes) {

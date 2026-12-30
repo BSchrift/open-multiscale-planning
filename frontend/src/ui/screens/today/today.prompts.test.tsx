@@ -357,6 +357,24 @@ describe('the end-of-block prompt', () => {
     expect(await raisedCard()).toHaveClass('inlane');
   });
 
+  it('on phone, one tap on the block in progress shows its buttons, after one that ended was tapped and left', async () => {
+    await open(
+      async (w) => {
+        await ended(w);
+        await task(w, 't2', 'Paint the fence');
+        await block(w, 'b2', 't2', '13:30', '15:00', { started_at: at('13:30') });
+      },
+      { layout: 'phone' },
+    );
+    await raisedCard();
+    await userEvent.click(screen.getByRole('button', { name: /^Write the report, 12pm to 1pm/ }));
+    await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).toHaveTextContent('How did it go?'));
+    await userEvent.click(document.querySelector<HTMLElement>('.cev[data-block="b2"]')!);
+    await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).toHaveTextContent('Paint the fence'));
+    expect(await raisedCard()).not.toHaveClass('inlane');
+    expect(within(await raisedCard()).getByRole('button', { name: /^Pause/ })).toBeVisible();
+  });
+
   it("on phone, Partly on the block asks how much is left in the sheet, and a notification's tap still opens it", async () => {
     await open(ended, { layout: 'phone' });
     await userEvent.click(within(await raisedCard()).getByRole('button', { name: 'How did it go?' }));

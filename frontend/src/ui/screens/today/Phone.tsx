@@ -161,14 +161,14 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const selected = picked && data.blocks.some((b) => b.id === picked) ? picked : chosen;
   const selectedBlock = data.blocks.find((b) => b.id === selected);
   // A block picked to answer hands the selection back, to the block Today picks, once it's answered: by the card, or
-  // the sheet Partly opens.
+  // the sheet Partly opens. One left for another block isn't answered, and keeps what was tapped after it.
   const pickedBlock = data.blocks.find((b) => b.id === picked);
   const pickedRaise = pickedBlock ? raiseOf(pickedBlock, data.blocks, clock) : null;
-  const asking = useRef(false);
+  const asking = useRef<string | null>(null);
   useEffect(() => {
-    if (asking.current && pickedRaise !== 'answer') setPicked(null);
-    asking.current = pickedRaise === 'answer';
-  }, [pickedRaise]);
+    if (asking.current && asking.current === picked && pickedRaise !== 'answer') setPicked(null);
+    asking.current = pickedRaise === 'answer' ? picked : null;
+  }, [picked, pickedRaise]);
 
   // Where the day opens: an hour before the block Today picks, else now. Worked out as the day opens, when Today is
   // tapped again or its Today button, and on a new day, never while it's being read, so nothing moves under a finger.

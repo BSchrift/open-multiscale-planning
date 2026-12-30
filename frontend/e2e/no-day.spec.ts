@@ -123,8 +123,22 @@ test.describe('phone', () => {
     await openNoDay(band);
     await expect(band).toHaveClass(/\bpinned\b/);
     const today = page.locator('.pane[aria-label="Today"]');
-    await today.evaluate((p) => p.scrollBy(0, 300));
-    const top = await today.evaluate((p) => p.scrollTop);
+    // Clear of the page's end, where a shorter list would move it.
+    await today.evaluate((p) => p.scrollTo(0, (p.scrollHeight - p.clientHeight) / 2));
+    // Once the day row has folded for the scroll, which moves the page too.
+    const top = await today.evaluate(
+      (p) =>
+        new Promise<number>((done) => {
+          let [last, same] = [-1, 0];
+          const look = () => {
+            same = p.scrollTop === last ? same + 1 : 0;
+            last = p.scrollTop;
+            if (same > 20) done(last);
+            else requestAnimationFrame(look);
+          };
+          look();
+        }),
+    );
     const tall = (await band.boundingBox())!.height;
     await band.evaluate((el) => {
       const seen = window as unknown as { unpinned: number };

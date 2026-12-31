@@ -287,9 +287,12 @@ function Flow(props: { week: LocalDate; current: LocalDate; plans: readonly Week
           >
             {label}
             {!!n && (
-              <span className="stepcount" aria-hidden="true">
-                {n}
-              </span>
+              <>
+                {' '}
+                <span className="stepcount" aria-hidden="true">
+                  {n}
+                </span>
+              </>
             )}
           </button>
         );

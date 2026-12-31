@@ -40,7 +40,7 @@ test('the step arrows and tabs move between the steps, and each main button name
   if (phone) {
     const bar = page.locator('.flowbot');
     const next = bar.locator('[data-continue]');
-    await expect(current(page)).toHaveText('Inbox1');
+    await expect(current(page)).toHaveText('Inbox 1');
     // The tabs go back a step, so the bar holds only Continue and +.
     await expect(bar.getByRole('button', { name: 'Previous step' })).toHaveCount(0);
     await expect(next).toHaveText('Continue to picking tasks');
@@ -49,7 +49,7 @@ test('the step arrows and tabs move between the steps, and each main button name
     await next.click();
     await expect(current(page)).toHaveText('Pick');
     await steps(page).getByRole('button', { name: 'Inbox' }).click();
-    await expect(current(page)).toHaveText('Inbox1');
+    await expect(current(page)).toHaveText('Inbox 1');
     await steps(page).getByRole('button', { name: 'Schedule' }).click();
     await expect(current(page)).toHaveText(/^Schedule\d$/);
     await expect(next).toHaveText('Continue to review');
@@ -62,7 +62,7 @@ test('the step arrows and tabs move between the steps, and each main button name
     const nav = page.locator('.stepsnav');
     const back = nav.getByRole('button', { name: 'Previous step' });
     const next = nav.getByRole('button', { name: 'Next step' });
-    await expect(current(page)).toHaveText('1. Inbox1');
+    await expect(current(page)).toHaveText('1. Inbox 1');
     await expect(back).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Continue to picking tasks' })).toBeVisible();
     await next.click();
@@ -76,7 +76,7 @@ test('the step arrows and tabs move between the steps, and each main button name
     await back.click();
     await expect(current(page)).toHaveText(/^3\. Schedule\d$/);
     await steps(page).getByRole('button', { name: '1. Inbox' }).click();
-    await expect(current(page)).toHaveText('1. Inbox1');
+    await expect(current(page)).toHaveText('1. Inbox 1');
   }
   expect(errors).toEqual([]);
 });
@@ -84,7 +84,7 @@ test('the step arrows and tabs move between the steps, and each main button name
 test('the Inbox step processes into the plan for the week being planned, then moves on to Pick tasks with focus on it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [inboxItem]);
-  await expect(current(page)).toHaveText(phone ? 'Inbox1' : '1. Inbox1');
+  await expect(current(page)).toHaveText(phone ? 'Inbox 1' : '1. Inbox 1');
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeVisible();

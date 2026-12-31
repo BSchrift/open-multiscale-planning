@@ -29,7 +29,7 @@ test('Plan your week opens on Look back, where each practice to change is dealt 
   const errors = await open(page);
   await startPlanningOnToday(page);
   await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible();
-  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(phone ? 'Look back3' : '1. Look back3');
+  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(phone ? 'Look back 3' : '1. Look back 3');
   await expect(page.getByText('You kept 1 of 5 practices over the last four weeks.')).toBeVisible();
 
   // The first is open, with what to do and its weeks on the first screen, and the next one's name under them.

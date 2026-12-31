@@ -20,7 +20,7 @@ describe('the planning frame', () => {
   it('has four steps as tabs with arrows, starting at the Inbox', async () => {
     await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
-    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['1. Inbox1', '2. Pick tasks', '3. Schedule', '4. Review']);
+    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['1. Inbox 1', '2. Pick tasks', '3. Schedule', '4. Review']);
     expect(within(steps).getByRole('button', { name: '1. Inbox, 1 item' })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('button', { name: 'Previous step' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Next step' }));
@@ -142,7 +142,7 @@ describe('the planning frame', () => {
     const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
     // Named for screen readers, as on desktop, though phone has no room to show it.
     expect(screen.getByRole('heading', { level: 1, name: 'Plan the week' })).toHaveClass('sr');
-    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['Inbox1', 'Pick', 'Schedule1', 'Review']);
+    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['Inbox 1', 'Pick', 'Schedule 1', 'Review']);
     await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
     expect(within(steps).getByRole('button', { name: 'Pick' })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('button', { name: 'Continue to scheduling' })).toBeInTheDocument();
@@ -774,7 +774,7 @@ describe('steps with nothing to decide', () => {
     await openPlanning({ seed: inboxItem });
     const inbox = await screen.findByRole('button', { name: '1. Inbox, 1 item' });
     expect(inbox).toHaveAttribute('aria-current', 'step');
-    expect(inbox).toHaveTextContent('1. Inbox1');
+    expect(inbox).toHaveTextContent('1. Inbox 1');
     expect(inbox).not.toHaveClass('none');
   });
 
@@ -829,7 +829,7 @@ describe('steps with nothing to decide', () => {
 
   it('counts the picks still to place on the Schedule tab, and Pick tasks continues to scheduling', async () => {
     await openPlanning({ seed: fence });
-    expect(await screen.findByRole('button', { name: '3. Schedule, 1 to place' })).toHaveTextContent('3. Schedule1');
+    expect(await screen.findByRole('button', { name: '3. Schedule, 1 to place' })).toHaveTextContent('3. Schedule 1');
     await userEvent.click(await screen.findByRole('button', { name: 'Continue to scheduling' }));
     expect(tab('3. Schedule, 1 to place')).toHaveAttribute('aria-current', 'step');
   });

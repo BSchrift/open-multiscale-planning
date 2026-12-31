@@ -25,7 +25,7 @@ async function flow(seed: (w: Writer) => Promise<unknown>, layout: Layout = 'des
 const listed = (region: string) => [...screen.getByRole('region', { name: region }).querySelectorAll<HTMLElement>('[data-look]')].map((e) => e.dataset.look);
 const line = (id: string) => document.querySelector<HTMLElement>(`[data-look="${id}"]`)!;
 const row = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}, (Kept|Partly kept|Not kept|Not enough answers|Too early)`) });
-const opened = () => [...document.querySelectorAll<HTMLElement>('.lktoggle[aria-expanded="true"]')].map((b) => b.closest<HTMLElement>('[data-look]')!.dataset.look);
+const opened = () => [...document.querySelectorAll<HTMLElement>('.kopen[aria-expanded="true"]')].map((b) => b.closest<HTMLElement>('[data-look]')!.dataset.look);
 const read = (t: Awaited<ReturnType<typeof flow>>, id: string) => getRecord(t.db, 'practice', id);
 const main = (name: string) => screen.findByRole('button', { name });
 

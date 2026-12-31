@@ -85,21 +85,40 @@ export function LookDone({ kept, became }: { kept: KeptPractice; became: Became 
   );
 }
 
-/** What a row draws of a practice: its name, schedule and goal, then its verdict and its count. */
-const Drawn = ({ kept, goal }: { kept: KeptPractice; goal: string | undefined }) => (
-  <>
-    <PracticeMark />
-    <span className="lkname">
-      <span className="strong">{kept.practice.title}</span>
-      <span className="small quiet">{practiceRule(kept.practice)}</span>
-      {goal && <span className="small quiet">{goal}</span>}
-    </span>
-    <span className="lksum">
-      <Pill tone={VERDICT[kept.verdict].tone}>{VERDICT[kept.verdict].word}</Pill>
-      <span className="small">{sum(kept)}</span>
-    </span>
-  </>
-);
+/**
+ * What a row draws of a practice: its name, then lines under it, and what's at its end, its verdict and its count unless it
+ * says more. A row that opens gives the name as its button (.kopen), which lies over all of the row, and whose own name
+ * says the rest, so the rest is hidden from a screen reader.
+ */
+export function LookHead(props: { kept: KeptPractice; name?: ReactNode; lines?: (string | undefined)[]; end?: ReactNode; icon?: 'chevron-up' | 'chevron-down' | 'chevron-right' }) {
+  const { kept, name } = props;
+  const said = name ? true : undefined;
+  return (
+    <div className={`lkhead${name ? ' lkpress' : ''}`}>
+      <PracticeMark />
+      <div className="lkname">
+        {name ?? <span className="strong">{kept.practice.title}</span>}
+        {[practiceRule(kept.practice), ...(props.lines ?? [])].map(
+          (line) =>
+            line && (
+              <span key={line} className="small quiet" aria-hidden={said}>
+                {line}
+              </span>
+            ),
+        )}
+      </div>
+      <span className="lksum" aria-hidden={said}>
+        {props.end ?? (
+          <>
+            <Pill tone={VERDICT[kept.verdict].tone}>{VERDICT[kept.verdict].word}</Pill>
+            <span className="small">{sum(kept)}</span>
+          </>
+        )}
+      </span>
+      {props.icon && <Icon name={props.icon} size={16} />}
+    </div>
+  );
+}
 
 /** Its last weeks by day. At the accessibility text sizes they're a list longer than the screen, so there it opens when asked. */
 function Weeks({ kept }: { kept: KeptPractice }) {
@@ -143,18 +162,24 @@ function LookRow({ kept, open, onToggle, onOpen, onAnswer, stretch, goal }: RowP
   // Dealt with elsewhere, as on another device or by answering, there's nothing left to press.
   if (!stretch && !asksFor(kept))
     return (
-      <li className="lkrow lkhead" data-look={p.id}>
-        <Drawn kept={kept} goal={goal} />
+      <li className="lkrow" data-look={p.id}>
+        <LookHead kept={kept} />
       </li>
     );
   return (
     <li className="lkrow" data-look={p.id}>
-      <h3>
-        <button type="button" className="lkhead lktoggle" aria-expanded={open} aria-controls={id} aria-label={[rowName(kept, KEPT.weeks), goal].filter(Boolean).join(', ')} onClick={onToggle}>
-          <Drawn kept={kept} goal={goal} />
-          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} />
-        </button>
-      </h3>
+      <LookHead
+        kept={kept}
+        name={
+          <h3>
+            <button type="button" className="kopen" aria-expanded={open} aria-controls={id} aria-label={[rowName(kept, KEPT.weeks), goal].filter(Boolean).join(', ')} onClick={onToggle}>
+              {p.title}
+            </button>
+          </h3>
+        }
+        lines={[goal]}
+        icon={open ? 'chevron-up' : 'chevron-down'}
+      />
       {/* What to do comes before the weeks that say why, so the buttons stay near the name, and near the next one's. */}
       <Fold open={open} id={id} className="lkbody">
         <div className="lkask">

@@ -9,14 +9,13 @@ import type { KeptList, KeptPractice } from '../../../core/kept';
 import { asksFor, sinceChange } from '../../../core/lookBack';
 import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
-import { PracticeAdd, practiceRule } from '../../components/editors';
+import { PracticeAdd } from '../../components/editors';
 import { usePracticeActions } from '../../components/editors/PracticeEditor';
 import type { ToastStep } from '../../components/Toast';
 import { Pill } from '../../components/Pill';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 import { PracticeMark } from '../kept/Kept';
-import { changesPlan, hoursLine, LookDone, LookFrame, LookRows } from '../kept/Look';
+import { changesPlan, hoursLine, LookDone, LookFrame, LookHead, LookRows } from '../kept/Look';
 import type { Became } from '../kept/Look';
 import { half, inOrder, notes, rowName, VERDICT } from '../kept/words';
 import type { PlanData } from './data';
@@ -44,16 +43,17 @@ function Line({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
   const { word, tone } = VERDICT[kept.verdict];
   return (
     <li className="lkrow" data-look={kept.practice.id}>
-      <button type="button" className="lkhead lktoggle" aria-haspopup="dialog" aria-label={rowName(kept, KEPT.weeks)} onClick={onOpen}>
-        <PracticeMark />
-        <span className="lkname">
-          <span>{kept.practice.title}</span>
-          <span className="small quiet">{practiceRule(kept.practice)}</span>
-          {went && <span className="small quiet">{notes(kept, KEPT.weeks).join('. ')}</span>}
-        </span>
-        <span className="lksum">{went ? <span className="small">{`${half(went.since.done)} of ${went.since.want} since`}</span> : <Pill tone={tone}>{word}</Pill>}</span>
-        <Icon name="chevron-right" size={16} />
-      </button>
+      <LookHead
+        kept={kept}
+        name={
+          <button type="button" className="kopen" aria-haspopup="dialog" aria-label={rowName(kept, KEPT.weeks)} onClick={onOpen}>
+            {kept.practice.title}
+          </button>
+        }
+        lines={went ? [notes(kept, KEPT.weeks).join('. ')] : []}
+        end={went ? <span className="small">{`${half(went.since.done)} of ${went.since.want} since`}</span> : <Pill tone={tone}>{word}</Pill>}
+        icon="chevron-right"
+      />
     </li>
   );
 }
@@ -65,7 +65,7 @@ function Paused({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
     <li className="lkrow lkhead" data-look={p.id}>
       <PracticeMark />
       <span className="lkname">
-        <button type="button" className="lkopen" aria-haspopup="dialog" onClick={onOpen}>
+        <button type="button" className="kopen" aria-haspopup="dialog" onClick={onOpen}>
           {p.title}
         </button>
         <span className="small quiet">Paused</span>

@@ -18,7 +18,7 @@ const steps = async () => within(await screen.findByRole('navigation', { name: '
 const step = () => document.querySelector('[aria-current="step"]')?.getAttribute('aria-label') ?? document.querySelector('[aria-current="step"]')?.textContent;
 const row = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}, (Kept|Partly kept|Not kept|Not enough answers)`) });
 const line = (id: string) => document.querySelector<HTMLElement>(`[data-look="${id}"]`)!;
-const opened = () => [...document.querySelectorAll<HTMLElement>('.lktoggle[aria-expanded="true"]')].map((b) => b.closest<HTMLElement>('[data-look]')!.dataset.look);
+const opened = () => [...document.querySelectorAll<HTMLElement>('.kopen[aria-expanded="true"]')].map((b) => b.closest<HTMLElement>('[data-look]')!.dataset.look);
 const undo = (id: string) => within(line(id)).findByRole('button', { name: `Undo, ${id}` });
 const read = (t: Awaited<ReturnType<typeof plan>>, id: string) => getRecord(t.db, 'practice', id);
 /** A second suggestion that acts at once: 45m a day, on three days of the four planned. */

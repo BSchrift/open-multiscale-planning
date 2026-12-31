@@ -31,10 +31,6 @@
   line-height: inherit;
 }
 
-[data-layout] .lkcard .lkrow h3:has(> .lktoggle) {
-  font-weight: inherit;
-}
-
 [data-layout] .lkcard ul {
   padding: 0;
   list-style: none;
@@ -64,25 +60,20 @@
   padding: var(--space-2) 0;
 }
 
-/* A little wider than what it holds, each side, which its mark reaches into, and the wash under the pointer. */
-[data-layout] .lktoggle {
-  width: calc(100% + 2 * var(--space-2));
+/* A row that opens, whose button, the name, lies over all of it (.kopen in kept.css), a little wider than what it holds. */
+[data-layout] .lkpress {
+  position: relative;
   min-height: var(--tap);
   margin-inline: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
-  border: 0;
   border-radius: var(--radius-block);
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
 }
 
-[data-layout='desktop'] .lktoggle:hover {
+[data-layout='desktop'] .lkpress:hover {
   background: var(--wash);
 }
 
-[data-layout] .lktoggle > .ico {
+[data-layout] .lkpress > .ico {
   align-self: center;
   color: var(--ink-3);
 }
@@ -92,26 +83,11 @@
   height: var(--lh-body);
 }
 
-/* A paused one's name opens its popup, with the look of a name, and takes a press over its line under it too. */
-[data-layout] .lkname:has(> .lkopen) {
+/* A paused one's name opens its popup, and takes a press over the line under it too, clear of Resume. */
+[data-layout] .lkhead:not(.lkpress) > .lkname:has(> .kopen) {
   position: relative;
   justify-content: center;
   min-height: var(--tap);
-}
-
-[data-layout] .lkopen::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-[data-layout] .lkopen {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
 }
 
 /* Dealt with: a tick in the mark's place. */

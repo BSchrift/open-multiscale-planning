@@ -93,7 +93,7 @@
 /* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */
 :where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}
 :where([data-layout]) .planning :is(.steptab,.flowstep).none:not(.on){color:var(--ink-3)}
-:where([data-layout]) .planning .stepcount{display:inline-block;min-width:1.6em;margin-left:var(--space-1);padding:0 .4em;border-radius:var(--radius-pill);background:var(--wash);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-regular);font-variant-numeric:tabular-nums;line-height:1.6;text-align:center}
+:where([data-layout]) .planning .stepcount{display:inline-block;min-width:1.6em;padding:0 .4em;border-radius:var(--radius-pill);background:var(--wash);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-regular);font-variant-numeric:tabular-nums;line-height:1.6;text-align:center}
 /* The current step has the current place's look, on which its count's pill steps up. On phone the steps share the width
    equally while their names fit, and scroll sideways once they don't. */
 :where([data-layout]) .planning :is(.steptab,.flowstep):hover{color:var(--ink)}

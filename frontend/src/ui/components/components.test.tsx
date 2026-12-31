@@ -1181,6 +1181,18 @@ describe('Popover', () => {
   it('stays inside a panel that scrolls: moved in from its sides, no wider than it, and above its anchor only with room there', async () => {
     // A panel 280px wide and 100px down the window, and a popover 320px wide at the end of a row in it, 300px tall.
     let row = { top: 340, bottom: 380 };
+    let wide = 280;
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.id === 'panel' ? wide : 0;
+    });
+    const sizes = new Map<Element, () => void>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(readonly sized: () => void) {}
+      observe(el: Element) {
+        sizes.set(el, this.sized);
+      }
+      disconnect() {}
+    });
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
       return this.parentElement;
@@ -1204,6 +1216,11 @@ describe('Popover', () => {
     expect(day()).toHaveStyle({ maxWidth: '264px', translate: '8px' });
     // 340px down the window, but only 240px down the panel.
     expect(day()).not.toHaveClass('up');
+    // A scrollbar that takes room, as Windows and Linux draw one, comes with it, and it moves in again.
+    wide = 265;
+    sizes.get(document.getElementById('panel')!)!();
+    expect(day()).toHaveStyle({ maxWidth: '249px', translate: '-7px' });
+    wide = 280;
     first.unmount();
     row = { top: 440, bottom: 480 };
     await inApp(hung());

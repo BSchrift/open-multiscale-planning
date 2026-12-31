@@ -20,22 +20,27 @@ export function keepIn(el: HTMLElement): void {
   const by = cutter(el);
   // A field in it that took focus as it opened has the page scrolled sideways to it, which no page does otherwise.
   if (by) by.scrollLeft = 0;
-  const edges = by?.getBoundingClientRect();
-  const [left, right] = [Math.max(0, edges?.left ?? 0) + EDGE, Math.min(window.innerWidth, edges?.right ?? window.innerWidth) - EDGE];
+  // Inside its scrollbar, which takes room on Windows and Linux.
+  const start = by ? by.getBoundingClientRect().left + by.clientLeft : 0;
+  const [left, right] = [Math.max(0, start) + EDGE, Math.min(window.innerWidth, by ? start + by.clientWidth : window.innerWidth) - EDGE];
   if (el.getBoundingClientRect().width > right - left) el.style.maxWidth = `${right - left}px`;
   const box = el.getBoundingClientRect();
   const move = box.left < left ? left - box.left : Math.min(0, right - box.right);
   if (box.width && move) el.style.translate = `${move}px`;
 }
 
-/** keepIn, as it opens and as its contents grow. */
+/** Places it now, and again as its contents grow or what cuts it off changes size, as with the window. Returns what stops it. */
+export function placed(el: HTMLElement, place: () => void): () => void {
+  place();
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const sized = new ResizeObserver(place);
+  for (const e of [el, cutter(el) ?? document.documentElement]) sized.observe(e);
+  return () => sized.disconnect();
+}
+
 export function useKeepIn(ref: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    keepIn(el);
-    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => keepIn(el));
-    sized?.observe(el);
-    return () => sized?.disconnect();
+    if (el) return placed(el, () => keepIn(el));
   }, [ref]);
 }

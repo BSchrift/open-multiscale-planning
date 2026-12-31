@@ -1153,6 +1153,22 @@ const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
   ]],
 ];
 
+// Windows and Linux, and a Mac set to, draw a scrollbar that takes room from the page. The test's browser hides them all, so
+// a border stands in for it, which takes the same room from the same side.
+test('a row\'s day stays inside the page beside a scrollbar that takes room, and as the window narrows', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', "a computer's scrollbars");
+  await page.setViewportSize({ width: 960, height: 600 });
+  await page.addInitScript(() => localStorage.setItem('multiscale.textsize', 'larger'));
+  await start(page, planned);
+  await page.addStyleTag({ content: '.pane { border-right: 15px solid transparent; } :is(.toast, .prompt) { display: none !important; }' });
+  await todayDrawn(page);
+  await press(page, /^Add day or time: Draw the plans/);
+  await expect(page.getByRole('dialog', { name: 'Day for Draw the plans' })).toBeVisible();
+  await fits(page, "a row's day");
+  await page.setViewportSize({ width: 900, height: 600 });
+  await fits(page, "a row's day, the window narrower");
+});
+
 /** What's pressed that's under 24px either way, but for what a calendar draws, which is as tall as its time. */
 const small = (page: Page) =>
   page.evaluate(() => {

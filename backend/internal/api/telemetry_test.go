@@ -468,7 +468,7 @@ var (
 	genAttributeKeys  = append(slices.DeleteFunc(sortedKeys(telemetryAttributes), func(k string) bool { return k == "code.line.number" }), "MARKER.key", "device.id")
 	genDoubles        = []string{"1.7976931348623157e308", "-1.7976931348623157e308", "5e-324", "-2.2250738585072014e-308", "0"}
 	genTag            = regexp.MustCompile(`MK\d{5}`)
-	telemetryLineKeys = map[string]bool{"time": true, "level": true, "msg": true, "user": true, "event": true, "at": true}
+	telemetryLineKeys = map[string]bool{"time": true, "level": true, "msg": true, "user": true, "event": true, "at": true, "brokenUpdateDevice": true}
 )
 
 func sortedKeys(m map[string]bool) []string {
@@ -742,8 +742,26 @@ func checkClientEvent(t *testing.T, line string) ([]any, int) {
 		}
 		attrs = append(attrs, key, value)
 	}
+	// The one key made here: the device the line itself is from, on an update's events alone.
+	if broken := attrOf(attrs, "brokenUpdateDevice"); broken != nil {
+		if event := attrOf(attrs, "event"); broken != attrOf(attrs, "device.id") || (event != "app.update.rollback" && event != "app.update.check") {
+			t.Fatalf("brokenUpdateDevice %v on %s", broken, line)
+		}
+	}
 	return attrs, index
 }
+
+// attrOf is a line's value for this key, or nil.
+func attrOf(attrs []any, key string) any {
+	for i := 0; i+1 < len(attrs); i += 2 {
+		if attrs[i] == key {
+			return attrs[i+1]
+		}
+	}
+	return nil
+}
+
+var brokenDeviceKey = regexp.MustCompile(`"brokenUpdateDevice":"[^"]*",?`)
 
 // checkKeptTags checks, given the records the lines say were kept, that each tag is logged exactly where it may be.
 func checkKeptTags(t *testing.T, gen *telemetryGen, lines []string, indexes []int) {
@@ -757,6 +775,8 @@ func checkKeptTags(t *testing.T, gen *telemetryGen, lines []string, indexes []in
 	}
 	where := map[string][]int{}
 	for i, line := range lines {
+		// The device's id a second time, as checkClientEvent has checked it is.
+		line = brokenDeviceKey.ReplaceAllString(line, "")
 		for _, tag := range genTag.FindAllString(line, -1) {
 			where[tag] = append(where[tag], i)
 		}

@@ -467,6 +467,7 @@ const swatch = (colors: Colors, name: string): readonly [Colors, ReactNode] => [
       <i />
       <i />
       <i />
+      <i />
     </span>
     {name}
   </span>,

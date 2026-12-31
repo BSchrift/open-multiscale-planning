@@ -96,7 +96,7 @@
 :where([data-layout='desktop']) .capstatus:empty{position:absolute}
 :where([data-layout='desktop']) .capact{display:inline-flex;align-items:center;gap:var(--space-2);min-height:36px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .capact:hover{background:var(--wash)}
-:where([data-layout='desktop']) .capact.ready{color:var(--project);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .capact.ready{color:var(--link);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) kbd.keycap{flex:none;min-width:22px;padding:0 var(--space-1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-block);font-family:inherit;font-size:var(--fs-caption);line-height:var(--lh-meta);color:var(--ink-2);text-align:center}
 :where([data-layout='desktop']) .wrap{max-width:calc(760px * var(--text))}
 :where([data-layout='desktop']) .wide{max-width:calc(1120px * var(--text))}

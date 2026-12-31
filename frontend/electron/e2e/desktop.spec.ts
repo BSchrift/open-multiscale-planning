@@ -635,15 +635,15 @@ test('Appearance in Settings sets the native theme and the window background, an
   expect((await native(running)).source).toBe('system');
 
   await appearance.getByRole('button', { name: 'Dark' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
   await appearance.getByRole('button', { name: 'Light' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efefea' });
+  await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efece8' });
   await appearance.getByRole('button', { name: 'Dark' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
   await running.close();
 
   ({ app: running, page } = await launch());
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
 });
 

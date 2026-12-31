@@ -287,14 +287,14 @@ test('Colors change the app at once, in light and dark, each swatch in its own, 
   await openSettings(page, phone);
   const group = pane(page, 'Settings').getByRole('group', { name: 'Colors' });
   const option = (name: string) => group.getByRole('button', { name, exact: true });
-  /** A picked choice's edge and words, which are the accent's, and the swatches' first two colours. */
+  /** A picked choice's words, in the accent's colour, and what the swatches are drawn in. */
   const accent = (name: string) => option(name).evaluate((e) => getComputedStyle(e).color);
   const swatches = () => group.locator('i').evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
   const [BROWN, BLUE, BLUE_DARK] = ['rgb(149, 77, 24)', 'rgb(42, 89, 127)', 'rgb(141, 187, 226)'];
   await expect(option('Brown')).toHaveAttribute('aria-pressed', 'true');
   expect(await accent('Brown')).toBe(BROWN);
   const drawn = await swatches();
-  expect(new Set([0, 3, 6].map((i) => drawn.slice(i, i + 3).join())).size).toBe(3);
+  expect(new Set([0, 4, 8].map((i) => drawn.slice(i, i + 4).join())).size).toBe(3);
 
   await option('Blue').click();
   await expect(option('Blue')).toHaveAttribute('aria-pressed', 'true');

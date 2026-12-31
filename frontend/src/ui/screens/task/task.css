@@ -157,6 +157,7 @@
 [data-layout] .taskpopdelete {
   margin-right: auto;
   color: var(--danger);
+  text-decoration-color: currentColor;
 }
 
 /* Delete's question, in place of the bar's buttons. */

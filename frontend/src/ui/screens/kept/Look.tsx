@@ -1,7 +1,7 @@
 // How practices went, where the next plan is made: Look back, the first step of planning a week, and the Practices step of
-// planning a stretch. Each practice to look at is a row that opens on its last four weeks by day, what they say and what
-// to do about it. One is open at a time, the first to begin with. A row dealt with stays, saying what became of it, with
-// Undo, and the next one opens. The popup a button opens is drawn here, so what it saves is said on the row too.
+// planning a stretch. Each practice to look at is a row that opens on what to do about it and its last four weeks by day.
+// One is open at a time, the first to begin with. A row dealt with stays, saying what became of it, with Undo, and the next
+// one opens. The popup a button opens is drawn here, so what it saves is said on the row too.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -13,6 +13,7 @@ import type { PlanChange } from '../../../core/plan';
 import { usualTime } from '../../../core/slots';
 import type { LocalDate, Practice, WeekPlan } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
+import { useDrawn } from '../../app/drawn';
 import { useLargeText } from '../../app/largeText';
 import { useOverlay } from '../../app/nav';
 import { Button } from '../../components/ds/Button';
@@ -376,6 +377,7 @@ export function LookStep({ look, phone, next, onNext }: { look: Look; phone: boo
   const large = useLargeText();
   const [all, setAll] = useState(false);
   const land = useFocusLanding();
+  useDrawn('plan.step', true);
   const kept = list.practices.filter((k) => k.verdict === 'kept');
   const changed = list.practices.flatMap((k) => {
     const went = sinceChange(k);

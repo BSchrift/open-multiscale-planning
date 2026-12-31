@@ -48,6 +48,7 @@ async function plannedWeek(w: Writer) {
     {
       week_start: WEEK,
       finished_at: SUNDAY_BEFORE,
+      passed_practices: ['pr'],
       aims: { [a]: 300 },
       skipped_aims: ['some-project'],
       skipped_practices: ['some-practice'],
@@ -126,7 +127,7 @@ describe('resetting a week', () => {
     await t.run((w) => resetWeek(w, WEEK, t.clock));
 
     const plan = await getRecord(t.db, 'week_plan', weekPlanId(WEEK));
-    for (const field of ['finished_at', 'aims', 'skipped_aims', 'skipped_practices', 'skipped_sessions', 'skipped_past_end'] as const) {
+    for (const field of ['finished_at', 'passed_practices', 'aims', 'skipped_aims', 'skipped_practices', 'skipped_sessions', 'skipped_past_end'] as const) {
       expect(plan?.[field] ?? null).toBeNull();
     }
     // The time already spent planning stays: the estimate and your usual time learn from it. So do days Shift days kept

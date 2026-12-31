@@ -80,7 +80,7 @@ function Paused({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
 /** Keep it as it is for each one still asked about, as the step is left by its button. */
 export function useKeepRest(list: KeptList | undefined, changes: readonly Change[], act: Act) {
   const { clock } = useApp();
-  const left = (list?.practices ?? []).filter((k) => asksFor(k) && k.suggestion && !changes.some((c) => c.key === practiceKey(k.practice.id)));
+  const left = (list?.practices ?? []).filter((k) => asksFor(k) && k.suggestion && !changes.some((c) => c.key === practiceKey(k.practice.id) && saidOnRow(c)));
   return async () => {
     if (!left.length) return;
     const words = left.length === 1 ? `Keeping ${left[0]!.practice.title} as it is.` : `Keeping ${left.length} practices as they are.`;

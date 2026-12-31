@@ -102,6 +102,19 @@ describe('the Practices step of planning a stretch', () => {
     expect(readFlow().done).toContain('practices');
   });
 
+  it('continuing keeps one as it is whose name alone was changed', async () => {
+    const t = await flow(STRENGTH);
+    await userEvent.click(screen.getByRole('button', { name: 'Pause or drop… Strength' }));
+    const popup = await screen.findByRole('dialog', { name: 'Strength' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Rename Strength' }));
+    await userEvent.type(within(popup).getByRole('textbox', { name: 'Name' }), ' work{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Its question is still there.
+    expect(await row('Strength work')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(await main('Keep 1, 2h 15m a week'));
+    await waitFor(async () => expect(await read(t, 'Strength')).toMatchObject({ title: 'Strength work', kept_as_is_at: NOW }));
+  });
+
   it('with everything kept, each is one line that opens its popup, whose name and goal save without a row to say so', async () => {
     const t = await flow(async (w) => {
       await w.create('objective', { title: 'Keep fit', state: 'active' }, 'fit');

@@ -1,7 +1,7 @@
 // The week-fit meter: an arc on a track that fills clockwise from 12 o'clock with the share of the week's open time
-// used, and sweeps to each new share. Blue while there's room; amber where a screen asks for Nearly full; past full,
-// the whole ring red with a thin line inside for how far over, up to a second lap. The words beside it say all of
-// this, so the ring is hidden from screen readers.
+// used, and sweeps to each new share. The accent's mark while there's room; amber where a screen asks for Nearly full;
+// past full, the whole ring red with a thin line inside for how far over, up to a second lap. The words beside it say
+// all of this, so the ring is hidden from screen readers.
 
 import type { FitState } from '../../../core/weekNumbers';
 import './week.css';

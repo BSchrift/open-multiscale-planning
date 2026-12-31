@@ -42,7 +42,7 @@ Appearance and kept on the device: Brown, the default, whose values are below, O
 | `--accent-mark` | `#c26f37` | `#c26f37` | The accent where nothing is written on it, the orange of the app's icon: switches, sliders, ticked boxes, rings, progress, the line at now, a quiet button's icon and the line under a link. |
 | `--link` | `#262220` | `#f1e9dc` | A link's and a quiet button's words. |
 | `--accent-tint` | `#fbe7d8` | `#51321e` | A value picked, and nothing else (States, below). |
-| `--focus` | `#954d18` | `#efa46c` | The focus ring. |
+| `--focus` | `#954d18` | `#efa46c` | The focus ring, and the edge of the row the keys or the pointer lit in a menu or a list. |
 | `--project`, `--practice`, `--oneoff` | `#314c6b` `#5f8871` `#756179` | `#7898bd` `#9dcab1` `#b29cb6` | A kind's edge, dot and solid fill. |
 | `--project-tint`, `--practice-tint`, `--oneoff-tint` | `#e0e8f1` `#ddeade` `#efe3ec` | `#2d3c4d` `#293f33` `#433546` | A kind's block fill. |
 | `--project-ink`, `--practice-ink`, `--oneoff-ink` | `#1d3f63` `#0b492f` `#4e2f55` | `#c4dcf7` `#c1e3cf` `#e7d0ec` | Text on a kind's tint. |

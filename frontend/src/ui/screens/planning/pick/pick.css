@@ -289,7 +289,7 @@
 :where([data-layout]) .planning .tk.done .tt{color:var(--ink-3);text-decoration:line-through}
 :where([data-layout]) .planning .tk .tq{padding-right:var(--space-2);font-size:var(--fs-meta);color:var(--ink-3);white-space:nowrap}
 :where([data-layout]) .planning .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:calc(84px * var(--text));min-height:32px;padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--ink);font-size:var(--fs-label);white-space:nowrap;font-variant-numeric:tabular-nums}
-/* Picked, the chosen look, so solid blue is left for Continue. */
+/* Picked, the chosen look, so the solid accent is left for Continue. */
 :where([data-layout]) .planning .tp.on{border-color:var(--accent-text);background:var(--accent-tint);box-shadow:inset 0 0 0 var(--border-hairline) var(--accent-text);color:var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout]) .planning .tp .tv{font-size:var(--fs-caption);opacity:.85}
 :where([data-layout]) .planning .tp:not(.on):hover{background:var(--wash)}
@@ -342,7 +342,7 @@
 :where([data-layout='phone']) .flowpane.big .planning .pkadd{flex-direction:column;align-items:flex-start}
 :where([data-layout='phone']) .flowpane.big .planning .pkadd .dot{display:none}
 :where([data-layout='phone']) .flowpane.big .planning .pkadd .addlink{text-align:left}
-/* A goal's backlog group: a disclosure, open at first, or a Later group, closed at first, with a hollow ring's blue edge rather than a project's stripe. */
+/* A goal's backlog group: a disclosure, open at first, or a Later group, closed at first, with a hollow ring's edge rather than a project's stripe. */
 :where([data-layout]) .planning .blfold{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap);padding:var(--space-2) var(--space-4);border:0;border-left:2px solid var(--hairline);background:transparent;color:var(--ink);text-align:left;font:inherit}
 :where([data-layout]) .planning .blfold:hover{background:var(--wash)}
 :where([data-layout]) .planning .blfold .caret{width:14px;color:var(--ink-3)}

@@ -545,7 +545,7 @@
   border-color: var(--project-ink);
 }
 
-/* A goal's backlog: goal work, so blue, with a thin solid edge where a project has its thick stripe. */
+/* A goal's backlog: goal work, so in projects' colour, with a thin solid edge where a project has its thick stripe. */
 [data-layout] .planflow .projblock.ev-backlog,
 [data-layout] .planflow .projblock.c-backlog {
   border: 1px solid var(--project);

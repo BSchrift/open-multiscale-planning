@@ -641,8 +641,10 @@ test('Appearance in Settings sets the native theme, the window background and qu
   await appearance.getByRole('button', { name: 'Dark' }).click();
   await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
   // Read while it's hidden, as it is until its shortcut: what it says when a save fails is all that Blue changes there.
+  // Playwright has each page in light unless told to leave it to the app.
   const failing = async (electronApp: ElectronApplication) => {
     const capture = electronApp.windows().find((w) => w.url().endsWith('capture.html'));
+    await capture?.emulateMedia({ colorScheme: null });
     return capture?.locator('[data-problem]').evaluate((e) => getComputedStyle(e).color);
   };
   await expect.poll(() => failing(running)).toBe('rgb(248, 149, 157)');

@@ -135,11 +135,20 @@
   flex: none;
   overflow: hidden;
   border-radius: var(--radius-block);
+  /* Forced colours, as Windows' high contrast has, would blank it. */
+  forced-color-adjust: none;
 }
 .colorsswatch > i {
-  width: calc(8px * var(--text));
-  height: calc(16px * var(--text));
+  width: 0.5em;
+  height: 1em;
   background: var(--accent-mark);
+}
+/* Narrower at the largest text, so the longest name stays on its line on the narrowest phone. */
+[data-text='large']:where([data-layout='phone']) .colorsname {
+  gap: var(--space-1);
+}
+[data-text='large']:where([data-layout='phone']) .colorsswatch > i {
+  width: 0.35em;
 }
 .colorsswatch > i:nth-child(2) {
   background: var(--project);

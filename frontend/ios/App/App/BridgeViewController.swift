@@ -19,6 +19,10 @@ class BridgeViewController: CAPBridgeViewController {
     #endif
 
     override func capacitorDidLoad() {
+        // The page's own ground until it paints, as the launch screen has (Ground in Assets), rather than Capacitor's
+        // white or black between the two. It follows Light or Dark, the phone's and then Settings'.
+        webView?.backgroundColor = PickerToken.color("ground")
+        webView?.scrollView.backgroundColor = PickerToken.color("ground")
         // In front of Capacitor's delegate before the page loads, so no link the page makes reaches iOS unchecked.
         if let webView, let capacitor = webView.navigationDelegate as? WebViewDelegationHandler {
             let links = LinkGuard(capacitor, appScheme: bridge?.config.localURL.scheme)

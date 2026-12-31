@@ -29,7 +29,7 @@
 /* The row Enter adds to. */
 [data-layout] .pkopt[aria-selected='true'] {
   background: var(--wash);
-  box-shadow: inset 4px 0 0 var(--accent);
+  box-shadow: inset 4px 0 0 var(--focus);
 }
 
 [data-layout] .pkopt b {

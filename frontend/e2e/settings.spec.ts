@@ -304,6 +304,11 @@ test('Colors change the app at once, in light and dark, each swatch in its own, 
   expect(await accent('Blue')).toBe(BLUE_DARK);
   expect(await swatches()).not.toEqual(drawn);
   if (phone) await expectTargets(group.getByRole('button'));
+  // With forced colours, as Windows' high contrast has, a swatch keeps its own: they're what it's for.
+  const dark = await swatches();
+  await page.emulateMedia({ colorScheme: 'dark', forcedColors: 'active' });
+  expect(await swatches()).toEqual(dark);
+  await page.emulateMedia({ colorScheme: 'dark', forcedColors: 'none' });
 
   await page.addInitScript(() => {
     new MutationObserver((_, observer) => {

@@ -125,6 +125,8 @@ const PAIRS: [string, string, number][] = [
   // Words are written on the block being placed, and never on a kind's own colour.
   ['on-placing', 'placing', BODY],
   ['ink', 'placing-tint', BODY],
+  // The time a dragged card would land at, on the card.
+  ...['project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
   ...['card', 'ground', 'danger-tint'].map((bg): [string, string, number] => ['danger', bg, BODY]),
   ...['card', 'ground', 'wash', 'warn-tint'].map((bg): [string, string, number] => ['warn', bg, BODY]),
   ...['card', 'ok-tint'].map((bg): [string, string, number] => ['ok', bg, BODY]),
@@ -140,7 +142,6 @@ const PAIRS: [string, string, number][] = [
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['line', bg, PART]),
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['focus', bg, PART]),
   ['accent', 'card', PART],
-  // The lit row's edge in a menu or a list, beside its tint, on the raised menu.
   ['accent', 'raised', PART],
   ['accent', 'accent-tint', PART],
   ['accent', 'wash', PART],
@@ -173,6 +174,8 @@ const OVER: [string, string, string, number][] = [
   ['warn', 'warn-tint', 'raised', BODY],
   ['warn', 'warn-tint', 'ground', BODY],
   ['ink-3', 'wash', 'ground', BODY],
+  // The lit row's edge in a menu or a list, on the row's wash and beside it on the menu.
+  ['focus', 'wash', 'raised', PART],
 ];
 
 describe('the colour tokens', () => {

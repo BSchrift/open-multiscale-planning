@@ -40,7 +40,7 @@ test('Plan your week opens on Look back, where each practice to change is dealt 
     if (phone) await expectTapTarget(button);
   }
   await expect(weeks(page, 'Stretching')).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText(LONG_NAME)).toBeInViewport();
+  await expect(line(page, 'k-scales').getByText(LONG_NAME)).toBeInViewport();
   // On a computer the weeks are beside the words, and on a phone under them.
   const [asks, table] = [(await keep.boundingBox())!, (await weeks(page, 'Stretching').boundingBox())!];
   if (phone) expect(table.y).toBeGreaterThan(asks.y + asks.height);
@@ -94,7 +94,7 @@ test('Plan your week opens on Look back, where each practice to change is dealt 
 test('one row is open at a time, and the one pressed stays in sight with all it opens', async ({ page }) => {
   await open(page);
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: '1 more practice' }).click();
+  await page.getByRole('button', { name: '2 more practices' }).click();
   for (const name of ['Weekly money review', 'Strength', 'Stretching'] as const) {
     const row = page.getByRole('button', { name: new RegExp(`^${name}, (Not|Partly)`) });
     await row.click();
@@ -114,7 +114,7 @@ test('planning a stretch, the same rows can be paused or dropped, and continuing
   await openCards(page);
   await planStretch(page);
   await steps(page).getByRole('button', { name: /Practices/ }).click();
-  await expect(page.getByText('6 practices, 14h 15m a week. You do about 8h.')).toBeVisible();
+  await expect(page.getByText('6 practices, 16h 30m a week. You do about 8h 45m.')).toBeVisible();
   await expect(weeks(page, 'Stretching')).toBeVisible();
 
   await page.getByRole('button', { name: 'Pause or drop… Stretching' }).click();
@@ -123,7 +123,7 @@ test('planning a stretch, the same rows can be paused or dropped, and continuing
   await expect(undo(page, 'Stretching')).toBeFocused();
   // One Undo for one change.
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(1);
-  const go = page.getByRole('button', { name: 'Keep 5, 9h a week' });
+  const go = page.getByRole('button', { name: 'Keep 5, 11h 15m a week' });
   if (phone) await expectTapTarget(go);
   await go.click();
   await expect(page.getByRole('heading', { name: /^Step 3 of 5, Projects/ })).toBeVisible();

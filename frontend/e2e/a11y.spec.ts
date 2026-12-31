@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { keptSample } from './kept-sample';
-import { namedProject, openCards, openInGoal, openProjectPopup, openSeeded, pane as paneOf, screenStill, seed, settled, textSize } from './seed';
+import { namedProject, openCards, openInGoal, openProjectPopup, openSeeded, pane as paneOf, planStretch, screenStill, seed, settled, startPlanningOnToday, still, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { firstStretchRow, showNow, todayRead } from './today';
@@ -186,6 +186,31 @@ for (const scheme of ['light', 'dark'] as const) {
     await screenStill(page);
     await check(page, 'Analytics, with practices, at the largest text');
     await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
+    expect(errors).toEqual([]);
+  });
+
+  test(`how practices went passes axe's WCAG A and AA rules where planning starts from it, at the largest text too, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { errors } = await start(page, scheme, phone);
+    await seed(page, [...keptSample('2026-10-26'), { type: 'week_plan', id: 'week:2026-11-02', fields: { finished_at: null } }]);
+    await startPlanningOnToday(page);
+    await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible();
+    // With one dealt with, so its Undo is there beside a row that's open.
+    await page.getByRole('button', { name: 'Keep it as it is, Stretching' }).click();
+    await expect(page.getByRole('button', { name: 'Undo, Stretching' })).toBeFocused();
+    await still(page);
+    await check(page, 'Look back');
+    await page.getByRole('button', { name: 'Save and exit' }).click();
+    await openCards(page);
+    await planStretch(page);
+    await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Practices/ }).click();
+    await expect(page.getByText(/^\d+ practices, /)).toBeVisible();
+    await check(page, "a stretch's practices");
+    if (phone) {
+      await textSize(page, 53);
+      await expect(page.locator('[data-layout]')).toHaveAttribute('data-text', 'large', { timeout: 20_000 });
+      await check(page, "a stretch's practices at the largest text");
+    }
     expect(errors).toEqual([]);
   });
 
